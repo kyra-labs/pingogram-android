@@ -152,6 +152,7 @@ internal val BackedUpSettings: Set<String> =
         "muted_words.words",
         "notifications.from_all_accounts",
         "notifications.keep_connected",
+        "notifications.unified_push",
         "playback.raise_to_listen",
         "playback.pause_when_lowered",
         "playback.skip_silence",
@@ -197,4 +198,6 @@ internal val LeftOutSettings: Map<String, String> =
         "birthday.declined." to "a one-time prompt per chat",
         "pinned.hidden_up_to." to "a pinned message hidden in one chat until the next one",
         "translation.bar_hidden." to "a translate bar hidden in one chat",
+        "notifications.unified_push_distributor" to "names a distributor app on this phone",
+        "notifications.unified_push_registration." to "this phone's registrations with its distributor app",
     )
