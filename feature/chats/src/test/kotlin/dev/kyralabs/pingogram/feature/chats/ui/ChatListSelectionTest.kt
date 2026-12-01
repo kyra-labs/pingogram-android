@@ -108,7 +108,6 @@ class ChatListSelectionTest : ChatListViewModelHarness() {
             val viewModel = mainList()
 
             send(viewModel, ChatListEvent.ChatLongClicked(2), ChatListEvent.ChatLongClicked(3))
-
         }
 
     @Test
