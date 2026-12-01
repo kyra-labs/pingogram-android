@@ -90,6 +90,19 @@ internal fun MiniAppScreen(
             MiniAppPageContent(shown, page, onRetry = { onEvent(MiniAppScreenEvent.Retry) })
         }
     }
+    MiniAppScreenDialogs(state, title, onEvent)
+}
+
+/**
+ * The screen's dialogs over the page: asking before the first open, the page's popup, what the page asks to do for
+ * the user, and whether to close.
+ */
+@Composable
+private fun MiniAppScreenDialogs(
+    state: MiniAppUiState,
+    title: String,
+    onEvent: (MiniAppScreenEvent) -> Unit,
+) {
     (state.page as? MiniAppPage.Asking)?.let { asking ->
         MiniAppConsentDialog(
             botName = title,
@@ -98,11 +111,11 @@ internal fun MiniAppScreen(
             onCancel = { onEvent(MiniAppScreenEvent.Close) },
         )
     }
-    chrome.popup?.let { popup -> MiniAppPopupDialog(popup) { onEvent(MiniAppScreenEvent.PopupClosed(it)) } }
+    state.chrome.popup?.let { popup -> MiniAppPopupDialog(popup) { onEvent(MiniAppScreenEvent.PopupClosed(it)) } }
     state.question?.let { question ->
         MiniAppQuestionDialog(question, botName = title) { onEvent(MiniAppScreenEvent.Answer(it)) }
     }
-    if (chrome.asksToClose) {
+    if (state.chrome.asksToClose) {
         MiniAppCloseDialog(
             title = title,
             onClose = { onEvent(MiniAppScreenEvent.ConfirmClose) },
