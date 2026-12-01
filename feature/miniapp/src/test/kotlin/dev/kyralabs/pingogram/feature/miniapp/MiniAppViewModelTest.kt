@@ -192,6 +192,18 @@ class MiniAppViewModelTest {
         }
 
     @Test
+    fun `the page asking for write access shows the question until the user answers`() =
+        runTest {
+            val viewModel = started()
+
+            viewModel.onEvent(MiniAppScreenEvent.Page(MiniAppEvent.RequestWriteAccess))
+            assertEquals(MiniAppQuestion.WriteAccess, viewModel.uiState.value.question)
+
+            viewModel.onEvent(MiniAppScreenEvent.Answer(yes = false))
+            assertEquals(null, viewModel.uiState.value.question)
+        }
+
+    @Test
     fun `where the page asked, closing waits for the user's confirmation`() =
         runTest {
             val viewModel = started()
