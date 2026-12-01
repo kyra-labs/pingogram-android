@@ -18,9 +18,9 @@ import org.robolectric.annotation.Config
 
 /**
  * Goldens of the Mini App screen (`docs/TESTING.md`) around an empty page: its buttons and the page's colors in light
- * and dark, full screen, the page's popup, the question whether to close, write access (and at 200%), asking before the first open (with and
- * without a privacy policy, and at 200%), a failure, an insecure address, and the page with buttons at 200% font scale.
- * Brand colors.
+ * and dark, full screen, the page's popup, the question whether to close, write access (and at 200%), asking before
+ * the first open (with and without a privacy policy, and at 200%), a failure, an insecure address, and the page with
+ * buttons at 200% font scale. Brand colors.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)

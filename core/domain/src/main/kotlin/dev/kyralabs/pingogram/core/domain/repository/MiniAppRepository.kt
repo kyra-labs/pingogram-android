@@ -107,8 +107,8 @@ interface MiniAppRepository {
     ): Outcome<Unit>
 
     /**
-     * Lets bot [botUserId] send the user messages (td_api.tl `allowBotToSendMessages`): only after the user's "Allow" in
-     * Pingogram's own dialog, when its Mini App asked (`web_app_request_write_access`).
+     * Lets bot [botUserId] send the user messages (td_api.tl `allowBotToSendMessages`): only after the user's "Allow"
+     * in Pingogram's own dialog, when its Mini App asked (`web_app_request_write_access`).
      */
     suspend fun allowWriteAccess(botUserId: Long): Outcome<Unit>
 }
