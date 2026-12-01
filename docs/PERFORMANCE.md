@@ -10,7 +10,7 @@ request (§8).
 
 ## 1. Budgets (release build, `foss`, Pixel-class 2022 mid-range reference device)
 
-| Metric | Budget (with the Baseline Profile, the build users get: the `…BaselineProfile` tests) | Without a profile (the `…CompilationNone` tests) | How measured |
+| Metric | Budget (with the Baseline Profile, the build users get: the `…BaselineProfile` tests) | Without a profile (the `…CompilationNone` tests; set by the owner, 2026-12-01, `docs/adr/0047-budgets-by-compilation-mode.md`) | How measured |
 |---|---|---|---|
 | Cold start → chat list drawn | ≤ 1.2 s (`timeToFullDisplay`) | ≤ 1.2 s | Macrobenchmark `StartupBenchmark`, `reportFullyDrawn()` after first chat list frame |
 | Warm start | ≤ 400 ms | ≤ 400 ms | same |
@@ -715,14 +715,16 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Checking a run: `tools/benchmark/compare.py <results>` reads the run's `*-benchmarkData.json` files (or a baseline
   file, to check its figures against the budgets) and fails on a budget of §1 missed (`benchmark/budgets.json`, which
   mirrors the table: the `…BaselineProfile` tests against its budgets, the `…CompilationNone` ones against their own
-  column; a test of a class that has budgets but matches none, such as a renamed one, is a warning) or a time or a memory figure more than 10%
-  above the last baseline of the device (`benchmark/baselines/`, one file per device, such as `galaxy-s24-ultra.json`; its `commit`
-  names the release it was recorded on). Times are the start times' medians, the frame time percentiles and the trace
-  sections' medians; memory figures are `ChatListIdleMemoryBenchmark`'s medians in kB (`memoryRssAnonLastKb`,
-  `memoryRssFileLastKb`, `memoryHeapSizeLastKb`: `MemoryUsageMetric` reads RSS, not PSS, so the PSS budget is read
-  with `adb shell dumpsys meminfo dev.kyralabs.pingogram` on the idle chat list); a time the baseline holds as 0 (a section the run did not record) is not compared; the share of
-  frames more than 16 ms late (`frameOverrunMs.stutterPercent`) is checked against its budget only, and the share of
-  late frames (`latePercent`, any overrun at all) is printed for each scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a run as the new baseline. `docs/RELEASE.md` runs it before each release, on the owner's phone, as there is no device in CI.
+  column; a test of a class that has budgets but matches none, such as a renamed one, is a warning) or a time or a
+  memory figure more than 10% above the last baseline of the device (`benchmark/baselines/`, one file per device, such
+  as `galaxy-s24-ultra.json`; its `commit` names the release it was recorded on). Times are the start times' medians,
+  the frame time percentiles and the trace sections' medians; memory figures are `ChatListIdleMemoryBenchmark`'s medians
+  in kB (`memoryRssAnonLastKb`, `memoryRssFileLastKb`, `memoryHeapSizeLastKb`: `MemoryUsageMetric` reads RSS, not PSS,
+  so the PSS budget is read with `adb shell dumpsys meminfo dev.kyralabs.pingogram` on the idle chat list); a time the
+  baseline holds as 0 (a section the run did not record) is not compared; the share of frames more than 16 ms late
+  (`frameOverrunMs.stutterPercent`) is checked against its budget only, and the share of late frames (`latePercent`, any
+  overrun at all) is printed for each scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a run as
+  the new baseline. `docs/RELEASE.md` runs it before each release, on the owner's phone, as there is no device in CI.
 - Scroll benchmarks start the app cold in their setup block (`coldStart`: `killProcess()`, then the launcher
   activity), never with `StartupMode.COLD`, which kills the process again after setup, so the measured block would
   find the app gone.
