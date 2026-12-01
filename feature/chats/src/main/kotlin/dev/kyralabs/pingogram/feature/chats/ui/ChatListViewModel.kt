@@ -213,6 +213,9 @@ class ChatListViewModel internal constructor(
     private var timeFormatter: ChatListTimeFormatter? = null
 
     private val selection = SelectedChats(savedStateHandle)
+
+    /** Whether the list has shown before in this screen's life, so its return defers a frame (audit F3). */
+    val listReturn = ListReturn()
     private val deleteDialog = MutableStateFlow<DeleteDialog?>(null)
 
     /** Reads what deleting a chat allows, before its dialog shows; one at a time. */

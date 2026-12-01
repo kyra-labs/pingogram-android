@@ -179,10 +179,51 @@ class ChatListRecompositionTest {
         repeat(SETTLE_FRAMES) { frame() }
 
         assertEquals(RETURN_INDEX, listState.firstVisibleItemIndex)
-        // The test's own content recomposes to bring the list back; nothing of the list composes twice.
+        // The test's own content recomposes to bring the list back; nothing of the list composes twice, but
+        // ComposedAfterReturn: its second composition is the one-frame deferral of what it wraps (audit F3), whose
+        // content composes once.
         val testContent = ChatListRecompositionTest::class.java.name
-        assertEquals(emptyList<String>(), counter.recomposed.filterNot { it.startsWith(testContent) })
+        assertEquals(
+            emptyList<String>(),
+            counter.recomposed.filterNot { it.startsWith(testContent) || it == COMPOSED_AFTER_RETURN },
+        )
     }
+
+    @Test
+    fun `coming back, the folder tabs and story rings compose once, a frame after the rows, and no row moves`() {
+        setScreen(connection = ConnectionStatus.Ready, withStories = true)
+        shown = false
+        repeat(SETTLE_FRAMES) { frame() }
+        counter.recordsFirstCompositions = true
+        counter.reset()
+
+        shown = true
+        // The frame the list comes back in: the first in which its rows compose again.
+        var frames = 0
+        while (counter.composedFirst.none { ROW in it } && frames < SETTLE_FRAMES) {
+            frame()
+            frames++
+        }
+        val returnFrame = counter.composedFirst
+        val rowTop = firstChatRowTop()
+        counter.reset()
+        frame()
+        val nextFrame = counter.composedFirst
+
+        assertTrue(returnFrame.toString(), returnFrame.any { ROW in it })
+        assertEquals(emptyList<String>(), returnFrame.filter { it in DEFERRED })
+        assertEquals(DEFERRED.sorted(), nextFrame.filter { it in DEFERRED }.sorted())
+        assertEquals(emptyList<String>(), counter.recomposed.filter { it in DEFERRED })
+        assertEquals(rowTop, firstChatRowTop())
+    }
+
+    /** Where the list's first row after the story rings starts, in the list's viewport. */
+    private fun firstChatRowTop(): Int =
+        composeRule.runOnIdle {
+            listState.layoutInfo.visibleItemsInfo
+                .first { it.index == 1 }
+                .offset
+        }
 
     @Test
     fun `a story ring turning seen recomposes the rings row alone, and scrolling past it nothing`() {
@@ -343,6 +384,8 @@ class ChatListRecompositionTest {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 val holder = rememberSaveableStateHolder()
+                // Kept across the list leaving and coming back, as its view model keeps it.
+                val listReturn = remember { ListReturn() }
                 // Read in the row's own composition, as the route does.
                 val stories: @Composable (Modifier) -> Unit =
                     remember {
@@ -350,24 +393,26 @@ class ChatListRecompositionTest {
                     }
                 if (shown) {
                     holder.SaveableStateProvider(SCREEN_KEY) {
-                        listState = rememberLazyListState()
-                        CompositionLocalProvider(LocalChatSwipes provides ChatSwipes(changesFolder = folderSwipe)) {
-                            val family = selectedFolder == FAMILY
-                            ChatListScreen(
-                                state =
-                                    ChatListUiState(
-                                        content = if (family) familyContent else content.withUnread(rowChange),
-                                        connection = this.connection,
-                                        folderTabs = ChatListPreviewData.folders,
-                                        selectedFolderId = selectedFolder,
-                                    ),
-                                onEvent = { if (it is ChatListEvent.SelectFolder) selectedFolder = it.folderId },
-                                listState = listState,
-                                stories = stories.takeIf { withStories },
-                                // Read by the header alone, as the route hands it over.
-                                summary = { summary },
-                                neighbours = { neighboursOf(selectedFolder, content, familyContent) },
-                            )
+                        ProvideListReturn(listReturn) {
+                            listState = rememberLazyListState()
+                            CompositionLocalProvider(LocalChatSwipes provides ChatSwipes(changesFolder = folderSwipe)) {
+                                val family = selectedFolder == FAMILY
+                                ChatListScreen(
+                                    state =
+                                        ChatListUiState(
+                                            content = if (family) familyContent else content.withUnread(rowChange),
+                                            connection = this.connection,
+                                            folderTabs = ChatListPreviewData.folders,
+                                            selectedFolderId = selectedFolder,
+                                        ),
+                                    onEvent = { if (it is ChatListEvent.SelectFolder) selectedFolder = it.folderId },
+                                    listState = listState,
+                                    stories = stories.takeIf { withStories },
+                                    // Read by the header alone, as the route hands it over.
+                                    summary = { summary },
+                                    neighbours = { neighboursOf(selectedFolder, content, familyContent) },
+                                )
+                            }
                         }
                     }
                 }
@@ -446,6 +491,13 @@ class ChatListRecompositionTest {
         const val SCREEN_KEY = "chats"
         const val CHAT_LIST_TEST_TAG = "chat_list"
         const val STORY_RINGS = "StoryRingsKt"
+        const val COMPOSED_AFTER_RETURN =
+            "dev.kyralabs.pingogram.feature.chats.ui.ComposedAfterReturnKt.ComposedAfterReturn"
+        const val FOLDER_TABS = "dev.kyralabs.pingogram.feature.chats.ui.FolderTabsKt.FolderTabs"
+        const val STORY_RINGS_ROW = "dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsKt.StoryRingsRow"
+
+        /** What the list composes a frame after its rows when it comes back. */
+        val DEFERRED = setOf(FOLDER_TABS, STORY_RINGS_ROW)
         const val HEADER = "ChatListTopBarKt"
         const val HEADER_ENTRY = "ChatListTopBarKt.ChatListScreenTopBar"
         const val BAR_ENTRY = "FolderBarKt.FolderBar"

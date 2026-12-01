@@ -73,17 +73,20 @@ internal fun FolderBar(
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 }.padding(start = gap, top = gap, end = gap),
         ) {
-            FolderTabs(
-                tabs = state.tabs,
-                selectedFolderId = state.selectedFolderId,
-                onSelect = { onEvent(ChatListEvent.SelectFolder(it)) },
-                // Switching lists, which would drop the selection, waits until the selection is done.
-                enabled = !state.isSelecting,
-                onMarkAllAsRead = { onEvent(ChatListEvent.MarkAllAsRead(it)) },
-                onEditFolder = onEditFolder,
-                feedTab = state.feedTab,
-                onOpenFeed = onOpenFeed,
-            )
+            // Back from a chat, the tabs come a frame after the rows, at the height they had (audit F3).
+            ComposedAfterReturn {
+                FolderTabs(
+                    tabs = state.tabs,
+                    selectedFolderId = state.selectedFolderId,
+                    onSelect = { onEvent(ChatListEvent.SelectFolder(it)) },
+                    // Switching lists, which would drop the selection, waits until the selection is done.
+                    enabled = !state.isSelecting,
+                    onMarkAllAsRead = { onEvent(ChatListEvent.MarkAllAsRead(it)) },
+                    onEditFolder = onEditFolder,
+                    feedTab = state.feedTab,
+                    onOpenFeed = onOpenFeed,
+                )
+            }
         }
     }
 }

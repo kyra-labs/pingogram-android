@@ -100,32 +100,34 @@ internal fun ChatListRoute(
         }
     FocusSwitcherHost(focusState, focusSwitch::onEvent, onManage = { headerActions?.openFocus?.invoke() })
     CompositionLocalProvider(LocalChatListFocus provides focus) {
-        ChatListDestination(
-            state = state,
-            viewModel = viewModel,
-            navigation =
-                ChatListNavigation(
-                    onOpenArchive = onOpenArchive,
-                    onOpenChat = onOpenChat,
-                    onOpenNewChat = onOpenNewChat,
-                    onBack = {},
-                    onOpenMessage = onOpenMessage ?: { chatId, _ -> onOpenChat(chatId) },
-                    onOpenTopic = onOpenTopic ?: { chatId, _ -> onOpenChat(chatId) },
-                ),
-            modifier = modifier,
-            openChatId = openChatId,
-            header = {
-                Column {
-                    NotificationPromptHost()
-                    RestorePromptHost(onOpenBackup = { headerActions?.openBackup?.invoke(it) })
-                }
-            },
-            stories = stories.takeIf { hasStories },
-            onEditFolder = onEditFolder,
-            summary = { summary.value },
-            headerActions = headerActions,
-            moreEffects = { snackbarHostState -> FocusSwitchEffects(focusSwitch.effects, snackbarHostState) },
-        )
+        ProvideListReturn(viewModel.listReturn) {
+            ChatListDestination(
+                state = state,
+                viewModel = viewModel,
+                navigation =
+                    ChatListNavigation(
+                        onOpenArchive = onOpenArchive,
+                        onOpenChat = onOpenChat,
+                        onOpenNewChat = onOpenNewChat,
+                        onBack = {},
+                        onOpenMessage = onOpenMessage ?: { chatId, _ -> onOpenChat(chatId) },
+                        onOpenTopic = onOpenTopic ?: { chatId, _ -> onOpenChat(chatId) },
+                    ),
+                modifier = modifier,
+                openChatId = openChatId,
+                header = {
+                    Column {
+                        NotificationPromptHost()
+                        RestorePromptHost(onOpenBackup = { headerActions?.openBackup?.invoke(it) })
+                    }
+                },
+                stories = stories.takeIf { hasStories },
+                onEditFolder = onEditFolder,
+                summary = { summary.value },
+                headerActions = headerActions,
+                moreEffects = { snackbarHostState -> FocusSwitchEffects(focusSwitch.effects, snackbarHostState) },
+            )
+        }
     }
 }
 

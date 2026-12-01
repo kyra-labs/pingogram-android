@@ -18,7 +18,10 @@ internal fun LazyListScope.leadingRows(
 ) {
     val archive = state.archive
     if (stories != null) {
-        item(key = STORIES_ROW, contentType = STORIES_ROW) { stories(rowModifier()) }
+        // Back from a chat, the rings come a frame after the rows, in the room they had (audit F3).
+        item(key = STORIES_ROW, contentType = STORIES_ROW) {
+            ComposedAfterReturn(rowModifier()) { stories(Modifier) }
+        }
     }
     if (archive != null) {
         item(key = ARCHIVE_ROW, contentType = ARCHIVE_ROW) {

@@ -28,6 +28,13 @@ class RecompositionCounter :
     private val seen: MutableSet<RecomposeScope> = Collections.newSetFromMap(IdentityHashMap())
     private val handles = mutableListOf<CompositionObserverHandle>()
     private val recompositions = mutableListOf<String>()
+    private val firstCompositions = mutableListOf<String>()
+
+    /** Whether [composedFirst] is recorded: off unless a test asks, as it reads a stack per composition. */
+    var recordsFirstCompositions = false
+
+    /** The composables that composed for the first time since the last [reset], with [recordsFirstCompositions]. */
+    val composedFirst: List<String> get() = firstCompositions.toList()
 
     /**
      * The composables that recomposed since the last [reset], once per recomposition: the function that started the
@@ -51,7 +58,10 @@ class RecompositionCounter :
         Recomposer.runningRecomposers.value.forEach { recomposer -> recomposer.observe(this)?.let(handles::add) }
     }
 
-    fun reset() = recompositions.clear()
+    fun reset() {
+        recompositions.clear()
+        firstCompositions.clear()
+    }
 
     override fun onCompositionRegistered(composition: ObservableComposition) {
         handles += composition.setObserver(this)
@@ -62,7 +72,10 @@ class RecompositionCounter :
     override fun onBeginComposition(composition: ObservableComposition) = Unit
 
     override fun onScopeEnter(scope: RecomposeScope) {
-        if (seen.add(scope)) return
+        if (seen.add(scope)) {
+            if (recordsFirstCompositions) restartGroupOwner(scope)?.let { firstCompositions += it }
+            return
+        }
         restartGroupOwner(scope)?.let { recompositions += it }
     }
 
