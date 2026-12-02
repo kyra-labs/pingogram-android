@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * [GifPlayers] on one hardware decoder ([decoderName]) per GIF, in a `MediaCodec` loop on [dispatcher], never the main
@@ -50,8 +51,15 @@ internal class MediaCodecGifPlayers(
         }
     }
 
+    /** Releases the decoders kept for reuse on [dispatcher], not the caller's thread, typically the main one. */
     override fun close() {
-        synchronized(idle) { idle.toList().also { idle.clear() } }.forEach(MediaCodec::release)
+        val codecs = synchronized(idle) { idle.toList().also { idle.clear() } }
+        if (codecs.isNotEmpty()) {
+            dispatcher.dispatch(
+                EmptyCoroutineContext,
+                Runnable { codecs.forEach(MediaCodec::release) },
+            )
+        }
     }
 
     private suspend fun loop(
