@@ -51,7 +51,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   other proxy when the one in use stops connecting, and says which.
 
 ### Changed
+- A chat opens with its messages already in place as it slides in, rather than laying them out in the middle of the
+  slide.
 - Scrolling a chat full of photos, videos and albums is smoother.
+- Photos you scroll past before they have loaded stop downloading, so the ones on screen come sooner and less data
+  is used; scroll back and they continue where they stopped. Photos you saved keep downloading.
 - A photo you saw in the chat opens sharp from the start, without turning blurry while it grows into the viewer.
 - Videos open more smoothly, and the photo or video beside the one you opened is ready when you swipe to it.
 - A round video message grows into the chat more smoothly as it starts playing.
@@ -91,6 +95,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   instead of being read again.
 
 ### Fixed
+- Round video messages show their picture while they play, growing to the chat's width, instead of playing only
+  their sound behind a still circle.
 - Notifications you swipe away no longer come back a few seconds later, and swiping away the summary keeps all of
   them away.
 - A chat you swiped away shows only its new messages when the next one arrives, not the ones you swiped away again.
