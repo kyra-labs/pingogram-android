@@ -99,6 +99,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   instead of being read again.
 
 ### Fixed
+- Links tapped in dialogs and sheets get the same handling as elsewhere: Pingogram's own links open in the app,
+  and others lose their tracking parameters when that setting is on.
 - Custom emoji from your emoji packs show in the emoji panel as soon as their pack loads, instead of only
   after you tap each one.
 - The Feed tab in the chat list's folder bar now keeps the design system's gap before the first folder tab instead of
