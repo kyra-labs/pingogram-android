@@ -52,6 +52,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   other proxy when the one in use stops connecting, and says which.
 
 ### Changed
+- On tablets and unfolded phones, the rows of Chats and Contacts line up with the tab's title, as Settings' do.
 - The bars at the top of a conversation (pinned messages, voice chat, translate, scheduled messages, the welcome
   pack and the chat's suggestions) float over the messages in one stack, as the composer does: the messages and the
   wallpaper scroll under them, and the list keeps its place as a bar comes and goes.
@@ -101,6 +102,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Fixed
 - Links tapped in dialogs and sheets get the same handling as elsewhere: Pingogram's own links open in the app,
   and others lose their tracking parameters when that setting is on.
+- With large text, the phone number's calling code and number sit one above the other, so "Code" is never cut in
+  two.
 - Custom emoji from your emoji packs show in the emoji panel as soon as their pack loads, instead of only
   after you tap each one.
 - The Feed tab in the chat list's folder bar now keeps the design system's gap before the first folder tab instead of
