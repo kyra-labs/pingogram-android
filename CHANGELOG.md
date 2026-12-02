@@ -9,6 +9,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-02
+
+### Removed
+- Android Auto (the Play services build): message notifications no longer show in the car, so Pingogram can stay on
+  Google Play. Notifications on the phone and on Wear OS watches are unchanged.
+
 ## [2.5.0] - 2026-11-25
 
 ### Added
