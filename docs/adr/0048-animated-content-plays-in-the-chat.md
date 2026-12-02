@@ -1,6 +1,6 @@
 # 0048. Animated content plays in the chat
 
-- Status: proposed (owner's direction, 2026-12-02; this record and its numbers are for the owner's decision)
+- Status: accepted (owner, 2026-12-02)
 - Concerns `docs/adr/0008-lottie-for-animated-stickers.md` (line 60), `docs/PERFORMANCE.md` §4 (lines 319–321) and
   §6 (lines 432–434), `docs/DESIGN_SYSTEM.md` (the Power saving row, line 640): GIFs and WebM video stickers, which
   show as stills today.
@@ -114,14 +114,17 @@ About four stickers on screen, each 512 × 512 at 30 fps drawn at 542 px:
   and closes its decoders each time.
 - One phone, a flagship. The reference device of `docs/PERFORMANCE.md` §1 is a 2022 mid-range phone.
 
-## Decision (proposed)
+## Decision
 
-1. **Both play in the chat by default**: GIFs in their bubbles, video stickers in chats, the sticker panel and custom
-   emoji.
+1. **Both play in the chat by default**: GIFs in their bubbles and video stickers in the conversation. The sticker
+   panel and custom emoji keep their stills until the faster conversion of point 3 is in and they are measured on
+   their own; a panel shows 15–20 stickers at once, which a cap of two cannot serve.
 2. **GIFs: hardware H.264 through Media3 or `MediaCodec`, muted and looping, at most 4 playing at once.**
    - A GIF plays once auto-download has fetched its file; inline play never starts a download of its own.
-   - Four leaves 12 of the phone's 16 hardware decoders for the media viewer, video messages and calls, and stays
-     well under the 12 at which memory had grown by 130 MB. A fifth GIF on screen shows its still and badge.
+   - The cap is 4 or the device's concurrent hardware H.264 decoders less 2
+     (`MediaCodecInfo.CodecCapabilities.getMaxSupportedInstances`), whichever is lower, so a phone with fewer decoders
+     keeps two for the media viewer, video messages and calls. On the S24 that is 4, leaving 12 of its 16, well under
+     the 12 at which memory had grown by 130 MB. A GIF over the cap shows its still and badge.
    - Players are built, prepared and released off the main thread and reused, never created during a fling: a GIF
      starts once its bubble has rested on screen.
    - Each player uses small buffers, or one `MediaCodec` loop replaces `ExoPlayer`, so that a player costs far less
@@ -131,8 +134,14 @@ About four stickers on screen, each 512 × 512 at 30 fps drawn at 542 px:
    - Two is what two render threads carry at 30 fps at the measured 27.7 ms a frame. The others hold their first
      frame, from the existing frame cache, and take their turn.
    - Hardware decoders are not used for stickers.
-   - Small targets (custom emoji, panel cells) should cache their decoded frames, so a loop is decoded once.
-   - A faster conversion is the next step before the cap rises; a bundled libvpx is a separate decision for the owner.
+   - The 27.7 ms includes the per-pixel conversion to a bitmap on the CPU, and a 512 × 512 VP9 frame should decode in
+     a few milliseconds on this phone. So the first sticker pull request times decoding and conversion apart, and
+     combines the colour and alpha planes on the GPU when drawing (a shader) instead of converting pixel by pixel.
+     The cap rises with what that measures, towards the three or more the official app plays at once.
+   - Transparency is checked on screen with a sticker pack that has transparent edges before video stickers ship.
+   - Small targets (custom emoji, panel cells) cache their decoded frames, so a loop is decoded once.
+   - No bundled libvpx: it would add a native library and APK size per ABI. It is considered again, as an owner
+     decision, only if the platform decoder with GPU conversion is still too slow.
 4. **Shared rules**: playback pauses off screen (the sticker pipeline's rule of a frame not drawn within 250 ms; for a
    GIF, less than a fifth of the bubble in the window) and when the window loses focus; at most 30 frames per second;
    reduced motion shows stills.
@@ -148,7 +157,9 @@ About four stickers on screen, each 512 × 512 at 30 fps drawn at 542 px:
   35% of a core each and warmed the phone by 1.7 °C in 5 minutes at four, which is why the cap is two.
 - Scrolling: no cost for stickers decoded off the main thread; for GIFs the cost depends on keeping player set-up off
   the main thread, which the scroll benchmark must confirm before release.
-- When this is accepted, these lines change (not changed by this record):
+- No mid-range phone is available to measure on. The caps follow each device's own decoder count, the scroll
+  benchmark on the S24 gates each pull request, and Power saving turns all of it off.
+- These lines change in the pull requests that implement each part, with the code (not in this record):
   - `docs/adr/0008-lottie-for-animated-stickers.md` line 60: "**WebM video stickers** keep their thumbnail: playing
     them would need a video decoder per sticker."
   - `docs/PERFORMANCE.md` §4, lines 319–321: "There is no GIF or animated WebP decoder: Telegram sends GIFs as MP4
@@ -158,5 +169,3 @@ About four stickers on screen, each 512 × 512 at 30 fps drawn at 542 px:
   - `docs/DESIGN_SYSTEM.md` line 640, the Power saving row, and the bubble and sticker rows of §6 that describe stills.
   - `docs/PERFORMANCE.md` §8 (Storage & size) has no line about GIFs or video stickers and stays as it is unless a
     native decoder is added.
-- Open for the owner: the two caps; whether the sticker panel plays video stickers or only the chat does at first;
-  whether to build libvpx to measure it; and a second measurement on a mid-range phone before the caps are final.
