@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.MiniAppLaunch
 import dev.kyralabs.pingogram.core.domain.model.MiniAppOptions
 import dev.kyralabs.pingogram.core.domain.model.MiniAppUrl
+import dev.kyralabs.pingogram.core.domain.model.MiniAppUserAction
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import kotlinx.coroutines.flow.Flow
 
@@ -57,6 +58,16 @@ interface MiniAppRepository {
     ): Outcome<Unit>
 
     /**
+     * The answer of bot [botUserId]'s backend to its Mini App's custom [method] with [parameters] (both the page's, the
+     * parameters JSON), through Telegram (td_api.tl `sendWebAppCustomRequest`): the result's JSON.
+     */
+    suspend fun customRequest(
+        botUserId: Long,
+        method: String,
+        parameters: String,
+    ): Outcome<String>
+
+    /**
      * Bot [botUserId]'s main Mini App opened in chat [chatId] (its profile's "Open app", a `?startapp` link with
      * [startParameter]) (td_api.tl `getMainWebApp`).
      */
@@ -94,5 +105,15 @@ interface MiniAppRepository {
     suspend fun addToAttachmentMenu(
         botUserId: Long,
         allowWriteAccess: Boolean,
+    ): Outcome<Unit>
+
+    /**
+     * Does [action] for the user with bot [botUserId], as its Mini App asked (`docs/adr/0044-mini-apps.md` point 6,
+     * "Acting for the user"); all but [MiniAppUserAction.CheckWriteAccess] only after the user's tap in Pingogram's own
+     * dialog.
+     */
+    suspend fun actForUser(
+        botUserId: Long,
+        action: MiniAppUserAction,
     ): Outcome<Unit>
 }

@@ -17,6 +17,7 @@ import dev.kyralabs.pingogram.core.domain.model.MiniAppMode
 import dev.kyralabs.pingogram.core.domain.model.MiniAppOptions
 import dev.kyralabs.pingogram.core.domain.model.MiniAppTheme
 import dev.kyralabs.pingogram.core.domain.model.MiniAppUrl
+import dev.kyralabs.pingogram.core.domain.model.MiniAppUserAction
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.repository.MiniAppRepository
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
@@ -80,6 +81,13 @@ class TdlibMiniAppRepository
             data: String,
         ): Outcome<Unit> = client.request(TdApi.SendWebAppData(botUserId, buttonText, data)).map {}
 
+        override suspend fun customRequest(
+            botUserId: Long,
+            method: String,
+            parameters: String,
+        ): Outcome<String> =
+            client.request(TdApi.SendWebAppCustomRequest(botUserId, method, parameters)).map { it.result.orEmpty() }
+
         override suspend fun mainApp(
             chatId: Long,
             botUserId: Long,
@@ -126,6 +134,16 @@ class TdlibMiniAppRepository
             allowWriteAccess: Boolean,
         ): Outcome<Unit> =
             client.request(TdApi.ToggleBotIsAddedToAttachmentMenu(botUserId, true, allowWriteAccess)).map {}
+
+        override suspend fun actForUser(
+            botUserId: Long,
+            action: MiniAppUserAction,
+        ): Outcome<Unit> =
+            when (action) {
+                MiniAppUserAction.CheckWriteAccess -> client.request(TdApi.CanBotSendMessages(botUserId)).map {}
+                MiniAppUserAction.AllowWriteAccess -> client.request(TdApi.AllowBotToSendMessages(botUserId)).map {}
+                MiniAppUserAction.SharePhone -> client.sharePhone(botUserId)
+            }
     }
 
 /** The platform name every Mini App sees (`tgWebAppPlatform`). */
@@ -163,6 +181,33 @@ private fun MiniAppTheme.toTdApi() =
         button and RGB,
         buttonText and RGB,
     )
+
+/**
+ * Sends the user's own contact (`getMe`: phone number, names) into bot [botUserId]'s chat (`createPrivateChat`), as
+ * Telegram's apps answer `web_app_request_phone`: not `sharePhoneNumber`, which is for a contact's action bar.
+ */
+private suspend fun TdlibClient.sharePhone(botUserId: Long): Outcome<Unit> =
+    when (val me = request(TdApi.GetMe())) {
+        is Outcome.Failure -> {
+            me
+        }
+
+        is Outcome.Success -> {
+            when (val chat = request(TdApi.CreatePrivateChat(botUserId, false))) {
+                is Outcome.Failure -> {
+                    chat
+                }
+
+                is Outcome.Success -> {
+                    request(TdApi.SendMessage(chat.value.id, null, null, null, null, me.value.contact()))
+                        .map {}
+                }
+            }
+        }
+    }
+
+/** The user's own contact, [this] being `getMe`'s answer. */
+private fun TdApi.User.contact() = TdApi.InputMessageContact(TdApi.Contact(phoneNumber, firstName, lastName, "", id))
 
 private fun TdApi.WebAppUrl.toMiniAppUrl() = MiniAppUrl(url, requireSameOrigin)
 
