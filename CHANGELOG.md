@@ -102,6 +102,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   instead of being read again.
 
 ### Fixed
+- With large text, the phone number's calling code and number sit one above the other, so "Code" is never cut in
+  two.
 - Custom emoji from your emoji packs show in the emoji panel as soon as their pack loads, instead of only
   after you tap each one.
 - The Feed tab in the chat list's folder bar now keeps the design system's gap before the first folder tab instead of
@@ -151,6 +153,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   while the phone slept: they still come once Android lets them.
 - The daily digest and birthday reminders come after the phone restarts without opening the app first. The app now
   asks Android to tell it when the phone has started.
+
+## [2.5.1] - 2026-12-02
+
+### Removed
+- Android Auto (the Play services build): message notifications no longer show in the car, so Pingogram can stay on
+  Google Play. Notifications on the phone and on Wear OS watches are unchanged.
 
 ## [2.5.0] - 2026-11-25
 
