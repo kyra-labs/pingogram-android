@@ -47,11 +47,8 @@ internal fun filePickFor(
     val types =
         acceptTypes
             .orEmpty()
-            .flatMap {
-                it.split(
-                    ',',
-                )
-            }.map { it.trim().lowercase() }
+            .flatMap { it.split(',') }
+            .map { it.trim().lowercase() }
             .filter { it.isNotEmpty() }
             .distinct()
     if (types.isEmpty() || types.any { '/' !in it }) return FilePick.Documents(listOf(ANY_FILE), multiple)
