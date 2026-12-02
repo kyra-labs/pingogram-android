@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.testing
 
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.FoundMiniApp
 import dev.kyralabs.pingogram.core.domain.model.MainMiniApp
@@ -8,6 +9,7 @@ import dev.kyralabs.pingogram.core.domain.model.MiniAppLaunch
 import dev.kyralabs.pingogram.core.domain.model.MiniAppMode
 import dev.kyralabs.pingogram.core.domain.model.MiniAppOptions
 import dev.kyralabs.pingogram.core.domain.model.MiniAppUrl
+import dev.kyralabs.pingogram.core.domain.model.MiniAppUserAction
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.repository.MiniAppRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,6 +25,15 @@ class FakeMiniAppRepository : MiniAppRepository {
     var mainMode: MiniAppMode = MiniAppMode.FullSize
     var found: Outcome<FoundMiniApp?> = Outcome.Success(null)
     var sendDataResult: Outcome<Unit> = Outcome.Success(Unit)
+    var customResult: Outcome<String> = Outcome.Success("{}")
+    var allowResult: Outcome<Unit> = Outcome.Success(Unit)
+    var shareResult: Outcome<Unit> = Outcome.Success(Unit)
+
+    /** Whether the bot can already write to the user: not, at first, so the page's request is asked. */
+    var canWriteResult: Outcome<Unit> = Outcome.Failure(DomainError.Unknown(400, "BOT_WRITE_FORBIDDEN"))
+
+    /** The custom methods the pages invoked, as (method, parameters). */
+    val customRequests = mutableListOf<Pair<String, String>>()
 
     /** The URLs opened with [open], in order. */
     val opened = mutableListOf<String>()
@@ -91,6 +102,15 @@ class FakeMiniAppRepository : MiniAppRepository {
         return sendDataResult
     }
 
+    override suspend fun customRequest(
+        botUserId: Long,
+        method: String,
+        parameters: String,
+    ): Outcome<String> {
+        customRequests += method to parameters
+        return customResult
+    }
+
     override suspend fun mainApp(
         chatId: Long,
         botUserId: Long,
@@ -129,6 +149,16 @@ class FakeMiniAppRepository : MiniAppRepository {
         calls += "addToAttachmentMenu(allowWriteAccess=$allowWriteAccess)"
         return addResult
     }
+
+    override suspend fun actForUser(
+        botUserId: Long,
+        action: MiniAppUserAction,
+    ): Outcome<Unit> =
+        when (action) {
+            MiniAppUserAction.CheckWriteAccess -> canWriteResult.also { calls += "canWriteToUser($botUserId)" }
+            MiniAppUserAction.AllowWriteAccess -> allowResult.also { calls += "allowWriteAccess($botUserId)" }
+            MiniAppUserAction.SharePhone -> shareResult.also { calls += "sharePhone($botUserId)" }
+        }
 
     companion object {
         const val URL = "https://example.org/app#tgWebAppData=test"
