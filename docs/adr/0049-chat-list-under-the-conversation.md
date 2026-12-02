@@ -1,6 +1,6 @@
-# 0048. The chat list under the conversation
+# 0049. The chat list under the conversation
 
-- Status: proposed (2026-12-02), for the owner's approval before any code
+- Status: accepted (owner, 2026-12-02)
 - Concerns `app` (the Chats tab, `ChatsListDetail`, the navigation that opens chats), `core:ui` (a pane layer that
   keeps what it covers composed), `docs/PERFORMANCE.md` §4 and the smoothness audit's finding F3
   (`docs/audit/smoothness-audit-2026-12.md`).
@@ -37,14 +37,14 @@ What exists today:
 
 ## Decision
 
-1. **The conversation opened from the Chats tab is its detail pane on every width.** On one pane (compact and medium)
-   the pane is drawn **over** the list rather than instead of it: `ChatsListDetail` lays the list and the conversation
-   in a `core:ui` layer pair (working name `CoveringPanes`) in place of the scaffold's single-pane layout; on expanded
-   windows nothing changes. The conversation is not an overlay destination: an overlay is drawn above the whole
-   `NavHost`, so the profile, chat info, pinned messages and every other page pushed from a conversation would land
-   under it, and the shell (which skips floating entries) would show the navigation bar over it. As a pane of the
-   Chats destination, everything pushed from it is pushed above the Chats entry as today, and Back from those pages
-   returns to the conversation with the list still under it.
+1. **The conversation opened from the Chats tab is its detail pane on every width.** On one pane, compact and medium
+   windows alike (owner, 2026-12-02), the pane is drawn **over** the list rather than instead of it: `ChatsListDetail`
+   lays the list and the conversation in a `core:ui` layer pair (working name `CoveringPanes`) in place of the
+   scaffold's single-pane layout; on expanded windows nothing changes. The conversation is not an overlay destination:
+   an overlay is drawn above the whole `NavHost`, so the profile, chat info, pinned messages and every other page pushed
+   from a conversation would land under it, and the shell (which skips floating entries) would show the navigation bar
+   over it. As a pane of the Chats destination, everything pushed from it is pushed above the Chats entry as today, and
+   Back from those pages returns to the conversation with the list still under it.
 
 2. **What covers what.**
    - `ChatTap` and the list's pane opener open the pane instead of pushing `ChatRoute` on one pane (the prefetch stays:
@@ -52,7 +52,8 @@ What exists today:
    - Requests that today open "above the list" (notifications, conversation shortcuts, chat widgets, share targets, a
      link from outside the app) go to the Chats entry's pane, through the request `ChatsPaneNavigation` already writes
      for links beside the list, generalised to one pane. A chat opened this way at a cold start composes the list under
-     it after the conversation's first frame, not with it, so the notification's open is not slower.
+     it after the conversation's first frame, not with it nor only when Back starts, so the notification's open is not
+     slower and its Back composes nothing either (owner, 2026-12-02).
    - Chats opened from anywhere else (search, contacts, archive, profile, reminders, locked chats, a chat from a chat,
      the next channel, the viewer's "Show in chat") stay pushed `ChatRoute` destinations: Back from them goes where the
      user came from, and none has the list below it.
@@ -76,10 +77,11 @@ What exists today:
 4. **The covered list costs no work** while the pane fully covers it:
    - **No layout or drawing**: the list layer keeps its last size and is neither measured nor placed (stronger than
      `CoverBelow`, which still measures), and its semantics and focus are cleared, as `OverlayHost`'s covered screen.
-   - **No updates**: the list layer gets its own `LifecycleOwner`, held at CREATED while covered, so its
+   - **No updates**: the list layer gets its own `LifecycleOwner`, held at CREATED while covered (owner, 2026-12-02; not
+     STARTED, which would keep it current at the cost of work under the conversation), so its
      `collectAsStateWithLifecycle` collections stop; the view models' `WhileSubscribed(5_000)` flows then stop their
-     upstreams and keep their last value. The layer returns to STARTED, and is placed, from the frame Back starts
-     (the gesture or the button), so the rows catch up while the conversation still covers most of the list.
+     upstreams and keep their last value. The layer returns to STARTED, and is placed, from the frame Back starts (the
+     gesture or the button), so the rows catch up while the conversation still covers most of the list.
    - **Memory kept**: the list's composition (the visible rows, about 12–20, and the lazy list's prefetched ones), the
      header, folder tabs and story rings, and the bitmaps Coil already caches. Expected a few MB of heap; measured,
      not assumed (see Measurement), against `docs/PERFORMANCE.md` §1's 120 MB PSS budget.
@@ -123,7 +125,11 @@ What exists today:
   Telegram's 29 ms.
 - **`OpenChatBenchmark`**: `openChatSumMs` and its frame metrics no worse than 10% (`CLAUDE.md` rule 4c), as the list
   now stays under the opening conversation.
-- **`CloseChatBenchmark`** (step 2): the `closeChat` section and frame timing against the step 2 baseline.
+- **`CloseChatBenchmark`** (step 2): the `closeChat` section and frame timing against the step 2 baseline, idle and
+  busy (below).
+- **A busy case**: the same Back, framestats and `CloseChatBenchmark`, while messages arrive in other chats during the
+  open conversation (a scripted sender, or a test account in active groups), so the covered list has updates to catch
+  up on; the cost of that catch-up in Back's first frames is measured, not assumed, against the same deadlines.
 - **Memory**: `ChatListIdleMemoryBenchmark`'s metrics (RssAnon, HeapSize) with a chat open over the list against the
   list alone, and `dumpsys meminfo` PSS within the 120 MB budget; the difference is reported in step 7.
 
@@ -138,11 +144,3 @@ What exists today:
 - Opening a chat from somewhere other than the list is unchanged, so two ways of showing a conversation remain (pane
   and pushed), as they do on expanded windows today.
 - If the measurement does not show the gain, the change is reverted (step 7), as the trimming was.
-
-## Open questions for the owner
-
-1. Medium windows too (one pane today), as proposed, or compact only?
-2. Holding the covered list at CREATED (no updates while covered), as proposed, or keeping it STARTED (always current,
-   more work under the conversation)?
-3. For a chat opened from a notification at a cold start, compose the list under it after the conversation's first
-   frame (proposed), or only when Back starts (cheaper open, a composing Back for that case only)?

@@ -51,6 +51,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   other proxy when the one in use stops connecting, and says which.
 
 ### Changed
+- The bars at the top of a conversation (pinned messages, voice chat, translate, scheduled messages, the welcome
+  pack and the chat's suggestions) float over the messages in one stack, as the composer does: the messages and the
+  wallpaper scroll under them, and the list keeps its place as a bar comes and goes.
 - A chat opens with its messages already in place as it slides in, rather than laying them out in the middle of the
   slide.
 - Scrolling a chat full of photos, videos and albums is smoother.
@@ -95,6 +98,16 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   instead of being read again.
 
 ### Fixed
+- The Feed tab in the chat list's folder bar now keeps the design system's gap before the first folder tab instead of
+  touching it.
+- A Mini App's consent dialog offers a bot's privacy policy only when it is a web address, and says so when no
+  browser can open it instead of crashing.
+- Replying from a Conversation widget to a locked chat asks for the passcode first, and shows nothing of the
+  chat until it is opened.
+- With several accounts, pictures and animated stickers come from the account on screen, and the account
+  switcher shows each account's own photo, instead of another account's file with the same number.
+- With large text, the mentions and archive counts on the Chats header's buttons stay whole and leave their icon
+  in view.
 - On tablets and unfolded phones, Contacts' Invite, My QR and Scan buttons line up with the list below them instead
   of stretching across the window.
 - Round video messages show their picture while they play, growing to the chat's width, instead of playing only
