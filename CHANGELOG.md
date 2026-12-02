@@ -51,6 +51,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   other proxy when the one in use stops connecting, and says which.
 
 ### Changed
+- On tablets and unfolded phones, the rows of Chats and Contacts line up with the tab's title, as Settings' do.
 - A chat opens with its messages already in place as it slides in, rather than laying them out in the middle of the
   slide.
 - Scrolling a chat full of photos, videos and albums is smoother.
