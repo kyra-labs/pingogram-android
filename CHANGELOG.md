@@ -98,6 +98,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   instead of being read again.
 
 ### Fixed
+- With large text, Settings' account card shows "Edit profile" whole, with "QR code" under it, and About's two buttons
+  go one under the other when they don't fit side by side.
 - The Feed tab in the chat list's folder bar now keeps the design system's gap before the first folder tab instead of
   touching it.
 - A Mini App's consent dialog offers a bot's privacy policy only when it is a web address, and says so when no
