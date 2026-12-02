@@ -1,8 +1,9 @@
 # Android Auto and Wear OS
 
-`REQUIREMENTS.md` §5.9: Pingogram's message notifications reach the car and the watch as they are, through Android's
-own notification bridges (Android Auto only while it was declared, below). Pingogram has no car or watch app of its own: no screen in the car (Android Auto's
-templates), no Wear OS app (`REQUIREMENTS.md` §1.2). Nothing here needs a permission or a library.
+`REQUIREMENTS.md` §5.9: Pingogram's message notifications reach the watch as they are, through Android's own
+notification bridge; Android Auto is not declared (below). Pingogram has no car or watch app of its own: no screen in
+the car (Android Auto's templates), no Wear OS app (`REQUIREMENTS.md` §1.2). Nothing here needs a permission or a
+library.
 
 ## What Pingogram does
 
