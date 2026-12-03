@@ -22,7 +22,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import dev.kyralabs.pingogram.MainActivityUiState
-import dev.kyralabs.pingogram.core.navigation.ChatRoute
+import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.ConnectionState
@@ -158,7 +158,7 @@ class MediaViewerTransitionTest {
 
             composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
             closing = frames(CLOSE_FRAMES)
-            assertTrue(navController.currentDestination?.hasRoute<ChatRoute>() == true)
+            assertTrue(navController.currentDestination?.hasRoute<ChatsRoute>() == true)
             composeRule.onAllNodes(viewerPage).fetchSemanticsNodes().let { assertEquals(0, it.size) }
             print("opening", opening)
             print("closing", closing)
@@ -217,7 +217,8 @@ class MediaViewerTransitionTest {
         composeRule.onNode(hasContentDescription(string(ChatR.string.chat_back))).performClick()
         composeRule.mainClock.advanceTimeByFrame()
 
-        assertTrue(navController.currentDestination?.hasRoute<ChatRoute>() == false)
+        // The conversation leaves, uncovering the chat list.
+        composeRule.onNode(adaRow).assertExists()
     }
 
     /**
