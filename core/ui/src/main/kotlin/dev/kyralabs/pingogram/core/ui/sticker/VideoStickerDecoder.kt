@@ -13,7 +13,7 @@ class VideoStickerDecoder internal constructor(
     private val playable: () -> Boolean,
     private val open: (width: Int, height: Int) -> VideoFrameStream?,
 ) : StickerAnimationDecoder {
-    constructor() : this({ CodecFrameStream.available }, CodecFrameStream::open)
+    constructor() : this({ playsHere }, CodecFrameStream::open)
 
     override fun decode(file: File): StickerAnimation? {
         val video = if (playable()) bytes(file)?.let(WebmReader::read) else null
@@ -27,9 +27,12 @@ class VideoStickerDecoder internal constructor(
             null
         }
 
-    private companion object {
+    companion object {
         /** Video stickers are at most 256 KB; anything far larger is not one, and is not read into memory. */
-        const val MAX_FILE_BYTES = 1024L * 1024
+        private const val MAX_FILE_BYTES = 1024L * 1024
+
+        /** Whether video stickers play on this device. Blocking the first time: it lists the decoders. */
+        val playsHere: Boolean get() = CodecFrameStream.available
     }
 }
 
@@ -43,6 +46,8 @@ internal class VideoStickerAnimation(
     override val frameRate: Float = frameRate(video)
 
     override val byteCount: Int = video.frames.sumOf { it.data.size + (it.alpha?.size ?: 0) }
+
+    override val isVideo: Boolean get() = true
 
     override fun newRenderer(): StickerFrameRenderer = VideoFrameRenderer(video) { open(video.width, video.height) }
 

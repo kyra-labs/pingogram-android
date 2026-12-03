@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.WindowInfo
 import androidx.core.graphics.createBitmap
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +27,10 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * The frames follow the clock ([AnimatedStickers.timeSource]): one that renders late is skipped rather than shown
  * late, so a sticker keeps its pace on a busy device. Its renderer is built once it first plays, not for a sticker
- * that only ever shows its first frame (the frame cache's, [AnimatedStickers.firstFrame]).
+ * that only ever shows its first frame (the frame cache's, [AnimatedStickers.firstFrame]), and frees what it holds
+ * whenever the sticker stops ([StickerFrameRenderer.release]). A video sticker that keeps running late, [LATE_LIMIT] of
+ * its last [LATE_WINDOW] frames, plays on at [SLOW_FRAMES_PER_SECOND] frames per second
+ * (`docs/adr/0048-animated-content-plays-in-the-chat.md`).
  */
 internal class StickerPlayer(
     private val stickers: AnimatedStickers,
@@ -36,8 +40,15 @@ internal class StickerPlayer(
     private val draws: StateFlow<Long>,
     private val show: (ImageBitmap) -> Unit,
 ) {
-    private val renderer by lazy { animation.newRenderer() }
-    private val step = ceil(animation.frameRate / AnimatedStickers.MAX_FRAMES_PER_SECOND).toInt().coerceAtLeast(1)
+    private val rendererBuilt = lazy { animation.newRenderer() }
+    private val renderer by rendererBuilt
+    private val dispatcher = stickers.dispatcherFor(animation)
+    private val slots = stickers.slotsFor(animation)
+    private val still = stickers.stillFor(animation)
+    private var step = stepAt(AnimatedStickers.MAX_FRAMES_PER_SECOND)
+
+    /** Which of the last [LATE_WINDOW] frames came late, a bit each, the newest lowest. */
+    private var lateFrames = 0
     private val buffers = arrayOfNulls<Bitmap>(2)
     private val images = arrayOfNulls<ImageBitmap>(2)
     private var next = 0
@@ -64,16 +75,20 @@ internal class StickerPlayer(
             awaitOnScreen(windowInfo, requestDraw)
             if (!acquireSlotOnScreen(requestDraw)) continue
             try {
-                playWhile { windowInfo.isWindowFocused && !stickers.still.value && (stickers.loop.value || !played) }
+                playWhile { windowInfo.isWindowFocused && !still.value && (stickers.loop.value || !played) }
             } finally {
-                stickers.slots.release()
+                try {
+                    releaseRenderer()
+                } finally {
+                    slots.release()
+                }
             }
             // Trying again would fail again, every frame.
             if (failed) awaitCancellation()
-            if (stickers.still.value || (played && !stickers.loop.value)) {
+            if (still.value || (played && !stickers.loop.value)) {
                 showFirstFrame()
                 // Played once with looping off: it rests until looping is turned on again.
-                if (!stickers.still.value) stickers.loop.first { it }
+                if (!still.value) stickers.loop.first { it }
                 played = false
             }
         }
@@ -83,9 +98,11 @@ internal class StickerPlayer(
     private suspend fun showFirstFrame() {
         frame = 0
         val index = next
-        withContext(stickers.renderDispatcher) {
+        withContext(dispatcher) {
             val bitmap = buffers[index] ?: createBitmap(width, height).also { buffers[index] = it }
             renderer.render(frame, bitmap)
+            // It rests on that frame: nothing more to decode for now.
+            renderer.release()
         }
         show(images[index] ?: checkNotNull(buffers[index]).asImageBitmap().also { images[index] = it })
         next = 1 - index
@@ -96,7 +113,7 @@ internal class StickerPlayer(
         windowInfo: WindowInfo,
         requestDraw: () -> Unit,
     ) {
-        stickers.still.first { !it }
+        still.first { !it }
         snapshotFlow { windowInfo.isWindowFocused }.first { it }
         val drawn = draws.value
         requestDraw()
@@ -110,7 +127,7 @@ internal class StickerPlayer(
      */
     private suspend fun acquireSlotOnScreen(requestDraw: () -> Unit): Boolean {
         while (true) {
-            if (withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { stickers.slots.acquire() } != null) return true
+            if (withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { slots.acquire() } != null) return true
             val drawn = draws.value
             requestDraw()
             if (withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { draws.first { it > drawn } } == null) return false
@@ -126,11 +143,12 @@ internal class StickerPlayer(
             val due = origin.elapsedNow().inWholeMicroseconds * animation.frameRate / MICROS_PER_SECOND
             val upcoming = maxOf(position + step, due.toLong() / step * step)
             if (upcoming / animation.frameCount > position / animation.frameCount) played = true
+            if (animation.isVideo) noteLateness(late = upcoming > position + step)
             position = upcoming
             frame = (position % animation.frameCount).toInt()
             val index = next
             val rendered =
-                withContext(stickers.renderDispatcher) {
+                withContext(dispatcher) {
                     val bitmap = buffers[index] ?: createBitmap(width, height).also { buffers[index] = it }
                     renderer.render(frame, bitmap)
                 }
@@ -147,6 +165,20 @@ internal class StickerPlayer(
         }
     }
 
+    /** Records whether a frame came [late]; once too many did, it plays on at [SLOW_FRAMES_PER_SECOND]. */
+    private fun noteLateness(late: Boolean) {
+        lateFrames = ((lateFrames shl 1) or (if (late) 1 else 0)) and LATE_WINDOW_MASK
+        if (Integer.bitCount(lateFrames) >= LATE_LIMIT) step = maxOf(step, stepAt(SLOW_FRAMES_PER_SECOND))
+    }
+
+    /** Frames it moves on by at a time to play at most [framesPerSecond]. */
+    private fun stepAt(framesPerSecond: Int) = ceil(animation.frameRate / framesPerSecond).toInt().coerceAtLeast(1)
+
+    /** Frees what its renderer holds, if it has one, off the main thread even while cancelled. */
+    private suspend fun releaseRenderer() {
+        if (rendererBuilt.isInitialized()) withContext(NonCancellable + dispatcher) { renderer.release() }
+    }
+
     /** When frame [position] (counted on past the last frame) is due, from the start of the animation. */
     private fun timeOf(position: Long) = (position * MICROS_PER_SECOND / animation.frameRate).toDouble().microseconds
 }
@@ -159,3 +191,13 @@ internal fun AnimatedStickers.plays(animation: StickerAnimation): Boolean =
 private val OFF_SCREEN_TIMEOUT = 250.milliseconds
 
 private const val MICROS_PER_SECOND = 1_000_000f
+
+/** The frames over which a video sticker's lateness counts: a second at 30 frames per second. */
+private const val LATE_WINDOW = 30
+private const val LATE_WINDOW_MASK = (1 shl LATE_WINDOW) - 1
+
+/** Late frames, of the last [LATE_WINDOW], after which a video sticker slows down. */
+private const val LATE_LIMIT = 6
+
+/** What a video sticker that keeps running late slows down to. */
+private const val SLOW_FRAMES_PER_SECOND = 15

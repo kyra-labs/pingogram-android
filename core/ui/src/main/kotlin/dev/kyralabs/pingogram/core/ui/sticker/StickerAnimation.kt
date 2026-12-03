@@ -27,6 +27,12 @@ interface StickerAnimation {
     /** About how much memory the decoded animation holds, in bytes: what the decoded cache counts it as. */
     val byteCount: Int
 
+    /**
+     * A video sticker, whose frames cost far more to draw: it plays under the limits of
+     * `docs/adr/0048-animated-content-plays-in-the-chat.md` ([AnimatedStickers.MAX_VIDEO_PLAYING]).
+     */
+    val isVideo: Boolean get() = false
+
     /** A renderer for one player: renderers are not thread-safe, the animation is. */
     fun newRenderer(): StickerFrameRenderer
 }
