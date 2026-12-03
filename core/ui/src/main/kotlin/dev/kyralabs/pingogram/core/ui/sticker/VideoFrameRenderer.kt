@@ -52,26 +52,31 @@ internal class VideoFrameRenderer(
         bitmap: Bitmap,
     ): Boolean {
         problem = null
-        if (frame != converted) {
-            converted = -1
-            if (!decode(frame)) {
-                release()
-                return false
-            }
-            if (!pixels.ready) {
-                problem = "declared ${video.width}×${video.height}, ${pixels.describe()}"
-                release()
-                return false
-            }
-            convert()
+        val ready = frame == converted || convert(frame)
+        if (ready) draw(bitmap, checkNotNull(frameBitmap) { "no frame converted" })
+        return ready
+    }
+
+    /**
+     * Decodes [frame] and converts it into [frameBitmap]; false, its decoders closed, if it does not decode or its
+     * planes do not fit its size ([problem]).
+     */
+    private fun convert(frame: Int): Boolean {
+        converted = -1
+        val reached = decode(frame)
+        if (reached && !pixels.ready) problem = "declared ${video.width}×${video.height}, ${pixels.describe()}"
+        val ready = reached && pixels.ready
+        if (ready) {
+            toBitmap()
             converted = frame
+        } else {
+            release()
         }
-        draw(bitmap, checkNotNull(frameBitmap) { "no frame converted" })
-        return true
+        return ready
     }
 
     /** Converts the frame [pixels] holds into [frameBitmap], made again only when the frames change size. */
-    private fun convert() {
+    private fun toBitmap() {
         val width = pixels.width
         val height = pixels.height
         if (argb.size != width * height) argb = IntArray(width * height)
