@@ -53,4 +53,10 @@ fun interface StickerFrameRenderer {
      * sticker stops playing. Nothing for a renderer that holds nothing.
      */
     fun release() {}
+
+    /**
+     * Why the last [render] drew nothing when the file is at fault, as its other frames would be: sizes and lengths
+     * only, for a debug log. Null after a frame drawn, or one not drawn for a passing reason, such as no decoder free.
+     */
+    val problem: String? get() = null
 }

@@ -98,12 +98,16 @@ internal class StickerPlayer(
     private suspend fun showFirstFrame() {
         frame = 0
         val index = next
-        withContext(dispatcher) {
-            val bitmap = buffers[index] ?: createBitmap(width, height).also { buffers[index] = it }
-            renderer.render(frame, bitmap)
-            // It rests on that frame: nothing more to decode for now.
-            renderer.release()
-        }
+        val drawn =
+            withContext(dispatcher) {
+                val bitmap = buffers[index] ?: createBitmap(width, height).also { buffers[index] = it }
+                renderer.render(frame, bitmap).also {
+                    // It rests on that frame: nothing more to decode for now.
+                    renderer.release()
+                }
+            }
+        // Not drawn: what shows stays.
+        if (!drawn) return
         show(images[index] ?: checkNotNull(buffers[index]).asImageBitmap().also { images[index] = it })
         next = 1 - index
     }
