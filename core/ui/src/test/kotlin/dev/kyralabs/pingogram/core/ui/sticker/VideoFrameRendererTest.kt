@@ -67,6 +67,13 @@ class VideoFrameRendererTest {
     }
 
     @Test
+    fun `fails when no decoder can be opened`() {
+        val renderer = VideoFrameRenderer(video(frames = 2)) { null }
+
+        assertFalse(renderer.render(1, bitmap()))
+    }
+
+    @Test
     fun `closes its decoders on release, and opens new ones from the keyframe for the next frame`() {
         val renderer = renderer(video(frames = 3))
         renderer.render(1, bitmap())

@@ -16,11 +16,12 @@ import kotlin.math.min
  * asked for is converted ([VideoFramePixels]): a late sticker skips frames instead of converting them. A frame behind
  * the last one decoded, as when the sticker loops, starts again from the keyframe before it.
  *
- * The decoders stay open between frames and are closed by [release]; the next frame opens them again.
+ * The decoders stay open between frames and are closed by [release]; the next frame opens them again. Where [open]
+ * gives none (the device has no decoder free), the frame is not drawn.
  */
 internal class VideoFrameRenderer(
     private val video: WebmVideo,
-    private val open: () -> VideoFrameStream,
+    private val open: () -> VideoFrameStream?,
 ) : StickerFrameRenderer {
     /** Only a sticker whose every frame has alpha is drawn with it: a stream with gaps cannot be decoded. */
     private val transparent = video.frames.all { it.alpha != null }
@@ -67,23 +68,30 @@ internal class VideoFrameRenderer(
 
     /** Decodes up to [frame], keeping its planes in [pixels]; false if it cannot be. */
     private fun decode(frame: Int): Boolean {
-        val keyframe = (frame downTo 0).firstOrNull { video.frames[it].keyframe } ?: return false
+        val keyframe = (frame downTo 0).firstOrNull { video.frames[it].keyframe }
         val first =
-            if (colour != null && decoded in keyframe until frame) {
-                decoded + 1
-            } else {
-                restart()
-                keyframe
+            when {
+                keyframe == null -> null
+                colour != null && decoded in keyframe until frame -> decoded + 1
+                restart() -> keyframe
+                else -> null
             }
         // Stops at the first frame that does not decode.
-        return (first..frame).all { index -> decodeOne(index, keep = index == frame).also { if (it) decoded = index } }
+        return first != null &&
+            (first..frame).all { index -> decodeOne(index, keep = index == frame).also { if (it) decoded = index } }
     }
 
-    private fun restart() {
-        val colourStream = colour ?: open().also { colour = it }
-        colourStream.restart()
-        if (transparent) (alpha ?: open().also { alpha = it }).restart()
+    /** Opens the decoders it lacks and has them forget every frame; false if one cannot be opened. */
+    private fun restart(): Boolean {
         decoded = -1
+        colour = colour ?: open()
+        if (transparent) alpha = alpha ?: open()
+        val ready = colour != null && (!transparent || alpha != null)
+        if (ready) {
+            colour?.restart()
+            alpha?.restart()
+        }
+        return ready
     }
 
     private fun decodeOne(
