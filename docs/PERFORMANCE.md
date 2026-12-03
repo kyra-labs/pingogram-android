@@ -318,6 +318,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   animating items at ≤ 30 fps; pause everything off-screen (a frame not drawn within 250 ms) and when the window
   loses focus; a new frame invalidates only the sticker's own layer. There is no animated WebP decoder: WebP stickers
   are still images that Coil decodes with the platform's decoder.
+- Video (WebM) stickers (`docs/adr/0048-animated-content-plays-in-the-chat.md`) play in messages only, through the
+  same player: `c2.android.vp9.decoder` from API 29 (a still below, or without it), each plane copied once from the
+  decoder's buffers and converted on the CPU from the copies, never from the buffers (76.5 ms a frame against about
+  19). At most 2 play at once, on two threads of their own, so TGS stickers keep their pace; a late frame is skipped,
+  never queued, and only the frame shown is converted; one that runs late on 6 of its last 30 frames drops to 15 fps.
+  A sticker's decoders are freed whenever it stops playing. Power saving's stickers and autoplay parts hold them still.
 - GIFs: Telegram sends them as MP4 animations, which play muted and looping in their bubbles
   (`docs/adr/0048-animated-content-plays-in-the-chat.md`): on the device's hardware H.264 decoder, never a software
   one, at most min(4, its concurrent hardware H.264 decoders − 2) at once; only once automatic download has fetched the

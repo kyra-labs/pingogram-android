@@ -10,6 +10,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ## [Unreleased]
 
 ### Added
+- Video stickers play in the conversation, on Android 10 and later; on earlier versions they show their picture. Up
+  to two play at once, and power saving holds them still.
 - Mini Apps: bots' own websites open in Pingogram from their buttons, their menu, "Open app" on their profile and
   their links, once you turn on Settings → Chats → Mini Apps (off by default). The first time for each bot, Pingogram
   says whose website it is, what Telegram gives it and where its privacy policy is. A Mini App opened from a bot's
