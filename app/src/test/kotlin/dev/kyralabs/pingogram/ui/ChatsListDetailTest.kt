@@ -235,7 +235,7 @@ class ChatsListDetailTest {
     // Resizing
 
     @Test
-    fun `narrower, the open conversation shows alone, and back returns to the list`() {
+    fun `narrower, the open conversation covers the list, and back returns to the list`() {
         val restorationTester = StateRestorationTester(composeRule)
         restorationTester.setContent { App() }
         awaitRow(ADA_TITLE)
@@ -255,7 +255,11 @@ class ChatsListDetailTest {
         awaitRow(ADA_TITLE)
         assertNoMessage(ADA)
         tab(R.string.nav_chats).assertIsSelected()
-        assertEquals(listOf("+$ADA", "-$ADA", "+$ADA", "-$ADA"), ChatsScript.openAndClose(tdlib))
+        // Restored in the detail pane, the chat then moves over the list: closed there, opened again over it.
+        assertEquals(
+            listOf("+$ADA", "-$ADA", "+$ADA", "-$ADA", "+$ADA", "-$ADA"),
+            ChatsScript.openAndClose(tdlib),
+        )
     }
 
     @Test
@@ -286,9 +290,8 @@ class ChatsListDetailTest {
 
         // Without crossing a size threshold of the app's resources, a resize keeps the activity.
         windowSize = COMPACT_SIZE
-        composeRule.waitForIdle()
-
-        message(ADA).assertIsDisplayed()
+        // The conversation over the list is a new one, its messages loaded again.
+        awaitMessage(ADA)
         assertNoRows()
         assertNoNavigation()
         composeRule.onNode(hasContentDescription(string(ChatR.string.chat_back))).performClick()
@@ -299,6 +302,41 @@ class ChatsListDetailTest {
         composeRule.waitForIdle()
         text(R.string.chats_no_chat_selected_title).assertIsDisplayed()
         row(ADA_TITLE).assertIsDisplayed()
+    }
+
+    @Test
+    fun `narrower in place, the open conversation covers the list, and back composes nothing in the tab`() {
+        var shown by mutableStateOf(false)
+        composeRule.setContent { if (shown) App() }
+        counter.start()
+        shown = true
+        awaitRow(ADA_TITLE)
+        row(ADA_TITLE).performClick()
+        awaitMessage(ADA)
+
+        windowSize = COMPACT_SIZE
+        awaitMessage(ADA)
+        assertNoRows()
+        assertNoNavigation()
+        awaitSettled()
+        composeRule.mainClock.autoAdvance = false
+        counter.reset()
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        val composed =
+            (0 until BACK_FRAMES).flatMap {
+                composeRule.mainClock.advanceTimeByFrame()
+                composeRule.waitForIdle()
+                counter.recomposedOwn.also { counter.reset() }
+            }
+
+        // The list stayed composed under the conversation, so Back composes nothing in the tab.
+        assertEquals("the tab composed", emptyList<String>(), composed.filter { name -> TAB.any { it in name } })
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        awaitRow(ADA_TITLE)
+        assertNoMessage(ADA)
+        assertOnlyChatsTab()
     }
 
     // Compact

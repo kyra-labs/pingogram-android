@@ -78,6 +78,13 @@ internal class ChatOverList(
         }
     }
 
+    /** The window lost its second pane: chat [chatId], which the detail pane showed, covers the list at once. */
+    fun takeOver(chatId: Long) {
+        saved.value = chatId
+        shownChatId = chatId
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { panes.cover(springs.value.instant) }
+    }
+
     /** The window took two panes: the chat leaves the cover at once, for the detail pane to show it. */
     fun handOver(): Long? {
         val chatId = saved.value ?: return null
