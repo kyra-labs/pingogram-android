@@ -22,7 +22,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   chats it may go to, and sends it only to the one you pick, after you tap "Send". When a Mini App asks for your
   location, Pingogram asks you once for that bot, and only "Allow" lets it get your location, once per request, while
   it's open. You can change your answer from the Mini App's ⋮ menu → Location. The same menu's "Privacy policy"
-  opens the bot's privacy policy, or says to send /privacy to a bot without one.
+  opens the bot's privacy policy, or says to send /privacy to a bot without one. Where Android System WebView is too
+  old to run Mini Apps, none opens, and a snackbar offers to update it.
 - Without Google's services: Settings → Notifications → Push through UnifiedPush wakes Pingogram for new messages
   through a push app such as ntfy, instead of keeping a connection open.
 - Settings → Notifications → Send test notification checks that push notifications reach you on your current network.
@@ -60,6 +61,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Changed
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing
   it: Back, by the button or the back gesture, shows the list as you left it at once, without loading it again.
+  A chat opened from a notification, a shortcut, a widget, or a share or link from another app opens the same way,
+  and beside the chat list on tablets and unfolded phones.
+  With a keyboard, Back gives the focus to that chat's row, or to the list if the row is no longer on screen.
 - On tablets and unfolded phones, the rows of Chats and Contacts line up with the tab's title, as Settings' do.
 - The bars at the top of a conversation (pinned messages, voice chat, translate, scheduled messages, the welcome
   pack and the chat's suggestions) float over the messages in one stack, as the composer does: the messages and the

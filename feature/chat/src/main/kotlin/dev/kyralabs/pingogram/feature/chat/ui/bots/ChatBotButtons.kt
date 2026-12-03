@@ -20,7 +20,6 @@ import dev.kyralabs.pingogram.core.domain.model.isTelegramLink
 import dev.kyralabs.pingogram.core.domain.repository.BotButtonRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
-import dev.kyralabs.pingogram.core.domain.repository.MiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
@@ -99,10 +98,8 @@ internal class ChatBotButtons(
     private val scope: CoroutineScope,
     dispatcher: CoroutineDispatcher,
     private val onEffect: (ChatEffect) -> Unit,
-    miniAppSettings: MiniAppSettingsRepository,
+    private val miniApps: MiniAppOpener,
 ) {
-    private val miniApps = MiniAppOpener(chatId, miniAppSettings, chats, users)
-
     private val pendingButtons =
         MutableStateFlow<PersistentMap<Long, PersistentSet<BotButtonPosition>>>(persistentMapOf())
 

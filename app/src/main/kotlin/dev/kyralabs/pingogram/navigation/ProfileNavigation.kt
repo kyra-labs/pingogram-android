@@ -45,7 +45,7 @@ internal fun NavGraphBuilder.profile(
         onOpenProfile = { userId -> navController.navigateToProfile(userId) },
         onOpenMedia = { chatId, messageId -> navController.navigateToMediaViewer(chatId, messageId) },
         onOpenMessage = { chatId, messageId ->
-            navController.navigateToChat(chatId, messageId, besideList = besideList.value)
+            navController.navigateToChat(chatId, messageId, inPane = besideList.value)
         },
         onEditContact = { userId -> navController.navigateToEditContact(userId) },
         onExportChat = { chatId -> navController.navigateToChatExport(chatId) },
@@ -73,7 +73,7 @@ private fun NavHostController.openChatFromProfile(
 ) {
     val below = previousBackStackEntry
     val isBelow = below?.destination?.hasRoute<ChatRoute>() == true && below.toRoute<ChatRoute>().chatId == chatId
-    if (isBelow) popBackStack() else navigateToChat(chatId, besideList = besideList)
+    if (isBelow) popBackStack() else navigateToChat(chatId, inPane = besideList)
 }
 
 /**
@@ -94,7 +94,7 @@ internal fun NavGraphBuilder.chatInfo(
         onOpenProfile = { userId -> navController.navigateToProfile(userId) },
         onOpenMedia = { chatId, messageId -> navController.navigateToMediaViewer(chatId, messageId) },
         onOpenMessage = { chatId, messageId ->
-            navController.navigateToChat(chatId, messageId, besideList = besideList.value)
+            navController.navigateToChat(chatId, messageId, inPane = besideList.value)
         },
         onSaved = { navController.popBackStackAfterGroupChange() },
         stories = profileStories(navController),

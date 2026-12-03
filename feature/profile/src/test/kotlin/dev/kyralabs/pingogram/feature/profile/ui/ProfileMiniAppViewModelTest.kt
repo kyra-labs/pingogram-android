@@ -17,6 +17,7 @@ import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeIdVisibilityRepository
 import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
+import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import kotlinx.coroutines.Dispatchers
@@ -46,12 +47,13 @@ import java.util.Locale
 /**
  * A bot's "Open app" on [ProfileViewModel] (`docs/adr/0044-mini-apps.md`; owner decision 2026-12-01), through the real
  * TDLib repositories on a [FakeTdlibClient]: offered for a bot with a main Mini App, opening it only while Mini Apps
- * are on, and Telegram's reason for a bot restricted for the user.
+ * are on and WebView runs them, and Telegram's reason for a bot restricted for the user.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileMiniAppViewModelTest {
     private val client = FakeTdlibClient()
     private val miniAppSettings = FakeMiniAppSettingsRepository()
+    private val webView = FakeWebViewSupportRepository()
     private val created = mutableListOf<ProfileViewModel>()
 
     @BeforeEach
@@ -125,6 +127,7 @@ class ProfileMiniAppViewModelTest {
                 searchRepository = TdlibSearchRepository(client, chats, users),
                 idVisibility = FakeIdVisibilityRepository(),
                 miniAppSettings = miniAppSettings,
+                webView = webView,
                 clock = clock,
                 timePatterns = patterns,
                 dispatcher = StandardTestDispatcher(testScheduler),
@@ -167,6 +170,23 @@ class ProfileMiniAppViewModelTest {
                 listOf(BOT, BOT, MiniAppRoute.SOURCE_MAIN, "Finder"),
                 listOf(opened.botUserId, opened.chatId, opened.source, opened.botName),
             )
+        }
+
+    @Test
+    fun `Open app asks to update an outdated WebView, checking it only while Mini Apps are on`() =
+        runTest {
+            webView.runsMiniApps = false
+            answerProfile(bot())
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            openApp(viewModel)
+            assertEquals(0, webView.checks)
+            miniAppSettings.setEnabled(true)
+            openApp(viewModel)
+
+            assertEquals(listOf(ProfileEffect.MiniAppsOff, ProfileEffect.MiniAppsNeedWebView), effects)
+            assertEquals(1, webView.checks)
         }
 
     @Test

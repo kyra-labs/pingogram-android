@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.data.repository.AndroidNetworkRepository
 import dev.kyralabs.pingogram.core.data.repository.AndroidPickedPhotoRepository
 import dev.kyralabs.pingogram.core.data.repository.AndroidPickedSongRepository
 import dev.kyralabs.pingogram.core.data.repository.AndroidSharedStorageRepository
+import dev.kyralabs.pingogram.core.data.repository.AndroidWebViewSupportRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultAccountGraphs
 import dev.kyralabs.pingogram.core.data.repository.DefaultAppLockRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultAutoDownloadPolicy
@@ -54,6 +55,7 @@ import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.ShownChatListRepository
 import dev.kyralabs.pingogram.core.domain.repository.VoiceTranscriber
+import dev.kyralabs.pingogram.core.domain.repository.WebViewSupportRepository
 
 /**
  * What belongs to the device rather than to an account (`docs/adr/0031-multiple-accounts.md`): the network, Battery
@@ -114,6 +116,9 @@ interface DeviceModule {
 
     @Binds
     fun deviceLocationRepository(repository: AndroidDeviceLocationRepository): DeviceLocationRepository
+
+    @Binds
+    fun webViewSupportRepository(repository: AndroidWebViewSupportRepository): WebViewSupportRepository
 
     @Binds
     fun emojiCatalogRepository(repository: AndroidEmojiCatalogRepository): EmojiCatalogRepository

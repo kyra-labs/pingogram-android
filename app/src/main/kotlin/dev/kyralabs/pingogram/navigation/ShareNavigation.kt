@@ -106,7 +106,7 @@ internal fun OpenShareEffect(
 
 /**
  * Opens what was shared ([content]) through [inbox]: for chat [chatId] (a Direct Share target), that chat with the
- * share in its composer, above the chat list when it came from another app ([fromOutside]), as from a notification;
+ * share in its composer, in the Chats tab's pane when it came from another app ([fromOutside]), as from a notification;
  * otherwise the share sheet, in place of one already open, to pick the chats it goes to.
  */
 internal fun NavHostController.openShare(
@@ -125,7 +125,7 @@ internal fun NavHostController.openShare(
 
 /**
  * Shows the conversation of chat [chatId], which takes the share delivered to it: nothing new when it shows already,
- * else pushed, [fromOutside] above the chat list.
+ * else pushed, or [fromOutside] in the Chats tab's pane.
  */
 private fun NavHostController.openSharedChat(
     chatId: Long,
@@ -135,7 +135,7 @@ private fun NavHostController.openSharedChat(
     val openChat = current?.takeIf { it.destination.hasRoute<ChatRoute>() }?.toRoute<ChatRoute>()
     when {
         openChat?.chatId == chatId -> Unit
-        fromOutside -> navigateToChatAboveList(chatId)
+        fromOutside -> navigateToChat(chatId, inPane = true)
         else -> navigate(ChatRoute(chatId)) { launchSingleTop = true }
     }
 }

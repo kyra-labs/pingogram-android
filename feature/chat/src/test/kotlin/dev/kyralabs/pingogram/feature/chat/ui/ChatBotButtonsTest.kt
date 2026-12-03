@@ -506,6 +506,24 @@ class ChatBotButtonsTest : ChatViewModelHarness() {
             }
 
         @Test
+        fun `a Mini App button with an outdated WebView asks to update it, checking only once Mini Apps are on`() =
+            runViewModelTest {
+                webView.runsMiniApps = false
+                val viewModel = botConversation(button("App", InlineKeyboardButtonType.WebApp("https://app.example")))
+
+                viewModel.effects.test {
+                    press(viewModel)
+                    assertEquals(ChatEffect.MiniAppsOff, awaitItem())
+                    assertEquals(0, webView.checks)
+
+                    miniAppSettings.setEnabled(true)
+                    press(viewModel)
+                    assertEquals(ChatEffect.MiniAppsNeedWebView, awaitItem())
+                }
+                assertEquals(1, webView.checks)
+            }
+
+        @Test
         fun `a disabled button does nothing`() =
             runViewModelTest {
                 val viewModel = botConversation(button("Off", InlineKeyboardButtonType.Disabled))

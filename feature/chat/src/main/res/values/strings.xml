@@ -225,6 +225,9 @@
     <!-- A bot's Mini App while Settings → Chats → "Mini Apps" is off; its action opens that page -->
     <string name="bot_mini_apps_off">Mini Apps are off</string>
     <string name="bot_mini_apps_settings">Settings</string>
+    <!-- A bot's Mini App while Android System WebView is too old to run it; its action opens WebView's app page -->
+    <string name="bot_mini_apps_webview_outdated">Update Android System WebView to open Mini Apps</string>
+    <string name="bot_mini_apps_update_webview">Update</string>
     <string name="bot_commands_title">Commands</string>
     <string name="bot_commands_search">Search commands</string>
     <string name="bot_commands_none_found">No commands found</string>

@@ -983,6 +983,13 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   anything it does not open (invoices and Stars purchases included) a snackbar, never a browser. `MiniAppProfiles` keeps one WebView profile per account (`miniapps-<slot>`), deleted
   when the account leaves the device (started with `:app`'s other starters); without profiles, cookies and storage are
   cleared when a Mini App closes.
+  Whether WebView can run the bridge is the device's, like the other device checks (`@Singleton`, `DeviceModule`), and
+  shared by every entry point, which feature modules cannot share among themselves: `core:domain`'s
+  `WebViewSupportRepository` (`AndroidWebViewSupportRepository`, `core:data`) asks androidx.webkit's own
+  `WebViewFeature` checks (`WEB_MESSAGE_LISTENER`, `DOCUMENT_START_SCRIPT`; no version is parsed) on the IO dispatcher,
+  when the user opens a Mini App, so nothing of WebView loads as the process starts (ADR point 7). Without them the
+  snackbar's "Update" opens WebView's app page (`core:ui`'s `LocalWebViewUpdateLauncher`, which `:app` provides with
+  `openWebViewAppPage`: Google Play's page in `gms`, the system's app details otherwise or where Play is missing).
 - **Inline bots** (FR-C5, "@gif cats"): `core:domain`'s `InlineBotRepository` (`TdlibInlineBotRepository`, `core:data`,
   no cache: TDLib keeps the users it resolved and recent answers) finds the bot a typed username names
   (`searchPublicChat`, then `getUser`'s `userTypeBot.is_inline`, `inline_query_placeholder`, `need_location`; a username
@@ -1247,9 +1254,18 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   (`material3-adaptive`) so list + conversation show side by side; the same `ChatScreen`
   composable is reused in the detail pane. `:app` composes it (`ChatsListDetail`, a
   `NavigableListDetailPaneScaffold`) from `feature:chats`' `ChatListPane` and `feature:chat`'s
-  `ChatPane`; the navigator holds the open chat. With one pane (compact, medium) a tap still pushes
-  `ChatRoute`, and the archive pushes it on every window. New chat (`NewChatRoute`, `feature:chats`) is pushed above
-  the Chats tab on every window too; a contact's chat takes its place on the back stack, so back from the chat
+  `ChatPane`; with two panes the navigator holds the open chat. With one pane (compact, medium) a chat opened from
+  the list is drawn over it (`:app`'s `ChatOverList`, on `core:ui`'s `CoveringPanes`;
+  `docs/adr/0049-chat-list-under-the-conversation.md`): the list stays composed under it, held at CREATED and not laid
+  out, so Back composes nothing in the tab. The open chat is then a saved value next to the scaffold, not a
+  destination of its navigator, because on one pane the scaffold shows only the navigator's current pane and
+  navigating would take the list off the screen; it survives process death, and every way of opening a chat over the
+  list sets it (`ChatOverList.open`). A notification, a conversation shortcut, a chat widget, and a share or a link
+  from another app open the chat in the pane too, through the Chats entry's request (`navigateToChat` with `inPane`):
+  over the list on one pane, beside it on two. Chats opened from anywhere else (search, a chat from a chat, the
+  viewer's "Show in chat") push `ChatRoute`, and the archive pushes it on every window. New chat
+  (`NewChatRoute`, `feature:chats`)
+  is pushed above the Chats tab on every window too; a contact's chat takes its place on the back stack, so back from the chat
   returns to the chat list. With a hardware keyboard (`:app`'s `PaneKeyboard`), the list pane is one focus group that
   restores its last focused row; a chat opened from it in keyboard mode hands `ChatPane` `focusComposer`, which the
   conversation passes to its composer's `ComposerFocusState` once; Esc that the conversation did not take gives the
@@ -1848,9 +1864,10 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   since 2.5.1 (owner, 2026-12-02: Play's Android Auto review asks for two accounts a Telegram client cannot give). No
   car screen, no watch app.
 - Tapping opens the chat: an explicit intent to the launcher activity (`NotificationIntents`), which `MainActivity`
-  hands to `PingogramNavHost` (`chatToOpen`), which pushes `ChatRoute` above the chat list once logged in. A reminder's
-  and a keyword alert's name their message too (`NotificationIntents.openChat`'s `messageId`, read back with
-  `messageIdOf`), which `ChatRoute.messageId` opens at. Where a keyword alert opened the chat, `feature:chat`'s
+  hands to `PingogramNavHost` (`chatToOpen`), which opens it in the Chats tab's pane once logged in (`navigateToChat`;
+  over the list on one pane). A reminder's and a keyword alert's name their message too
+  (`NotificationIntents.openChat`'s `messageId`, read back with `messageIdOf`), which the chat opens at. Where a
+  keyword alert opened the chat, `feature:chat`'s
   `KeywordMatchViewModel` (`keyword/`, keyed by the chat and that message, over `KeywordHitRepository`) shows the
   conversation's match bar through `LocalKeywordMatchBar`, its steps going to the conversation as `ChatEvent.OpenReply`,
   and the match shown as `ChatEvent.KeywordMatchShown`, whose word `ChatViewModel` marks in that bubble alone
@@ -1932,7 +1949,7 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   arrives through `openLinkTarget`. In memory only: the files' read grants end with the process.
 - **Hand-over**: `feature:chat`'s `ShareInbox` (singleton): `offer` keeps a share for the share sheet by id
   (`ShareRoute(shareId)`), `deliver` keeps one for a chat. `:app`'s `openShare` opens the sheet, or a Direct Share
-  target's chat above the chat list.
+  target's chat in the Chats tab's pane.
 - **Stories**: the stories viewer's share button (board 26) offers `SharedContent.story` (a `SharedStory`) through
   `:app`'s `openShare`; the sheet sends it to every chat picked, one or several (`inputMessageStory`), never into a
   composer, secret chats left out. The viewer pauses while the sheet shows (`StoryViewerEvent.Share`, resumed with the
