@@ -53,6 +53,7 @@ object AnimatedStickersModule {
                 powerSaving.inEffect
                     .map { it.stillStickers || it.noAutoplay }
                     .stateIn(scope, SharingStarted.Eagerly, initialValue = false),
+            videoPlayable = { VideoStickerDecoder.playsHere },
         ).also { stickers ->
             scope.launch { graphs.staleAccountFiles().collect { stickers.clear() } }
         }

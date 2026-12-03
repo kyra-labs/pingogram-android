@@ -63,6 +63,7 @@ class AnimatedStickers(
     internal val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     internal val videoStill: StateFlow<Boolean> = still,
     internal val videoDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(MAX_VIDEO_PLAYING),
+    private val videoPlayable: () -> Boolean = { false },
 ) {
     /** One permit per sticker that may play now. */
     internal val slots = Semaphore(maxAnimating)
@@ -146,6 +147,12 @@ class AnimatedStickers(
         if (generation == since) firstFrames.put(key, bitmap)
         return bitmap
     }
+
+    /**
+     * Whether video stickers play on this device ([VideoStickerDecoder.playsHere]): where they do not, they keep their
+     * thumbnail and their files are not downloaded to play. Found out off the main thread, as it lists the decoders.
+     */
+    suspend fun playsVideo(): Boolean = withContext(videoDispatcher) { videoPlayable() }
 
     /** Where [animation]'s frames are drawn. */
     internal fun dispatcherFor(animation: StickerAnimation) =
