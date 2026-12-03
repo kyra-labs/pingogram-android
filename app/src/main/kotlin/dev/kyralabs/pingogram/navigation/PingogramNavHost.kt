@@ -94,8 +94,8 @@ import dev.kyralabs.pingogram.widget.widgetReply
  * ([chatInfo]); on extra-large windows the Chats tab opens both beside the conversation instead. On expanded and wider
  * windows, a chat that search, a deep link or a profile opens shows in the Chats tab's detail pane ([navigateToChat]).
  *
- * [chatToOpen], a chat a notification asked for, opens above the chat list ([navigateToChatAboveList]) once the main
- * graph shows, and is reported to [onChatOpened]; signed out, it is dropped and reported too.
+ * [chatToOpen], a chat a notification asked for, opens in the Chats tab's pane ([navigateToChat]) once the main graph
+ * shows, and is reported to [onChatOpened]; signed out, it is dropped and reported too.
  *
  * The QR code scanner (from the Contacts tab, the user's QR code, or Active sessions' "Link desktop device") is full
  * screen; a Telegram link it read closes it and opens through [onOpenLinkTarget], the app's link dispatcher, as a
@@ -243,9 +243,9 @@ private fun NavGraphBuilder.mainGraph(
         searchScreen(
             state = search,
             onBack = { navController.popBackStack() },
-            onOpenChat = { chatId -> navController.navigateToChat(chatId, besideList = besideList.value) },
+            onOpenChat = { chatId -> navController.navigateToChat(chatId, inPane = besideList.value) },
             onOpenMessage = { chatId, messageId ->
-                navController.navigateToChat(chatId, messageId, besideList = besideList.value)
+                navController.navigateToChat(chatId, messageId, inPane = besideList.value)
             },
         )
         archive(navController, openChat)

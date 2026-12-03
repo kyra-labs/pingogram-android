@@ -590,7 +590,7 @@ class PingogramAppTest {
     // Notifications (FR-N2)
 
     @Test
-    fun `a notification opens its chat at its message above the chat list, from any tab`() {
+    fun `a notification opens its chat in the Chats tab's pane, from any tab, pushing nothing`() {
         tdlib.on(TdApi.GetChat::class, TdResult.Failure(TdError(400, "Chat not found")))
         setApp()
         tab(R.string.nav_settings).performClick()
@@ -598,9 +598,9 @@ class PingogramAppTest {
         chatToOpen = ChatToOpen(5, messageId = 1_048_576)
         composeRule.waitForIdle()
 
-        assertEquals(ChatRoute(5, messageId = 1_048_576), navController.currentBackStackEntry?.toRoute<ChatRoute>())
+        // The chat shows over the list (ChatsEntryPointsTest), on the Chats tab with nothing pushed.
         val destinations = backStackDestinations()
-        assertEquals(2, destinations.size)
+        assertEquals(1, destinations.size)
         assertTrue(destinations[0].hasRoute<ChatsRoute>())
         assertNull(chatToOpen)
     }
