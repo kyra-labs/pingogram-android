@@ -66,6 +66,7 @@ import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.navigation.ChatPane
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListPane
+import dev.kyralabs.pingogram.feature.chats.navigation.ChatRowFocus
 import dev.kyralabs.pingogram.feature.chats.navigation.FeedPane
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
 import dev.kyralabs.pingogram.feature.chats.navigation.SearchPane
@@ -175,7 +176,9 @@ internal fun ChatsListDetail(
             headerActions,
             twoPanes,
         ) { if (twoPanes) headerActions?.withOpenFeed { feedDocked = true } else headerActions }
-    val overList = rememberChatOverList()
+    val keyboard = rememberPaneKeyboard()
+    val rowFocus = remember { ChatRowFocus() }
+    val overList = rememberChatOverList(onUncovered = { chatId -> keyboard.focusRow(rowFocus, chatId) })
     // The conversation shows alone in the floating navigation bar's window, like a pushed one, and so do search and
     // the docked feed.
     HideNavigationBar(hidden = !listVisible || ((search.isDocked || feedDocked) && !twoPanes))
@@ -193,7 +196,6 @@ internal fun ChatsListDetail(
         if (shownChatId != null) lastChatId = shownChatId
         if (shownExtra != null) lastExtra = shownExtra
     }
-    val keyboard = rememberPaneKeyboard()
     val paneExpansionState = rememberPaneExpansionState(keyProvider = value, anchors = ListPaneExpansionAnchors)
     val extraWidth = rememberExtraPaneWidth()
     // The window's color between the panes; one pane covers it all, and paints what shows itself.
@@ -268,6 +270,7 @@ internal fun ChatsListDetail(
                                             opener.open(chatId, topicId = topicId, overList = true)
                                         }
                                     },
+                                    rowFocus = rowFocus,
                                 )
                             }
                         }

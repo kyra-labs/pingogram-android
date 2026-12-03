@@ -21,6 +21,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalInputModeManager
+import dev.kyralabs.pingogram.feature.chats.navigation.ChatRowFocus
 
 /**
  * The Chats tab's list-detail layout with a hardware keyboard (`docs/DESIGN_SYSTEM.md` §9 "Keyboard & mouse"):
@@ -62,6 +63,14 @@ internal class PaneKeyboard(
 
     /** The focus back to the list pane, at the row that had it last. */
     fun focusList(): Boolean = listFocus.requestFocus(FocusDirection.Enter)
+
+    /** The focus to chat [chatId]'s row in [rows] as Back uncovers the list; to the list if it is not on screen. */
+    fun focusRow(
+        rows: ChatRowFocus,
+        chatId: Long,
+    ) {
+        if (!rows.focus(chatId)) focusList()
+    }
 }
 
 /** The layout's [PaneKeyboard], following the window's input mode. */

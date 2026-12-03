@@ -60,6 +60,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Changed
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing
   it: Back, by the button or the back gesture, shows the list as you left it at once, without loading it again.
+  With a keyboard, Back gives the focus to that chat's row, or to the list if the row is no longer on screen.
 - On tablets and unfolded phones, the rows of Chats and Contacts line up with the tab's title, as Settings' do.
 - The bars at the top of a conversation (pinned messages, voice chat, translate, scheduled messages, the welcome
   pack and the chat's suggestions) float over the messages in one stack, as the composer does: the messages and the

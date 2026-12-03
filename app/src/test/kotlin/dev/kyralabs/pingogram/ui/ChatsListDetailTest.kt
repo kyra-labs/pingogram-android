@@ -1,11 +1,15 @@
 package dev.kyralabs.pingogram.ui
 
+import androidx.activity.BackEventCompat
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -19,11 +23,13 @@ import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -50,11 +56,14 @@ import dev.kyralabs.pingogram.core.tdlib.ConnectionState
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
 import dev.kyralabs.pingogram.ui.ChatsScript.GRACE
 import dev.kyralabs.pingogram.ui.ChatsScript.GRACE_TITLE
+import kotlinx.coroutines.runBlocking
+import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -99,6 +108,7 @@ class ChatsListDetailTest {
     val tdlibClient: TdlibClient = tdlib
 
     private lateinit var navController: NavHostController
+    private lateinit var inputModes: InputModeManager
 
     private val counter = RecompositionCounter()
 
@@ -406,6 +416,74 @@ class ChatsListDetailTest {
 
     @Test
     @Config(qualifiers = COMPACT)
+    fun `back from a conversation over the list gives its row the focus`() {
+        setApp()
+        awaitRow(ADA_TITLE)
+        row(ADA_TITLE).performClick()
+        awaitMessage(ADA)
+
+        useKeyboard()
+        pressBack()
+
+        awaitRow(ADA_TITLE)
+        row(ADA_TITLE).assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun `back gives the list the focus when the open chat left it`() {
+        setApp()
+        awaitRow(ADA_TITLE)
+        row(ADA_TITLE).performClick()
+        awaitMessage(ADA)
+        // Ada leaves the main list while her conversation covers it.
+        runBlocking { tdlib.emit(TdApi.UpdateChatPosition(ADA, TdApiFixtures.chatPosition(order = 0))) }
+        composeRule.waitForIdle()
+
+        useKeyboard()
+        pressBack()
+
+        awaitRow(GRACE_TITLE)
+        composeRule
+            .onAllNodes(
+                hasContentDescription(ADA_TITLE, substring = true) and hasClickAction(),
+            ).assertCountEquals(0)
+        // The list takes it, which gives it to its first row, not to the header above.
+        row(GRACE_TITLE).assertIsFocused()
+        assertNoMessage(ADA)
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun `a cancelled back gesture leaves the conversation over the list`() {
+        setApp()
+        awaitRow(ADA_TITLE)
+        row(ADA_TITLE).performClick()
+        awaitMessage(ADA)
+        useKeyboard()
+        val focused = focusedNodes()
+
+        val dispatcher = composeRule.activity.onBackPressedDispatcher
+        composeRule.runOnUiThread {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, BACK_PROGRESS, BackEventCompat.EDGE_LEFT))
+        }
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+        composeRule.waitForIdle()
+
+        message(ADA).assertIsDisplayed()
+        assertNoRows()
+        assertNoNavigation()
+        assertEquals(focused, focusedNodes())
+        // Back still closes the conversation, and gives its row the focus.
+        pressBack()
+        awaitRow(ADA_TITLE)
+        row(ADA_TITLE).assertIsFocused()
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
     fun `a pushed conversation shows the chat of its route`() {
         setApp()
         awaitRow(ADA_TITLE)
@@ -418,9 +496,17 @@ class ChatsListDetailTest {
 
     private fun setApp() = composeRule.setContent { App() }
 
+    private fun focusedNodes(): List<Int> = composeRule.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.id }
+
+    /** Switches to the keyboard's input mode, in which rows take the focus (touch gives it to none). */
+    private fun useKeyboard() {
+        composeRule.runOnIdle { assertTrue(inputModes.requestInputMode(InputMode.Keyboard)) }
+    }
+
     /** Always inside the override, so a new window size keeps the composition's structure, and its saved state. */
     @Composable
     private fun App() {
+        inputModes = LocalInputModeManager.current
         val size = windowSize ?: LocalWindowInfo.current.containerDpSize
         DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) {
             PingogramTheme(dynamicColor = false) {
@@ -526,6 +612,9 @@ class ChatsListDetailTest {
         const val TIMEOUT_MILLIS = 5_000L
         const val NANOS_PER_MILLI = 1_000_000L
         val COMPACT_SIZE = DpSize(411.dp, 891.dp)
+
+        /** How far a back gesture comes before it is cancelled. */
+        const val BACK_PROGRESS = 0.5f
 
         /** Frames of the test clock (16 ms each) after Back: the springs settle well within them. */
         const val BACK_FRAMES = 60
