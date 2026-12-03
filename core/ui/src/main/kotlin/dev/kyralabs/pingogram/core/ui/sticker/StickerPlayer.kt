@@ -34,7 +34,6 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 internal class StickerPlayer(
     private val stickers: AnimatedStickers,
-    private val fileId: Int,
     private val animation: StickerAnimation,
     private val width: Int,
     private val height: Int,
@@ -102,7 +101,7 @@ internal class StickerPlayer(
         val drawn =
             withContext(dispatcher) {
                 val bitmap = buffers[index] ?: createBitmap(width, height).also { buffers[index] = it }
-                stickers.drawFrame(fileId, renderer, frame, bitmap).also {
+                renderer.render(frame, bitmap).also {
                     // It rests on that frame: nothing more to decode for now.
                     renderer.release()
                 }
@@ -155,7 +154,7 @@ internal class StickerPlayer(
             val rendered =
                 withContext(dispatcher) {
                     val bitmap = buffers[index] ?: createBitmap(width, height).also { buffers[index] = it }
-                    stickers.drawFrame(fileId, renderer, frame, bitmap)
+                    renderer.render(frame, bitmap)
                 }
             if (!rendered) {
                 failed = true

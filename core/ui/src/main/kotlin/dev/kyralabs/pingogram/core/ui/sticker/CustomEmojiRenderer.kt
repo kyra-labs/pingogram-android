@@ -172,7 +172,7 @@ internal suspend fun CustomEmojiRenderer.play(
         if (animation != null && first != null) {
             show(first.asImageBitmap())
             if (stickers.plays(animation)) {
-                StickerPlayer(stickers, sticker.file.id, animation, sizePx, sizePx, frames.draws, show)
+                StickerPlayer(stickers, animation, sizePx, sizePx, frames.draws, show)
                     .playOnScreen(windowInfo, frames.requestDraw)
             }
             return

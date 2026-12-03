@@ -73,7 +73,7 @@ class StickerFailureTest {
             val draws = MutableStateFlow(0L)
             var shown = 0
             val player =
-                StickerPlayer(stickers, FILE_ID, checkNotNull(stickers.animation(FILE_ID)), SIZE, SIZE, draws) {
+                StickerPlayer(stickers, checkNotNull(stickers.animation(FILE_ID)), SIZE, SIZE, draws) {
                     shown++
                     draws.value++
                 }

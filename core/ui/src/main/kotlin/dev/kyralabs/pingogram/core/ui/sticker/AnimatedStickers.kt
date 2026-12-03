@@ -1,7 +1,6 @@
 package dev.kyralabs.pingogram.core.ui.sticker
 
 import android.graphics.Bitmap
-import android.util.Log
 import android.util.LruCache
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -10,7 +9,6 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,8 +48,9 @@ import kotlin.time.TimeSource
  *   little margin: at most [MAX_VIDEO_PLAYING] play at once ([videoSlots]), apart from the others, on threads of their
  *   own ([videoDispatcher]) so the others keep their pace; a renderer frees its decoders whenever its sticker stops.
  *   They hold still while [videoStill] is true: power saving's stickers or autoplay part.
- * - **Malformed files**: a file whose renderer throws, or whose frames do not fit their size, keeps its still and is
- *   not drawn again until [clear] ([drawFrame]); with [logProblems] (debug builds), why is logged once, in sizes only.
+ * - **Malformed files** keep their still: whatever their renderer throws is caught, and a file it throws on, or whose
+ *   frames do not fit their size, is not drawn again until [clear] ([StickerFailures]); with [logProblems] (debug
+ *   builds), why is logged once.
  *
  * File ids belong to one TDLib instance: [clear] after TDLib closes.
  */
@@ -68,7 +67,7 @@ class AnimatedStickers(
     internal val videoStill: StateFlow<Boolean> = still,
     internal val videoDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(MAX_VIDEO_PLAYING),
     private val videoPlayable: () -> Boolean = { false },
-    private val logProblems: Boolean = false,
+    logProblems: Boolean = false,
 ) {
     /** One permit per sticker that may play now. */
     internal val slots = Semaphore(maxAnimating)
@@ -95,8 +94,8 @@ class AnimatedStickers(
             ) = value.allocationByteCount
         }
 
-    /** Files not drawn again until [clear]: their renderer threw on them, or their frames do not fit ([drawFrame]). */
-    private val failed = ConcurrentHashMap.newKeySet<Int>()
+    /** Files that failed to draw; every decoded animation goes through its guard. */
+    private val failures = StickerFailures(logProblems) { decoded.remove(it) }
 
     /** How many times [clear] ran: an animation whose download began before the last one is not kept. */
     @Volatile
@@ -108,10 +107,9 @@ class AnimatedStickers(
      * decode side by side on [renderDispatcher]: no sticker waits for another's file.
      */
     internal suspend fun animation(fileId: Int): StickerAnimation? {
-        if (fileId in failed) return null
-        decoded[fileId]?.let { return it }
+        if (fileId in failures) return null
         val since = generation
-        return downloadedPath(fileId)?.let { path ->
+        return decoded[fileId] ?: downloadedPath(fileId)?.let { path ->
             val lock = decoding.getOrPut(fileId) { Mutex() }
             try {
                 lock.withLock { decoded[fileId] ?: decode(fileId, path, since) }
@@ -131,9 +129,9 @@ class AnimatedStickers(
         path: String,
         since: Int,
     ): StickerAnimation? =
-        withContext(renderDispatcher) { decoder.decode(File(path)) }?.also {
-            if (generation == since) decoded.put(fileId, it)
-        }
+        withContext(renderDispatcher) { decoder.decode(File(path)) }
+            ?.let { failures.guard(fileId, it) }
+            ?.also { if (generation == since) decoded.put(fileId, it) }
 
     /**
      * The first frame of [animation] (file [fileId]) at [width] × [height] pixels, from the frame cache; null when it
@@ -152,47 +150,13 @@ class AnimatedStickers(
             withContext(dispatcherFor(animation)) {
                 val renderer = animation.newRenderer()
                 try {
-                    createBitmap(width, height).takeIf { drawFrame(fileId, renderer, 0, it) }
+                    createBitmap(width, height).takeIf { renderer.render(0, it) }
                 } finally {
                     renderer.release()
                 }
             }
         if (bitmap != null && generation == since) firstFrames.put(key, bitmap)
         return bitmap
-    }
-
-    /**
-     * Has [renderer] draw frame [frame] of file [fileId] into [bitmap]; false when it did not. Sticker files come from
-     * the network: nothing their renderer throws gets out, and a file it throws on, or reports at fault
-     * ([StickerFrameRenderer.problem]), is not drawn again until [clear].
-     */
-    // A file is untrusted input, and a renderer can fail on it in ways no list of exceptions covers: none may crash.
-    @Suppress("TooGenericExceptionCaught")
-    internal fun drawFrame(
-        fileId: Int,
-        renderer: StickerFrameRenderer,
-        frame: Int,
-        bitmap: Bitmap,
-    ): Boolean {
-        val drawn =
-            try {
-                renderer.render(frame, bitmap)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                fail(fileId, "${e.javaClass.simpleName}, ${renderer.problem ?: "no sizes"}")
-                return false
-            }
-        if (!drawn) renderer.problem?.let { fail(fileId, it) }
-        return drawn
-    }
-
-    private fun fail(
-        fileId: Int,
-        problem: String,
-    ) {
-        decoded.remove(fileId)
-        if (failed.add(fileId) && logProblems) Log.w(TAG, "A sticker could not be drawn: $problem")
     }
 
     /**
@@ -227,7 +191,7 @@ class AnimatedStickers(
      */
     fun clear() {
         generation++
-        failed.clear()
+        failures.clear()
         decoded.evictAll()
         firstFrames.evictAll()
     }
@@ -295,8 +259,6 @@ class AnimatedStickers(
 
         /** The most frames per second a sticker plays: TGS stickers are made at 60, and every other frame will do. */
         const val MAX_FRAMES_PER_SECOND = 30
-
-        private const val TAG = "AnimatedStickers"
 
         /** Threads that decode and render; drawing a frame takes a few milliseconds at most. */
         private const val RENDER_THREADS = 2
