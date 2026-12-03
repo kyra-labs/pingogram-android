@@ -1260,7 +1260,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   out, so Back composes nothing in the tab. The open chat is then a saved value next to the scaffold, not a
   destination of its navigator, because on one pane the scaffold shows only the navigator's current pane and
   navigating would take the list off the screen; it survives process death, and every way of opening a chat over the
-  list sets it (`ChatOverList.open`). A notification, a conversation shortcut, a chat widget, and a share or a link
+  list sets it (`ChatOverList.open`). A width change keeps the open chat without a navigation (`HandOverOnResize`):
+  narrower, the chat the detail pane showed covers the list; wider, the chat over the list moves to the detail pane.
+  A notification, a conversation shortcut, a chat widget, and a share or a link
   from another app open the chat in the pane too, through the Chats entry's request (`navigateToChat` with `inPane`):
   over the list on one pane, beside it on two. Chats opened from anywhere else (search, a chat from a chat, the
   viewer's "Show in chat") push `ChatRoute`, and the archive pushes it on every window. New chat

@@ -62,7 +62,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing
   it: Back, by the button or the back gesture, shows the list as you left it at once, without loading it again.
   A chat opened from a notification, a shortcut, a widget, or a share or link from another app opens the same way,
-  and beside the chat list on tablets and unfolded phones.
+  and beside the chat list on tablets and unfolded phones. Folding a phone or narrowing the window with a chat open
+  beside the list keeps the chat open over the list.
   With a keyboard, Back gives the focus to that chat's row, or to the list if the row is no longer on screen.
 - On tablets and unfolded phones, the rows of Chats and Contacts line up with the tab's title, as Settings' do.
 - The bars at the top of a conversation (pinned messages, voice chat, translate, scheduled messages, the welcome

@@ -98,9 +98,11 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   one shown; with fewer, they are pushed above the whole layout through those callbacks. A page in the extra pane
  *   opens what it links to in the pane itself (another profile, the members), a chat in the detail pane, media in the
  *   viewer, and the contact editor ([onEditContact]) above the layout.
- * - **Resizing**: the navigator keeps the chat and the page. Narrower, the most recent panes show, as pushed: the
- *   floating navigation bar steps aside and the top bars' back buttons return. Wider again, all of them. The history
- *   is saved, so both survive rotation, process death and switching tabs.
+ * - **Resizing** keeps the open chat ([HandOverOnResize]): narrower, the conversation the detail pane showed covers
+ *   the list ([ChatOverList]); wider, the conversation over the list moves to the detail pane. A page in the extra
+ *   pane stays in the navigator: narrower, the most recent panes show, as pushed, the floating navigation bar steps
+ *   aside and the top bars' back buttons return. The history and the chat over the list are saved, so both survive
+ *   rotation, process death and switching tabs.
  * - **Back**: predictive, through the navigator ([BACK_BEHAVIOR]): it closes the extra pane first (once the pages
  *   opened in it are popped), then the conversation, back to the list alone or to [NoChatSelected] beside it.
  *   Selection mode in the list handles back first, and never changes the chat shown.
@@ -187,7 +189,7 @@ internal fun ChatsListDetail(
         rememberPaneOpener(navigator, scope, twoPanes, threePanes = partitions > 2) {
             PaneCallbacks(onOpenChat, onOpenProfile, onOpenChatInfo, onOpenTopic, overList::open)
         }
-    HandOverOnTwoPanes(twoPanes, overList, opener)
+    HandOverOnResize(twoPanes, overList, opener)
     ShowChatEffect(chatToShow, opener, onChatShown)
     val tapChat = rememberChatTap(prefetch, scope, twoPanes, opener)
     // What was last shown keeps its pane while the pane leaves, so it does not turn empty as it slides out.
@@ -380,15 +382,24 @@ private fun ShowChatEffect(
     }
 }
 
-/** With two panes, the chat open over the list moves to the detail pane, beside the list, without a navigation. */
+/**
+ * Keeps the open chat as the window changes its panes, without a navigation of the app: with two panes, the chat open
+ * over the list moves to the detail pane, beside the list; with one, the chat the detail pane showed (with no page
+ * beside it) covers the list at once, the navigator going back to the list under it.
+ */
 @Composable
-private fun HandOverOnTwoPanes(
+private fun HandOverOnResize(
     twoPanes: Boolean,
     overList: ChatOverList,
     opener: PaneOpener,
 ) {
     LaunchedEffect(twoPanes, overList, opener) {
-        if (!twoPanes) return@LaunchedEffect
+        if (!twoPanes) {
+            val chatId = opener.detailChatId() ?: return@LaunchedEffect
+            overList.takeOver(chatId)
+            opener.closeChat()
+            return@LaunchedEffect
+        }
         val chatId = overList.handOver() ?: return@LaunchedEffect
         opener.open(chatId, opener.place.messageIn(chatId), opener.place.topicIn(chatId), beginsTrace = false)
     }
@@ -602,6 +613,12 @@ private class PaneOpener(
         if (current?.pane == ListDetailPaneScaffoldRole.Extra) show(pane = null)
         show(ListDetailPaneScaffoldRole.Extra, page.key)
     }
+
+    /** The chat the detail pane shows while it is the navigator's current pane; null if not. */
+    fun detailChatId(): Long? =
+        navigator.currentDestination
+            ?.takeIf { it.pane == ListDetailPaneScaffoldRole.Detail }
+            ?.let { ChatsPaneContent.of(it.contentKey)?.chatId }
 
     /** Closes the conversation and what is beside it, back to the list. */
     fun closeChat() {
