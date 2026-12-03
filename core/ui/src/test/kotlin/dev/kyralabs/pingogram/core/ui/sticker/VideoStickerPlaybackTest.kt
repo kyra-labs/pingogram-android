@@ -107,7 +107,7 @@ class VideoStickerPlaybackTest {
         val frames = mutableListOf<Int>()
         lateinit var player: StickerPlayer
         player =
-            StickerPlayer(stickers, animation, SIZE, SIZE, draws) {
+            StickerPlayer(stickers, FILE_ID, animation, SIZE, SIZE, draws) {
                 frames += player.frame
                 launch {
                     delay(lateMillis)
@@ -141,7 +141,7 @@ class VideoStickerPlaybackTest {
         val draws = MutableStateFlow(0L)
         val playing = Playing()
         playing.player =
-            StickerPlayer(stickers, animation, SIZE, SIZE, draws) {
+            StickerPlayer(stickers, FILE_ID, animation, SIZE, SIZE, draws) {
                 playing.shown++
                 draws.value++
             }

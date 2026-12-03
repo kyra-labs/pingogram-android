@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.ui.sticker
 
 import android.graphics.Bitmap
+import android.util.Log
 import android.util.LruCache
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -9,6 +10,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +50,8 @@ import kotlin.time.TimeSource
  *   little margin: at most [MAX_VIDEO_PLAYING] play at once ([videoSlots]), apart from the others, on threads of their
  *   own ([videoDispatcher]) so the others keep their pace; a renderer frees its decoders whenever its sticker stops.
  *   They hold still while [videoStill] is true: power saving's stickers or autoplay part.
+ * - **Malformed files**: a file whose renderer throws, or whose frames do not fit their size, keeps its still and is
+ *   not drawn again until [clear] ([drawFrame]); with [logProblems] (debug builds), why is logged once, in sizes only.
  *
  * File ids belong to one TDLib instance: [clear] after TDLib closes.
  */
@@ -64,6 +68,7 @@ class AnimatedStickers(
     internal val videoStill: StateFlow<Boolean> = still,
     internal val videoDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(MAX_VIDEO_PLAYING),
     private val videoPlayable: () -> Boolean = { false },
+    private val logProblems: Boolean = false,
 ) {
     /** One permit per sticker that may play now. */
     internal val slots = Semaphore(maxAnimating)
@@ -90,16 +95,20 @@ class AnimatedStickers(
             ) = value.allocationByteCount
         }
 
+    /** Files not drawn again until [clear]: their renderer threw on them, or their frames do not fit ([drawFrame]). */
+    private val failed = ConcurrentHashMap.newKeySet<Int>()
+
     /** How many times [clear] ran: an animation whose download began before the last one is not kept. */
     @Volatile
     private var generation = 0
 
     /**
      * The animation of TDLib file [fileId], downloading the file first if needed; null when it cannot be downloaded or
-     * holds no animation. A file is decoded once however many show it at a time, and different files decode side by
-     * side on [renderDispatcher]: no sticker waits for another's file.
+     * holds no animation, or failed to draw. A file is decoded once however many show it at a time, and different files
+     * decode side by side on [renderDispatcher]: no sticker waits for another's file.
      */
     internal suspend fun animation(fileId: Int): StickerAnimation? {
+        if (fileId in failed) return null
         decoded[fileId]?.let { return it }
         val since = generation
         return downloadedPath(fileId)?.let { path ->
@@ -126,26 +135,64 @@ class AnimatedStickers(
             if (generation == since) decoded.put(fileId, it)
         }
 
-    /** The first frame of [animation] (file [fileId]) at [width] × [height] pixels, from the frame cache. */
+    /**
+     * The first frame of [animation] (file [fileId]) at [width] × [height] pixels, from the frame cache; null when it
+     * cannot be drawn, and the sticker keeps its still.
+     */
     internal suspend fun firstFrame(
         fileId: Int,
         animation: StickerAnimation,
         width: Int,
         height: Int,
-    ): Bitmap {
+    ): Bitmap? {
         val key = FrameKey(fileId, width, height)
         firstFrames[key]?.let { return it }
         val since = generation
         val bitmap =
             withContext(dispatcherFor(animation)) {
                 val renderer = animation.newRenderer()
-                createBitmap(width, height).also {
-                    renderer.render(0, it)
+                try {
+                    createBitmap(width, height).takeIf { drawFrame(fileId, renderer, 0, it) }
+                } finally {
                     renderer.release()
                 }
             }
-        if (generation == since) firstFrames.put(key, bitmap)
+        if (bitmap != null && generation == since) firstFrames.put(key, bitmap)
         return bitmap
+    }
+
+    /**
+     * Has [renderer] draw frame [frame] of file [fileId] into [bitmap]; false when it did not. Sticker files come from
+     * the network: nothing their renderer throws gets out, and a file it throws on, or reports at fault
+     * ([StickerFrameRenderer.problem]), is not drawn again until [clear].
+     */
+    // A file is untrusted input, and a renderer can fail on it in ways no list of exceptions covers: none may crash.
+    @Suppress("TooGenericExceptionCaught")
+    internal fun drawFrame(
+        fileId: Int,
+        renderer: StickerFrameRenderer,
+        frame: Int,
+        bitmap: Bitmap,
+    ): Boolean {
+        val drawn =
+            try {
+                renderer.render(frame, bitmap)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                fail(fileId, "${e.javaClass.simpleName}, ${renderer.problem ?: "no sizes"}")
+                return false
+            }
+        if (!drawn) renderer.problem?.let { fail(fileId, it) }
+        return drawn
+    }
+
+    private fun fail(
+        fileId: Int,
+        problem: String,
+    ) {
+        decoded.remove(fileId)
+        if (failed.add(fileId) && logProblems) Log.w(TAG, "A sticker could not be drawn: $problem")
     }
 
     /**
@@ -180,6 +227,7 @@ class AnimatedStickers(
      */
     fun clear() {
         generation++
+        failed.clear()
         decoded.evictAll()
         firstFrames.evictAll()
     }
@@ -247,6 +295,8 @@ class AnimatedStickers(
 
         /** The most frames per second a sticker plays: TGS stickers are made at 60, and every other frame will do. */
         const val MAX_FRAMES_PER_SECOND = 30
+
+        private const val TAG = "AnimatedStickers"
 
         /** Threads that decode and render; drawing a frame takes a few milliseconds at most. */
         private const val RENDER_THREADS = 2

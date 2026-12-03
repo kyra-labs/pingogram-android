@@ -166,7 +166,7 @@ class AnimatedStickersTest {
 
             val small = stickers.firstFrame(FILE_ID, animation, 64, 64)
             val smallAgain = stickers.firstFrame(FILE_ID, animation, 64, 64)
-            val large = stickers.firstFrame(FILE_ID, animation, 128, 128)
+            val large = checkNotNull(stickers.firstFrame(FILE_ID, animation, 128, 128))
             stickers.clear()
             stickers.animation(FILE_ID)
 
@@ -208,7 +208,7 @@ class AnimatedStickersTest {
             val draws = MutableStateFlow(0L)
             var shown = 0
             val player =
-                StickerPlayer(saving, checkNotNull(saving.animation(FILE_ID)), 64, 64, draws) {
+                StickerPlayer(saving, FILE_ID, checkNotNull(saving.animation(FILE_ID)), 64, 64, draws) {
                     shown++
                     draws.value++
                 }
@@ -240,7 +240,7 @@ class AnimatedStickersTest {
             val draws = MutableStateFlow(0L)
             var shown = 0
             val player =
-                StickerPlayer(timed, checkNotNull(timed.animation(FILE_ID)), 64, 64, draws) {
+                StickerPlayer(timed, FILE_ID, checkNotNull(timed.animation(FILE_ID)), 64, 64, draws) {
                     shown++
                     draws.value++
                 }
@@ -273,7 +273,7 @@ class AnimatedStickersTest {
             val draws = MutableStateFlow(0L)
             // A busy device: every frame is drawn 100 ms after it is shown.
             val player =
-                StickerPlayer(timed, animation, 64, 64, draws) {
+                StickerPlayer(timed, FILE_ID, animation, 64, 64, draws) {
                     launch {
                         delay(LATE_DRAW_MILLIS)
                         draws.value++
@@ -297,14 +297,14 @@ class AnimatedStickersTest {
             files.state.value = FileState.Downloaded(pulseTgs(folder.root).path, size = 100)
             val animation = checkNotNull(oneSlot.animation(FILE_ID))
             val playingDraws = MutableStateFlow(0L)
-            val playingOne = StickerPlayer(oneSlot, animation, 64, 64, playingDraws) { playingDraws.value++ }
+            val playingOne = StickerPlayer(oneSlot, FILE_ID, animation, 64, 64, playingDraws) { playingDraws.value++ }
             val holding = launch { playingOne.playOnScreen(FocusedWindow) { playingDraws.value++ } }
             advanceTimeBy(SHORT_MILLIS)
             var onScreen = true
             var shown = 0
             val waitingDraws = MutableStateFlow(0L)
             val waitingOne =
-                StickerPlayer(oneSlot, animation, 64, 64, waitingDraws) {
+                StickerPlayer(oneSlot, FILE_ID, animation, 64, 64, waitingDraws) {
                     shown++
                     if (onScreen) waitingDraws.value++
                 }
@@ -340,7 +340,7 @@ class AnimatedStickersTest {
                         }
                 }
             val brokenDraws = MutableStateFlow(0L)
-            val brokenOne = StickerPlayer(oneSlot, broken, 64, 64, brokenDraws) { brokenDraws.value++ }
+            val brokenOne = StickerPlayer(oneSlot, FILE_ID + 1, broken, 64, 64, brokenDraws) { brokenDraws.value++ }
             val failing = launch { brokenOne.playOnScreen(FocusedWindow) { brokenDraws.value++ } }
             advanceTimeBy(SHORT_MILLIS)
 
@@ -349,7 +349,7 @@ class AnimatedStickersTest {
             var shown = 0
             val draws = MutableStateFlow(0L)
             val next =
-                StickerPlayer(oneSlot, animation, 64, 64, draws) {
+                StickerPlayer(oneSlot, FILE_ID, animation, 64, 64, draws) {
                     shown++
                     draws.value++
                 }

@@ -127,10 +127,12 @@ private class AnimatedStickerNode(
     ) {
         val stickers = stickers
         val animation = stickers.animation(fileId) ?: return
-        show(stickers.firstFrame(fileId, animation, width, height).asImageBitmap())
+        // Without a first frame, the sticker keeps its still.
+        val first = stickers.firstFrame(fileId, animation, width, height) ?: return
+        show(first.asImageBitmap())
         onFirstFrame()
         if (!stickers.plays(animation)) return
-        StickerPlayer(stickers, animation, width, height, draws, ::show)
+        StickerPlayer(stickers, fileId, animation, width, height, draws, ::show)
             .playOnScreen(
                 currentValueOf(LocalWindowInfo).focusedUnless(currentValueOf(LocalAnimationsPaused)),
                 ::invalidateDraw,
