@@ -1254,9 +1254,15 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   (`material3-adaptive`) so list + conversation show side by side; the same `ChatScreen`
   composable is reused in the detail pane. `:app` composes it (`ChatsListDetail`, a
   `NavigableListDetailPaneScaffold`) from `feature:chats`' `ChatListPane` and `feature:chat`'s
-  `ChatPane`; the navigator holds the open chat. With one pane (compact, medium) a tap still pushes
-  `ChatRoute`, and the archive pushes it on every window. New chat (`NewChatRoute`, `feature:chats`) is pushed above
-  the Chats tab on every window too; a contact's chat takes its place on the back stack, so back from the chat
+  `ChatPane`; with two panes the navigator holds the open chat. With one pane (compact, medium) a chat opened from
+  the list is drawn over it (`:app`'s `ChatOverList`, on `core:ui`'s `CoveringPanes`;
+  `docs/adr/0049-chat-list-under-the-conversation.md`): the list stays composed under it, held at CREATED and not laid
+  out, so Back composes nothing in the tab. The open chat is then a saved value next to the scaffold, not a
+  destination of its navigator, because on one pane the scaffold shows only the navigator's current pane and
+  navigating would take the list off the screen; it survives process death, and every way of opening a chat over the
+  list sets it (`ChatOverList.open`). Chats opened from anywhere else (search, a chat from a chat, the viewer's "Show
+  in chat") push `ChatRoute`, and the archive pushes it on every window. New chat (`NewChatRoute`, `feature:chats`)
+  is pushed above the Chats tab on every window too; a contact's chat takes its place on the back stack, so back from the chat
   returns to the chat list. With a hardware keyboard (`:app`'s `PaneKeyboard`), the list pane is one focus group that
   restores its last focused row; a chat opened from it in keyboard mode hands `ChatPane` `focusComposer`, which the
   conversation passes to its composer's `ComposerFocusState` once; Esc that the conversation did not take gives the

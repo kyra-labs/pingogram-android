@@ -516,7 +516,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - `benchmark/` module: `StartupBenchmark`, `ChatListScrollBenchmark`,
   `ConversationScrollBenchmark`, `OpenChatBenchmark`, `CloseChatBenchmark`, `SendMessageBenchmark`,
   `OpenMediaBenchmark`, `CatchUpBenchmark`, `BookmarksScrollBenchmark`, `CallsAndStoriesBenchmark`,
-  `ChatListIdleMemoryBenchmark`;
+  `ChatListIdleMemoryBenchmark`, `VideoStickerBenchmark` (frame timing with two video stickers playing, no budget;
+  needs two video stickers as the latest messages in Saved Messages);
   generates Baseline Profiles.
   It drives `:app`'s `foss` flavor in two build types the Baseline Profile plugin adds:
   `benchmarkRelease` (R8 like `release`) for benchmarks and `nonMinifiedRelease` for profile

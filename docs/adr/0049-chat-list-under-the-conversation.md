@@ -39,11 +39,13 @@ What exists today:
 
 1. **The conversation opened from the Chats tab is its detail pane on every width.** On one pane, compact and medium
    windows alike (owner, 2026-12-02), the pane is drawn **over** the list rather than instead of it: `ChatsListDetail`
-   lays the list and the conversation in a `core:ui` layer pair (working name `CoveringPanes`) in place of the
-   scaffold's single-pane layout; on expanded windows nothing changes. The conversation is not an overlay destination:
-   an overlay is drawn above the whole `NavHost`, so the profile, chat info, pinned messages and every other page pushed
-   from a conversation would land under it, and the shell (which skips floating entries) would show the navigation bar
-   over it. As a pane of the Chats destination, everything pushed from it is pushed above the Chats entry as today, and
+   lays the scaffold, showing the list, under the conversation in a `core:ui` layer pair (`CoveringPanes`); on expanded
+   windows nothing changes. On one pane the open chat is a saved value next to the scaffold, not a destination of its
+   navigator: the scaffold shows only the navigator's current pane, so navigating it would take the list off the
+   screen. That value survives process death, and every entry point that opens the pane sets it. The conversation is
+   not an overlay destination: an overlay is drawn above the whole `NavHost`, so the profile, chat info, pinned
+   messages and every other page pushed from a conversation would land under it, and the shell (which skips floating
+   entries) would show the navigation bar over it. As a pane of the Chats destination, everything pushed from it is pushed above the Chats entry as today, and
    Back from those pages returns to the conversation with the list still under it.
 
 2. **What covers what.**
@@ -62,14 +64,13 @@ What exists today:
      state as it follows the screen entry now).
 
 3. **Back stack, predictive back, restore.**
-   - Back with the pane open closes the pane (the pane navigator's `PopUntilCurrentDestinationChange`, as on expanded
-     windows); a second Back leaves the Chats tab as today.
+   - Back with the pane open closes the pane (clears the saved chat); a second Back leaves the Chats tab as today.
    - Predictive back is the conversation's own gesture: from its start the list is placed again and the conversation
      follows `predictiveBackPopExit` (90% and a fade on the slow effects spring) in a graphics layer, seeking with the
      gesture; a cancelled gesture covers the list again.
-   - Process death restores the pane from the pane navigator's saved state (the chat id and its place), with the list's
-     saved scroll position under it, as the expanded detail pane restores today; the conversation's view model is
-     scoped to the pane entry as there.
+   - Process death restores the pane from its saved value (the chat id, and its place in the pane opener's saved
+     state), with the list's saved scroll position under it; the conversation's view model is scoped to the pane, as
+     in the expanded detail pane.
    - A width change keeps the open chat: compact → expanded shows it beside the list, expanded → compact over it,
      without a navigation (today a pushed chat stays pushed on expanded windows). `rememberChatBesideList` and
      `twoPanes` then read the same breakpoint.
