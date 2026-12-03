@@ -983,6 +983,13 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   anything it does not open (invoices and Stars purchases included) a snackbar, never a browser. `MiniAppProfiles` keeps one WebView profile per account (`miniapps-<slot>`), deleted
   when the account leaves the device (started with `:app`'s other starters); without profiles, cookies and storage are
   cleared when a Mini App closes.
+  Whether WebView can run the bridge is the device's, like the other device checks (`@Singleton`, `DeviceModule`), and
+  shared by every entry point, which feature modules cannot share among themselves: `core:domain`'s
+  `WebViewSupportRepository` (`AndroidWebViewSupportRepository`, `core:data`) asks androidx.webkit's own
+  `WebViewFeature` checks (`WEB_MESSAGE_LISTENER`, `DOCUMENT_START_SCRIPT`; no version is parsed) on the IO dispatcher,
+  when the user opens a Mini App, so nothing of WebView loads as the process starts (ADR point 7). Without them the
+  snackbar's "Update" opens WebView's app page (`core:ui`'s `LocalWebViewUpdateLauncher`, which `:app` provides with
+  `openWebViewAppPage`: Google Play's page in `gms`, the system's app details otherwise or where Play is missing).
 - **Inline bots** (FR-C5, "@gif cats"): `core:domain`'s `InlineBotRepository` (`TdlibInlineBotRepository`, `core:data`,
   no cache: TDLib keeps the users it resolved and recent answers) finds the bot a typed username names
   (`searchPublicChat`, then `getUser`'s `userTypeBot.is_inline`, `inline_query_placeholder`, `need_location`; a username
