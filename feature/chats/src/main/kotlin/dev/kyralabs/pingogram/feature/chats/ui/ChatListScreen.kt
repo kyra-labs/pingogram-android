@@ -91,6 +91,9 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
+import dev.kyralabs.pingogram.feature.chats.navigation.LocalChatRowFocus
+import dev.kyralabs.pingogram.feature.chats.navigation.rowFocus
+import dev.kyralabs.pingogram.feature.chats.navigation.rowFocusList
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewStates
 import kotlinx.collections.immutable.ImmutableList
@@ -421,7 +424,7 @@ private fun ChatList(
     val maxWidth = MaterialTheme.sizes.contentMaxWidth - inset * 2
     val rowMotion = MaterialTheme.motionScheme
     LazyColumn(
-        modifier = modifier.testTag(CHAT_LIST_TEST_TAG),
+        modifier = modifier.testTag(CHAT_LIST_TEST_TAG).rowFocusList(LocalChatRowFocus.current, listState, active),
         state = listState,
         contentPadding = remember(contentPadding, inset) { contentPadding.plusSides(inset) },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -441,7 +444,7 @@ private fun ChatList(
                 open = selection == null && item.id == openChatId,
                 onEvent = onEvent,
                 segment = segment,
-                modifier = Modifier.listRow(this, maxWidth, rowMotion).then(extra),
+                modifier = Modifier.listRow(this, maxWidth, rowMotion).rowFocus(item.id).then(extra),
             )
         }
         chatsWithCommunities(
