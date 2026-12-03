@@ -395,7 +395,7 @@ const val OVERLAY_TEST_TAG = "overlay"
 const val OVERLAY_ENTER_TIMEOUT_MILLIS = 500L
 
 /** Content below an overlay: no touches reach it through the overlay, and no focus or screen reader enters it. */
-private val Covered =
+internal val Covered =
     Modifier
         .clearAndSetSemantics {}
         .focusProperties { canFocus = false }
