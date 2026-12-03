@@ -289,9 +289,9 @@ Platform, each an ADR for the owner first (owner decision 2026-11-28):
   protocol rather than the connector; the phone tests with several distributors remain before the release
 - [x] Mini Apps (bots' web apps): an ADR on TDLib's web app functions, a WebView with Telegram's bridge, what it must
   not allow (no payments, §1.2), third-party web content under `PRIVACY.md`, and Telegram's terms; a switch, off by
-  default. Built as `docs/adr/0044-mini-apps.md` planned (#1074, #1106–#1252, and the entry points' outdated-WebView
-  refusal after #1252), its last gaps the menu's "Privacy policy" (#1249) and the outdated-WebView check (#1252); the
-  hand tests on a phone (`docs/TESTING.md`, Mini Apps) remain before the release
+  default. Built as `docs/adr/0044-mini-apps.md` planned (#1074, #1106–#1256), its last gaps the menu's "Privacy
+  policy" (#1249) and the outdated-WebView check (#1252, #1256); the hand tests on a phone (`docs/TESTING.md`, Mini
+  Apps) remain before the release
 - [x] F-Droid's inclusion policy checked (`docs/adr/0030-calls-in-the-fdroid-build.md`): not pursued for now, as it
   would make the Telegram API values public, and no engine spike (owner, 2026-11-29); revisited in January 2027
 
