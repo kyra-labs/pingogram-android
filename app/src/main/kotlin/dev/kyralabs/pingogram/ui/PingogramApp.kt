@@ -125,7 +125,7 @@ import dev.kyralabs.pingogram.share.IncomingShare
  * [SharedTransitionLayout] around the navigation and the `NavHost`, whose scope goes down through
  * [LocalSharedTransitionScope] to both, and the button is away while search shows ([rememberSearchOpen]).
  *
- * [chatToOpen] (from a notification) is opened above the chat list once the account is logged in, then reported to
+ * [chatToOpen] (from a notification) is opened in the Chats tab's pane once the account is logged in, then reported to
  * [onChatOpened]; nobody logged in drops it ([PingogramNavHost]).
  *
  * Telegram links (`docs/adr/0013-deep-links.md`) open through [links]: [linkToOpen], the one another app opened

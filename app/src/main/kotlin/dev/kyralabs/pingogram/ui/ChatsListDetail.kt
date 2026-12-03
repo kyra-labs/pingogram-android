@@ -89,9 +89,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Opening a chat**: with two panes, a tap shows the chat in the detail pane, in place of the one shown (the
  *   navigator's history never holds more than the list, one chat and one page beside it), and its row looks selected.
  *   With one pane, a chat opened from the list covers it ([ChatOverList]), the list staying composed under it, and
- *   Back closes it; opened from anywhere else, [onOpenChat] pushes it full screen. A chat another screen asks for
- *   ([chatToShow]: a deep link, full-screen search, a profile's "Message") opens beside the list, or pushed with one
- *   pane, then [onChatShown]. A topic a forum's row names opens that topic's conversation as its chat opens.
+ *   Back closes it; opened from anywhere else, [onOpenChat] pushes it full screen. A chat asked for from elsewhere
+ *   ([chatToShow]: a notification, a conversation shortcut, a chat widget, a share or a link from another app; beside
+ *   the list, a deep link, full-screen search, a profile's "Message") opens in the pane, over the list with one, then
+ *   [onChatShown]. A topic a forum's row names opens that topic's conversation as its chat opens.
  * - **Profiles and info pages**: with three panes, the conversation's title, a sender or a mention opens the profile
  *   ([onOpenProfile]'s user) or the info page ([onOpenChatInfo]'s chat) in the extra pane beside it, in place of the
  *   one shown; with fewer, they are pushed above the whole layout through those callbacks. A page in the extra pane
@@ -374,8 +375,7 @@ private fun ShowChatEffect(
     val currentOnChatShown by rememberUpdatedState(onChatShown)
     LaunchedEffect(chatToShow, opener) {
         if (chatToShow == null) return@LaunchedEffect
-        val messageId = chatToShow.messageId
-        if (messageId == null) opener.openChat(chatToShow.chatId) else opener.openMessage(chatToShow.chatId, messageId)
+        opener.open(chatToShow.chatId, chatToShow.messageId, overList = true)
         currentOnChatShown()
     }
 }
@@ -534,8 +534,8 @@ private class PaneOpener(
 
     /**
      * Opens chat [chatId], at [messageId] or in its forum topic [topicId] if either is given; with one pane, over
-     * the list if it opens from the list ([overList]), else pushed. Its open-chat trace begins here unless it began at
-     * the tap ([beginsTrace] false, [ChatTap]).
+     * the list if it opens from the list or comes to the pane from elsewhere ([overList]), else pushed. Its open-chat
+     * trace begins here unless it began at the tap ([beginsTrace] false, [ChatTap]).
      */
     fun open(
         chatId: Long,

@@ -8,7 +8,8 @@ import dev.kyralabs.pingogram.core.domain.model.LinkTarget
 sealed interface LinkEffect {
     /**
      * Opens the screen of [target] (`openLinkTarget`). [fromOutside]: the link came from another app, so a chat opens
-     * above the chat list, as from a notification; a link tapped in the app opens above the screen it was tapped on.
+     * in the Chats tab's pane, as from a notification; a link tapped in the app opens above the screen it was tapped
+     * on.
      */
     data class Open(
         val target: LinkTarget,
