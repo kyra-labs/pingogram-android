@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.benchmark
 
 import android.media.Image
 import android.media.MediaCodec
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.view.Surface
@@ -9,12 +10,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 
 /**
  * One VP9 stream of a test asset through the platform's software decoder (`c2.android.vp9.decoder`), the one
- * `docs/adr/0048-animated-content-plays-in-the-chat.md` chose, a frame at a time: to [surface] when there is one,
- * otherwise to memory the CPU reads ([image]). For [VideoStickerFramesProbe].
+ * `docs/adr/0048-animated-content-plays-in-the-chat.md` chose, or the phone's choice where it has no such decoder
+ * ([pinned]); a frame at a time, to [surface] when there is one, otherwise to memory the CPU reads ([image]). For
+ * [VideoStickerFramesProbe].
  */
 internal class FrameDecoder private constructor(
     private val extractor: MediaExtractor,
     private val codec: MediaCodec,
+    private val pinned: Boolean,
 ) : AutoCloseable {
     private val info = MediaCodec.BufferInfo()
     private var inputDone = false
@@ -22,6 +25,14 @@ internal class FrameDecoder private constructor(
     /** The format of the decoder's output, once it has said; its `color-format` is the layout it writes. */
     var outputFormat: MediaFormat? = null
         private set
+
+    /** Which decoder runs, for the results. */
+    override fun toString(): String =
+        if (pinned) {
+            "decoder ${codec.name} (pinned)"
+        } else {
+            "decoder ${codec.name} (the phone's choice: it has no $DECODER)"
+        }
 
     /** The index of the next decoded frame's output buffer, or null at the end of the stream. */
     fun next(): Int? {
@@ -101,10 +112,16 @@ internal class FrameDecoder private constructor(
                     extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_VIDEO_VP9
                 }
             extractor.selectTrack(track)
-            val codec = MediaCodec.createByCodecName(DECODER)
+            val pinned = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { it.name == DECODER }
+            val codec =
+                if (pinned) {
+                    MediaCodec.createByCodecName(DECODER)
+                } else {
+                    MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_VP9)
+                }
             codec.configure(extractor.getTrackFormat(track), surface, null, 0)
             codec.start()
-            return FrameDecoder(extractor, codec)
+            return FrameDecoder(extractor, codec, pinned)
         }
     }
 }

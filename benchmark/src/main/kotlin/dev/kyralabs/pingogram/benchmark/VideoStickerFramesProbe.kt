@@ -19,6 +19,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -33,7 +34,9 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 @RequiresApi(Build.VERSION_CODES.Q)
 class VideoStickerFramesProbe {
-    private val results = StringBuilder()
+    /** Where Gradle copies files back from the phone, when the runner names such a place. */
+    private val output =
+        InstrumentationRegistry.getArguments().getString(OUTPUT_DIR_ARGUMENT)?.let { File(it, "VideoStickerProbe.txt") }
 
     @Before
     fun androidTenOrLater() = assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
@@ -46,32 +49,56 @@ class VideoStickerFramesProbe {
     @Test
     fun rgbaBuffers() = probeBuffers("RGBA_8888", PixelFormat.RGBA_8888)
 
-    /** The fallback: both streams decoded to CPU memory, then converted to one ARGB bitmap per frame. */
+    /**
+     * The fallback as first measured: both streams decoded to CPU memory, then each pixel read from the decoder's
+     * buffers with `ByteBuffer.get(index)` and converted to ARGB. Kept to compare with [cpuFallbackCopied].
+     */
     @Test
-    fun cpuFallback() {
+    fun cpuFallbackDirect() {
+        fallback("cpuFallbackDirect", directConversion(SIZE))
+    }
+
+    /** The fallback with each plane copied once per frame into arrays, then converted from them ([CopiedPlanes]). */
+    @Test
+    fun cpuFallbackCopied() {
+        fallback("cpuFallbackCopied", copiedConversion(SIZE))
+    }
+
+    /** Two stickers at once, as the sticker pipeline's two render threads play them: [cpuFallbackCopied] on each. */
+    @Test
+    fun cpuFallbackCopiedTwoAtOnce() {
+        val threads = Executors.newFixedThreadPool(2)
+        try {
+            val runs =
+                listOf(1, 2).map { n ->
+                    threads.submit { fallback("cpuFallbackCopiedTwoAtOnce, sticker $n", copiedConversion(SIZE)) }
+                }
+            for (run in runs) run.get()
+        } finally {
+            threads.shutdown()
+        }
+    }
+
+    /** Decodes the colour and alpha streams together, [LOOPS] times, and converts each frame with [conversion]. */
+    private fun fallback(
+        label: String,
+        conversion: FrameConversion,
+    ) {
         val colour = FrameDecoder.open(COLOUR_ASSET, surface = null)
         val alpha = FrameDecoder.open(ALPHA_ASSET, surface = null)
-        val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        val pixels = IntArray(SIZE * SIZE)
-        val decode = Timings()
-        val convert = Timings()
+        report("$label: colour $colour; alpha $alpha")
+        val stages = Stages()
         try {
             repeat(LOOPS) { loop ->
+                // The first loop warms the codecs and the JIT.
+                stages.counting = loop > 0
                 colour.rewind()
                 alpha.rewind()
                 do {
-                    val started = SystemClock.elapsedRealtimeNanos()
-                    val c = colour.next()
-                    val a = alpha.next()
-                    val decoded = SystemClock.elapsedRealtimeNanos()
+                    val (c, a) = stages.time("decode both streams") { colour.next() to alpha.next() }
                     if (c != null && a != null) {
-                        colour.image(c).use { yuv -> alpha.image(a).use { mask -> toArgb(yuv, mask, pixels, SIZE) } }
-                        bitmap.setPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
-                        val converted = SystemClock.elapsedRealtimeNanos()
-                        // The first loop warms the codecs and the JIT.
-                        if (loop > 0) {
-                            decode += decoded - started
-                            convert += converted - decoded
+                        colour.image(c).use { yuv ->
+                            alpha.image(a).use { mask -> conversion.convert(yuv, mask, stages) }
                         }
                     }
                     c?.let(colour::release)
@@ -82,9 +109,8 @@ class VideoStickerFramesProbe {
             colour.close()
             alpha.close()
         }
-        report("cpu fallback, per frame: decode both streams $decode; convert to ARGB $convert")
-        report("budget: one sticker per render thread at 30 fps is ${FRAME_BUDGET_MS} ms a frame")
-        flush("cpuFallback")
+        report("$label, per frame: $stages")
+        report("$label, budget: one sticker per render thread at 30 fps is $FRAME_BUDGET_MS ms a frame")
     }
 
     private fun probeBuffers(
@@ -110,6 +136,7 @@ class VideoStickerFramesProbe {
         report("$name reader: format 0x${reader.imageFormat.toString(HEX)}, usage GPU_SAMPLED_IMAGE")
         try {
             val decoder = FrameDecoder.open(COLOUR_ASSET, reader.surface)
+            report("$name: $decoder")
             try {
                 val index = decoder.next()
                 report("$name decoder output format: ${decoder.outputFormat}")
@@ -127,7 +154,6 @@ class VideoStickerFramesProbe {
         } finally {
             reader.close()
             thread.quitSafely()
-            flush(name)
         }
     }
 
@@ -155,35 +181,11 @@ class VideoStickerFramesProbe {
         }
     }
 
+    /** Logs [line] and adds it to [output] at once, so a run that stops early keeps what it found. */
+    @Synchronized
     private fun report(line: String) {
         Log.i(TAG, line)
-        results.appendLine(line)
-    }
-
-    /** Writes the results where Gradle copies them back from the device, when the runner names such a place. */
-    private fun flush(test: String) {
-        val directory = InstrumentationRegistry.getArguments().getString(OUTPUT_DIR_ARGUMENT) ?: return
-        File(directory, "VideoStickerProbe-$test.txt").writeText(results.toString())
-    }
-
-    /** Mean and worst of a series of durations, in milliseconds. */
-    private class Timings {
-        private var count = 0
-        private var total = 0L
-        private var worst = 0L
-
-        operator fun plusAssign(nanos: Long) {
-            count++
-            total += nanos
-            worst = maxOf(worst, nanos)
-        }
-
-        override fun toString(): String =
-            "mean %.2f ms, worst %.2f ms over %d frames".format(
-                total / count.coerceAtLeast(1) / NANOS_PER_MS,
-                worst / NANOS_PER_MS,
-                count,
-            )
+        output?.appendText(line + "\n")
     }
 
     private companion object {
@@ -195,7 +197,6 @@ class VideoStickerFramesProbe {
         const val LOOPS = 4
         const val IMAGE_TIMEOUT_MS = 2_000L
         const val FRAME_BUDGET_MS = 33.3
-        const val NANOS_PER_MS = 1_000_000.0
         const val HEX = 16
         const val OUTPUT_DIR_ARGUMENT = "additionalTestOutputDir"
 

@@ -39,19 +39,19 @@ internal fun toArgb(
 }
 
 /** A fixed-point sum ([FIXED_SHIFT] fraction bits) as one 0–255 channel. */
-private fun channel(fixed: Int): Int = ((fixed + FIXED_HALF) shr FIXED_SHIFT).coerceIn(0, BYTE)
+internal fun channel(fixed: Int): Int = ((fixed + FIXED_HALF) shr FIXED_SHIFT).coerceIn(0, BYTE)
 
 // BT.601 limited range in 8.8 fixed point: 1.164, 1.596, 0.391, 0.813, 2.018.
-private const val LUMA_SCALE = 298
-private const val CR_TO_RED = 409
-private const val CB_TO_GREEN = 100
-private const val CR_TO_GREEN = 208
-private const val CB_TO_BLUE = 516
-private const val LUMA_OFFSET = 16
-private const val CHROMA_OFFSET = 128
-private const val FIXED_SHIFT = 8
-private const val FIXED_HALF = 128
-private const val BYTE = 0xFF
-private const val ALPHA_SHIFT = 24
-private const val RED_SHIFT = 16
-private const val GREEN_SHIFT = 8
+internal const val LUMA_SCALE = 298
+internal const val CR_TO_RED = 409
+internal const val CB_TO_GREEN = 100
+internal const val CR_TO_GREEN = 208
+internal const val CB_TO_BLUE = 516
+internal const val LUMA_OFFSET = 16
+internal const val CHROMA_OFFSET = 128
+internal const val FIXED_SHIFT = 8
+internal const val FIXED_HALF = 128
+internal const val BYTE = 0xFF
+internal const val ALPHA_SHIFT = 24
+internal const val RED_SHIFT = 16
+internal const val GREEN_SHIFT = 8
