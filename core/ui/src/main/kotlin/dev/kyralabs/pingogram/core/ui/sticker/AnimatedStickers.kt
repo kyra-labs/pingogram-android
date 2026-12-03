@@ -44,6 +44,11 @@ import kotlin.time.TimeSource
  *   [loop] is false (Settings → Stickers → "Loop animated stickers" off), each plays once where it shows, then rests on
  *   its first frame.
  *
+ * - **Video stickers** (`docs/adr/0048-animated-content-plays-in-the-chat.md`) draw on the CPU at a cost that leaves
+ *   little margin: at most [MAX_VIDEO_PLAYING] play at once ([videoSlots]), apart from the others, on threads of their
+ *   own ([videoDispatcher]) so the others keep their pace; a renderer frees its decoders whenever its sticker stops.
+ *   They hold still while [videoStill] is true: power saving's stickers or autoplay part.
+ *
  * File ids belong to one TDLib instance: [clear] after TDLib closes.
  */
 @Stable
@@ -56,9 +61,14 @@ class AnimatedStickers(
     internal val still: StateFlow<Boolean> = MutableStateFlow(false),
     internal val loop: StateFlow<Boolean> = MutableStateFlow(true),
     internal val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    internal val videoStill: StateFlow<Boolean> = still,
+    internal val videoDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(MAX_VIDEO_PLAYING),
 ) {
     /** One permit per sticker that may play now. */
     internal val slots = Semaphore(maxAnimating)
+
+    /** One permit per video sticker that may play now. */
+    internal val videoSlots = Semaphore(MAX_VIDEO_PLAYING)
 
     private val decoded =
         object : LruCache<Int, StickerAnimation>(DECODED_BYTES) {
@@ -126,12 +136,26 @@ class AnimatedStickers(
         firstFrames[key]?.let { return it }
         val since = generation
         val bitmap =
-            withContext(renderDispatcher) {
-                createBitmap(width, height).also { animation.newRenderer().render(0, it) }
+            withContext(dispatcherFor(animation)) {
+                val renderer = animation.newRenderer()
+                createBitmap(width, height).also {
+                    renderer.render(0, it)
+                    renderer.release()
+                }
             }
         if (generation == since) firstFrames.put(key, bitmap)
         return bitmap
     }
+
+    /** Where [animation]'s frames are drawn. */
+    internal fun dispatcherFor(animation: StickerAnimation) =
+        if (animation.isVideo) videoDispatcher else renderDispatcher
+
+    /** The permits [animation] plays with. */
+    internal fun slotsFor(animation: StickerAnimation) = if (animation.isVideo) videoSlots else slots
+
+    /** While this is true, [animation] holds still. */
+    internal fun stillFor(animation: StickerAnimation) = if (animation.isVideo) videoStill else still
 
     /** The first frame of file [fileId] at [width] × [height] pixels if the frame cache holds it; never waits. */
     internal fun cachedFirstFrame(
@@ -210,6 +234,9 @@ class AnimatedStickers(
     companion object {
         /** `docs/PERFORMANCE.md` §4: at most this many stickers animate at once. */
         const val MAX_ANIMATING = 8
+
+        /** `docs/adr/0048-animated-content-plays-in-the-chat.md`: at most this many video stickers play at once. */
+        const val MAX_VIDEO_PLAYING = 2
 
         /** The most frames per second a sticker plays: TGS stickers are made at 60, and every other frame will do. */
         const val MAX_FRAMES_PER_SECOND = 30

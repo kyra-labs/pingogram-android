@@ -44,6 +44,8 @@ internal class VideoStickerAnimation(
 
     override val byteCount: Int = video.frames.sumOf { it.data.size + (it.alpha?.size ?: 0) }
 
+    override val isVideo: Boolean get() = true
+
     override fun newRenderer(): StickerFrameRenderer = VideoFrameRenderer(video) { open(video.width, video.height) }
 
     private companion object {

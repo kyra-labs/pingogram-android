@@ -10,6 +10,8 @@ import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import dev.kyralabs.pingogram.core.domain.repository.StickerSettingsRepository
 import dev.kyralabs.pingogram.core.ui.sticker.AnimatedStickers
 import dev.kyralabs.pingogram.core.ui.sticker.LottieStickerDecoder
+import dev.kyralabs.pingogram.core.ui.sticker.StickerFileDecoder
+import dev.kyralabs.pingogram.core.ui.sticker.VideoStickerDecoder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -21,8 +23,9 @@ import javax.inject.Singleton
  * The player of animated stickers (`core:ui` [AnimatedStickers], `docs/adr/0008-lottie-for-animated-stickers.md`),
  * which `MainActivity` hands to the composition. It plays the active account's files, and forgets its animations
  * whenever that changes or a TDLib closes, as the image loader does: file ids belong to one TDLib instance. Power
- * saving holds them at their first frame (`PowerSaving.stillStickers`), and with "Loop animated stickers" off each
- * plays once (`StickerSettings.loop`).
+ * saving holds them at their first frame (`PowerSaving.stillStickers`), and video stickers also while it turns
+ * autoplay off (`PowerSaving.noAutoplay`), as they are videos too. With "Loop animated stickers" off each plays once
+ * (`StickerSettings.loop`).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -37,7 +40,7 @@ object AnimatedStickersModule {
     ): AnimatedStickers =
         AnimatedStickers(
             files = ActiveAccountFiles(graphs),
-            decoder = LottieStickerDecoder(),
+            decoder = StickerFileDecoder(animated = LottieStickerDecoder(), video = VideoStickerDecoder()),
             still =
                 powerSaving.inEffect
                     .map { it.stillStickers }
@@ -46,6 +49,10 @@ object AnimatedStickersModule {
                 stickerSettings.settings
                     .map { it.loop }
                     .stateIn(scope, SharingStarted.Eagerly, initialValue = true),
+            videoStill =
+                powerSaving.inEffect
+                    .map { it.stillStickers || it.noAutoplay }
+                    .stateIn(scope, SharingStarted.Eagerly, initialValue = false),
         ).also { stickers ->
             scope.launch { graphs.staleAccountFiles().collect { stickers.clear() } }
         }
