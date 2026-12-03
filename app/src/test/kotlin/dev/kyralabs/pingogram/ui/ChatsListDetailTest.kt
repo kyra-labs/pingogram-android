@@ -5,7 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -32,7 +36,6 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -66,7 +69,9 @@ import dev.kyralabs.pingogram.feature.chats.R as ChatsR
 
 /**
  * The Chats tab's list-detail layout ([ChatsListDetail]) in the app shell: on an expanded window a tap shows the chat
- * beside the list instead of pushing [ChatRoute]; on compact ones it still pushes it; resizing keeps the open chat.
+ * beside the list instead of pushing [ChatRoute]; on compact ones it opens over the list
+ * (`docs/adr/0049-chat-list-under-the-conversation.md`), and Back composes nothing in the tab; resizing keeps the open
+ * chat.
  * The chat list and the conversation run their real view models and repositories on a [FakeTdlibClient] bound with
  * Hilt, with the chats of [ChatsScript]. Window sizes other than the configured one come from a
  * [DeviceConfigurationOverride]; saved state restoration stands in for the activity that a resize recreates.
@@ -94,6 +99,8 @@ class ChatsListDetailTest {
     val tdlibClient: TdlibClient = tdlib
 
     private lateinit var navController: NavHostController
+
+    private val counter = RecompositionCounter()
 
     /** The window size the app sees; null for the configured one. */
     private var windowSize by mutableStateOf<DpSize?>(null)
@@ -288,16 +295,15 @@ class ChatsListDetailTest {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun `on a compact window a tap still pushes the conversation full screen`() {
+    fun `on a compact window a tap opens the conversation over the list, without pushing it`() {
         setApp()
         awaitRow(ADA_TITLE)
 
         row(ADA_TITLE).performClick()
 
         awaitMessage(ADA)
-        val entry = navController.currentBackStackEntry
-        assertTrue(entry?.destination?.hasRoute<ChatRoute>() == true)
-        assertEquals(ADA, entry?.toRoute<ChatRoute>()?.chatId)
+        assertOnlyChatsTab()
+        assertNoRows()
         assertNoNavigation()
         assertEquals(listOf("+$ADA"), ChatsScript.openAndClose(tdlib))
         composeRule.onNode(hasContentDescription(string(ChatR.string.chat_back))).performClick()
@@ -309,14 +315,93 @@ class ChatsListDetailTest {
 
     @Test
     @Config(qualifiers = MEDIUM)
-    fun `on a medium window a tap still pushes the conversation full screen`() {
+    fun `on a medium window a tap opens the conversation over the list too`() {
         setApp()
         awaitRow(ADA_TITLE)
 
         row(ADA_TITLE).performClick()
 
         awaitMessage(ADA)
-        assertTrue(navController.currentDestination?.hasRoute<ChatRoute>() == true)
+        assertOnlyChatsTab()
+        assertNoRows()
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun `back from a conversation over the list composes nothing in the tab, and no row moves`() {
+        // Counting from before the app's first composition, so a composable composing again even once is counted.
+        var shown by mutableStateOf(false)
+        composeRule.setContent { if (shown) App() }
+        counter.start()
+        shown = true
+        awaitRow(GRACE_TITLE)
+        awaitSettled()
+        val before = listOf(ADA_TITLE, GRACE_TITLE).associateWith(::placeInList)
+        row(ADA_TITLE).performClick()
+        awaitMessage(ADA)
+        composeRule.mainClock.autoAdvance = false
+        counter.reset()
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        val composed =
+            (0 until BACK_FRAMES).flatMap { frame ->
+                composeRule.mainClock.advanceTimeByFrame()
+                composeRule.waitForIdle()
+                // From the first frame of Back the rows are there, where they were before the chat opened.
+                before.forEach { (title, place) -> assertEquals("$title in frame $frame", place, placeInList(title)) }
+                counter.recomposedOwn.map { "$frame:$it" }.also { counter.reset() }
+            }
+
+        // The layer pair follows the chat closing (as MediaViewerTransitionTest counts); the tab under it does not.
+        assertTrue("nothing composed: $composed", composed.any { LAYER_PAIR in it })
+        assertEquals("the tab composed", emptyList<String>(), composed.filter { name -> TAB.any { it in name } })
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertNoMessage(ADA)
+        tab(R.string.nav_chats).assertIsSelected()
+        assertOnlyChatsTab()
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun `a second tap on a chat opening over the list is ignored`() {
+        setApp()
+        awaitRow(ADA_TITLE)
+
+        row(ADA_TITLE).performTouchInput {
+            click()
+            advanceEventTime(SECOND_TAP_MILLIS)
+            click()
+        }
+
+        awaitMessage(ADA)
+        assertOnlyChatsTab()
+        assertEquals(listOf("+$ADA"), ChatsScript.openAndClose(tdlib))
+        pressBack()
+        awaitRow(ADA_TITLE)
+        assertNoMessage(ADA)
+        assertEquals(listOf("+$ADA", "-$ADA"), ChatsScript.openAndClose(tdlib))
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun `a conversation over the list survives saved state restoration, the list under it`() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent { App() }
+        awaitRow(ADA_TITLE)
+        row(ADA_TITLE).performClick()
+        awaitMessage(ADA)
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        awaitMessage(ADA)
+        assertOnlyChatsTab()
+        assertNoRows()
+        assertNoNavigation()
+        pressBack()
+        awaitRow(GRACE_TITLE)
+        assertNoMessage(ADA)
+        tab(R.string.nav_chats).assertIsSelected()
     }
 
     @Test
@@ -356,6 +441,30 @@ class ChatsListDetailTest {
         assertEquals(1, destinations.size)
         assertTrue(destinations.single().hasRoute<ChatsRoute>())
         assertNotEquals(true, navController.currentDestination?.hasRoute<ChatRoute>())
+    }
+
+    /** Where the row of chat [title] is in the list scrolling it: there still as the list's layer moves. */
+    private fun placeInList(title: String): Offset {
+        val node = row(title).fetchSemanticsNode()
+        val list = generateSequence(node.parent, SemanticsNode::parent).first { SemanticsActions.ScrollBy in it.config }
+        return node.positionInRoot - list.positionInRoot
+    }
+
+    /**
+     * Waits until the list composes nothing for longer than the header's count pace: its data still loading off the
+     * main thread (the Unanswered and Drafts buttons) would otherwise come while a conversation covers it, and catch up
+     * at Back, as it should, but in the frames counted.
+     */
+    private fun awaitSettled() {
+        var quiet = 0
+        val deadline = System.nanoTime() + TIMEOUT_MILLIS * NANOS_PER_MILLI
+        while (quiet < QUIET_ROUNDS) {
+            check(System.nanoTime() < deadline) { "never settled: ${counter.recomposedOwn}" }
+            counter.reset()
+            Thread.sleep(QUIET_ROUND_MILLIS)
+            composeRule.waitForIdle()
+            quiet = if (counter.recomposedOwn.isEmpty()) quiet + 1 else 0
+        }
     }
 
     private fun pressBack() {
@@ -415,7 +524,24 @@ class ChatsListDetailTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 5_000L
+        const val NANOS_PER_MILLI = 1_000_000L
         val COMPACT_SIZE = DpSize(411.dp, 891.dp)
+
+        /** Frames of the test clock (16 ms each) after Back: the springs settle well within them. */
+        const val BACK_FRAMES = 60
+
+        /** A second tap soon after the first, before the conversation's messages are read. */
+        const val SECOND_TAP_MILLIS = 100L
+
+        /** Rounds of real time in a row in which nothing composes, for [awaitSettled]. */
+        const val QUIET_ROUNDS = 4
+        const val QUIET_ROUND_MILLIS = 100L
+
+        /** The Chats tab's composables: its layout and its list. */
+        val TAB = listOf("dev.kyralabs.pingogram.ui.ChatsListDetailKt", "dev.kyralabs.pingogram.feature.chats.")
+
+        /** The layer pair the conversation leaves. */
+        const val LAYER_PAIR = "ChatOverListKt.ChatOverListLayout"
     }
 }
 
