@@ -190,6 +190,7 @@ fun PingogramApp(
     val searchOpen = rememberSearchOpen(navController, search)
     val openSearch = { navController.openSearch(search, docked = windowSizeClass.docksSearch()) }
     val headerActions = rememberChatListHeaderActions(navController, search, searchOpen, openSearch, accountMenu)
+    val chatComing = rememberChatComing(chatToOpen, shareToOpen)
     val newChatOpen by rememberNewChatOpen(navController)
     val openNewChat = remember(navController) { { navController.navigate(NewChatRoute) { launchSingleTop = true } } }
     val openNewContact = remember(navController) { { navController.navigateToNewContact() } }
@@ -261,6 +262,7 @@ fun PingogramApp(
                                     onPageOpened = onPageOpened,
                                     onOpenLinkTarget = { target -> links?.show(target) },
                                     shares = shares,
+                                    chatComing = chatComing,
                                 )
                             }
                         }
@@ -314,6 +316,19 @@ private fun AppContent(
     } else {
         navHost()
     }
+}
+
+/**
+ * Whether a chat that another app asked for is on its way to the Chats tab's pane: [chatToOpen] (a notification, a
+ * shortcut, a widget) or a Direct Share target's chat ([shareToOpen]). A link's chat is not known until it resolves.
+ */
+@Composable
+private fun rememberChatComing(
+    chatToOpen: ChatToOpen?,
+    shareToOpen: IncomingShare?,
+): () -> Boolean {
+    val coming = rememberUpdatedState(chatToOpen != null || shareToOpen?.chatId != null)
+    return remember { { coming.value } }
 }
 
 /**

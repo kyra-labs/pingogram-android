@@ -92,7 +92,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   Back closes it; opened from anywhere else, [onOpenChat] pushes it full screen. A chat asked for from elsewhere
  *   ([chatToShow]: a notification, a conversation shortcut, a chat widget, a share or a link from another app; beside
  *   the list, a deep link, full-screen search, a profile's "Message") opens in the pane, over the list with one, then
- *   [onChatShown]. A topic a forum's row names opens that topic's conversation as its chat opens.
+ *   [onChatShown]; at a cold start ([chatComing], before the request reaches the tab) the list is composed after the
+ *   conversation's first frame. A topic a forum's row names opens that topic's conversation as its chat opens.
  * - **Profiles and info pages**: with three panes, the conversation's title, a sender or a mention opens the profile
  *   ([onOpenProfile]'s user) or the info page ([onOpenChatInfo]'s chat) in the extra pane beside it, in place of the
  *   one shown; with fewer, they are pushed above the whole layout through those callbacks. A page in the extra pane
@@ -152,6 +153,7 @@ internal fun ChatsListDetail(
     onEditFolder: ((folderId: Int?) -> Unit)? = null,
     chatToShow: ChatToShow? = null,
     onChatShown: () -> Unit = {},
+    chatComing: () -> Boolean = { false },
     onOpenScheduledMessages: (chatId: Long) -> Unit = {},
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
     headerActions: ChatListHeaderActions? = null,
@@ -181,7 +183,10 @@ internal fun ChatsListDetail(
         ) { if (twoPanes) headerActions?.withOpenFeed { feedDocked = true } else headerActions }
     val keyboard = rememberPaneKeyboard()
     val rowFocus = remember { ChatRowFocus() }
-    val overList = rememberChatOverList(onUncovered = { chatId -> keyboard.focusRow(rowFocus, chatId) })
+    val overList =
+        rememberChatOverList(twoPanes, chatAsked = chatToShow != null, chatComing) { chatId ->
+            keyboard.focusRow(rowFocus, chatId)
+        }
     // The conversation shows alone in the floating navigation bar's window, like a pushed one, and so do search and
     // the docked feed.
     HideNavigationBar(hidden = !listVisible || ((search.isDocked || feedDocked) && !twoPanes))

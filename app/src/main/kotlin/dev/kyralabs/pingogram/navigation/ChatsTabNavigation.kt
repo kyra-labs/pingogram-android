@@ -26,7 +26,8 @@ import dev.kyralabs.pingogram.ui.ChatsListDetail
 
 /**
  * The Chats tab, [ChatsRoute]: the chat list beside the conversation and a page ([ChatsListDetail]); a chat opens with
- * [openChat], at a message or in a forum topic pushed as its chat would be, and media with [openMedia].
+ * [openChat], at a message or in a forum topic pushed as its chat would be, and media with [openMedia]. [chatComing]
+ * says another app asked for a chat that has not reached the tab yet.
  */
 internal fun NavGraphBuilder.chatsTab(
     navController: NavHostController,
@@ -34,6 +35,7 @@ internal fun NavGraphBuilder.chatsTab(
     headerActions: ChatListHeaderActions?,
     openChat: (chatId: Long) -> Unit,
     openMedia: (chatId: Long, messageId: Long) -> Unit,
+    chatComing: () -> Boolean = { false },
 ) {
     val openMessage = { chatId: Long, messageId: Long ->
         navController.navigate(ChatRoute(chatId, messageId)) { launchSingleTop = true }
@@ -68,6 +70,7 @@ internal fun NavGraphBuilder.chatsTab(
                 onEditFolder = navController::navigateToFolderEditor,
                 chatToShow = request.toChatToShow(),
                 onChatShown = { entry.savedStateHandle.chatShown() },
+                chatComing = chatComing,
                 onOpenScheduledMessages = navController::navigateToScheduledMessages,
                 onOpenMiniApp = navController::navigateToMiniApp,
                 onOpenTopic = navController::navigateToTopic,

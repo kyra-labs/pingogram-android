@@ -19,15 +19,17 @@ import java.util.IdentityHashMap
  * moves: their content skips unless its arguments changed, and is counted then.
  *
  * [start] it once the content is set, so it finds the content's recomposer; it then sees every composition of that
- * recomposer, subcompositions (lazy items, a `Scaffold`'s slots) included.
+ * recomposer, subcompositions (lazy items, a `Scaffold`'s slots) included. Given a [clock], it also records the
+ * composables that compose for the first time and when ([composedOwn]), for tests of which frame composes what.
  *
  * Copied from `feature:chat`'s (`docs/PERFORMANCE.md` §9), which counts only calls that did not skip, for the app's
  * own tests of what the whole shell composes (`MediaViewerTransitionTest`): the app depends on every feature, but not
  * on their test sources.
  */
 @OptIn(ExperimentalComposeRuntimeApi::class)
-class RecompositionCounter :
-    CompositionRegistrationObserver,
+class RecompositionCounter(
+    private val clock: (() -> Long)? = null,
+) : CompositionRegistrationObserver,
     CompositionObserver {
     private val seen: MutableSet<RecomposeScope> = Collections.newSetFromMap(IdentityHashMap())
 
@@ -35,6 +37,7 @@ class RecompositionCounter :
     private val entered = IdentityHashMap<RecomposeScope, String>()
     private val handles = mutableListOf<CompositionObserverHandle>()
     private val recompositions = mutableListOf<String>()
+    private val compositions = mutableListOf<FirstComposition>()
 
     /**
      * The composables that recomposed since the last [reset], once per recomposition: the function that started the
@@ -58,7 +61,13 @@ class RecompositionCounter :
         Recomposer.runningRecomposers.value.forEach { recomposer -> recomposer.observe(this)?.let(handles::add) }
     }
 
-    fun reset() = recompositions.clear()
+    /** Pingogram's own composables composed for the first time since the last [reset], in order ([clock] only). */
+    val composedOwn: List<FirstComposition> get() = compositions.filter { it.name.startsWith(OWN_PACKAGE) }
+
+    fun reset() {
+        recompositions.clear()
+        compositions.clear()
+    }
 
     override fun onCompositionRegistered(composition: ObservableComposition) {
         handles += composition.setObserver(this)
@@ -69,7 +78,10 @@ class RecompositionCounter :
     override fun onBeginComposition(composition: ObservableComposition) = Unit
 
     override fun onScopeEnter(scope: RecomposeScope) {
-        if (seen.add(scope)) return
+        if (seen.add(scope)) {
+            if (clock != null) restartGroupOwner(scope)?.let { compositions += FirstComposition(it, clock()) }
+            return
+        }
         restartGroupOwner(scope)?.let { entered[scope] = it }
     }
 
@@ -132,6 +144,12 @@ class RecompositionCounter :
         type: Class<*>,
         name: String,
     ): Any? = type.getDeclaredField(name).apply { isAccessible = true }.get(this)
+
+    /** A composable, as [recomposed] names it, that composed for the first time at the [clock]'s [time]. */
+    data class FirstComposition(
+        val name: String,
+        val time: Long,
+    )
 
     private companion object {
         const val START_RESTART_GROUP = "startRestartGroup"

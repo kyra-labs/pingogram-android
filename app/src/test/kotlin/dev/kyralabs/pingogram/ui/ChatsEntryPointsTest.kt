@@ -44,6 +44,7 @@ import dev.kyralabs.pingogram.navigation.TopLevelDestination
 import dev.kyralabs.pingogram.navigation.navigateToTopLevelDestination
 import dev.kyralabs.pingogram.navigation.openLinkTarget
 import dev.kyralabs.pingogram.navigation.openShare
+import dev.kyralabs.pingogram.share.IncomingShare
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
 import dev.kyralabs.pingogram.ui.ChatsScript.GRACE
@@ -95,6 +96,9 @@ class ChatsEntryPointsTest {
     /** The chat a notification, a conversation shortcut or a chat widget asks for, until the app opened it. */
     private var chatToOpen by mutableStateOf<ChatToOpen?>(null)
 
+    /** What another app shared, until the app opened it. */
+    private var shareToOpen by mutableStateOf<IncomingShare?>(null)
+
     @Test
     fun `a notification's chat opens over the list at a cold start`() {
         chatToOpen = ChatToOpen(ADA)
@@ -107,6 +111,61 @@ class ChatsEntryPointsTest {
         pressBack()
         awaitRow(ADA_TITLE)
         assertNoMessage(ADA)
+    }
+
+    @Test
+    fun `at a cold start, a notification's chat composes first and the list after the chat's first frame`() {
+        chatToOpen = ChatToOpen(ADA)
+        val counter = RecompositionCounter(clock = { composeRule.mainClock.currentTime })
+        var shown by mutableStateOf(false)
+        composeRule.setContent { if (shown) App() }
+        counter.start()
+        shown = true
+
+        awaitMessage(ADA)
+
+        assertListAfterChat(counter)
+        assertOverList()
+        pressBack()
+        awaitRow(ADA_TITLE)
+    }
+
+    @Test
+    fun `at a cold start, a Direct Share's chat composes first and the list after the chat's first frame`() {
+        hiltRule.inject()
+        shareToOpen = IncomingShare(SharedContent(FormattedText(SHARED_TEXT, persistentListOf())), chatId = ADA)
+        val counter = RecompositionCounter(clock = { composeRule.mainClock.currentTime })
+        var shown by mutableStateOf(false)
+        composeRule.setContent { if (shown) App() }
+        counter.start()
+        shown = true
+
+        awaitMessage(ADA)
+
+        assertListAfterChat(counter)
+        assertOverList()
+        awaitNode(hasText(SHARED_TEXT))
+    }
+
+    @Test
+    fun `a chat over the list restored from saved state composes first, the list after its first frame`() {
+        val restorationTester = StateRestorationTester(composeRule)
+        chatToOpen = ChatToOpen(ADA)
+        val counter = RecompositionCounter(clock = { composeRule.mainClock.currentTime })
+        var shown by mutableStateOf(false)
+        restorationTester.setContent { if (shown) App() }
+        counter.start()
+        shown = true
+        awaitMessage(ADA)
+        counter.reset()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        awaitMessage(ADA)
+
+        assertListAfterChat(counter)
+        assertOverList()
+        pressBack()
+        awaitRow(ADA_TITLE)
     }
 
     @Test
@@ -202,6 +261,14 @@ class ChatsEntryPointsTest {
 
     private fun setApp() = composeRule.setContent { App() }
 
+    /** [counter] saw the conversation compose, then the chat list, in a later frame. */
+    private fun assertListAfterChat(counter: RecompositionCounter) {
+        composeRule.waitUntil(TIMEOUT_MILLIS) { counter.composedOwn.any { CHAT_LIST_PANE in it.name } }
+        val chat = checkNotNull(counter.composedOwn.firstOrNull { CHAT_PANE in it.name }) { "no conversation composed" }
+        val list = counter.composedOwn.first { CHAT_LIST_PANE in it.name }
+        assertTrue("the list composed at ${list.time} ms, the conversation at ${chat.time} ms", list.time > chat.time)
+    }
+
     @Composable
     private fun App() {
         PingogramTheme(dynamicColor = false) {
@@ -210,6 +277,9 @@ class ChatsEntryPointsTest {
                 navController = rememberNavController().also { navController = it },
                 chatToOpen = chatToOpen,
                 onChatOpened = { chatToOpen = null },
+                shares = if (::shares.isInitialized) shares else null,
+                shareToOpen = shareToOpen,
+                onShareOpened = { shareToOpen = null },
             )
         }
     }
@@ -273,6 +343,9 @@ class ChatsEntryPointsTest {
     private companion object {
         const val TIMEOUT_MILLIS = 5_000L
         const val SHARED_TEXT = "Shared from another app"
+
+        const val CHAT_PANE = "feature.chat.navigation.ChatNavigationKt.ChatPane"
+        const val CHAT_LIST_PANE = "feature.chats.navigation.ChatsNavigationKt.ChatListPane"
     }
 }
 

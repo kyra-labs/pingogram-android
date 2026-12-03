@@ -95,7 +95,8 @@ import dev.kyralabs.pingogram.widget.widgetReply
  * windows, a chat that search, a deep link or a profile opens shows in the Chats tab's detail pane ([navigateToChat]).
  *
  * [chatToOpen], a chat a notification asked for, opens in the Chats tab's pane ([navigateToChat]) once the main graph
- * shows, and is reported to [onChatOpened]; signed out, it is dropped and reported too.
+ * shows, and is reported to [onChatOpened]; signed out, it is dropped and reported too. While a chat that another
+ * app asked for is on its way to the pane ([chatComing]), the Chats tab composed for it waits with its list.
  *
  * The QR code scanner (from the Contacts tab, the user's QR code, or Active sessions' "Link desktop device") is full
  * screen; a Telegram link it read closes it and opens through [onOpenLinkTarget], the app's link dispatcher, as a
@@ -114,6 +115,7 @@ internal fun PingogramNavHost(
     onPageOpened: () -> Unit = {},
     onOpenLinkTarget: (LinkTarget) -> Unit = {},
     shares: ShareInbox? = null,
+    chatComing: () -> Boolean = { false },
 ) {
     val motionScheme = MaterialTheme.motionScheme
     val axisDistance = with(LocalDensity.current) { SharedAxisDistance.roundToPx() }
@@ -137,7 +139,7 @@ internal fun PingogramNavHost(
         // MainActivityUiState turns SignedIn on the same step, and the effect below leaves the flow then.
         // Navigating here as well could act on a login that a logout has already replaced.
         authScreen(onAuthorized = {})
-        mainGraph(navController, search, besideList, onOpenLinkTarget, headerActions, shares)
+        mainGraph(navController, search, besideList, onOpenLinkTarget, headerActions, shares, chatComing)
     }
     SessionNavigationEffect(navController, uiState)
     OpenChatEffect(navController, uiState, chatToOpen, onChatOpened)
@@ -219,12 +221,13 @@ private fun NavGraphBuilder.mainGraph(
     onOpenLinkTarget: (LinkTarget) -> Unit,
     headerActions: ChatListHeaderActions?,
     shares: ShareInbox? = null,
+    chatComing: () -> Boolean = { false },
 ) {
     navigation<MainGraph>(startDestination = TopLevelDestination.Start.route) {
         val openChat = { chatId: Long -> navController.navigate(ChatRoute(chatId)) { launchSingleTop = true } }
         // Full screen above everything, the list-detail layout too.
         val openMedia = { chatId: Long, messageId: Long -> navController.navigateToMediaViewer(chatId, messageId) }
-        chatsTab(navController, search, headerActions, openChat, openMedia)
+        chatsTab(navController, search, headerActions, openChat, openMedia, chatComing)
         contacts(navController, openChat)
         settings(navController)
         qrScanner(navController, onOpenLinkTarget)
