@@ -1,6 +1,6 @@
 # 0048. Animated content plays in the chat
 
-- Status: accepted (owner, 2026-12-02)
+- Status: accepted (owner, 2026-12-02); video stickers decided again (owner, 2026-12-03)
 - Concerns `docs/adr/0008-lottie-for-animated-stickers.md` (line 60), `docs/PERFORMANCE.md` §4 (lines 319–321) and
   §6 (lines 432–434), `docs/DESIGN_SYSTEM.md` (the Power saving row, line 640): GIFs and WebM video stickers, which
   show as stills today.
@@ -101,6 +101,23 @@ About four stickers on screen, each 512 × 512 at 30 fps drawn at 542 px:
   build for each ABI and a CI workflow. The APK budget is 53 MB for arm64 (`docs/PERFORMANCE.md` §1, line 23).
 - The outside pull request #1189 takes the same route as (b), without a frame cache. Its code was not used or run.
 
+### Video stickers on the CPU, measured
+
+The sticker decoder of point 3, timed on the same phone with a 512 × 512, 30 fps WebM sticker with alpha: both
+streams through `c2.android.vp9.decoder` to memory, then converted to an ARGB bitmap on the CPU, two stickers at once
+on two threads, 270 frames each after a warm-up loop, on 2026-12-03. Milliseconds per frame, mean / worst; the
+budget at 30 fps is 33.3 ms:
+
+| | Decode both streams | Copy the planes | Convert | `setPixels` | Whole frame, mean |
+|---|---|---|---|---|---|
+| Sticker 1 | 9.4 / 27.2 | 0.1 / 0.6 | 17.6 / 31.8 | 0.2 / 0.4 | 27.4 |
+| Sticker 2 | 11.6 / 23.0 | 0.2 / 1.6 | 20.1 / 40.8 | 0.2 / 1.0 | 32.1 |
+
+- Converting each pixel straight from the decoder's buffers (`ByteBuffer.get(index)`) took 76.5 ms a frame, worst
+  115.8 ms: those buffers are slow to read byte by byte. Copying each plane once in bulk first takes 0.1–0.2 ms.
+- No zero-copy path: the decoder writes YV12 (`0x32315659`) even into an `ImageReader` that asks for RGBA_8888, and
+  `Bitmap.wrapHardwareBuffer` gives a hardware bitmap only for RGBA-class formats (HWUI's `createImageInfo`).
+
 ### What was not measured
 
 - **Transparency.** Every video sticker in the test chat is an opaque rectangle, so a transparent edge was never on
@@ -117,8 +134,8 @@ About four stickers on screen, each 512 × 512 at 30 fps drawn at 542 px:
 ## Decision
 
 1. **Both play in the chat by default**: GIFs in their bubbles and video stickers in the conversation. The sticker
-   panel and custom emoji keep their stills until the faster conversion of point 3 is in and they are measured on
-   their own; a panel shows 15–20 stickers at once, which a cap of two cannot serve.
+   panel and custom emoji keep their stills until they are measured on their own: a panel shows 15–20 stickers at
+   once, which a cap of two cannot serve.
 2. **GIFs: hardware H.264 through Media3 or `MediaCodec`, muted and looping, at most 4 playing at once.**
    - A GIF plays once auto-download has fetched its file; inline play never starts a download of its own.
    - The cap is 4 or the device's concurrent hardware H.264 decoders less 2
@@ -129,19 +146,29 @@ About four stickers on screen, each 512 × 512 at 30 fps drawn at 542 px:
      starts once its bubble has rested on screen.
    - Each player uses small buffers, or one `MediaCodec` loop replaces `ExoPlayer`, so that a player costs far less
      than the 11–12 MB measured.
-3. **Video stickers: option (b), the platform's software VP9 decoder, behind `StickerAnimationDecoder`, off the main
-   thread, at most 2 playing at once** until decoding is faster.
-   - Two is what two render threads carry at 30 fps at the measured 27.7 ms a frame. The others hold their first
-     frame, from the existing frame cache, and take their turn.
-   - Hardware decoders are not used for stickers.
-   - The 27.7 ms includes the per-pixel conversion to a bitmap on the CPU, and a 512 × 512 VP9 frame should decode in
-     a few milliseconds on this phone. So the first sticker pull request times decoding and conversion apart, and
-     combines the colour and alpha planes on the GPU when drawing (a shader) instead of converting pixel by pixel.
-     The cap rises with what that measures, towards the three or more the official app plays at once.
+3. **Video stickers: the platform's software VP9 decoder (`c2.android.vp9.decoder`), converted to a bitmap on the
+   CPU, on Android 10 (API 29) and later, at most 2 playing at once** (owner, 2026-12-03).
+   - Below API 29, and on a phone without `c2.android.vp9.decoder`, a video sticker shows its still (its thumbnail or
+     first frame) and nothing is decoded: those versions were not measured, and the margin on the S24 is too thin to
+     assume they keep up.
+   - Behind `StickerAnimationDecoder`, the decoder writes to memory. Each frame's planes are copied once in bulk into
+     arrays kept from frame to frame, then converted from the arrays (BT.601, the alpha stream's luma as alpha) into
+     the sticker's bitmap. Never from the decoder's buffers: per pixel, that is more than twice the frame budget.
+   - At most 2 play at once, because two is what was measured: together they use 27.4 and 32.1 ms of their 33.3 ms
+     frames. Every other sticker shows its first frame or its still, and starts playing when one of the two stops or
+     leaves the screen. Raising the cap needs a new measurement.
+   - A late frame is dropped, never queued: the sticker keeps its last frame and moves on to the newest one. A sticker
+     that keeps missing its budget plays at 15 fps.
+   - Decoding and conversion run off the main thread and off the system's RenderThread. The autoplay and power saving
+     settings of point 5 apply.
+   - A Macrobenchmark scrolls a chat with two video stickers playing and records frame timing, with no budget, so a
+     regression shows; the owner records its baseline on the S24.
    - Transparency is checked on screen with a sticker pack that has transparent edges before video stickers ship.
    - Small targets (custom emoji, panel cells) cache their decoded frames, so a loop is decoded once.
+   - Hardware decoders are not used for stickers, and the colour and alpha planes are not combined on the GPU: no
+     zero-copy path exists (above), and drawing YUV with GL would be a new decision.
    - No bundled libvpx: it would add a native library and APK size per ABI. It is considered again, as an owner
-     decision, only if the platform decoder with GPU conversion is still too slow.
+     decision, only if the platform decoder is too slow.
 4. **Shared rules**: playback pauses off screen (the sticker pipeline's rule of a frame not drawn within 250 ms; for a
    GIF, less than a fifth of the bubble in the window) and when the window loses focus; at most 30 frames per second;
    reduced motion shows stills.
@@ -152,9 +179,10 @@ About four stickers on screen, each 512 × 512 at 30 fps drawn at 542 px:
 
 - No new dependency, no native code and no APK growth with these choices.
 - Memory: about 45 MB more at worst for four GIFs with the prototype's players, less with small buffers; about 30 MB
-  for four video stickers, less for two.
-- CPU and heat: three GIFs cost about 70% of one core and no measurable heat; software-decoded stickers cost about
-  35% of a core each and warmed the phone by 1.7 °C in 5 minutes at four, which is why the cap is two.
+  for four video stickers, less for two, plus under 2 MB a playing sticker for its copied planes and pixel array.
+- CPU and heat: three GIFs cost about 70% of one core and no measurable heat. Two playing video stickers keep their
+  threads busy for most of each frame (27.4 and 32.1 ms of 33.3 ms), and the prototype's four warmed the phone by
+  1.7 °C in 5 minutes: the cap stays at two, and a late frame is dropped.
 - Scrolling: no cost for stickers decoded off the main thread; for GIFs the cost depends on keeping player set-up off
   the main thread, which the scroll benchmark must confirm before release.
 - No mid-range phone is available to measure on. The caps follow each device's own decoder count, the scroll
