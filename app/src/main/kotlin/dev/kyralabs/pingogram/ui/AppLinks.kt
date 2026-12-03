@@ -148,7 +148,8 @@ internal fun LinkEffects(
 
 /**
  * Shows [message] with [action], if any, for longer and dismissable: a web link opens in the browser (a snackbar says
- * where no browser can), Settings → Chats opens where Mini Apps are off.
+ * where no browser can), Settings → Chats opens where Mini Apps are off, WebView's app page where it is too old for
+ * them.
  */
 private suspend fun SnackbarHostState.showNotice(
     message: String,
@@ -173,12 +174,16 @@ private suspend fun SnackbarHostState.showNotice(
         NoticeAction.MiniAppSettings -> {
             navController.openSettings(SettingsPage.Chats)
         }
+
+        NoticeAction.UpdateWebView -> {
+            context.openWebViewAppPage()
+        }
     }
 }
 
 /**
  * What a notice's snackbar offers: the browser for a web link Pingogram does not open, Settings where Mini Apps are
- * off.
+ * off, WebView's app page where it is too old for them.
  */
 private sealed class NoticeAction(
     @StringRes val label: Int,
@@ -188,12 +193,15 @@ private sealed class NoticeAction(
     ) : NoticeAction(R.string.link_open_in_browser)
 
     data object MiniAppSettings : NoticeAction(R.string.link_mini_apps_settings)
+
+    data object UpdateWebView : NoticeAction(R.string.link_mini_apps_update_webview)
 }
 
 private fun noticeAction(notice: LinkNotice): NoticeAction? =
     when (notice) {
         is LinkNotice.Unsupported -> notice.browserUrl?.let(NoticeAction::Browser)
         LinkNotice.MiniAppsOff -> NoticeAction.MiniAppSettings
+        LinkNotice.MiniAppsNeedWebView -> NoticeAction.UpdateWebView
         else -> null
     }
 
@@ -214,6 +222,10 @@ internal fun noticeText(
 
         LinkNotice.MiniAppsOff -> {
             resources.getString(R.string.link_mini_apps_off)
+        }
+
+        LinkNotice.MiniAppsNeedWebView -> {
+            resources.getString(R.string.link_mini_apps_webview_outdated)
         }
 
         is LinkNotice.Restricted -> {

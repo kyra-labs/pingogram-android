@@ -33,6 +33,9 @@ sealed interface LinkNotice {
     /** A link to a Mini App while Settings' "Mini Apps" is off (`docs/adr/0044-mini-apps.md`). */
     data object MiniAppsOff : LinkNotice
 
+    /** A link to a Mini App while Android System WebView is too old to run it (ADR 0044 point 5). */
+    data object MiniAppsNeedWebView : LinkNotice
+
     /** What the link names is restricted for the user, for [reason] in Telegram's words. */
     data class Restricted(
         val reason: String,

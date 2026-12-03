@@ -720,7 +720,8 @@ class ChatViewModel internal constructor(
     val commandSuggestions: StateFlow<CommandSuggestions?> get() = bots.suggestions
 
     /** What a bot's Mini App button in this chat opens, for the reply keyboard and the inline results' button. */
-    private val miniAppOpener = MiniAppOpener(chatId, slashSources.miniApps, chatRepository, userRepository)
+    private val miniAppOpener =
+        MiniAppOpener(chatId, slashSources.miniApps, slashSources.webView, chatRepository, userRepository)
 
     private val inlineBots =
         ChatInlineBots(
@@ -758,7 +759,7 @@ class ChatViewModel internal constructor(
             scope = viewModelScope,
             dispatcher = dispatcher,
             onEffect = { effectChannel.trySend(it) },
-            miniAppSettings = slashSources.miniApps,
+            miniApps = miniAppOpener,
         )
 
     /** The alert or question after a bot's button was tapped; null while none shows. Kept out of [uiState]. */

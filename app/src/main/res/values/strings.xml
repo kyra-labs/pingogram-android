@@ -117,6 +117,9 @@
     <!-- A link to a bot's Mini App while Settings → Chats → "Mini Apps" is off; its action opens that page -->
     <string name="link_mini_apps_off">Mini Apps are off</string>
     <string name="link_mini_apps_settings">Settings</string>
+    <!-- A Mini App's link while Android System WebView is too old to run it; its action opens WebView's app page -->
+    <string name="link_mini_apps_webview_outdated">Update Android System WebView to open Mini Apps</string>
+    <string name="link_mini_apps_update_webview">Update</string>
     <!-- The banner above every screen of the demo for app store reviewers (sample chats on the phone, without a Telegram account). The label starts it, then the separator and the text. -->
     <string name="demo_banner_label">Demo</string>
     <string name="demo_banner_separator" translatable="false">" · "</string>
