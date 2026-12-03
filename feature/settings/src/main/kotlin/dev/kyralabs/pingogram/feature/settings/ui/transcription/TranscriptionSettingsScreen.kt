@@ -157,7 +157,7 @@ private fun Privacy() {
             SettingsRow(
                 title = stringResource(R.string.settings_transcription_privacy_title),
                 shapes = shapes,
-                icon = R.drawable.ic_shield_filled,
+                icon = UiR.drawable.ic_shield_filled,
                 supportingContent = { Text(stringResource(R.string.settings_transcription_privacy)) },
             )
         }

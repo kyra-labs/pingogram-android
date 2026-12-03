@@ -40,7 +40,8 @@ internal class MiniAppRouteActions(
     /**
      * The snackbar of [MiniAppEffect.NoPayments], [MiniAppEffect.LinkUnavailable], [MiniAppEffect.NoInlineMode],
      * [MiniAppEffect.LocationOff], [MiniAppEffect.NoLocationFix], [MiniAppEffect.Failed],
-     * [MiniAppEffect.PreparedMessageUnsupported] or [MiniAppEffect.PreparedMessageFailed].
+     * [MiniAppEffect.PreparedMessageUnsupported], [MiniAppEffect.PreparedMessageFailed] or
+     * [MiniAppEffect.NoPrivacyPolicy].
      */
     val snackbar: (MiniAppEffect) -> Unit,
     /**
@@ -52,7 +53,8 @@ internal class MiniAppRouteActions(
 
 /**
  * Does [effect]: an answer handed to the page, or what it asked [measure]d; a haptic; a snackbar; a Telegram link's
- * target opened; a web link opened only within a second of the user's tap in the page ([isUserLink]); closing.
+ * target opened; a web link opened only within a second of the user's tap in the page ([isUserLink]); the bot's
+ * privacy policy opened; closing.
  */
 internal fun MiniAppPageHost.handle(
     effect: MiniAppEffect,
@@ -75,6 +77,7 @@ internal fun MiniAppPageHost.handle(
     is MiniAppEffect.Failed,
     MiniAppEffect.PreparedMessageUnsupported,
     is MiniAppEffect.PreparedMessageFailed,
+    MiniAppEffect.NoPrivacyPolicy,
     -> actions.snackbar(effect)
 
     is MiniAppEffect.SwitchInline,
@@ -84,6 +87,20 @@ internal fun MiniAppPageHost.handle(
     is MiniAppEffect.OpenLink -> openIfTapped(effect.url, actions.openLink)
 
     is MiniAppEffect.OpenTarget -> actions.openTarget(effect.target)
+
+    is MiniAppEffect.OpenPrivacyPolicy -> openPolicy(effect.url, actions)
+}
+
+/** Opens the bot's privacy policy at [url], or says Pingogram can't where no app opens it (no browser). */
+private fun openPolicy(
+    url: String,
+    actions: MiniAppRouteActions,
+) {
+    try {
+        actions.openLink(url)
+    } catch (_: IllegalArgumentException) {
+        actions.snackbar(MiniAppEffect.LinkUnavailable)
+    }
 }
 
 /** Opens [url] only if the user just tapped in the page; a page cannot open the browser on its own. */

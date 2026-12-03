@@ -21,7 +21,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   only the files you pick reach it. A Mini App can offer a message its bot prepared: Pingogram shows it with the
   chats it may go to, and sends it only to the one you pick, after you tap "Send". When a Mini App asks for your
   location, Pingogram asks you once for that bot, and only "Allow" lets it get your location, once per request, while
-  it's open. You can change your answer from the Mini App's ⋮ menu → Location.
+  it's open. You can change your answer from the Mini App's ⋮ menu → Location. The same menu's "Privacy policy"
+  opens the bot's privacy policy, or says to send /privacy to a bot without one.
 - Without Google's services: Settings → Notifications → Push through UnifiedPush wakes Pingogram for new messages
   through a push app such as ntfy, instead of keeping a connection open.
 - Settings → Notifications → Send test notification checks that push notifications reach you on your current network.

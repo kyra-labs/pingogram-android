@@ -171,7 +171,7 @@ private fun SettingsGroupScope.privacyPolicyItem(onClick: () -> Unit) =
         SettingsRow(
             title = stringResource(R.string.settings_about_privacy_policy),
             shapes = shapes,
-            icon = R.drawable.ic_shield_filled,
+            icon = UiR.drawable.ic_shield_filled,
             supportingContent = { Text(stringResource(R.string.settings_about_privacy_policy_summary)) },
             trailingContent = {
                 // Says that the row leaves the app; the row's text names it.

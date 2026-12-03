@@ -123,9 +123,11 @@ Use a bot with a Mini App in each place it can open from; a page you don't know 
 - **Entry points**: the bot's menu button; a Mini App button in an inline keyboard, a reply keyboard and inline
   results; "Open app" on the bot's profile; a `t.me/bot/app` link and a `?startapp` link. Never in a secret chat.
 - **Screen, theme and viewport**: the top bar shows the bot's name, close and ⋮ ("Reload", the bot's "Settings" where
-  it has them); the page's main and secondary buttons sit at the bottom. Switch dark mode and rotate the phone: the
-  page follows the app's colors and its new size without reloading. Full screen hides the top bar. Back goes to the
-  page's back button while it shows one, else asks before closing where the page asked for that, else closes.
+  it has them, "Privacy policy"); the page's main and secondary buttons sit at the bottom. ⋮ → "Privacy policy" opens
+  the same policy as the first-open dialog; for a bot without one, a snackbar says to send `/privacy` to the bot; with
+  no browser installed, "Pingogram can't open this link". Switch dark mode and rotate the phone: the page follows the
+  app's colors and its new size without reloading. Full screen hides the top bar. Back goes to the page's back button
+  while it shows one, else asks before closing where the page asked for that, else closes.
 - **Popups and haptics**: the page's popup shows its title and up to three buttons, and the page hears which one was
   tapped, or none when dismissed; haptic feedback is felt.
 - **Links**: a Telegram link opens above the Mini App, which stays open; a web link opens in the browser only right

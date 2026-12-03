@@ -38,6 +38,17 @@ sealed interface MiniAppEffect {
         override fun toString() = "OpenLink(…)"
     }
 
+    /**
+     * The ⋮ menu's "Privacy policy": open the bot's [url] through the app's link handling, as the first-open dialog
+     * does; the user asked, so no tap in the page is needed.
+     */
+    data class OpenPrivacyPolicy(
+        val url: String,
+    ) : MiniAppEffect
+
+    /** The bot has no privacy policy: a snackbar says to send `/privacy` to it, as the first-open dialog does. */
+    data object NoPrivacyPolicy : MiniAppEffect
+
     /** A Telegram link the page opened leads to [target]: the app opens it above the Mini App, which stays open. */
     data class OpenTarget(
         val target: LinkTarget,

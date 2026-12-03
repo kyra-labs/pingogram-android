@@ -41,8 +41,9 @@ import dev.kyralabs.pingogram.feature.miniapp.bridge.SecondaryButtonPosition
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * "More options" (⋮) and its menu: "Reload", the bot's "Settings" while the page has them, and "Location" once the bot
- * asked for it ([showsLocation]), to change the user's answer.
+ * "More options" (⋮) and its menu: "Reload", the bot's "Settings" while the page has them, "Location" once the bot
+ * asked for it ([showsLocation]), to change the user's answer, and the bot's "Privacy policy"; all but "Reload" go to
+ * [onEvent].
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -50,15 +51,18 @@ internal fun MiniAppMenu(
     showsSettings: Boolean,
     showsLocation: Boolean,
     onReload: () -> Unit,
-    onSettings: () -> Unit,
-    onLocation: () -> Unit,
+    onEvent: (MiniAppScreenEvent) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val settings = { onEvent(MiniAppScreenEvent.Press(PageButton.Settings)) }
+    val location = { onEvent(MiniAppScreenEvent.LocationSettings) }
+    val privacyPolicy = { onEvent(MiniAppScreenEvent.PrivacyPolicy) }
     val items =
         listOfNotNull(
             Triple(R.string.miniapp_reload, UiR.drawable.ic_refresh, onReload),
-            Triple(R.string.miniapp_settings, UiR.drawable.ic_settings, onSettings).takeIf { showsSettings },
-            Triple(R.string.miniapp_location, UiR.drawable.ic_location_on, onLocation).takeIf { showsLocation },
+            Triple(R.string.miniapp_settings, UiR.drawable.ic_settings, settings).takeIf { showsSettings },
+            Triple(R.string.miniapp_location, UiR.drawable.ic_location_on, location).takeIf { showsLocation },
+            Triple(R.string.miniapp_consent_policy, UiR.drawable.ic_shield_filled, privacyPolicy),
         )
     Box {
         IconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes()) {
