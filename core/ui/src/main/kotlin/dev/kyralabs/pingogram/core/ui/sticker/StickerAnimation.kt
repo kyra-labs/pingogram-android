@@ -41,4 +41,10 @@ fun interface StickerFrameRenderer {
         frame: Int,
         bitmap: Bitmap,
     ): Boolean
+
+    /**
+     * Frees what it holds between frames, such as a video sticker's decoders, until it next renders: called when its
+     * sticker stops playing. Nothing for a renderer that holds nothing.
+     */
+    fun release() {}
 }
