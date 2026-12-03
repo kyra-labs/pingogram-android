@@ -7,8 +7,8 @@ import java.nio.ByteBuffer
  * (`docs/adr/0048-animated-content-plays-in-the-chat.md`): each plane is first copied in bulk from the decoder's
  * buffers into arrays kept from frame to frame ([colour], [alpha]), as reading those buffers pixel by pixel is several
  * times slower, then converted from the arrays ([toArgb]): YUV 4:2:0, BT.601 limited range, in fixed point, with the
- * alpha stream's luma as each pixel's alpha. The frame's size is the decoder's picture's, never the file's header's, and
- * a frame is converted only once every plane holds each sample it reads ([ready]). Used by one thread at a time.
+ * alpha stream's luma as each pixel's alpha. The frame's size is the decoder's picture's, never the file's header's,
+ * and a frame is converted only once every plane holds each sample it reads ([ready]). Used by one thread at a time.
  */
 internal class VideoFramePixels {
     /** The size of the frame last copied, as the decoder gave it. */
@@ -66,8 +66,8 @@ internal class VideoFramePixels {
 
     /**
      * The frame last copied, as non-premultiplied ARGB pixels, row after row, in [out] of at least [width] × [height].
-     * Only for a [ready] frame. Each pair of columns shares its chroma, worked out once: the loop measured on a phone for
-     * the ADR.
+     * Only for a [ready] frame. Each pair of columns shares its chroma, worked out once: the loop measured on a phone
+     * for the ADR.
      */
     fun toArgb(out: IntArray) {
         check(ready && out.size >= width * height) { "frame not ready to convert" }
@@ -173,8 +173,8 @@ internal class VideoFramePixels {
     )
 
     /**
-     * A plane as the decoder hands it over: its bytes, where the visible picture starts in them ([start]), and the bytes
-     * from one row, or one sample, to the next.
+     * A plane as the decoder hands it over: its bytes, where the visible picture starts in them ([start]), and the
+     * bytes from one row, or one sample, to the next.
      */
     class PlaneBuffer(
         val buffer: ByteBuffer,
