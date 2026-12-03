@@ -28,6 +28,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.component.LocalMiniAppSettingsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalPollStatisticsLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.SecureWindow
 import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.file.viewTdlibFile
@@ -517,6 +518,7 @@ internal fun ChatEffects(
     val openPinnedMessages by rememberUpdatedState(LocalPinnedMessagesLauncher.current)
     val openMiniApp by rememberUpdatedState(onOpenMiniApp)
     val openMiniAppSettings by rememberUpdatedState(LocalMiniAppSettingsLauncher.current)
+    val updateWebView by rememberUpdatedState(LocalWebViewUpdateLauncher.current)
     LaunchedEffect(effects) {
         var snackbar: Job? = null
         effects.collect { effect ->
@@ -532,7 +534,8 @@ internal fun ChatEffects(
 
                     ChatEffect.PlaybackFailed, ChatEffect.MessageUnavailable, ChatEffect.ActionUnavailable,
                     ChatEffect.JoinRequestSent, ChatEffect.JoinRefused, ChatEffect.PinnedHidden,
-                    ChatEffect.MiniAppsUnsupported, ChatEffect.MiniAppsOff, ChatEffect.GamesUnsupported,
+                    ChatEffect.MiniAppsUnsupported, ChatEffect.MiniAppsOff, ChatEffect.MiniAppsNeedWebView,
+                    ChatEffect.GamesUnsupported,
                     ChatEffect.NoMessagesForDay,
                     ChatEffect.PollPhotoOnly, ChatEffect.ForwardSourceHidden, is ChatEffect.SponsoredNotice,
                     is VoiceEffect, is VideoNoteEffect,
@@ -643,7 +646,8 @@ internal fun ChatEffects(
                             message = message,
                             effect = effect,
                             resources = resources,
-                            openMiniAppSettings = openMiniAppSettings,
+                            miniAppAction =
+                                if (effect == ChatEffect.MiniAppsNeedWebView) updateWebView else openMiniAppSettings,
                             onAction = noticeActions::onAction,
                         )
                     }
@@ -725,6 +729,7 @@ private fun ChatEffect.noticeText(): Int =
         ChatEffect.PinnedHidden -> R.string.pinned_hidden
         ChatEffect.MiniAppsUnsupported -> R.string.bot_mini_apps_unsupported
         ChatEffect.MiniAppsOff -> R.string.bot_mini_apps_off
+        ChatEffect.MiniAppsNeedWebView -> R.string.bot_mini_apps_webview_outdated
         ChatEffect.GamesUnsupported -> R.string.inline_games_unsupported
         ChatEffect.NoMessagesForDay -> R.string.search_no_messages_for_day
         ChatEffect.PollPhotoOnly -> R.string.poll_photo_only

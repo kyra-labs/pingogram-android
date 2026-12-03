@@ -28,6 +28,7 @@ import dev.kyralabs.pingogram.core.testing.FakeTranscriptRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTypingStatusRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
+import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ME
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.NOW
@@ -135,6 +136,7 @@ abstract class ChatViewModelHarness {
     protected val bots = FakeBotInfoRepository()
     protected val snippets = FakeSnippetRepository()
     protected val miniAppSettings = FakeMiniAppSettingsRepository()
+    protected val webView = FakeWebViewSupportRepository()
     protected val botStarts = BotStartInbox()
     protected val inlineBots = FakeInlineBotRepository()
     internal val deviceLocation = FakeDeviceLocationRepository()
@@ -216,7 +218,7 @@ abstract class ChatViewModelHarness {
                 threadRepositories = threadRepositories(),
                 shareInbox = shareInbox,
                 botButtonRepository = botButtons,
-                slashSources = SlashSources(bots, snippets, miniAppSettings),
+                slashSources = SlashSources(bots, snippets, miniAppSettings, webView),
                 botStartInbox = botStarts,
                 inlineBotRepositories = InlineBotRepositories(inlineBots, deviceLocation, locationConsent, botStarts),
                 translationRepositories =

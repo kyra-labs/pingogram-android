@@ -18,6 +18,7 @@ import dev.kyralabs.pingogram.core.testing.FakeTranscriptRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTypingStatusRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
+import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.GRACE
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
@@ -144,7 +145,12 @@ class ChatViewModelFactoryTest : ChatViewModelHarness() {
     }
 
     private fun slashSources() =
-        SlashSources(FakeBotInfoRepository(), FakeSnippetRepository(), FakeMiniAppSettingsRepository())
+        SlashSources(
+            FakeBotInfoRepository(),
+            FakeSnippetRepository(),
+            FakeMiniAppSettingsRepository(),
+            FakeWebViewSupportRepository(),
+        )
 
     private fun threadRepositories() =
         ThreadRepositories(
