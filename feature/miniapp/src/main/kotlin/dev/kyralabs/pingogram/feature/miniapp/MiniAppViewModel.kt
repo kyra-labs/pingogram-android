@@ -43,7 +43,7 @@ class MiniAppViewModel internal constructor(
     private val repository: MiniAppRepository,
     private val links: LinkRepository,
     private val access: MiniAppAccess,
-    bots: MiniAppBots,
+    private val bots: MiniAppBots,
     private val applicationScope: CoroutineScope,
     savedState: SavedStateHandle? = null,
 ) : ViewModel() {
@@ -169,6 +169,13 @@ class MiniAppViewModel internal constructor(
 
             is MiniAppScreenEvent.ForLocation -> {
                 location.on(event, taps)
+            }
+
+            MiniAppScreenEvent.PrivacyPolicy -> {
+                viewModelScope.launch {
+                    val url = bots.privacyPolicy(route.botUserId)
+                    effectChannel.trySend(url?.let(MiniAppEffect::OpenPrivacyPolicy) ?: MiniAppEffect.NoPrivacyPolicy)
+                }
             }
 
             is MiniAppScreenEvent.PopupClosed -> {

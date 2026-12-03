@@ -328,6 +328,33 @@ class MiniAppViewModelTest {
         }
 
     @Test
+    fun `the menu's Privacy policy opens the bot's policy, as the first-open dialog links it`() =
+        runTest {
+            bots.privacyPolicyUrl = "https://example.org/privacy"
+            val viewModel = started()
+
+            viewModel.effects.test {
+                viewModel.onEvent(MiniAppScreenEvent.PrivacyPolicy)
+                runCurrent()
+
+                assertEquals(MiniAppEffect.OpenPrivacyPolicy("https://example.org/privacy"), awaitItem())
+            }
+        }
+
+    @Test
+    fun `the menu's Privacy policy of a bot without one is a snackbar saying to send privacy to it`() =
+        runTest {
+            val viewModel = started()
+
+            viewModel.effects.test {
+                viewModel.onEvent(MiniAppScreenEvent.PrivacyPolicy)
+                runCurrent()
+
+                assertEquals(MiniAppEffect.NoPrivacyPolicy, awaitItem())
+            }
+        }
+
+    @Test
     fun `the first open of a bot's Mini App asks first, and opens nothing until the user agrees`() =
         runTest {
             consents.confirmed.clear()

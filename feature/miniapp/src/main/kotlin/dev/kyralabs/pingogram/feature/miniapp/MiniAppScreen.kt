@@ -28,7 +28,6 @@ import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
-import dev.kyralabs.pingogram.feature.miniapp.bridge.PageButton
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -73,8 +72,7 @@ internal fun MiniAppScreen(
                             showsSettings = chrome.showsSettingsButton,
                             showsLocation = state.showsLocationItem,
                             onReload = onReload,
-                            onSettings = { onEvent(MiniAppScreenEvent.Press(PageButton.Settings)) },
-                            onLocation = { onEvent(MiniAppScreenEvent.LocationSettings) },
+                            onEvent = onEvent,
                         )
                     },
                     colors =

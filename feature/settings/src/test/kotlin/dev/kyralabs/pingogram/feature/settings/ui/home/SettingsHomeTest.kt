@@ -36,6 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.Locale
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Settings home (`docs/DESIGN_SYSTEM.md` §13.9): settings search finds pages by their titles
@@ -371,7 +372,7 @@ class SettingsHomeTest {
                 SettingsPage.Appearance,
                 R.string.settings_appearance,
                 R.string.settings_appearance_summary,
-                R.drawable.ic_shield_filled,
+                UiR.drawable.ic_shield_filled,
             )
         val onThisPhone = OnThisPhoneGroup
         val groups = listOf(HomeGroup(onThisPhone.title, listOf(tool), onThisPhone.category, onThisPhone.footer))

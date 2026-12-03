@@ -157,7 +157,7 @@ private fun routeActions(
 
 /**
  * What the snackbar of [effect] says: no payments, a link Pingogram does not open, no inline mode, a prepared message
- * Pingogram cannot show, no location for the page, or what failed.
+ * Pingogram cannot show, no location for the page, no privacy policy of the bot's, or what failed.
  */
 private fun snackbarText(
     effect: MiniAppEffect,
@@ -173,6 +173,7 @@ private fun snackbarText(
         is MiniAppEffect.Failed -> errorMessage(resources, effect.error, showDetails)
         MiniAppEffect.PreparedMessageUnsupported -> resources.getString(R.string.miniapp_prepared_message_unsupported)
         is MiniAppEffect.PreparedMessageFailed -> effect.notice
+        MiniAppEffect.NoPrivacyPolicy -> resources.getString(R.string.miniapp_no_privacy_policy)
         else -> ""
     }
 

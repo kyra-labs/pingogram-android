@@ -64,6 +64,9 @@ sealed interface MiniAppScreenEvent {
      */
     data object Background : ForLocation
 
+    /** The ⋮ menu's "Privacy policy": the bot's, as the first-open dialog links it. */
+    data object PrivacyPolicy : MiniAppScreenEvent
+
     /** The page's popup closed by its button [buttonId], or dismissed (null). */
     data class PopupClosed(
         val buttonId: String?,

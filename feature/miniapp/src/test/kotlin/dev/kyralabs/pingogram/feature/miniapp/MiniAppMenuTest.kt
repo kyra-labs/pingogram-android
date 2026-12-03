@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -18,7 +20,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The ⋮ menu's "Location": there once the bot asked, and it lets the user change the answer. */
+/**
+ * The ⋮ menu: "Location" there once the bot asked, letting the user change the answer; "Privacy policy" always there;
+ * and the open menu's golden.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
 class MiniAppMenuTest {
@@ -27,8 +32,11 @@ class MiniAppMenuTest {
         object : ExternalResource() {
             override fun before() {
                 val application = RuntimeEnvironment.getApplication()
-                shadowOf(application.packageManager)
-                    .addActivityIfNotPresent(ComponentName(application, ComponentActivity::class.java))
+                val activity =
+                    shadowOf(application.packageManager)
+                        .addActivityIfNotPresent(ComponentName(application, ComponentActivity::class.java))
+                // No action bar over the golden.
+                activity.theme = android.R.style.Theme_Material_Light_NoActionBar
             }
         }
 
@@ -63,5 +71,24 @@ class MiniAppMenuTest {
 
         composeRule.onNodeWithText(string(R.string.miniapp_reload)).assertExists()
         composeRule.onNodeWithText(string(R.string.miniapp_location)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the menu's Privacy policy asks for the bot's policy`() {
+        openMenu(previewContent)
+
+        composeRule.onNodeWithText(string(R.string.miniapp_consent_policy)).performClick()
+
+        assertEquals(listOf(MiniAppScreenEvent.PrivacyPolicy), events)
+    }
+
+    /** The open menu with every item: "Reload", the bot's "Settings", "Location" and "Privacy policy". */
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun menuOpen() {
+        openMenu(previewContent.copy(showsLocationItem = true))
+        composeRule.waitForIdle()
+
+        captureScreenRoboImage()
     }
 }
