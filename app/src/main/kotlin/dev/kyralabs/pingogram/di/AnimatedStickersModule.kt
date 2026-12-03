@@ -4,6 +4,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.kyralabs.pingogram.BuildConfig
 import dev.kyralabs.pingogram.core.common.ApplicationScope
 import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
@@ -54,6 +55,7 @@ object AnimatedStickersModule {
                     .map { it.stillStickers || it.noAutoplay }
                     .stateIn(scope, SharingStarted.Eagerly, initialValue = false),
             videoPlayable = { VideoStickerDecoder.playsHere },
+            logProblems = BuildConfig.DEBUG,
         ).also { stickers ->
             scope.launch { graphs.staleAccountFiles().collect { stickers.clear() } }
         }
