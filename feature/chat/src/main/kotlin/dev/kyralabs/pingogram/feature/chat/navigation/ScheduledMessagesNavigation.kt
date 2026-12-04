@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.navigation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import dev.kyralabs.pingogram.core.navigation.ScheduledMessagesRoute
 import dev.kyralabs.pingogram.feature.chat.ui.scheduled.ScheduledMessagesRoute as ScheduledMessagesScreenRoute
 
@@ -12,7 +13,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.scheduled.ScheduledMessagesRoute a
  * [onBack] leaves it.
  */
 fun NavGraphBuilder.scheduledMessagesScreen(onBack: () -> Unit) {
-    composable<ScheduledMessagesRoute> { ScheduledMessagesScreenRoute(onBack = onBack) }
+    composable<ScheduledMessagesRoute> { entry ->
+        ScheduledMessagesScreenRoute(chatId = entry.toRoute<ScheduledMessagesRoute>().chatId, onBack = onBack)
+    }
 }
 
 /** Pushes the scheduled messages of chat [chatId], unless they are shown already. */
