@@ -171,8 +171,9 @@ internal fun rememberComposerPanelState(): ComposerPanelState =
     rememberSaveable(saver = ComposerPanelState.Saver) { ComposerPanelState() }
 
 /**
- * The button at the start of the text field: a smiley that opens the panel, hiding the keyboard; while the panel
- * shows, a keyboard that brings the keyboard back and gives the field the focus ([focusRequester]).
+ * The button at the start of the text field: a smiley (Material Symbols "sentiment_satisfied", owner decision
+ * 2026-12-04) that opens the panel, hiding the keyboard; while the panel shows, a keyboard that brings the keyboard
+ * back and gives the field the focus ([focusRequester]).
  */
 @Composable
 internal fun PanelButton(
@@ -196,7 +197,7 @@ internal fun PanelButton(
         if (panel.shows(PanelContent.Emoji)) {
             Icon(painterResource(UiR.drawable.ic_keyboard), stringResource(R.string.panel_keyboard))
         } else {
-            Icon(painterResource(UiR.drawable.ic_mood), stringResource(R.string.panel_open))
+            Icon(painterResource(UiR.drawable.ic_sentiment_satisfied), stringResource(R.string.panel_open))
         }
     }
 }

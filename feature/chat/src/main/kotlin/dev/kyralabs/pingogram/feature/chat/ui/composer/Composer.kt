@@ -116,13 +116,12 @@ import java.time.Instant
  * field has the focus; [focus] asks the field for the focus when the user starts a reply or an edit. The bar shows its
  * message through [onShowBarMessage] and ends the reply or edit through [onCloseBar]; its "Replace", while editing a
  * message whose media can be replaced, goes to [onReplaceMedia]. The attach button, where the
- * chat takes attachments and the composer does not edit, opens the attach menu through [onAttach], and the camera
- * button after it, while the field is empty, the camera app through [onCamera]. The microphone in
+ * chat takes attachments and the composer does not edit, opens the attach menu through [onAttach]. The microphone in
  * the send button's place records voice messages ([recording], the one in progress; what the user does goes to
  * [onVoiceEvent]), or round video messages once a tap switched it ([recordMode],
  * `docs/adr/0032-round-video-messages.md`; switching and flipping the camera go to [onVideoNoteEvent]). Where the
  * user can choose who they send as, that sender's avatar comes first and opens the send-as picker through [onSendAs].
- * The smiley at the end of the field opens the emoji and sticker panel ([EmojiPanel], showing [panel]) in the
+ * The smiley at the start of the field opens the emoji and sticker panel ([EmojiPanel], showing [panel]) in the
  * keyboard's place ([PanelArea], [panelState]): its emoji go into the text at the cursor, its
  * stickers are sent through [onSendSticker], its GIFs through [onSendAnimation], and what it loads goes to
  * [onPanelEvent]. While the field holds one emoji alone, its stickers show above the composer
@@ -130,8 +129,8 @@ import java.time.Instant
  * group or channel the user is not in, a filled "Join" button takes the composer's place
  * ([JoinButton], [onJoin]).
  *
- * Where the chat's bots offer commands or a menu ([bots]), their button starts the pill ([BotMenuButton]) and the
- * attach "+" moves to its end, in the gallery's place; while a command is typed, the commands it starts show above
+ * Where the chat's bots offer commands or a menu ([bots]), their button comes before the attach button at the pill's
+ * end ([BotMenuButton]); while a command is typed, the commands it starts show above
  * the composer ([CommandSuggestionsArea]); in an empty bot chat, or one a start link opened, "Start" takes the
  * composer's place ([BotStartButton]). While the field holds an inline query to an inline bot ([inline], "@gif cats"),
  * its results show there instead ([InlineResultsArea]), and the bot's placeholder after "@gif " in the field. A bot's
@@ -153,7 +152,6 @@ internal fun ChatBottomBar(
     onCloseBar: () -> Unit = {},
     onReplaceMedia: () -> Unit = {},
     onAttach: () -> Unit = {},
-    onCamera: () -> Unit = {},
     recording: VoiceRecordingUiState? = null,
     onVoiceEvent: (VoiceEvent) -> Unit = {},
     recordMode: RecordModeUiState = RecordModeUiState(),
@@ -226,7 +224,7 @@ internal fun ChatBottomBar(
                             onSend,
                             onFocusChanged,
                             focus,
-                            AttachInput(onAttach, onCamera),
+                            onAttach,
                             VoiceInput(recording, onVoiceEvent, drag, recordMode, onVideoNoteEvent),
                             panelState,
                             now,
@@ -284,22 +282,21 @@ private fun UnavailableLabel(reason: UiText) {
 }
 
 /**
- * The composer (`docs/DESIGN_SYSTEM.md` §6 Composer): a 56 dp pill ([ComposerField], a
- * multi-line text field that grows to six lines and then scrolls) 8 dp from the window's sides, beside a 56 dp round
- * button, the two bottom-aligned. In the pill, the attach "+" ([PrimaryAttachButton]) at the start where the chat
- * takes attachments, followed while the field is empty by the camera ([CameraButton]), and the emoji button
- * ([PanelButton]) at the end. The round button is the microphone ([RecordButton]) while the field is empty and, once
- * there is something to send, the send button ([SendButton], a rounded square, a long press for its other ways to
- * send), growing in on the motion scheme's spatial spring; while editing, a check ([SaveEditButton]) in its place,
- * also for an emptied caption, and no attach or camera button. Formatting comes from the selection menu
+ * The composer (`docs/DESIGN_SYSTEM.md` §6 Composer): a 56 dp pill ([ComposerField], a multi-line text field that
+ * grows to six lines and then scrolls) 8 dp from the window's sides, beside a 56 dp round button, the two
+ * bottom-aligned. In the pill, the emoji button ([PanelButton]) at the start and the attach button ([AttachButton]) at
+ * the end where the chat takes attachments. The round button is the microphone ([RecordButton]) while the field is
+ * empty and, once there is something to send, the send button ([SendButton], a rounded square, a long press for its
+ * other ways to send), growing in on the motion scheme's spatial spring; while editing, a check ([SaveEditButton]) in
+ * its place, also for an emptied caption, and no attach button. Formatting comes from the selection menu
  * ([formattingItems]) and Ctrl shortcuts, a link from [LinkDialog], a time from [ScheduleDialog]. Sending and saving
  * confirm with a haptic (`HapticFeedbackType.Confirm`).
  * [focus] moves the focus to the text field. While it records, the recording bar ([RecordingBar]) takes the place of
  * the pill. Before the pill, the send-as avatar ([SendAsButton]) where the user can choose who they send as
- * ([onSendAs]). The bot button opens the bots' commands or menu ([bots]); [onFieldKey] sees the field's keys
- * first, for the command suggestions.
+ * ([onSendAs]). The bot button opens the bots' commands or menu ([bots]); [onFieldKey] sees the field's keys first,
+ * for the command suggestions.
  */
-@Suppress("LongParameterList") // Its state and text, where sends and the focus go, and the attach buttons.
+@Suppress("LongParameterList") // Its state and text, where sends and the focus go, and the attach button.
 @Composable
 private fun Composer(
     composer: ComposerUiState.Available,
@@ -307,7 +304,7 @@ private fun Composer(
     onSend: (SendOptions) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     focus: ComposerFocusState,
-    attach: AttachInput,
+    onAttach: () -> Unit,
     voice: VoiceInput,
     panel: ComposerPanelState,
     now: () -> Instant = Instant::now,
@@ -354,7 +351,7 @@ private fun Composer(
                         onSend = { send(SendOptions()) },
                         onLink = { linking = it },
                         onFocusChanged = onFocusChanged,
-                        attach = attach,
+                        onAttach = onAttach,
                         panel = panel,
                         focusRequester = focusRequester,
                         canSend = canSend,
@@ -434,14 +431,10 @@ private fun RowScope.ComposerAction(
 }
 
 /**
- * The composer's pill ([ComposerField] on `surfaceContainer`, one step above the bar's `surface`, as the top bar): the
- * attach "+" at its start where the chat takes attachments; the emoji button at its end, and the gallery while the
- * field is empty ([canSend] false) where the chat takes photos and the composer does not edit.
- *
- * Where the chat's bots offer commands or a menu ([ComposerUiState.Available.bot]), the bot button ([BotMenuButton],
- * [BotInput.onMenu]) takes the start and the "+" the gallery's place at the end, while the field is empty, so the
- * field keeps the width it has in other chats; the gallery is the attach menu's first option. With snippets saved, the
- * field's menu offers "Insert snippet" ([BotInput.onOpenSnippets]).
+ * The composer's pill ([ComposerField]): the emoji button at its start ([PanelButton]); at its end a bot's keyboard
+ * toggle, the bot button where the chat's bots offer commands or a menu ([BotMenuButton], [BotInput.onMenu]), and
+ * the attach button where the chat takes attachments ([pillTrailingIcons], owner decision 2026-12-04). With snippets
+ * saved, the field's menu offers "Insert snippet" ([BotInput.onOpenSnippets]).
  */
 @Suppress("LongParameterList") // The field's state, where its text and focus go, and its buttons.
 @Composable
@@ -451,7 +444,7 @@ private fun ComposerPill(
     onSend: () -> Unit,
     onLink: (TextRange) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
-    attach: AttachInput,
+    onAttach: () -> Unit,
     panel: ComposerPanelState,
     focusRequester: FocusRequester,
     canSend: State<Boolean>,
@@ -461,11 +454,10 @@ private fun ComposerPill(
     hint: String? = null,
     botKeyboard: BotKeyboardInput? = null,
 ) {
-    val bot = composer.bot
-    val canAttach = composer.attachOptions.isNotEmpty()
     val hasText = canSend.value
-    // `docs/DESIGN_SYSTEM.md` §13.5: the pill on surfaceContainerLow in dark theme (surfaceContainerHigh in light), the
-    // attach "+" and the camera plain icons, no gallery button (the attach menu's first option).
+    val keyboardToggle: (@Composable () -> Unit)? =
+        botKeyboard?.keyboard?.let { { BotKeyboardToggle(panel, it, botKeyboard.state, focusRequester) } }
+    // `docs/DESIGN_SYSTEM.md` §13.5: the pill on surfaceContainerLow in dark theme (surfaceContainerHigh in light).
     ComposerField(
         text = text,
         onSend = onSend,
@@ -474,12 +466,8 @@ private fun ComposerPill(
         modifier = modifier.focusRequester(focusRequester),
         placeholder = botKeyboard?.placeholder.orEmpty().ifBlank { stringResource(R.string.composer_placeholder) },
         containerColor = pillColor(),
-        leadingIcons = pillLeadingIcons(composer, hasText, attach, bots.onMenu),
-        trailingIcons = {
-            botKeyboard?.keyboard?.let { BotKeyboardToggle(panel, it, botKeyboard.state, focusRequester) }
-            PanelButton(panel, focusRequester)
-            if (bot != null && canAttach) Appearing(visible = !hasText) { AttachButton(attach.onAttach) }
-        },
+        leadingIcons = { PanelButton(panel, focusRequester) },
+        trailingIcons = pillTrailingIcons(composer, hasText, onAttach, bots.onMenu, keyboardToggle),
         onKeyEvent = onFieldKey,
         hint = hint,
         // The AI editor rewrites the message being written, never a caption or a comment.
@@ -506,14 +494,6 @@ internal class BotInput(
     val onStart: () -> Unit = {},
     val reply: BotReplyUiState = BotReplyUiState(),
     val onKeyboardPress: (BotButtonPosition) -> Unit = {},
-)
-
-/**
- * What the attach buttons open: the attach menu ([onAttach]) and the camera ([onCamera], the camera button).
- */
-internal data class AttachInput(
-    val onAttach: () -> Unit,
-    val onCamera: () -> Unit = {},
 )
 
 /**
