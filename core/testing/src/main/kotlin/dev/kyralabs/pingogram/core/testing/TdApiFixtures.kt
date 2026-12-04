@@ -488,6 +488,7 @@ object TdApiFixtures {
         messageAutoDeleteTime: Int = 0,
         canBeDeletedOnlyForSelf: Boolean = true,
         canBeDeletedForAllUsers: Boolean = true,
+        canBeReported: Boolean = false,
         permissions: TdApi.ChatPermissions = TdApi.ChatPermissions().apply { canSendBasicMessages = true },
         messageSenderId: TdApi.MessageSender? = null,
     ) = TdApi.Chat().also {
@@ -510,6 +511,7 @@ object TdApiFixtures {
         it.messageAutoDeleteTime = messageAutoDeleteTime
         it.canBeDeletedOnlyForSelf = canBeDeletedOnlyForSelf
         it.canBeDeletedForAllUsers = canBeDeletedForAllUsers
+        it.canBeReported = canBeReported
         it.permissions = permissions
         it.messageSenderId = messageSenderId
         it.profileAccentColorId = -1

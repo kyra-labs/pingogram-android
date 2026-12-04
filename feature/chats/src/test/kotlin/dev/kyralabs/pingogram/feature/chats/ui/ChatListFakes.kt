@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.domain.model.ArchiveSettings
 import dev.kyralabs.pingogram.core.domain.model.ArchiveSettingsAvailability
 import dev.kyralabs.pingogram.core.domain.model.BasicGroup
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.ChatAction
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
@@ -159,6 +160,8 @@ class FakeChatRepository : ChatRepository {
     override suspend fun markAsUnread(chatId: Long): Outcome<Unit> = record(ChatCall.MarkAsUnread(chatId))
 
     override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> = onDeleteOptions(chatId)
+
+    override suspend fun abilities(chatId: Long): Outcome<ChatAbilities> = unused()
 
     override suspend fun deleteChat(
         chatId: Long,
