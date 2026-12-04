@@ -43,8 +43,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * the widget, [bitmap]'s `cornerRadiusPx`, `docs/DESIGN_SYSTEM.md` §4): the small profile photo when
  * TDLib has it (one that is missing downloads first, briefly awaited), otherwise the initials on one of the placeholder
  * colors the app's avatars use (`docs/DESIGN_SYSTEM.md` §2.2), from the wallpaper's scheme when dynamic color is on, or
- * the color theme's. Bitmaps are drawn on the IO dispatcher, never on the main thread, and kept for the process
- * ([CACHE_SIZE] of them).
+ * the color theme's. Bitmaps are drawn on the IO dispatcher, never on the main thread, and kept ([CACHE_SIZE] of them)
+ * until the app's screens are out of sight.
  */
 @Singleton
 class AvatarIcons
