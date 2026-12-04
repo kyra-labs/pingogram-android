@@ -1,6 +1,7 @@
 # 0049. The chat list under the conversation
 
-- Status: accepted (owner, 2026-12-02)
+- Status: accepted (owner, 2026-12-02); steps 1–6 kept after step 7's re-measure, and step 8 added (owner,
+  2026-12-04)
 - Concerns `app` (the Chats tab, `ChatsListDetail`, the navigation that opens chats), `core:ui` (a pane layer that
   keeps what it covers composed), `docs/PERFORMANCE.md` §4 and the smoothness audit's finding F3
   (`docs/audit/smoothness-audit-2026-12.md`).
@@ -121,6 +122,11 @@ What exists today:
    process-death restore and width-change tests; the cold-start deferral of the list.
 6. **Docs and clean-up**: `docs/PERFORMANCE.md` §4, `docs/ARCHITECTURE.md`, the pushed path's leftovers on one pane.
 7. **Re-measure** on the S24 (below) and report; if the targets are not met, the steps are reverted rather than kept.
+   Done (2026-12-04, "Step 7's results" below): the framestats targets were missed, and the owner kept steps 1–6 and
+   added step 8 instead.
+8. **Defer the conversation's teardown** past the exit's last frame, so that closing the conversation no longer lands
+   on the way back's last frames; then re-measure the framestats on the S24 as in step 7. What runs there is read from
+   step 7's saved traces first.
 
 ## Measurement
 
@@ -140,6 +146,25 @@ What exists today:
 - **By hand on the S24**: a notification's chat at a cold start opens no slower than before; the conversation over the
   list and Back from it with TalkBack, at 200% font scale and in landscape.
 
+### Step 7's results (2026-12-04)
+
+On the S24 Ultra, main at `902afd54f`, with the phone cooled:
+
+- **Back's first frames: fixed.** The first frames after the button press take 11–25 ms, against 37–73 ms before.
+- **`CloseChatBenchmark`**: `closeChatSumMs` is 17.8 ms against 46.8 ms with the baseline profile, and 22.5 ms against
+  61.0 ms without. The before ran on a hot phone, so the size of the drop is not exact.
+- **`OpenChatBenchmark`**: within 10%.
+- **The audit's framestats: missed.** No case had a clean run (0 of 5 in every case), and close-chat P99 is 40–49 ms
+  against 29 ms. The cause is a pair of slow frames at the end of the way back, about 216 ms after the button press,
+  in 19 of 20 runs. Their draw phase takes under 1 ms: the main thread is busy outside a frame while the conversation
+  closes. The same pair was there before the change.
+- Not in these results: the busy case, memory and the checks by hand.
+
+**Decision (owner, 2026-12-04): keep steps 1–6, and add step 8.** The slow frames that remain come from closing the
+conversation, not from the list, and they were there before the change; the list under the conversation removed the
+slow first frames it was made for. Step 8 moves the conversation's teardown past the exit's last frame and measures
+again.
+
 ## Consequences
 
 - Back from a chat opened from the list stops composing the Chats tab; the list keeps its exact scroll position and
@@ -150,4 +175,6 @@ What exists today:
   update during the Back animation instead of before it.
 - Opening a chat from somewhere other than the list is unchanged, so two ways of showing a conversation remain (pane
   and pushed), as they do on expanded windows today.
-- If the measurement does not show the gain, the change is reverted (step 7), as the trimming was.
+- If the measurement does not show the gain, the change is reverted (step 7), as the trimming was. Step 7 showed it in
+  Back's first frames but missed the framestats targets, on slow frames that closing the conversation causes; the
+  owner kept the change and added step 8 instead.
