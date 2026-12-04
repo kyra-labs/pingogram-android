@@ -66,6 +66,7 @@ import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.navigation.ChatPane
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListPane
+import dev.kyralabs.pingogram.feature.chats.navigation.ChatRowFocus
 import dev.kyralabs.pingogram.feature.chats.navigation.FeedPane
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
 import dev.kyralabs.pingogram.feature.chats.navigation.SearchPane
@@ -88,17 +89,20 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Opening a chat**: with two panes, a tap shows the chat in the detail pane, in place of the one shown (the
  *   navigator's history never holds more than the list, one chat and one page beside it), and its row looks selected.
  *   With one pane, a chat opened from the list covers it ([ChatOverList]), the list staying composed under it, and
- *   Back closes it; opened from anywhere else, [onOpenChat] pushes it full screen. A chat another screen asks for
- *   ([chatToShow]: a deep link, full-screen search, a profile's "Message") opens beside the list, or pushed with one
- *   pane, then [onChatShown]. A topic a forum's row names opens that topic's conversation as its chat opens.
+ *   Back closes it; opened from anywhere else, [onOpenChat] pushes it full screen. A chat asked for from elsewhere
+ *   ([chatToShow]: a notification, a conversation shortcut, a chat widget, a share or a link from another app; beside
+ *   the list, a deep link, full-screen search, a profile's "Message") opens in the pane, over the list with one, then
+ *   [onChatShown]. A topic a forum's row names opens that topic's conversation as its chat opens.
  * - **Profiles and info pages**: with three panes, the conversation's title, a sender or a mention opens the profile
  *   ([onOpenProfile]'s user) or the info page ([onOpenChatInfo]'s chat) in the extra pane beside it, in place of the
  *   one shown; with fewer, they are pushed above the whole layout through those callbacks. A page in the extra pane
  *   opens what it links to in the pane itself (another profile, the members), a chat in the detail pane, media in the
  *   viewer, and the contact editor ([onEditContact]) above the layout.
- * - **Resizing**: the navigator keeps the chat and the page. Narrower, the most recent panes show, as pushed: the
- *   floating navigation bar steps aside and the top bars' back buttons return. Wider again, all of them. The history
- *   is saved, so both survive rotation, process death and switching tabs.
+ * - **Resizing** keeps the open chat ([HandOverOnResize]): narrower, the conversation the detail pane showed covers
+ *   the list ([ChatOverList]); wider, the conversation over the list moves to the detail pane. A page in the extra
+ *   pane stays in the navigator: narrower, the most recent panes show, as pushed, the floating navigation bar steps
+ *   aside and the top bars' back buttons return. The history and the chat over the list are saved, so both survive
+ *   rotation, process death and switching tabs.
  * - **Back**: predictive, through the navigator ([BACK_BEHAVIOR]): it closes the extra pane first (once the pages
  *   opened in it are popped), then the conversation, back to the list alone or to [NoChatSelected] beside it.
  *   Selection mode in the list handles back first, and never changes the chat shown.
@@ -175,7 +179,9 @@ internal fun ChatsListDetail(
             headerActions,
             twoPanes,
         ) { if (twoPanes) headerActions?.withOpenFeed { feedDocked = true } else headerActions }
-    val overList = rememberChatOverList()
+    val keyboard = rememberPaneKeyboard()
+    val rowFocus = remember { ChatRowFocus() }
+    val overList = rememberChatOverList(onUncovered = { chatId -> keyboard.focusRow(rowFocus, chatId) })
     // The conversation shows alone in the floating navigation bar's window, like a pushed one, and so do search and
     // the docked feed.
     HideNavigationBar(hidden = !listVisible || ((search.isDocked || feedDocked) && !twoPanes))
@@ -183,7 +189,7 @@ internal fun ChatsListDetail(
         rememberPaneOpener(navigator, scope, twoPanes, threePanes = partitions > 2) {
             PaneCallbacks(onOpenChat, onOpenProfile, onOpenChatInfo, onOpenTopic, overList::open)
         }
-    HandOverOnTwoPanes(twoPanes, overList, opener)
+    HandOverOnResize(twoPanes, overList, opener)
     ShowChatEffect(chatToShow, opener, onChatShown)
     val tapChat = rememberChatTap(prefetch, scope, twoPanes, opener)
     // What was last shown keeps its pane while the pane leaves, so it does not turn empty as it slides out.
@@ -193,7 +199,6 @@ internal fun ChatsListDetail(
         if (shownChatId != null) lastChatId = shownChatId
         if (shownExtra != null) lastExtra = shownExtra
     }
-    val keyboard = rememberPaneKeyboard()
     val paneExpansionState = rememberPaneExpansionState(keyProvider = value, anchors = ListPaneExpansionAnchors)
     val extraWidth = rememberExtraPaneWidth()
     // The window's color between the panes; one pane covers it all, and paints what shows itself.
@@ -268,6 +273,7 @@ internal fun ChatsListDetail(
                                             opener.open(chatId, topicId = topicId, overList = true)
                                         }
                                     },
+                                    rowFocus = rowFocus,
                                 )
                             }
                         }
@@ -371,21 +377,29 @@ private fun ShowChatEffect(
     val currentOnChatShown by rememberUpdatedState(onChatShown)
     LaunchedEffect(chatToShow, opener) {
         if (chatToShow == null) return@LaunchedEffect
-        val messageId = chatToShow.messageId
-        if (messageId == null) opener.openChat(chatToShow.chatId) else opener.openMessage(chatToShow.chatId, messageId)
+        opener.open(chatToShow.chatId, chatToShow.messageId, overList = true)
         currentOnChatShown()
     }
 }
 
-/** With two panes, the chat open over the list moves to the detail pane, beside the list, without a navigation. */
+/**
+ * Keeps the open chat as the window changes its panes, without a navigation of the app: with two panes, the chat open
+ * over the list moves to the detail pane, beside the list; with one, the chat the detail pane showed (with no page
+ * beside it) covers the list at once, the navigator going back to the list under it.
+ */
 @Composable
-private fun HandOverOnTwoPanes(
+private fun HandOverOnResize(
     twoPanes: Boolean,
     overList: ChatOverList,
     opener: PaneOpener,
 ) {
     LaunchedEffect(twoPanes, overList, opener) {
-        if (!twoPanes) return@LaunchedEffect
+        if (!twoPanes) {
+            val chatId = opener.detailChatId() ?: return@LaunchedEffect
+            overList.takeOver(chatId)
+            opener.closeChat()
+            return@LaunchedEffect
+        }
         val chatId = overList.handOver() ?: return@LaunchedEffect
         opener.open(chatId, opener.place.messageIn(chatId), opener.place.topicIn(chatId), beginsTrace = false)
     }
@@ -531,8 +545,8 @@ private class PaneOpener(
 
     /**
      * Opens chat [chatId], at [messageId] or in its forum topic [topicId] if either is given; with one pane, over
-     * the list if it opens from the list ([overList]), else pushed. Its open-chat trace begins here unless it began at
-     * the tap ([beginsTrace] false, [ChatTap]).
+     * the list if it opens from the list or comes to the pane from elsewhere ([overList]), else pushed. Its open-chat
+     * trace begins here unless it began at the tap ([beginsTrace] false, [ChatTap]).
      */
     fun open(
         chatId: Long,
@@ -599,6 +613,12 @@ private class PaneOpener(
         if (current?.pane == ListDetailPaneScaffoldRole.Extra) show(pane = null)
         show(ListDetailPaneScaffoldRole.Extra, page.key)
     }
+
+    /** The chat the detail pane shows while it is the navigator's current pane; null if not. */
+    fun detailChatId(): Long? =
+        navigator.currentDestination
+            ?.takeIf { it.pane == ListDetailPaneScaffoldRole.Detail }
+            ?.let { ChatsPaneContent.of(it.contentKey)?.chatId }
 
     /** Closes the conversation and what is beside it, back to the list. */
     fun closeChat() {

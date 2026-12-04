@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
+import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chat
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.user
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotStartInbox
@@ -40,6 +41,7 @@ class LinkViewModelTest {
     private val client = FakeTdlibClient()
     private val botStarts = BotStartInbox()
     private val miniAppSettings = FakeMiniAppSettingsRepository()
+    private val webView = FakeWebViewSupportRepository()
 
     /** The account's scope, which the router of [client] runs in; updates reach it as they are emitted. */
     private val accountScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -49,6 +51,7 @@ class LinkViewModelTest {
             botStarts,
             TdlibOauthLoginRepository(client, accountScope),
             miniAppSettings,
+            webView,
         )
     }
 
@@ -364,6 +367,24 @@ class LinkViewModelTest {
                 assertEquals(LinkEffect.Notice(LinkNotice.LoginCode), awaitItem())
             }
             assertEquals(emptyList<Any>(), client.sent)
+        }
+
+    @Test
+    fun `a Mini App's link with an outdated WebView asks to update it, checking only once Mini Apps are on`() =
+        runTest {
+            webView.runsMiniApps = false
+            val app = LinkTarget.MiniApp(USER, "Helper", "game")
+
+            viewModel.effects.test {
+                viewModel.show(app)
+                assertEquals(LinkEffect.Notice(LinkNotice.MiniAppsOff), awaitItem())
+                assertEquals(0, webView.checks)
+
+                miniAppSettings.setEnabled(true)
+                viewModel.show(app)
+                assertEquals(LinkEffect.Notice(LinkNotice.MiniAppsNeedWebView), awaitItem())
+            }
+            assertEquals(1, webView.checks)
         }
 
     @Test

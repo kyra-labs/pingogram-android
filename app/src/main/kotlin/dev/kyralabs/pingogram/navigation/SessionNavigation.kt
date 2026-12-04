@@ -69,21 +69,6 @@ internal fun NavController.navigateToAuthGraph() {
 }
 
 /**
- * Opens chat [chatId] above the chat list, at message [messageId] where one is named (a reminder's notification), for a
- * notification or a conversation shortcut: whatever was open above the chat list is left, so back returns to the chat
- * list, then leaves the app. Pushed on every window, as the archive pushes chats.
- */
-internal fun NavController.navigateToChatAboveList(
-    chatId: Long,
-    messageId: Long? = null,
-) {
-    navigate(ChatRoute(chatId, messageId)) {
-        popUpTo(TopLevelDestination.Start.route)
-        launchSingleTop = true
-    }
-}
-
-/**
  * Leaves the media viewer for the conversation of chat [chatId] at message [messageId] ("Show in chat"): the viewer
  * goes, and the conversation opens at the message, pushed as from search, in place of the conversation of the same chat
  * the viewer was opened from, so back still leads where it did. On expanded windows, where the viewer opens above the

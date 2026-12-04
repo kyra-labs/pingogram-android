@@ -18,25 +18,36 @@ import dev.kyralabs.pingogram.feature.chat.ui.voice.voiceNoticeActionLabel
  * chat, after saving one file ([SelectionEffect.Saved.open]) it opens the file (a snackbar follows if no app can, the
  * text [onAction] returns), before the storage permission it goes
  * on to ask for it, after a refusal it opens the app's settings; the same for the microphone a voice message needs.
- * "Mini Apps are off" ([ChatEffect.MiniAppsOff]) offers "Settings", which runs [openMiniAppSettings] (Settings →
- * Chats), where the app gives it. A snackbar with an action stays until it is dismissed or replaced (Material's
- * default). Returns once the snackbar is gone.
+ * "Mini Apps are off" ([ChatEffect.MiniAppsOff]) offers "Settings" (Settings → Chats), and an outdated WebView
+ * ([ChatEffect.MiniAppsNeedWebView]) "Update" (its app page), each running [miniAppAction], where the app gives it. A
+ * snackbar with an action stays until it is dismissed or replaced (Material's default). Returns once the snackbar is
+ * gone.
  */
 internal suspend fun SnackbarHostState.showNotice(
     message: String,
     effect: ChatEffect,
     resources: Resources,
-    openMiniAppSettings: (() -> Unit)? = null,
+    miniAppAction: (() -> Unit)? = null,
     onAction: (ChatEffect) -> String,
 ) {
-    // "Mini Apps are off" offers Settings → Chats where the app can open it (LocalMiniAppSettingsLauncher).
-    val settings = openMiniAppSettings.takeIf { effect == ChatEffect.MiniAppsOff }
-    val label = if (settings != null) R.string.bot_mini_apps_settings else actionLabelOf(effect)
+    // Settings → Chats (LocalMiniAppSettingsLauncher) or WebView's app page (LocalWebViewUpdateLauncher).
+    val miniAppLabel = miniAppActionLabel(effect)
+    val miniApp = miniAppAction.takeIf { miniAppLabel != null }
+    val label = if (miniApp != null) miniAppLabel else actionLabelOf(effect)
     val performed = showSnackbar(message, label?.let(resources::getString)) == SnackbarResult.ActionPerformed
-    val next = if (performed && settings == null) onAction(effect) else ""
-    if (performed) settings?.invoke()
+    val next = if (performed && miniApp == null) onAction(effect) else ""
+    if (performed) miniApp?.invoke()
     if (next.isNotEmpty()) showSnackbar(next)
 }
+
+/** The action of a Mini App's snackbar that the app gives: "Settings" or "Update"; null for other effects. */
+@StringRes
+private fun miniAppActionLabel(effect: ChatEffect): Int? =
+    when (effect) {
+        ChatEffect.MiniAppsOff -> R.string.bot_mini_apps_settings
+        ChatEffect.MiniAppsNeedWebView -> R.string.bot_mini_apps_update_webview
+        else -> null
+    }
 
 /** The action of [effect]'s snackbar; null where it has none. */
 @StringRes

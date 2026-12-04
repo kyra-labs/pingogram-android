@@ -166,7 +166,7 @@ class AnimatedStickersTest {
 
             val small = stickers.firstFrame(FILE_ID, animation, 64, 64)
             val smallAgain = stickers.firstFrame(FILE_ID, animation, 64, 64)
-            val large = stickers.firstFrame(FILE_ID, animation, 128, 128)
+            val large = checkNotNull(stickers.firstFrame(FILE_ID, animation, 128, 128))
             stickers.clear()
             stickers.animation(FILE_ID)
 

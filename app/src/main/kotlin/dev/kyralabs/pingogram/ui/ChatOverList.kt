@@ -39,6 +39,7 @@ internal class ChatOverList(
     private val saved: MutableState<Long?>,
     private val scope: CoroutineScope,
     private val springs: State<Springs>,
+    private val onUncovered: State<(chatId: Long) -> Unit>,
 ) {
     /** The covering layers, covering from the start when a chat was open (restored). */
     val panes = CoveringPanesState(covering = saved.value != null)
@@ -59,10 +60,11 @@ internal class ChatOverList(
 
     /**
      * Closes the chat open, back to the list: by the button, or as a back [gesture] is committed, the cover then
-     * leaving from where it was released. Its `closeChat` trace ends after the first frame that places the list again.
+     * leaving from where it was released. Its `closeChat` trace ends after the first frame that places the list again,
+     * and then the list takes the focus ([onUncovered]) unless another chat covers it by then.
      */
     fun close(gesture: Boolean = false) {
-        if (saved.value == null) return
+        val chatId = saved.value ?: return
         CloseChatTrace.begin()
         saved.value = null
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -72,7 +74,15 @@ internal class ChatOverList(
             withFrameNanos { }
             withFrameNanos { }
             CloseChatTrace.end()
+            if (saved.value == null) onUncovered.value(chatId)
         }
+    }
+
+    /** The window lost its second pane: chat [chatId], which the detail pane showed, covers the list at once. */
+    fun takeOver(chatId: Long) {
+        saved.value = chatId
+        shownChatId = chatId
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { panes.cover(springs.value.instant) }
     }
 
     /** The window took two panes: the chat leaves the cover at once, for the detail pane to show it. */
@@ -92,9 +102,12 @@ internal class ChatOverList(
     )
 }
 
-/** The Chats tab's [ChatOverList], its chat saved with the destination. */
+/**
+ * The Chats tab's [ChatOverList], its chat saved with the destination; [onUncovered] gets the chat that Back closed
+ * once the list shows again.
+ */
 @Composable
-internal fun rememberChatOverList(): ChatOverList {
+internal fun rememberChatOverList(onUncovered: (chatId: Long) -> Unit = {}): ChatOverList {
     val saved = rememberSaveable { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     val motionScheme = MaterialTheme.motionScheme
@@ -107,7 +120,8 @@ internal fun rememberChatOverList(): ChatOverList {
             )
         }
     val currentSprings = rememberUpdatedState(specs)
-    return remember(saved, scope) { ChatOverList(saved, scope, currentSprings) }
+    val currentOnUncovered = rememberUpdatedState(onUncovered)
+    return remember(saved, scope) { ChatOverList(saved, scope, currentSprings, currentOnUncovered) }
 }
 
 /**

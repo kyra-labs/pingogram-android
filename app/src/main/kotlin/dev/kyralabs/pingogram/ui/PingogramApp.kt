@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
@@ -58,6 +59,7 @@ import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarVisibility
 import dev.kyralabs.pingogram.core.ui.component.LocalPollStatisticsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalRecentCallsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalTabReselection
+import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.NavigationBarVisibility
 import dev.kyralabs.pingogram.core.ui.component.TabReselection
 import dev.kyralabs.pingogram.core.ui.component.floatingNavigationBarInsets
@@ -123,7 +125,7 @@ import dev.kyralabs.pingogram.share.IncomingShare
  * [SharedTransitionLayout] around the navigation and the `NavHost`, whose scope goes down through
  * [LocalSharedTransitionScope] to both, and the button is away while search shows ([rememberSearchOpen]).
  *
- * [chatToOpen] (from a notification) is opened above the chat list once the account is logged in, then reported to
+ * [chatToOpen] (from a notification) is opened in the Chats tab's pane once the account is logged in, then reported to
  * [onChatOpened]; nobody logged in drops it ([PingogramNavHost]).
  *
  * Telegram links (`docs/adr/0013-deep-links.md`) open through [links]: [linkToOpen], the one another app opened
@@ -197,6 +199,8 @@ fun PingogramApp(
     val openPollStatistics: (Long, Long) -> Unit =
         remember(navController) { { chatId, messageId -> navController.navigateToPollStatistics(chatId, messageId) } }
     val openMiniAppSettings: () -> Unit = remember(navController) { { navController.openSettings(SettingsPage.Chats) } }
+    val context = LocalContext.current
+    val updateWebView: () -> Unit = remember(context) { { context.openWebViewAppPage() } }
     val openPinnedMessages: (PinnedMessagesRoute) -> Unit =
         remember(navController) { { route -> navController.navigateToPinnedMessages(route) } }
     val openLockedChats =
@@ -238,6 +242,7 @@ fun PingogramApp(
                             LocalPollStatisticsLauncher provides openPollStatistics,
                             LocalPinnedMessagesLauncher provides openPinnedMessages,
                             LocalMiniAppSettingsLauncher provides openMiniAppSettings,
+                            LocalWebViewUpdateLauncher provides updateWebView,
                             // Locked chats (docs/adr/0029-locked-chats.md): the chat list's row, and the chats on
                             // the page.
                             LocalLockedChatsLauncher provides openLockedChats,

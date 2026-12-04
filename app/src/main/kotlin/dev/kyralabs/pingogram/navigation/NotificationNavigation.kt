@@ -34,7 +34,7 @@ internal fun OpenChatEffect(
         if (chat == null || uiState == MainActivityUiState.Loading) return@LaunchedEffect
         if (uiState == MainActivityUiState.SignedIn) {
             if (!inMainGraph) return@LaunchedEffect
-            navController.navigateToChatAboveList(chat.chatId, chat.messageId)
+            navController.navigateToChat(chat.chatId, chat.messageId, inPane = true)
         }
         currentOnHandled()
     }

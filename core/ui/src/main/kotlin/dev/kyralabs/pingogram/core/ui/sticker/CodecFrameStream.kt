@@ -5,6 +5,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
+import dev.kyralabs.pingogram.core.ui.sticker.VideoFramePixels.Picture
 import dev.kyralabs.pingogram.core.ui.sticker.VideoFramePixels.PlaneBuffer
 import java.io.IOException
 import java.nio.BufferOverflowException
@@ -33,7 +34,7 @@ internal class CodecFrameStream private constructor(
     override fun decode(
         index: Int,
         data: ByteArray,
-        read: ((List<PlaneBuffer>) -> Unit)?,
+        read: ((Picture) -> Unit)?,
     ): Boolean =
         try {
             queue(index, data) && picture(index, read)
@@ -73,7 +74,7 @@ internal class CodecFrameStream private constructor(
     /** Waits for frame [index]'s picture, giving back any earlier one, and hands it to [read]. */
     private fun picture(
         index: Int,
-        read: ((List<PlaneBuffer>) -> Unit)?,
+        read: ((Picture) -> Unit)?,
     ): Boolean {
         val deadline = System.nanoTime() + FRAME_TIMEOUT_US * NANOS_PER_MICRO
         var shown: Boolean? = null
@@ -87,12 +88,23 @@ internal class CodecFrameStream private constructor(
         return shown == true
     }
 
+    /** Hands [read] the picture of [output] at its visible size, its crop rectangle, whatever the format said. */
     private fun readImage(
         output: Int,
-        read: (List<PlaneBuffer>) -> Unit,
+        read: (Picture) -> Unit,
     ): Boolean {
         val image = codec.getOutputImage(output) ?: return false
-        image.use { frame -> read(frame.planes.map { PlaneBuffer(it.buffer, it.rowStride, it.pixelStride) }) }
+        image.use { frame ->
+            val crop = frame.cropRect
+            val planes =
+                frame.planes.mapIndexed { index, plane ->
+                    // Chroma planes hold one sample for every two pixels each way.
+                    val shift = if (index == 0) 0 else 1
+                    val start = (crop.top shr shift) * plane.rowStride + (crop.left shr shift) * plane.pixelStride
+                    PlaneBuffer(plane.buffer, plane.rowStride, plane.pixelStride, start)
+                }
+            read(Picture(crop.width(), crop.height(), planes))
+        }
         return true
     }
 

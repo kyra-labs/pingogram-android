@@ -48,6 +48,9 @@ import kotlin.time.TimeSource
  *   little margin: at most [MAX_VIDEO_PLAYING] play at once ([videoSlots]), apart from the others, on threads of their
  *   own ([videoDispatcher]) so the others keep their pace; a renderer frees its decoders whenever its sticker stops.
  *   They hold still while [videoStill] is true: power saving's stickers or autoplay part.
+ * - **Malformed files** keep their still: whatever their renderer throws is caught, and a file it throws on, or whose
+ *   frames do not fit their size, is not drawn again until [clear] ([StickerFailures]); with [logProblems] (debug
+ *   builds), why is logged once.
  *
  * File ids belong to one TDLib instance: [clear] after TDLib closes.
  */
@@ -64,6 +67,7 @@ class AnimatedStickers(
     internal val videoStill: StateFlow<Boolean> = still,
     internal val videoDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(MAX_VIDEO_PLAYING),
     private val videoPlayable: () -> Boolean = { false },
+    logProblems: Boolean = false,
 ) {
     /** One permit per sticker that may play now. */
     internal val slots = Semaphore(maxAnimating)
@@ -90,19 +94,22 @@ class AnimatedStickers(
             ) = value.allocationByteCount
         }
 
+    /** Files that failed to draw; every decoded animation goes through its guard. */
+    private val failures = StickerFailures(logProblems) { decoded.remove(it) }
+
     /** How many times [clear] ran: an animation whose download began before the last one is not kept. */
     @Volatile
     private var generation = 0
 
     /**
      * The animation of TDLib file [fileId], downloading the file first if needed; null when it cannot be downloaded or
-     * holds no animation. A file is decoded once however many show it at a time, and different files decode side by
-     * side on [renderDispatcher]: no sticker waits for another's file.
+     * holds no animation, or failed to draw. A file is decoded once however many show it at a time, and different files
+     * decode side by side on [renderDispatcher]: no sticker waits for another's file.
      */
     internal suspend fun animation(fileId: Int): StickerAnimation? {
-        decoded[fileId]?.let { return it }
+        if (fileId in failures) return null
         val since = generation
-        return downloadedPath(fileId)?.let { path ->
+        return decoded[fileId] ?: downloadedPath(fileId)?.let { path ->
             val lock = decoding.getOrPut(fileId) { Mutex() }
             try {
                 lock.withLock { decoded[fileId] ?: decode(fileId, path, since) }
@@ -122,29 +129,33 @@ class AnimatedStickers(
         path: String,
         since: Int,
     ): StickerAnimation? =
-        withContext(renderDispatcher) { decoder.decode(File(path)) }?.also {
-            if (generation == since) decoded.put(fileId, it)
-        }
+        withContext(renderDispatcher) { decoder.decode(File(path)) }
+            ?.let { failures.guard(fileId, it) }
+            ?.also { if (generation == since) decoded.put(fileId, it) }
 
-    /** The first frame of [animation] (file [fileId]) at [width] × [height] pixels, from the frame cache. */
+    /**
+     * The first frame of [animation] (file [fileId]) at [width] × [height] pixels, from the frame cache; null when it
+     * cannot be drawn, and the sticker keeps its still.
+     */
     internal suspend fun firstFrame(
         fileId: Int,
         animation: StickerAnimation,
         width: Int,
         height: Int,
-    ): Bitmap {
+    ): Bitmap? {
         val key = FrameKey(fileId, width, height)
         firstFrames[key]?.let { return it }
         val since = generation
         val bitmap =
             withContext(dispatcherFor(animation)) {
                 val renderer = animation.newRenderer()
-                createBitmap(width, height).also {
-                    renderer.render(0, it)
+                try {
+                    createBitmap(width, height).takeIf { renderer.render(0, it) }
+                } finally {
                     renderer.release()
                 }
             }
-        if (generation == since) firstFrames.put(key, bitmap)
+        if (bitmap != null && generation == since) firstFrames.put(key, bitmap)
         return bitmap
     }
 
@@ -180,6 +191,7 @@ class AnimatedStickers(
      */
     fun clear() {
         generation++
+        failures.clear()
         decoded.evictAll()
         firstFrames.evictAll()
     }
