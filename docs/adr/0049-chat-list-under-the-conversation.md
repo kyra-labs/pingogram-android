@@ -99,6 +99,13 @@ What exists today:
    - Back: the list is already composed; Back places it, the conversation leaves on `predictiveBackPopExit` (gesture)
      or the pop of the shared axis X (button), and the list's rows do not move or recompose. Target: no frame of Back
      composes the Chats tab.
+   - Teardown (step 8, owner, 2026-12-04): the way back's last frame does not also dispose of the conversation. In
+     that frame only its lifecycle stops, which ends what must end at once (TDLib closes the chat, playback pauses,
+     the draft is saved, a recording locks and pauses, the typing indicator ends); it is no longer laid out, drawn,
+     touched, focused or read out, and its endless animations hold still. Its composition is disposed of, and its
+     view models cleared (players, recorders and picked files released, automatic downloads cancelled), in a later
+     frame, two frames after the way back ended. A chat opened before then gets a new conversation; the old one is
+     disposed of, never shown again.
 
 6. **`docs/PERFORMANCE.md` §4** changes its rule from "coming back from a pushed screen composes the tab anew" to
    name this exception, as it names the viewer's overlay; `docs/ARCHITECTURE.md` (Navigation) describes the Chats
@@ -125,7 +132,7 @@ What exists today:
    Done (2026-12-04, "Step 7's results" below): the framestats targets were missed, and the owner kept steps 1–6 and
    added step 8 instead.
 8. **Defer the conversation's teardown** past the exit's last frame, so that closing the conversation no longer lands
-   on the way back's last frames; then re-measure the framestats on the S24 as in step 7. What runs there is read from
+   on the way back's last frames (decision 5, Teardown); then re-measure the framestats on the S24 as in step 7. What runs there is read from
    step 7's saved traces first.
 
 ## Measurement
