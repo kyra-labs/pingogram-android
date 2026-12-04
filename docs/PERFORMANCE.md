@@ -364,7 +364,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   most 500 ms), as the media viewer's first page did: a search of the chat's media (`searchChatMessages`) could take
   long enough that the photo faded in over a black screen and then popped, and the bubble's media followed a transition
   of its own, so the way back snapped in one frame (a screen recording on the owner's phone, 2026-11-06). The viewer now
-  opens on the message alone (`getMessage`), and both sides move on the viewer's transition.
+  opens on the message alone (`getMessage`), and both sides move on the viewer's transition. On one pane, a
+  conversation opened from the Chats tab's list is not pushed either: it is drawn over the list (`:app`'s
+  `ChatOverList`, on `core:ui`'s `CoveringPanes`; `docs/adr/0049-chat-list-under-the-conversation.md`), which stays
+  composed under it, held at CREATED and neither measured nor placed, so Back composes nothing in the tab.
 - A `Scaffold` composes its content lambda again whenever it measures it anew, e.g. in every frame of a
   collapsing top app bar: put the body in its own skippable composable, so those frames stop there.
 - Opening a screen: nothing composes a loading indicator for the first 150 ms (`DelayedLoadingIndicator`,

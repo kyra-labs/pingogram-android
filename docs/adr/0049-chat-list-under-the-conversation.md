@@ -53,9 +53,13 @@ What exists today:
      the pane opens once the messages are ready, at most 150 ms).
    - Requests that today open "above the list" (notifications, conversation shortcuts, chat widgets, share targets, a
      link from outside the app) go to the Chats entry's pane, through the request `ChatsPaneNavigation` already writes
-     for links beside the list, generalised to one pane. A chat opened this way at a cold start composes the list under
+     for links beside the list, generalised to one pane. At a cold start, a chat known at launch (a notification's, a
+     conversation shortcut's, a chat widget's, a Direct Share's, or one restored over the list) composes the list under
      it after the conversation's first frame, not with it nor only when Back starts, so the notification's open is not
-     slower and its Back composes nothing either (owner, 2026-12-02).
+     slower and its Back composes nothing either (owner, 2026-12-02). A link from another app keeps the list while
+     TDLib resolves it, and its chat covers the list then: the chat is known only after that lookup and the link may
+     not name one at all, so a list waiting for it would leave the screen blank for the whole lookup (owner,
+     2026-12-04).
    - Chats opened from anywhere else (search, contacts, archive, profile, reminders, locked chats, a chat from a chat,
      the next channel, the viewer's "Show in chat") stay pushed `ChatRoute` destinations: Back from them goes where the
      user came from, and none has the list below it.
@@ -133,6 +137,8 @@ What exists today:
   up on; the cost of that catch-up in Back's first frames is measured, not assumed, against the same deadlines.
 - **Memory**: `ChatListIdleMemoryBenchmark`'s metrics (RssAnon, HeapSize) with a chat open over the list against the
   list alone, and `dumpsys meminfo` PSS within the 120 MB budget; the difference is reported in step 7.
+- **By hand on the S24**: a notification's chat at a cold start opens no slower than before; the conversation over the
+  list and Back from it with TalkBack, at 200% font scale and in landscape.
 
 ## Consequences
 
