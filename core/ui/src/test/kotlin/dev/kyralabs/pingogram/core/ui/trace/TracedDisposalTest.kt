@@ -62,7 +62,7 @@ class TracedDisposalTest {
                     LazyColumn { item { Recorded("item") } }
                     AndroidView(
                         factory = ::View,
-                        onRelease = { seen["view"] = ShadowTrace.getCurrentSections().toList() },
+                        onRelease = { seen["view"] = openDisposals() },
                     )
                 }
             }
@@ -76,8 +76,8 @@ class TracedDisposalTest {
         assertEquals(listOf(SECTION), seen["item"]?.filter { it == SECTION })
         assertEquals(listOf(SECTION), seen["view"]?.filter { it == SECTION })
         assertEquals(emptyList<String>(), seen["outside"]?.filter { it == SECTION })
-        assertEquals(emptyList<String>(), ShadowTrace.getCurrentSections().toList())
-        assertEquals(1, ShadowTrace.getPreviousSections().count { it == SECTION })
+        assertEquals(emptyList<String>(), openDisposals())
+        assertEquals(1, ShadowTrace.getPreviousAsyncSections().count { it.sectionName == SECTION })
     }
 
     @Test
@@ -92,8 +92,8 @@ class TracedDisposalTest {
         composeRule.waitForIdle()
 
         assertEquals(emptyList<String>(), seen["effect0"]?.filter { it == SECTION })
-        assertEquals(0, ShadowTrace.getPreviousSections().count { it == SECTION })
-        assertEquals(emptyList<String>(), ShadowTrace.getCurrentSections().toList())
+        assertEquals(0, ShadowTrace.getPreviousAsyncSections().count { it.sectionName == SECTION })
+        assertEquals(emptyList<String>(), openDisposals())
     }
 
     @Test
@@ -115,11 +115,14 @@ class TracedDisposalTest {
         assertEquals(2, ShadowTrace.getPreviousSections().count { it == SECTION })
     }
 
-    /** Records, as [name], the sections open as it leaves the composition. */
+    /** Records, as [name], the disposal sections open as it leaves the composition. */
     @Composable
     private fun Recorded(name: String) {
-        DisposableEffect(name) { onDispose { seen[name] = ShadowTrace.getCurrentSections().toList() } }
+        DisposableEffect(name) { onDispose { seen[name] = openDisposals() } }
     }
+
+    /** The async sections open now, by name: those of [tracedDisposal]. */
+    private fun openDisposals(): List<String> = ShadowTrace.getCurrentAsyncSections().map { it.sectionName }
 
     private companion object {
         const val SECTION = "test.dispose"
