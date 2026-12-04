@@ -1,7 +1,9 @@
 package dev.kyralabs.pingogram.core.ui.component
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.runtime.MonotonicFrameClock
+import dev.kyralabs.pingogram.core.ui.theme.ExpressiveMotionScheme
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -13,6 +15,9 @@ import org.junit.jupiter.api.Test
 /** [CoveringPanesState]: when the layer below costs nothing, and how a back gesture moves it. */
 class CoveringPanesStateTest {
     private val state = CoveringPanesState()
+
+    /** Each frame's progress while the cover leaves ([leaveAt120Hz]). */
+    private val frames = mutableListOf<Float>()
 
     private fun animate(block: suspend CoveringPanesState.() -> Unit) =
         runTest { withContext(ImmediateFrames) { state.block() } }
@@ -61,6 +66,49 @@ class CoveringPanesStateTest {
         assertEquals(0f, state.releasedAt)
         assertFalse(state.isCovering)
         assertFalse(state.leavesByGesture)
+    }
+
+    @Test
+    fun `leaving by the button ends the frame the cover is gone, without the spring's overshoot`() {
+        animate { cover(snap()) }
+        leaveAt120Hz(ExpressiveMotionScheme.defaultSpatialSpec())
+
+        // The cover's alpha is its progress, so it is gone at 0; the spring's overshoot would only run frames on.
+        assertEquals(0f, frames.last())
+        assertTrue(frames.dropLast(1).all { it > 0f }, "progress reached 0 before the way out ended: $frames")
+        assertTrue(state.hasLeft)
+    }
+
+    @Test
+    fun `leaving after a gesture ends where its spring settles, never below 0`() {
+        animate { cover(snap()) }
+        state.startBack()
+        state.seekBack(0.4f)
+        leaveAt120Hz(ExpressiveMotionScheme.slowEffectsSpec())
+
+        assertEquals(0f, frames.last())
+        assertTrue(frames.all { it >= 0f })
+        assertTrue(state.hasLeft)
+    }
+
+    /** Takes the cover away on [spec], one frame every 1/120 s as on the S24, keeping each frame's progress. */
+    private fun leaveAt120Hz(spec: AnimationSpec<Float>) =
+        runTest { withContext(FramesAt120Hz { frames += state.progress.value }) { state.uncover(spec) } }
+
+    /** A 120 Hz display's frames, one after another, calling [afterFrame] once each frame has run. */
+    private class FramesAt120Hz(
+        private val afterFrame: () -> Unit,
+    ) : MonotonicFrameClock {
+        private var time = 0L
+
+        override suspend fun <R> withFrameNanos(onFrame: (frameTimeNanos: Long) -> R): R {
+            time += FRAME_NANOS
+            return onFrame(time).also { afterFrame() }
+        }
+
+        private companion object {
+            const val FRAME_NANOS = 1_000_000_000L / 120
+        }
     }
 
     /** Runs every animation frame at once: snapped animations need a frame clock, not real frames. */

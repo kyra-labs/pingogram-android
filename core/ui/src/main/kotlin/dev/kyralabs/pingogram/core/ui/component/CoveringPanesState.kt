@@ -19,8 +19,11 @@ import androidx.compose.runtime.setValue
 class CoveringPanesState(
     covering: Boolean = false,
 ) {
-    /** How far in the cover is: 0 out, 1 in; read in the draw phase. */
-    internal val progress = Animatable(if (covering) 1f else 0f)
+    /**
+     * How far in the cover is: 0 out, 1 in; read in the draw phase. It never goes below 0: the cover is gone once its
+     * alpha (this) reaches 0, so the way out ends there, where an underdamped spring would overshoot and run on.
+     */
+    internal val progress = Animatable(if (covering) 1f else 0f).apply { updateBounds(lowerBound = 0f) }
 
     /** Whether the cover is wanted. */
     var isCovering by mutableStateOf(covering)
