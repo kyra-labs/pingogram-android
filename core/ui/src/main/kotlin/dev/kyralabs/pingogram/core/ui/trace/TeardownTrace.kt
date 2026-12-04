@@ -60,14 +60,16 @@ private class DisposalSection(
     private val cookie = nextCookie++
 
     fun begin() {
-        if (state != State.Waiting || !TeardownTrace.traced) return
+        if (state != State.Waiting || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         state = State.Open
         Trace.beginAsyncSection(name, cookie)
     }
 
     fun end() {
-        if (state == State.Open) Trace.endAsyncSection(name, cookie)
+        val open = state == State.Open
         state = State.Done
+        if (!open || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        Trace.endAsyncSection(name, cookie)
     }
 
     private enum class State { Waiting, Open, Done }
