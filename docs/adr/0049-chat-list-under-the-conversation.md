@@ -218,6 +218,17 @@ and clear the view models in a main-thread message posted outside a frame).
   layers. While a conversation covers the list, messages in other chats compose nothing in it.
   - Not yet measured on the S24: Back's first frame, the memory of the kept drawing, and how often the covered list is
     recorded again.
+- **The teardown's view models.** The frame that disposes of the conversation no longer clears its view models: 72 of
+  that frame's 130 samples, 66 of them coroutines resuming inline as they are cancelled, 38 unwinding the exception.
+  They are cleared in a main-thread message of their own after it (decision 5), outside Choreographer's `doFrame`. The
+  message runs at once if no Compose frame is due (no recomposer has pending work). If one is, it runs again after
+  that frame, and at most 1 s after the teardown even with an animation running all along, so within 4 s of Back.
+  The conversation's tabs (forum topics, saved messages) clear theirs the same way.
+  - Input that arrives while the message runs is queued, never lost. It is handled once the message ends, so it can
+    wait for as long as the message runs. A frame is late only if it fell due while the message ran.
+  - Not yet measured on the S24: the disposal frame alone, and how long the message takes. If the frame still misses
+    its deadline, the next step splits the disposal across frames by subtree. If the message takes over 16 ms, the
+    next step counts the conversation's live collectors at teardown.
 
 ## Consequences
 
