@@ -15,6 +15,7 @@ import kotlin.math.roundToInt
  * @property wallpaperDimming how much the account's photo or fill wallpaper is dimmed in dark theme, 0–100 percent
  *   ([MAX_WALLPAPER_DIMMING]), [DEFAULT_WALLPAPER_DIMMING] until the user changes it. Kept on the device: TDLib keeps
  *   a dimming only for a chat's own wallpaper (owner decision 2026-11-20, `docs/TDLIB.md` "Backgrounds").
+ * @property headerStyle how much the conversation's top bar shows.
  */
 data class ChatAppearance(
     val textScale: Float = DEFAULT_TEXT_SCALE,
@@ -22,6 +23,7 @@ data class ChatAppearance(
     val wallpaper: ChatWallpaper = ChatWallpaper.None,
     val groupBubbles: GroupBubbles = GroupBubbles.Automatic,
     val wallpaperDimming: Int = DEFAULT_WALLPAPER_DIMMING,
+    val headerStyle: ChatHeaderStyle = ChatHeaderStyle.Compact,
 ) {
     companion object {
         const val MAX_WALLPAPER_DIMMING = 100
@@ -73,6 +75,16 @@ enum class GroupBubbles {
         /** The most members of a group whose bubbles [Automatic] fills. */
         const val SMALL_GROUP_MEMBERS = 50
     }
+}
+
+/**
+ * How much the conversation's top bar shows (`docs/DESIGN_SYSTEM.md` §13.5, owner decision 2026-12-04): [Compact],
+ * the default, a standard bar with the chat's avatar and name at its start and every other action in "More options";
+ * [Detailed] the taller centred bar with a group's people and the chat's actions as buttons.
+ */
+enum class ChatHeaderStyle {
+    Compact,
+    Detailed,
 }
 
 /**
