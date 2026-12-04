@@ -35,8 +35,9 @@ internal val LocalOpenChatWallpaper = staticCompositionLocalOf<(() -> Unit)?> { 
 
 /**
  * What "More options" offers for [header]'s chat, in its order: search ([onSearch]) in every chat, the header's
- * [barActions] ([compactBarActions], or [detailedBarActions] for what the detailed one has no button for), then the
- * info page ([onOpenInfo]) and a channel's "Listen to unread posts" ([LocalListenToUnread]).
+ * [barActions] ([compactBarActions], or [detailedBarActions] for what the detailed one has no button for), "Chat
+ * wallpaper" ([onOpenWallpaper]) where the chat can have its own, then the info page ([onOpenInfo]) and a channel's
+ * "Listen to unread posts" ([LocalListenToUnread]).
  */
 @Composable
 internal fun moreItems(
@@ -50,7 +51,9 @@ internal fun moreItems(
     return buildList {
         onSearch?.let { add(BarAction(R.string.search_open, UiR.drawable.ic_search, onClick = it)) }
         addAll(barActions)
-        onOpenWallpaper?.let { add(BarAction(R.string.chat_wallpaper, UiR.drawable.ic_image, onClick = it)) }
+        if (onOpenWallpaper != null && header.canSetWallpaper) {
+            add(BarAction(R.string.chat_wallpaper, UiR.drawable.ic_image, onClick = onOpenWallpaper))
+        }
         onOpenInfo?.let {
             val label = if (header.isChannel) R.string.chat_channel_info else R.string.chat_group_info
             add(BarAction(label, UiR.drawable.ic_info, onClick = it))

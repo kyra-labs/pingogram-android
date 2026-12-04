@@ -122,8 +122,7 @@ internal fun ChatTopBar(
                 } else {
                     detailedBarActions(header, onSetMuted)
                 }
-            val more =
-                moreItems(header, onSearch, openInfo, barActions, onOpenWallpaper.takeIf { header.canSetWallpaper })
+            val more = moreItems(header, onSearch, openInfo, barActions, onOpenWallpaper)
             val title = @Composable { ChatTitle(header, connection.labelRes(), onOpenProfile, onOpenChatInfo, compact) }
             val navigation = @Composable { ChatNavigationIcon(selectedCount = null, onClearSelection = {}, onBack) }
             if (compact) {
