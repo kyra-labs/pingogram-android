@@ -313,6 +313,10 @@ class ChatsListDetailTest {
         awaitRow(ADA_TITLE)
         row(ADA_TITLE).performClick()
         awaitMessage(ADA)
+        // The header's values are computed off the main thread and paced (one change every 250 ms), so on a slow
+        // machine one can still be on its way. Once the conversation covers the list, the header stops collecting
+        // and would take it up in Back's frames: it must land while the header is still in view.
+        awaitSettled()
 
         windowSize = COMPACT_SIZE
         awaitMessage(ADA)
