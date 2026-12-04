@@ -19,12 +19,12 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
 
 /**
  * Saved Messages with its tabs (`docs/DESIGN_SYSTEM.md` §6 "Saved Messages tabs") and its tags (§6 "Saved Messages
@@ -94,7 +94,9 @@ internal fun SavedMessagesConversation(
                     },
                     label = "savedTabs",
                 ) { selected ->
-                    CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+                    CompositionLocalProvider(
+                        LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner(),
+                    ) {
                         val at = (openedMessageId ?: messageId).takeIf { selected == null }
                         conversation(selected?.let(MessageTopic::SavedMessages), at)
                     }

@@ -109,11 +109,13 @@ What exists today:
    - Teardown (step 8, owner, 2026-12-04): the way back's last frame does not also dispose of the conversation. In
      that frame only its lifecycle stops, which ends what must end at once (TDLib closes the chat, playback pauses,
      the draft is saved, a recording locks and pauses, the typing indicator ends); it is no longer laid out, drawn,
-     touched, focused or read out, and its endless animations hold still. Its composition is disposed of, and its
-     view models cleared (players, recorders and picked files released, automatic downloads cancelled), in a later
+     touched, focused or read out, and its endless animations hold still. Its composition is disposed of in a later
      frame, once no finger, scroll or fling has moved the list for two frames, and at most 3 s after the way back
      ended. A chat opened before then gets a new conversation; the old one is disposed of, never shown again. The
-     `closeChat.teardown` trace section marks the disposal.
+     `closeChat.teardown` trace section marks the disposal. Its view models are cleared (players, recorders and
+     picked files released, automatic downloads cancelled) after that frame, never in it (step 8b): in a main-thread
+     message of their own, at once if no Compose frame is due, else after the next frame, and at most 1 s later. The
+     `chat.viewModels.clear` trace section marks it.
 
 6. **`docs/PERFORMANCE.md` §4** changes its rule from "coming back from a pushed screen composes the tab anew" to
    name this exception, as it names the viewer's overlay; `docs/ARCHITECTURE.md` (Navigation) describes the Chats
