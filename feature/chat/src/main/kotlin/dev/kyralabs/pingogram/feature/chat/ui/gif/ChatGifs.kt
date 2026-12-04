@@ -13,6 +13,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalWindowInfo
 import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalAutoplay
 import dev.kyralabs.pingogram.core.ui.transition.focusedUnless
@@ -63,7 +64,7 @@ internal fun rememberChatGifs(
     val enabled = LocalAutoplay.current && !isReducedMotion()
     // Turned off from the start where it is, so no GIF starts before the effect below runs.
     val gifs = remember(players, scope) { InlineGifs(cap, players, scope).also { it.setEnabled(enabled) } }
-    DisposableEffect(players) { onDispose(players::close) }
+    DisposableEffect(players) { onDispose { TeardownTrace.section("chat.gifPlayers.close", players::close) } }
     val window = LocalWindowInfo.current.focusedUnless(LocalAnimationsPaused.current)
     LaunchedEffect(gifs, window) { snapshotFlow { window.isWindowFocused }.collect(gifs::setFocused) }
     LaunchedEffect(gifs, listState) { snapshotFlow { !listState.isScrollInProgress }.collect(gifs::setSettled) }

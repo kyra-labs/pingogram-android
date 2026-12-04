@@ -59,6 +59,7 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaViewport
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachInputs
@@ -566,35 +567,38 @@ private fun MessageList(
     // Read in layout, not here: the floating pinned bar's height is part of the top (FloatingTopPadding).
     val listPadding =
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
-    LazyColumn(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .anchorPlacement(jumpState, listState, listPadding, margin = spacing.extraExtraLarge)
-                .hideUntilAnchored(content.anchor, content.items, jumpState)
-                .testTag(MESSAGE_LIST_TEST_TAG),
-        state = listState,
-        contentPadding = listPadding,
-        reverseLayout = true,
-    ) {
-        if (showsNewerState) {
-            pagesState(NEWER_KEY, content.isLoadingNewer, content.newerError, R.string.chat_newer_error, onEvent)
-        }
-        items(content.items, key = { it.key }, contentType = { it.contentType }) { item ->
-            val itemModifier = Modifier.entry(this, motionScheme, item.topSpacing(spacing.small, spacing.extraSmall))
-            ChatItemRow(item, transfers, playback, bubbleResources, onEvent, itemModifier, checks)
-        }
-        val secretTitle = parts.secretTitle
-        if (secretTitle != null && content.reachedStart) {
-            item(key = SECRET_INTRO_KEY, contentType = SECRET_INTRO) {
-                SecretChatIntro(
-                    name = secretTitle,
-                    modifier = Modifier.entry(this, motionScheme, spacing.small),
-                )
+    tracedDisposal("chat.messageList.dispose") {
+        LazyColumn(
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .anchorPlacement(jumpState, listState, listPadding, margin = spacing.extraExtraLarge)
+                    .hideUntilAnchored(content.anchor, content.items, jumpState)
+                    .testTag(MESSAGE_LIST_TEST_TAG),
+            state = listState,
+            contentPadding = listPadding,
+            reverseLayout = true,
+        ) {
+            if (showsNewerState) {
+                pagesState(NEWER_KEY, content.isLoadingNewer, content.newerError, R.string.chat_newer_error, onEvent)
             }
-        }
-        if (content.isLoadingOlder || content.olderError != null) {
-            pagesState(OLDER_KEY, content.isLoadingOlder, content.olderError, R.string.chat_older_error, onEvent)
+            items(content.items, key = { it.key }, contentType = { it.contentType }) { item ->
+                val top = item.topSpacing(spacing.small, spacing.extraSmall)
+                val itemModifier = Modifier.entry(this, motionScheme, top)
+                ChatItemRow(item, transfers, playback, bubbleResources, onEvent, itemModifier, checks)
+            }
+            val secretTitle = parts.secretTitle
+            if (secretTitle != null && content.reachedStart) {
+                item(key = SECRET_INTRO_KEY, contentType = SECRET_INTRO) {
+                    SecretChatIntro(
+                        name = secretTitle,
+                        modifier = Modifier.entry(this, motionScheme, spacing.small),
+                    )
+                }
+            }
+            if (content.isLoadingOlder || content.olderError != null) {
+                pagesState(OLDER_KEY, content.isLoadingOlder, content.olderError, R.string.chat_older_error, onEvent)
+            }
         }
     }
     FollowListAnchor(content, listState, jumpState, leadingEntries = if (showsNewerState) 1 else 0)

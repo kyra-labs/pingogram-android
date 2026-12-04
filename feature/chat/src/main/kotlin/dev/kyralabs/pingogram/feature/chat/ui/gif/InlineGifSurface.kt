@@ -12,6 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onVisibilityChanged
+import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 
 /**
  * The GIF of file [fileId] in its bubble ([ChatGifs]): the bubble's turn to play while at least a fifth of it is in the
@@ -30,7 +32,7 @@ internal fun BoxScope.inlineGifSurface(
         val taken = gifs.gifs.slot()
         slot = taken
         onDispose {
-            taken.leave()
+            TeardownTrace.section("chat.gifSlot.leave", taken::leave)
             slot = null
         }
     }
@@ -43,10 +45,12 @@ internal fun BoxScope.inlineGifSurface(
             .onVisibilityChanged(minFractionVisible = InlineGifs.MIN_VISIBLE_FRACTION) { shown.visible = it },
     )
     if (shown.hasTurn) {
-        AndroidEmbeddedExternalSurface(modifier = Modifier.matchParentSize(), isOpaque = false) {
-            onSurface { surface, _, _ ->
-                shown.surface = surface
-                surface.onDestroyed { if (shown.surface === surface) shown.surface = null }
+        tracedDisposal("chat.gifSurface.dispose") {
+            AndroidEmbeddedExternalSurface(modifier = Modifier.matchParentSize(), isOpaque = false) {
+                onSurface { surface, _, _ ->
+                    shown.surface = surface
+                    surface.onDestroyed { if (shown.surface === surface) shown.surface = null }
+                }
             }
         }
     }
