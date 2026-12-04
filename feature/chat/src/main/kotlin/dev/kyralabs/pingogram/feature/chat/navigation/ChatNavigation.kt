@@ -98,10 +98,10 @@ fun NavGraphBuilder.chatScreen(
  * Each chat, and each message it is opened at, gets a fresh composition and view model: its own saved UI state (the
  * scroll position), and a [ViewModelStoreOwner][androidx.lifecycle.ViewModelStoreOwner] of its own
  * ([rememberConversationViewModelStoreOwner]), which keeps the view model across rotations and clears it once the pane
- * shows another chat or leaves, closing the chat first: after the frame that disposes of the conversation, never in it. In the store of the Chats tab every chat ever shown would keep its
- * view model, and its messages, until logout (`docs/PERFORMANCE.md` §3). The cost: the view model's `SavedStateHandle`
- * (where the unread divider was) survives rotations but not process death, since the tab's saved state holds only the
- * handles of its own store.
+ * shows another chat or leaves, closing the chat first: after the frame that disposes of the conversation, never in
+ * it. In the store of the Chats tab every chat ever shown would keep its view model, and its messages, until logout
+ * (`docs/PERFORMANCE.md` §3). The cost: the view model's `SavedStateHandle` (where the unread divider was) survives
+ * rotations but not process death, since the tab's saved state holds only the handles of its own store.
  *
  * A forum topic or message thread opened in the pane (`REQUIREMENTS.md` FR-C9: a topic of the forum's topic list, a
  * post's comments) shows in the pane, in place of what opened it, on Material's shared axis X ([PaneThreads]); back,

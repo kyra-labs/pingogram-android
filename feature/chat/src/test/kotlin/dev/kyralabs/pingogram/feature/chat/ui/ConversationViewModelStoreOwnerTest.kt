@@ -195,7 +195,7 @@ class ConversationViewModelStoreOwnerTest {
         Snapshot.sendApplyNotifications()
     }
 
-    /** Runs [count] frames, and the main thread's messages in between: the Choreographer's frames and what is posted. */
+    /** Runs [count] frames, and the main thread's messages between them: the Choreographer's frames and posts. */
     private fun frames(count: Int) {
         repeat(count) {
             composeRule.mainClock.advanceTimeByFrame()
