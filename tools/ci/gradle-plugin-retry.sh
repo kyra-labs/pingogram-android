@@ -20,7 +20,7 @@ report_marker() {
     [ -n "$id" ] && [ -n "$version" ] || return 0
     path="${id//.//}/${id}.gradle.plugin/${version}/${id}.gradle.plugin-${version}.pom"
     for repo in https://dl.google.com/dl/android/maven2 https://plugins.gradle.org/m2; do
-        echo "${repo}/${path}: HTTP $(curl -sSL -o /dev/null -w '%{http_code}' --max-time 20 "${repo}/${path}" 2>&1)"
+        echo "${repo}/${path}: HTTP $(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "${repo}/${path}" 2>&1)"
     done
 }
 
