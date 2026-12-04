@@ -33,7 +33,6 @@ import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.profile.R
 import dev.kyralabs.pingogram.feature.profile.chatinfo.ChatInfoActionRow
-import dev.kyralabs.pingogram.feature.profile.chatinfo.ConfirmationDialog
 import dev.kyralabs.pingogram.feature.profile.chatinfo.InfoPageBody
 import dev.kyralabs.pingogram.feature.profile.chatinfo.InfoPageContent
 import dev.kyralabs.pingogram.feature.profile.chatinfo.InfoPageScaffold

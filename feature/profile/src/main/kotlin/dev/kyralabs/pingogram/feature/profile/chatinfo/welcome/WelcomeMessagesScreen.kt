@@ -64,7 +64,6 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.profile.R
-import dev.kyralabs.pingogram.feature.profile.chatinfo.ConfirmationDialog
 import dev.kyralabs.pingogram.feature.profile.chatinfo.InfoPageBody
 import dev.kyralabs.pingogram.feature.profile.chatinfo.InfoPageScaffold
 import dev.kyralabs.pingogram.feature.profile.ui.ProfileSectionHeader

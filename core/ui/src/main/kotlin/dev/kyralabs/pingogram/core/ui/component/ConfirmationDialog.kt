@@ -10,8 +10,9 @@ import androidx.compose.ui.res.stringResource
 import dev.kyralabs.pingogram.core.ui.R
 
 /**
- * An `AlertDialog` that confirms a destructive action, shared by the features that ask before something cannot be undone (`docs/DESIGN_SYSTEM.md` §6): [title],
- * [text], "Cancel" ([onDismiss]) and [confirm] in `error` ([onConfirm]), both text buttons with the press morph.
+ * An `AlertDialog` that confirms a destructive action, shared by the features that ask before
+ * something cannot be undone (`docs/DESIGN_SYSTEM.md` §6): [title], [text], "Cancel" ([onDismiss])
+ * and [confirm] in `error` ([onConfirm]), both text buttons with the press morph.
  */
 @Composable
 fun ConfirmationDialog(
