@@ -11,6 +11,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -37,8 +38,9 @@ import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
  * layers, read in the draw phase: no frame of it composes.
  *
  * A cover that has gone out stays composed, stopped and neither laid out nor drawn ([CoverLayer]); its composition,
- * and the view models it holds, are disposed of in a later frame ([tearDownLater]), so the frame that ends the way out
- * does not also do that. Covered again before then, a new cover replaces it.
+ * and the view models it holds, are disposed of in a later frame, once no finger, scroll or fling moves [below]
+ * ([tearDownOnceStill]), so the frame that ends the way out does not also do that. Covered again before then, a new
+ * cover replaces it.
  */
 @Composable
 fun CoveringPanes(
@@ -56,8 +58,9 @@ fun CoveringPanes(
     LaunchedEffect(state.isCovering) {
         if (state.isCovering && belowFocus.has) focusManager.clearFocus(force = true)
     }
-    LaunchedEffect(state) { tearDownLater(state) }
-    Box(modifier) {
+    val stillness = remember { Stillness() }
+    LaunchedEffect(state, stillness) { tearDownOnceStill(state, stillness) }
+    Box(modifier.watchTouches(stillness)) {
         CoveredLayer(state) {
             Box(
                 Modifier
@@ -65,7 +68,8 @@ fun CoveringPanes(
                         belowFocus.has = it.hasFocus
                         if (it.hasFocus && state.isCovering) focusManager.clearFocus(force = true)
                     }.then(if (state.isCovering) Covered else Modifier)
-                    .belowMotion(state, distance, towardsEnd),
+                    .belowMotion(state, distance, towardsEnd)
+                    .nestedScroll(stillness),
             ) { below() }
         }
         if (state.coverShown) {

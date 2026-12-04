@@ -81,7 +81,7 @@ class CoveringPanesState(
         leavesByGesture = false
     }
 
-    /** Disposes of the cover that has left, if it still has: [CoveringPanes] calls it a few frames later. */
+    /** Disposes of the cover that has left, if it still has: [CoveringPanes] calls it once nothing moves. */
     internal fun tearDown() {
         if (hasLeft) teardownPending = false
     }

@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -39,8 +42,9 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * The teardown of [CoveringPanes]' cover (`docs/adr/0049-chat-list-under-the-conversation.md`, step 8): the frame that
- * ends its way out, by the button or a back gesture, stops it; a later frame disposes of it and clears its view models;
- * covered again first, a new cover replaces it and the old one's view models are cleared.
+ * ends its way out, by the button or a back gesture, stops it; a later frame disposes of it and clears its view models,
+ * once no finger or fling moves the layer below, or after its bound; covered again first, a new cover replaces it and
+ * the old one's view models are cleared.
  */
 @RunWith(RobolectricTestRunner::class)
 class CoverTeardownTest {
@@ -52,6 +56,7 @@ class CoverTeardownTest {
 
     private val state = CoveringPanesState()
     private lateinit var scope: CoroutineScope
+    private lateinit var list: LazyListState
     private var coverLifecycle: Lifecycle? = null
     private var frame = 0
     private var covers = 0
@@ -80,6 +85,45 @@ class CoverTeardownTest {
         composeRule.waitForIdle()
 
         assertEquals(1, belowClicks)
+    }
+
+    @Test
+    fun `a finger on the panes, then a fling of the list below, hold the teardown until the list settles`() {
+        setContent()
+        leave()
+
+        composeRule.onNodeWithTag(LIST).performTouchInput { down(center) }
+        advanceFrames(HELD_FRAMES)
+        val whileTouched = disposedAt
+        composeRule.onNodeWithTag(LIST).performTouchInput {
+            repeat(FLING_MOVES) { moveBy(Offset(0f, -height / FLING_STEPS)) }
+            up()
+        }
+        advanceFrames(1)
+        var flingFrames = 0
+        while (list.isScrollInProgress) {
+            assertNull("Disposed of in frame $frame of the fling", disposedAt)
+            advanceFrames(1)
+            flingFrames++
+        }
+        advanceFrames(SETTLE_FRAMES)
+
+        assertNull("Disposed of while a finger was down", whileTouched)
+        assertTrue("The list did not fling", flingFrames > 1)
+        assertTrue("The fling outlasted the bound", flingFrames * FRAME_MILLIS < COVER_TEARDOWN_TIMEOUT_MILLIS)
+        assertTrue("Never disposed of once the list settled", disposedAt != null)
+    }
+
+    @Test
+    fun `a finger held down keeps the cover no longer than the bound`() {
+        setContent()
+        leave()
+
+        composeRule.onNodeWithTag(LIST).performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(COVER_TEARDOWN_TIMEOUT_MILLIS)
+        advanceFrames(SETTLE_FRAMES)
+
+        assertTrue("Still composed after the bound", disposedAt != null)
     }
 
     @Test
@@ -152,10 +196,11 @@ class CoverTeardownTest {
     private fun setContent() {
         composeRule.setContent {
             scope = rememberCoroutineScope()
+            list = rememberLazyListState()
             CoveringPanes(
                 state = state,
                 below = {
-                    LazyColumn(Modifier.fillMaxSize().testTag(LIST).clickable { belowClicks++ }) {
+                    LazyColumn(Modifier.fillMaxSize().testTag(LIST).clickable { belowClicks++ }, state = list) {
                         items(LIST_ITEMS) { Text("Chat $it", Modifier.fillMaxWidth().height(ITEM_HEIGHT)) }
                     }
                 },
@@ -187,7 +232,12 @@ class CoverTeardownTest {
         val ITEM_HEIGHT = 48.dp
         const val EXIT_FRAMES = 12
         const val FRAME_MILLIS = 16
+        const val HELD_FRAMES = 10
         const val SETTLE_FRAMES = 4
+        const val FLING_MOVES = 4
+
+        /** A move of a twentieth of the list per event: a fling well within the bound. */
+        const val FLING_STEPS = 20f
         const val GESTURE_PROGRESS = 0.5f
     }
 }
