@@ -142,6 +142,8 @@ data class MessagePlayback(
  * @property avatarShape the avatar's shape: what the chat is ([AvatarShape.ofChat]), which the composable shows.
  * @property isChannel the chat is a channel, whose top bar has a mute toggle (`docs/DESIGN_SYSTEM.md` §13.5).
  * @property isMuted the chat is muted.
+ * @property canMute the chat's notifications can be muted from "More options": every chat but Saved Messages and a
+ *   deleted account's, as on the profile.
  * @property onlineCount the members of a group online now, as TDLib last said for the open chat; 0 while unknown.
  * @property members up to five people who wrote last in a group, of the messages loaded, for the top bar's cluster;
  *   empty for other chats.
@@ -160,6 +162,7 @@ data class ChatHeader(
     val avatarShape: AvatarShape = AvatarShape.Circle,
     val isChannel: Boolean = false,
     val isMuted: Boolean = false,
+    val canMute: Boolean = false,
     val onlineCount: Int = 0,
     val members: ImmutableList<HeaderMember> = persistentListOf(),
 ) {

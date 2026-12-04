@@ -48,12 +48,7 @@ internal fun HeaderSources.toHeader(): ChatHeader {
                 else -> UiText.Plain(chat.title)
             },
         photo = if (isSavedMessages) null else chat.photo,
-        placeholderIcon =
-            when {
-                isSavedMessages -> R.drawable.ic_bookmark_filled
-                isDeletedAccount -> R.drawable.ic_person_filled
-                else -> null
-            },
+        placeholderIcon = placeholderIcon(isSavedMessages, isDeletedAccount),
         subtitle =
             when {
                 isSavedMessages -> null
@@ -67,10 +62,22 @@ internal fun HeaderSources.toHeader(): ChatHeader {
         avatarShape = AvatarShape.ofChat(isForum, chat.isGroup, chat.isChannel, isSavedMessages),
         isChannel = chat.isChannel,
         isMuted = chat.isMuted,
+        canMute = !isSavedMessages && !isDeletedAccount,
         onlineCount = groupOnlineCount(),
         members = members(),
     )
 }
+
+/** The symbol in place of a photo: Saved Messages' bookmark, a deleted account's person; null for other chats. */
+private fun placeholderIcon(
+    isSavedMessages: Boolean,
+    isDeletedAccount: Boolean,
+): Int? =
+    when {
+        isSavedMessages -> R.drawable.ic_bookmark_filled
+        isDeletedAccount -> R.drawable.ic_person_filled
+        else -> null
+    }
 
 /** A group's members online now; 0 for other chats. */
 private fun HeaderSources.groupOnlineCount(): Int = if (chat.isGroup) chat.onlineMemberCount else 0
