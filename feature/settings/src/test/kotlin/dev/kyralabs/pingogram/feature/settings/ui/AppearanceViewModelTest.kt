@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.settings.ui
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
@@ -98,6 +99,17 @@ class AppearanceViewModelTest {
         }
 
     @Test
+    fun `choosing the chat header saves it`() =
+        runTest {
+            val viewModel = viewModel()
+
+            send(viewModel, AppearanceEvent.SetChatHeaderStyle(ChatHeaderStyle.Detailed))
+
+            val settings = (viewModel.state as AppearanceUiState.Content).settings
+            assertEquals(ChatAppearance(headerStyle = ChatHeaderStyle.Detailed), settings.chat)
+        }
+
+    @Test
     fun `picking the wallpaper's colors turns dynamic color back on, keeping the theme`() =
         runTest {
             repository.save(AppearanceSettings(colorSource = ColorSource.Basic, palette = ThemePalette.Pink))
@@ -120,7 +132,13 @@ class AppearanceViewModelTest {
                     palette = ThemePalette.Teal,
                     contrast = Contrast.High,
                     amoled = true,
-                    chat = ChatAppearance(textScale = 1.2f, groupBubbles = GroupBubbles.Tinted, wallpaperDimming = 30),
+                    chat =
+                        ChatAppearance(
+                            textScale = 1.2f,
+                            groupBubbles = GroupBubbles.Tinted,
+                            wallpaperDimming = 30,
+                            headerStyle = ChatHeaderStyle.Detailed,
+                        ),
                 )
             repository.save(custom)
             val viewModel = viewModel()
