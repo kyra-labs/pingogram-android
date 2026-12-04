@@ -18,20 +18,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.constrainHeight
-import androidx.compose.ui.unit.constrainWidth
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyralabs.pingogram.core.ui.navigation.Covered
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 
 /**
  * Two layers, [cover] drawn over [below] while [state] covers (`docs/adr/0049-chat-list-under-the-conversation.md`):
  * [below] stays composed under it, so going back composes nothing. While the cover fully covers it ([coversFully]),
- * [below] is neither measured nor placed (it keeps its last size) and its own lifecycle is held at CREATED, so its
- * lifecycle-aware collections stop; from the first frame of Back it is placed and started again. While the cover is
- * wanted, no screen reader, focus or touch reaches [below].
+ * [below] stays laid out with its drawing recorded, under a layer at alpha 0 that is never drawn, its own lifecycle is
+ * held at CREATED, so its lifecycle-aware collections stop, and its endless animations hold still; from the first
+ * frame of Back it is started again and only its layer's alpha changes. While the cover is wanted, no screen reader,
+ * focus or touch reaches [below].
  *
  * The cover comes in on the shared axis X, [below] doing the outgoing half; Back by the button plays it in reverse,
  * and a back gesture scales the cover with the gesture over [below], which stays as it is. All of it in graphics
@@ -87,8 +87,9 @@ fun CoveringPanes(
 }
 
 /**
- * [content] with a lifecycle of its own, its parent's held at CREATED while [state] covers it fully, and laid out only
- * while it does not: then it is neither measured nor placed, and keeps the size it last had.
+ * [content] with a lifecycle of its own, its parent's held at CREATED while [state] covers it fully, and its endless
+ * animations held still then ([LocalAnimationsPaused]). It stays laid out under the cover, so its recorded drawing is
+ * kept and Back's first frame lays out and records none of it again; only its layer's alpha changes ([belowMotion]).
  */
 @Composable
 private fun CoveredLayer(
@@ -112,21 +113,23 @@ private fun CoveredLayer(
             owner.cap = if (fully) Lifecycle.State.CREATED else Lifecycle.State.RESUMED
         }
     }
-    val size = remember { LastSize() }
-    // Its measure pass runs while covered but leaves the children alone, so Compose marks them neither measured nor
-    // placed and holds back their own requests to lay out again until they are laid out with it.
-    Layout(content = { CompositionLocalProvider(LocalLifecycleOwner provides owner, content = content) }) {
-        measurables,
-        constraints,
-        ->
-        if (state.coversFully) {
-            layout(constraints.constrainWidth(size.width), constraints.constrainHeight(size.height)) {}
-        } else {
-            val placeables = measurables.map { it.measure(constraints) }
-            size.width = placeables.maxOfOrNull { it.width } ?: constraints.minWidth
-            size.height = placeables.maxOfOrNull { it.height } ?: constraints.minHeight
-            layout(size.width, size.height) { placeables.forEach { it.place(0, 0) } }
-        }
+    // Under an alpha of 0 its layer is never drawn, but anything that changes in it is recorded again: what animates
+    // for ever would be recorded for every frame under the cover.
+    val outer = LocalAnimationsPaused.current
+    val paused = remember(state, outer) { { state.coversFully || outer() } }
+    Layout(
+        content = {
+            CompositionLocalProvider(
+                LocalLifecycleOwner provides owner,
+                LocalAnimationsPaused provides paused,
+                content = content,
+            )
+        },
+    ) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints) }
+        val width = placeables.maxOfOrNull { it.width } ?: constraints.minWidth
+        val height = placeables.maxOfOrNull { it.height } ?: constraints.minHeight
+        layout(width, height) { placeables.forEach { it.place(0, 0) } }
     }
 }
 
@@ -165,12 +168,6 @@ private fun Modifier.coverMotion(
             alpha = progress
         }
     }
-
-/** The size the covered layer last had, which it keeps while it is not measured; only the layout phase uses it. */
-private class LastSize {
-    var width = 0
-    var height = 0
-}
 
 /**
  * Takes every touch on the cover, so none reaches the layer below while the cover is wanted: the cover is the sibling

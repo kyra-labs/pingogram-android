@@ -378,7 +378,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   opens on the message alone (`getMessage`), and both sides move on the viewer's transition. On one pane, a
   conversation opened from the Chats tab's list is not pushed either: it is drawn over the list (`:app`'s
   `ChatOverList`, on `core:ui`'s `CoveringPanes`; `docs/adr/0049-chat-list-under-the-conversation.md`), which stays
-  composed under it, held at CREATED and neither measured nor placed, so Back composes nothing in the tab.
+  composed under it, held at CREATED and laid out under an alpha of 0, never drawn. Back then composes nothing in the
+  tab and lays out none of it.
 - A `Scaffold` composes its content lambda again whenever it measures it anew, e.g. in every frame of a
   collapsing top app bar: put the body in its own skippable composable, so those frames stop there.
 - Opening a screen: nothing composes a loading indicator for the first 150 ms (`DelayedLoadingIndicator`,

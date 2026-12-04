@@ -41,7 +41,7 @@ class CoveringPanesState(
     internal var releasedAt by mutableFloatStateOf(0f)
         private set
 
-    /** The cover is in and settled and no Back has started: the layer below is not measured, placed or started. */
+    /** The cover is in and settled and no Back has started: the layer below is not drawn, started or animated. */
     val coversFully: Boolean by derivedStateOf {
         isCovering && backProgress == null && progress.value == 1f && !progress.isRunning
     }
