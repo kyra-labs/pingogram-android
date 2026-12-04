@@ -1,15 +1,11 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,15 +32,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.max
-import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import dev.kyralabs.pingogram.core.ui.transition.AvatarTransformKey
-import dev.kyralabs.pingogram.core.ui.transition.avatarTransform
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -90,22 +83,11 @@ internal fun ChatTitle(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (header.members.size > 1) {
-            MemberCluster(header.members)
-        } else {
-            Avatar(
-                photo = header.photo,
-                name = title,
-                id = header.chatId,
-                size = MaterialTheme.sizes.avatarSmall,
-                modifier =
-                    Modifier.avatarTransform(
-                        avatarTransformKey(userId.takeIf { onOpenProfile != null }, openInfo, header),
-                    ),
-                placeholderIcon = header.placeholderIcon,
-                shape = header.avatarShape,
-            )
-        }
+        TitleAvatar(
+            header,
+            title,
+            avatarTransformKey(userId.takeIf { onOpenProfile != null }, openInfo, header),
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
@@ -127,35 +109,6 @@ internal fun ChatTitle(
 /** The title's click, its label for screen readers and what it does; none without one. */
 private fun Modifier.titleClick(click: Pair<String, () -> Unit>?): Modifier =
     if (click == null) this else clickable(onClickLabel = click.first, role = Role.Button, onClick = click.second)
-
-/**
- * Up to five people of a group overlapping by a third, each `sizes.avatarExtraSmall` in a ring of the bar's
- * `surfaceContainer`, the newest first at the start; decorative, as the title names the group.
- */
-@Composable
-private fun MemberCluster(members: List<HeaderMember>) {
-    val sizes = MaterialTheme.sizes
-    val ring = sizes.avatarRing
-    val container = MaterialTheme.colorScheme.surfaceContainer
-    Row(horizontalArrangement = Arrangement.spacedBy(-(sizes.avatarExtraSmall / CLUSTER_OVERLAP))) {
-        members.forEach { member ->
-            Box(
-                modifier = Modifier.background(container, CircleShape).padding(ring),
-                contentAlignment = Alignment.Center,
-            ) {
-                Avatar(
-                    photo = member.photo,
-                    name = member.name.resolve(),
-                    id = member.userId,
-                    size = sizes.avatarExtraSmall,
-                )
-            }
-        }
-    }
-}
-
-/** How much of an avatar the next one in the cluster covers: a third. */
-private const val CLUSTER_OVERLAP = 3
 
 /**
  * The status line: what TDLib is doing while not connected, what someone is doing (with [TypingDots]), else the status,
@@ -291,18 +244,6 @@ private fun SecretChatLock() {
         tint = MaterialTheme.colorScheme.primary,
     )
 }
-
-/** The key of the title's avatar transform: into [profileUserId]'s profile, else the info page [openInfo] opens. */
-private fun avatarTransformKey(
-    profileUserId: Long?,
-    openInfo: ((chatId: Long) -> Unit)?,
-    header: ChatHeader,
-): AvatarTransformKey? =
-    when {
-        profileUserId != null -> AvatarTransformKey.profile(profileUserId)
-        openInfo != null -> AvatarTransformKey.chatInfo(header.chatId)
-        else -> null
-    }
 
 /** The conversation's title, which opens the profile, for the Baseline Profile's journeys. */
 internal const val CHAT_TITLE_TEST_TAG = "chat_title"
