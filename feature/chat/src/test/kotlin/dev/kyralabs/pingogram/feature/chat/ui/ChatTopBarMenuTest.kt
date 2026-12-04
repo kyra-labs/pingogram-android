@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -19,6 +20,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.SecretChatPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.TopicsPreviewData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,6 +109,46 @@ class ChatTopBarMenuTest {
     }
 
     @Test
+    fun `the compact header mutes a private chat from More options, right after search`() {
+        setTopBar(privateChat)
+
+        openMore()
+        val search = composeRule.onNodeWithText(string(R.string.search_open)).getBoundsInRoot()
+        val mute = composeRule.onNodeWithText(string(R.string.chat_mute))
+        assertTrue(search.top < mute.getBoundsInRoot().top)
+        mute.performClick()
+
+        assertEquals(listOf("muted true"), events)
+    }
+
+    @Test
+    fun `the detailed header mutes a group from More options`() {
+        setTopBar(ChatPreviewData.groupChat.header?.copy(canMute = true), ChatHeaderStyle.Detailed)
+
+        openMore()
+        composeRule.onNodeWithText(string(R.string.chat_mute)).performClick()
+
+        assertEquals(listOf("muted true"), events)
+    }
+
+    @Test
+    fun `the detailed header keeps a channel's mute to its toggle, not More options`() {
+        setTopBar(channel, ChatHeaderStyle.Detailed)
+
+        openMore()
+        composeRule.onAllNodesWithText(string(R.string.chat_mute)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a chat that cannot be muted, such as Saved Messages, offers no Mute`() {
+        setTopBar(ChatPreviewData.privateChat.header?.copy(canMute = false))
+
+        openMore()
+        composeRule.onAllNodesWithText(string(R.string.chat_mute)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(string(R.string.chat_unmute)).assertCountEquals(0)
+    }
+
+    @Test
     fun `the compact header lists a secret chat's timer and key in More options, not as buttons`() {
         setTopBar(SecretChatPreviewData.ready.header)
 
@@ -152,7 +194,9 @@ class ChatTopBarMenuTest {
         assertEquals(listOf("info"), events)
     }
 
-    private val channel = ChatPreviewData.channel.header?.copy(opensChatInfo = true, isChannel = true)
+    private val channel = ChatPreviewData.channel.header?.copy(opensChatInfo = true, isChannel = true, canMute = true)
+
+    private val privateChat = ChatPreviewData.privateChat.header?.copy(canMute = true)
 
     private fun openMore() {
         composeRule.onNodeWithContentDescription(string(R.string.chat_more_options)).performClick()

@@ -71,6 +71,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   and a forum's topic actions included.
 - A conversation's search is now under More options at the end of its top bar, in every chat, with the group's or
   channel's info. Back is a round tonal button, as More options is.
+- A conversation's More options can mute any chat forever, or unmute it, right after search: private chats, groups
+  and secret chats too, not only channels. Saved Messages and a deleted account's chat have no Mute.
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing
   it: Back, by the button or the back gesture, shows the list as you left it at once, without loading it again.
   A chat opened from a notification, a shortcut, a widget, or a share or link from another app opens the same way,
