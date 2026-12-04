@@ -13,7 +13,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,18 +24,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.listen.LocalListenToUnread
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // The conversation's "More options" (`docs/DESIGN_SYSTEM.md` §13.5).
-
-/**
- * An action of the conversation's top bar or of its "More options", such as search or a forum's "New topic" and a
- * topic's "Manage topic". Where it has a [menu], a tap opens it, anchored to what was tapped, in place of [onClick].
- */
-@Immutable
-internal class BarAction(
-    @param:StringRes val label: Int,
-    @param:DrawableRes val icon: Int,
-    val onClick: () -> Unit = {},
-    val menu: (@Composable (expanded: Boolean, onDismiss: () -> Unit) -> Unit)? = null,
-)
 
 /**
  * What "More options" offers for [header]'s chat, in its order: search ([onSearch]) in every chat, the info page

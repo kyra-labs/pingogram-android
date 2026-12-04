@@ -89,9 +89,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   topic, a loading indicator while the next page loads, or its error with "Try again".
  * - A tap opens the topic's conversation through [onOpenTopic]; [onBack] is the top bar's back button, none beside the
  *   chat list.
- * - **Managing** (events to [onTopicEvent]): "New topic" in the top bar where the user may create one, a topic's menu on its long press ([TopicRowItem]), the pinned topics' drag handles where they
- *   may be reordered ([ForumTopicsEvent.Reorder]), and the editor and the question before deleting
- *   ([TopicManagementDialogs]); snackbars in [snackbarHostState].
+ * - **Managing** (events to [onTopicEvent]): "New topic" in the top bar where the user may create one, a topic's menu
+ *   on its long press ([TopicRowItem]), the pinned topics' drag handles where they may be reordered
+ *   ([ForumTopicsEvent.Reorder]), and the editor and the question before deleting ([TopicManagementDialogs]);
+ *   snackbars in [snackbarHostState].
  */
 @Suppress("LongParameterList") // The state, its two kinds of events, where a topic opens, back and the hoisted states.
 @Composable
