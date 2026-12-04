@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.WindowInfo
 import androidx.core.graphics.createBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -128,10 +129,24 @@ internal class StickerPlayer(
      * Takes one of the [AnimatedStickers.slots], waiting in line only while on screen: every [OFF_SCREEN_TIMEOUT] of
      * waiting it asks for a draw, and leaves the line, false, if none comes. A sticker that scrolled away no longer
      * holds a place, to take a slot only to find it is gone.
+     *
+     * A slot taken is noted as it is taken: the UI dispatcher has no timer of its own, so the timeout fires on another
+     * thread, and can do so after the slot was taken but before [withTimeoutOrNull] returns, which then says none was.
      */
     private suspend fun acquireSlotOnScreen(requestDraw: () -> Unit): Boolean {
         while (true) {
-            if (withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { slots.acquire() } != null) return true
+            var acquired = false
+            try {
+                withTimeoutOrNull(OFF_SCREEN_TIMEOUT) {
+                    slots.acquire()
+                    acquired = true
+                }
+            } catch (e: CancellationException) {
+                // Stopped just after taking a slot: it goes back.
+                if (acquired) slots.release()
+                throw e
+            }
+            if (acquired) return true
             val drawn = draws.value
             requestDraw()
             if (withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { draws.first { it > drawn } } == null) return false
