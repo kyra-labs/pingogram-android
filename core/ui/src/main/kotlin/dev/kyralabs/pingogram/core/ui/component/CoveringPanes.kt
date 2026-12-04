@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -34,6 +35,10 @@ import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
  * The cover comes in on the shared axis X, [below] doing the outgoing half; Back by the button plays it in reverse,
  * and a back gesture scales the cover with the gesture over [below], which stays as it is. All of it in graphics
  * layers, read in the draw phase: no frame of it composes.
+ *
+ * A cover that has gone out stays composed, stopped and neither laid out nor drawn ([CoverLayer]); its composition,
+ * and the view models it holds, are disposed of in a later frame ([tearDownLater]), so the frame that ends the way out
+ * does not also do that. Covered again before then, a new cover replaces it.
  */
 @Composable
 fun CoveringPanes(
@@ -47,10 +52,11 @@ fun CoveringPanes(
     // Focus in the layer below leaves it as the cover comes, and any that enters it while covered (its own request)
     // leaves at once; focus elsewhere (the cover's own) is left alone.
     val focusManager = LocalFocusManager.current
-    val belowFocus = remember { BelowFocus() }
+    val belowFocus = remember { HeldFocus() }
     LaunchedEffect(state.isCovering) {
         if (state.isCovering && belowFocus.has) focusManager.clearFocus(force = true)
     }
+    LaunchedEffect(state) { tearDownLater(state) }
     Box(modifier) {
         CoveredLayer(state) {
             Box(
@@ -63,11 +69,15 @@ fun CoveringPanes(
             ) { below() }
         }
         if (state.coverShown) {
-            Box(
-                Modifier
-                    .then(if (state.isCovering) TakesTouches else Modifier)
-                    .coverMotion(state, distance, towardsEnd),
-            ) { cover() }
+            key(state.generation) {
+                CoverLayer(
+                    state,
+                    Modifier
+                        .then(if (state.isCovering) TakesTouches else Modifier)
+                        .coverMotion(state, distance, towardsEnd),
+                    cover,
+                )
+            }
         }
     }
 }
@@ -151,11 +161,6 @@ private fun Modifier.coverMotion(
             alpha = progress
         }
     }
-
-/** Whether focus is in the covered layer, which the cover takes away as it comes. */
-private class BelowFocus {
-    var has = false
-}
 
 /** The size the covered layer last had, which it keeps while it is not measured; only the layout phase uses it. */
 private class LastSize {

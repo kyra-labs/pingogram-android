@@ -6,13 +6,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
  * Where [CoveringPanes] stands: whether its cover is wanted ([isCovering]), how far in it is, and a back gesture
  * seeking its way out. [coversFully] is when the layer below costs nothing: the cover is in, settled, and no Back has
- * started. Main thread only.
+ * started. A cover that went out is kept composed until its teardown ([hasLeft]). Main thread only.
  */
 @Stable
 class CoveringPanesState(
@@ -42,11 +43,27 @@ class CoveringPanesState(
         isCovering && backProgress == null && progress.value == 1f && !progress.isRunning
     }
 
-    /** Whether the cover is composed: wanted, or still on its way out. */
-    internal val coverShown: Boolean by derivedStateOf { isCovering || progress.value > 0f }
+    /** Whether the cover went out and waits to be disposed of: from Back until [tearDown]. */
+    private var teardownPending by mutableStateOf(false)
+
+    /** Changes when a cover that has left is wanted again, so a new one is composed in place of the old. */
+    internal var generation by mutableIntStateOf(0)
+        private set
+
+    /** Whether the cover is composed: wanted, on its way out, or gone and waiting for its teardown. */
+    internal val coverShown: Boolean by derivedStateOf { isCovering || progress.value > 0f || teardownPending }
+
+    /**
+     * The cover has gone from the screen and waits for its teardown: still composed, but neither laid out nor started.
+     * Its composition is disposed of later ([tearDown]), so the frame that ends the way out does not also do that.
+     */
+    internal val hasLeft: Boolean by derivedStateOf { teardownPending && !isCovering && progress.value == 0f }
 
     /** Brings the cover in over the layer below on [spec]. */
     suspend fun cover(spec: AnimationSpec<Float>) {
+        // One that has left is disposed of, never shown again: it stopped as it left, and a new one starts afresh.
+        if (hasLeft) generation++
+        teardownPending = false
         isCovering = true
         backProgress = null
         leavesByGesture = false
@@ -55,12 +72,18 @@ class CoveringPanesState(
 
     /** Takes the cover away on [spec] (Back by the button, or the end of a back gesture after [startBack]). */
     suspend fun uncover(spec: AnimationSpec<Float>) {
+        teardownPending = coverShown
         isCovering = false
         leavesByGesture = backProgress != null
         releasedAt = backProgress ?: 0f
         backProgress = null
         progress.animateTo(0f, spec)
         leavesByGesture = false
+    }
+
+    /** Disposes of the cover that has left, if it still has: [CoveringPanes] calls it a few frames later. */
+    internal fun tearDown() {
+        if (hasLeft) teardownPending = false
     }
 
     /** A back gesture began: from this frame the layer below is placed and started again, under the cover. */
