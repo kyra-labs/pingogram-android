@@ -487,11 +487,9 @@ class ChatsListDetailTest {
         useKeyboard()
         pressBack()
 
+        // Back shows the list as it was, Ada's row with it, and the list catches up with her leaving a moment later.
         awaitRow(GRACE_TITLE)
-        composeRule
-            .onAllNodes(
-                hasContentDescription(ADA_TITLE, substring = true) and hasClickAction(),
-            ).assertCountEquals(0)
+        awaitNoRow(ADA_TITLE)
         // The list takes it, which gives it to its first row, not to the header above.
         row(GRACE_TITLE).assertIsFocused()
         assertNoMessage(ADA)
@@ -770,6 +768,14 @@ class ChatsListDetailTest {
         composeRule.onNode(hasContentDescription(ChatsScript.olderMessage.getValue(chatId), substring = true))
 
     private fun awaitRow(title: String) = awaitNode(hasContentDescription(title, substring = true) and hasClickAction())
+
+    private fun awaitNoRow(title: String) =
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule
+                .onAllNodes(hasContentDescription(title, substring = true) and hasClickAction())
+                .fetchSemanticsNodes()
+                .isEmpty()
+        }
 
     private fun awaitMessage(chatId: Long) =
         awaitNode(hasContentDescription(ChatsScript.olderMessage.getValue(chatId), substring = true))
