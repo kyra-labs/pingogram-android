@@ -116,6 +116,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   instead of being read again.
 
 ### Fixed
+- In an open chat, scrolling or tapping no longer stops responding for a moment.
 - Coming back to the chat list from a chat, the Unanswered button no longer disappears for a moment.
 - Reply quote cards now fill the bubble's inner width in text and media bubbles (capped to the media's width in media
   bubbles).
