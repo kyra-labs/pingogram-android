@@ -3,13 +3,15 @@ package dev.kyralabs.pingogram.core.data.repository
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.data.mapper.toChatMemberStatus
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatAction
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import org.drinkless.tdlib.TdApi
 
 /**
- * How to delete a chat (`ChatRepository.deleteOptions`, `deleteChat`), from what TDLib reports about it now:
+ * How to delete a chat (`ChatRepository.deleteOptions`, `deleteChat`) and what else it allows (`abilities`), from what
+ * TDLib reports about it now:
  * `chat.can_be_deleted_only_for_self` and `can_be_deleted_for_all_users`, which have no update of their own, and the
  * current user's [status] in a basic group or supergroup (null for other chats).
  *
@@ -39,6 +41,7 @@ internal class ChatDeletion(
     private val status: TdApi.ChatMemberStatus?,
     private val canBeDeletedOnlyForSelf: Boolean,
     private val canBeDeletedForAllUsers: Boolean,
+    private val canBeReported: Boolean = false,
 ) {
     private val isGroup = type is TdApi.ChatTypeBasicGroup || type is TdApi.ChatTypeSupergroup
 
@@ -48,6 +51,18 @@ internal class ChatDeletion(
         DeleteChatOptions(
             action = if (isGroup && isMember) DeleteChatAction.Leave else DeleteChatAction.Delete,
             canDeleteForEveryone = canBeDeletedForAllUsers,
+        )
+
+    /**
+     * What else the user may do with the chat (`ChatRepository.abilities`), from the same reading: `can_be_reported`,
+     * and clearing the history for self, as `deleteChatHistory` without `revoke` needs
+     * `can_be_deleted_only_for_self`.
+     */
+    val abilities: ChatAbilities =
+        ChatAbilities(
+            canBeReported = canBeReported,
+            canClearHistory = canBeDeletedOnlyForSelf,
+            delete = options,
         )
 
     /** The requests that delete the chat, in order; [forEveryone] counts only where [options] allow it. */
@@ -116,7 +131,14 @@ internal suspend fun TdlibClient.chatDeletion(chatId: Long): Outcome<ChatDeletio
             else -> Outcome.Success(null)
         }
     return groupStatus.map { status ->
-        ChatDeletion(chat.id, chat.type, status, chat.canBeDeletedOnlyForSelf, chat.canBeDeletedForAllUsers)
+        ChatDeletion(
+            chat.id,
+            chat.type,
+            status,
+            chat.canBeDeletedOnlyForSelf,
+            chat.canBeDeletedForAllUsers,
+            chat.canBeReported,
+        )
     }
 }
 

@@ -117,7 +117,11 @@ internal fun ChatTopBar(
         if (count == null && header != null) {
             val openInfo = onOpenChatInfo.takeIf { header.opensChatInfo }?.let { { it(header.chatId) } }
             val barActions =
-                if (compact) compactBarActions(header, onSetMuted, onSecretChatEvent, topicAction) else emptyList()
+                if (compact) {
+                    compactBarActions(header, onSetMuted, onSecretChatEvent, topicAction)
+                } else {
+                    detailedBarActions(header, onSetMuted)
+                }
             val more =
                 moreItems(header, onSearch, openInfo, barActions, onOpenWallpaper.takeIf { header.canSetWallpaper })
             val title = @Composable { ChatTitle(header, connection.labelRes(), onOpenProfile, onOpenChatInfo, compact) }

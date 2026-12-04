@@ -26,6 +26,7 @@ import dev.kyralabs.pingogram.core.data.mapper.toTdChatList
 import dev.kyralabs.pingogram.core.data.mapper.toUnreadChatCount
 import dev.kyralabs.pingogram.core.data.mapper.withOwnMute
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
@@ -209,6 +210,9 @@ class TdlibChatRepository
         /** See [ChatDeletion]. */
         override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> =
             client.chatDeletion(chatId).map { it.options }
+
+        override suspend fun abilities(chatId: Long): Outcome<ChatAbilities> =
+            client.chatDeletion(chatId).map { it.abilities }
 
         /** See [ChatDeletion]; read again here, as what the chat allows may have changed since [deleteOptions]. */
         override suspend fun deleteChat(

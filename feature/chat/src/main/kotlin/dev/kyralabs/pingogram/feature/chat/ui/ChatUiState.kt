@@ -142,6 +142,8 @@ data class MessagePlayback(
  * @property avatarShape the avatar's shape: what the chat is ([AvatarShape.ofChat]), which the composable shows.
  * @property isChannel the chat is a channel, whose top bar has a mute toggle (`docs/DESIGN_SYSTEM.md` §13.5).
  * @property isMuted the chat is muted.
+ * @property canMute the chat's notifications can be muted from "More options": every chat but Saved Messages and a
+ *   deleted account's, as on the profile.
  * @property canSetWallpaper the chat can have a wallpaper of its own, which "More options" opens: a private or secret
  *   chat, but a deleted account's (td_api.tl `setChatBackground`).
  * @property onlineCount the members of a group online now, as TDLib last said for the open chat; 0 while unknown.
@@ -162,6 +164,7 @@ data class ChatHeader(
     val avatarShape: AvatarShape = AvatarShape.Circle,
     val isChannel: Boolean = false,
     val isMuted: Boolean = false,
+    val canMute: Boolean = false,
     val canSetWallpaper: Boolean = false,
     val onlineCount: Int = 0,
     val members: ImmutableList<HeaderMember> = persistentListOf(),

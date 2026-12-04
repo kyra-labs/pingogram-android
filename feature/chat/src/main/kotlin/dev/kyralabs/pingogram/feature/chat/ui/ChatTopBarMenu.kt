@@ -34,9 +34,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 internal val LocalOpenChatWallpaper = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
- * What "More options" offers for [header]'s chat, in its order: search ([onSearch]) in every chat, the compact
- * header's [barActions] ([compactBarActions]; none in the detailed one, which shows them as buttons), then the info
- * page ([onOpenInfo]) and a channel's "Listen to unread posts" ([LocalListenToUnread]).
+ * What "More options" offers for [header]'s chat, in its order: search ([onSearch]) in every chat, the header's
+ * [barActions] ([compactBarActions], or [detailedBarActions] for what the detailed one has no button for), then the
+ * info page ([onOpenInfo]) and a channel's "Listen to unread posts" ([LocalListenToUnread]).
  */
 @Composable
 internal fun moreItems(
@@ -60,9 +60,9 @@ internal fun moreItems(
 }
 
 /**
- * The compact header's items for what the detailed one shows as buttons ([DetailedActions]), so nothing shows twice:
- * a private chat's calls, a channel's "Mute" (forever) or "Unmute" ([onSetMuted]), a secret chat's timer and key
- * ([onSecretChatEvent]) and a forum's [topicAction].
+ * The compact header's items, so nothing shows twice: "Mute" (forever) or "Unmute" ([onSetMuted]) in every chat that
+ * can be muted, then what the detailed one shows as buttons ([DetailedActions]): a private chat's calls, a secret
+ * chat's timer and key ([onSecretChatEvent]) and a forum's [topicAction].
  */
 @Composable
 internal fun compactBarActions(
@@ -73,12 +73,22 @@ internal fun compactBarActions(
 ): List<BarAction> {
     val calls = callActions(header.callUserId)
     return buildList {
+        if (header.canMute) add(muteAction(header.isMuted, onSetMuted))
         addAll(calls)
-        if (header.isChannel) add(muteAction(header.isMuted, onSetMuted))
         header.secret?.let { addAll(secretActions(it, onSecretChatEvent)) }
         topicAction?.let(::add)
     }
 }
+
+/**
+ * The detailed header's items for what it has no button for: "Mute" (forever) or "Unmute" ([onSetMuted]) in every chat
+ * that can be muted but a channel, whose notifications toggle is a button ([DetailedActions]).
+ */
+internal fun detailedBarActions(
+    header: ChatHeader,
+    onSetMuted: (Boolean) -> Unit,
+): List<BarAction> =
+    listOfNotNull(muteAction(header.isMuted, onSetMuted).takeIf { header.canMute && !header.isChannel })
 
 /** "Voice call", "Video call" where the other user can get one, and the debug build's demo call, for [userId]. */
 @Composable
@@ -105,7 +115,7 @@ private fun callActions(userId: Long?): List<BarAction> {
     }
 }
 
-/** A channel's "Mute", forever, or "Unmute" where it is muted. */
+/** "Mute", forever, or "Unmute" where the chat is muted. */
 private fun muteAction(
     isMuted: Boolean,
     onSetMuted: (Boolean) -> Unit,

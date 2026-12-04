@@ -176,6 +176,7 @@ class ChatHeaderTest : ChatViewModelHarness() {
             assertEquals(res(UiR.string.user_deleted_account), header.title)
             assertEquals(UiR.drawable.ic_person_filled, header.placeholderIcon)
             assertNull(header.subtitle)
+            assertFalse(header.canMute)
         }
 
     @Test
@@ -190,6 +191,15 @@ class ChatHeaderTest : ChatViewModelHarness() {
             assertEquals(UiR.drawable.ic_bookmark_filled, header.placeholderIcon)
             assertNull(header.photo)
             assertNull(header.subtitle)
+            assertFalse(header.canMute)
+        }
+
+    @Test
+    fun `a chat with a person, a group or a channel can be muted`() =
+        runTest {
+            val viewModel = showing(chat(), history(message(1)))
+
+            assertTrue(viewModel.state.header!!.canMute)
         }
 
     @Test

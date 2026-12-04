@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.ui.component
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -24,26 +25,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * [CoveringPanes] (`docs/adr/0049-chat-list-under-the-conversation.md`, step 3): the layer below is composed once and
@@ -67,8 +77,11 @@ class CoveringPanesTest {
     private var belowCompositions = 0
     private var coverCompositions = 0
     private var belowMeasures = 0
-    private var belowPlacements = 0
+
+    /** How often the layer below's own graphics layer was made or set up again. */
+    private var belowLayers = 0
     private var belowLifecycle: Lifecycle? = null
+    private var belowPaused: () -> Boolean = { false }
     private var belowClicks = 0
     private lateinit var coverList: LazyListState
 
@@ -84,15 +97,17 @@ class CoveringPanesTest {
                     remember { belowCreated++ }
                     SideEffect { belowCompositions++ }
                     belowLifecycle = LocalLifecycleOwner.current.lifecycle
+                    belowPaused = LocalAnimationsPaused.current
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .graphicsLayer { belowLayers++ }
+                            .background(BelowColor)
                             .layout { measurable, constraints ->
                                 tick
                                 belowMeasures++
                                 val placeable = measurable.measure(constraints)
                                 layout(placeable.width, placeable.height) {
-                                    belowPlacements++
                                     placeable.place(0, 0)
                                 }
                             }.focusRequester(focus)
@@ -126,21 +141,56 @@ class CoveringPanesTest {
     }
 
     @Test
-    fun `fully covered, the layer below is neither measured nor placed, and is again from Back's first frame`() {
+    fun `fully covered, the layer below keeps its layers, and Back's first frame makes none of them again`() {
         setContent()
         run { cover(snap()) }
 
         val measures = belowMeasures
-        val placements = belowPlacements
-        composeRule.runOnIdle { tick++ }
-        composeRule.waitForIdle()
-        val whileCovered = belowMeasures - measures to belowPlacements - placements
+        val layers = belowLayers
         composeRule.runOnIdle { state.startBack() }
         composeRule.waitForIdle()
 
-        assertEquals(0 to 0, whileCovered)
-        assertTrue("Measured again from Back's first frame", belowMeasures > measures)
-        assertTrue("Placed again from Back's first frame", belowPlacements > placements)
+        assertEquals(0 to 0, belowMeasures - measures to belowLayers - layers)
+    }
+
+    @Test
+    fun `fully covered, the layer below changed lays out again under the cover, not in Back's first frame`() {
+        setContent()
+        run { cover(snap()) }
+
+        composeRule.runOnIdle { tick++ }
+        composeRule.waitForIdle()
+        val measures = belowMeasures
+        composeRule.runOnIdle { state.startBack() }
+        composeRule.waitForIdle()
+
+        assertEquals(0, belowMeasures - measures)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `fully covered, the layer below does not show through the cover`() {
+        setContent()
+        val uncovered = composeRule.onRoot().captureToImage().toPixelMap()
+        run { cover(snap()) }
+        val covered = composeRule.onRoot().captureToImage().toPixelMap()
+
+        assertTrue("The layer below shows uncovered", uncovered.has(BelowColor))
+        assertFalse("The layer below shows through the cover", covered.has(BelowColor))
+    }
+
+    @Test
+    fun `the layer below's animations hold still only while covered fully`() {
+        setContent()
+        val uncovered = belowPaused()
+        run { cover(snap()) }
+        val covered = belowPaused()
+        composeRule.runOnIdle { state.startBack() }
+        composeRule.waitForIdle()
+
+        assertFalse(uncovered)
+        assertTrue(covered)
+        assertFalse(belowPaused())
     }
 
     @Test
@@ -284,7 +334,12 @@ class CoveringPanesTest {
         composeRule.waitForIdle()
     }
 
+    private fun PixelMap.has(color: Color): Boolean =
+        (0 until width).any { x -> (0 until height).any { y -> this[x, y] == color } }
+
     private companion object {
+        /** The layer below's background, which nothing else draws. */
+        val BelowColor = Color(0xFFFF00FF)
         const val BELOW = "below"
         const val COVER_LIST = "cover list"
         const val COVER_STRIP = "cover strip"

@@ -68,11 +68,15 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pingogram gives back more memory once it is out of sight: the pictures it keeps in memory (images, sticker frames,
   notification avatars) shrink to those of the screen last shown, so other apps have more room and Android is less
   likely to close Pingogram in the background.
+- Settings → Appearance → Chats → Chat header chooses the conversation's top bar: Compact, the default, or Detailed,
+  the taller one with a group's people over its name and the chat's call, notifications or timer as buttons.
 - A conversation's top bar is now compact: back, then the chat's picture with its name over its status, and More
   options holding everything else, the call, a channel's Mute and Unmute, a secret chat's timer and encryption key,
   and a forum's topic actions included.
 - A conversation's search is now under More options at the end of its top bar, in every chat, with the group's or
   channel's info. Back is a round tonal button, as More options is.
+- A conversation's More options can mute any chat forever, or unmute it, right after search: private chats, groups
+  and secret chats too, not only channels. Saved Messages and a deleted account's chat have no Mute.
 - A private or secret chat's More options has "Chat wallpaper", which opens that chat's own wallpaper page, as
   "Wallpaper for this chat" on the profile does.
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing

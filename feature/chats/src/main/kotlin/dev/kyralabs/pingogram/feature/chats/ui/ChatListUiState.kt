@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.domain.model.TopicColor
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
+import dev.kyralabs.pingogram.core.ui.component.DeleteDialog
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChats
 import kotlinx.collections.immutable.ImmutableList
@@ -408,42 +409,3 @@ data class ChatSelection(
     val chatIds: ImmutableSet<Long>,
     val actions: ImmutableList<ChatRowAction>,
 )
-
-/** The confirmation before chats are deleted or left; confirming sends [ChatListEvent.ConfirmDelete]. */
-@Immutable
-sealed interface DeleteDialog {
-    /**
-     * One chat, [title] as its row shows it: what deleting it does ([kind]) and, where the user may also delete it for
-     * everyone, what that deletes ([forEveryone]).
-     */
-    data class Single(
-        val chatId: Long,
-        val title: UiText,
-        val kind: DeleteKind,
-        val forEveryone: DeleteForEveryone?,
-    ) : DeleteDialog
-
-    /** Several selected chats, each deleted or left for the current user only. */
-    data class Bulk(
-        val chatIds: ImmutableList<Long>,
-    ) : DeleteDialog
-}
-
-/** What deleting a chat does for the current user, for the dialog's title and its confirm button. */
-enum class DeleteKind {
-    DeleteChat,
-    LeaveGroup,
-    LeaveChannel,
-}
-
-/** What deleting a chat for everyone deletes, for the label of the dialog's check box. */
-enum class DeleteForEveryone {
-    /** The conversation for its other user too, named by the chat's title. */
-    OtherUser,
-
-    /** The group, for all of its members; offered to its owner. */
-    AllMembers,
-
-    /** The channel, for all of its subscribers; offered to its owner. */
-    AllSubscribers,
-}

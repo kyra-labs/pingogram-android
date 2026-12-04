@@ -120,6 +120,9 @@ internal fun AppearanceContent(
         item { shapes ->
             GroupBubblesSegment(settings.chat.groupBubbles, shapes) { onEvent(AppearanceEvent.SetGroupBubbles(it)) }
         }
+        item { shapes ->
+            ChatHeaderSegment(settings.chat.headerStyle, shapes) { onEvent(AppearanceEvent.SetChatHeaderStyle(it)) }
+        }
         item { shapes -> ChatAppearanceItem(settings.chat, shapes, pages.onOpenChatAppearance) }
     }
 }

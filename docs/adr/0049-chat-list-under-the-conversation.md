@@ -81,16 +81,22 @@ What exists today:
      `twoPanes` then read the same breakpoint.
 
 4. **The covered list costs no work** while the pane fully covers it:
-   - **No layout or drawing**: the list layer keeps its last size and is neither measured nor placed (stronger than
-     `CoverBelow`, which still measures), and its semantics and focus are cleared, as `OverlayHost`'s covered screen.
+   - **Laid out, never drawn** (step 8, owner, 2026-12-04): the list layer stays measured and placed, with its drawing
+     recorded, under a graphics layer at alpha 0, which RenderThread skips. Its semantics and focus are cleared, as
+     `OverlayHost`'s covered screen. It is laid out and recorded again only when something in it changes. Its
+     collections are stopped (below) and its endless animations hold still (`LocalAnimationsPaused`), so that is rare.
+     Back's first frame then changes only the layer's alpha. Before, the list was neither measured nor placed. Back's
+     first frame then laid out, placed and recorded the whole list again, making its layers anew: late in 9 of 10
+     runs, `doFrame` median 7.4 ms (max 16.2).
    - **No updates**: the list layer gets its own `LifecycleOwner`, held at CREATED while covered (owner, 2026-12-02; not
      STARTED, which would keep it current at the cost of work under the conversation), so its
      `collectAsStateWithLifecycle` collections stop; the view models' `WhileSubscribed(5_000)` flows then stop their
-     upstreams and keep their last value. The layer returns to STARTED, and is placed, from the frame Back starts (the
-     gesture or the button), so the rows catch up while the conversation still covers most of the list.
+     upstreams and keep their last value. The layer returns to STARTED from the frame Back starts (the gesture or the
+     button), so the rows catch up while the conversation still covers most of the list.
    - **Memory kept**: the list's composition (the visible rows, about 12–20, and the lazy list's prefetched ones), the
-     header, folder tabs and story rings, and the bitmaps Coil already caches. Expected a few MB of heap; measured,
-     not assumed (see Measurement), against `docs/PERFORMANCE.md` §1's 120 MB PSS budget.
+     header, folder tabs and story rings, and the bitmaps Coil already caches. Since step 8 also the list's recorded
+     drawing, which holds on to the bitmaps it draws. Expected a few MB of heap; measured, not assumed (see
+     Measurement), against `docs/PERFORMANCE.md` §1's 120 MB PSS budget.
 
 5. **Enter and Back.**
    - Enter: the conversation slides in over the list on the shared axis X values the push uses now (`defaultSpatialSpec`
@@ -203,6 +209,13 @@ On the S24 Ultra, main at `5bfddaf05`, cooled, `CloseChatBenchmark` 10 + 10 iter
 Step 8 goes on in small PRs, in this order: end the spring's tail; keep the covered list's layout so that Back's first
 frame only changes layer properties; take the teardown out of drawn frames (dispose of the composition in one frame,
 and clear the view models in a main-thread message posted outside a frame).
+
+- **The first frame after Back.** Stack sampling of that frame (16 samples, so only an indication) found 5 samples in
+  placement (2 of them making a layer), 4 in recording the drawing, and 7 in composition. The covered list now stays
+  laid out under an alpha of 0 (decision 4). Back's first frame lays out and records none of it, and makes none of its
+  layers. While a conversation covers the list, messages in other chats compose nothing in it.
+  - Not yet measured on the S24: Back's first frame, the memory of the kept drawing, and how often the covered list is
+    recorded again.
 
 ## Consequences
 

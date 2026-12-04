@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.domain.repository
 
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
@@ -128,6 +129,9 @@ interface ChatRepository {
 
     /** What deleting chat [chatId] would do and allow, read from TDLib when asked; see [deleteChat]. */
     suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions>
+
+    /** What the user may do with chat [chatId] as a whole, read from TDLib when asked: report, clear or delete it. */
+    suspend fun abilities(chatId: Long): Outcome<ChatAbilities>
 
     /**
      * Removes chat [chatId] from the chat lists as [deleteOptions] describes it: deletes the conversation, or leaves
