@@ -503,6 +503,14 @@ class ChatListViewModel internal constructor(
                     id?.let(users::get)?.let { HeaderAccount(it.id, it.fullName(), it.profilePhoto) }
                 }.distinctUntilChanged()
             val catchUp = catchUpChats.count
+            // Not offered until known: the header shows without waiting for the dismissals or the notes. Held as
+            // state, so that once the header collects again after a pause (the list under a conversation), it starts
+            // from the last answer rather than from none, and nothing in it changes for the pause.
+            val unanswered =
+                unansweredChats
+                    .offeredAt(minutes)
+                    .flowOn(dispatcher)
+                    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
             val hasDrafts =
                 combine(chatRepository.chatList(ChatListType.Main), chatRepository.chatList(ChatListType.Archive)) {
                     main,
@@ -517,12 +525,7 @@ class ChatListViewModel internal constructor(
                 mentions,
                 account,
                 catchUp,
-                combine(
-                    hasDrafts,
-                    // Not offered until known: the header shows without waiting for the dismissals or the notes.
-                    unansweredChats.offeredAt(minutes).onStart { emit(false) },
-                    ::Pair,
-                ),
+                combine(hasDrafts, unanswered, ::Pair),
             ) { unread, mentioned, me, catchUpCount, (drafts, unanswered) ->
                 ChatListSummary(
                     unreadChats = unread.unreadUnmutedCount,
