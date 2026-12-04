@@ -418,6 +418,49 @@ class ChatsListDetailTest {
 
     @Test
     @Config(qualifiers = COMPACT)
+    fun `while a conversation covers the list, a message in another chat composes nothing in the tab`() {
+        var shown by mutableStateOf(false)
+        composeRule.setContent { if (shown) App() }
+        counter.start()
+        shown = true
+        awaitRow(GRACE_TITLE)
+        awaitSettled()
+        row(ADA_TITLE).performClick()
+        awaitMessage(ADA)
+        awaitSettled()
+        counter.reset()
+
+        val message =
+            TdApiFixtures.message(
+                id = NEW_MESSAGE,
+                chatId = GRACE,
+                content = TdApiFixtures.messageText(NEW_TEXT),
+            )
+        runBlocking {
+            tdlib.emit(TdApi.UpdateChatLastMessage(GRACE, message, arrayOf(TdApiFixtures.chatPosition(order = 2))))
+        }
+        repeat(QUIET_ROUNDS) {
+            Thread.sleep(QUIET_ROUND_MILLIS)
+            composeRule.waitForIdle()
+        }
+
+        // Its collections stop under the conversation, so nothing in it changes and its kept drawing stays as it is.
+        assertEquals(
+            "the tab composed",
+            emptyList<String>(),
+            counter.recomposedOwn.filter { name ->
+                TAB.any {
+                    it in
+                        name
+                }
+            },
+        )
+        pressBack()
+        awaitNode(hasContentDescription(NEW_TEXT, substring = true))
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
     fun `a second tap on a chat opening over the list is ignored`() {
         setApp()
         awaitRow(ADA_TITLE)
@@ -828,6 +871,8 @@ class ChatsListDetailTest {
 
         /** Rounds of real time in a row in which nothing composes, for [awaitSettled]. */
         const val QUIET_ROUNDS = 4
+        const val NEW_MESSAGE = 900L
+        const val NEW_TEXT = "Cobol compiles"
         const val QUIET_ROUND_MILLIS = 100L
 
         /** The Chats tab's composables: its layout and its list. */
