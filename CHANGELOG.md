@@ -61,6 +61,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   their picture. Power saving's "Stop autoplay" and Android's "Remove animations" keep them still.
 
 ### Changed
+- Group, channel, Saved Messages and community photos use less memory: once cut to their shape, they are kept in
+  graphics memory only, instead of once in the app's memory and again in graphics memory.
 - Pingogram gives back more memory once it is out of sight: the pictures it keeps in memory (images, sticker frames,
   notification avatars) shrink to those of the screen last shown, so other apps have more room and Android is less
   likely to close Pingogram in the background.
