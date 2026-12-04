@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -17,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import dev.kyralabs.pingogram.core.ui.component.CoveringPanes
@@ -25,6 +27,7 @@ import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
 import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -40,9 +43,18 @@ internal class ChatOverList(
     private val scope: CoroutineScope,
     private val springs: State<Springs>,
     private val onUncovered: State<(chatId: Long) -> Unit>,
+    listWaits: Boolean,
+    private val chatComing: () -> Boolean,
 ) {
     /** The covering layers, covering from the start when a chat was open (restored). */
     val panes = CoveringPanesState(covering = saved.value != null)
+
+    /**
+     * Whether the list is not composed yet: at a cold start that shows a chat over it (restored, or one another app
+     * asked for), until the conversation's first frame, so that frame composes the conversation alone.
+     */
+    var listWaits by mutableStateOf(listWaits)
+        private set
 
     /** The chat open over the list; null while the list shows, and from the moment Back closes it. */
     val chatId: Long? get() = saved.value
@@ -51,11 +63,24 @@ internal class ChatOverList(
     var shownChatId by mutableStateOf(saved.value)
         private set
 
-    /** Opens chat [chatId] over the list, in place of the one open. */
+    /** Opens chat [chatId] over the list, in place of the one open; at once while the list waits, as none shows. */
     fun open(chatId: Long) {
         saved.value = chatId
         shownChatId = chatId
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { panes.cover(springs.value.enter) }
+        val spec = if (listWaits) springs.value.instant else springs.value.enter
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { panes.cover(spec) }
+    }
+
+    /** Ends [listWaits] once the conversation over the list has drawn its first frame, or at once if no chat comes. */
+    suspend fun composeListAfterChat() {
+        if (!listWaits) return
+        snapshotFlow { shownChatId != null || !chatComing() }.first { it }
+        if (shownChatId != null) {
+            // The first frame that has the conversation, then the next one composes the list.
+            withFrameNanos { }
+            withFrameNanos { }
+        }
+        listWaits = false
     }
 
     /**
@@ -67,6 +92,7 @@ internal class ChatOverList(
         val chatId = saved.value ?: return
         CloseChatTrace.begin()
         saved.value = null
+        listWaits = false
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             panes.uncover(if (gesture) springs.value.gestureExit else springs.value.enter)
         }
@@ -104,10 +130,16 @@ internal class ChatOverList(
 
 /**
  * The Chats tab's [ChatOverList], its chat saved with the destination; [onUncovered] gets the chat that Back closed
- * once the list shows again.
+ * once the list shows again. With one pane ([twoPanes] false), the list waits for the conversation when one is open
+ * from the start (restored) or on its way ([chatComing]: asked for by another app, or [chatAsked] of the tab).
  */
 @Composable
-internal fun rememberChatOverList(onUncovered: (chatId: Long) -> Unit = {}): ChatOverList {
+internal fun rememberChatOverList(
+    twoPanes: Boolean,
+    chatAsked: Boolean,
+    chatComing: () -> Boolean = { false },
+    onUncovered: (chatId: Long) -> Unit = {},
+): ChatOverList {
     val saved = rememberSaveable { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     val motionScheme = MaterialTheme.motionScheme
@@ -121,7 +153,15 @@ internal fun rememberChatOverList(onUncovered: (chatId: Long) -> Unit = {}): Cha
         }
     val currentSprings = rememberUpdatedState(specs)
     val currentOnUncovered = rememberUpdatedState(onUncovered)
-    return remember(saved, scope) { ChatOverList(saved, scope, currentSprings, currentOnUncovered) }
+    // The app reports another app's chat handled once it asked the tab for it, so the tab's request counts too.
+    val asked = rememberUpdatedState(chatAsked)
+    val currentChatComing = rememberUpdatedState(chatComing)
+    return remember(saved, scope) {
+        val listWaits = !twoPanes && (saved.value != null || chatAsked || chatComing())
+        ChatOverList(saved, scope, currentSprings, currentOnUncovered, listWaits) {
+            asked.value || currentChatComing.value()
+        }
+    }
 }
 
 /**
@@ -153,9 +193,11 @@ internal fun ChatOverListLayout(
             throw cancelled
         }
     }
+    LaunchedEffect(overList) { overList.composeListAfterChat() }
     CoveringPanes(
         state = overList.panes,
-        below = { Box(modifier, content = content) },
+        // Read here, so the list's arrival composes only this.
+        below = { if (!overList.listWaits) Box(modifier, content = content) },
         cover = { overList.shownChatId?.let { chat(it) } },
     )
 }

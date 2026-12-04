@@ -1264,7 +1264,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   narrower, the chat the detail pane showed covers the list; wider, the chat over the list moves to the detail pane.
   A notification, a conversation shortcut, a chat widget, and a share or a link
   from another app open the chat in the pane too, through the Chats entry's request (`navigateToChat` with `inPane`):
-  over the list on one pane, beside it on two. Chats opened from anywhere else (search, a chat from a chat, the
+  over the list on one pane, beside it on two. When a notification's, a shortcut's, a widget's or a Direct Share's chat,
+  or a restored chat over the list, shows at a cold start, the conversation covers at once and the list is composed
+  after its first frame (`ChatOverList.listWaits`), so the list does not slow the conversation's first frame. Chats opened from anywhere else (search, a chat from a chat, the
   viewer's "Show in chat") push `ChatRoute`, and the archive pushes it on every window. New chat
   (`NewChatRoute`, `feature:chats`)
   is pushed above the Chats tab on every window too; a contact's chat takes its place on the back stack, so back from the chat
