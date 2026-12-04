@@ -57,7 +57,9 @@ not counted: it is excluded (below).
 - **Limits**: at most 8 animate at once (a semaphore; the others show their first frame and queue), at most 30 frames
   per second (every other frame of 60 fps stickers), only while drawn (a frame not drawn within 250 ms gives the slot
   back: the sticker left the screen) and while the window has the focus, and not at all with animations off.
-- **WebM video stickers** keep their thumbnail: playing them would need a video decoder per sticker.
+- **WebM video stickers** play in messages through the same player, behind `StickerAnimationDecoder`, under the
+  limits of `docs/adr/0048-animated-content-plays-in-the-chat.md`: decoded on the platform's software VP9 decoder from
+  Android 10, at most 2 at once; elsewhere, and in the sticker panel and custom emoji, they keep their thumbnail.
 
 ## Consequences
 

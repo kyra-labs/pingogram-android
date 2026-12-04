@@ -318,6 +318,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   animating items at ≤ 30 fps; pause everything off-screen (a frame not drawn within 250 ms) and when the window
   loses focus; a new frame invalidates only the sticker's own layer. There is no animated WebP decoder: WebP stickers
   are still images that Coil decodes with the platform's decoder.
+- Video (WebM) stickers (`docs/adr/0048-animated-content-plays-in-the-chat.md`) play in messages only, through the
+  same player: `c2.android.vp9.decoder` from API 29 (a still below, or without it), each plane copied once from the
+  decoder's buffers and converted on the CPU from the copies, never from the buffers (76.5 ms a frame against about
+  19). At most 2 play at once, on two threads of their own, so TGS stickers keep their pace; a late frame is skipped,
+  never queued, and only the frame shown is converted; one that runs late on 6 of its last 30 frames drops to 15 fps.
+  A sticker's decoders are freed whenever it stops playing. Power saving's stickers and autoplay parts hold them still.
 - GIFs: Telegram sends them as MP4 animations, which play muted and looping in their bubbles
   (`docs/adr/0048-animated-content-plays-in-the-chat.md`): on the device's hardware H.264 decoder, never a software
   one, at most min(4, its concurrent hardware H.264 decoders − 2) at once; only once automatic download has fetched the
@@ -364,7 +370,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   most 500 ms), as the media viewer's first page did: a search of the chat's media (`searchChatMessages`) could take
   long enough that the photo faded in over a black screen and then popped, and the bubble's media followed a transition
   of its own, so the way back snapped in one frame (a screen recording on the owner's phone, 2026-11-06). The viewer now
-  opens on the message alone (`getMessage`), and both sides move on the viewer's transition.
+  opens on the message alone (`getMessage`), and both sides move on the viewer's transition. On one pane, a
+  conversation opened from the Chats tab's list is not pushed either: it is drawn over the list (`:app`'s
+  `ChatOverList`, on `core:ui`'s `CoveringPanes`; `docs/adr/0049-chat-list-under-the-conversation.md`), which stays
+  composed under it, held at CREATED and neither measured nor placed, so Back composes nothing in the tab.
 - A `Scaffold` composes its content lambda again whenever it measures it anew, e.g. in every frame of a
   collapsing top app bar: put the body in its own skippable composable, so those frames stop there.
 - Opening a screen: nothing composes a loading indicator for the first 150 ms (`DelayedLoadingIndicator`,

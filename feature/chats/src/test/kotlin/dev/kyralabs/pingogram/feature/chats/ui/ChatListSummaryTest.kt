@@ -14,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -115,6 +116,33 @@ class ChatListSummaryTest : ChatListViewModelHarness() {
         }
 
     @Test
+    fun `still offers Unanswered when the header collects again after a pause, never dropping it meanwhile`() =
+        runTest {
+            users.setUsers(user(2), user(ME))
+            val waiting = message(chatId = 2, id = 20, date = NOW.minus(Duration.ofDays(4)))
+            chats.setChats(ChatListType.Main, chat(id = 2, lastMessage = waiting))
+            val viewModel = createViewModel()
+            val header =
+                backgroundScope.launch(
+                    UnconfinedTestDispatcher(testScheduler),
+                ) { viewModel.summary.collect {} }
+            afterCountPace()
+            assertTrue(viewModel.summary.value.hasUnanswered)
+
+            // The list is covered past the summary's stop timeout, so its upstream stops, then Back resumes it.
+            header.cancel()
+            advanceTimeBy(PAUSE_MILLIS)
+            runCurrent()
+            val offered = mutableListOf<Boolean>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.summary.collect { offered += it.hasUnanswered }
+            }
+            afterCountPace()
+
+            assertEquals(listOf(true), offered.distinct())
+        }
+
+    @Test
     fun `counts the main list whatever folder is shown`() =
         runTest {
             chats.setChats(ChatListType.Main, chat(id = 2, unreadMentionCount = 1))
@@ -198,6 +226,11 @@ class ChatListSummaryTest : ChatListViewModelHarness() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.summary.collect {} }
         runCurrent()
         return { viewModel.summary.value }
+    }
+
+    private companion object {
+        /** Longer than the summary's stop timeout (5 s), so its upstream stops. */
+        const val PAUSE_MILLIS = 6_000L
     }
 
     private fun unread(unreadUnmuted: Int) =
