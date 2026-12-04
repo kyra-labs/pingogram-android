@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.di
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
 import coil3.ColorImage
 import coil3.ImageLoader
@@ -113,6 +114,29 @@ class ImageLoaderModuleTest {
             assertEquals(1, afterLoggingOut)
             assertEquals(0, afterSwitch)
             assertTrue(memoryCache.keys.isEmpty())
+        }
+
+    @Test
+    fun `keeps the most recently used quarter of the memory cache once the app's screens are out of sight`() =
+        runTest {
+            val imageLoader =
+                ImageLoaderModule.imageLoader(
+                    context,
+                    FakeAccountGraphs(persistentListOf()),
+                    backgroundScope,
+                )
+            val memoryCache = checkNotNull(imageLoader.memoryCache)
+            val eighth = memoryCache.maxSize / 8
+            repeat(4) { file ->
+                memoryCache[MemoryCache.Key("tdlib-file:$file")] = MemoryCache.Value(ColorImage(size = eighth))
+            }
+
+            context.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN - 1)
+            val beforeHidden = memoryCache.size
+            context.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+
+            assertEquals(4 * eighth, beforeHidden)
+            assertEquals(2 * eighth, memoryCache.size)
         }
 
     private fun factoryOf(graphs: FakeAccountGraphs) =

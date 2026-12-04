@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.ui.component.avatarInitials
+import dev.kyralabs.pingogram.core.ui.memory.trimWhenUiHidden
 import dev.kyralabs.pingogram.core.ui.theme.avatarPlaceholderColors
 import dev.kyralabs.pingogram.core.ui.theme.standaloneColorScheme
 import kotlinx.coroutines.CoroutineDispatcher
@@ -55,6 +56,11 @@ class AvatarIcons
         @param:Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     ) {
         private val cache = LruCache<String, Avatar>(CACHE_SIZE)
+
+        init {
+            // Drawn again, off the main thread, when a notification or shortcut needs them after the screens return.
+            context.trimWhenUiHidden(cache::evictAll)
+        }
 
         /** The size Android draws a notification's large icon at, which conversations use for avatars too. */
         private val size by lazy {
