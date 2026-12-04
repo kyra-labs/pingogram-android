@@ -67,7 +67,7 @@ internal class RowFocusListNode(
     /** Whether the focus is in the list. */
     private var hasFocus = false
 
-    fun focus(chatId: Long): Boolean = onScreen(chatId) && rows[chatId]?.requestFocus() == true
+    fun focus(chatId: Long): Boolean = listState.shows(chatId) && rows[chatId]?.requestFocus() == true
 
     override fun onFocusEvent(focusState: FocusState) {
         hasFocus = focusState.hasFocus
@@ -81,14 +81,12 @@ internal class RowFocusListNode(
     fun rowLostFocus(chatId: Long) {
         if (!isAttached) return
         coroutineScope.launch {
-            if (hasFocus || onScreen(chatId)) return@launch
+            if (hasFocus || listState.shows(chatId)) return@launch
             listState.layoutInfo.visibleItemsInfo
                 .firstNotNullOfOrNull { rows[it.key as? Long] }
                 ?.requestFocus()
         }
     }
-
-    private fun onScreen(chatId: Long): Boolean = listState.layoutInfo.visibleItemsInfo.any { it.key == chatId }
 
     fun attach(
         chatId: Long,
@@ -130,6 +128,9 @@ internal class RowFocusListNode(
 
     companion object TraverseKey
 }
+
+/** Whether this list shows chat [chatId]'s row on screen. */
+private fun LazyListState.shows(chatId: Long): Boolean = layoutInfo.visibleItemsInfo.any { it.key == chatId }
 
 private data class RowFocusElement(
     val chatId: Long,
