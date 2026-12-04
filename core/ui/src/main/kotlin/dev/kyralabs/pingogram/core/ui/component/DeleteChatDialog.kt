@@ -1,4 +1,4 @@
-package dev.kyralabs.pingogram.feature.chats.ui
+package dev.kyralabs.pingogram.core.ui.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,14 +25,14 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import dev.kyralabs.pingogram.core.ui.R
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import dev.kyralabs.pingogram.feature.chats.R
-import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
-import dev.kyralabs.pingogram.core.ui.R as UiR
+import kotlinx.collections.immutable.persistentListOf
 
 /**
  * The confirmation before chats are deleted or left (`docs/DESIGN_SYSTEM.md` §6: an [AlertDialog] for destructive
@@ -43,7 +43,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * @param onConfirm called with whether the check box is checked.
  */
 @Composable
-internal fun DeleteChatDialog(
+fun DeleteChatDialog(
     dialog: DeleteDialog,
     onConfirm: (forEveryone: Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -67,9 +67,9 @@ internal fun DeleteChatDialog(
                             if (leaves &&
                                 !forEveryone
                             ) {
-                                R.string.chat_list_leave_confirm
+                                R.string.delete_chat_leave_confirm
                             } else {
-                                R.string.chat_list_delete_confirm
+                                R.string.delete_chat_confirm
                             },
                         ),
                     style = MaterialTheme.typography.labelLargeEmphasized,
@@ -79,12 +79,12 @@ internal fun DeleteChatDialog(
         dismissButton = {
             TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(
-                    text = stringResource(R.string.chat_list_cancel),
+                    text = stringResource(R.string.delete_chat_cancel),
                     style = MaterialTheme.typography.labelLargeEmphasized,
                 )
             }
         },
-        icon = { Icon(painter = painterResource(UiR.drawable.ic_delete), contentDescription = null) },
+        icon = { Icon(painter = painterResource(R.drawable.ic_delete), contentDescription = null) },
         title = { Text(texts.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
@@ -136,22 +136,22 @@ private fun deleteDialogTexts(dialog: DeleteDialog): DeleteDialogTexts =
             when (dialog.kind) {
                 DeleteKind.DeleteChat -> {
                     DeleteDialogTexts(
-                        stringResource(R.string.chat_list_delete_title),
-                        stringResource(R.string.chat_list_delete_body, name).bidiIsolated(),
+                        stringResource(R.string.delete_chat_title),
+                        stringResource(R.string.delete_chat_body, name).bidiIsolated(),
                     )
                 }
 
                 DeleteKind.LeaveGroup -> {
                     DeleteDialogTexts(
-                        stringResource(R.string.chat_list_leave_group_title),
-                        stringResource(R.string.chat_list_leave_body, name).bidiIsolated(),
+                        stringResource(R.string.delete_chat_leave_group_title),
+                        stringResource(R.string.delete_chat_leave_body, name).bidiIsolated(),
                     )
                 }
 
                 DeleteKind.LeaveChannel -> {
                     DeleteDialogTexts(
-                        stringResource(R.string.chat_list_leave_channel_title),
-                        stringResource(R.string.chat_list_leave_body, name).bidiIsolated(),
+                        stringResource(R.string.delete_chat_leave_channel_title),
+                        stringResource(R.string.delete_chat_leave_body, name).bidiIsolated(),
                     )
                 }
             }
@@ -160,8 +160,8 @@ private fun deleteDialogTexts(dialog: DeleteDialog): DeleteDialogTexts =
         is DeleteDialog.Bulk -> {
             val count = dialog.chatIds.size
             DeleteDialogTexts(
-                LocalResources.current.getQuantityString(R.plurals.chat_list_delete_chats_title, count, count),
-                stringResource(R.string.chat_list_delete_chats_body),
+                LocalResources.current.getQuantityString(R.plurals.delete_chat_many_title, count, count),
+                stringResource(R.string.delete_chat_many_body),
             )
         }
     }
@@ -172,15 +172,15 @@ private fun deleteDialogTexts(dialog: DeleteDialog): DeleteDialogTexts =
 private fun forEveryoneLabel(dialog: DeleteDialog.Single): String? =
     when (dialog.forEveryone) {
         DeleteForEveryone.OtherUser -> {
-            stringResource(R.string.chat_list_delete_for_user, dialog.title.resolve().bidiIsolated()).bidiIsolated()
+            stringResource(R.string.delete_chat_for_user, dialog.title.resolve().bidiIsolated()).bidiIsolated()
         }
 
         DeleteForEveryone.AllMembers -> {
-            stringResource(R.string.chat_list_delete_for_members)
+            stringResource(R.string.delete_chat_for_members)
         }
 
         DeleteForEveryone.AllSubscribers -> {
-            stringResource(R.string.chat_list_delete_for_subscribers)
+            stringResource(R.string.delete_chat_for_subscribers)
         }
 
         null -> {
@@ -193,7 +193,7 @@ private fun forEveryoneLabel(dialog: DeleteDialog.Single): String? =
 private fun DeleteChatDialogPreview() {
     PingogramPreview {
         DeleteChatDialog(
-            dialog = ChatListPreviewData.deletePrivateChat,
+            dialog = DeletePreviews.privateChat,
             onConfirm = {},
             onDismiss = {},
         )
@@ -203,11 +203,20 @@ private fun DeleteChatDialogPreview() {
 @PingogramPreviews
 @Composable
 private fun LeaveGroupDialogPreview() {
-    PingogramPreview { DeleteChatDialog(dialog = ChatListPreviewData.leaveGroup, onConfirm = {}, onDismiss = {}) }
+    PingogramPreview { DeleteChatDialog(dialog = DeletePreviews.leaveGroup, onConfirm = {}, onDismiss = {}) }
 }
 
 @PingogramPreviews
 @Composable
 private fun DeleteChatsDialogPreview() {
-    PingogramPreview { DeleteChatDialog(dialog = ChatListPreviewData.deleteChats, onConfirm = {}, onDismiss = {}) }
+    PingogramPreview { DeleteChatDialog(dialog = DeletePreviews.chats, onConfirm = {}, onDismiss = {}) }
+}
+
+private object DeletePreviews {
+    val privateChat =
+        DeleteDialog.Single(4, UiText.Plain("Grace Hopper"), DeleteKind.DeleteChat, DeleteForEveryone.OtherUser)
+
+    val leaveGroup = DeleteDialog.Single(3, UiText.Plain("Analytical Engine Club"), DeleteKind.LeaveGroup, null)
+
+    val chats = DeleteDialog.Bulk(persistentListOf(2, 3, 4))
 }

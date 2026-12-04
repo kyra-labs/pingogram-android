@@ -448,4 +448,22 @@
     <!-- A message reminder's day and time: "Sun, 9:00 AM" (the owner's board 29). -->
     <string name="reminder_label_day_time">%1$s, %2$s</string>
     <string name="reminder_label_today">Today</string>
+
+    <!-- Deleting chats (DeleteChatDialog). %1$s is the chat's name. -->
+    <string name="delete_chat_title">Delete chat?</string>
+    <string name="delete_chat_leave_group_title">Leave group?</string>
+    <string name="delete_chat_leave_channel_title">Leave channel?</string>
+    <plurals name="delete_chat_many_title">
+        <item quantity="one">Delete %d chat?</item>
+        <item quantity="other">Delete %d chats?</item>
+    </plurals>
+    <string name="delete_chat_body">%1$s will be removed from your chat list.</string>
+    <string name="delete_chat_leave_body">You\'ll leave %1$s, and it will be removed from your chat list.</string>
+    <string name="delete_chat_many_body">They will be removed from your chat list, and you\'ll leave the groups and channels among them.</string>
+    <string name="delete_chat_for_user">Also delete for %1$s</string>
+    <string name="delete_chat_for_members">Delete for all members</string>
+    <string name="delete_chat_for_subscribers">Delete for all subscribers</string>
+    <string name="delete_chat_confirm">Delete</string>
+    <string name="delete_chat_leave_confirm">Leave</string>
+    <string name="delete_chat_cancel">Cancel</string>
 </resources>

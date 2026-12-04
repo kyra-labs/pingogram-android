@@ -8,6 +8,9 @@ import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatAction
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
 import dev.kyralabs.pingogram.core.domain.repository.SwipeAction
+import dev.kyralabs.pingogram.core.ui.component.DeleteDialog
+import dev.kyralabs.pingogram.core.ui.component.DeleteForEveryone
+import dev.kyralabs.pingogram.core.ui.component.DeleteKind
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.ME
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.chat
