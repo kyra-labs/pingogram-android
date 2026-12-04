@@ -148,24 +148,6 @@
     <!-- What long-pressing a row does, for screen readers ("Double-tap and hold to select"). -->
     <string name="chat_list_select">Select</string>
 
-    <!-- Deleting chats (DeleteChatDialog). %1$s is the chat's name. -->
-    <string name="chat_list_delete_title">Delete chat?</string>
-    <string name="chat_list_leave_group_title">Leave group?</string>
-    <string name="chat_list_leave_channel_title">Leave channel?</string>
-    <plurals name="chat_list_delete_chats_title">
-        <item quantity="one">Delete %d chat?</item>
-        <item quantity="other">Delete %d chats?</item>
-    </plurals>
-    <string name="chat_list_delete_body">%1$s will be removed from your chat list.</string>
-    <string name="chat_list_leave_body">You\'ll leave %1$s, and it will be removed from your chat list.</string>
-    <string name="chat_list_delete_chats_body">They will be removed from your chat list, and you\'ll leave the groups and channels among them.</string>
-    <string name="chat_list_delete_for_user">Also delete for %1$s</string>
-    <string name="chat_list_delete_for_members">Delete for all members</string>
-    <string name="chat_list_delete_for_subscribers">Delete for all subscribers</string>
-    <string name="chat_list_delete_confirm">Delete</string>
-    <string name="chat_list_leave_confirm">Leave</string>
-    <string name="chat_list_cancel">Cancel</string>
-
     <!-- The archive (FR-L3, FR-L9): its row at the top of the chat list, and its screen. -->
     <string name="chat_list_archived_chats">Archived chats</string>
     <!-- The row at the end of the chat list that opens the chats kept behind the passcode (docs/adr/0029-locked-chats.md). -->
