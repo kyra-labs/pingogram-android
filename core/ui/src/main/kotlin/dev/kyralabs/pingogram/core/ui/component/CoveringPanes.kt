@@ -163,11 +163,16 @@ private class LastSize {
     var height = 0
 }
 
-/** Takes every touch the cover's content leaves, so none reaches the layer below while the cover is wanted. */
+/**
+ * Takes every touch on the cover, so none reaches the layer below while the cover is wanted: the cover is the sibling
+ * on top, and a touch goes to the topmost sibling it hits only. It does not consume them. Its pass runs after the
+ * cover's content has seen each change, and the content's gesture detectors look again in the final pass: a scroll
+ * whose first moves stay under touch slop, or a tap that moves a little, would find them consumed and stop.
+ */
 private val TakesTouches =
     Modifier.pointerInput(Unit) {
         awaitPointerEventScope {
-            while (true) awaitPointerEvent().changes.forEach { it.consume() }
+            while (true) awaitPointerEvent()
         }
     }
 
