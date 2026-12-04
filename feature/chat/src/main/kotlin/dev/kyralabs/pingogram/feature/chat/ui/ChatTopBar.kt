@@ -39,12 +39,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.max
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.LocalCallStarter
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
+import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.AvatarTransformKey
@@ -56,16 +58,19 @@ import dev.kyralabs.pingogram.feature.chat.ui.secret.selfDestructText
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The conversation's top bar (`docs/DESIGN_SYSTEM.md` §13.5): Material's [CenterAlignedTopAppBar] on the screen's
- * `surfaceContainer`, above the sheet the messages scroll in, with back and the centred [ChatTitle], which opens the
- * other user's profile through [onOpenProfile] (`REQUIREMENTS.md` FR-P2) or a group's or channel's info page through
- * [onOpenChatInfo] (FR-P3). While TDLib is not connected ([connection]), "Waiting for network", "Connecting…" or
- * "Updating…" takes the status's place, as Telegram's apps do.
+ * The conversation's top bar (`docs/DESIGN_SYSTEM.md` §13.5) on the screen's `surfaceContainer`, above the sheet the
+ * messages scroll in, in the [style] Settings → Appearance chose (owner decision 2026-12-04). [ChatHeaderStyle.Compact]
+ * is Material's standard [TopAppBar]: back, then the chat's avatar and [ChatTitle] at its start, and "More options" at
+ * its end with every other action ([compactBarActions]). [ChatHeaderStyle.Detailed] is the taller [CenterAlignedTopAppBar]
+ * with the centred title (a group's people over its name) and the chat's actions as buttons ([DetailedActions]):
+ * a private chat's call ([ChatHeader.callUserId], through [LocalCallStarter]), a channel's notifications
+ * ([onSetMuted]), a secret chat's timer ([onSecretChatEvent], FR-E1) or a forum's [topicAction] ("New topic",
+ * "Manage topic"), then "More options". Search ([onSearch], `REQUIREMENTS.md` §5.9) is in "More options" in both, with
+ * the info page and a channel's "Listen to unread posts".
  *
- * The actions ([DetailedActions]): a private chat's call button ([ChatHeader.callUserId], through [LocalCallStarter]),
- * a channel's notifications toggle ([onSetMuted]), a secret chat's self-destruct timer ([onSecretChatEvent], FR-E1),
- * or a forum's [topicAction] ("New topic", "Manage topic"); then "More options" ([moreItems]) with search ([onSearch],
- * `REQUIREMENTS.md` §5.9), the info page and a channel's "Listen to unread posts". Without [onBack] there is no back
+ * The title opens the other user's profile through [onOpenProfile] (`REQUIREMENTS.md` FR-P2) or a group's or channel's
+ * info page through [onOpenChatInfo] (FR-P3). While TDLib is not connected ([connection]), "Waiting for network",
+ * "Connecting…" or "Updating…" takes the status's place, as Telegram's apps do. Without [onBack] there is no back
  * button: in the detail pane beside the chat list, which has nothing to go back to. It grows with the font scale
  * instead of clipping its title ([titleHeight]).
  *
@@ -88,6 +93,7 @@ internal fun ChatTopBar(
     connection: ConnectionStatus = ConnectionStatus.Ready,
     onSetMuted: (Boolean) -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    style: ChatHeaderStyle = MaterialTheme.chatStyle.headerStyle,
 ) {
     val barColors =
         TopAppBarDefaults.topAppBarColors(
@@ -97,6 +103,8 @@ internal fun ChatTopBar(
     // The first and last buttons' 40 dp containers start and end on the window margin (docs/DESIGN_SYSTEM.md §7): the
     // bar keeps spacing.extraSmall, the buttons' touch targets another.
     val edgePadding = PaddingValues(start = MaterialTheme.spacing.small, end = MaterialTheme.spacing.small)
+    val compact = style == ChatHeaderStyle.Compact
+    val height = titleHeight(style)
     // The two bars crossfade in place, the same height; a new count changes the selection bar's title, not the bar.
     StateCrossfade(
         targetState = selectedCount,
@@ -106,23 +114,39 @@ internal fun ChatTopBar(
     ) { count ->
         if (count == null && header != null) {
             val openInfo = onOpenChatInfo.takeIf { header.opensChatInfo }?.let { { it(header.chatId) } }
-            CenterAlignedTopAppBar(
-                title = { ChatTitle(header, connection.labelRes(), onOpenProfile, onOpenChatInfo) },
-                navigationIcon = { ChatNavigationIcon(selectedCount = null, onClearSelection = {}, onBack = onBack) },
-                actions = {
-                    DetailedActions(header, onSecretChatEvent, onSetMuted, topicAction)
-                    MoreMenu(moreItems(header, onSearch, openInfo))
-                },
-                expandedHeight = titleHeight(),
-                colors = barColors,
-                contentPadding = edgePadding,
-            )
+            val barActions =
+                if (compact) compactBarActions(header, onSetMuted, onSecretChatEvent, topicAction) else emptyList()
+            val more = moreItems(header, onSearch, openInfo, barActions)
+            val title = @Composable { ChatTitle(header, connection.labelRes(), onOpenProfile, onOpenChatInfo, compact) }
+            val navigation = @Composable { ChatNavigationIcon(selectedCount = null, onClearSelection = {}, onBack) }
+            if (compact) {
+                TopAppBar(
+                    title = title,
+                    navigationIcon = navigation,
+                    actions = { MoreMenu(more) },
+                    expandedHeight = height,
+                    colors = barColors,
+                    contentPadding = edgePadding,
+                )
+            } else {
+                CenterAlignedTopAppBar(
+                    title = title,
+                    navigationIcon = navigation,
+                    actions = {
+                        DetailedActions(header, onSecretChatEvent, onSetMuted, topicAction)
+                        MoreMenu(more)
+                    },
+                    expandedHeight = height,
+                    colors = barColors,
+                    contentPadding = edgePadding,
+                )
+            }
         } else {
             TopAppBar(
                 title = { count?.let { SelectionTitle(it) } },
                 navigationIcon = { ChatNavigationIcon(count, onClearSelection, onBack) },
                 // The same height in selection mode, so entering it moves nothing.
-                expandedHeight = titleHeight(),
+                expandedHeight = height,
                 colors = barColors,
                 contentPadding = edgePadding,
             )

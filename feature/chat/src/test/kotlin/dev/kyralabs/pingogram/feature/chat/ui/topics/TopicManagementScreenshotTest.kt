@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -95,7 +96,9 @@ class TopicManagementScreenshotTest(
             }
 
             "topBarMenu" -> {
-                composeRule.onNodeWithContentDescription("Manage topic").performClick()
+                // The compact header lists it in More options, whose place its menu takes.
+                composeRule.onNodeWithContentDescription("More options").performClick()
+                composeRule.onNodeWithText("Manage topic").performClick()
             }
         }
         composeRule.waitForIdle()

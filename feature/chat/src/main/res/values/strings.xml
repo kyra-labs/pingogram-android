@@ -12,6 +12,8 @@
     <string name="chat_channel_info">Channel info</string>
     <!-- A channel's notifications toggle, read with its state ("on", "off"). -->
     <string name="chat_notifications">Notifications</string>
+    <string name="chat_mute">Mute</string>
+    <string name="chat_unmute">Unmute</string>
     <!-- Between the member count and the online members: "1,248 members · 36 online". -->
     <string name="chat_subtitle_separator">" · "</string>
     <plurals name="chat_subtitle_online">
