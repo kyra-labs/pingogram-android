@@ -69,6 +69,7 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.BarAction
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTopBar
 import dev.kyralabs.pingogram.feature.chat.ui.insetContentPadding
 import dev.kyralabs.pingogram.feature.chat.ui.preview.TopicsPreviewStates
@@ -88,8 +89,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   topic, a loading indicator while the next page loads, or its error with "Try again".
  * - A tap opens the topic's conversation through [onOpenTopic]; [onBack] is the top bar's back button, none beside the
  *   chat list.
- * - **Managing** (events to [onTopicEvent]): "New topic" in the top bar where the user may create one
- *   ([NewTopicButton]), a topic's menu on its long press ([TopicRowItem]), the pinned topics' drag handles where they
+ * - **Managing** (events to [onTopicEvent]): "New topic" in the top bar where the user may create one, a topic's menu on its long press ([TopicRowItem]), the pinned topics' drag handles where they
  *   may be reordered ([ForumTopicsEvent.Reorder]), and the editor and the question before deleting
  *   ([TopicManagementDialogs]); snackbars in [snackbarHostState].
  */
@@ -111,7 +111,16 @@ internal fun ForumTopicsScreen(
             ChatTopBar(
                 header = state.header,
                 onBack = onBack,
-                topicAction = if (state.canCreate) ({ NewTopicButton { onTopicEvent(TopicEvent.NewTopic) } }) else null,
+                topicAction =
+                    if (state.canCreate) {
+                        BarAction(
+                            R.string.topics_new,
+                            UiR.drawable.ic_add,
+                            onClick = { onTopicEvent(TopicEvent.NewTopic) },
+                        )
+                    } else {
+                        null
+                    },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },

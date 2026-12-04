@@ -81,10 +81,11 @@ class ChatSearchUiTest {
     }
 
     @Test
-    fun `the top bar's search button opens search, whose field takes the focus and what is typed`() {
+    fun `More options' search opens search, whose field takes the focus and what is typed`() {
         setScreen()
 
-        composeRule.onNodeWithContentDescription(string(R.string.search_open)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.search_open)).performClick()
         composeRule.waitForIdle()
 
         assertEquals(listOf<ChatEvent>(ChatSearchEvent.Open), events.filterIsInstance<ChatSearchEvent>())
@@ -104,7 +105,7 @@ class ChatSearchUiTest {
         composeRule.onNodeWithContentDescription(string(R.string.search_close)).performClick()
 
         assertEquals(ChatSearchEvent.Close, events.last())
-        composeRule.onNodeWithContentDescription(string(R.string.search_open)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more_options)).assertIsDisplayed()
     }
 
     @Test
@@ -196,7 +197,7 @@ class ChatSearchUiTest {
         setScreen(chat = ChatPreviewData.privateChat)
 
         composeRule.onNodeWithContentDescription(string(R.string.search_older)).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(string(R.string.search_open)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more_options)).assertIsDisplayed()
     }
 
     private fun string(

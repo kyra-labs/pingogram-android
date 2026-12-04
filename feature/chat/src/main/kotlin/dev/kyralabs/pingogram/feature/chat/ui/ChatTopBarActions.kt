@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Badge
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,40 +26,38 @@ import dev.kyralabs.pingogram.feature.chat.ui.secret.selfDestructText
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The actions of the conversation's top bar for [header]'s chat (`docs/DESIGN_SYSTEM.md` §6, at most two): search
- * ([onSearch], `REQUIREMENTS.md` §5.9) in every chat, then a secret chat's self-destruct timer ([SecretChatActions],
- * through [onSecretChatEvent]), or the call button of a private chat with a person ([ChatHeader.callUserId], through
- * [LocalCallStarter]). Without search, a secret chat's encryption key takes its place. A forum's topic list and a
- * topic's conversation, which have neither, show their [topicAction] there ("New topic", "Manage topic").
+ * The top bar's buttons for [header]'s chat (`docs/DESIGN_SYSTEM.md` §13.5), before "More options": a forum's
+ * [topicAction] ("New topic", "Manage topic"), a channel's notifications toggle ([onSetMuted]), a secret chat's
+ * self-destruct timer ([SecretChatActions], through [onSecretChatEvent]), or the call button of a private chat with a
+ * person ([ChatHeader.callUserId], through [LocalCallStarter]).
  */
 @Composable
-internal fun ChatActions(
+internal fun DetailedActions(
     header: ChatHeader,
-    onSearch: (() -> Unit)?,
     onSecretChatEvent: (SecretChatEvent) -> Unit,
-    topicAction: (@Composable () -> Unit)? = null,
+    onSetMuted: (Boolean) -> Unit,
+    topicAction: BarAction?,
 ) {
     val secret = header.secret
     val callUserId = header.callUserId
     val calls = LocalCallStarter.current
-    onSearch?.let { SearchAction(it) }
     when {
-        topicAction != null -> topicAction()
-        secret != null -> SecretChatActions(secret, onSecretChatEvent, showsKey = onSearch == null)
+        topicAction != null -> BarActionButton(topicAction)
+        header.isChannel -> MuteToggle(header.isMuted, onSetMuted)
+        secret != null -> SecretChatActions(secret, onSecretChatEvent)
         callUserId != null && calls != null -> CallAction(callUserId, calls)
     }
 }
 
 /**
- * The self-destruct timer of a secret chat, and its encryption key where [showsKey], as filled tonal icon buttons with
- * the expressive press shapes (`docs/DESIGN_SYSTEM.md` §6, at most two). A timer that is on shows in short on a
- * `primary` badge ("30s"); the timer cannot change before the chat is ready or after it ended, and is disabled then.
+ * The self-destruct timer of a secret chat, a filled tonal icon button with the expressive press shapes, whose sheet
+ * opens the encryption key (`docs/DESIGN_SYSTEM.md` §6). A timer that is on shows in short on a `primary` badge
+ * ("30s"); the timer cannot change before the chat is ready or after it ended, and is disabled then.
  */
 @Composable
 private fun SecretChatActions(
     secret: SecretChatHeader,
     onEvent: (SecretChatEvent) -> Unit,
-    showsKey: Boolean,
 ) {
     val resources = LocalResources.current
     val seconds = secret.selfDestructSeconds
@@ -101,29 +98,10 @@ private fun SecretChatActions(
             }
         }
     }
-    if (showsKey) {
-        FilledTonalIconButton(onClick = { onEvent(SecretChatEvent.OpenKey) }, shapes = IconButtonDefaults.shapes()) {
-            Icon(
-                painter = painterResource(UiR.drawable.ic_key),
-                contentDescription = stringResource(R.string.secret_key_button),
-            )
-        }
-    }
 }
 
 /** The largest font scale the timer's badge follows, where it still leaves the timer's icon to be seen. */
 private const val BADGE_MAX_FONT_SCALE = 1.3f
-
-/** Opens the search in the chat (`REQUIREMENTS.md` §5.9), a filled tonal icon button as the others. */
-@Composable
-private fun SearchAction(onSearch: () -> Unit) {
-    FilledTonalIconButton(onClick = onSearch, shapes = IconButtonDefaults.shapes()) {
-        Icon(
-            painter = painterResource(UiR.drawable.ic_search),
-            contentDescription = stringResource(R.string.search_open),
-        )
-    }
-}
 
 /**
  * Calls the other side of a private chat (`REQUIREMENTS.md` FR-V1), a filled tonal icon button as the others: a voice
@@ -146,7 +124,8 @@ private fun CallAction(
 
 /**
  * The top bar's navigation icon: close in selection mode ([selectedCount] not null, [onClearSelection]), else back
- * ([onBack]); nothing without back, in the detail pane beside the chat list.
+ * ([onBack]); nothing without back, in the detail pane beside the chat list. Filled tonal as "More options" at the
+ * other end (owner decision 2026-12-04).
  */
 @Composable
 internal fun ChatNavigationIcon(
@@ -155,22 +134,7 @@ internal fun ChatNavigationIcon(
     onBack: (() -> Unit)?,
 ) {
     when {
-        selectedCount != null -> {
-            IconButton(onClick = onClearSelection, shapes = IconButtonDefaults.shapes()) {
-                Icon(
-                    painter = painterResource(UiR.drawable.ic_close),
-                    contentDescription = stringResource(R.string.selection_clear),
-                )
-            }
-        }
-
-        onBack != null -> {
-            IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                Icon(
-                    painter = painterResource(UiR.drawable.ic_arrow_back),
-                    contentDescription = stringResource(R.string.chat_back),
-                )
-            }
-        }
+        selectedCount != null -> TonalBarButton(R.string.selection_clear, UiR.drawable.ic_close, onClearSelection)
+        onBack != null -> TonalBarButton(R.string.chat_back, UiR.drawable.ic_arrow_back, onBack)
     }
 }
