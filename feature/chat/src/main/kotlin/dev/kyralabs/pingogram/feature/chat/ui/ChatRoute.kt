@@ -173,6 +173,7 @@ internal fun ConversationRoute(
     onOpenChatInfo: ((chatId: Long) -> Unit)? = null,
     focusComposer: Boolean = false,
     onOpenScheduledMessages: ((chatId: Long) -> Unit)? = null,
+    onOpenWallpaper: ((chatId: Long) -> Unit)? = null,
     onOpenNextChat: ((chatId: Long) -> Unit)? = null,
     onOpenNextTopic: (chatId: Long, topicId: Int) -> Unit = { chat, topicId ->
         onOpenThread(chat, MessageTopic.Forum(topicId))
@@ -382,10 +383,13 @@ internal fun ConversationRoute(
     val shownWallpaper = conversationWallpaper.forTheme(isDarkTheme())
     // The first time a chat with someone else's photo wallpaper opens, its seed is found once and kept.
     PhotoSeedEffect(shownWallpaper.wallpaper, seedKnown = shownWallpaper.seed != null, wallpaperViewModel::keepSeed)
+    // Remembered: a new lambda would change the static local, and recompose all below it.
+    val openWallpaper = remember(onOpenWallpaper, chatId) { onOpenWallpaper?.let { open -> { open(chatId) } } }
     CompositionLocalProvider(
         LocalKeywordMatchBar provides keywordMatch,
         LocalListenBar provides listenBar,
         LocalListenToUnread provides listenToUnread,
+        LocalOpenChatWallpaper provides openWallpaper,
         LocalEmojiPackOpener provides emojiPackOpener,
         LocalCustomEmoji provides customEmoji,
         LocalSendKeys provides sendKeys,

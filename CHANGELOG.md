@@ -73,6 +73,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   and a forum's topic actions included.
 - A conversation's search is now under More options at the end of its top bar, in every chat, with the group's or
   channel's info. Back is a round tonal button, as More options is.
+- A private or secret chat's More options has "Chat wallpaper", which opens that chat's own wallpaper page, as
+  "Wallpaper for this chat" on the profile does.
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing
   it: Back, by the button or the back gesture, shows the list as you left it at once, without loading it again.
   A chat opened from a notification, a shortcut, a widget, or a share or link from another app opens the same way,

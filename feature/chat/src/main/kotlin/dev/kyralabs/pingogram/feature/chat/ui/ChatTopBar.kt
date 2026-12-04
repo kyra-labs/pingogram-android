@@ -66,7 +66,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * a private chat's call ([ChatHeader.callUserId], through [LocalCallStarter]), a channel's notifications
  * ([onSetMuted]), a secret chat's timer ([onSecretChatEvent], FR-E1) or a forum's [topicAction] ("New topic",
  * "Manage topic"), then "More options". Search ([onSearch], `REQUIREMENTS.md` §5.9) is in "More options" in both, with
- * the info page and a channel's "Listen to unread posts".
+ * a private or secret chat's "Chat wallpaper" ([onOpenWallpaper]), the info page and a channel's "Listen to unread
+ * posts".
  *
  * The title opens the other user's profile through [onOpenProfile] (`REQUIREMENTS.md` FR-P2) or a group's or channel's
  * info page through [onOpenChatInfo] (FR-P3). While TDLib is not connected ([connection]), "Waiting for network",
@@ -92,6 +93,7 @@ internal fun ChatTopBar(
     topicAction: BarAction? = null,
     connection: ConnectionStatus = ConnectionStatus.Ready,
     onSetMuted: (Boolean) -> Unit = {},
+    onOpenWallpaper: (() -> Unit)? = LocalOpenChatWallpaper.current,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     style: ChatHeaderStyle = MaterialTheme.chatStyle.headerStyle,
 ) {
@@ -116,7 +118,8 @@ internal fun ChatTopBar(
             val openInfo = onOpenChatInfo.takeIf { header.opensChatInfo }?.let { { it(header.chatId) } }
             val barActions =
                 if (compact) compactBarActions(header, onSetMuted, onSecretChatEvent, topicAction) else emptyList()
-            val more = moreItems(header, onSearch, openInfo, barActions)
+            val more =
+                moreItems(header, onSearch, openInfo, barActions, onOpenWallpaper.takeIf { header.canSetWallpaper })
             val title = @Composable { ChatTitle(header, connection.labelRes(), onOpenProfile, onOpenChatInfo, compact) }
             val navigation = @Composable { ChatNavigationIcon(selectedCount = null, onClearSelection = {}, onBack) }
             if (compact) {

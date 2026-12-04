@@ -67,10 +67,15 @@ internal fun HeaderSources.toHeader(): ChatHeader {
         avatarShape = AvatarShape.ofChat(isForum, chat.isGroup, chat.isChannel, isSavedMessages),
         isChannel = chat.isChannel,
         isMuted = chat.isMuted,
+        canSetWallpaper = canSetWallpaper(),
         onlineCount = groupOnlineCount(),
         members = members(),
     )
 }
+
+/** A private or secret chat, but a deleted account's, whose wallpaper TDLib lets the user set. */
+private fun HeaderSources.canSetWallpaper(): Boolean =
+    (chat.type is ChatType.Private || chat.type is ChatType.Secret) && user?.isDeleted != true
 
 /** A group's members online now; 0 for other chats. */
 private fun HeaderSources.groupOnlineCount(): Int = if (chat.isGroup) chat.onlineMemberCount else 0

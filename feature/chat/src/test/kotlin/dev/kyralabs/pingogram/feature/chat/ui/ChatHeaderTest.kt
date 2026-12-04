@@ -26,7 +26,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
@@ -212,6 +214,18 @@ class ChatHeaderTest : ChatViewModelHarness() {
                 ChatSubtitle.Action(res(UiR.string.named_action_typing, UiText.Plain("\u2068Grace\u2069"))),
                 viewModel.subtitle,
             )
+        }
+
+    @Test
+    fun `a private chat can have its own wallpaper, a deleted account's and a group's cannot`() =
+        runTest {
+            assertTrue(showing(chat(), history(message(1))).state.header!!.canSetWallpaper)
+
+            users.setUsers(user(ADA, type = UserType.Deleted))
+            assertFalse(showing(chat(), history(message(1))).state.header!!.canSetWallpaper)
+
+            val group = showing(groupChat, history(message(1, chatId = groupChat.id)))
+            assertFalse(group.state.header!!.canSetWallpaper)
         }
 
     @Test
