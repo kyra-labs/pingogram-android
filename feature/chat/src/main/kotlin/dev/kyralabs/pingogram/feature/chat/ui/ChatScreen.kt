@@ -194,7 +194,7 @@ import kotlinx.collections.immutable.toImmutableList
  * where the app has profiles, is what the title of a private chat opens, [onOpenChatInfo] what that of a group or
  * channel opens; tapped mentions, senders' avatars and names
  * go to the view model ([ChatEvent.OpenMention], [ChatEvent.OpenProfile]). A forum topic's conversation adds
- * [topicAction] ("Manage topic") to the top bar, after search.
+ * [topicAction] ("Manage topic") to the top bar.
  */
 @Composable
 internal fun ChatScreen(
@@ -220,7 +220,7 @@ internal fun ChatScreen(
     search: ChatSearchUiState? = null,
     searchQuery: TextFieldState = remember { TextFieldState() },
     botReply: BotReplyUiState = BotReplyUiState(),
-    topicAction: (@Composable () -> Unit)? = null,
+    topicAction: BarAction? = null,
     connection: ConnectionStatus = ConnectionStatus.Ready,
     onOpenScheduledMessages: (() -> Unit)? = null,
     welcome: WelcomePackUi? = null,
@@ -308,7 +308,7 @@ private fun ChatScaffold(
     onOpenChatInfo: ((chatId: Long) -> Unit)?,
     search: ChatSearchUiState?,
     searchQuery: TextFieldState,
-    topicAction: (@Composable () -> Unit)?,
+    topicAction: BarAction?,
     connection: ConnectionStatus,
     nextChannel: NextChannel?,
     bottomBar: @Composable () -> Unit,

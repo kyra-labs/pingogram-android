@@ -62,13 +62,12 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * [onOpenChatInfo] (FR-P3). While TDLib is not connected ([connection]), "Waiting for network", "Connecting…" or
  * "Updating…" takes the status's place, as Telegram's apps do.
  *
- * The actions: in a group or channel [GroupActions] (a group's search, a channel's notifications toggle in its place
- * through [onSetMuted], then "More options"); elsewhere [ChatActions]: search ([onSearch], `REQUIREMENTS.md` §5.9),
- * then a private chat's call button ([ChatHeader.callUserId], through [LocalCallStarter]) or a secret chat's
- * self-destruct timer through [onSecretChatEvent] ([SecretChatActions], FR-E1), whose sheet opens its encryption key.
- * A forum's topic list and a topic's conversation add their topic action ([topicAction]: "New topic", "Manage topic")
- * after search. Without [onBack] there is no back button: in the detail pane beside the chat list, which has nothing
- * to go back to. It grows with the font scale instead of clipping its title ([titleHeight]).
+ * The actions ([DetailedActions]): a private chat's call button ([ChatHeader.callUserId], through [LocalCallStarter]),
+ * a channel's notifications toggle ([onSetMuted]), a secret chat's self-destruct timer ([onSecretChatEvent], FR-E1),
+ * or a forum's [topicAction] ("New topic", "Manage topic"); then "More options" ([moreItems]) with search ([onSearch],
+ * `REQUIREMENTS.md` §5.9), the info page and a channel's "Listen to unread posts". Without [onBack] there is no back
+ * button: in the detail pane beside the chat list, which has nothing to go back to. It grows with the font scale
+ * instead of clipping its title ([titleHeight]).
  *
  * In selection mode ([selectedCount] not null, §6 "Selection mode") a [TopAppBar] of the same height shows
  * "3 selected" in `titleLarge` with a close button that leaves it ([onClearSelection]) in place of back; screen readers
@@ -85,7 +84,7 @@ internal fun ChatTopBar(
     onSecretChatEvent: (SecretChatEvent) -> Unit = {},
     onOpenChatInfo: ((chatId: Long) -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
-    topicAction: (@Composable () -> Unit)? = null,
+    topicAction: BarAction? = null,
     connection: ConnectionStatus = ConnectionStatus.Ready,
     onSetMuted: (Boolean) -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
@@ -95,9 +94,9 @@ internal fun ChatTopBar(
             containerColor = containerColor,
             scrolledContainerColor = containerColor,
         )
-    // The last action's 40 dp circle ends on the window margin, mirroring back's arrow, which starts on it
-    // (docs/DESIGN_SYSTEM.md §7): the bar keeps spacing.extraSmall, the button's touch target another.
-    val edgePadding = PaddingValues(end = MaterialTheme.spacing.small)
+    // The first and last buttons' 40 dp containers start and end on the window margin (docs/DESIGN_SYSTEM.md §7): the
+    // bar keeps spacing.extraSmall, the buttons' touch targets another.
+    val edgePadding = PaddingValues(start = MaterialTheme.spacing.small, end = MaterialTheme.spacing.small)
     // The two bars crossfade in place, the same height; a new count changes the selection bar's title, not the bar.
     StateCrossfade(
         targetState = selectedCount,
@@ -106,16 +105,13 @@ internal fun ChatTopBar(
         label = "ChatTopBar",
     ) { count ->
         if (count == null && header != null) {
+            val openInfo = onOpenChatInfo.takeIf { header.opensChatInfo }?.let { { it(header.chatId) } }
             CenterAlignedTopAppBar(
                 title = { ChatTitle(header, connection.labelRes(), onOpenProfile, onOpenChatInfo) },
                 navigationIcon = { ChatNavigationIcon(selectedCount = null, onClearSelection = {}, onBack = onBack) },
                 actions = {
-                    val openInfo = onOpenChatInfo.takeIf { header.opensChatInfo }
-                    if (header.opensChatInfo && topicAction == null) {
-                        GroupActions(header, onSearch, openInfo?.let { { it(header.chatId) } }, onSetMuted)
-                    } else {
-                        ChatActions(header, onSearch, onSecretChatEvent, topicAction)
-                    }
+                    DetailedActions(header, onSecretChatEvent, onSetMuted, topicAction)
+                    MoreMenu(moreItems(header, onSearch, openInfo))
                 },
                 expandedHeight = titleHeight(),
                 colors = barColors,

@@ -425,7 +425,7 @@ internal fun ConversationRoute(
                             search = viewModel.searchState.collectAsStateWithLifecycle().value,
                             searchQuery = viewModel.searchQuery,
                             botReply = viewModel.botReply.collectAsStateWithLifecycle().value,
-                            topicAction = topicActions?.button,
+                            topicAction = topicActions?.action,
                             connection = connectionViewModel.status.collectAsStateWithLifecycle().value,
                             onOpenScheduledMessages = onOpenScheduledMessages?.let { open -> { open(chatId) } },
                             // A topic's or thread's conversation is not where a new member lands.

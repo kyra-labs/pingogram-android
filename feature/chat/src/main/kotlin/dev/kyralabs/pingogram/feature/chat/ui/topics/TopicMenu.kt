@@ -3,21 +3,14 @@ package dev.kyralabs.pingogram.feature.chat.ui.topics
 import android.content.res.Resources
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -141,35 +134,5 @@ internal fun TopicActionsMenu(
                 }
             }
         }
-    }
-}
-
-/**
- * "Manage topic" in the top bar of a topic's conversation (`docs/DESIGN_SYSTEM.md` §6 "Conversation top bar", after
- * search, at most two): a filled tonal icon button with the expressive press shapes, which opens the topic's menu
- * ([TopicActionsMenu]) anchored to it, as the call button opens its menu.
- */
-@Composable
-internal fun TopicActionButton(
-    menu: TopicMenuState,
-    onEvent: (TopicEvent) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        FilledTonalIconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes()) {
-            Icon(
-                painter = painterResource(UiR.drawable.ic_edit),
-                contentDescription = stringResource(R.string.topic_manage),
-            )
-        }
-        TopicActionsMenu(expanded = open, menu = menu, onEvent = onEvent, onDismiss = { open = false })
-    }
-}
-
-/** "New topic" in the topic list's top bar, a filled tonal icon button like the conversation's actions. */
-@Composable
-internal fun NewTopicButton(onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
-        Icon(painter = painterResource(UiR.drawable.ic_add), contentDescription = stringResource(R.string.topics_new))
     }
 }
