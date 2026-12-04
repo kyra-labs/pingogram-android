@@ -122,7 +122,10 @@ class ChatListSummaryTest : ChatListViewModelHarness() {
             val waiting = message(chatId = 2, id = 20, date = NOW.minus(Duration.ofDays(4)))
             chats.setChats(ChatListType.Main, chat(id = 2, lastMessage = waiting))
             val viewModel = createViewModel()
-            val header = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.summary.collect {} }
+            val header =
+                backgroundScope.launch(
+                    UnconfinedTestDispatcher(testScheduler),
+                ) { viewModel.summary.collect {} }
             afterCountPace()
             assertTrue(viewModel.summary.value.hasUnanswered)
 
