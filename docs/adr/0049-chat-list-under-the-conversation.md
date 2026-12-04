@@ -98,7 +98,8 @@ What exists today:
      recomposes per frame; the list stops being placed once the pane is fully in.
    - Back: the list is already composed; Back places it, the conversation leaves on `predictiveBackPopExit` (gesture)
      or the pop of the shared axis X (button), and the list's rows do not move or recompose. Target: no frame of Back
-     composes the Chats tab.
+     composes the Chats tab. The way out ends in the frame the conversation's alpha reaches 0 (its progress never goes
+     below 0): the button's underdamped spring would otherwise overshoot and run on with nothing left to show.
    - Teardown (step 8, owner, 2026-12-04): the way back's last frame does not also dispose of the conversation. In
      that frame only its lifecycle stops, which ends what must end at once (TDLib closes the chat, playback pauses,
      the draft is saved, a recording locks and pauses, the typing indicator ends); it is no longer laid out, drawn,
@@ -174,6 +175,34 @@ On the S24 Ultra, main at `902afd54f`, with the phone cooled:
 conversation, not from the list, and they were there before the change; the list under the conversation removed the
 slow first frames it was made for. Step 8 moves the conversation's teardown past the exit's last frame and measures
 again.
+
+### Step 8's results (2026-12-04)
+
+On the S24 Ultra, main at `5bfddaf05`, cooled, `CloseChatBenchmark` 10 + 10 iterations and step 7's framestats by hand:
+
+- **The way back's last frame: fixed.** Its `doFrame` median is 0.7 ms (max 6.6), with 0 of 20 deadlines missed,
+  against 29.7 ms and 20 of 20 before.
+- **The teardown: still in a drawn frame.** It lands in the next frame drawn, about 367 ms after Back. In that frame,
+  `closeChat.teardown` takes 16–21 ms and `doFrame` has a median of 23.0 ms with the baseline profile and 25.3 ms
+  without compilation (max 32.3). The frame missed its deadline in 5 and 7 of 10 runs, and in every run by hand.
+  - Stack sampling of that frame (130 samples) puts 72 in clearing view models. Most of those cancel collectors that
+    resume inline on the main thread and unwind a `CancellationException` (38 samples).
+  - Another 30 samples go to disposing subcompositions and 16 to removing nodes in `applyChanges`.
+- **By hand: 0 of 5 clean runs**, both by the button and by the gesture. P99 is 30.1 ms (button) and 28.0 ms
+  (gesture).
+- **The first frame after Back** was late in 9 of 10 runs; its `doFrame` median is 7.4 ms (max 16.2). It lays out,
+  places and re-records the whole list after skipping it while covered.
+- **The spring's tail.** The button's exit spring (expressive default spatial: damping 0.8, stiffness 380) crosses 0
+  at about 214 ms. That is where the conversation's alpha reaches 0, and where the teardown came before step 8. It then
+  overshoots by about 1.5% and settles at about 350 ms. Frames 27–43 ran the animation, layout, re-recording and about
+  3 ms of RenderThread each, with nothing visible changing except the list drifting under half a dp. They delayed the
+  teardown by about 140 ms.
+  - The way out now ends at the crossing (decision 5).
+  - The gesture's spring (slow effects, damping 1) never crosses 0 and is unchanged.
+
+Step 8 goes on in small PRs, in this order: end the spring's tail; keep the covered list's layout so that Back's first
+frame only changes layer properties; take the teardown out of drawn frames (dispose of the composition in one frame,
+and clear the view models in a main-thread message posted outside a frame).
 
 ## Consequences
 
