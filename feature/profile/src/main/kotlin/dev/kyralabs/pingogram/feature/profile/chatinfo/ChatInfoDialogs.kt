@@ -1,13 +1,11 @@
 package dev.kyralabs.pingogram.feature.profile.chatinfo
 
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.kyralabs.pingogram.core.domain.model.GroupKind
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.feature.profile.R
 
@@ -92,38 +90,5 @@ internal fun DestructiveDialog(
         confirm = confirm,
         onConfirm = { onEvent(ChatInfoEvent.Confirm) },
         onDismiss = { onEvent(ChatInfoEvent.DismissDialog) },
-    )
-}
-
-/**
- * An `AlertDialog` that confirms a destructive action, shared by the info page and the pages it opens: [title],
- * [text], "Cancel" ([onDismiss]) and [confirm] in `error` ([onConfirm]), both text buttons with the press morph.
- */
-@Composable
-internal fun ConfirmationDialog(
-    title: String,
-    text: String,
-    confirm: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                shapes = ButtonDefaults.shapes(),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text(confirm)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.profile_dialog_dismiss))
-            }
-        },
-        title = { Text(title) },
-        text = { Text(text) },
     )
 }
