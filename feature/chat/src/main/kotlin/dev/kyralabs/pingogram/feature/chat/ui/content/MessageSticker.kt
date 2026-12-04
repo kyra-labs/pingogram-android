@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +38,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * keeping its aspect ratio, on the chat's background.
  *
  * - **Still (WebP)** stickers are loaded by Coil at that size.
- * - **Animated (TGS)** stickers play once their file is downloaded ([StickerImage]), their thumbnail before, when it
- *   is a picture; **video (WebM)** stickers show their thumbnail.
+ * - **Animated (TGS)** and **video (WebM)** stickers play once their file is downloaded ([StickerImage]), their
+ *   thumbnail before, when it is a picture. Video stickers play only where the device can
+ *   (`docs/adr/0048-animated-content-plays-in-the-chat.md`), and keep their thumbnail elsewhere.
  * - Until the picture shows, and when there is none, the sticker's emoji stands in for it, or, for a sticker without
  *   one, a rounded tonal shape ([StickerStandIn]); it fades out as the picture fades in. Stickers have transparent
  *   backgrounds, so nothing else is drawn behind them, and they are never dimmed in dark theme: they are artwork.
@@ -61,6 +63,7 @@ internal fun MessageSticker(
         sticker = sticker,
         displaySize = fitInSquare(sticker.width, sticker.height, MaterialTheme.sizes.sticker),
         modifier = modifier.imageSemantics(description),
+        playVideo = true,
     )
 }
 
@@ -104,7 +107,9 @@ internal fun MessageDice(
  * a picture) over its emoji, which fades out as the picture fades in and is gone once it has. An animated (TGS) sticker
  * plays through the app's [AnimatedStickers] ([LocalAnimatedStickers]; none in previews) once its file is downloaded:
  * its first frame replaces the picture and the emoji at once, as they show the same artwork (unless [animate] is false,
- * as for a set's picture in the sticker panel). Video (WebM) stickers keep their thumbnail.
+ * as for a set's picture in the sticker panel). A video (WebM) sticker plays the same way when [playVideo] is true and
+ * the device can play it ([AnimatedStickers.playsVideo]), as in messages; elsewhere, as in the sticker panel, it keeps
+ * its thumbnail.
  */
 @Composable
 internal fun StickerImage(
@@ -112,6 +117,7 @@ internal fun StickerImage(
     displaySize: DpSize,
     modifier: Modifier = Modifier,
     animate: Boolean = true,
+    playVideo: Boolean = false,
 ) {
     val pictureId =
         when (sticker.format) {
@@ -126,7 +132,10 @@ internal fun StickerImage(
                     ?.id
             }
         }
-    val animated = LocalAnimatedStickers.current?.takeIf { animate && sticker.format == StickerFormat.Tgs }
+    val stickers = LocalAnimatedStickers.current
+    val video = playVideo && sticker.format == StickerFormat.Webm
+    val videoPlays by produceState(false, stickers, video) { value = video && stickers?.playsVideo() == true }
+    val animated = stickers?.takeIf { animate && (sticker.format == StickerFormat.Tgs || videoPlays) }
     // 1 once the animation shows its first frame; read in the draw phase.
     val animationShown = remember(sticker.file.id) { mutableFloatStateOf(0f) }
     val hiddenByAnimation = Modifier.graphicsLayer { alpha = 1f - animationShown.floatValue }
