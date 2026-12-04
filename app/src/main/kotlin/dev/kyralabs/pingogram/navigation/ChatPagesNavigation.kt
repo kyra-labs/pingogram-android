@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.feature.chat.navigation.pinnedMessagesScreen
 import dev.kyralabs.pingogram.feature.chat.navigation.scheduledMessagesScreen
 import dev.kyralabs.pingogram.feature.miniapp.navigation.navigateToMiniApp
 import dev.kyralabs.pingogram.feature.settings.navigation.chatWallpaperScreen
+import dev.kyralabs.pingogram.feature.settings.navigation.navigateToChatWallpaper
 
 /**
  * The pushed conversation and the pages of a chat pushed above what opens them, with the shared axis on X. The chat
@@ -34,6 +35,7 @@ internal fun NavGraphBuilder.chatScreens(
         onOpenProfile = navController::navigateToProfile,
         onOpenChatInfo = navController::navigateToChatInfo,
         onOpenScheduledMessages = navController::navigateToScheduledMessages,
+        onOpenWallpaper = navController::navigateToChatWallpaper,
         onOpenNextChat = { navController.navigateToChatInPlace(it) },
         onOpenNextTopic = { navController.navigateToChatInPlace(it) },
         onOpenMessage = { chatId, messageId -> navController.navigate(ChatRoute(chatId, messageId = messageId)) },
