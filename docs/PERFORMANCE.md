@@ -301,8 +301,19 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Text: `BasicText` with precomputed `AnnotatedString` from entities (cached per message id);
   `TextLayoutResult` cache for bubble sizing; avoid `AnnotatedString` rebuilds on recomposition.
 - Images: Coil 3 `AsyncImage` with explicit `size`, `crossfade` via motion scheme, hardware
-  bitmaps, memory cache 25% of app memory class, disk cache delegated to TDLib (no second copy). Never
-  `SubcomposeAsyncImage`, which subcomposes each image's states in layout (detekt `PingogramSubcomposeAsyncImage`).
+  bitmaps, memory cache of two full-screen pictures (at most 25% of app memory class), disk cache delegated to TDLib
+  (no second copy). Never `SubcomposeAsyncImage`, which subcomposes each image's states in layout (detekt
+  `PingogramSubcomposeAsyncImage`).
+- The memory cache's limit (`memoryCacheBytes` in `ImageLoaderModule`) is what one screen of the chat list and one
+  open conversation show at once, at 4 bytes a pixel: a photo wallpaper a screen in size (1 screen), a screen of media
+  under it, at most `mediaMaxWidth` (320 dp) wide and the window high (0.75 of a screen on a 411–425 dp wide phone),
+  and the list's avatars, about 31 composed rows at their 160 px source (0.2 of a screen). That is about 2 screens:
+  34.3 MiB at 1440 × 3120 (542 dpi), 19.8 MiB at 1080 × 2400 (420 dpi), against the 64 MiB of a quarter of a 256 MB
+  memory class before. A 2560 × 1600 tablet (320 dpi) showing the list beside a chat needs about 1.3 screens of its
+  31.3 MiB: the wallpaper at the window's size (15.6 MiB), a 320 dp media column (3.9 MiB) and about 27 rows of 96 px
+  avatars (0.9 MiB). The size is that of the largest window the app can have (its maximum window metrics, or before
+  Android 11 the display's resolution), read once when the loader is made: multi-window, rotation and folding change
+  the window after, never past those bounds. It never exceeds a quarter of the memory class.
 - The media viewer's first and last frames (`docs/audit/performance-review-2026-11.md`, M2): the video player is built
   off the main thread and freed a second after the viewer closes, its bottom bar (caption, toolbar and tooltips)
   composes once the opening transform settled, and the overlay's entry is destroyed (its view models cleared) a frame

@@ -61,6 +61,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   their picture. Power saving's "Stop autoplay" and Android's "Remove animations" keep them still.
 
 ### Changed
+- Pingogram keeps fewer decoded pictures in memory: as many as one screen of the chat list and one open chat show,
+  about 34 MB on a 1440 × 3120 phone and 20 MB on a 1080 × 2400 one, instead of 64 MB on both.
 - Group, channel, Saved Messages and community photos use less memory: once cut to their shape, they are kept in
   graphics memory only, instead of once in the app's memory and again in graphics memory.
 - Pingogram gives back more memory once it is out of sight: the pictures it keeps in memory (images, sticker frames,
