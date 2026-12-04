@@ -20,9 +20,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
+import dev.kyralabs.pingogram.core.ui.component.LeaveEffect
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXEnter
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXExit
+import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
@@ -151,8 +153,10 @@ fun ChatPane(
             contentKey = { it.lastOrNull() },
         ) { shown ->
             val top = shown.lastOrNull()
-            // Its view models are cleared as it leaves the composition, traced apart from the rest of the conversation.
+            // Its view models are cleared as it leaves the composition, traced apart from the rest of the conversation,
+            // or at once as it leaves the screen where its composition is disposed of later (over the chat list).
             val owner = tracedDisposal("chat.viewModels.clear") { rememberViewModelStoreOwner() }
+            LeaveEffect { TeardownTrace.section("chat.viewModels.clear", owner.viewModelStore::clear) }
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 ChatRoute(
                     chatId = top?.chatId ?: chatId,

@@ -141,13 +141,15 @@ internal fun Modifier.blurBehindMenu(
 
 /**
  * [content] with its endless animations held still while the floating menu shows over it ([LocalAnimationsPaused]):
- * the blur ([blurBehindMenu]) is then drawn once, not again for every frame of a sticker or the typing dots.
+ * the blur ([blurBehindMenu]) is then drawn once, not again for every frame of a sticker or the typing dots. A pause
+ * from around it holds them too.
  */
 @Composable
 internal fun PausedUnderMenu(
     lift: MessageLiftState,
     content: @Composable () -> Unit,
 ) {
-    val paused = remember(lift) { { lift.visibility > 0f } }
+    val outer = LocalAnimationsPaused.current
+    val paused = remember(lift, outer) { { lift.visibility > 0f || outer() } }
     CompositionLocalProvider(LocalAnimationsPaused provides paused, content = content)
 }
