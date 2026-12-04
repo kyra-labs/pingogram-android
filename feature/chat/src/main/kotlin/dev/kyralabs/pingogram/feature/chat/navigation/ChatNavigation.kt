@@ -154,32 +154,34 @@ fun ChatPane(
             // Its view models are cleared as it leaves the composition, traced apart from the rest of the conversation.
             val owner = tracedDisposal("chat.viewModels.clear") { rememberViewModelStoreOwner() }
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-                ChatRoute(
-                    chatId = top?.chatId ?: chatId,
-                    messageId = messageId.takeIf { top == null },
-                    topic = top?.topic ?: topicId?.let(MessageTopic::Forum),
-                    onBack = if (top == null) onBack else ({ threads = threads.popped() }),
-                    onOpenMedia = onOpenMedia,
-                    modifier = modifier,
-                    onOpenChat = onOpenChat,
-                    onOpenThread = { opened, topic -> threads = threads.pushed(PaneThread(opened, topic)) },
-                    // A read topic's next unread topic takes its place among the threads opened here.
-                    onOpenNextTopic =
-                        if (top != null) {
-                            { opened, topicId ->
-                                threads =
-                                    threads.popped().pushed(PaneThread(opened, MessageTopic.Forum(topicId)))
-                            }
-                        } else {
-                            null
-                        },
-                    onOpenProfile = onOpenProfile,
-                    onOpenChatInfo = onOpenChatInfo,
-                    focusComposer = focusComposer && top == null,
-                    onOpenScheduledMessages = onOpenScheduledMessages,
-                    onOpenMessage = onOpenMessage,
-                    onOpenMiniApp = onOpenMiniApp,
-                )
+                tracedDisposal("chat.route.dispose") {
+                    ChatRoute(
+                        chatId = top?.chatId ?: chatId,
+                        messageId = messageId.takeIf { top == null },
+                        topic = top?.topic ?: topicId?.let(MessageTopic::Forum),
+                        onBack = if (top == null) onBack else ({ threads = threads.popped() }),
+                        onOpenMedia = onOpenMedia,
+                        modifier = modifier,
+                        onOpenChat = onOpenChat,
+                        onOpenThread = { opened, topic -> threads = threads.pushed(PaneThread(opened, topic)) },
+                        // A read topic's next unread topic takes its place among the threads opened here.
+                        onOpenNextTopic =
+                            if (top != null) {
+                                { opened, topicId ->
+                                    threads =
+                                        threads.popped().pushed(PaneThread(opened, MessageTopic.Forum(topicId)))
+                                }
+                            } else {
+                                null
+                            },
+                        onOpenProfile = onOpenProfile,
+                        onOpenChatInfo = onOpenChatInfo,
+                        focusComposer = focusComposer && top == null,
+                        onOpenScheduledMessages = onOpenScheduledMessages,
+                        onOpenMessage = onOpenMessage,
+                        onOpenMiniApp = onOpenMiniApp,
+                    )
+                }
             }
         }
     }

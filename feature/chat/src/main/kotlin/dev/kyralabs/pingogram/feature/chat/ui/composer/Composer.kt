@@ -66,6 +66,7 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
@@ -249,7 +250,9 @@ internal fun ChatBottomBar(
                                 { onSendAnimation(it, gifCaption.above) },
                                 gifCaptionBar,
                             )
-                        ComposerEmojiPanel(panelState, panel, text, onPanelEvent, sends, stickers)
+                        tracedDisposal("chat.emojiPanel.dispose") {
+                            ComposerEmojiPanel(panelState, panel, text, onPanelEvent, sends, stickers)
+                        }
                     }
                 }
             }
