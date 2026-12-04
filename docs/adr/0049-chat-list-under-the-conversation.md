@@ -132,8 +132,8 @@ What exists today:
    Done (2026-12-04, "Step 7's results" below): the framestats targets were missed, and the owner kept steps 1–6 and
    added step 8 instead.
 8. **Defer the conversation's teardown** past the exit's last frame, so that closing the conversation no longer lands
-   on the way back's last frames (decision 5, Teardown); then re-measure the framestats on the S24 as in step 7. What runs there is read from
-   step 7's saved traces first.
+   on the way back's last frames (decision 5, Teardown); then re-measure the framestats on the S24 as in step 7. What
+   runs there is read from step 7's saved traces first.
 
 ## Measurement
 
