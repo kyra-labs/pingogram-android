@@ -58,6 +58,7 @@ import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
 import dev.kyralabs.pingogram.ui.ChatsScript.GRACE
@@ -73,6 +74,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowTrace
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
 import dev.kyralabs.pingogram.feature.chats.R as ChatsR
 
@@ -526,6 +528,70 @@ class ChatsListDetailTest {
 
     @Test
     @Config(qualifiers = COMPACT)
+    fun `back by the button closes the chat as the way back ends, and disposes of it in a later frame`() {
+        openOverList(ADA)
+
+        val frames = closeFrameByFrame(ADA, gesture = false)
+
+        frames.assertLeftBeforeTeardown()
+        assertNoMessage(ADA)
+        assertEquals(listOf("+$ADA", "-$ADA"), ChatsScript.openAndClose(tdlib))
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun `a back gesture closes the chat as the way back ends, and disposes of it in a later frame`() {
+        openOverList(ADA)
+
+        val frames = closeFrameByFrame(ADA, gesture = true)
+
+        frames.assertLeftBeforeTeardown()
+        assertNoMessage(ADA)
+        assertEquals(listOf("+$ADA", "-$ADA"), ChatsScript.openAndClose(tdlib))
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun `the chat tapped again before its teardown opens anew, and the closed one is never shown again`() {
+        openOverList(ADA)
+        closeUntilLeft(ADA)
+        // A finger on the row holds the teardown; lifting it taps the row.
+        row(ADA_TITLE).performTouchInput { down(center) }
+        advanceFrames(HELD_FRAMES)
+        val heldTeardowns = teardowns()
+
+        row(ADA_TITLE).performTouchInput { up() }
+        composeRule.mainClock.autoAdvance = true
+
+        awaitMessage(ADA)
+        assertEquals(0, heldTeardowns)
+        assertEquals(1, teardowns())
+        // A new conversation opened the chat again; the closed one, stopped as it left, could not have.
+        assertEquals(listOf("+$ADA", "-$ADA", "+$ADA"), ChatsScript.openAndClose(tdlib))
+        assertOnlyChatsTab()
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun `restored while the closed chat waits for its teardown, the list shows and no conversation comes back`() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent { App() }
+        awaitRow(ADA_TITLE)
+        row(ADA_TITLE).performClick()
+        awaitMessage(ADA)
+        closeUntilLeft(ADA)
+        composeRule.mainClock.autoAdvance = true
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        awaitRow(GRACE_TITLE)
+        assertNoMessage(ADA)
+        assertEquals(listOf("+$ADA", "-$ADA"), ChatsScript.openAndClose(tdlib))
+        tab(R.string.nav_chats).assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
     fun `a pushed conversation shows the chat of its route`() {
         setApp()
         awaitRow(ADA_TITLE)
@@ -537,6 +603,87 @@ class ChatsListDetailTest {
     }
 
     private fun setApp() = composeRule.setContent { App() }
+
+    private fun openOverList(chatId: Long) {
+        setApp()
+        awaitRow(ADA_TITLE)
+        row(if (chatId == ADA) ADA_TITLE else GRACE_TITLE).performClick()
+        awaitMessage(chatId)
+    }
+
+    /**
+     * Closes the open chat [chatId] by the button or a committed back gesture, frame by frame until its conversation
+     * has been disposed of: the frames in which TDLib heard it close, its view models were cleared and its teardown
+     * ([CloseChatTrace.TEARDOWN]) ran.
+     */
+    private fun closeFrameByFrame(
+        chatId: Long,
+        gesture: Boolean,
+    ): CloseFrames {
+        val frames = CloseFrames()
+        startClose(gesture)
+        while (frames.tornDown == null) {
+            check(frames.count < BACK_FRAMES) { "Not disposed of within $BACK_FRAMES frames: $frames" }
+            advanceFrames(1)
+            frames.count++
+            if (frames.closed == null && "-$chatId" in ChatsScript.openAndClose(tdlib)) frames.closed = frames.count
+            if (frames.cleared == null && VIEW_MODEL_CLEARED in ShadowTrace.getPreviousSections()) {
+                frames.cleared = frames.count
+            }
+            if (teardowns() > 0) frames.tornDown = frames.count
+        }
+        composeRule.mainClock.autoAdvance = true
+        return frames
+    }
+
+    /** Closes the open chat [chatId] by the button, frame by frame until TDLib hears it close as the way back ends. */
+    private fun closeUntilLeft(chatId: Long) {
+        startClose(gesture = false)
+        var frames = 0
+        while ("-$chatId" !in ChatsScript.openAndClose(tdlib)) {
+            check(frames++ < BACK_FRAMES) { "$chatId never left" }
+            advanceFrames(1)
+        }
+        assertEquals("Disposed of in the frame it left", 0, teardowns())
+        assertTrue("View models cleared in the frame it left", VIEW_MODEL_CLEARED !in ShadowTrace.getPreviousSections())
+    }
+
+    private fun startClose(gesture: Boolean) {
+        ShadowTrace.reset()
+        composeRule.mainClock.autoAdvance = false
+        val dispatcher = composeRule.activity.onBackPressedDispatcher
+        composeRule.runOnUiThread {
+            if (gesture) {
+                dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+                dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, BACK_PROGRESS, BackEventCompat.EDGE_LEFT))
+            }
+            dispatcher.onBackPressed()
+        }
+    }
+
+    private fun advanceFrames(count: Int) {
+        repeat(count) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.waitForIdle()
+    }
+
+    /** How many closed conversations have been disposed of since [startClose]. */
+    private fun teardowns(): Int =
+        ShadowTrace.getPreviousAsyncSections().count { it.sectionName == CloseChatTrace.TEARDOWN }
+
+    /** The frames of a close ([closeFrameByFrame]), counted from Back. */
+    private data class CloseFrames(
+        var count: Int = 0,
+        var closed: Int? = null,
+        var cleared: Int? = null,
+        var tornDown: Int? = null,
+    ) {
+        /** The chat closed in a frame before the one that disposed of it, which also cleared its view models. */
+        fun assertLeftBeforeTeardown() {
+            val tornDown = checkNotNull(tornDown)
+            assertTrue("Closed in TDLib late: $this", (closed ?: tornDown) < tornDown)
+            assertEquals("View models not cleared with the teardown: $this", tornDown, cleared)
+        }
+    }
 
     private fun focusedNodes(): List<Int> = composeRule.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.id }
 
@@ -660,6 +807,15 @@ class ChatsListDetailTest {
 
         /** Frames of the test clock (16 ms each) after Back: the springs settle well within them. */
         const val BACK_FRAMES = 60
+
+        /** Frames a finger stays on a row: shorter than a long press. */
+        const val HELD_FRAMES = 5
+
+        /**
+         * A sync section that only clearing the conversation's view model writes (its player's release), so it shows
+         * that the view model was cleared, not only that its store's composition went.
+         */
+        const val VIEW_MODEL_CLEARED = "chat.playback.release"
 
         /** A second tap soon after the first, before the conversation's messages are read. */
         const val SECOND_TAP_MILLIS = 100L
