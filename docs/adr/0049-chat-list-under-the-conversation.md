@@ -105,7 +105,8 @@ What exists today:
      touched, focused or read out, and its endless animations hold still. Its composition is disposed of, and its
      view models cleared (players, recorders and picked files released, automatic downloads cancelled), in a later
      frame, once no finger, scroll or fling has moved the list for two frames, and at most 3 s after the way back
-     ended. A chat opened before then gets a new conversation; the old one is disposed of, never shown again.
+     ended. A chat opened before then gets a new conversation; the old one is disposed of, never shown again. The
+     `closeChat.teardown` trace section marks the disposal.
 
 6. **`docs/PERFORMANCE.md` §4** changes its rule from "coming back from a pushed screen composes the tab anew" to
    name this exception, as it names the viewer's overlay; `docs/ARCHITECTURE.md` (Navigation) describes the Chats
@@ -133,7 +134,9 @@ What exists today:
    added step 8 instead.
 8. **Defer the conversation's teardown** past the exit's last frame, so that closing the conversation no longer lands
    on the way back's last frames (decision 5, Teardown); then re-measure the framestats on the S24 as in step 7. What
-   runs there is read from step 7's saved traces first.
+   runs there is read from step 7's saved traces first: trace sections name the conversation's disposal, and those
+   still unnamed after the first re-measure (the route, the top bars, the composer, the emoji panel, the bars over
+   the messages) are named too; `CloseChatBenchmark` measures `closeChat.teardown`.
 
 ## Measurement
 

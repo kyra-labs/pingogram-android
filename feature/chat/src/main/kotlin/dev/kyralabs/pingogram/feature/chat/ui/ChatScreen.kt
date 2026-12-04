@@ -326,36 +326,38 @@ private fun ChatScaffold(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                ConversationBarSlot { barColor ->
-                    Column {
-                        SearchTopBarSlot(
-                            searching = search != null && selection == null,
-                            query = searchQuery,
-                            height = titleHeight(),
-                            onClose = { onEvent(ChatSearchEvent.Close) },
-                        ) {
-                            ChatTopBar(
-                                header = state.header,
-                                onBack = onBack,
-                                selectedCount = selection?.messageIds?.size,
-                                onClearSelection = { onEvent(SelectionEvent.Clear) },
-                                onOpenProfile = onOpenProfile,
-                                onSecretChatEvent = onEvent,
-                                onOpenChatInfo = onOpenChatInfo,
-                                onSearch = { onEvent(ChatSearchEvent.Open) },
-                                topicAction = topicAction,
-                                connection = connection,
-                                onSetMuted = { onEvent(ChatEvent.SetMuted(it)) },
-                                containerColor = barColor,
-                            )
+                tracedDisposal("chat.topBars.dispose") {
+                    ConversationBarSlot { barColor ->
+                        Column {
+                            SearchTopBarSlot(
+                                searching = search != null && selection == null,
+                                query = searchQuery,
+                                height = titleHeight(),
+                                onClose = { onEvent(ChatSearchEvent.Close) },
+                            ) {
+                                ChatTopBar(
+                                    header = state.header,
+                                    onBack = onBack,
+                                    selectedCount = selection?.messageIds?.size,
+                                    onClearSelection = { onEvent(SelectionEvent.Clear) },
+                                    onOpenProfile = onOpenProfile,
+                                    onSecretChatEvent = onEvent,
+                                    onOpenChatInfo = onOpenChatInfo,
+                                    onSearch = { onEvent(ChatSearchEvent.Open) },
+                                    topicAction = topicAction,
+                                    connection = connection,
+                                    onSetMuted = { onEvent(ChatEvent.SetMuted(it)) },
+                                    containerColor = barColor,
+                                )
+                            }
+                            // Saved Messages' and a forum's tabs, below its top bar as the folder tabs below the chat
+                            // list's; they grow in once loaded instead of pushing the conversation down at once.
+                            ConversationTabsSlot(LocalConversationTabs.current)
                         }
-                        // Saved Messages' and a forum's tabs, below its top bar as the folder tabs below the chat
-                        // list's; they grow in once loaded instead of pushing the conversation down at once.
-                        ConversationTabsSlot(LocalConversationTabs.current)
                     }
                 }
             },
-            bottomBar = bottomBar,
+            bottomBar = { tracedDisposal("chat.composer.dispose", bottomBar) },
             // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the
             // content keeps the color it had on that container. Over a wallpaper, the sheet and its surround are clear.
             containerColor = Color.Transparent,
@@ -367,15 +369,17 @@ private fun ChatScaffold(
             ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { contentPadding ->
                 Column(Modifier.fillMaxSize()) {
                     MessagesArea(state, onEvent, listState, bubbleResources, contentPadding, nextChannel, overlay) {
-                        // What TDLib suggests about a chat someone new started, then a keyword alert's matches (board
-                        // 30).
-                        ConversationCards(contentPadding)
-                        // The chat's voice chat, joined on feature:calls' screen (ADR 0023).
-                        state.header?.let { VoiceChatBarSlot(it.chatId, contentPadding) }
-                        PinnedBarSlot(state.pinnedBar, onEvent, contentPadding)
-                        TranslateBarSlot(state.translateBar, onEvent, contentPadding)
-                        ScheduledBarSlot(state.scheduledBar, onOpenScheduledMessages, contentPadding)
-                        WelcomePackSlot(welcome, onWelcomeEvent, contentPadding)
+                        tracedDisposal("chat.bars.dispose") {
+                            // What TDLib suggests about a chat someone new started, then a keyword alert's matches
+                            // (board 30).
+                            ConversationCards(contentPadding)
+                            // The chat's voice chat, joined on feature:calls' screen (ADR 0023).
+                            state.header?.let { VoiceChatBarSlot(it.chatId, contentPadding) }
+                            PinnedBarSlot(state.pinnedBar, onEvent, contentPadding)
+                            TranslateBarSlot(state.translateBar, onEvent, contentPadding)
+                            ScheduledBarSlot(state.scheduledBar, onOpenScheduledMessages, contentPadding)
+                            WelcomePackSlot(welcome, onWelcomeEvent, contentPadding)
+                        }
                     }
                 }
             }

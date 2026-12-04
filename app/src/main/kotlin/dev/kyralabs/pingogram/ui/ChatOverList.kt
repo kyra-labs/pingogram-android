@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.ui.component.CoveringPanes
 import dev.kyralabs.pingogram.core.ui.component.CoveringPanesState
 import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
 import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
@@ -198,6 +199,7 @@ internal fun ChatOverListLayout(
         state = overList.panes,
         // Read here, so the list's arrival composes only this.
         below = { if (!overList.listWaits) Box(modifier, content = content) },
-        cover = { overList.shownChatId?.let { chat(it) } },
+        // Its disposal comes after the way back's last frame (CoveringPanes), traced to show which frame it lands in.
+        cover = { tracedDisposal(CloseChatTrace.TEARDOWN) { overList.shownChatId?.let { chat(it) } } },
     )
 }

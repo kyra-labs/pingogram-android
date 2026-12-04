@@ -13,6 +13,9 @@ import android.os.Trace
 object CloseChatTrace {
     const val SECTION = "closeChat"
 
+    /** The section around the closed conversation's disposal, after the way back's last frame ([tracedDisposal]). */
+    const val TEARDOWN = "closeChat.teardown"
+
     /** Whether a close is being traced. */
     private var closing = false
 
