@@ -4,24 +4,36 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Velocity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyralabs.pingogram.core.ui.navigation.Covered
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * [CoveringPanes]' cover, with what ends its way out. In the frame that ends it, its lifecycle stops at CREATED, so
  * what must end at once ends as its disposal ended it (what plays, a recording), and its focus goes. From then on it
  * is neither measured nor placed, so nothing draws, touches or reads it out, and its endless animations hold still
- * ([LocalAnimationsPaused]), until [tearDownLater] disposes of it; view models it holds are cleared only then.
+ * ([LocalAnimationsPaused]), until [tearDownOnceStill] disposes of it; view models it holds are cleared only then.
  */
 @Composable
 internal fun CoverLayer(
@@ -68,19 +80,83 @@ internal fun CoverLayer(
 }
 
 /**
- * Disposes of a cover that has left ([CoveringPanesState.hasLeft]) two frames after the one that ended its way out, so
- * that frame does not also dispose of it.
+ * Disposes of a cover that has left ([CoveringPanesState.hasLeft]) once [stillness] says nothing below has moved or
+ * been about to for two frames, never in the frame that ended its way out: a fling reports its start a moment after
+ * its finger lifts. After [COVER_TEARDOWN_TIMEOUT_MILLIS] it is disposed of anyway, so a long scroll never keeps it.
  */
-internal suspend fun tearDownLater(state: CoveringPanesState) {
+internal suspend fun tearDownOnceStill(
+    state: CoveringPanesState,
+    stillness: Stillness,
+) {
     snapshotFlow { state.hasLeft }.collectLatest { left ->
         if (!left) return@collectLatest
-        withFrameNanos { }
-        withFrameNanos { }
+        withTimeoutOrNull(COVER_TEARDOWN_TIMEOUT_MILLIS) {
+            do {
+                snapshotFlow { stillness.isStill }.first { it }
+                withFrameNanos { }
+                withFrameNanos { }
+            } while (!stillness.isStill)
+        }
         state.tearDown()
     }
 }
+
+/**
+ * Whether the layer below of [CoveringPanes] is still: no finger on the panes ([watchTouches]), and no scroll or fling
+ * of its own (as the [NestedScrollConnection] of the layer below). A touch stops a fling, which then never reports its
+ * end, so a new touch clears it.
+ */
+@Stable
+internal class Stillness : NestedScrollConnection {
+    private var touched by mutableStateOf(false)
+    private var dragging by mutableStateOf(false)
+    private var flinging by mutableStateOf(false)
+
+    val isStill: Boolean get() = !touched && !dragging && !flinging
+
+    fun onTouch(pressed: Boolean) {
+        if (pressed && !touched) flinging = false
+        touched = pressed
+    }
+
+    override fun onPreScroll(
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset {
+        if (source == NestedScrollSource.UserInput) dragging = true
+        return Offset.Zero
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        dragging = false
+        flinging = true
+        return Velocity.Zero
+    }
+
+    override suspend fun onPostFling(
+        consumed: Velocity,
+        available: Velocity,
+    ): Velocity {
+        flinging = false
+        return Velocity.Zero
+    }
+}
+
+/** Tells [stillness] whether a finger is down anywhere on this, before its content sees it, consuming nothing. */
+internal fun Modifier.watchTouches(stillness: Stillness): Modifier =
+    pointerInput(stillness) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                stillness.onTouch(event.changes.any { it.pressed })
+            }
+        }
+    }
 
 /** Whether focus is in a layer, kept outside composition. */
 internal class HeldFocus {
     var has = false
 }
+
+/** The longest a cover that has left waits for the layer below to be still before it is disposed of anyway. */
+internal const val COVER_TEARDOWN_TIMEOUT_MILLIS = 3_000L
