@@ -52,7 +52,9 @@ import kotlin.time.TimeSource
  *   frames do not fit their size, is not drawn again until [clear] ([StickerFailures]); with [logProblems] (debug
  *   builds), why is logged once.
  *
- * File ids belong to one TDLib instance: [clear] after TDLib closes.
+ * File ids belong to one TDLib instance: [clear] after TDLib closes. Once the app's screens are out of sight, both
+ * caches keep their most recently used quarter, the rest decoded or drawn again when it shows: [onUiHidden] registers
+ * that trim as the player is made (`trimWhenUiHidden` in the app).
  */
 @Stable
 class AnimatedStickers(
@@ -68,6 +70,7 @@ class AnimatedStickers(
     internal val videoDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(MAX_VIDEO_PLAYING),
     private val videoPlayable: () -> Boolean = { false },
     logProblems: Boolean = false,
+    onUiHidden: (trim: () -> Unit) -> Unit = {},
 ) {
     /** One permit per sticker that may play now. */
     internal val slots = Semaphore(maxAnimating)
@@ -93,6 +96,14 @@ class AnimatedStickers(
                 value: Bitmap,
             ) = value.allocationByteCount
         }
+
+    init {
+        // Playing stickers keep their own frames; what showed last is there at once when the screens show again.
+        onUiHidden {
+            decoded.trimToSize(DECODED_BYTES / KEPT_WHEN_TRIMMED)
+            firstFrames.trimToSize(FIRST_FRAMES_BYTES / KEPT_WHEN_TRIMMED)
+        }
+    }
 
     /** Files that failed to draw; every decoded animation goes through its guard. */
     private val failures = StickerFailures(logProblems) { decoded.remove(it) }
@@ -268,6 +279,9 @@ class AnimatedStickers(
 
         /** About 50 first frames of panel stickers, or 12 of stickers in messages, at 3 pixels per dp. */
         private const val FIRST_FRAMES_BYTES = 8 * 1024 * 1024
+
+        /** Once the app's screens are out of sight, each cache keeps a quarter of its limit. */
+        private const val KEPT_WHEN_TRIMMED = 4
     }
 }
 

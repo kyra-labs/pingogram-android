@@ -26,6 +26,7 @@ import dev.kyralabs.pingogram.core.notifications.ReminderAlarms
 import dev.kyralabs.pingogram.core.notifications.ShareTargetShortcuts
 import dev.kyralabs.pingogram.core.notifications.StorageOptimization
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
+import dev.kyralabs.pingogram.core.ui.image.trimBlurredMinithumbnails
 import dev.kyralabs.pingogram.core.ui.theme.warmUpGoogleSansFlex
 import dev.kyralabs.pingogram.feature.calls.Calls
 import dev.kyralabs.pingogram.feature.miniapp.web.MiniAppProfiles
@@ -251,11 +252,15 @@ class PingogramApplication :
     /**
      * Once the app's screens are out of sight, and whenever Android runs short of memory after that, the history of the
      * chats no screen shows is dropped (docs/PERFORMANCE.md §3); TDLib's database gives it back at once when a chat
-     * opens again. Coil trims its own memory cache.
+     * opens again. So are the blurred minithumbnails. The caches made on demand trim themselves as they are made
+     * (`trimWhenUiHidden`): Coil's memory cache, the animated stickers' caches and the notifications' avatars.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN) messageRepository.get().trimMemory()
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            messageRepository.get().trimMemory()
+            trimBlurredMinithumbnails()
+        }
     }
 
     /**

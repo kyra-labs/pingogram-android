@@ -274,6 +274,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Never keep more than the visible chat's messages in memory; evict other chats' message
   caches with an LRU of 3 chats; `onTrimMemory` (`PingogramApplication`, from `TRIM_MEMORY_UI_HIDDEN` on: the running
   levels are deprecated since Android 14 and no longer sent) drops the history of every chat no screen observes.
+  From the same level the in-memory picture caches shrink (`core:ui`'s `trimWhenUiHidden`, which each cache made on
+  demand registers as it is made, so none is made only to be trimmed): Coil's memory cache and the animated stickers'
+  decoded animations and first frames keep their most recently used quarter, so the screen last shown comes back at
+  once, and the notifications' avatars (`AvatarIcons`) and the blurred minithumbnails go. Coil empties its cache itself
+  at `TRIM_MEMORY_BACKGROUND`.
 
 ## 4. Compose performance
 

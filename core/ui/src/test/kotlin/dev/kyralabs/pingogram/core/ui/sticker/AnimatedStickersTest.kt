@@ -176,6 +176,45 @@ class AnimatedStickersTest {
         }
 
     @Test
+    fun `once the screens are hidden, the most recently used quarter of animations and first frames stays`() =
+        runTest {
+            files.state.value = FileState.Downloaded(pulseTgs(folder.root).path, size = 100)
+            var eighthDecodes = 0
+            // Four animations of an eighth of the cache each: a quarter holds the two used last.
+            val eighths =
+                StickerAnimationDecoder { file ->
+                    eighthDecodes++
+                    val lottie = checkNotNull(LottieStickerDecoder().decode(file))
+                    object : StickerAnimation by lottie {
+                        override val byteCount = AnimatedStickers.DECODED_BYTES / 8
+                    }
+                }
+            var trim: () -> Unit = {}
+            val cache =
+                AnimatedStickers(
+                    files,
+                    eighths,
+                    Dispatchers.Unconfined,
+                    timeSource = testTimeSource,
+                    onUiHidden = { trim = it },
+                )
+            val animations = (1..4).map { checkNotNull(cache.animation(it)) }
+            // Three first frames of 1 MiB each (512 × 512): a quarter of the frame cache, 2 MiB, holds the last two.
+            animations.take(3).forEachIndexed { index, animation -> cache.firstFrame(index + 1, animation, 512, 512) }
+
+            trim()
+            val keptFrames = (1..3).map { cache.cachedFirstFrame(it, 512, 512) != null }
+            cache.animation(4)
+            cache.animation(3)
+            val beforeOlder = eighthDecodes
+            cache.animation(1)
+
+            assertEquals(listOf(false, true, true), keptFrames)
+            assertEquals(4, beforeOlder)
+            assertEquals(5, eighthDecodes)
+        }
+
+    @Test
     fun `a sticker whose download began before a clear is shown but not kept, as it is another account's`() =
         runTest {
             files.state.value = FileState.NotDownloaded(size = 100, canBeDownloaded = true)

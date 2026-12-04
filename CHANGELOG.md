@@ -61,6 +61,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   their picture. Power saving's "Stop autoplay" and Android's "Remove animations" keep them still.
 
 ### Changed
+- Pingogram gives back more memory once it is out of sight: the pictures it keeps in memory (images, sticker frames,
+  notification avatars) shrink to those of the screen last shown, so other apps have more room and Android is less
+  likely to close Pingogram in the background.
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing
   it: Back, by the button or the back gesture, shows the list as you left it at once, without loading it again.
   A chat opened from a notification, a shortcut, a widget, or a share or link from another app opens the same way,

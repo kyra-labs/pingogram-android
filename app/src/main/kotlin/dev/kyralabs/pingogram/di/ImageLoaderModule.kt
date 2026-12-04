@@ -15,6 +15,7 @@ import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileFetcher
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImageKeyer
+import dev.kyralabs.pingogram.core.ui.memory.trimWhenUiHidden
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -40,14 +41,19 @@ object ImageLoaderModule {
                 filesOf = { slot -> graphs.repositories(slot)?.fileRepository() },
                 activeSlot = { graphs.activeSlot.value },
             ),
-        ).also { imageLoader -> imageLoader.clearMemoryCacheOn(graphs.staleAccountFiles(), scope) }
+        ).also { imageLoader ->
+            imageLoader.clearMemoryCacheOn(graphs.staleAccountFiles(), scope)
+            context.trimWhenUiHidden(imageLoader::trimMemoryCache)
+        }
 }
 
 /**
  * Loads [TdlibFileImage]s from TDLib's files ([TdlibFileFetcher]) and keeps decoded images in memory only:
  *
  * - a memory cache of 25% of the app's memory class, keyed by file id and, for another account's images, its slot
- *   ([TdlibFileImageKeyer]); the active account's are dropped on a switch ([clearMemoryCacheOn]);
+ *   ([TdlibFileImageKeyer]); the active account's are dropped on a switch ([clearMemoryCacheOn]), and once the app's
+ *   screens are out of sight it keeps its most recently used quarter ([trimMemoryCache]); Coil empties it itself when
+ *   the app goes to the background;
  * - no disk cache: TDLib keeps the files, and a second copy would only take storage;
  * - hardware bitmaps, which keep pixels in graphics memory, out of the app's heap;
  * - no network: Coil has no network fetcher (no `coil-network-*` artifact, `gradle/libs.versions.toml`), and
@@ -77,4 +83,15 @@ internal fun ImageLoader.clearMemoryCacheOn(
     scope.launch { stale.collect { memoryCache?.clear() } }
 }
 
+/**
+ * Keeps the most recently used quarter of the memory cache: the images of the screen last shown show at once when the
+ * app comes back, and the rest are decoded again from TDLib's files when they show.
+ */
+internal fun ImageLoader.trimMemoryCache() {
+    memoryCache?.let { cache -> cache.trimToSize(cache.maxSize / KEPT_WHEN_TRIMMED) }
+}
+
 private const val MEMORY_CACHE_PERCENT = 0.25
+
+/** [trimMemoryCache] keeps a quarter of the memory cache's limit. */
+private const val KEPT_WHEN_TRIMMED = 4

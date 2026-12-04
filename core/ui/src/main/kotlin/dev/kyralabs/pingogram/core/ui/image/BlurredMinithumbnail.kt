@@ -84,6 +84,14 @@ private fun blur(minithumbnail: Minithumbnail): ImageBitmap? {
     return Bitmap.createBitmap(blurred, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
+/**
+ * Forgets the blurred minithumbnails made so far, once the app's screens are out of sight: each is blurred again, from
+ * its 40 px, when it shows.
+ */
+fun trimBlurredMinithumbnails() {
+    BlurredMinithumbnails.cache.evictAll()
+}
+
 /** The blurred minithumbnails made so far, the most recently used kept. */
 private object BlurredMinithumbnails {
     val cache = LruCache<Minithumbnail, ImageBitmap>(CACHE_ENTRIES)
