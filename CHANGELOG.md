@@ -66,6 +66,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pingogram gives back more memory once it is out of sight: the pictures it keeps in memory (images, sticker frames,
   notification avatars) shrink to those of the screen last shown, so other apps have more room and Android is less
   likely to close Pingogram in the background.
+- A conversation's top bar is now compact: back, then the chat's picture with its name over its status, and More
+  options holding everything else, the call, a channel's Mute and Unmute, a secret chat's timer and encryption key,
+  and a forum's topic actions included.
 - A conversation's search is now under More options at the end of its top bar, in every chat, with the group's or
   channel's info. Back is a round tonal button, as More options is.
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing

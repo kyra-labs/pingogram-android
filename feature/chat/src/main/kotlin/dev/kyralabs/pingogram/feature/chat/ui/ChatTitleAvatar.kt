@@ -18,16 +18,17 @@ import dev.kyralabs.pingogram.core.ui.transition.avatarTransform
 
 /**
  * The avatar of [ChatTitle]: the chat's, at `sizes.avatarSmall` in its type's shape, growing into the page that
- * [transformKey] names; where a group has more than one person who wrote last, up to five of them overlapping
- * ([MemberCluster]).
+ * [transformKey] names; where [cluster] (the detailed header) and a group has more than one person who wrote last,
+ * up to five of them overlapping ([MemberCluster]).
  */
 @Composable
 internal fun TitleAvatar(
     header: ChatHeader,
     title: String,
+    cluster: Boolean,
     transformKey: AvatarTransformKey?,
 ) {
-    if (header.members.size > 1) {
+    if (cluster && header.members.size > 1) {
         MemberCluster(header.members)
     } else {
         Avatar(

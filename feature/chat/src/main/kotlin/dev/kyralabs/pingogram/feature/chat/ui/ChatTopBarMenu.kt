@@ -19,25 +19,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.component.LocalCallStarter
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.listen.LocalListenToUnread
+import dev.kyralabs.pingogram.feature.chat.ui.secret.SecretChatHeader
+import kotlinx.coroutines.flow.flowOf
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // The conversation's "More options" (`docs/DESIGN_SYSTEM.md` §13.5).
 
 /**
- * What "More options" offers for [header]'s chat, in its order: search ([onSearch]) in every chat, the info page
- * ([onOpenInfo]) and a channel's "Listen to unread posts" ([LocalListenToUnread]).
+ * What "More options" offers for [header]'s chat, in its order: search ([onSearch]) in every chat, the compact
+ * header's [barActions] ([compactBarActions]; none in the detailed one, which shows them as buttons), then the info
+ * page ([onOpenInfo]) and a channel's "Listen to unread posts" ([LocalListenToUnread]).
  */
 @Composable
 internal fun moreItems(
     header: ChatHeader,
     onSearch: (() -> Unit)?,
     onOpenInfo: (() -> Unit)?,
+    barActions: List<BarAction> = emptyList(),
 ): List<BarAction> {
     val listen = LocalListenToUnread.current.takeIf { header.isChannel }
     return buildList {
         onSearch?.let { add(BarAction(R.string.search_open, UiR.drawable.ic_search, onClick = it)) }
+        addAll(barActions)
         onOpenInfo?.let {
             val label = if (header.isChannel) R.string.chat_channel_info else R.string.chat_group_info
             add(BarAction(label, UiR.drawable.ic_info, onClick = it))
@@ -46,11 +53,91 @@ internal fun moreItems(
     }
 }
 
-/** "More options" with [items] in their order, in an expressive [DropdownMenuPopup]; nothing when there are none. */
+/**
+ * The compact header's items for what the detailed one shows as buttons ([DetailedActions]), so nothing shows twice:
+ * a private chat's calls, a channel's "Mute" (forever) or "Unmute" ([onSetMuted]), a secret chat's timer and key
+ * ([onSecretChatEvent]) and a forum's [topicAction].
+ */
+@Composable
+internal fun compactBarActions(
+    header: ChatHeader,
+    onSetMuted: (Boolean) -> Unit,
+    onSecretChatEvent: (SecretChatEvent) -> Unit,
+    topicAction: BarAction?,
+): List<BarAction> {
+    val calls = callActions(header.callUserId)
+    return buildList {
+        addAll(calls)
+        if (header.isChannel) add(muteAction(header.isMuted, onSetMuted))
+        header.secret?.let { addAll(secretActions(it, onSecretChatEvent)) }
+        topicAction?.let(::add)
+    }
+}
+
+/** "Voice call", "Video call" where the other user can get one, and the debug build's demo call, for [userId]. */
+@Composable
+private fun callActions(userId: Long?): List<BarAction> {
+    val calls = LocalCallStarter.current
+    val canVideoCall by remember(calls, userId) {
+        userId?.let { calls?.canVideoCall(it) } ?: flowOf(false)
+    }.collectAsStateWithLifecycle(false)
+    if (userId == null || calls == null) return emptyList()
+    return buildList {
+        add(BarAction(UiR.string.call_voice, UiR.drawable.ic_call, onClick = { calls.call(userId) }))
+        if (canVideoCall) {
+            add(
+                BarAction(UiR.string.call_video, UiR.drawable.ic_videocam, onClick = { calls.videoCall(userId) }),
+            )
+        }
+        if (calls.canReceiveDemoCall) {
+            add(
+                BarAction(UiR.string.call_receive_demo, UiR.drawable.ic_call_incoming, onClick = {
+                    calls.receiveDemoCall(userId)
+                }),
+            )
+        }
+    }
+}
+
+/** A channel's "Mute", forever, or "Unmute" where it is muted. */
+private fun muteAction(
+    isMuted: Boolean,
+    onSetMuted: (Boolean) -> Unit,
+): BarAction =
+    if (isMuted) {
+        BarAction(R.string.chat_unmute, UiR.drawable.ic_notifications, onClick = { onSetMuted(false) })
+    } else {
+        BarAction(R.string.chat_mute, UiR.drawable.ic_notifications_off, onClick = { onSetMuted(true) })
+    }
+
+/** A secret chat's "Self-destruct timer" while it can be changed, and its "Encryption key". */
+private fun secretActions(
+    secret: SecretChatHeader,
+    onEvent: (SecretChatEvent) -> Unit,
+): List<BarAction> =
+    buildList {
+        if (secret.canSetTimer) {
+            add(
+                BarAction(
+                    R.string.secret_timer_title,
+                    UiR.drawable.ic_timer,
+                    onClick = { onEvent(SecretChatEvent.OpenTimer) },
+                ),
+            )
+        }
+        add(BarAction(R.string.secret_key_button, UiR.drawable.ic_key, onClick = { onEvent(SecretChatEvent.OpenKey) }))
+    }
+
+/**
+ * "More options" with [items] in their order, in an expressive [DropdownMenuPopup]; nothing when there are none. An
+ * item with a menu of its own opens it in the menu's place, anchored to the same button.
+ */
 @Composable
 internal fun MoreMenu(items: List<BarAction>) {
     if (items.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
+    // The label of the item whose own menu shows.
+    var opened by remember { mutableStateOf<Int?>(null) }
     Box {
         TonalBarButton(R.string.chat_more_options, UiR.drawable.ic_more_vert) { expanded = true }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -60,7 +147,7 @@ internal fun MoreMenu(items: List<BarAction>) {
                         text = { Text(stringResource(item.label)) },
                         onClick = {
                             expanded = false
-                            item.onClick()
+                            if (item.menu != null) opened = item.label else item.onClick()
                         },
                         shape = MenuDefaults.itemShape(index, items.size).shape,
                         leadingIcon = { Icon(painterResource(item.icon), contentDescription = null) },
@@ -68,10 +155,11 @@ internal fun MoreMenu(items: List<BarAction>) {
                 }
             }
         }
+        items.forEach { item -> item.menu?.invoke(opened == item.label) { opened = null } }
     }
 }
 
-/** [action] as a filled tonal icon button of the top bar; its menu, where it has one, anchored to it. */
+/** [action] as a filled tonal icon button, the detailed header's; its menu, where it has one, anchored to it. */
 @Composable
 internal fun BarActionButton(action: BarAction) {
     var expanded by remember { mutableStateOf(false) }
@@ -93,7 +181,7 @@ internal fun TonalBarButton(
     }
 }
 
-/** A channel's notifications on and off, a filled tonal toggle. */
+/** A channel's notifications on and off in the detailed header, a filled tonal toggle. */
 @Composable
 internal fun MuteToggle(
     isMuted: Boolean,

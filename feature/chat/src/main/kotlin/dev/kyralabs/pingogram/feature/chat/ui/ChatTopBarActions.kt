@@ -26,7 +26,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.secret.selfDestructText
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The top bar's buttons for [header]'s chat (`docs/DESIGN_SYSTEM.md` §13.5), before "More options": a forum's
+ * The detailed header's buttons for [header]'s chat (`docs/DESIGN_SYSTEM.md` §13.5), before "More options": a forum's
  * [topicAction] ("New topic", "Manage topic"), a channel's notifications toggle ([onSetMuted]), a secret chat's
  * self-destruct timer ([SecretChatActions], through [onSecretChatEvent]), or the call button of a private chat with a
  * person ([ChatHeader.callUserId], through [LocalCallStarter]).
