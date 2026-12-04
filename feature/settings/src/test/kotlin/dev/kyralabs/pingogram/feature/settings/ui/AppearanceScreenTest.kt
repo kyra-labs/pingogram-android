@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
@@ -208,6 +209,16 @@ class AppearanceScreenTest {
         node(R.string.settings_group_bubbles_tinted).performScrollTo().performClick()
 
         assertEquals(listOf(AppearanceEvent.SetGroupBubbles(GroupBubbles.Tinted)), events)
+    }
+
+    @Test
+    fun `the chat header is compact by default and chosen on the page`() {
+        setScreen()
+
+        node(R.string.settings_chat_header_compact_summary).performScrollTo().assertExists()
+        node(R.string.settings_chat_header_detailed).performScrollTo().performClick()
+
+        assertEquals(listOf(AppearanceEvent.SetChatHeaderStyle(ChatHeaderStyle.Detailed)), events)
     }
 
     @Test

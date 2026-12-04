@@ -66,6 +66,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pingogram gives back more memory once it is out of sight: the pictures it keeps in memory (images, sticker frames,
   notification avatars) shrink to those of the screen last shown, so other apps have more room and Android is less
   likely to close Pingogram in the background.
+- Settings → Appearance → Chats → Chat header chooses the conversation's top bar: Compact, the default, or Detailed,
+  the taller one with a group's people over its name and the chat's call, notifications or timer as buttons.
 - A conversation's top bar is now compact: back, then the chat's picture with its name over its status, and More
   options holding everything else, the call, a channel's Mute and Unmute, a secret chat's timer and encryption key,
   and a forum's topic actions included.

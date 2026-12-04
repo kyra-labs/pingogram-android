@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
@@ -71,6 +72,11 @@ sealed interface AppearanceEvent {
         val bubbles: GroupBubbles,
     ) : AppearanceEvent
 
+    /** How much the conversation's top bar shows (`docs/DESIGN_SYSTEM.md` §13.5). */
+    data class SetChatHeaderStyle(
+        val style: ChatHeaderStyle,
+    ) : AppearanceEvent
+
     /** "Reset": the look's settings back to their defaults ([AppearanceSettings]'s). */
     data object Reset : AppearanceEvent
 
@@ -131,6 +137,7 @@ class AppearanceViewModel
                 is AppearanceEvent.SetAmoled -> appearanceRepository.setAmoled(event.enabled)
                 is AppearanceEvent.SetContrast -> appearanceRepository.setContrast(event.contrast)
                 is AppearanceEvent.SetGroupBubbles -> appearanceRepository.setGroupBubbles(event.bubbles)
+                is AppearanceEvent.SetChatHeaderStyle -> appearanceRepository.setChatHeaderStyle(event.style)
                 is AppearanceEvent.SetColorTheme -> saveColorTheme(event.option)
                 else -> null
             }
@@ -183,6 +190,7 @@ class AppearanceViewModel
                     { appearanceRepository.setChatWallpaper(target.chat.wallpaper) },
                     { appearanceRepository.setGroupBubbles(target.chat.groupBubbles) },
                     { appearanceRepository.setWallpaperDimming(target.chat.wallpaperDimming) },
+                    { appearanceRepository.setChatHeaderStyle(target.chat.headerStyle) },
                 )
             for (write in writes) {
                 val saved = write()
