@@ -6,7 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.core.graphics.createBitmap
-import dev.kyralabs.pingogram.core.ui.sticker.VideoFramePixels.PlaneBuffer
+import dev.kyralabs.pingogram.core.ui.sticker.VideoFramePixels.Picture
 import kotlin.math.min
 
 /**
@@ -17,7 +17,8 @@ import kotlin.math.min
  * the last one decoded, as when the sticker loops, starts again from the keyframe before it.
  *
  * The decoders stay open between frames and are closed by [release]; the next frame opens them again. Where [open]
- * gives none (the device has no decoder free), the frame is not drawn.
+ * gives none (the device has no decoder free), the frame is not drawn; nor is one whose planes do not fit the size the
+ * decoder gives ([problem]): the file's header is never trusted for it.
  */
 internal class VideoFrameRenderer(
     private val video: WebmVideo,
@@ -25,9 +26,11 @@ internal class VideoFrameRenderer(
 ) : StickerFrameRenderer {
     /** Only a sticker whose every frame has alpha is drawn with it: a stream with gaps cannot be decoded. */
     private val transparent = video.frames.all { it.alpha != null }
-    private val pixels = VideoFramePixels(video.width, video.height)
-    private val argb by lazy { IntArray(video.width * video.height) }
-    private val frameBitmap by lazy { createBitmap(video.width, video.height) }
+    private val pixels = VideoFramePixels()
+
+    // Sized from the frames the decoder gives, which need not be the size the file's header says.
+    private var argb = IntArray(0)
+    private var frameBitmap: Bitmap? = null
     private val canvas = Canvas()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val target = RectF()
@@ -41,21 +44,47 @@ internal class VideoFrameRenderer(
     /** The frame [frameBitmap] holds; -1 for none. */
     private var converted = -1
 
+    override var problem: String? = null
+        private set
+
     override fun render(
         frame: Int,
         bitmap: Bitmap,
     ): Boolean {
-        if (frame != converted) {
-            if (!decode(frame)) {
-                release()
-                return false
-            }
-            pixels.toArgb(argb)
-            frameBitmap.setPixels(argb, 0, video.width, 0, 0, video.width, video.height)
+        problem = null
+        val ready = frame == converted || convert(frame)
+        if (ready) draw(bitmap, checkNotNull(frameBitmap) { "no frame converted" })
+        return ready
+    }
+
+    /**
+     * Decodes [frame] and converts it into [frameBitmap]; false, its decoders closed, if it does not decode or its
+     * planes do not fit its size ([problem]).
+     */
+    private fun convert(frame: Int): Boolean {
+        converted = -1
+        val reached = decode(frame)
+        if (reached && !pixels.ready) problem = "declared ${video.width}×${video.height}, ${pixels.describe()}"
+        val ready = reached && pixels.ready
+        if (ready) {
+            toBitmap()
             converted = frame
+        } else {
+            release()
         }
-        draw(bitmap)
-        return true
+        return ready
+    }
+
+    /** Converts the frame [pixels] holds into [frameBitmap], made again only when the frames change size. */
+    private fun toBitmap() {
+        val width = pixels.width
+        val height = pixels.height
+        if (argb.size != width * height) argb = IntArray(width * height)
+        val frameBitmap =
+            frameBitmap?.takeIf { it.width == width && it.height == height }
+                ?: createBitmap(width, height).also { frameBitmap = it }
+        pixels.toArgb(argb)
+        frameBitmap.setPixels(argb, 0, width, 0, 0, width, height)
     }
 
     override fun release() {
@@ -99,8 +128,8 @@ internal class VideoFrameRenderer(
         keep: Boolean,
     ): Boolean {
         val source = video.frames[index]
-        val colourRead: ((List<PlaneBuffer>) -> Unit)? = if (keep) ({ pixels.colour(it[0], it[1], it[2]) }) else null
-        val alphaRead: ((List<PlaneBuffer>) -> Unit)? = if (keep) ({ pixels.alpha(it[0]) }) else null
+        val colourRead: ((Picture) -> Unit)? = if (keep) pixels::colour else null
+        val alphaRead: ((Picture) -> Unit)? = if (keep) pixels::alpha else null
         val alphaStream = alpha
         return when {
             !checkNotNull(colour).decode(index, source.data, colourRead) -> false
@@ -109,16 +138,19 @@ internal class VideoFrameRenderer(
         }
     }
 
-    /** Erases [bitmap] and draws the frame into it, scaled to fit and centred. */
-    private fun draw(bitmap: Bitmap) {
+    /** Erases [bitmap] and draws [frame] into it, scaled to fit and centred. */
+    private fun draw(
+        bitmap: Bitmap,
+        frame: Bitmap,
+    ) {
         bitmap.eraseColor(Color.TRANSPARENT)
-        val scale = min(bitmap.width.toFloat() / video.width, bitmap.height.toFloat() / video.height)
-        val width = video.width * scale
-        val height = video.height * scale
+        val scale = min(bitmap.width.toFloat() / frame.width, bitmap.height.toFloat() / frame.height)
+        val width = frame.width * scale
+        val height = frame.height * scale
         target.set(0f, 0f, width, height)
         target.offset((bitmap.width - width) / 2, (bitmap.height - height) / 2)
         canvas.setBitmap(bitmap)
-        canvas.drawBitmap(frameBitmap, null, target, paint)
+        canvas.drawBitmap(frame, null, target, paint)
         canvas.setBitmap(null)
     }
 }
@@ -129,13 +161,13 @@ internal interface VideoFrameStream : AutoCloseable {
     fun restart()
 
     /**
-     * Decodes [data], frame [index] of the stream, and hands its planes (luma, then Cb and Cr where there are) to
-     * [read] when given, before giving them back to the decoder. False when the decoder failed or gave no picture.
+     * Decodes [data], frame [index] of the stream, and hands its picture, at the size the decoder gave it, to [read]
+     * when given, before giving its planes back to the decoder. False when the decoder failed or gave no picture.
      */
     fun decode(
         index: Int,
         data: ByteArray,
-        read: ((List<PlaneBuffer>) -> Unit)?,
+        read: ((Picture) -> Unit)?,
     ): Boolean
 
     override fun close()
