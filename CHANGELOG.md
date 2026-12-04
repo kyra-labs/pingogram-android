@@ -121,6 +121,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   instead of being read again.
 
 ### Fixed
+- Opening a chat's scheduled messages no longer closes the app.
 - The end of going back from a chat to the chat list no longer hitches.
 - In an open chat, scrolling or tapping no longer stops responding for a moment.
 - Coming back to the chat list from a chat, the Unanswered button no longer disappears for a moment.
