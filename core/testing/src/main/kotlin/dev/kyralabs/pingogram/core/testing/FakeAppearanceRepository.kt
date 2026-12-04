@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.BubbleCorners
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
@@ -74,6 +75,9 @@ class FakeAppearanceRepository(
 
     override suspend fun setGroupBubbles(bubbles: GroupBubbles) =
         change { it.copy(chat = it.chat.copy(groupBubbles = bubbles)) }
+
+    override suspend fun setChatHeaderStyle(style: ChatHeaderStyle) =
+        change { it.copy(chat = it.chat.copy(headerStyle = style)) }
 
     private fun change(transform: (AppearanceSettings) -> AppearanceSettings): Outcome<Unit> {
         failure?.let { return Outcome.Failure(it) }

@@ -15,6 +15,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.BubbleCorners
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaperSeeds
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
@@ -200,13 +201,36 @@ class DataStoreAppearanceRepositoryTest {
             first.setChatWallpaper(ChatWallpaper.SecondaryToPrimary)
             first.setGroupBubbles(GroupBubbles.Tinted)
             first.setWallpaperDimming(35)
+            first.setChatHeaderStyle(ChatHeaderStyle.Detailed)
             firstProcess.coroutineContext[Job]?.cancelAndJoin()
 
             val restarted = repository().appearance.first()
 
             assertEquals(
-                ChatAppearance(1.2f, BubbleCorners.Large, ChatWallpaper.SecondaryToPrimary, GroupBubbles.Tinted, 35),
+                ChatAppearance(
+                    1.2f,
+                    BubbleCorners.Large,
+                    ChatWallpaper.SecondaryToPrimary,
+                    GroupBubbles.Tinted,
+                    35,
+                    ChatHeaderStyle.Detailed,
+                ),
                 restarted.chat,
+            )
+        }
+
+    @Test
+    fun `the chat header is compact until the user changes it, also for settings saved before it`() =
+        runTest {
+            val dataStore = dataStore()
+            dataStore.edit { it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Vivid" }
+
+            assertEquals(
+                ChatHeaderStyle.Compact,
+                repository(dataStore)
+                    .appearance
+                    .first()
+                    .chat.headerStyle,
             )
         }
 
@@ -281,6 +305,7 @@ class DataStoreAppearanceRepositoryTest {
                 it[stringPreferencesKey("appearance.chat.bubble_corners")] = "Square"
                 it[stringPreferencesKey("appearance.chat.wallpaper")] = "Photo"
                 it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Rainbow"
+                it[stringPreferencesKey("appearance.chat.header_style")] = "Tall"
             }
 
             assertEquals(AppearanceSettings(), repository(dataStore).appearance.first())
