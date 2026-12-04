@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXEnter
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXExit
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRoute
@@ -150,7 +151,9 @@ fun ChatPane(
             contentKey = { it.lastOrNull() },
         ) { shown ->
             val top = shown.lastOrNull()
-            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+            // Its view models are cleared as it leaves the composition, traced apart from the rest of the conversation.
+            val owner = tracedDisposal("chat.viewModels.clear") { rememberViewModelStoreOwner() }
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
                 ChatRoute(
                     chatId = top?.chatId ?: chatId,
                     messageId = messageId.takeIf { top == null },

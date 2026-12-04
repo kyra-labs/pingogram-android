@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
+import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
@@ -179,11 +180,12 @@ internal class ChatPlayback(
     var videoSurface: Surface? by player::videoSurface
 
     /** Stops and frees the player for good. */
-    fun release() {
-        stop()
-        player.listener = null
-        player.release()
-    }
+    fun release() =
+        TeardownTrace.section("chat.playback.release") {
+            stop()
+            player.listener = null
+            player.release()
+        }
 
     /**
      * Stops what was in the player and brings message [messageId] there: once its file is on the device, it plays

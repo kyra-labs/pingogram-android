@@ -59,6 +59,7 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaViewport
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachInputs
@@ -507,16 +508,18 @@ internal fun BoxScope.ChatBody(
 
         is ChatContent.Content -> {
             val pull = rememberNextChannelPull(nextChannel.takeIf { content.reachedEnd }, onEvent)
-            CompositionLocalProvider(LocalChatGifs provides rememberChatGifs(listState, state.transfers)) {
-                MessageList(
-                    state.messageListParts(),
-                    content,
-                    listState,
-                    bubbleResources,
-                    contentPadding,
-                    onEvent,
-                    if (pull != null) Modifier.pullAway(pull) else Modifier,
-                )
+            tracedDisposal("chat.messageList.dispose") {
+                CompositionLocalProvider(LocalChatGifs provides rememberChatGifs(listState, state.transfers)) {
+                    MessageList(
+                        state.messageListParts(),
+                        content,
+                        listState,
+                        bubbleResources,
+                        contentPadding,
+                        onEvent,
+                        if (pull != null) Modifier.pullAway(pull) else Modifier,
+                    )
+                }
             }
             // At alpha 0 until pulled: composed only while it shows, not under every read channel's end.
             if (pull != null && pull.isPulled) {

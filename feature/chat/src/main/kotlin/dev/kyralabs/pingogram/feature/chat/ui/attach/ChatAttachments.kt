@@ -14,6 +14,7 @@ import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
+import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
@@ -440,11 +441,12 @@ internal class ChatAttachments(
     }
 
     /** The conversation is left: the copies of a preview never sent, and a camera file never used, are deleted. */
-    fun release() {
-        mutablePreview.value?.let { repository.discard(it.attachments) }
-        savedState.get<String>(KEY_CAMERA_FILE)?.let(repository::discardCameraFile)
-        poll.photo?.takeUnless { isPollOpen.value }?.let { repository.discard(listOf(it)) }
-    }
+    fun release() =
+        TeardownTrace.section("chat.attachments.release") {
+            mutablePreview.value?.let { repository.discard(it.attachments) }
+            savedState.get<String>(KEY_CAMERA_FILE)?.let(repository::discardCameraFile)
+            poll.photo?.takeUnless { isPollOpen.value }?.let { repository.discard(listOf(it)) }
+        }
 
     private fun pick(
         uris: List<String>,
