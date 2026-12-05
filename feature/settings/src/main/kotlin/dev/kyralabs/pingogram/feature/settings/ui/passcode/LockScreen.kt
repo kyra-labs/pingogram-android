@@ -90,8 +90,8 @@ fun AppLockRoute(
 
 /**
  * The lock screen on `surface`, edge to edge: a [PasscodeEntry] titled "Pingogram is locked", "Forgot passcode?" at
- * its bottom start, which asks to log out first ([ConfirmationDialog]), and, where biometric unlock is on, a fingerprint
- * button ([FilledTonalIconButton]) at its bottom end. Nothing of the app shows behind it.
+ * its bottom start, which asks to log out first ([ConfirmationDialog]), and, where biometric unlock is on, a
+ * fingerprint button ([FilledTonalIconButton]) at its bottom end. Nothing of the app shows behind it.
  */
 @Composable
 internal fun LockScreen(
