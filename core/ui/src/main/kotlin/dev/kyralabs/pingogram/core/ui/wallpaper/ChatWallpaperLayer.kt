@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -57,10 +58,11 @@ import kotlin.math.max
  * filling this box: [wallpaper], the account's or the chat's own, or with none the theme-color one chosen in Chat
  * appearance (`MaterialTheme.chatStyle.wallpaper`).
  *
- * - A photo is decoded once at the window's size, off the main thread, and kept in Coil's memory cache (blurred first
- *   when it asks to be). It covers the box's width and the window's height from the top, so the keyboard opening
- *   crops it instead of scaling it. The theme-color wallpaper (else [placeholder]) shows until it is drawn, and if it
- *   cannot be, and nothing under it once it is: it is opaque.
+ * - A photo is decoded once at the window's size at most, off the main thread, and kept in Coil's memory cache (blurred
+ *   first when it asks to be; else only its columns a box can show, [WallpaperPhotoDecoder]). It covers the box's width
+ *   and the window's height from the top, so the keyboard opening crops it instead of scaling it. The theme-color
+ *   wallpaper (else [placeholder]) shows until it is drawn, and if it cannot be, and nothing under it once it is: it is
+ *   opaque.
  * - A pattern takes the theme's colors as its fill (the theme-color wallpaper, else primary to tertiary) and shows in
  *   `onSurface` at its intensity; an inverted one shows in `primary` on `surfaceContainerLowest`.
  * - A fill draws its colors; a freeform gradient as a diagonal one through them.
@@ -197,9 +199,10 @@ private fun wallpaperPainter(
 
 /**
  * Coil's request for [wallpaper]'s image from [data] at [size] (the window's), filling it: a vector pattern through
- * [VectorPatternDecoder], a blurred photo through [WallpaperBlur], and with [barBlur] through the top bar's stronger
- * [WallpaperBlur.Bar]. A photo to blur is decoded in software and fitted to the blur's square ([BLUR_SIDE_PX]): the
- * blur reads its pixels, which a hardware bitmap would first copy back from the GPU, and needs no more of them.
+ * [VectorPatternDecoder], a sharp photo through [WallpaperPhotoDecoder] (only the columns a box can show), a blurred
+ * photo through [WallpaperBlur], and with [barBlur] through the top bar's stronger [WallpaperBlur.Bar]. A photo to blur
+ * is decoded in software and fitted to the blur's square ([BLUR_SIDE_PX]): the blur reads its pixels, which a hardware
+ * bitmap would first copy back from the GPU, and needs no more of them.
  */
 internal fun wallpaperRequest(
     context: PlatformContext,
@@ -222,6 +225,11 @@ internal fun wallpaperRequest(
                     wallpaper.isBlurred -> WallpaperBlur.Photo
                     else -> null
                 }
+            if (wallpaper is Wallpaper.Photo && blur == null) {
+                // Only the columns a box can show ([WallpaperPhotoDecoder]), kept apart from other requests' copies.
+                decoderFactory(WallpaperPhotoDecoder.Factory())
+                memoryCacheKeyExtra(CENTRE_COLUMNS_KEY, "${size.width}x${size.height}")
+            }
             if (blur != null) {
                 transformations(blur)
                 allowHardware(false)
@@ -308,7 +316,7 @@ private class WallpaperLook(
         // A photo is opaque and covers the area once drawn: its fill shows only until then, and its dim and wash are
         // in its draw (photoFilter) rather than two more layers over all of it.
         if (wallpaper is Wallpaper.Photo && painter != null && painter.hasImage()) {
-            scope.drawCover(painter, area, coverHeight, photoFilter)
+            scope.drawCover(painter, area, coverHeight, photoFilter, scaledWhole = true)
             return
         }
         with(scope) {
@@ -336,12 +344,17 @@ private class WallpaperLook(
     }
 }
 
-/** [painter] covering the [area]'s width and [coverHeight] from the top, centered across; nothing until loaded. */
+/**
+ * [painter] covering the [area]'s width and [coverHeight] from the top, centered across; nothing until loaded. A photo
+ * is [scaledWhole]: scaled as a whole rather than drawn at a size rounded to whole pixels, so each of its pixels lands
+ * where it would in the photo's full width, whichever centre columns it was decoded to ([WallpaperPhotoDecoder]).
+ */
 private fun DrawScope.drawCover(
     painter: Painter,
     area: Size,
     coverHeight: Float,
     colorFilter: ColorFilter?,
+    scaledWhole: Boolean = false,
 ) {
     if (!painter.hasImage()) return
     val intrinsic = painter.intrinsicSize
@@ -349,7 +362,11 @@ private fun DrawScope.drawCover(
     val scale = max(area.width / intrinsic.width, height / intrinsic.height)
     val drawn = Size(intrinsic.width * scale, intrinsic.height * scale)
     translate((area.width - drawn.width) / 2, (height - drawn.height) / 2) {
-        with(painter) { draw(drawn, colorFilter = colorFilter) }
+        if (scaledWhole) {
+            scale(scale, Offset.Zero) { with(painter) { draw(intrinsic, colorFilter = colorFilter) } }
+        } else {
+            with(painter) { draw(drawn, colorFilter = colorFilter) }
+        }
     }
 }
 
@@ -358,6 +375,9 @@ private fun Painter.hasImage(): Boolean {
     val intrinsic = intrinsicSize
     return !intrinsic.isUnspecified && intrinsic.width > 0f && intrinsic.height > 0f
 }
+
+/** The memory cache key extra of a sharp photo cut to its centre columns ([WallpaperPhotoDecoder]). */
+private const val CENTRE_COLUMNS_KEY = "wallpaper-centre-columns"
 
 /** The photo a [PhotoPreviewWallpaperLayer] stands for: not on Telegram yet, so it has no id or file there. */
 private const val PREVIEW_ID = 0L
