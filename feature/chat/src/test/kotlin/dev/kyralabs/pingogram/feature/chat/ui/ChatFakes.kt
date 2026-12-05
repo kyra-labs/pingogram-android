@@ -208,17 +208,27 @@ class FakeChatRepository : ChatRepository {
 
     var onAbilities: suspend (Long) -> Outcome<ChatAbilities> = { unused() }
 
-    override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> = unused()
+    var onDeleteOptions: suspend (Long) -> Outcome<DeleteChatOptions> = { unused() }
+
+    override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> = onDeleteOptions(chatId)
 
     override suspend fun abilities(chatId: Long): Outcome<ChatAbilities> {
         abilitiesRequests += chatId
         return onAbilities(chatId)
     }
 
+    /** Every [deleteChat] call: the chat, and whether for everyone too. */
+    val deleted = mutableListOf<Pair<Long, Boolean>>()
+
+    var onDeleteChat: suspend () -> Outcome<Unit> = { Outcome.Success(Unit) }
+
     override suspend fun deleteChat(
         chatId: Long,
         forEveryone: Boolean,
-    ): Outcome<Unit> = unused()
+    ): Outcome<Unit> {
+        deleted += chatId to forEveryone
+        return onDeleteChat()
+    }
 }
 
 /**
