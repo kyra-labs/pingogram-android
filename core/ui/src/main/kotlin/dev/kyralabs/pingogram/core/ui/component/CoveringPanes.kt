@@ -157,12 +157,9 @@ private fun Modifier.belowMotion(
 
 /** How far the layer below has gone out with the cover (0 to 1): its alpha is 1 less this. Read in the draw phase. */
 internal fun CoveringPanesState.belowShift(): Float =
-    if (leavesByGesture ||
-        backProgress != null
-    ) {
-        0f
-    } else {
-        progress.value
+    when {
+        leavesByGesture || backProgress != null -> 0f
+        else -> progress.value
     }
 
 /**
