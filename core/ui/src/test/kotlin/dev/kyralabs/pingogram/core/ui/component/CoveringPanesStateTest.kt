@@ -121,7 +121,7 @@ class CoveringPanesStateTest {
         assertEquals(0f, belowWhileSeeking)
     }
 
-    /** Takes the cover away on [spec], one frame every 1/120 s as on the S24, keeping each frame's progress and alphas. */
+    /** Takes the cover away on [spec], one frame every 1/120 s as on the S24, keeping each frame's values. */
     private fun leaveAt120Hz(spec: AnimationSpec<Float>) =
         runTest {
             val clock =
