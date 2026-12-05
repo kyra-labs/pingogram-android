@@ -74,6 +74,11 @@ interface TdlibClient {
   `TdResult.Failure(TdError(code, message))`. Cancelling only stops the wait: TDLib cannot cancel
   a request, and its late answer is dropped. `TdError.retryAfter` reads `FLOOD_WAIT_x` and
   `Too Many Requests: retry after x` for the countdown UI.
+- `send` waits for TDLib's client to exist, not for its database, and TDLib refuses a request that comes before its
+  parameters (400, "Initialization parameters are needed"). So the main screens' first requests, which compose while
+  TDLib opens when the app starts from the last known sign-in state (`docs/adr/0050`), go through `core:data`'s
+  `requestWhenReady`: sent at once when TDLib is ready, once it has opened while it opens, and never for a signed-out
+  account (`DomainError.Unauthorized`).
 - Updates leave TDLib's thread at once: the callback puts them into an unbounded queue, drained
   in order by one coroutine on the `@Dispatcher(Default)` dispatcher. It applies `authState` /
   `connectionState`, then emits to `updates` (`MutableSharedFlow`, `extraBufferCapacity = 4096`):

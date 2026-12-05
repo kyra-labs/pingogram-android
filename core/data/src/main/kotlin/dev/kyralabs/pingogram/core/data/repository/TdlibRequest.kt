@@ -3,7 +3,9 @@ package dev.kyralabs.pingogram.core.data.repository
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.data.error.toOutcome
+import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.drinkless.tdlib.TdApi
 import kotlin.time.Duration
@@ -25,3 +27,29 @@ internal suspend fun <T : TdApi.Object> TdlibClient.request(
     function: TdApi.Function<T>,
     timeout: Duration = REQUEST_TIMEOUT,
 ): Outcome<T> = withTimeoutOrNull(timeout) { send(function).toOutcome() } ?: Outcome.Failure(DomainError.Network)
+
+/**
+ * Sends [function] once TDLib has opened its database, if the account is signed in; otherwise sends nothing and fails
+ * with [DomainError.Unauthorized]. For the main screens' first requests, which compose before TDLib has opened when the
+ * app starts from the last known sign-in state (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`): TDLib
+ * refuses a request that comes before its parameters. [timeout] counts from the moment it is sent.
+ */
+internal suspend fun <T : TdApi.Object> TdlibClient.requestWhenReady(
+    function: TdApi.Function<T>,
+    timeout: Duration = REQUEST_TIMEOUT,
+): Outcome<T> = if (awaitReady()) request(function, timeout) else Outcome.Failure(DomainError.Unauthorized)
+
+/**
+ * Whether this client's account is signed in, as `AuthRepository.awaitLoggedIn` answers for the app. Once TDLib has
+ * opened its database the answer comes at once, without suspending; before, it waits for the first step after the
+ * opening, for as long as its caller's scope lasts, with no timeout of its own.
+ */
+internal suspend fun TdlibClient.awaitReady(): Boolean {
+    val state = authState.value
+    if (!state.isOpening) return state == AuthState.Ready
+    return authState.first { !it.isOpening } == AuthState.Ready
+}
+
+/** TDLib is starting or opening its database, which it does while it still reports [AuthState.WaitTdlibParameters]. */
+private val AuthState.isOpening: Boolean
+    get() = this == AuthState.Initializing || this == AuthState.WaitTdlibParameters

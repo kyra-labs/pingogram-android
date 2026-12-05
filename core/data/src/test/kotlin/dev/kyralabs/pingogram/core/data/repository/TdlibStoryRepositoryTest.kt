@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.domain.model.StoryInfo
 import dev.kyralabs.pingogram.core.domain.model.StoryInteractionInfo
 import dev.kyralabs.pingogram.core.domain.model.StoryList
 import dev.kyralabs.pingogram.core.domain.model.StoryViewer
+import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
@@ -44,7 +45,7 @@ import org.junit.jupiter.api.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TdlibStoryRepositoryTest {
-    private val client = FakeTdlibClient()
+    private val client = FakeTdlibClient(authState = AuthState.Ready)
 
     private fun TestScope.repository() = TdlibStoryRepository(client, backgroundScope)
 
