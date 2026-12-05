@@ -18,6 +18,9 @@ import org.robolectric.Shadows.shadowOf
 /** A compact phone in portrait (`docs/TESTING.md`). */
 const val COMPACT = "w411dp-h891dp-xxhdpi"
 
+/** A narrow phone, 320 dp wide: the smallest width phones commonly have. */
+const val NARROW = "w320dp-h891dp-xxhdpi"
+
 /** An expanded window, e.g. a tablet or an unfolded foldable. */
 const val EXPANDED = "w840dp-h891dp-xxhdpi"
 

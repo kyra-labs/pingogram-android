@@ -395,8 +395,6 @@
     <string name="attach_location">Location</string>
     <string name="attach_contact">Contact</string>
     <string name="attach_poll">Poll</string>
-    <!-- The button of the attach menu that shows the options that do not fit. -->
-    <string name="attach_more">More options</string>
     <!-- Snackbars when no app on the device opens for an attach option. -->
     <string name="attach_no_camera_app">No camera app found</string>
     <string name="attach_no_picker_app">No app found to pick that</string>
