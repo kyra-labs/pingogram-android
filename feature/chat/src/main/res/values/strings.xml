@@ -21,6 +21,10 @@
     <string name="chat_menu_leave_group">Leave group</string>
     <string name="chat_menu_leave_channel">Leave channel</string>
     <string name="chat_menu_delete">Delete chat</string>
+    <string name="chat_menu_clear_history_title">Clear history?</string>
+    <string name="chat_menu_clear_history_text">The messages of this chat will be deleted for you. Others in it still see them.</string>
+    <string name="chat_menu_clear_history_confirm">Clear</string>
+    <string name="chat_menu_history_cleared">History cleared</string>
     <!-- Between the member count and the online members: "1,248 members · 36 online". -->
     <string name="chat_subtitle_separator">" · "</string>
     <plurals name="chat_subtitle_online">

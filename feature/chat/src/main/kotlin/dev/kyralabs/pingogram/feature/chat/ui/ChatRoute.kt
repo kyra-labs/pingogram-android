@@ -87,6 +87,10 @@ import dev.kyralabs.pingogram.feature.chat.ui.listen.withListen
 import dev.kyralabs.pingogram.feature.chat.ui.location.ShareLocationEvent
 import dev.kyralabs.pingogram.feature.chat.ui.location.ShareLocationViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.location.rememberLocationInputs
+import dev.kyralabs.pingogram.feature.chat.ui.menu.ChatMenuHost
+import dev.kyralabs.pingogram.feature.chat.ui.menu.ChatMenuViewModel
+import dev.kyralabs.pingogram.feature.chat.ui.menu.LocalChatMenuEnd
+import dev.kyralabs.pingogram.feature.chat.ui.menu.rememberChatMenuEnd
 import dev.kyralabs.pingogram.feature.chat.ui.muted.ChatMutedWordsViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.muted.MutedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelViewModel
@@ -180,6 +184,7 @@ internal fun ConversationRoute(
     },
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
+    onLeft: (() -> Unit)? = onBack,
     viewModel: ChatViewModel =
         hiltViewModel<ChatViewModel, ChatViewModel.Factory>(key = "chat-$chatId-$topic") {
             it.create(chatId, messageId, topic)
@@ -230,6 +235,8 @@ internal fun ConversationRoute(
     listenViewModel: ListenViewModel =
         hiltViewModel<ListenViewModel, ListenViewModel.Factory>(key = "listen-$chatId") { it.create(chatId) },
     emojiPackViewModel: EmojiPackViewModel = hiltViewModel(key = "emoji-pack-$chatId"),
+    menuViewModel: ChatMenuViewModel =
+        hiltViewModel<ChatMenuViewModel, ChatMenuViewModel.Factory>(key = "menu-$chatId") { it.create(chatId) },
 ) {
     val conversation by viewModel.uiState.collectAsStateWithLifecycle()
     // The chat's name on this phone (REQUIREMENTS.md FR-X20) titles its own conversation; a topic or thread keeps its
@@ -358,6 +365,14 @@ internal fun ConversationRoute(
         (topic as? MessageTopic.Forum)?.let { forum ->
             rememberTopicActions(chatId, forum.topicId, snackbarHostState, onDeleted = { onBack?.invoke() })
         }
+    // The end of "More options": reporting, clearing, leaving or deleting the chat, in its own conversation only.
+    val menu by menuViewModel.state.collectAsStateWithLifecycle()
+    val onMenuEvent = remember(menuViewModel) { menuViewModel::onEvent }
+    ChatMenuHost(menu.dialog, menuViewModel.effects, onMenuEvent, snackbarHostState, onLeft = { onLeft?.invoke() })
+    val menuEnd =
+        rememberChatMenuEnd(menu, state.header?.title, onMenuEvent) { onEvent(ChatEvent.ReportChat) }
+            .takeIf { topic == null }
+            .orEmpty()
     // The bubbles, reactions and composer draw custom emoji as the view model loads them, without composing again.
     val customEmoji = rememberCustomEmojiRenderer(viewModel.customEmoji)
     val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
@@ -400,6 +415,7 @@ internal fun ConversationRoute(
         LocalReminderChips provides reminderChips,
         LocalVideoNoteSurface provides videoNoteSurface,
         LocalConversationWallpaper provides conversationWallpaper,
+        LocalChatMenuEnd provides menuEnd,
     ) {
         // What TDLib suggests about a chat someone new started; a topic's or thread's conversation has no bar.
         // The conversation in its wallpaper's colors (docs/adr/0041-chat-colors-from-the-wallpaper.md).

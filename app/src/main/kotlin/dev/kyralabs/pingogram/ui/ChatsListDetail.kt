@@ -310,6 +310,8 @@ internal fun ChatsListDetail(
                             onOpenScheduledMessages = onOpenScheduledMessages,
                             onOpenWallpaper = onOpenWallpaper,
                             onOpenMiniApp = onOpenMiniApp,
+                            // Beside the list too, where it has no back button: a chat left or deleted closes.
+                            onLeft = opener::closeChat,
                         )
                     } else {
                         NoChatSelected()
