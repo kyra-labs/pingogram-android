@@ -46,6 +46,7 @@ internal fun ColumnScope.MessagesArea(
     bubbleResources: BubbleResources,
     contentPadding: PaddingValues,
     nextChannel: NextChannel?,
+    onSearch: (() -> Unit)?,
     overlay: @Composable () -> Unit,
     topBars: @Composable ColumnScope.() -> Unit,
 ) {
@@ -64,7 +65,7 @@ internal fun ColumnScope.MessagesArea(
                 onEvent(if (isMedia) ChatEvent.AttachMedia(uris) else ChatEvent.AttachFiles(uris))
             },
     ) {
-        ChatBody(state, onEvent, listState, bubbleResources, bodyPadding, nextChannel, topBarsHeight)
+        ChatBody(state, onEvent, listState, bubbleResources, bodyPadding, nextChannel, topBarsHeight, onSearch)
         MessagesBottom(state.typing, contentPadding)
         Column(
             modifier =
