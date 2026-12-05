@@ -14,12 +14,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import dev.kyralabs.pingogram.core.ui.component.VoiceChatBarSlot
 import dev.kyralabs.pingogram.core.ui.text.resolve
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaViewport
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import dev.kyralabs.pingogram.feature.chat.ui.drop.ChatDropZone
 import dev.kyralabs.pingogram.feature.chat.ui.drop.chatDropTarget
 import dev.kyralabs.pingogram.feature.chat.ui.drop.rememberChatDropState
+import dev.kyralabs.pingogram.feature.chat.ui.keyword.ConversationCards
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedBarSlot
+import dev.kyralabs.pingogram.feature.chat.ui.scheduled.ScheduledBarSlot
+import dev.kyralabs.pingogram.feature.chat.ui.translation.TranslateBarSlot
+import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackEvent
+import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackSlot
+import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackUi
 
 /**
  * The messages, between the bars and the composer. A photo, video or GIF going to or from the media viewer stays
@@ -74,6 +83,30 @@ internal fun ColumnScope.MessagesArea(
                 ?.resolve()
                 .orEmpty(),
         )
+    }
+}
+
+/**
+ * The bars [MessagesArea] floats over the top of the messages: what TDLib suggests about a chat someone new started
+ * and a keyword alert's matches, the chat's voice chat (joined on feature:calls' screen, ADR 0023), pinned messages,
+ * translate, scheduled messages and the welcome pack.
+ */
+@Composable
+internal fun ColumnScope.ConversationTopBars(
+    state: ChatUiState,
+    onEvent: (ChatEvent) -> Unit,
+    contentPadding: PaddingValues,
+    onOpenScheduledMessages: (() -> Unit)? = null,
+    welcome: WelcomePackUi? = null,
+    onWelcomeEvent: (WelcomePackEvent) -> Unit = {},
+) {
+    tracedDisposal("chat.bars.dispose") {
+        ConversationCards(contentPadding)
+        state.header?.let { VoiceChatBarSlot(it.chatId, contentPadding) }
+        PinnedBarSlot(state.pinnedBar, onEvent, contentPadding)
+        TranslateBarSlot(state.translateBar, onEvent, contentPadding)
+        ScheduledBarSlot(state.scheduledBar, onOpenScheduledMessages, contentPadding)
+        WelcomePackSlot(welcome, onWelcomeEvent, contentPadding)
     }
 }
 
