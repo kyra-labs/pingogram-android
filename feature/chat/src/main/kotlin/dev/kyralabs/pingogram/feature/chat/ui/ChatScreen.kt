@@ -366,7 +366,9 @@ private fun ChatScaffold(
             // The messages' sheet on the conversation's wallpaper, which shows blurred around it over a Telegram one.
             ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
                 Column(Modifier.fillMaxSize()) {
-                    MessagesArea(state, onEvent, listState, bubbleResources, padding, nextChannel, overlay) {
+                    // The search the top bar's More options opens, outside search and selection mode.
+                    val onSearch = { onEvent(ChatSearchEvent.Open) }.takeIf { search == null && selection == null }
+                    MessagesArea(state, onEvent, listState, bubbleResources, padding, nextChannel, onSearch, overlay) {
                         ConversationTopBars(state, onEvent, padding, onOpenScheduledMessages, welcome, onWelcomeEvent)
                     }
                 }
@@ -456,7 +458,7 @@ private fun ChatScreenBottomBar(
 /**
  * What the sheet shows for [state]'s content: progress, an empty or error state, or the messages; below the newest of
  * a read channel's, once the list reaches it, the pull toward the [nextChannel] ([NextChannelIndicator]). The floating
- * date pill sits [floatingTop] pixels lower, below the stack of top bars.
+ * date pill sits [floatingTop] pixels lower, below the stack of top bars, with a search button where [onSearch] is set.
  */
 @Suppress("LongParameterList") // The state, its list and what the bubbles share, the sheet's padding, the next channel.
 @Composable
@@ -468,6 +470,7 @@ internal fun BoxScope.ChatBody(
     contentPadding: PaddingValues,
     nextChannel: NextChannel?,
     floatingTop: IntState,
+    onSearch: (() -> Unit)?,
 ) {
     val bodyModifier = Modifier.fillMaxSize().padding(contentPadding)
     when (val content = state.content) {
@@ -520,7 +523,7 @@ internal fun BoxScope.ChatBody(
                             .padding(bottom = contentPadding.calculateBottomPadding() + MaterialTheme.spacing.small),
                 )
             }
-            FloatingDatePill(content.items, listState, floatingTop, Modifier.align(Alignment.TopCenter))
+            FloatingDatePill(content.items, listState, floatingTop, Modifier.align(Alignment.TopCenter), onSearch)
         }
     }
 }
