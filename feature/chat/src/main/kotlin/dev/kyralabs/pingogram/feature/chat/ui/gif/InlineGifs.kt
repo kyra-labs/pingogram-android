@@ -187,9 +187,11 @@ internal class GifSlot internal constructor(
     private fun restart() {
         playing?.cancel()
         playing = null
+        // Held, a GIF keeps its turn but plays nothing until its screen plays again.
+        if (!hasTurn || gifs.holds) return
         val path = path
         val surface = surface
-        if (!hasTurn || gifs.holds || path == null || surface == null) return
+        if (path == null || surface == null) return
         val job = gifs.play(path, surface)
         playing = job
         // Ended by itself: it could not play. Its still stays, and it gives its turn to the next.
