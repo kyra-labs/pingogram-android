@@ -22,13 +22,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.twostep.FloodWaitSlot
 import dev.kyralabs.pingogram.feature.settings.ui.twostep.TwoStepFieldSpec
 import dev.kyralabs.pingogram.feature.settings.ui.twostep.TwoStepPasswordField
@@ -117,20 +116,17 @@ internal fun DeleteActions(
     }
 }
 
-/** The destructive confirmation ([DestructiveDialog]). */
+/** The destructive confirmation ([ConfirmationDialog]). */
 @Composable
 internal fun DeleteConfirmation(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DestructiveDialog(
+    ConfirmationDialog(
         icon = UiR.drawable.ic_delete,
-        texts =
-            DestructiveDialogTexts(
-                title = stringResource(R.string.settings_delete_account_dialog_title),
-                text = stringResource(R.string.settings_delete_account_dialog_text),
-                confirm = stringResource(R.string.settings_delete_account_dialog_confirm),
-            ),
+        title = stringResource(R.string.settings_delete_account_dialog_title),
+        text = stringResource(R.string.settings_delete_account_dialog_text),
+        confirm = stringResource(R.string.settings_delete_account_dialog_confirm),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )

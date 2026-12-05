@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
@@ -31,8 +32,6 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsError
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsIconTone
@@ -236,27 +235,31 @@ private fun DisconnectConfirmation(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val texts =
-        when (dialog) {
-            is DisconnectDialog.Website -> {
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_website_dialog_title),
-                    text =
-                        stringResource(R.string.settings_website_dialog_text, dialog.domain.bidiIsolated())
-                            .bidiIsolated(),
-                    confirm = stringResource(R.string.settings_website_disconnect_button),
-                )
-            }
-
-            DisconnectDialog.All -> {
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_websites_dialog_title),
-                    text = stringResource(R.string.settings_websites_dialog_text),
-                    confirm = stringResource(R.string.settings_websites_dialog_confirm),
-                )
-            }
+    when (dialog) {
+        is DisconnectDialog.Website -> {
+            ConfirmationDialog(
+                icon = UiR.drawable.ic_public,
+                title = stringResource(R.string.settings_website_dialog_title),
+                text =
+                    stringResource(R.string.settings_website_dialog_text, dialog.domain.bidiIsolated())
+                        .bidiIsolated(),
+                confirm = stringResource(R.string.settings_website_disconnect_button),
+                onConfirm = onConfirm,
+                onDismiss = onDismiss,
+            )
         }
-    DestructiveDialog(icon = UiR.drawable.ic_public, texts = texts, onConfirm = onConfirm, onDismiss = onDismiss)
+
+        DisconnectDialog.All -> {
+            ConfirmationDialog(
+                icon = UiR.drawable.ic_public,
+                title = stringResource(R.string.settings_websites_dialog_title),
+                text = stringResource(R.string.settings_websites_dialog_text),
+                confirm = stringResource(R.string.settings_websites_dialog_confirm),
+                onConfirm = onConfirm,
+                onDismiss = onDismiss,
+            )
+        }
+    }
 }
 
 private const val DISCONNECT_ALL = "disconnectAll"

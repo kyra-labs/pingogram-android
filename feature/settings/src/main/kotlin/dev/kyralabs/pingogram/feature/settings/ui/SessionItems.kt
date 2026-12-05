@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.domain.model.SessionDevice
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -170,7 +171,7 @@ internal fun TerminateAllItem(
     )
 }
 
-/** The destructive confirmation of a termination ([DestructiveDialog]). */
+/** The destructive confirmation of a termination ([ConfirmationDialog]). */
 @Composable
 internal fun TerminationDialog(
     dialog: TerminateDialog,
@@ -179,32 +180,26 @@ internal fun TerminationDialog(
 ) {
     when (dialog) {
         is TerminateDialog.Session -> {
-            DestructiveDialog(
+            ConfirmationDialog(
                 icon = R.drawable.ic_devices,
-                texts =
-                    DestructiveDialogTexts(
-                        title = stringResource(R.string.settings_terminate_session_dialog_title),
-                        text =
-                            stringResource(
-                                R.string.settings_terminate_session_dialog_text,
-                                dialog.title.bidiIsolated().resolve(),
-                            ).bidiIsolated(),
-                        confirm = stringResource(R.string.settings_terminate_session_dialog_confirm),
-                    ),
+                title = stringResource(R.string.settings_terminate_session_dialog_title),
+                text =
+                    stringResource(
+                        R.string.settings_terminate_session_dialog_text,
+                        dialog.title.bidiIsolated().resolve(),
+                    ).bidiIsolated(),
+                confirm = stringResource(R.string.settings_terminate_session_dialog_confirm),
                 onConfirm = onConfirm,
                 onDismiss = onDismiss,
             )
         }
 
         TerminateDialog.AllOthers -> {
-            DestructiveDialog(
+            ConfirmationDialog(
                 icon = R.drawable.ic_devices,
-                texts =
-                    DestructiveDialogTexts(
-                        title = stringResource(R.string.settings_terminate_all_dialog_title),
-                        text = stringResource(R.string.settings_terminate_all_dialog_text),
-                        confirm = stringResource(R.string.settings_terminate_all_dialog_confirm),
-                    ),
+                title = stringResource(R.string.settings_terminate_all_dialog_title),
+                text = stringResource(R.string.settings_terminate_all_dialog_text),
+                confirm = stringResource(R.string.settings_terminate_all_dialog_confirm),
                 onConfirm = onConfirm,
                 onDismiss = onDismiss,
             )
