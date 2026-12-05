@@ -54,6 +54,7 @@ internal fun ChatRoute(
     onOpenNextTopic: ((chatId: Long, topicId: Int) -> Unit)? = null,
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
+    onLeft: (() -> Unit)? = onBack,
 ) {
     LocalLockedChatGate.current(chatId) {
         OpenedChat(
@@ -74,6 +75,7 @@ internal fun ChatRoute(
             onOpenNextTopic = onOpenNextTopic,
             onOpenMessage = onOpenMessage,
             onOpenMiniApp = onOpenMiniApp,
+            onLeft = onLeft,
         )
     }
 }
@@ -99,6 +101,7 @@ private fun OpenedChat(
     onOpenNextTopic: ((chatId: Long, topicId: Int) -> Unit)? = null,
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
+    onLeft: (() -> Unit)? = onBack,
 ) {
     val conversationAt: @Composable (MessageTopic?, Long?) -> Unit = { shown, at ->
         ConversationRoute(
@@ -119,6 +122,7 @@ private fun OpenedChat(
             onOpenNextTopic = onOpenNextTopic ?: { chat, topicId -> onOpenThread(chat, MessageTopic.Forum(topicId)) },
             onOpenMessage = onOpenMessage,
             onOpenMiniApp = onOpenMiniApp,
+            onLeft = onLeft,
         )
     }
     val conversation: @Composable (MessageTopic?) -> Unit = { shown -> conversationAt(shown, messageId) }

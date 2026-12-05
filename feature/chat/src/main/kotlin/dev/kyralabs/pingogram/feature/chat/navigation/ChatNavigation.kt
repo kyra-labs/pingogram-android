@@ -96,7 +96,8 @@ fun NavGraphBuilder.chatScreen(
  * messages were forwarded to; [onOpenProfile] a user's profile and [onOpenChatInfo] a group's or channel's info page,
  * which the layout pushes above itself or shows beside the conversation; [onOpenScheduledMessages] the chat's scheduled
  * messages, and [onOpenWallpaper] a chat's own wallpaper page, which it pushes above itself; [onOpenMessage] a chat at
- * a message, the original of a post forwarded from a channel.
+ * a message, the original of a post forwarded from a channel; [onLeft] closes the pane once the user left or deleted
+ * the chat from its More options ([onBack] where not given).
  *
  * Each chat, and each message it is opened at, gets a fresh composition and view model: its own saved UI state (the
  * scroll position), and a [ViewModelStoreOwner][androidx.lifecycle.ViewModelStoreOwner] of its own
@@ -132,6 +133,7 @@ fun ChatPane(
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     topicId: Int? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
+    onLeft: (() -> Unit)? = onBack,
 ) {
     key(chatId, messageId, topicId) {
         var threads by rememberSaveable(stateSaver = PaneThreads.Saver) { mutableStateOf(PaneThreads()) }
@@ -183,6 +185,7 @@ fun ChatPane(
                         onOpenWallpaper = onOpenWallpaper,
                         onOpenMessage = onOpenMessage,
                         onOpenMiniApp = onOpenMiniApp,
+                        onLeft = onLeft,
                     )
                 }
             }
