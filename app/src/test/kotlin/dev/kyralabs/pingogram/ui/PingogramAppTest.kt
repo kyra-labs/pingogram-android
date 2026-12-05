@@ -132,7 +132,7 @@ class PingogramAppTest {
     val composeRule = createAndroidComposeRule<HiltTestActivity>()
 
     private val tdlib =
-        FakeTdlibClient(authState = AuthState.WaitPhoneNumber, connectionState = ConnectionState.Ready).apply {
+        FakeTdlibClient(authState = AuthState.Ready, connectionState = ConnectionState.Ready).apply {
             on(TdApi.LogOut::class, TdResult.Success(TdApi.Ok()))
             // TDLib's answer once a chat list is loaded completely: the chat list is empty.
             on(TdApi.LoadChats::class, TdResult.Failure(TdError(404, "Not Found")))
@@ -144,7 +144,15 @@ class PingogramAppTest {
     @JvmField
     val tdlibClient: TdlibClient = tdlib
 
-    private var uiState by mutableStateOf<MainActivityUiState>(MainActivityUiState.SignedIn)
+    private var shownState by mutableStateOf<MainActivityUiState>(MainActivityUiState.SignedIn)
+
+    /** What the app is told of the login, with TDLib's step to match ([tdlibStep]). */
+    private var uiState: MainActivityUiState
+        get() = shownState
+        set(value) {
+            shownState = value
+            tdlib.authState.value = tdlibStep(value, tdlib.authState.value)
+        }
 
     /** The chat a notification asked to open, cleared once the app reports it handled, as `MainActivity` does. */
     private var chatToOpen by mutableStateOf<ChatToOpen?>(null)
@@ -906,3 +914,26 @@ class PingogramAppTest {
         const val FOUND_TITLE = "Ada Lovelace"
     }
 }
+
+/**
+ * TDLib's step to go with the login state [state] the app is told, as the chat list's first requests follow TDLib's:
+ * ready while signed in, starting while loading, signed out otherwise, keeping [current] where a test set a signed-out
+ * step itself (logging out).
+ */
+private fun tdlibStep(
+    state: MainActivityUiState,
+    current: AuthState,
+): AuthState =
+    when (state) {
+        MainActivityUiState.SignedIn -> {
+            AuthState.Ready
+        }
+
+        MainActivityUiState.Loading -> {
+            AuthState.Initializing
+        }
+
+        MainActivityUiState.SignedOut -> {
+            if (current == AuthState.Ready || current == AuthState.Initializing) AuthState.WaitPhoneNumber else current
+        }
+    }
