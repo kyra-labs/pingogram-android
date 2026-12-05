@@ -69,7 +69,11 @@ class MainActivityLoginHintTest {
     fun setUp() {
         hiltRule.inject()
         // The first account's hint as the last start left it; the test application reads none itself.
-        RuntimeEnvironment.getApplication().noBackupFilesDir.resolve("sign_in").writeText("1\nsigned_in\n")
+        RuntimeEnvironment
+            .getApplication()
+            .noBackupFilesDir
+            .resolve("sign_in")
+            .writeText("1\nsigned_in\n")
         runBlocking { loginHint.read() }
     }
 
@@ -110,6 +114,8 @@ class MainActivityLoginHintTest {
             assertTrue(tdlib.sentOf<TdApi.GetInternalLinkType>().isEmpty())
 
             runBlocking { tdlib.emitAuthorizationState(TdApiFixtures.ready()) }
+            // The link view model asks TDLib on the main thread, which waitUntil alone does not run here.
+            composeRule.waitForIdle()
 
             composeRule.waitUntil(TIMEOUT_MILLIS) { tdlib.sentOf<TdApi.GetInternalLinkType>().isNotEmpty() }
             assertEquals(SETTINGS_LINK, tdlib.sentOf<TdApi.GetInternalLinkType>().single().link)
