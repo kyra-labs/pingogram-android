@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.feature.settings.R
 
 // "Log out" at the end of Settings and its confirmation (REQUIREMENTS.md FR-A8); "Leave demo" in its place while the
@@ -68,29 +69,27 @@ internal fun destructiveItemColors(): ListItemColors {
 /** How much of the error role tints a destructive row's container. */
 private const val DESTRUCTIVE_TINT = 0.12f
 
-/** The destructive confirmation ([DestructiveDialog]). */
+/** The destructive confirmation ([ConfirmationDialog]). */
 @Composable
 internal fun LogOutDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     isDemo: Boolean = false,
 ) {
-    DestructiveDialog(
+    ConfirmationDialog(
         icon = R.drawable.ic_logout,
-        texts =
-            if (isDemo) {
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_leave_demo_dialog_title),
-                    text = stringResource(R.string.settings_leave_demo_dialog_text),
-                    confirm = stringResource(R.string.settings_leave_demo_dialog_confirm),
-                )
-            } else {
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_log_out_dialog_title),
-                    text = stringResource(R.string.settings_log_out_dialog_text),
-                    confirm = stringResource(R.string.settings_log_out_dialog_confirm),
-                )
-            },
+        title =
+            stringResource(
+                if (isDemo) R.string.settings_leave_demo_dialog_title else R.string.settings_log_out_dialog_title,
+            ),
+        text =
+            stringResource(
+                if (isDemo) R.string.settings_leave_demo_dialog_text else R.string.settings_log_out_dialog_text,
+            ),
+        confirm =
+            stringResource(
+                if (isDemo) R.string.settings_leave_demo_dialog_confirm else R.string.settings_log_out_dialog_confirm,
+            ),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )
