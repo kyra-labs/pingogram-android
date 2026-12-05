@@ -32,6 +32,9 @@ internal object StartupTrace {
      */
     const val READ_SETTINGS = "app.readSettings"
 
+    /** The shown account's sign-in hint's read ([LoginHint]) as the application starts: an async section. */
+    const val READ_LOGIN_HINT = "app.readLoginHint"
+
     /**
      * From the main view model's creation until each state the splash screen waits for is known: async sections
      * ([SplashStateTrace]), so a trace shows which one it waited for.
