@@ -29,11 +29,15 @@ internal class MeminfoMetric : TraceMetric() {
 }
 
 internal object AppSummary {
-    /** Each metric and the App Summary row it is read from, in kB: a row's PSS, or the TOTAL line's PSS and RSS. */
+    /**
+     * Each metric and the App Summary row it is read from, in kB: a row's PSS, or the TOTAL line's PSS, RSS and swap
+     * PSS.
+     */
     private val rows =
         listOf(
             "meminfoTotalPssKb" to "TOTAL PSS:",
             "meminfoTotalRssKb" to "TOTAL RSS:",
+            "meminfoTotalSwapPssKb" to "TOTAL SWAP PSS:",
             "meminfoJavaHeapPssKb" to "Java Heap:",
             "meminfoNativeHeapPssKb" to "Native Heap:",
             "meminfoCodePssKb" to "Code:",
