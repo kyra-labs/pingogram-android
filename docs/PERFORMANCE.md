@@ -778,13 +778,14 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   memory figure more than 10% above the last baseline of the device (`benchmark/baselines/`, one file per device, such
   as `galaxy-s24-ultra.json`; its `commit` names the release it was recorded on). Times are the start times' medians,
   the frame time percentiles and the trace sections' medians; memory figures are `ChatListIdleMemoryBenchmark`'s medians
-  in kB, read from the App Summary of `dumpsys meminfo` 10 s after the chat list is drawn (`MeminfoMetric`:
-  `meminfoTotalPssKb`, `meminfoTotalRssKb`, and the PSS of the Java heap, native heap, code, graphics and System; a
-  missing row fails the run rather than reading as 0); a time the baseline holds as 0 (a section the run did not
-  record) is not compared; the share of frames more than 16 ms late (`frameOverrunMs.stutterPercent`) is checked
-  against its budget only, and the share of late frames (`latePercent`, any overrun at all) is printed for each
-  scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a run as the new baseline.
-  `docs/RELEASE.md` runs it before each release, on the owner's phone, as there is no device in CI.
+  in kB, read from the App Summary of `dumpsys meminfo` 10 s after the chat list is drawn (`MeminfoMetric`: the TOTAL
+  line's `meminfoTotalPssKb`, `meminfoTotalRssKb` and `meminfoTotalSwapPssKb`, and the PSS of the Java heap, native
+  heap, code, graphics and System; a missing row fails the run rather than reading as 0); a time the baseline holds as
+  0 (a section the run did not record) is not compared; the share of frames more than 16 ms late
+  (`frameOverrunMs.stutterPercent`) is checked against its budget only, and the share of late frames (`latePercent`,
+  any overrun at all) is printed for each scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a
+  run as the new baseline. `docs/RELEASE.md` runs it before each release, on the owner's phone, as there is no device
+  in CI.
 - Scroll benchmarks start the app cold in their setup block (`coldStart`: `killProcess()`, then the launcher
   activity), never with `StartupMode.COLD`, which kills the process again after setup, so the measured block would
   find the app gone.

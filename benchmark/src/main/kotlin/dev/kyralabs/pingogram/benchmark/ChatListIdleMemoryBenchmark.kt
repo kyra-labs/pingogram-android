@@ -13,9 +13,9 @@ import org.junit.runner.RunWith
 /**
  * The memory of the chat list left idle (`docs/PERFORMANCE.md` §1, "Memory, chat list idle"): the app started cold,
  * compiled speed-profile with its Baseline Profile, the chat list drawn, then left on screen for [IDLE_MILLIS] with
- * nothing touched. Then it reads `dumpsys meminfo`, as `docs/RELEASE.md` does by hand: TOTAL PSS and RSS, and the PSS
- * of the Java heap, the native heap, code, graphics and System ([MeminfoMetric]). `compare.py` fails a run more than
- * 10% above the device's baseline, as it does for times.
+ * nothing touched. Then it reads `dumpsys meminfo`, as `docs/RELEASE.md` does by hand: TOTAL PSS, RSS and swap PSS,
+ * and the PSS of the Java heap, the native heap, code, graphics and System ([MeminfoMetric]). `compare.py` fails a run
+ * more than 10% above the device's baseline, as it does for times.
  */
 @RunWith(AndroidJUnit4::class)
 class ChatListIdleMemoryBenchmark {
