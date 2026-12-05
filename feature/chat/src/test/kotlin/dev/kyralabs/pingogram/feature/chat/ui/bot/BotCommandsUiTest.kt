@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -38,6 +39,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.preview.BotPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,15 +108,19 @@ class BotCommandsUiTest {
     private fun suggestionsShown() = composeRule.onNodeWithTag(SUGGESTIONS_TEST_TAG)
 
     @Test
-    fun `the bot button opens the commands, and the attach button moves to the pill's end`() {
+    fun `the bot button opens the commands, before the attach button at the pill's end`() {
         setComposer()
 
         composeRule.onNodeWithContentDescription(string(R.string.bot_commands_button)).performClick()
 
         assertEquals(1, menus)
-        composeRule.onNodeWithContentDescription(string(R.string.attach)).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription(string(R.string.attach_camera)).assertDoesNotExist()
+        val bot = composeRule.onNodeWithContentDescription(string(R.string.bot_commands_button)).centreX()
+        val attach = composeRule.onNodeWithContentDescription(string(R.string.attach)).centreX()
+        val emoji = composeRule.onNodeWithContentDescription(string(R.string.panel_open)).centreX()
+        assertTrue(emoji < bot && bot < attach)
     }
+
+    private fun SemanticsNodeInteraction.centreX(): Float = fetchSemanticsNode().boundsInRoot.center.x
 
     @Test
     fun `a Mini App menu button is named by the bot`() {

@@ -77,6 +77,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   channel's info. Back is a round tonal button, as More options is.
 - A conversation's More options can mute any chat forever, or unmute it, right after search: private chats, groups
   and secret chats too, not only channels. Saved Messages and a deleted account's chat have no Mute.
+- The message field's emoji button is now at its start, and attach at its end, after a bot's button where a chat has
+  one. The camera button left the field: Camera is in the attach menu.
 - A private or secret chat's More options has "Chat wallpaper", which opens that chat's own wallpaper page, as
   "Wallpaper for this chat" on the profile does.
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing

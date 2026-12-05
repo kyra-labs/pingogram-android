@@ -2,7 +2,9 @@ package dev.kyralabs.pingogram.feature.chat.ui.composer
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramSizes
@@ -42,9 +45,9 @@ import org.robolectric.annotation.Config
 /**
  * The composer's size (`docs/DESIGN_SYSTEM.md` §6 Composer, §7 Density): a 72 dp bar with a 56 dp pill at one
  * line beside a 56 dp round button, buttons with 48 dp touch targets, the emoji button at the bottom of a growing
- * field, the gallery button while the field is empty, the send menu on a long press, a field that keeps most of the
- * width at 200% font, a width capped like the bubbles' on wide windows, and the field and buttons named for screen
- * readers.
+ * field, the emoji button at the pill's start and attach at its end, the send menu on a long press, a field that
+ * keeps most of the width at 200% font, a width capped like the bubbles' on wide windows, and the field and buttons
+ * named for screen readers.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -57,20 +60,25 @@ class ComposerLayoutTest {
 
     private var sent = 0
 
-    private fun setComposer(text: String = "") {
+    private fun setComposer(
+        text: String = "",
+        direction: LayoutDirection = LayoutDirection.Ltr,
+    ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                ChatBottomBar(
-                    composer =
-                        ComposerUiState.Available(
-                            canSchedule = true,
-                            attachOptions = persistentListOf(AttachOption.Gallery, AttachOption.Camera),
-                        ),
-                    text = ComposerText(FormattedText(text, persistentListOf())),
-                    onSend = { sent++ },
-                    onFocusChanged = {},
-                    modifier = Modifier.testTag(BAR),
-                )
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    ChatBottomBar(
+                        composer =
+                            ComposerUiState.Available(
+                                canSchedule = true,
+                                attachOptions = persistentListOf(AttachOption.Gallery, AttachOption.Camera),
+                            ),
+                        text = ComposerText(FormattedText(text, persistentListOf())),
+                        onSend = { sent++ },
+                        onFocusChanged = {},
+                        modifier = Modifier.testTag(BAR),
+                    )
+                }
             }
         }
     }
@@ -118,14 +126,30 @@ class ComposerLayoutTest {
     }
 
     @Test
-    fun `the camera button shows only while the field is empty`() {
+    fun `the emoji button starts the pill and the attach button ends it, while typing too, with no camera`() {
         setComposer()
-        button(R.string.attach_camera).assertTouchTarget()
+        button(R.string.panel_open).assertTouchTarget()
+        button(R.string.attach).assertTouchTarget()
 
         composeRule.onNode(hasSetTextAction()).performTextInput("Hi")
 
+        assertTrue(centreX(R.string.panel_open) < centreX(R.string.attach))
         button(R.string.attach_camera).assertDoesNotExist()
     }
+
+    @Test
+    fun `right to left, the emoji button is on the right and the attach button on the left`() {
+        setComposer(direction = LayoutDirection.Rtl)
+
+        assertTrue(centreX(R.string.panel_open) > centreX(R.string.attach))
+    }
+
+    private fun centreX(
+        @StringRes id: Int,
+    ): Float =
+        button(id)
+            .fetchSemanticsNode()
+            .boundsInRoot.center.x
 
     @Test
     fun `a tap on send sends, a long press opens its other ways to send instead`() {
