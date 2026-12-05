@@ -10,8 +10,8 @@ class FirstChangeTest {
 
     @Test
     fun `nothing is marked before the first stop`() {
-        change.composed(Any())
-        change.composed(Any())
+        change.applied(Any())
+        change.applied(Any())
 
         assertEquals(0, marks)
     }
@@ -19,29 +19,29 @@ class FirstChangeTest {
     @Test
     fun `after a stop, the held value composed again is not a change`() {
         val held = Any()
-        change.composed(held)
+        change.applied(held)
         change.stopped()
-        change.composed(held)
+        change.applied(held)
 
         assertEquals(0, marks)
     }
 
     @Test
     fun `after a stop, only the first new value is marked`() {
-        change.composed(Any())
+        change.applied(Any())
         change.stopped()
-        change.composed(Any())
-        change.composed(Any())
+        change.applied(Any())
+        change.applied(Any())
 
         assertEquals(1, marks)
     }
 
     @Test
     fun `each stop is marked again`() {
-        change.composed(Any())
+        change.applied(Any())
         repeat(2) {
             change.stopped()
-            change.composed(Any())
+            change.applied(Any())
         }
 
         assertEquals(2, marks)
@@ -49,9 +49,9 @@ class FirstChangeTest {
 
     @Test
     fun `values are told apart by identity, not equality`() {
-        change.composed(listOf(1))
+        change.applied(listOf(1))
         change.stopped()
-        change.composed(listOf(1))
+        change.applied(listOf(1))
 
         assertEquals(1, marks)
     }

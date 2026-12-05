@@ -25,10 +25,10 @@ fun MarkFirstChangeAfterStop(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    SideEffect { change.composed(value) }
+    SideEffect { change.applied(value) }
 }
 
-/** Calls [onFirstChange] for the first value [composed] after [stopped] that is not the last one composed before. */
+/** Calls [onFirstChange] for the first value [applied] after [stopped] that is not the last one composed before. */
 internal class FirstChange(
     private val onFirstChange: () -> Unit,
 ) {
@@ -39,7 +39,7 @@ internal class FirstChange(
         waiting = true
     }
 
-    fun composed(value: Any?) {
+    fun applied(value: Any?) {
         if (waiting && value !== last) {
             waiting = false
             onFirstChange()

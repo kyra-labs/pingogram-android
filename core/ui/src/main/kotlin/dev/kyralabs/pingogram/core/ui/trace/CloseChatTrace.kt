@@ -16,7 +16,7 @@ object CloseChatTrace {
     /** The section around the closed conversation's disposal, after the way back's last frame ([tracedDisposal]). */
     const val TEARDOWN = "closeChat.teardown"
 
-    /** Around the list's lifecycle going from CREATED to RESUMED as Back uncovers it, its collectors starting inside. */
+    /** Around the list's lifecycle going from CREATED to RESUMED as Back uncovers it, its collectors starting in it. */
     const val LIST_RESUME = "closeChat.list.resume"
 
     /** The chat list's state recomputed from nothing: from its upstream starting again to its first value. */
