@@ -121,6 +121,33 @@ class CoveringPanesStateTest {
         assertEquals(0f, belowWhileSeeking)
     }
 
+    @Test
+    fun `by the button, the list's animations stay held until the way out's last frame`() {
+        animate { cover(snap()) }
+        val covered = state.holdsBelow
+        leaveAt120Hz(ExpressiveMotionScheme.defaultSpatialSpec())
+
+        assertTrue(covered)
+        // Held in each frame the list fades in on its layer, so nothing in it renders that layer again; they go on in
+        // the last one, where the cover is gone and the list is in.
+        assertTrue(belowHelds.dropLast(1).all { it }, "the list's animations went on before the end: $belowHelds")
+        assertFalse(belowHelds.last())
+        assertEquals(0f, frames.last())
+        assertTrue(state.hasLeft)
+    }
+
+    @Test
+    fun `with a back gesture, the list's animations go on from its start, and are not held as the cover leaves`() {
+        animate { cover(snap()) }
+        state.startBack()
+        state.seekBack(0.4f)
+        val seeking = state.holdsBelow
+        leaveAt120Hz(ExpressiveMotionScheme.slowEffectsSpec())
+
+        assertFalse(seeking)
+        assertTrue(belowHelds.none { it }, "the list's animations held after a gesture: $belowHelds")
+    }
+
     /** Takes the cover away on [spec], one frame every 1/120 s as on the S24, keeping each frame's values. */
     private fun leaveAt120Hz(spec: AnimationSpec<Float>) =
         runTest {
@@ -129,12 +156,14 @@ class CoveringPanesStateTest {
                     frames += state.progress.value
                     coverAlphas += state.coverAlpha()
                     belowShifts += state.belowShift()
+                    belowHelds += state.holdsBelow
                 }
             withContext(clock) { state.uncover(spec) }
         }
 
     private val coverAlphas = mutableListOf<Float>()
     private val belowShifts = mutableListOf<Float>()
+    private val belowHelds = mutableListOf<Boolean>()
 
     /** A 120 Hz display's frames, one after another, calling [afterFrame] once each frame has run. */
     private class FramesAt120Hz(

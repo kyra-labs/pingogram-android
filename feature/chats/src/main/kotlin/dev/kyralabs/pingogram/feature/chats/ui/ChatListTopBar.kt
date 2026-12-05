@@ -73,6 +73,7 @@ import dev.kyralabs.pingogram.core.ui.component.tabHeaderActionSize
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.ui.focus.LocalChatListFocus
@@ -397,7 +398,8 @@ private fun ClearSelectionButton(onClick: () -> Unit) {
  * an expressive loading indicator, in the status line's place under the header's title. It grows in and out on the
  * motion scheme's springs, keeping its
  * last text while it leaves, and screen readers announce each change. Connected, it takes no space. Not [animated]
- * (hidden), the indicator's place stays empty, so the pill keeps its size and draws no frames.
+ * (hidden), or while the animations around it are paused (the list under a conversation and on its way out,
+ * [LocalAnimationsPaused]), the indicator's place stays empty, so the pill keeps its size and draws no frames.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -407,6 +409,9 @@ internal fun ConnectionPill(
     animated: Boolean = true,
 ) {
     val motionScheme = MaterialTheme.motionScheme
+    val paused = LocalAnimationsPaused.current
+    // Read only where the indicator is composed, so a pause composes nothing else again.
+    val held = remember(paused) { derivedStateOf(paused) }
     AnimatedContent(
         targetState = connection.takeIf { it != ConnectionStatus.Ready },
         modifier = modifier,
@@ -432,7 +437,7 @@ internal fun ConnectionPill(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val indicator = Modifier.size(MaterialTheme.sizes.inlineProgressIndicator)
-                    if (animated) LoadingIndicator(indicator) else Spacer(indicator)
+                    if (animated && !held.value) LoadingIndicator(indicator) else Spacer(indicator)
                     Text(
                         text = stringResource(status.labelRes()),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
