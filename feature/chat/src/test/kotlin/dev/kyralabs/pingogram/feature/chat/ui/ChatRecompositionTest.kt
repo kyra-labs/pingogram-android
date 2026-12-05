@@ -353,8 +353,7 @@ class ChatRecompositionTest {
     }
 
     /** The composables of the list's entries: bubbles and what they show, and the other rows. */
-    private fun String.isItemFunction(): Boolean =
-        ITEM_FILES.any { "ui.$it." in this || "ui.content.$it." in this } && FLOATING_PILL !in this
+    private fun String.isItemFunction(): Boolean = ITEM_FILES.any { "ui.$it." in this || "ui.content.$it." in this }
 
     /**
      * [count] messages, newest first, in runs of incoming and outgoing ones, some with reactions or replies; with
@@ -468,9 +467,6 @@ class ChatRecompositionTest {
 
         val thumbsUp = ReactionChip(ReactionLabel.Emoji("👍"), count = 2, isChosen = false)
         val heart = ReactionChip(ReactionLabel.Emoji("❤️"), count = 1, isChosen = true)
-
-        /** Over the list, not one of its entries. */
-        const val FLOATING_PILL = "FloatingDatePill"
 
         /** The files whose composables draw the list's entries. */
         val ITEM_FILES =

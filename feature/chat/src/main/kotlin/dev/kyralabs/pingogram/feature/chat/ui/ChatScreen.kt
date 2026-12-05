@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -42,13 +41,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
-import dev.kyralabs.pingogram.core.ui.component.VoiceChatBarSlot
 import dev.kyralabs.pingogram.core.ui.component.rememberScrollingListState
 import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
@@ -87,7 +84,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.gif.LocalChatGifs
 import dev.kyralabs.pingogram.feature.chat.ui.gif.rememberChatGifs
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotInput
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotUiState
-import dev.kyralabs.pingogram.feature.chat.ui.keyword.ConversationCards
 import dev.kyralabs.pingogram.feature.chat.ui.muted.MutedMessageRow
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelEvent
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelUiState
@@ -112,7 +108,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationSheet
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationWallpaperLayer
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackEvent
-import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackSlot
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackUi
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
@@ -366,20 +361,10 @@ private fun ChatScaffold(
             floatingActionButton = jumpButton,
         ) { innerPadding ->
             // The messages' sheet on the conversation's wallpaper, which shows blurred around it over a Telegram one.
-            ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { contentPadding ->
+            ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
                 Column(Modifier.fillMaxSize()) {
-                    MessagesArea(state, onEvent, listState, bubbleResources, contentPadding, nextChannel, overlay) {
-                        tracedDisposal("chat.bars.dispose") {
-                            // What TDLib suggests about a chat someone new started, then a keyword alert's matches
-                            // (board 30).
-                            ConversationCards(contentPadding)
-                            // The chat's voice chat, joined on feature:calls' screen (ADR 0023).
-                            state.header?.let { VoiceChatBarSlot(it.chatId, contentPadding) }
-                            PinnedBarSlot(state.pinnedBar, onEvent, contentPadding)
-                            TranslateBarSlot(state.translateBar, onEvent, contentPadding)
-                            ScheduledBarSlot(state.scheduledBar, onOpenScheduledMessages, contentPadding)
-                            WelcomePackSlot(welcome, onWelcomeEvent, contentPadding)
-                        }
+                    MessagesArea(state, onEvent, listState, bubbleResources, padding, nextChannel, overlay) {
+                        ConversationTopBars(state, onEvent, padding, onOpenScheduledMessages, welcome, onWelcomeEvent)
                     }
                 }
             }
@@ -532,15 +517,7 @@ internal fun BoxScope.ChatBody(
                             .padding(bottom = contentPadding.calculateBottomPadding() + MaterialTheme.spacing.small),
                 )
             }
-            FloatingDatePill(
-                items = content.items,
-                listState = listState,
-                modifier =
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .offset { IntOffset(0, floatingTop.intValue) }
-                        .padding(top = MaterialTheme.spacing.small),
-            )
+            FloatingDatePill(content.items, listState, floatingTop, Modifier.align(Alignment.TopCenter))
         }
     }
 }

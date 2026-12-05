@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -20,14 +18,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,11 +35,10 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
-import kotlinx.collections.immutable.ImmutableList
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // The entries of the conversation that are not bubbles (docs/DESIGN_SYSTEM.md §2.2: service / date pill in
-// surfaceContainerHighest / onSurfaceVariant), and the pill that floats over the list while it scrolls.
+// surfaceContainerHighest / onSurfaceVariant). FloatingDatePill floats the date pill over the list while it scrolls.
 
 /** "Today", "Monday, March 17": a date in a pill, inline above a day's first message or floating over the list. */
 @Composable
@@ -203,37 +195,6 @@ internal fun UnreadDividerRow(
         )
         HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
     }
-}
-
-/**
- * The date of the topmost entry in a pill at the top, shown while the list scrolls. The pill composes again only when
- * that date changes, not with every new message or scrolled frame; its alpha is read in the draw phase.
- */
-@Composable
-internal fun FloatingDatePill(
-    items: ImmutableList<ChatItem>,
-    listState: LazyListState,
-    modifier: Modifier = Modifier,
-) {
-    val currentItems by rememberUpdatedState(items)
-    val date by remember(listState) {
-        derivedStateOf {
-            val entries = currentItems
-            listState.layoutInfo.visibleItemsInfo
-                .lastOrNull { it.index < entries.size }
-                ?.let { entries[it.index].date }
-        }
-    }
-    val alpha =
-        animateFloatAsState(
-            targetValue = if (listState.isScrollInProgress) 1f else 0f,
-            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-            label = "datePill",
-        )
-    val pillModifier = remember(modifier, alpha) { modifier.graphicsLayer { this.alpha = alpha.value } }
-    // Composed only while scrolling and fading out, not at alpha 0 between scrolls (docs/PERFORMANCE.md, "Overdraw").
-    val shows by remember(listState) { derivedStateOf { listState.isScrollInProgress || alpha.value > 0f } }
-    if (shows) date?.let { DatePill(it.resolve(), pillModifier, floating = true) }
 }
 
 @Composable
