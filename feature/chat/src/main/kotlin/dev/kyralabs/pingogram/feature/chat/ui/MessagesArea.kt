@@ -4,8 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -13,9 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import dev.kyralabs.pingogram.core.ui.component.VoiceChatBarSlot
 import dev.kyralabs.pingogram.core.ui.text.resolve
+import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaViewport
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
@@ -54,7 +60,7 @@ internal fun ColumnScope.MessagesArea(
     // The top bars' height with their insets, 0 while none shows: read in layout, by the list and the date pill.
     val topBarsHeight = remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val typingPadding = contentPadding.withTypingRoom(state.typing)
+    val typingPadding = contentPadding.withTypingRoom(state.typing).withJumpRoom(state.content)
     val bodyPadding = remember(typingPadding, density) { FloatingTopPadding(typingPadding, topBarsHeight, density) }
     val takesFiles = (state.composer as? ComposerUiState.Available)?.attachOptions?.isNotEmpty() == true
     Box(
@@ -113,3 +119,22 @@ internal fun ColumnScope.ConversationTopBars(
 
 /** The floating stack of the conversation's top bars, for tests. */
 internal const val TOP_BARS_TEST_TAG = "top_bars"
+
+/**
+ * [this] with room below the newest loaded entry for the centred jump button while the history does not reach the
+ * newest message ([content]), when the button shows even at the list's end: the row saying newer messages load, or
+ * could not, then sits above the button instead of under it.
+ */
+@Composable
+private fun PaddingValues.withJumpRoom(content: ChatContent): PaddingValues {
+    if ((content as? ChatContent.Content)?.reachedEnd != false) return this
+    val direction = LocalLayoutDirection.current
+    // The button's height and the room Scaffold leaves between it and the composer below.
+    val room = ButtonDefaults.MediumContainerHeight + MaterialTheme.spacing.large
+    return PaddingValues(
+        start = calculateStartPadding(direction),
+        top = calculateTopPadding(),
+        end = calculateEndPadding(direction),
+        bottom = calculateBottomPadding() + room,
+    )
+}

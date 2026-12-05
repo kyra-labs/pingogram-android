@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Scaffold
@@ -359,6 +360,8 @@ private fun ChatScaffold(
             contentColor = MaterialTheme.colorScheme.onSurface,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = jumpButton,
+            // Centred on the conversation's pane, "@" stacked above (docs/DESIGN_SYSTEM.md §13.5 "Jump buttons").
+            floatingActionButtonPosition = FabPosition.Center,
         ) { innerPadding ->
             // The messages' sheet on the conversation's wallpaper, which shows blurred around it over a Telegram one.
             ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
