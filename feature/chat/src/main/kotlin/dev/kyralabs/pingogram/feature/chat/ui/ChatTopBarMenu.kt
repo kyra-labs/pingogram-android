@@ -3,15 +3,11 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.component.LocalCallStarter
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.listen.LocalListenToUnread
+import dev.kyralabs.pingogram.feature.chat.ui.menu.LocalChatMenuEnd
 import dev.kyralabs.pingogram.feature.chat.ui.secret.SecretChatHeader
 import kotlinx.coroutines.flow.flowOf
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -148,30 +145,25 @@ private fun secretActions(
     }
 
 /**
- * "More options" with [items] in their order, in an expressive [DropdownMenuPopup]; nothing when there are none. An
- * item with a menu of its own opens it in the menu's place, anchored to the same button.
+ * "More options" with [items] in their order, in an expressive [DropdownMenuPopup], then the chat's [destructive] items
+ * ([LocalChatMenuEnd], [MoreMenuGroups]); nothing when there are none. An item with a menu of its own opens it in the
+ * menu's place, anchored to the same button.
  */
 @Composable
-internal fun MoreMenu(items: List<BarAction>) {
-    if (items.isEmpty()) return
+internal fun MoreMenu(
+    items: List<BarAction>,
+    destructive: List<BarAction> = LocalChatMenuEnd.current,
+) {
+    if (items.isEmpty() && destructive.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
     // The label of the item whose own menu shows.
     var opened by remember { mutableStateOf<Int?>(null) }
     Box {
         TonalBarButton(R.string.chat_more_options, UiR.drawable.ic_more_vert) { expanded = true }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                items.forEachIndexed { index, item ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(item.label)) },
-                        onClick = {
-                            expanded = false
-                            if (item.menu != null) opened = item.label else item.onClick()
-                        },
-                        shape = MenuDefaults.itemShape(index, items.size).shape,
-                        leadingIcon = { Icon(painterResource(item.icon), contentDescription = null) },
-                    )
-                }
+            MoreMenuGroups(items, destructive) { item ->
+                expanded = false
+                if (item.menu != null) opened = item.label else item.onClick()
             }
         }
         items.forEach { item -> item.menu?.invoke(opened == item.label) { opened = null } }

@@ -16,6 +16,11 @@
     <string name="chat_unmute">Unmute</string>
     <!-- "More options" of a private or secret chat: opens the chat's own wallpaper page. -->
     <string name="chat_wallpaper">Chat wallpaper</string>
+    <!-- The end of "More options", in the error role (docs/DESIGN_SYSTEM.md §13.5 "Top bar actions"). -->
+    <string name="chat_menu_clear_history">Clear history</string>
+    <string name="chat_menu_leave_group">Leave group</string>
+    <string name="chat_menu_leave_channel">Leave channel</string>
+    <string name="chat_menu_delete">Delete chat</string>
     <!-- Between the member count and the online members: "1,248 members · 36 online". -->
     <string name="chat_subtitle_separator">" · "</string>
     <plurals name="chat_subtitle_online">
