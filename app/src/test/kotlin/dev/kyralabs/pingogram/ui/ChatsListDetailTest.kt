@@ -718,7 +718,10 @@ class ChatsListDetailTest {
         var cleared: Int? = null,
         var tornDown: Int? = null,
     ) {
-        /** The chat closed in a frame before the one that disposed of it, which also cleared its view models. */
+        /**
+         * The chat closed in a frame before the one that disposed of it, and its view models were cleared after that
+         * frame, in a message of their own that runs before the next one here.
+         */
         fun assertLeftBeforeTeardown() {
             val tornDown = checkNotNull(tornDown)
             assertTrue("Closed in TDLib late: $this", (closed ?: tornDown) < tornDown)

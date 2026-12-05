@@ -203,9 +203,17 @@ class FakeChatRepository : ChatRepository {
 
     override suspend fun markAsUnread(chatId: Long): Outcome<Unit> = unused()
 
+    /** Every [abilities] call. */
+    val abilitiesRequests = mutableListOf<Long>()
+
+    var onAbilities: suspend (Long) -> Outcome<ChatAbilities> = { unused() }
+
     override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> = unused()
 
-    override suspend fun abilities(chatId: Long): Outcome<ChatAbilities> = unused()
+    override suspend fun abilities(chatId: Long): Outcome<ChatAbilities> {
+        abilitiesRequests += chatId
+        return onAbilities(chatId)
+    }
 
     override suspend fun deleteChat(
         chatId: Long,

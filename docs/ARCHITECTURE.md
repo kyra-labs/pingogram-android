@@ -1256,10 +1256,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `NavigableListDetailPaneScaffold`) from `feature:chats`' `ChatListPane` and `feature:chat`'s
   `ChatPane`; with two panes the navigator holds the open chat. With one pane (compact, medium) a chat opened from
   the list is drawn over it (`:app`'s `ChatOverList`, on `core:ui`'s `CoveringPanes`;
-  `docs/adr/0049-chat-list-under-the-conversation.md`): the list stays composed under it, held at CREATED and not laid
-  out, so Back composes nothing in the tab. The closed conversation stops in the way back's last frame and is
-  disposed of, its view models cleared, in a later one, once the list is still (`CoveringPanes`' teardown). The open
-  chat is then a saved value next to the scaffold, not a
+  `docs/adr/0049-chat-list-under-the-conversation.md`): the list stays composed under it, held at CREATED and laid out
+  but never drawn, so Back composes nothing in the tab. The closed conversation stops in the way back's last frame and is
+  disposed of in a later one, once the list is still (`CoveringPanes`' teardown); its view models are cleared after
+  that frame, in a main-thread message of their own (`feature:chat`'s `rememberConversationViewModelStoreOwner`).
+  The open chat is then a saved value next to the scaffold, not a
   destination of its navigator, because on one pane the scaffold shows only the navigator's current pane and
   navigating would take the list off the screen; it survives process death, and every way of opening a chat over the
   list sets it (`ChatOverList.open`). A width change keeps the open chat without a navigation (`HandOverOnResize`):
