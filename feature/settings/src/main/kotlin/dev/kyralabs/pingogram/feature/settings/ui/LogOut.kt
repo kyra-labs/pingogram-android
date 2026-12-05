@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.feature.settings.R
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // "Log out" at the end of Settings and its confirmation (REQUIREMENTS.md FR-A8); "Leave demo" in its place while the
 // demo shows (docs/adr/0034-demo-mode-for-store-review.md).
@@ -31,7 +32,7 @@ internal fun LogOutItem(
     SettingsRow(
         title = stringResource(if (isDemo) R.string.settings_leave_demo else R.string.settings_log_out),
         shapes = shapes,
-        icon = R.drawable.ic_logout,
+        icon = UiR.drawable.ic_logout,
         supportingContent = {
             Text(
                 stringResource(if (isDemo) R.string.settings_leave_demo_summary else R.string.settings_log_out_summary),
@@ -77,7 +78,7 @@ internal fun LogOutDialog(
     isDemo: Boolean = false,
 ) {
     ConfirmationDialog(
-        icon = R.drawable.ic_logout,
+        icon = UiR.drawable.ic_logout,
         title =
             stringResource(
                 if (isDemo) R.string.settings_leave_demo_dialog_title else R.string.settings_log_out_dialog_title,

@@ -156,7 +156,7 @@ internal fun TerminateAllItem(
     SettingsRow(
         title = stringResource(R.string.settings_terminate_all),
         shapes = shapes,
-        icon = R.drawable.ic_logout,
+        icon = UiR.drawable.ic_logout,
         supportingContent = { Text(stringResource(R.string.settings_terminate_all_summary)) },
         trailingContent =
             if (isTerminating) {

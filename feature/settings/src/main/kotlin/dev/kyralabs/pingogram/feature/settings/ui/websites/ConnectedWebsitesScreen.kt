@@ -145,7 +145,7 @@ private fun Websites(
             SettingsRow(
                 title = stringResource(R.string.settings_websites_disconnect_all),
                 shapes = shapes,
-                icon = R.drawable.ic_logout,
+                icon = UiR.drawable.ic_logout,
                 trailingContent =
                     if (state.isDisconnectingAll) {
                         { LoadingIndicator(Modifier.semantics { contentDescription = disconnecting }) }

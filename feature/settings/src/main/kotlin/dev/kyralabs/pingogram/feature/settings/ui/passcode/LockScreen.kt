@@ -38,6 +38,7 @@ import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.feature.settings.R
 import kotlinx.coroutines.launch
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The lock screen, which the app shows instead of everything else while it is locked (`REQUIREMENTS.md` FR-S1):
@@ -135,7 +136,7 @@ internal fun LockScreen(
     }
     if (state.showForgetDialog) {
         ConfirmationDialog(
-            icon = R.drawable.ic_logout,
+            icon = UiR.drawable.ic_logout,
             title = stringResource(R.string.lock_forgot_dialog_title),
             text = stringResource(R.string.lock_forgot_dialog_text),
             confirm = stringResource(R.string.lock_forgot_dialog_confirm),
