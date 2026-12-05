@@ -234,8 +234,9 @@ The rest of the review of 2026-11-23, in this order:
    the call and media activities already do), each screen checked (owner, 2026-11-24)
 2. [ ] ntgcalls linked with a version script, `--gc-sections` and packed relocations: about 1–1.5 MB off the arm64 APK
    (owner, 2026-11-24)
-3. [ ] detekt rules for what is banned today only by discipline: `GlobalScope`, `runBlocking`, `composed {}`,
-   `SubcomposeAsyncImage`
+3. [x] detekt rules for what is banned today only by discipline: `GlobalScope`, `runBlocking`, `composed {}`,
+   `SubcomposeAsyncImage`. The five `runBlocking` calls that remain return a result an API needs before it returns
+   (push, the media data source, call encryption), off the main thread, each suppressed with its reason (2026-12-05)
 4. [ ] The Compose stability configuration made true: the plain `List`, `Set` and `Map` properties of
    `core.domain.model` become immutable collections, or the configuration stops calling them stable
 5. [x] `docs/PERFORMANCE.md` says how budgets are checked (`compare.py` on the owner's phone before each release, not
