@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -30,6 +31,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
+import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
@@ -64,6 +67,7 @@ class CoverTeardownTest {
     private var disposedAt: Int? = null
     private var clearedAt: Int? = null
     private var belowClicks = 0
+    private val playbackAt = mutableMapOf<SurfacePlayback, Int>()
 
     @Test
     fun `the frame that ends the way back by the button stops the cover, and a later one disposes of it`() {
@@ -73,6 +77,20 @@ class CoverTeardownTest {
     @Test
     fun `the frame that ends the way back after a gesture stops the cover, and a later one disposes of it`() {
         assertLeavesThenDisposes(gesture = true)
+    }
+
+    @Test
+    fun `what plays on surfaces holds from Back, and is released in a frame of its own before the teardown`() {
+        setContent()
+        val backAt = frame
+        leave()
+        val endedAt = frame
+        advanceFrames(SETTLE_FRAMES)
+
+        assertEquals("Not playing while covering", 0, playbackAt[SurfacePlayback.Play])
+        assertEquals("Not held from Back's first frame", backAt + 1, playbackAt[SurfacePlayback.Hold])
+        assertEquals("Not released in the frame after the way out", endedAt + 1, playbackAt[SurfacePlayback.Release])
+        assertTrue("Not disposed of after the release", checkNotNull(disposedAt) > endedAt + 1)
     }
 
     @Test
@@ -210,6 +228,8 @@ class CoverTeardownTest {
                     LifecycleStartEffect(Unit) { onStopOrDispose { if (stoppedAt == null) stoppedAt = frame } }
                     viewModel(rememberViewModelStoreOwner()) { Probe { clearedAt = frame } }
                     DisposableEffect(Unit) { onDispose { disposedAt = frame } }
+                    val playback = LocalSurfacePlayback.current()
+                    SideEffect { playbackAt.getOrPut(playback) { frame } }
                     Box(Modifier.fillMaxSize()) { Text(COVER_TEXT) }
                 },
             )

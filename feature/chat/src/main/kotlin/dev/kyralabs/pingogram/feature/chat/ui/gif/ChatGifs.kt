@@ -16,7 +16,7 @@ import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalAutoplay
-import dev.kyralabs.pingogram.core.ui.transition.focusedUnless
+import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.TransferStates
@@ -65,8 +65,13 @@ internal fun rememberChatGifs(
     // Turned off from the start where it is, so no GIF starts before the effect below runs.
     val gifs = remember(players, scope) { InlineGifs(cap, players, scope).also { it.setEnabled(enabled) } }
     DisposableEffect(players) { onDispose { TeardownTrace.section("chat.gifPlayers.close", players::close) } }
-    val window = LocalWindowInfo.current.focusedUnless(LocalAnimationsPaused.current)
+    // Apart, as only the window's focus takes the turns of held GIFs at once.
+    val window = LocalWindowInfo.current
+    val paused = LocalAnimationsPaused.current
+    val playback = LocalSurfacePlayback.current
     LaunchedEffect(gifs, window) { snapshotFlow { window.isWindowFocused }.collect(gifs::setFocused) }
+    LaunchedEffect(gifs, paused) { snapshotFlow { paused() }.collect(gifs::setPaused) }
+    LaunchedEffect(gifs, playback) { snapshotFlow { playback() }.collect(gifs::setPlayback) }
     LaunchedEffect(gifs, listState) { snapshotFlow { !listState.isScrollInProgress }.collect(gifs::setSettled) }
     LaunchedEffect(gifs, enabled) { gifs.setEnabled(enabled) }
     return remember(gifs, files) { ChatGifs(gifs, files) }

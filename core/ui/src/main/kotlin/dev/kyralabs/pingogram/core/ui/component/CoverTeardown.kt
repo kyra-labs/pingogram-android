@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyralabs.pingogram.core.ui.navigation.Covered
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
+import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
+import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -34,6 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * what must end at once ends as its disposal ended it (what plays, a recording), and its focus goes. From then on it
  * is neither measured nor placed, so nothing draws, touches or reads it out, and its endless animations hold still
  * ([LocalAnimationsPaused]), until [tearDownOnceStill] disposes of it; view models it holds are cleared only then.
+ * What plays on surfaces of its own holds from Back and gives them up the frame after it has left ([SurfacePlayback]).
  */
 @Composable
 internal fun CoverLayer(
@@ -59,6 +63,21 @@ internal fun CoverLayer(
     }
     val outer = LocalAnimationsPaused.current
     val paused = remember(state, outer) { { state.hasLeft || outer() } }
+    // Released in the frame after the one it left in, which does enough already, and before its teardown, which waits
+    // two frames after it at least ([tearDownOnceStill]): the frame of its own where what plays gives its surface up.
+    val released = remember { mutableStateOf(false) }
+    if (left) LaunchedEffect(Unit) { withFrameNanos { released.value = true } }
+    val outerPlayback = LocalSurfacePlayback.current
+    val playback =
+        remember(state, outerPlayback) {
+            {
+                when {
+                    state.isCovering -> outerPlayback()
+                    released.value -> SurfacePlayback.Release
+                    else -> SurfacePlayback.Hold
+                }
+            }
+        }
     Box(
         modifier
             .layout { measurable, constraints ->
@@ -74,6 +93,7 @@ internal fun CoverLayer(
         CompositionLocalProvider(
             LocalLifecycleOwner provides owner,
             LocalAnimationsPaused provides paused,
+            LocalSurfacePlayback provides playback,
             content = content,
         )
     }

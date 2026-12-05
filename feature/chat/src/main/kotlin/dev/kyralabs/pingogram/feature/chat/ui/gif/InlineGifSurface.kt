@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onVisibilityChanged
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
+import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
+import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 
 /**
  * The GIF of file [fileId] in its bubble ([ChatGifs]): the bubble's turn to play while at least a fifth of it is in the
@@ -44,7 +47,12 @@ internal fun BoxScope.inlineGifSurface(
             .matchParentSize()
             .onVisibilityChanged(minFractionVisible = InlineGifs.MIN_VISIBLE_FRACTION) { shown.visible = it },
     )
-    if (shown.hasTurn) {
+    // Read here, not through the turns given up after it: the surface then goes in the very frame it is released in.
+    // Derived, so Back's hold, which changes nothing here, recomposes no bubble.
+    val playback = LocalSurfacePlayback.current
+    val released by remember(playback) { derivedStateOf { playback() == SurfacePlayback.Release } }
+    val surfaceShown = shown.hasTurn && !released
+    if (surfaceShown) {
         tracedDisposal("chat.gifSurface.dispose") {
             AndroidEmbeddedExternalSurface(modifier = Modifier.matchParentSize(), isOpaque = false) {
                 onSurface { surface, _, _ ->
@@ -54,5 +62,5 @@ internal fun BoxScope.inlineGifSurface(
             }
         }
     }
-    return shown.hasTurn
+    return surfaceShown
 }

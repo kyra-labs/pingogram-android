@@ -5,6 +5,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
+import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -14,14 +16,16 @@ import kotlinx.coroutines.launch
  * through [players], their playing in [scope]. A bubble's GIF ([GifSlot]) may play while:
  * - its file is on the device ([GifSlot.path]): something else downloaded it, as playing never downloads;
  * - at least [MIN_VISIBLE_FRACTION] of it is in the window ([GifSlot.visible]);
- * - the window has the focus ([setFocused]), and GIFs play at all ([setEnabled]: not under reduced motion or power
- *   saving's "Stop autoplay");
+ * - the window has the focus ([setFocused]), its endless animations are not paused ([setPaused]), and GIFs play at all
+ *   ([setEnabled]: not under reduced motion or power saving's "Stop autoplay");
  * - it has not failed to play before.
  *
  * Such a GIF gets a turn ([GifSlot.hasTurn]) once the list rests ([setSettled]): none starts during a fling. Turns go
  * in the order the bubbles came, while fewer than [cap] are taken; a GIF that may no longer play gives its turn up at
  * once, and the next waiting one takes it. With a turn the bubble shows a surface ([GifSlot.surface]), and the GIF
- * plays on it. Called on the main thread only.
+ * plays on it. As their screen leaves ([setPlayback]), held GIFs decode nothing more but keep their turns and surfaces,
+ * whatever comes out of view or pauses, until released; only the window's focus or [setEnabled] takes them at once.
+ * Called on the main thread only.
  */
 @Stable
 internal class InlineGifs(
@@ -32,7 +36,12 @@ internal class InlineGifs(
     private val slots = mutableListOf<GifSlot>()
     private var settled = true
     private var focused = true
+    private var paused = false
     private var enabled = true
+    private var playback = SurfacePlayback.Play
+
+    /** Whether the GIFs are held or released as their screen leaves: none takes a turn or plays then. */
+    internal val holds: Boolean get() = playback != SurfacePlayback.Play
 
     /** A bubble's GIF, from when the bubble shows until it [GifSlot.leave]s. */
     fun slot(): GifSlot = GifSlot(this).also { slots += it }
@@ -49,9 +58,28 @@ internal class InlineGifs(
         update()
     }
 
+    /** Whether the endless animations around them hold still (under the message menu). */
+    fun setPaused(paused: Boolean) {
+        this.paused = paused
+        update()
+    }
+
     /** Whether GIFs play at all. */
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
+        update()
+    }
+
+    /** What the GIFs do as their screen leaves: they hold from Back, and give their turns up once released. */
+    fun setPlayback(playback: SurfacePlayback) {
+        if (this.playback == playback) return
+        if (!holds && playback == SurfacePlayback.Hold) CloseChatTrace.mark(HOLD_SECTION)
+        this.playback = playback
+        when (playback) {
+            SurfacePlayback.Play -> slots.forEach(GifSlot::resume)
+            SurfacePlayback.Hold -> slots.forEach(GifSlot::hold)
+            SurfacePlayback.Release -> slots.forEach(GifSlot::giveUpTurn)
+        }
         update()
     }
 
@@ -67,6 +95,10 @@ internal class InlineGifs(
     ): Job = scope.launch { players.play(path, surface) }
 
     internal fun update() {
+        if (holds) {
+            if (!focused || !enabled) slots.filter { it.hasTurn }.forEach(GifSlot::giveUpTurn)
+            return
+        }
         slots.filter { it.hasTurn && !mayPlay(it) }.forEach(GifSlot::giveUpTurn)
         if (!settled) return
         var turns = slots.count { it.hasTurn }
@@ -80,11 +112,14 @@ internal class InlineGifs(
     }
 
     private fun mayPlay(slot: GifSlot): Boolean =
-        enabled && focused && slot.path != null && slot.visible && !slot.failed
+        enabled && focused && !paused && slot.path != null && slot.visible && !slot.failed
 
     companion object {
         /** Less of a bubble than this in the window, and its GIF stops. */
         const val MIN_VISIBLE_FRACTION = 0.2f
+
+        /** The mark of the frame the GIFs are held in, at Back. */
+        const val HOLD_SECTION = "chat.gifs.hold"
     }
 }
 
@@ -134,6 +169,15 @@ internal class GifSlot internal constructor(
         restart()
     }
 
+    /** Its screen leaves: its GIF decodes nothing more, and its turn and surface stay, with the frame shown on it. */
+    internal fun hold() {
+        playing?.cancel()
+        playing = null
+    }
+
+    /** Its screen plays again: its GIF starts again if it still has its turn. */
+    internal fun resume() = restart()
+
     internal fun giveUpTurn() {
         hasTurn = false
         playing?.cancel()
@@ -145,7 +189,7 @@ internal class GifSlot internal constructor(
         playing = null
         val path = path
         val surface = surface
-        if (!hasTurn || path == null || surface == null) return
+        if (!hasTurn || gifs.holds || path == null || surface == null) return
         val job = gifs.play(path, surface)
         playing = job
         // Ended by itself: it could not play. Its still stays, and it gives its turn to the next.
