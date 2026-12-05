@@ -314,6 +314,15 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   avatars (0.9 MiB). The size is that of the largest window the app can have (its maximum window metrics, or before
   Android 11 the display's resolution), read once when the loader is made: multi-window, rotation and folding change
   the window after, never past those bounds. It never exceeds a quarter of the memory class.
+- A sharp photo wallpaper is decoded, from Android 10 on, to only the centre columns a box can show
+  (`WallpaperPhotoDecoder`): Coil's own size for the window, never enlarged, then all its rows and a centred width of
+  max(window's shape, 9 : 19.5) × its height, 1% more for boxes sized in whole pixels, cut evenly on both sides. A
+  conversation, its pane and a tile cover the window's height, and the widest box is the window or the wallpaper
+  page's phone-shaped preview. At 1440 × 3120 a 4000 × 3000 photo takes 16.0 MiB rather than 45.8 MiB, and a
+  3000 × 4000 one 17.3 MiB rather than 27.9 MiB. The layer draws a photo scaled as a whole, never at a size rounded to
+  whole pixels, so each kept pixel lands where the whole photo puts it (`WallpaperPhotoDrawnTest`). Before Android 10
+  Coil decodes with `BitmapFactory`, which cannot cut after scaling, so the whole photo is decoded. A pattern stays
+  whole: an ALPHA_8 mask drawn to cover, about 4.3 MB at 1440 × 3120.
 - The media viewer's first and last frames (`docs/audit/performance-review-2026-11.md`, M2): the video player is built
   off the main thread and freed a second after the viewer closes, its bottom bar (caption, toolbar and tooltips)
   composes once the opening transform settled, and the overlay's entry is destroyed (its view models cleared) a frame
