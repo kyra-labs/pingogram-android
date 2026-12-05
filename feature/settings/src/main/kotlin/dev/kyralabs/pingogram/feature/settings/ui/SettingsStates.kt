@@ -1,24 +1,17 @@
 package dev.kyralabs.pingogram.feature.settings.ui
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -31,7 +24,7 @@ import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 
-// What settings pages show while something loads, after it failed, and before something destructive.
+// What settings pages show while something loads and after it failed.
 
 /**
  * Something loading: a [DelayedLoadingIndicator], which shows only if loading takes a moment (`docs/DESIGN_SYSTEM.md`
@@ -79,46 +72,4 @@ internal fun SettingsError(
             Text(stringResource(R.string.settings_retry))
         }
     }
-}
-
-/** What a [DestructiveDialog] says: its [title], what will happen ([text]), and the label of its [confirm] button. */
-@Immutable
-internal data class DestructiveDialogTexts(
-    val title: String,
-    val text: String,
-    val confirm: String,
-)
-
-/**
- * A destructive confirmation (`docs/DESIGN_SYSTEM.md` §6: `AlertDialog` for destructive confirmations only): [icon],
- * if any, and [texts], with the confirm button in the error role next to "Cancel".
- */
-@Composable
-internal fun DestructiveDialog(
-    @DrawableRes icon: Int?,
-    texts: DestructiveDialogTexts,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val dismiss = stringResource(R.string.settings_dialog_dismiss)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                shapes = ButtonDefaults.shapes(),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text(texts.confirm)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                Text(dismiss)
-            }
-        },
-        icon = icon?.let { { Icon(painter = painterResource(it), contentDescription = null) } },
-        title = { Text(texts.title) },
-        text = { Text(texts.text) },
-    )
 }

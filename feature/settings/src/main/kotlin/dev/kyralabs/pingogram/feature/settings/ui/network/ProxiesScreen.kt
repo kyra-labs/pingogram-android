@@ -30,14 +30,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.ProxyKind
 import dev.kyralabs.pingogram.core.domain.model.SavedProxy
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsError
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsExplainer
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
@@ -124,14 +123,11 @@ internal fun ProxiesScreen(
     }
     val deleting = (state as? ProxiesUiState.Content)?.deleting
     if (deleting != null) {
-        DestructiveDialog(
+        ConfirmationDialog(
             icon = UiR.drawable.ic_delete,
-            texts =
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_proxy_delete_title),
-                    text = stringResource(R.string.settings_proxy_delete_text, proxyTitle(deleting)),
-                    confirm = stringResource(R.string.settings_proxy_delete_confirm),
-                ),
+            title = stringResource(R.string.settings_proxy_delete_title),
+            text = stringResource(R.string.settings_proxy_delete_text, proxyTitle(deleting)),
+            confirm = stringResource(R.string.settings_proxy_delete_confirm),
             onConfirm = { onEvent(ProxiesEvent.ConfirmDelete) },
             onDismiss = { onEvent(ProxiesEvent.DismissDelete) },
         )

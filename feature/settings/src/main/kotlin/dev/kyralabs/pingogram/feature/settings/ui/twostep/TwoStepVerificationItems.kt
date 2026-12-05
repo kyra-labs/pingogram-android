@@ -18,14 +18,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsError
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsLoading
@@ -219,14 +218,11 @@ internal fun TurnOffDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DestructiveDialog(
+    ConfirmationDialog(
         icon = R.drawable.ic_password,
-        texts =
-            DestructiveDialogTexts(
-                title = stringResource(R.string.settings_two_step_turn_off_title),
-                text = stringResource(R.string.settings_two_step_turn_off_text),
-                confirm = stringResource(R.string.settings_two_step_turn_off),
-            ),
+        title = stringResource(R.string.settings_two_step_turn_off_title),
+        text = stringResource(R.string.settings_two_step_turn_off_text),
+        confirm = stringResource(R.string.settings_two_step_turn_off),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )
@@ -238,14 +234,11 @@ internal fun CompleteResetDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DestructiveDialog(
+    ConfirmationDialog(
         icon = R.drawable.ic_password,
-        texts =
-            DestructiveDialogTexts(
-                title = stringResource(R.string.settings_two_step_reset_title),
-                text = stringResource(R.string.settings_two_step_reset_now_text),
-                confirm = stringResource(R.string.settings_two_step_reset_confirm),
-            ),
+        title = stringResource(R.string.settings_two_step_reset_title),
+        text = stringResource(R.string.settings_two_step_reset_now_text),
+        confirm = stringResource(R.string.settings_two_step_reset_confirm),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )

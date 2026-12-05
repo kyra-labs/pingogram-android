@@ -28,6 +28,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.PasskeyRegistration
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.passkey.PasskeyResult
 import dev.kyralabs.pingogram.core.ui.passkey.rememberPasskeyCredentials
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -37,8 +38,6 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.PageItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsError
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
@@ -166,16 +165,13 @@ internal fun PasskeysScreen(
         }
     }
     state.dialog?.let { dialog ->
-        DestructiveDialog(
+        ConfirmationDialog(
             icon = UiR.drawable.ic_key,
-            texts =
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_passkey_dialog_title),
-                    text =
-                        stringResource(R.string.settings_passkey_dialog_text, dialog.name.bidiIsolated())
-                            .bidiIsolated(),
-                    confirm = stringResource(R.string.settings_passkey_remove_button),
-                ),
+            title = stringResource(R.string.settings_passkey_dialog_title),
+            text =
+                stringResource(R.string.settings_passkey_dialog_text, dialog.name.bidiIsolated())
+                    .bidiIsolated(),
+            confirm = stringResource(R.string.settings_passkey_remove_button),
             onConfirm = { onEvent(PasskeysEvent.Confirm) },
             onDismiss = { onEvent(PasskeysEvent.Dismiss) },
         )
