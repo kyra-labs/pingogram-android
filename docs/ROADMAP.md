@@ -238,7 +238,7 @@ The rest of the review of 2026-11-23, in this order:
    `SubcomposeAsyncImage`
 4. [ ] The Compose stability configuration made true: the plain `List`, `Set` and `Map` properties of
    `core.domain.model` become immutable collections, or the configuration stops calling them stable
-5. [ ] `docs/PERFORMANCE.md` says how budgets are checked (`compare.py` on the owner's phone before each release, not
+5. [x] `docs/PERFORMANCE.md` says how budgets are checked (`compare.py` on the owner's phone before each release, not
    CI); a memory benchmark for "chat list idle"; JankStats added where the doc names it, or removed from the doc
 6. [ ] `ChatViewModel` split into parts, with no change in behaviour, before the features below touch it
 7. [ ] The message menu's blur stops re-rendering while stickers and typing dots animate under it

@@ -18,7 +18,7 @@ request (§8).
 | Conversation scroll (10k messages, mixed media) | P90 ≤ 10 ms, stutter ≤ 0.5% (frames > 16 ms late; ADR 0042) | P90 ≤ 10 ms, stutter ≤ 0.5% | same |
 | Open chat (tap → first messages visible) | ≤ 150 ms with cached history | ≤ 250 ms | `OpenChatBenchmark`: `TraceSectionMetric("openChat")`, an async section from the tap in the chat list (`:app`) to the frame after the first messages (`feature:chat`) |
 | Send text message (tap → bubble shown) | ≤ 50 ms (optimistic) | ≤ 55 ms | `SendMessageBenchmark`: `TraceSectionMetric("sendMessage")`, an async section from the composer's send (`feature:chat`'s `ChatComposer`) to the frame after the bubble on its way shows (`SendMessageTraceEffect`), sending to Saved Messages and deleting each message after |
-| Memory, chat list idle | ≤ 120 MB PSS | — | `dumpsys meminfo` on the owner's phone before each release; `ChatListIdleMemoryBenchmark` follows its RSS and heap against the baseline (§9) |
+| Memory, chat list idle | ≤ 120 MB PSS | — | `ChatListIdleMemoryBenchmark` (`dumpsys meminfo` on the chat list left idle, §9), on the owner's phone before each release |
 | Memory, 10k-message media chat | ≤ 250 MB PSS; no OOM at 2× font scale | — | `dumpsys meminfo` on the owner's phone before each release |
 | APK size (arm64-v8a) | ≤ 53 MB; universal ≤ 128 MB (raised from 35 / 60 MB for the call engine by the owner, 2026-10-22, `docs/adr/0015-call-media-engine.md`; set from the APKs with voice chats at their size plus a small margin, owner 2026-10-23, `docs/adr/0023-group-voice-chats-and-live-streams.md`; raised by 1 and 2 MB for TDLib 1.8.70 by the owner, 2026-11-11, `docs/adr/0038-apk-budget-for-tdlib-1-8-70.md`; raised by 2 and 3 MB for the features after v2.3.0 by the owner, 2026-11-20, `docs/adr/0040-apk-budget-after-v2-3-0.md`) | — | CI on every pull request and release (§8) |
 | Battery, 8 h background with 50 active chats | ≤ 1.5% (Battery Historian) | — | manual weekly |
@@ -778,12 +778,13 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   memory figure more than 10% above the last baseline of the device (`benchmark/baselines/`, one file per device, such
   as `galaxy-s24-ultra.json`; its `commit` names the release it was recorded on). Times are the start times' medians,
   the frame time percentiles and the trace sections' medians; memory figures are `ChatListIdleMemoryBenchmark`'s medians
-  in kB (`memoryRssAnonLastKb`, `memoryRssFileLastKb`, `memoryHeapSizeLastKb`: `MemoryUsageMetric` reads RSS, not PSS,
-  so the PSS budget is read with `adb shell dumpsys meminfo dev.kyralabs.pingogram` on the idle chat list); a time the
-  baseline holds as 0 (a section the run did not record) is not compared; the share of frames more than 16 ms late
-  (`frameOverrunMs.stutterPercent`) is checked against its budget only, and the share of late frames (`latePercent`, any
-  overrun at all) is printed for each scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a run as
-  the new baseline. `docs/RELEASE.md` runs it before each release, on the owner's phone, as there is no device in CI.
+  in kB, read from the App Summary of `dumpsys meminfo` 10 s after the chat list is drawn (`MeminfoMetric`:
+  `meminfoTotalPssKb`, `meminfoTotalRssKb`, and the PSS of the Java heap, native heap, code, graphics and System; a
+  missing row fails the run rather than reading as 0); a time the baseline holds as 0 (a section the run did not
+  record) is not compared; the share of frames more than 16 ms late (`frameOverrunMs.stutterPercent`) is checked
+  against its budget only, and the share of late frames (`latePercent`, any overrun at all) is printed for each
+  scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a run as the new baseline.
+  `docs/RELEASE.md` runs it before each release, on the owner's phone, as there is no device in CI.
 - Scroll benchmarks start the app cold in their setup block (`coldStart`: `killProcess()`, then the launcher
   activity), never with `StartupMode.COLD`, which kills the process again after setup, so the measured block would
   find the app gone.
