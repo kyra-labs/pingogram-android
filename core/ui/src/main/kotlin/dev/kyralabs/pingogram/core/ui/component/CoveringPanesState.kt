@@ -55,6 +55,12 @@ class CoveringPanesState(
         coversFully || (!isCovering && !leavesByGesture && progress.value > 0f)
     }
 
+    /**
+     * Whether the cover holds its endless animations still: from Back by the button, as what plays on its surfaces
+     * does, so its layer stays as rendered in Back's first frame; after a back gesture only once it has left.
+     */
+    internal val holdsCover: Boolean by derivedStateOf { !isCovering && (!leavesByGesture || hasLeft) }
+
     /** Whether the cover went out and waits to be disposed of: from Back until [tearDown]. */
     private var teardownPending by mutableStateOf(false)
 

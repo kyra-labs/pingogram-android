@@ -50,6 +50,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChecklistTask
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.NewChecklist
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
@@ -215,7 +216,7 @@ private fun RoundCheck(
     when {
         isPending -> {
             Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-                LoadingIndicator(
+                PausableLoadingIndicator(
                     modifier = Modifier.size(MaterialTheme.sizes.inlineProgressIndicator),
                     color = colors.accent,
                 )

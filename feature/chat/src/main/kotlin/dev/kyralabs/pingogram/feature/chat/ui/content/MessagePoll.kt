@@ -47,6 +47,7 @@ import dev.kyralabs.pingogram.core.domain.model.Poll
 import dev.kyralabs.pingogram.core.domain.model.PollOption
 import dev.kyralabs.pingogram.core.domain.model.PollType
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.link.rememberAppLinkListener
 import dev.kyralabs.pingogram.core.ui.text.rememberFormattedTextStyles
 import dev.kyralabs.pingogram.core.ui.text.toAnnotatedString
@@ -270,7 +271,7 @@ private fun PollChoice(
         when {
             option.isBeingChosen -> {
                 Box(Modifier.padding(MaterialTheme.sizes.textBlockPadding)) {
-                    LoadingIndicator(
+                    PausableLoadingIndicator(
                         modifier = Modifier.size(MaterialTheme.sizes.inlineProgressIndicator),
                         color = colors.accent,
                     )

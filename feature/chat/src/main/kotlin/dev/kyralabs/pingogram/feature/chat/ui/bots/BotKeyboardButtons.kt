@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -127,7 +128,7 @@ private fun BotButton(
             val iconSize = ButtonDefaults.iconSizeFor(height)
             Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
             if (isPending) {
-                LoadingIndicator(modifier = Modifier.size(iconSize), color = LocalContentColor.current)
+                PausableLoadingIndicator(modifier = Modifier.size(iconSize), color = LocalContentColor.current)
             } else {
                 Icon(
                     painter =

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -83,7 +84,7 @@ class ChatListHeaderTest {
     }
 
     @Test
-    fun `while the animations around it are paused, the pill's indicator stands still, back in the frame they go on`() {
+    fun `while the animations around it are paused, the pill's indicator is held, moving again the frame they go on`() {
         var paused by mutableStateOf(true)
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
@@ -97,12 +98,14 @@ class ChatListHeaderTest {
 
         composeRule.onNodeWithText("Connecting…").assertExists()
         composeRule.onNode(loading).assertDoesNotExist()
+        composeRule.onNode(held).assertExists()
 
         paused = false
         Snapshot.sendApplyNotifications()
         composeRule.mainClock.advanceTimeByFrame()
 
         composeRule.onNode(loading).assertExists()
+        composeRule.onNode(held).assertDoesNotExist()
     }
 
     @Test
@@ -260,4 +263,11 @@ class ChatListHeaderTest {
 
     private val loading =
         SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
+
+    /** A determinate indicator: the held one, which shows where it stands instead of leaving its place empty. */
+    private val held =
+        SemanticsMatcher("held indicator") {
+            val range = it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+            range != null && range != ProgressBarRangeInfo.Indeterminate
+        }
 }

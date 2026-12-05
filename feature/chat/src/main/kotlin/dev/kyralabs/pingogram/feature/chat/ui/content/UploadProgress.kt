@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import dev.kyralabs.pingogram.core.ui.component.PausableCircularWavyProgressIndicator
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.MessageUpload
@@ -65,7 +66,7 @@ internal fun UploadRing(
     )
     Box(modifier.size(WavyProgressIndicatorDefaults.CircularContainerSize), contentAlignment = Alignment.Center) {
         if (target == null) {
-            CircularWavyProgressIndicator(Modifier.matchParentSize(), color = color, trackColor = trackColor)
+            PausableCircularWavyProgressIndicator(Modifier.matchParentSize(), color = color, trackColor = trackColor)
         } else {
             CircularWavyProgressIndicator(
                 progress = { progress },
@@ -107,7 +108,7 @@ internal fun MediaDownloadButton(
         contentAlignment = Alignment.Center,
     ) {
         if (isDownloading) {
-            CircularWavyProgressIndicator(
+            PausableCircularWavyProgressIndicator(
                 Modifier.matchParentSize(),
                 color = colors.onMediaOverlay,
                 trackColor = Color.Transparent,
