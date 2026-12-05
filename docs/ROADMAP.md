@@ -245,9 +245,10 @@ The rest of the review of 2026-11-23, in this order:
 8. [ ] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
    rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
    reporter without work per scroll frame (it reports exactly what it does today)
-9. [ ] Rendering: no path clips on scrolling content (polygon avatars, custom emoji; §5); shared-element setup only on
+9. [x] Rendering: no path clips on scrolling content (polygon avatars, custom emoji; §5); shared-element setup only on
    the tapped bubble; no hidden emoji text under static stickers; the video player's buffer sized for local files; call
-   video set up off the main thread; the emoji panel's cells cached
+   video set up off the main thread; the emoji panel's cells cached. By decision (2026-12-05), the connected bot
+   keyboard buttons, the document download button and segmented list rows keep the path clips Material gives them
 10. [ ] The channel feed local-first (§3): what TDLib has on the phone before any request to the server
 11. [ ] Chat list: sub-flows shared, not collected several times; one swipe state per row; no exception thrown on each
     navigation; the widget's chat picker off the main thread
