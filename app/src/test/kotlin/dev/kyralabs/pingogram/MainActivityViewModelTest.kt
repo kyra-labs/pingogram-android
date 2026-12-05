@@ -273,7 +273,11 @@ class MainActivityViewModelTest {
             unread.save(AppearanceSettings())
             runCurrent()
 
-            assertEquals(listOf("PG:lockKnown", "PG:loginKnown", "PG:appearanceKnown"), trace.ended)
+            // With no sign-in hint, which the view model has at once here, nothing is assumed.
+            assertEquals(
+                listOf("PG:loginAssumed", "PG:lockKnown", "PG:loginKnown", "PG:appearanceKnown"),
+                trace.ended,
+            )
             assertEquals(emptySet<String>(), trace.open)
         }
 

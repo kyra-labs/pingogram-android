@@ -31,7 +31,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 
 ## 2. Startup
 
-- `SplashScreen` API; keep the splash until `TdlibClient` reaches `Ready`/`WaitPhoneNumber` and the Appearance settings
+- `SplashScreen` API; keep the splash until the login state is known (the shown account's sign-in hint, or
+  `TdlibClient` reaching `Ready`/`WaitPhoneNumber`, below) and the Appearance settings
   are read from DataStore (a few ms), **or** 300 ms, whichever is first; then render cached chats immediately. With
   "Chat wallpaper colors" chosen (`docs/adr/0045-theme-and-wallpaper-as-one-look.md`), the read also makes the kept
   seeds' schemes, light and dark at each contrast the system may ask (a few ms each, on `Default`), so the first frame
@@ -94,6 +95,25 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   to its updates (`accounts.start()`; updates have no replay, `docs/TDLIB.md`), before the settings read, the font
   warm-up and `app.starters` take the `Default` dispatcher. It cannot start earlier: Hilt's injection makes the caches
   (`app.inject`, 8 ms), and the app's first code before it runs only that long before.
+- **The start from the last known sign-in state** (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`): the
+  first frame no longer waits for `tdlib.open`. Each account keeps whether TDLib last reported it signed in, in a file
+  of a few bytes (`SignInHintFiles`), which `PingogramApplication` reads as it starts (`app.readLoginHint`). Where it
+  says signed in, the main view model shows the tabs once the settings and the lock are known
+  (`PG:loginAssumed`, from its creation until the hint is applied), and the requests that need TDLib open wait for it
+  (`requestWhenReady`, `docs/TDLIB.md`) while the screens show their loading state. `PG:loginKnown` still ends at
+  TDLib's answer, and what another app or a notification asked to open waits for it. Where TDLib answers signed out,
+  the login flow replaces the tabs, and the trace marks the wrong start (`PG:loginHintWrong`). No file (a first start,
+  a backup restored on another phone), signed out, or the demo: the start waits for TDLib as before.
+  - **Before** (Galaxy S24, `main` at d35d5f2fe, 10 cold starts, from `bindApplication`, medians): `app.tdlibStart`
+    55.5 ms; `tdlib.create` 41.9 ms, ending at 98.8; 6.3 ms in the queue; `tdlib.parameters` 21.0 ms, ending at 77.4;
+    `tdlib.open` 211.3 ms (mean 255.6), from 105.0 to 316.3; `PG:loginKnown` 245.1 ms, ending at 317.4, while the
+    appearance and the lock were known by 71.4 (`main.awaitSettings` 69.3 to 129.4). First frame at 380.4, time to
+    initial display 453.1 ms, to full display 630.6 ms. TDLib's busiest thread during the open: 86 ms running, 68 ms of
+    I/O in about 600 reads of about 0.1 ms, 17 ms runnable, 40 ms asleep. The account took 372 MB of storage, its
+    database 73 MB: the open is bound by how TDLib reads as it starts, not by the database's size.
+  - **Expected:** the first frame right after the settings and the lock (about 130–150 ms), about 200 ms off the time
+    to initial display. **Acceptance** (the owner's phone): the time to initial display falls; the time to full display
+    and `tdlib.open` no more than 10% worse; `PG:loginKnown` as long as before.
 - On the way to the first frame and the first login step (review of 2026-10-22, all off the main thread unless said):
   - `DefaultTdlibClient` builds TDLib's parameters while TDLib's library loads and its client starts. The database
     key's Keystore unwrap takes most of that time, and the two used to run one after the other.

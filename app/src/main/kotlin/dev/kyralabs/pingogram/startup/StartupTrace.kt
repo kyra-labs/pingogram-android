@@ -43,6 +43,15 @@ internal object StartupTrace {
     const val APPEARANCE_KNOWN = "PG:appearanceKnown"
     const val LOCK_KNOWN = "PG:lockKnown"
 
+    /**
+     * From the main view model's creation until it has the sign-in hint, and starts signed in if the hint says so
+     * (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`). [LOGIN_KNOWN] still ends at TDLib's answer.
+     */
+    const val LOGIN_ASSUMED = "PG:loginAssumed"
+
+    /** Marks the moment TDLib reports signed out after the start trusted a "signed in" hint: the wrong first screen. */
+    const val LOGIN_HINT_WRONG = "PG:loginHintWrong"
+
     inline fun <T> section(
         name: String,
         block: () -> T,
