@@ -90,8 +90,9 @@ fun CoveringPanes(
 
 /**
  * [content] with a lifecycle of its own, its parent's held at CREATED while [state] covers it fully, and its endless
- * animations held still then ([LocalAnimationsPaused]). It stays laid out under the cover, so its recorded drawing is
- * kept and Back's first frame lays out and records none of it again; only its layer's alpha changes ([belowMotion]).
+ * animations held still then and on the cover's way out by the button ([CoveringPanesState.holdsBelow]). It stays laid
+ * out under the cover, so its recorded drawing is kept and Back's first frame lays out and records none of it again;
+ * only its layer's alpha changes ([belowMotion]), and nothing in it renders that layer again until the way out ends.
  */
 @Composable
 private fun CoveredLayer(
@@ -124,9 +125,9 @@ private fun CoveredLayer(
         }
     }
     // Under an alpha of 0 its layer is never drawn, but anything that changes in it is recorded again: what animates
-    // for ever would be recorded for every frame under the cover.
+    // for ever would be recorded for every frame under the cover, and render its layer again in each frame it fades in.
     val outer = LocalAnimationsPaused.current
-    val paused = remember(state, outer) { { state.coversFully || outer() } }
+    val paused = remember(state, outer) { { state.holdsBelow || outer() } }
     Layout(
         content = {
             CompositionLocalProvider(

@@ -6,6 +6,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -18,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
@@ -75,6 +81,31 @@ class ChatListHeaderTest {
 
         composeRule.onNodeWithText("Connecting…").assertExists()
         composeRule.onNodeWithText("12 unread", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `while the animations around it are paused, the pill's indicator is held, moving again the frame they go on`() {
+        var paused by mutableStateOf(true)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            ScreenshotTheme(ScreenshotVariant.Light) {
+                CompositionLocalProvider(LocalAnimationsPaused provides { paused }) {
+                    ConnectionPill(ConnectionStatus.Connecting)
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNodeWithText("Connecting…").assertExists()
+        composeRule.onNode(loading).assertDoesNotExist()
+        composeRule.onNode(held).assertExists()
+
+        paused = false
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNode(loading).assertExists()
+        composeRule.onNode(held).assertDoesNotExist()
     }
 
     @Test
@@ -229,4 +260,14 @@ class ChatListHeaderTest {
     }
 
     private fun string(id: Int) = RuntimeEnvironment.getApplication().getString(id)
+
+    private val loading =
+        SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
+
+    /** A determinate indicator: the held one, which shows where it stands instead of leaving its place empty. */
+    private val held =
+        SemanticsMatcher("held indicator") {
+            val range = it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+            range != null && range != ProgressBarRangeInfo.Indeterminate
+        }
 }

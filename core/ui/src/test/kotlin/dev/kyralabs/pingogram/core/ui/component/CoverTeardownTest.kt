@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
 import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +69,7 @@ class CoverTeardownTest {
     private var clearedAt: Int? = null
     private var belowClicks = 0
     private val playbackAt = mutableMapOf<SurfacePlayback, Int>()
+    private var pausedAt: Int? = null
 
     @Test
     fun `the frame that ends the way back by the button stops the cover, and a later one disposes of it`() {
@@ -91,6 +93,24 @@ class CoverTeardownTest {
         assertEquals("Not held from Back's first frame", backAt + 1, playbackAt[SurfacePlayback.Hold])
         assertEquals("Not released in the frame after the way out", endedAt + 1, playbackAt[SurfacePlayback.Release])
         assertTrue("Not disposed of after the release", checkNotNull(disposedAt) > endedAt + 1)
+    }
+
+    @Test
+    fun `by the button, its endless animations hold from Back's first frame, as what plays on surfaces does`() {
+        setContent()
+        val backAt = frame
+        leave()
+
+        assertEquals("Not held from Back's first frame", backAt + 1, pausedAt)
+        assertEquals(playbackAt[SurfacePlayback.Hold], pausedAt)
+    }
+
+    @Test
+    fun `after a back gesture, its endless animations hold only once it has left`() {
+        setContent()
+        leave(gesture = true)
+
+        assertEquals("Not held in the frame it left in", frame, pausedAt)
     }
 
     @Test
@@ -230,6 +250,8 @@ class CoverTeardownTest {
                     DisposableEffect(Unit) { onDispose { disposedAt = frame } }
                     val playback = LocalSurfacePlayback.current()
                     SideEffect { playbackAt.getOrPut(playback) { frame } }
+                    val paused = LocalAnimationsPaused.current()
+                    SideEffect { if (paused && pausedAt == null) pausedAt = frame }
                     Box(Modifier.fillMaxSize()) { Text(COVER_TEXT) }
                 },
             )

@@ -35,9 +35,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * [CoveringPanes]' cover, with what ends its way out. In the frame that ends it, its lifecycle stops at CREATED, so
  * what must end at once ends as its disposal ended it (what plays, a recording), and its focus goes. From then on it
- * is neither measured nor placed, so nothing draws, touches or reads it out, and its endless animations hold still
- * ([LocalAnimationsPaused]), until [tearDownOnceStill] disposes of it; view models it holds are cleared only then.
- * What plays on surfaces of its own holds from Back and gives them up the frame after it has left ([SurfacePlayback]).
+ * is neither measured nor placed, so nothing draws, touches or reads it out, until [tearDownOnceStill] disposes of it;
+ * view models it holds are cleared only then. Its endless animations hold still ([LocalAnimationsPaused]) from Back by
+ * the button, and after a back gesture once it has left ([CoveringPanesState.holdsCover]). What plays on surfaces of
+ * its own holds from Back and gives them up the frame after it has left ([SurfacePlayback]).
  */
 @Composable
 internal fun CoverLayer(
@@ -62,7 +63,7 @@ internal fun CoverLayer(
         }
     }
     val outer = LocalAnimationsPaused.current
-    val paused = remember(state, outer) { { state.hasLeft || outer() } }
+    val paused = remember(state, outer) { { state.holdsCover || outer() } }
     // Released in the frame after the one it left in, which does enough already, and before its teardown, which waits
     // two frames after it at least ([tearDownOnceStill]): the frame of its own where what plays gives its surface up.
     val released = remember { mutableStateOf(false) }

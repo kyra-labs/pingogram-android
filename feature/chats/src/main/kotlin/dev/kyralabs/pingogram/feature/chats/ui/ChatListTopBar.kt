@@ -25,7 +25,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -67,6 +66,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.TabHeader
 import dev.kyralabs.pingogram.core.ui.component.tabHeaderActionSize
@@ -397,7 +397,8 @@ private fun ClearSelectionButton(onClick: () -> Unit) {
  * an expressive loading indicator, in the status line's place under the header's title. It grows in and out on the
  * motion scheme's springs, keeping its
  * last text while it leaves, and screen readers announce each change. Connected, it takes no space. Not [animated]
- * (hidden), the indicator's place stays empty, so the pill keeps its size and draws no frames.
+ * (hidden), the indicator's place stays empty, so the pill keeps its size and draws no frames. While the animations
+ * around it are paused (the list under a conversation and on its way out), the indicator holds still.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -432,7 +433,7 @@ internal fun ConnectionPill(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val indicator = Modifier.size(MaterialTheme.sizes.inlineProgressIndicator)
-                    if (animated) LoadingIndicator(indicator) else Spacer(indicator)
+                    if (animated) PausableLoadingIndicator(indicator) else Spacer(indicator)
                     Text(
                         text = stringResource(status.labelRes()),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

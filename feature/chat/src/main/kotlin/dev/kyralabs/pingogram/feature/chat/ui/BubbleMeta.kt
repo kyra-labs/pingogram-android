@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -29,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -159,7 +159,7 @@ private fun RowScope.TranslationMark(
 ) {
     val iconModifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall)
     if (translation.isPending) {
-        LoadingIndicator(modifier = iconModifier, color = color)
+        PausableLoadingIndicator(modifier = iconModifier, color = color)
     } else {
         val icon = if (translation.isSummary) UiR.drawable.ic_summarize else R.drawable.ic_translate
         Icon(painterResource(icon), contentDescription = null, modifier = iconModifier, tint = color)

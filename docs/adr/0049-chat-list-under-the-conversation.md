@@ -85,7 +85,10 @@ What exists today:
      recorded, under a graphics layer at alpha 0, which RenderThread skips. Its semantics and focus are cleared, as
      `OverlayHost`'s covered screen. It is laid out and recorded again only when something in it changes. Its
      collections are stopped (below) and its endless animations hold still (`LocalAnimationsPaused`), so that is rare.
-     Back's first frame then changes only the layer's alpha. Before, the list was neither measured nor placed. Back's
+     They hold on through the way out by the button too, and go on in its last frame, so nothing in the list renders
+     its layer again while it fades in (the connection pill's indicator holds still meanwhile). After a back gesture
+     they go on from its first frame, as the list shows at full alpha. Back's first frame then changes only the layer's
+     alpha. Before, the list was neither measured nor placed. Back's
      first frame then laid out, placed and recorded the whole list again, making its layers anew: late in 9 of 10
      runs, `doFrame` median 7.4 ms (max 16.2).
    - **No updates**: the list layer gets its own `LifecycleOwner`, held at CREATED while covered (owner, 2026-12-02; not
@@ -109,10 +112,11 @@ What exists today:
    - Teardown (step 8, owner, 2026-12-04): the way back's last frame does not also dispose of the conversation. In that
      frame only its lifecycle stops, which ends what must end at once (TDLib closes the chat, playback pauses, the draft
      is saved, a recording locks and pauses, the typing indicator ends); it is no longer laid out, drawn, touched,
-     focused or read out, and its endless animations hold still. Its inline GIFs hold from Back instead: they decode
-     nothing more and keep their surfaces, so its layer is not drawn again in each frame of the way back; they give
-     their surfaces up in the frame after the way back's last one, a frame of their own before the teardown (step 8,
-     part 3). Its composition is disposed of in a later frame, once no finger, scroll or fling has moved the list for
+     focused or read out. From Back by the button its endless animations hold still (stickers, custom emoji, typing
+     dots, loading indicators), and so do its inline GIFs from Back either way: they decode nothing more and keep
+     their surfaces. So its layer, rendered in Back's first frame, is not drawn again in each frame of the way back.
+     After a back gesture its endless animations hold only once it has left. The GIFs give their surfaces up in the
+     frame after the way back's last one, a frame of their own before the teardown (step 8, part 3). Its composition is disposed of in a later frame, once no finger, scroll or fling has moved the list for
      two frames, and at most 3 s after the way back ended. A chat opened before then gets a new conversation; the old
      one is disposed of, never shown again. The `closeChat.teardown` trace section marks the disposal. Its view models
      are cleared (players, recorders and picked files released, automatic downloads cancelled) after that frame, never

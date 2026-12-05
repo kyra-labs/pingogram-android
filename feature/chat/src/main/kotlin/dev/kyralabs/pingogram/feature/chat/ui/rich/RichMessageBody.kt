@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import dev.kyralabs.pingogram.core.domain.model.RichMessage
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -173,7 +174,7 @@ private fun RichFooterButton(
         colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
     ) {
         if (isLoading) {
-            LoadingIndicator(Modifier.size(MaterialTheme.sizes.inlineIcon), color = colors.accent)
+            PausableLoadingIndicator(Modifier.size(MaterialTheme.sizes.inlineIcon), color = colors.accent)
             Spacer(Modifier.width(MaterialTheme.spacing.small))
         }
         Text(label)

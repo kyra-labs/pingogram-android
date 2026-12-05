@@ -121,6 +121,36 @@ class CoveringPanesStateTest {
         assertEquals(0f, belowWhileSeeking)
     }
 
+    @Test
+    fun `by the button, the cover's animations hold from Back's first frame, the list's until the last frame`() {
+        animate { cover(snap()) }
+        val covered = state.holdsBelow
+        leaveAt120Hz(ExpressiveMotionScheme.defaultSpatialSpec())
+
+        assertTrue(covered)
+        // Held in each frame the list fades in on its layer, so nothing in it renders that layer again; they go on in
+        // the last one, where the cover is gone and the list is in.
+        assertTrue(belowHelds.dropLast(1).all { it }, "the list's animations went on before the end: $belowHelds")
+        assertFalse(belowHelds.last())
+        assertTrue(coverHelds.all { it }, "the cover's animations went on after Back: $coverHelds")
+        assertEquals(0f, frames.last())
+        assertTrue(state.hasLeft)
+    }
+
+    @Test
+    fun `with a back gesture, the list's animations are not held, and the cover's hold only once it has left`() {
+        animate { cover(snap()) }
+        state.startBack()
+        state.seekBack(0.4f)
+        val seeking = state.holdsBelow
+        leaveAt120Hz(ExpressiveMotionScheme.slowEffectsSpec())
+
+        assertFalse(seeking)
+        assertTrue(belowHelds.none { it }, "the list's animations held after a gesture: $belowHelds")
+        assertTrue(coverHelds.dropLast(1).none { it }, "the cover's held before it left: $coverHelds")
+        assertTrue(coverHelds.last())
+    }
+
     /** Takes the cover away on [spec], one frame every 1/120 s as on the S24, keeping each frame's values. */
     private fun leaveAt120Hz(spec: AnimationSpec<Float>) =
         runTest {
@@ -129,12 +159,16 @@ class CoveringPanesStateTest {
                     frames += state.progress.value
                     coverAlphas += state.coverAlpha()
                     belowShifts += state.belowShift()
+                    belowHelds += state.holdsBelow
+                    coverHelds += state.holdsCover
                 }
             withContext(clock) { state.uncover(spec) }
         }
 
     private val coverAlphas = mutableListOf<Float>()
     private val belowShifts = mutableListOf<Float>()
+    private val belowHelds = mutableListOf<Boolean>()
+    private val coverHelds = mutableListOf<Boolean>()
 
     /** A 120 Hz display's frames, one after another, calling [afterFrame] once each frame has run. */
     private class FramesAt120Hz(

@@ -20,7 +20,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * Material 3 Expressive's indeterminate [LoadingIndicator], shown only once loading has taken [delay], fading in on
  * the motion scheme's default effects spring (read in the draw phase). Content that loads sooner, such as a chat's
  * messages from TDLib's local database, never flashes it, and nothing composes or animates it meanwhile: its morphing
- * polygons are costly to set up in the frame that opens a screen (`docs/PERFORMANCE.md` §4).
+ * polygons are costly to set up in the frame that opens a screen (`docs/PERFORMANCE.md` §4). It holds still while the
+ * animations around it are paused ([PausableLoadingIndicator]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -37,7 +38,7 @@ fun DelayedLoadingIndicator(
         val alpha = remember { Animatable(0f) }
         val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         LaunchedEffect(alpha) { alpha.animateTo(1f, fadeIn) }
-        LoadingIndicator(modifier.graphicsLayer { this.alpha = alpha.value })
+        PausableLoadingIndicator(modifier.graphicsLayer { this.alpha = alpha.value })
     }
 }
 
