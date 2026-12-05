@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,10 +30,14 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // The conversation's "More options" (`docs/DESIGN_SYSTEM.md` §13.5).
 
+/** Opens the conversation's chat's own wallpaper page, its "Chat wallpaper"; null where the app has none. */
+internal val LocalOpenChatWallpaper = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 /**
  * What "More options" offers for [header]'s chat, in its order: search ([onSearch]) in every chat, the header's
- * [barActions] ([compactBarActions], or [detailedBarActions] for what the detailed one has no button for), then the
- * info page ([onOpenInfo]) and a channel's "Listen to unread posts" ([LocalListenToUnread]).
+ * [barActions] ([compactBarActions], or [detailedBarActions] for what the detailed one has no button for), "Chat
+ * wallpaper" ([onOpenWallpaper]) where the chat can have its own, then the info page ([onOpenInfo]) and a channel's
+ * "Listen to unread posts" ([LocalListenToUnread]).
  */
 @Composable
 internal fun moreItems(
@@ -40,11 +45,15 @@ internal fun moreItems(
     onSearch: (() -> Unit)?,
     onOpenInfo: (() -> Unit)?,
     barActions: List<BarAction> = emptyList(),
+    onOpenWallpaper: (() -> Unit)? = null,
 ): List<BarAction> {
     val listen = LocalListenToUnread.current.takeIf { header.isChannel }
     return buildList {
         onSearch?.let { add(BarAction(R.string.search_open, UiR.drawable.ic_search, onClick = it)) }
         addAll(barActions)
+        if (onOpenWallpaper != null && header.canSetWallpaper) {
+            add(BarAction(R.string.chat_wallpaper, UiR.drawable.ic_image, onClick = onOpenWallpaper))
+        }
         onOpenInfo?.let {
             val label = if (header.isChannel) R.string.chat_channel_info else R.string.chat_group_info
             add(BarAction(label, UiR.drawable.ic_info, onClick = it))

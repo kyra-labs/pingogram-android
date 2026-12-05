@@ -38,7 +38,8 @@ import dev.kyralabs.pingogram.core.navigation.ChatRoute as ChatDestination
  * [onOpenProfile] a user's profile, from the title of a private chat, a sender's avatar or name, or a mention;
  * [onOpenChatInfo] the info page of a group or channel, from its title; [onOpenThread] pushes a forum topic or a
  * message thread opened from it, a [ChatDestination] too; [onOpenScheduledMessages] the list of the chat's scheduled
- * messages, from their bar (`scheduledMessagesScreen`). [onOpenNextChat] opens the next unread channel, which a read
+ * messages, from their bar (`scheduledMessagesScreen`); [onOpenWallpaper] a private or secret chat's own wallpaper
+ * page, from More options. [onOpenNextChat] opens the next unread channel, which a read
  * channel offers, in the conversation's place ([onOpenChat] without it), and [onOpenNextTopic] the next unread forum
  * topic, which a read topic offers, in its place ([onOpenThread] without it). [onOpenMessage] opens a chat at a
  * message: the original of a post forwarded from a channel ([onOpenChat] without it). [onOpenMiniApp] opens a bot's
@@ -52,6 +53,7 @@ fun NavGraphBuilder.chatScreen(
     onOpenProfile: ((userId: Long) -> Unit)? = null,
     onOpenChatInfo: ((chatId: Long) -> Unit)? = null,
     onOpenScheduledMessages: ((chatId: Long) -> Unit)? = null,
+    onOpenWallpaper: ((chatId: Long) -> Unit)? = null,
     onOpenNextChat: ((chatId: Long) -> Unit)? = null,
     onOpenNextTopic: ((ChatDestination) -> Unit)? = null,
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
@@ -72,6 +74,7 @@ fun NavGraphBuilder.chatScreen(
                 onOpenProfile = onOpenProfile,
                 onOpenChatInfo = onOpenChatInfo,
                 onOpenScheduledMessages = onOpenScheduledMessages,
+                onOpenWallpaper = onOpenWallpaper,
                 onOpenNextChat = onOpenNextChat,
                 onOpenNextTopic =
                     onOpenNextTopic?.let { open ->
@@ -92,8 +95,8 @@ fun NavGraphBuilder.chatScreen(
  * opens a tapped photo, video or GIF in the media viewer, full screen above the whole layout; [onOpenChat] the chat
  * messages were forwarded to; [onOpenProfile] a user's profile and [onOpenChatInfo] a group's or channel's info page,
  * which the layout pushes above itself or shows beside the conversation; [onOpenScheduledMessages] the chat's scheduled
- * messages, which it pushes above itself; [onOpenMessage] a chat at a message, the original of a post forwarded from a
- * channel.
+ * messages, and [onOpenWallpaper] a chat's own wallpaper page, which it pushes above itself; [onOpenMessage] a chat at
+ * a message, the original of a post forwarded from a channel.
  *
  * Each chat, and each message it is opened at, gets a fresh composition and view model: its own saved UI state (the
  * scroll position), and a [ViewModelStoreOwner][androidx.lifecycle.ViewModelStoreOwner] of its own
@@ -125,6 +128,7 @@ fun ChatPane(
     onOpenChatInfo: ((chatId: Long) -> Unit)? = null,
     focusComposer: Boolean = false,
     onOpenScheduledMessages: ((chatId: Long) -> Unit)? = null,
+    onOpenWallpaper: ((chatId: Long) -> Unit)? = null,
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     topicId: Int? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
@@ -176,6 +180,7 @@ fun ChatPane(
                         onOpenChatInfo = onOpenChatInfo,
                         focusComposer = focusComposer && top == null,
                         onOpenScheduledMessages = onOpenScheduledMessages,
+                        onOpenWallpaper = onOpenWallpaper,
                         onOpenMessage = onOpenMessage,
                         onOpenMiniApp = onOpenMiniApp,
                     )

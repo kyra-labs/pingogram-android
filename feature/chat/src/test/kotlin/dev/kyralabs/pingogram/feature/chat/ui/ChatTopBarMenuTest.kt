@@ -78,6 +78,30 @@ class ChatTopBarMenuTest {
     }
 
     @Test
+    fun `a private chat's More options opens its wallpaper`() {
+        setTopBar(ChatPreviewData.privateChat.header?.copy(canSetWallpaper = true))
+
+        openMore()
+        composeRule.onNodeWithText(string(R.string.chat_wallpaper)).performClick()
+
+        assertEquals(listOf("wallpaper"), events)
+    }
+
+    @Test
+    fun `a group offers no Chat wallpaper`() {
+        setTopBar(ChatPreviewData.groupChat.header?.copy(opensChatInfo = true))
+        openMore()
+        composeRule.onAllNodesWithText(string(R.string.chat_wallpaper)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a private chat without the wallpaper page offers no Chat wallpaper`() {
+        setTopBar(ChatPreviewData.privateChat.header?.copy(canSetWallpaper = true), onOpenWallpaper = null)
+        openMore()
+        composeRule.onAllNodesWithText(string(R.string.chat_wallpaper)).assertCountEquals(0)
+    }
+
+    @Test
     fun `back is a button of its own`() {
         setTopBar(ChatPreviewData.privateChat.header)
 
@@ -207,6 +231,7 @@ class ChatTopBarMenuTest {
         header: ChatHeader?,
         style: ChatHeaderStyle = ChatHeaderStyle.Compact,
         topicAction: BarAction? = null,
+        onOpenWallpaper: (() -> Unit)? = { events += "wallpaper" },
     ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
@@ -218,6 +243,7 @@ class ChatTopBarMenuTest {
                     onOpenChatInfo = { events += "info" },
                     topicAction = topicAction,
                     onSetMuted = { events += "muted $it" },
+                    onOpenWallpaper = onOpenWallpaper,
                     style = style,
                 )
             }

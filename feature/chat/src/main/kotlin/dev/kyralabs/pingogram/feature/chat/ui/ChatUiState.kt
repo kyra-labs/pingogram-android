@@ -144,6 +144,8 @@ data class MessagePlayback(
  * @property isMuted the chat is muted.
  * @property canMute the chat's notifications can be muted from "More options": every chat but Saved Messages and a
  *   deleted account's, as on the profile.
+ * @property canSetWallpaper the chat can have a wallpaper of its own, which "More options" opens: a private or secret
+ *   chat, but a deleted account's (td_api.tl `setChatBackground`).
  * @property onlineCount the members of a group online now, as TDLib last said for the open chat; 0 while unknown.
  * @property members up to five people who wrote last in a group, of the messages loaded, for the top bar's cluster;
  *   empty for other chats.
@@ -163,6 +165,7 @@ data class ChatHeader(
     val isChannel: Boolean = false,
     val isMuted: Boolean = false,
     val canMute: Boolean = false,
+    val canSetWallpaper: Boolean = false,
     val onlineCount: Int = 0,
     val members: ImmutableList<HeaderMember> = persistentListOf(),
 ) {

@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.feature.contacts.navigation.navigateToEditContact
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToNewStory
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToStoryViewer
 import dev.kyralabs.pingogram.feature.miniapp.navigation.navigateToMiniApp
+import dev.kyralabs.pingogram.feature.settings.navigation.navigateToChatWallpaper
 import dev.kyralabs.pingogram.ui.ChatTapEntryPoint
 import dev.kyralabs.pingogram.ui.ChatsListDetail
 
@@ -72,6 +73,7 @@ internal fun NavGraphBuilder.chatsTab(
                 onChatShown = { entry.savedStateHandle.chatShown() },
                 chatComing = chatComing,
                 onOpenScheduledMessages = navController::navigateToScheduledMessages,
+                onOpenWallpaper = navController::navigateToChatWallpaper,
                 onOpenMiniApp = navController::navigateToMiniApp,
                 onOpenTopic = navController::navigateToTopic,
                 onForward = { chatId, messageIds ->

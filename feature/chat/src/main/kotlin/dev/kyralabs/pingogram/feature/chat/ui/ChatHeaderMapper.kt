@@ -47,7 +47,7 @@ internal fun HeaderSources.toHeader(): ChatHeader {
                 isDeletedAccount -> UiText.resource(R.string.user_deleted_account)
                 else -> UiText.Plain(chat.title)
             },
-        photo = if (isSavedMessages) null else chat.photo,
+        photo = chat.photo.takeUnless { isSavedMessages },
         placeholderIcon = placeholderIcon(isSavedMessages, isDeletedAccount),
         subtitle =
             when {
@@ -63,10 +63,15 @@ internal fun HeaderSources.toHeader(): ChatHeader {
         isChannel = chat.isChannel,
         isMuted = chat.isMuted,
         canMute = !isSavedMessages && !isDeletedAccount,
+        canSetWallpaper = canSetWallpaper,
         onlineCount = groupOnlineCount(),
         members = members(),
     )
 }
+
+/** A private or secret chat, but a deleted account's, whose wallpaper TDLib lets the user set. */
+private val HeaderSources.canSetWallpaper: Boolean
+    get() = (chat.type is ChatType.Private || chat.type is ChatType.Secret) && user?.isDeleted != true
 
 /** The symbol in place of a photo: Saved Messages' bookmark, a deleted account's person; null for other chats. */
 private fun placeholderIcon(

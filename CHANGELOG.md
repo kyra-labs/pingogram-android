@@ -79,6 +79,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   and secret chats too, not only channels. Saved Messages and a deleted account's chat have no Mute.
 - The message field's emoji button is now at its start, and attach at its end, after a bot's button where a chat has
   one. The camera button left the field: Camera is in the attach menu.
+- A private or secret chat's More options has "Chat wallpaper", which opens that chat's own wallpaper page, as
+  "Wallpaper for this chat" on the profile does.
 - On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing
   it: Back, by the button or the back gesture, shows the list as you left it at once, without loading it again.
   A chat opened from a notification, a shortcut, a widget, or a share or link from another app opens the same way,

@@ -227,6 +227,18 @@ class ChatHeaderTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a private chat can have its own wallpaper, a deleted account's and a group's cannot`() =
+        runTest {
+            assertTrue(showing(chat(), history(message(1))).state.header!!.canSetWallpaper)
+
+            users.setUsers(user(ADA, type = UserType.Deleted))
+            assertFalse(showing(chat(), history(message(1))).state.header!!.canSetWallpaper)
+
+            val group = showing(groupChat, history(message(1, chatId = groupChat.id)))
+            assertFalse(group.state.header!!.canSetWallpaper)
+        }
+
+    @Test
     fun `a group counts its members`() =
         runTest {
             groups.basicGroupMap.value = mapOf(ChatFixtures.BASIC_GROUP_ID to basicGroup(memberCount = 12))
