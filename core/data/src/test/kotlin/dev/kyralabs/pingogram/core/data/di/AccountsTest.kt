@@ -4,6 +4,8 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.data.account.AccountRegistry
 import dev.kyralabs.pingogram.core.data.account.AccountRegistryFile
 import dev.kyralabs.pingogram.core.data.account.AccountsSignedInUsers
+import dev.kyralabs.pingogram.core.data.account.SignInHint
+import dev.kyralabs.pingogram.core.data.account.SignInHintFiles
 import dev.kyralabs.pingogram.core.data.repository.DefaultAccountGraphs
 import dev.kyralabs.pingogram.core.data.repository.DefaultDevicePushRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibNetworkTypeReporter
@@ -47,12 +49,17 @@ class AccountsTest {
 
     private val registryFile get() = AccountRegistryFile { dir.resolve(AccountRegistryFile.FILE_NAME) }
 
+    private val hints get() = SignInHintFiles { slot -> dir.resolve(SignInHintFiles.fileName(slot)) }
+
     /** Each slot's client, login step and user, as the account's graph would have them. */
     private val clients = mutableMapOf<Int, FakeTdlibClient>()
     private val steps = mutableMapOf<Int, MutableStateFlow<AuthStep>>()
     private val users = mutableMapOf<Int, MutableStateFlow<Long?>>()
     private val loggedOut = mutableListOf<Int>()
     private val pushes = mutableMapOf<Int, FakePush>()
+
+    /** The login step each graph starts at. */
+    private var firstStep: AuthStep = AuthStep.WaitPhoneNumber
 
     private fun push(slot: Int) = pushes.getOrPut(slot) { FakePush() }
 
@@ -107,6 +114,7 @@ class AccountsTest {
                     }
                 },
             registryFile = registryFile,
+            hints = hints,
             appScope = CoroutineScope(backgroundScope.coroutineContext + dispatcher),
             io = dispatcher,
         ).also {
@@ -122,7 +130,7 @@ class AccountsTest {
         scope: CoroutineScope,
     ): AccountComponent {
         val reporter = TdlibNetworkTypeReporter(client, emptyFlow(), flowOf(false), scope)
-        val step = MutableStateFlow<AuthStep>(AuthStep.WaitPhoneNumber).also { steps[slot] = it }
+        val step = MutableStateFlow(firstStep).also { steps[slot] = it }
         val user = MutableStateFlow<Long?>(null).also { users[slot] = it }
         val auth =
             proxy<AuthRepository> { name ->
@@ -343,6 +351,61 @@ class AccountsTest {
 
         override suspend fun catchUp(within: Duration): Boolean = true
     }
+
+    @Test
+    fun `an account's sign-in hint is signed in at ready and signed out at any other step, not while TDLib starts`() =
+        runTest {
+            accounts()
+            assertEquals(SignInHint.SignedOut, hints.read(AccountSlot.First))
+
+            signIn(0, userId = 1)
+            assertEquals(SignInHint.SignedIn, hints.read(AccountSlot.First))
+
+            steps.getValue(0).value = AuthStep.Initializing
+            runCurrent()
+            assertEquals(SignInHint.SignedIn, hints.read(AccountSlot.First))
+
+            steps.getValue(0).value = AuthStep.LoggingOut
+            runCurrent()
+            assertEquals(SignInHint.SignedOut, hints.read(AccountSlot.First))
+        }
+
+    @Test
+    fun `a start that finds the account signed in again leaves its hint as it was`() =
+        runTest {
+            hints.write(AccountSlot.First, SignInHint.SignedIn)
+            val file = dir.resolve(SignInHintFiles.fileName(AccountSlot.First))
+            file.setLastModified(0)
+            firstStep = AuthStep.Initializing
+
+            accounts()
+            signIn(0, userId = 1)
+
+            assertEquals(SignInHint.SignedIn, hints.read(AccountSlot.First))
+            assertEquals(0, file.lastModified())
+        }
+
+    @Test
+    fun `an account that leaves the device takes its sign-in hint, and the demo keeps none`() =
+        runTest {
+            val accounts = accounts()
+            signIn(0, userId = 1)
+            accounts.add()
+            runCurrent()
+            signIn(1, userId = 2)
+            assertEquals(SignInHint.SignedIn, hints.read(AccountSlot(1)))
+
+            steps.getValue(1).value = AuthStep.LoggingOut
+            runCurrent()
+            clients.getValue(1).authState.value = AuthState.Closed
+            runCurrent()
+            accounts.enterDemo()
+            accounts.active
+            runCurrent()
+
+            assertNull(hints.read(AccountSlot(1)))
+            assertEquals(listOf("sign_in"), dir.list()?.filter { it.startsWith("sign_in") })
+        }
 
     @Test
     fun `adding takes the first free slot, starts its client, shows it and saves it`() =

@@ -8,6 +8,8 @@ import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.data.account.AccountRegistry
 import dev.kyralabs.pingogram.core.data.account.AccountRegistryFile
+import dev.kyralabs.pingogram.core.data.account.SignInHint
+import dev.kyralabs.pingogram.core.data.account.SignInHintFiles
 import dev.kyralabs.pingogram.core.demo.DemoClients
 import dev.kyralabs.pingogram.core.domain.model.AuthStep
 import dev.kyralabs.pingogram.core.tdlib.AccountSlot
@@ -64,6 +66,7 @@ class Accounts internal constructor(
     private val firstClient: TdlibClient,
     private val factory: AccountFactory,
     private val registryFile: AccountRegistryFile,
+    private val hints: SignInHintFiles,
     private val appScope: CoroutineScope,
     private val io: CoroutineDispatcher,
 ) {
@@ -78,6 +81,7 @@ class Accounts internal constructor(
         firstClient = firstClient,
         factory = factory,
         registryFile = AccountRegistryFile { context.noBackupFilesDir.resolve(AccountRegistryFile.FILE_NAME) },
+        hints = SignInHintFiles { slot -> context.noBackupFilesDir.resolve(SignInHintFiles.fileName(slot)) },
         appScope = appScope,
         io = io,
     )
@@ -177,6 +181,7 @@ class Accounts internal constructor(
     private fun deleteLeftStorage(slot: AccountSlot) {
         try {
             if (factory.hasStorage(slot)) factory.deleteStorage(slot)
+            hints.delete(slot)
         } finally {
             synchronized(this) { closing -= slot.index }
         }
@@ -269,7 +274,10 @@ class Accounts internal constructor(
             withTimeoutOrNull(CLOSE_TIMEOUT) { account.client.authState.first { it == AuthState.Closed } }
             synchronized(this) { bySlot.remove(slot) }
             account.scope.cancel()
-            withContext(io) { factory.deleteStorage(slot) }
+            withContext(io) {
+                factory.deleteStorage(slot)
+                hints.delete(slot)
+            }
         } finally {
             synchronized(this) { closing -= slot.index }
         }
@@ -332,6 +340,7 @@ class Accounts internal constructor(
         val component = factory.component(slot, client, scope)
         val account = Account(slot, client, component, scope)
         scope.launch { followSignIn(account) }
+        scope.launch { keepSignInHint(account) }
         if (slot != AccountSlot.First) {
             component.updateCaches()
             client.start()
@@ -366,6 +375,20 @@ class Accounts internal constructor(
                     remove(slot)
                 }
             }
+        }
+    }
+
+    /**
+     * Keeps [account]'s sign-in hint (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`) as TDLib reports its
+     * steps, writing only a change: a start that finds the account signed in again writes nothing.
+     */
+    private suspend fun keepSignInHint(account: Account) {
+        var kept = withContext(io) { hints.read(account.slot) }
+        account.component.authRepository().authStep.collect { step ->
+            val hint = SignInHint.of(step) ?: return@collect
+            if (hint == kept) return@collect
+            kept = hint
+            withContext(io) { hints.write(account.slot, hint) }
         }
     }
 
