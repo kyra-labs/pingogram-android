@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
@@ -401,6 +402,8 @@ class PingogramNavigationBarTest {
         composeRule.mainClock.autoAdvance = false
 
         visible = true
+        // The write reaches the next frame, as a recomposition's would, not after it.
+        Snapshot.sendApplyNotifications()
         composeRule.mainClock.advanceTimeByFrame()
 
         labeledTab(R.string.nav_chats).assertIsSelected()
