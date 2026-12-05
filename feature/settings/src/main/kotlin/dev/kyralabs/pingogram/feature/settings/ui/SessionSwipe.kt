@@ -36,6 +36,7 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A session row that a swipe toward the start ends (`docs/DESIGN_SYSTEM.md` §13.10, Active sessions): the row follows
@@ -130,7 +131,7 @@ private fun EndSessionReveal(
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Icon(
-                    painter = painterResource(R.drawable.ic_logout),
+                    painter = painterResource(UiR.drawable.ic_logout),
                     contentDescription = null,
                     modifier =
                         Modifier.graphicsLayer {

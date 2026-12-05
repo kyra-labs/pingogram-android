@@ -94,7 +94,7 @@ internal fun ChatInfoActionsRow(
         }
         if (actions.canLeave) {
             ActionPill(
-                icon = R.drawable.ic_logout,
+                icon = UiR.drawable.ic_logout,
                 label = stringResource(R.string.chat_info_action_leave),
                 onClick = { onEvent(ChatInfoEvent.Leave) },
                 enabled = !actions.isBusy,
