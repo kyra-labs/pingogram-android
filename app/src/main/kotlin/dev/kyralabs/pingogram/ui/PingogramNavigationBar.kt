@@ -30,6 +30,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,6 +95,11 @@ internal fun FloatingNavigationBar(
     val position = remember { Animatable(if (visible) 1f else 0f) }
     val alpha = remember { Animatable(if (visible) 1f else 0f) }
     val placed = remember { derivedStateOf { alpha.value > 0f } }
+    // The same modifier whether shown or not, reading [visible] where it places the bar: coming back only places it
+    // again, and measures nothing, in the frame that shows it (Back's second frame, which draws the list for the first
+    // time).
+    val shown = rememberUpdatedState(visible)
+    val placement = remember { Modifier.placedWhile { shown.value || placed.value } }
     // Read as the composition applies, so the mark lands in the frame that shows the bar again, not in a later one.
     val wasVisible = remember { booleanArrayOf(visible) }
     SideEffect {
@@ -117,7 +123,7 @@ internal fun FloatingNavigationBar(
         newChat = newChat,
         modifier =
             modifier
-                .placedWhile { visible || placed.value }
+                .then(placement)
                 .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})
                 .graphicsLayer {
                     translationY = (1f - position.value) * size.height
