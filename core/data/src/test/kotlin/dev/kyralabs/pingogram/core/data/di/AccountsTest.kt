@@ -408,6 +408,21 @@ class AccountsTest {
         }
 
     @Test
+    fun `the start reads the shown account's sign-in hint, and none for the demo`() =
+        runTest {
+            registryFile.write(AccountRegistry(slots = listOf(0, 1), active = 1))
+            hints.write(AccountSlot.First, SignInHint.SignedOut)
+            hints.write(AccountSlot(1), SignInHint.SignedIn)
+            firstStep = AuthStep.Initializing
+            val accounts = accounts(start = false)
+
+            assertEquals(SignInHint.SignedIn, accounts.activeSignInHint())
+
+            accounts.enterDemo()
+            assertNull(accounts.activeSignInHint())
+        }
+
+    @Test
     fun `adding takes the first free slot, starts its client, shows it and saves it`() =
         runTest {
             val accounts = accounts()

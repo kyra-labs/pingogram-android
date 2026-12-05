@@ -199,6 +199,17 @@ class Accounts internal constructor(
         loaded.await()
     }
 
+    /**
+     * The shown account's sign-in hint (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`), read on the IO
+     * dispatcher once the registry is; none while the demo shows, which is no account.
+     */
+    suspend fun activeSignInHint(): SignInHint? {
+        awaitLoaded()
+        if (mutableIsDemo.value) return null
+        val slot = AccountSlot(mutableRegistry.value.active)
+        return withContext(io) { hints.read(slot) }
+    }
+
     /** Every account on the device, in [registry]'s order. */
     fun all(): List<Account> = mutableRegistry.value.slots.map { account(AccountSlot(it)) }
 
