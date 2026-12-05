@@ -39,6 +39,8 @@ import dev.kyralabs.pingogram.core.ui.component.DeleteDialog
 import dev.kyralabs.pingogram.core.ui.component.deleteDialog
 import dev.kyralabs.pingogram.core.ui.text.fullName
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
+import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
+import dev.kyralabs.pingogram.core.ui.trace.tracedUntilFirstValue
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChats
 import dev.kyralabs.pingogram.feature.chats.ui.keyword.KeywordAlertChats
 import dev.kyralabs.pingogram.feature.chats.ui.unanswered.UnansweredChats
@@ -441,6 +443,7 @@ class ChatListViewModel internal constructor(
                 deleteDialog = overlays.deleteDialog,
             )
         }.flowOn(dispatcher)
+            .tracedUntilFirstValue(CloseChatTrace.LIST_RECOMPUTE)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatListUiState(kind = kind))
 
     /**

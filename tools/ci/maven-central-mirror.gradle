@@ -4,24 +4,31 @@
 // (release.yml) keep downloading from Maven Central. Google's own repository (androidx, com.android, Firebase, Play
 // services) and TDLib's local repository are left out.
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+// Groups served by Google's own repository, or by TDLib's local one, and never by Maven Central or the plugin portal.
+def notFromMavenCentral = { content ->
+    content.excludeGroupByRegex 'androidx\\..*'
+    content.excludeGroupByRegex 'com\\.android(\\..*)?'
+    content.excludeGroupByRegex 'com\\.google\\.android\\..*'
+    content.excludeGroupByRegex 'com\\.google\\.firebase(\\..*)?'
+    content.excludeGroupByRegex 'com\\.google\\.gms(\\..*)?'
+    content.excludeGroup 'org.drinkless'
+}
 def configure = { repos ->
     repos.maven {
         name = 'MavenCentralMirror'
         url = mirror
-        content {
-            excludeGroupByRegex 'androidx\\..*'
-            excludeGroupByRegex 'com\\.android(\\..*)?'
-            excludeGroupByRegex 'com\\.google\\.android\\..*'
-            excludeGroupByRegex 'com\\.google\\.firebase(\\..*)?'
-            excludeGroupByRegex 'com\\.google\\.gms(\\..*)?'
-            excludeGroup 'org.drinkless'
-        }
+        content { notFromMavenCentral(it) }
     }
 }
 beforeSettings { settings ->
     configure(settings.pluginManagement.repositories)
-    // Declaring any plugin repository drops Gradle's implicit plugin portal, which build-logic relies on.
-    settings.pluginManagement.repositories.gradlePluginPortal()
+    // Declaring any plugin repository drops Gradle's implicit plugin portal, which build-logic relies on. This one comes
+    // before the project's Google repository, and the portal redirects what it lacks to Maven Central, which answered
+    // 429 for the Android plugin six times running and ended the build before Google was asked: so it skips Google's
+    // groups too.
+    settings.pluginManagement.repositories.gradlePluginPortal {
+        content { notFromMavenCentral(it) }
+    }
     configure(settings.dependencyResolutionManagement.repositories)
 }
 // Robolectric downloads its android-all jars itself, from gcp.mirrors.maven.org, which rate-limits shared addresses too.
