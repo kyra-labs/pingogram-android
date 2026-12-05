@@ -31,6 +31,7 @@ import dev.kyralabs.pingogram.core.ui.theme.warmUpGoogleSansFlex
 import dev.kyralabs.pingogram.feature.calls.Calls
 import dev.kyralabs.pingogram.feature.miniapp.web.MiniAppProfiles
 import dev.kyralabs.pingogram.startup.FirstFrameSettings
+import dev.kyralabs.pingogram.startup.LoginHint
 import dev.kyralabs.pingogram.startup.StartupTrace
 import dev.kyralabs.pingogram.startup.asyncTraceSection
 import dev.kyralabs.pingogram.ui.NavigationLabelWidths
@@ -149,6 +150,10 @@ class PingogramApplication :
     @Inject
     lateinit var firstFrameSettings: dagger.Lazy<FirstFrameSettings>
 
+    /** Whether the start may show the shown account signed in before TDLib has opened its database (ADR 0050). */
+    @Inject
+    lateinit var loginHint: dagger.Lazy<LoginHint>
+
     /** Where work that must not hold up the first frame runs: the `Default` dispatcher. */
     @Inject
     @ApplicationScope
@@ -179,6 +184,8 @@ class PingogramApplication :
         // soon as the caches above subscribe to its updates, which have no replay: TDLib opening its database is the
         // longest step of a cold start (docs/PERFORMANCE.md §2), and the work below must not take the dispatcher first.
         StartupTrace.section(StartupTrace.TDLIB_START) { tdlibClient.start() }
+        // Reads the shown account's sign-in hint, a few bytes, so the first frame need not wait for TDLib's database.
+        applicationScope.launch { asyncTraceSection(StartupTrace.READ_LOGIN_HINT) { loginHint.get().read() } }
         // Reads the settings file while the activity is created, once per process: the splash screen waits for it
         // (main.awaitSettings).
         applicationScope.launch {

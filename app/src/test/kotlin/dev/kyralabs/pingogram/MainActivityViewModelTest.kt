@@ -120,6 +120,18 @@ class MainActivityViewModelTest {
         }
 
     @Test
+    fun `knows the login only once TDLib answers`() =
+        runTest {
+            val viewModel = viewModel()
+            tdlib(TdApiFixtures.waitTdlibParameters())
+            assertFalse(viewModel.loginKnown.value)
+
+            tdlib(TdApiFixtures.waitPhoneNumber())
+
+            assertTrue(viewModel.loginKnown.value)
+        }
+
+    @Test
     fun `is signed in once TDLib is ready`() =
         runTest {
             val viewModel = viewModel()

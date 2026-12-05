@@ -71,10 +71,17 @@ class MainActivityViewModel internal constructor(
 
     private val createdAt = timeSource.markNow()
 
-    private val mutableUiState = MutableStateFlow<MainActivityUiState>(MainActivityUiState.Loading)
+    private val login = MainLoginState(authRepository)
 
     /** Whether the account is logged in, from the login steps or, for the splash screen, TDLib's current step. */
-    val uiState: StateFlow<MainActivityUiState> = mutableUiState.asStateFlow()
+    val uiState: StateFlow<MainActivityUiState> = login.uiState
+
+    /**
+     * Whether [uiState] is TDLib's answer: what another app or a notification asked to open waits for it, as the
+     * screens it opens need the account. A start from the sign-in hint shows the app before
+     * (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`).
+     */
+    val loginKnown: StateFlow<Boolean> = login.known
 
     /**
      * The Appearance settings, then every change; null until they are read, once per process ([FirstFrameSettings]),
@@ -93,12 +100,12 @@ class MainActivityViewModel internal constructor(
         listOf(LOGIN_KNOWN, APPEARANCE_KNOWN, LOCK_KNOWN).forEach(splashTrace::begin)
         // Before the activity's first composition, which comes before the splash screen first asks: where TDLib already
         // knows the step, as in a warm start, the first frame shows the app instead of progress.
-        mutableUiState.takeCurrentStep(authRepository)
+        login.takeCurrentStep()
         viewModelScope.launch {
-            authRepository.authStep.mapNotNull { it.toMainActivityUiState() }.collect { mutableUiState.value = it }
+            authRepository.authStep.mapNotNull { it.toMainActivityUiState() }.collect(login::onAnswer)
         }
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            uiState.first { it != MainActivityUiState.Loading }
+            loginKnown.first { it }
             splashTrace.end(LOGIN_KNOWN)
         }
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -216,7 +223,7 @@ class MainActivityViewModel internal constructor(
      * `Initializing`, which changes nothing, comes before TDLib's first step, so the steps that follow agree with it.
      */
     fun keepSplashScreen(): Boolean {
-        mutableUiState.takeCurrentStep(authRepository)
+        login.takeCurrentStep()
         val unknown =
             uiState.value == MainActivityUiState.Loading || appearance.value == null || lock.value == LockState.Unknown
         return unknown && createdAt.elapsedNow() < SPLASH_SCREEN_TIMEOUT
@@ -225,15 +232,6 @@ class MainActivityViewModel internal constructor(
     internal companion object {
         val SPLASH_SCREEN_TIMEOUT = 300.milliseconds
     }
-}
-
-/**
- * While the login state is unknown, takes [authRepository]'s current step, as [MainActivityViewModel.keepSplashScreen]
- * explains.
- */
-private fun MutableStateFlow<MainActivityUiState>.takeCurrentStep(authRepository: AuthRepository) {
-    if (value != MainActivityUiState.Loading) return
-    authRepository.currentStep().toMainActivityUiState()?.let { compareAndSet(MainActivityUiState.Loading, it) }
 }
 
 /** A page something outside the app asks to open ([MainActivityViewModel.pageToOpen]). */

@@ -468,20 +468,23 @@ private fun App(
     val pageToOpen by viewModel.pageToOpen.collectAsStateWithLifecycle()
     val linkToOpen by viewModel.linkToOpen.collectAsStateWithLifecycle()
     val shareToOpen by viewModel.shareToOpen.collectAsStateWithLifecycle()
+    // Until TDLib answers, a start from the sign-in hint shows the app but opens nothing another app asked for: the
+    // screens they open need the account, and it may turn out signed out.
+    val loginKnown by viewModel.loginKnown.collectAsStateWithLifecycle()
     // The app's link handler (provided above as LocalUriHandler) for dialog, sheet and popup windows too, which Compose
     // gives the platform's LocalUriHandler.
     ProvideAppUriHandler {
         PingogramApp(
             uiState = uiState,
-            chatToOpen = chatToOpen,
+            chatToOpen = chatToOpen?.takeIf { loginKnown },
             onChatOpened = viewModel::onChatOpened,
-            pageToOpen = pageToOpen,
+            pageToOpen = pageToOpen?.takeIf { loginKnown },
             onPageOpened = { viewModel.setPageToOpen(null) },
             links = links,
-            linkToOpen = linkToOpen,
+            linkToOpen = linkToOpen?.takeIf { loginKnown },
             onLinkOpened = viewModel::onLinkOpened,
             shares = shares,
-            shareToOpen = shareToOpen,
+            shareToOpen = shareToOpen?.takeIf { loginKnown },
             onShareOpened = viewModel::onShareOpened,
             accounts = accountMenu,
         )
