@@ -81,6 +81,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   one. The camera button left the field: Camera is in the attach menu.
 - The attach menu shows all of its options at once, in centred rows that wrap on narrow phones and at large font
   sizes, instead of hiding the last ones under More. Their labels are never cut off.
+- The button that jumps to the newest message sits in the middle above the message field, with "@" above it, and
+  shows how many messages are unread inside it, up to "99+", instead of in a badge on its corner.
 - A private or secret chat's More options has "Chat wallpaper", which opens that chat's own wallpaper page, as
   "Wallpaper for this chat" on the profile does.
 - A conversation's More options now ends, in red, with Report, Clear history, and Leave group, Leave channel or

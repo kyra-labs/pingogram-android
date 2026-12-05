@@ -41,7 +41,7 @@ import kotlinx.collections.immutable.persistentSetOf
  *
  * @property header the top bar's chat; null until the chat is known, and for a chat that cannot be found.
  * @property content the messages, or why there are none.
- * @property unreadCount unread incoming messages, for the badge of the jump-to-bottom button; 0 shows none.
+ * @property unreadCount unread incoming messages, for the jump-to-bottom button's count; 0 shows none.
  * @property transfers how far the files of the loaded messages are downloaded ([downloadableFileId]) and the uploads of
  *   the messages being sent; kept apart from the rest, as they tick ([ChatTransfers]).
  * @property playback the voice message or song in the player; null when none is.

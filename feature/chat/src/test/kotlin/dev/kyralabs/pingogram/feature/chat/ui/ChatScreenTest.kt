@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -256,12 +257,13 @@ class ChatScreenTest {
     fun `a newer page coming in below the newest loaded message leaves the list where it is`() {
         var state by mutableStateOf(longChat(unread = 0, reachedEnd = false))
         setScreen { state }
+        val before = composeRule.onNodeWithContentDescription(NEWEST).getBoundsInRoot()
 
         state = longChat(unread = 0, extra = 5, reachedEnd = false)
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithContentDescription(NEWEST).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Ada, 9:41 AM: Message 0").assertIsNotDisplayed()
+        // Above the jump button's room, where the page's first message may peek in; the list itself does not move.
+        assertEquals(before, composeRule.onNodeWithContentDescription(NEWEST).getBoundsInRoot())
     }
 
     @Test

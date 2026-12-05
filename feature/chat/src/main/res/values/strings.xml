@@ -117,9 +117,9 @@
     <!-- The same in a read forum topic: the next unread topic's name. -->
     <string name="chat_next_topic_action">Next topic: %1$s</string>
     <string name="chat_jump_to_bottom">Scroll to newest messages</string>
-    <!-- The unread count in the badge of the button that scrolls to the newest messages. -->
+    <!-- The unread count in the capsule of the button that scrolls to the newest messages. -->
     <string name="chat_unread_badge">%1$d</string>
-    <!-- An unread count above the badge's limit: %1$d is the limit, 999. -->
+    <!-- An unread count above the capsule's limit: %1$d is the limit, 99. -->
     <string name="chat_unread_badge_overflow">%1$d+</string>
     <!-- On a bubble's corner after its first reaction badges: %1$d more kinds of reaction. -->
     <string name="chat_reactions_more">+%1$d</string>

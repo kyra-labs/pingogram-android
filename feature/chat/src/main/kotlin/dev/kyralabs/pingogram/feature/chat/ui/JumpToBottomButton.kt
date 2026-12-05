@@ -1,20 +1,29 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Badge
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
@@ -25,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -33,22 +41,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Constraints
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
+import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
+import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The jump to the newest message (`docs/DESIGN_SYSTEM.md` §6): a `FloatingActionButton` (56 dp; Material 3 Expressive
- * no longer recommends the small FAB) in `secondaryContainer` / `onSecondaryContainer`, Material's secondary FAB style,
- * as it is not the screen's primary action. The unread count shows in a [Badge] on its corner ([WithCornerBadge], which
- * keeps it on screen at any length), and screen readers hear it with the label. It grows in and out on the motion
- * scheme's fast spatial spring.
+ * The jump to the newest message (`docs/DESIGN_SYSTEM.md` §13.5 "Jump buttons"): a 56 dp filled tonal button in
+ * `secondaryContainer`, raised as an elevated button, round with no unread messages; with some, a pill with the arrow
+ * and the count in a `primary` capsule ([UnreadCapsule]), its width following the count on the default spatial spring
+ * in the layout phase. Its shape morphs while pressed. Screen readers hear the count with the label. It grows in and
+ * out from its own centre on the fast spatial spring.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun JumpToBottomButton(
     visible: Boolean,
@@ -65,23 +76,46 @@ internal fun JumpToBottomButton(
             if (unreadCount > 0) pluralStringResource(R.plurals.chat_unread_count, unreadCount, unreadCount) else null
         val label = stringResource(R.string.chat_jump_to_bottom)
         val resources = LocalResources.current
-        WithCornerBadge(
-            badge = {
-                if (unreadCount > 0) {
-                    Badge { Text(unreadCountText(unreadCount), style = LocalTextStyle.current.numericContent) }
-                }
-            },
+        val height = ButtonDefaults.MediumContainerHeight
+        val spacing = MaterialTheme.spacing
+        FilledTonalButton(
+            onClick = onClick,
+            shapes = ButtonDefaults.shapesFor(height),
+            // Raised as an elevated button is, so it stands off the bubbles it floats over.
+            elevation = ButtonDefaults.elevatedButtonElevation(),
+            modifier =
+                Modifier
+                    .sizeIn(minWidth = height, minHeight = height)
+                    .animateContentSize(motionScheme.defaultSpatialSpec())
+                    .semantics { contentDescription = spokenList(resources, listOf(label, unread)) },
+            // Round around the arrow alone; with the count, its capsule close to the pill's end.
+            contentPadding =
+                PaddingValues(start = spacing.large, end = if (unreadCount > 0) spacing.small else spacing.large),
         ) {
-            FloatingActionButton(
-                onClick = onClick,
-                modifier = Modifier.semantics { contentDescription = spokenList(resources, listOf(label, unread)) },
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) {
-                Icon(painter = painterResource(UiR.drawable.ic_keyboard_arrow_down), contentDescription = null)
-            }
+            Icon(painter = painterResource(UiR.drawable.ic_keyboard_arrow_down), contentDescription = null)
+            if (unreadCount > 0) UnreadCapsule(unreadCount, Modifier.padding(start = spacing.small))
         }
     }
+}
+
+/** The unread count in a `primary` capsule, in `labelLarge` as numbers, capped at "99+" so the pill stays short. */
+@Composable
+private fun UnreadCapsule(
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = unreadCountText(count),
+        modifier =
+            modifier
+                .clearAndSetSemantics {}
+                .background(colors.primary, CircleShape)
+                .padding(horizontal = MaterialTheme.spacing.small, vertical = MaterialTheme.spacing.extraSmall),
+        color = colors.onPrimary,
+        maxLines = 1,
+        style = MaterialTheme.typography.labelLarge.numericContent,
+    )
 }
 
 /**
@@ -124,33 +158,7 @@ internal suspend fun LazyListState.scrollToNewest(spec: AnimationSpec<Float>) {
     scrollToItem(0)
 }
 
-/**
- * [anchor] with [badge] on its top end corner, reaching at most `spacing.extraSmall` past the anchor's end whatever its
- * width, its middle that far below the anchor's top, so a long count ("999+") grows toward the start rather than past
- * the screen's edge, where Material's `BadgedBox` would put it beside a button at the window's margin. Takes the
- * anchor's size; the badge draws outside it.
- */
-@Composable
-internal fun WithCornerBadge(
-    badge: @Composable () -> Unit,
-    anchor: @Composable () -> Unit,
-) {
-    val overhang = MaterialTheme.spacing.extraSmall
-    Layout(contents = listOf(anchor, badge)) { (anchorMeasurables, badgeMeasurables), constraints ->
-        val anchorPlaceable = anchorMeasurables.first().measure(constraints)
-        val badgePlaceable = badgeMeasurables.firstOrNull()?.measure(Constraints())
-        layout(anchorPlaceable.width, anchorPlaceable.height) {
-            anchorPlaceable.placeRelative(0, 0)
-            badgePlaceable?.placeRelative(
-                x = anchorPlaceable.width + overhang.roundToPx() - badgePlaceable.width,
-                // Centred on a line just below the anchor's top, so a taller badge (a large font) covers no more of it.
-                y = overhang.roundToPx() - badgePlaceable.height / 2,
-            )
-        }
-    }
-}
-
-/** The count in the jump button's badge, capped at "999+" so the badge stays small. */
+/** The count in the jump button's capsule, capped at "99+". */
 @Composable
 private fun unreadCountText(count: Int): String =
     if (count > MAX_UNREAD_SHOWN) {
@@ -162,7 +170,7 @@ private fun unreadCountText(count: Int): String =
 /** How many entries from the newest message the jump button glides; it snaps there first when farther. */
 private const val JUMP_GLIDE_ENTRIES = 15
 
-private const val MAX_UNREAD_SHOWN = 999
+private const val MAX_UNREAD_SHOWN = 99
 
 /**
  * What sending does to the list of [content]: a message sent now goes to the bottom of the list, which [scrollToNewest]
@@ -177,7 +185,7 @@ internal fun scrollingToSent(
 /**
  * The jump-to-bottom button, while the list is away from the newest message ([showJump]) or the history does not reach
  * it yet, with [state]'s unread count; [onClick] goes there. "Jump to mention" above it, while [state] has unread
- * mentions, which sends [ChatEvent.JumpToMention].
+ * mentions, which sends [ChatEvent.JumpToMention]. The screen centres both on the conversation's pane.
  */
 @Composable
 internal fun JumpButtonSlot(
@@ -188,22 +196,28 @@ internal fun JumpButtonSlot(
     onEvent: (ChatEvent) -> Unit,
 ) {
     // "Jump to mention" above the jump button (`docs/DESIGN_SYSTEM.md` §13.5), so the jump button never moves as
-    // mentions come and go.
+    // mentions come and go; while "@" shows, the jump button's room stays, so "@" never moves as it comes and goes.
+    val mentions = content is ChatContent.Content && state.unreadMentionCount > 0
     Column(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         JumpToMentionButton(
-            visible = content is ChatContent.Content && state.unreadMentionCount > 0,
+            visible = mentions,
             count = state.unreadMentionCount,
             onClick = { onEvent(ChatEvent.JumpToMention) },
         )
-        JumpToBottomButton(
-            visible = content is ChatContent.Content && (showJump || !content.reachedEnd),
-            unreadCount = state.unreadCount,
-            motionScheme = MaterialTheme.motionScheme,
-            onClick = onClick,
-        )
+        Box(
+            modifier = if (mentions) Modifier.heightIn(min = ButtonDefaults.MediumContainerHeight) else Modifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            JumpToBottomButton(
+                visible = content is ChatContent.Content && (showJump || !content.reachedEnd),
+                unreadCount = state.unreadCount,
+                motionScheme = MaterialTheme.motionScheme,
+                onClick = onClick,
+            )
+        }
     }
 }
 
@@ -241,3 +255,24 @@ private fun JumpToMentionButton(
         }
     }
 }
+
+/** The jump button with no unread messages, 3 and 1,234 ("99+"), and with "Jump to mention" above it. */
+@PingogramPreviews
+@Composable
+private fun JumpButtonsPreview() {
+    PingogramPreview {
+        val spacing = MaterialTheme.spacing
+        FlowRow(
+            modifier = Modifier.padding(spacing.large),
+            horizontalArrangement = Arrangement.spacedBy(spacing.large),
+            verticalArrangement = Arrangement.spacedBy(spacing.large),
+            itemVerticalAlignment = Alignment.Bottom,
+        ) {
+            PREVIEW_UNREAD.forEach { JumpToBottomButton(true, it, MaterialTheme.motionScheme, onClick = {}) }
+            val state = ChatPreviewData.privateChat.copy(unreadCount = PREVIEW_UNREAD[1], unreadMentionCount = 2)
+            JumpButtonSlot(state.content, showJump = true, state = state, onClick = {}, onEvent = {})
+        }
+    }
+}
+
+private val PREVIEW_UNREAD = listOf(0, 3, 1_234)
