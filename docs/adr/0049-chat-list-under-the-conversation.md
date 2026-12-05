@@ -109,11 +109,13 @@ What exists today:
    - Teardown (step 8, owner, 2026-12-04): the way back's last frame does not also dispose of the conversation. In
      that frame only its lifecycle stops, which ends what must end at once (TDLib closes the chat, playback pauses,
      the draft is saved, a recording locks and pauses, the typing indicator ends); it is no longer laid out, drawn,
-     touched, focused or read out, and its endless animations hold still. Its composition is disposed of, and its
-     view models cleared (players, recorders and picked files released, automatic downloads cancelled), in a later
+     touched, focused or read out, and its endless animations hold still. Its composition is disposed of in a later
      frame, once no finger, scroll or fling has moved the list for two frames, and at most 3 s after the way back
      ended. A chat opened before then gets a new conversation; the old one is disposed of, never shown again. The
-     `closeChat.teardown` trace section marks the disposal.
+     `closeChat.teardown` trace section marks the disposal. Its view models are cleared (players, recorders and
+     picked files released, automatic downloads cancelled) after that frame, never in it (step 8b): in a main-thread
+     message of their own, at once if no Compose frame is due, else after the next frame, and at most 1 s later. The
+     `chat.viewModels.clear` trace section marks it.
 
 6. **`docs/PERFORMANCE.md` §4** changes its rule from "coming back from a pushed screen composes the tab anew" to
    name this exception, as it names the viewer's overlay; `docs/ARCHITECTURE.md` (Navigation) describes the Chats
@@ -216,6 +218,17 @@ and clear the view models in a main-thread message posted outside a frame).
   layers. While a conversation covers the list, messages in other chats compose nothing in it.
   - Not yet measured on the S24: Back's first frame, the memory of the kept drawing, and how often the covered list is
     recorded again.
+- **The teardown's view models.** The frame that disposes of the conversation no longer clears its view models: 72 of
+  that frame's 130 samples, 66 of them coroutines resuming inline as they are cancelled, 38 unwinding the exception.
+  They are cleared in a main-thread message of their own after it (decision 5), outside Choreographer's `doFrame`. The
+  message runs at once if no Compose frame is due (no recomposer has pending work). If one is, it runs again after
+  that frame, and at most 1 s after the teardown even with an animation running all along, so within 4 s of Back.
+  The conversation's tabs (forum topics, saved messages) clear theirs the same way.
+  - Input that arrives while the message runs is queued, never lost. It is handled once the message ends, so it can
+    wait for as long as the message runs. A frame is late only if it fell due while the message ran.
+  - Not yet measured on the S24: the disposal frame alone, and how long the message takes. If the frame still misses
+    its deadline, the next step splits the disposal across frames by subtree. If the message takes over 16 ms, the
+    next step counts the conversation's live collectors at teardown.
 
 ## Consequences
 

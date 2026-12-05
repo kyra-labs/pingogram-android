@@ -14,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
@@ -27,6 +26,7 @@ import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRoute
+import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
 import dev.kyralabs.pingogram.core.navigation.ChatRoute as ChatDestination
 
 /**
@@ -97,11 +97,11 @@ fun NavGraphBuilder.chatScreen(
  *
  * Each chat, and each message it is opened at, gets a fresh composition and view model: its own saved UI state (the
  * scroll position), and a [ViewModelStoreOwner][androidx.lifecycle.ViewModelStoreOwner] of its own
- * ([rememberViewModelStoreOwner]), which keeps the view model across rotations and clears it as soon as the pane shows
- * another chat or leaves, closing the chat first. In the store of the Chats tab every chat ever shown would keep its
- * view model, and its messages, until logout (`docs/PERFORMANCE.md` §3). The cost: the view model's `SavedStateHandle`
- * (where the unread divider was) survives rotations but not process death, since the tab's saved state holds only the
- * handles of its own store.
+ * ([rememberConversationViewModelStoreOwner]), which keeps the view model across rotations and clears it once the pane
+ * shows another chat or leaves, closing the chat first: after the frame that disposes of the conversation, never in
+ * it. In the store of the Chats tab every chat ever shown would keep its view model, and its messages, until logout
+ * (`docs/PERFORMANCE.md` §3). The cost: the view model's `SavedStateHandle` (where the unread divider was) survives
+ * rotations but not process death, since the tab's saved state holds only the handles of its own store.
  *
  * A forum topic or message thread opened in the pane (`REQUIREMENTS.md` FR-C9: a topic of the forum's topic list, a
  * post's comments) shows in the pane, in place of what opened it, on Material's shared axis X ([PaneThreads]); back,
@@ -151,9 +151,7 @@ fun ChatPane(
             contentKey = { it.lastOrNull() },
         ) { shown ->
             val top = shown.lastOrNull()
-            // Its view models are cleared as it leaves the composition, traced apart from the rest of the conversation.
-            val owner = tracedDisposal("chat.viewModels.clear") { rememberViewModelStoreOwner() }
-            CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner()) {
                 tracedDisposal("chat.route.dispose") {
                     ChatRoute(
                         chatId = top?.chatId ?: chatId,
