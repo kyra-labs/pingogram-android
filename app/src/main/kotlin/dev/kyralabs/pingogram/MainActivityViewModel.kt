@@ -12,9 +12,12 @@ import dev.kyralabs.pingogram.core.domain.repository.PasscodeRepository
 import dev.kyralabs.pingogram.navigation.ChatToOpen
 import dev.kyralabs.pingogram.share.IncomingShare
 import dev.kyralabs.pingogram.startup.FirstFrameSettings
+import dev.kyralabs.pingogram.startup.LoginHint
 import dev.kyralabs.pingogram.startup.SplashStateTrace
 import dev.kyralabs.pingogram.startup.StartupTrace.APPEARANCE_KNOWN
 import dev.kyralabs.pingogram.startup.StartupTrace.LOCK_KNOWN
+import dev.kyralabs.pingogram.startup.StartupTrace.LOGIN_ASSUMED
+import dev.kyralabs.pingogram.startup.StartupTrace.LOGIN_HINT_WRONG
 import dev.kyralabs.pingogram.startup.StartupTrace.LOGIN_KNOWN
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +51,7 @@ class MainActivityViewModel internal constructor(
     timeSource: TimeSource,
     private val chatLock: Lazy<ChatLockRepository>,
     private val splashTrace: SplashStateTrace = SplashStateTrace.None,
+    loginHint: StateFlow<Boolean?> = MutableStateFlow(false),
 ) : ViewModel() {
     // The locked chats are the shown account's, which the account registry names; asked for when the app first leaves
     // the screen, not while the activity is made, so its creation never waits for the registry's file
@@ -59,6 +63,7 @@ class MainActivityViewModel internal constructor(
         appLockRepository: AppLockRepository,
         passcodeRepository: PasscodeRepository,
         chatLock: dagger.Lazy<ChatLockRepository>,
+        loginHint: LoginHint,
     ) : this(
         authRepository,
         firstFrameSettings.appearance,
@@ -67,13 +72,17 @@ class MainActivityViewModel internal constructor(
         TimeSource.Monotonic,
         lazy { chatLock.get() },
         SplashStateTrace.Platform(),
+        loginHint.signedIn,
     )
 
     private val createdAt = timeSource.markNow()
 
-    private val login = MainLoginState(authRepository)
+    private val login = MainLoginState(authRepository) { splashTrace.mark(LOGIN_HINT_WRONG) }
 
-    /** Whether the account is logged in, from the login steps or, for the splash screen, TDLib's current step. */
+    /**
+     * Whether the account is logged in, from the login steps or, for the splash screen, TDLib's current step; before
+     * TDLib answers, signed in where the shown account's sign-in hint says so ([loginKnown]).
+     */
     val uiState: StateFlow<MainActivityUiState> = login.uiState
 
     /**
@@ -107,6 +116,12 @@ class MainActivityViewModel internal constructor(
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             loginKnown.first { it }
             splashTrace.end(LOGIN_KNOWN)
+        }
+        // Undispatched: a hint already read applies before the first composition, which then shows the app.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            splashTrace.begin(LOGIN_ASSUMED)
+            if (loginHint.first { it != null } == true) login.assumeSignedIn()
+            splashTrace.end(LOGIN_ASSUMED)
         }
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             appearance.first { it != null }
