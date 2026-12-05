@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.gif
 
 import android.graphics.SurfaceTexture
 import android.view.Surface
+import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestScope
@@ -116,6 +117,104 @@ class InlineGifsTest {
             gifs.setFocused(true)
             runCurrent()
             assertEquals(setOf("gif"), players.playing)
+        }
+
+    @Test
+    fun `stops while the animations around it are paused, and plays again after`() =
+        runTest {
+            val gifs = gifs(cap = 2)
+            val slot = gifs.shownSlot("gif")
+            runCurrent()
+
+            gifs.setPaused(true)
+            runCurrent()
+            assertFalse(slot.hasTurn)
+            assertEquals(emptySet<String>(), players.playing)
+
+            gifs.setPaused(false)
+            runCurrent()
+            assertEquals(setOf("gif"), players.playing)
+        }
+
+    @Test
+    fun `held as its screen leaves, a GIF decodes no more and keeps its turn`() =
+        runTest {
+            val gifs = gifs(cap = 2)
+            val slot = gifs.shownSlot("gif")
+            runCurrent()
+
+            gifs.setPlayback(SurfacePlayback.Hold)
+            runCurrent()
+
+            assertTrue(slot.hasTurn)
+            assertEquals(emptySet<String>(), players.playing)
+        }
+
+    @Test
+    fun `while held, out of view or paused, a GIF keeps its turn, and none takes one`() =
+        runTest {
+            val gifs = gifs(cap = 2)
+            val held = gifs.shownSlot("held")
+            runCurrent()
+            gifs.setPlayback(SurfacePlayback.Hold)
+
+            held.visible = false
+            gifs.setPaused(true)
+            gifs.setPaused(false)
+            val arriving = gifs.shownSlot("arriving")
+            held.surface = surface
+            runCurrent()
+
+            assertTrue(held.hasTurn)
+            assertFalse(arriving.hasTurn)
+            assertEquals(emptySet<String>(), players.playing)
+            assertEquals(listOf("held"), players.started)
+        }
+
+    @Test
+    fun `while held, the window losing its focus takes the turns at once`() =
+        runTest {
+            val gifs = gifs(cap = 2)
+            val slot = gifs.shownSlot("gif")
+            runCurrent()
+            gifs.setPlayback(SurfacePlayback.Hold)
+
+            gifs.setFocused(false)
+
+            assertFalse(slot.hasTurn)
+        }
+
+    @Test
+    fun `released, held GIFs give their turns up, and none takes one`() =
+        runTest {
+            val gifs = gifs(cap = 2)
+            val slot = gifs.shownSlot("gif")
+            runCurrent()
+            gifs.setPlayback(SurfacePlayback.Hold)
+
+            gifs.setPlayback(SurfacePlayback.Release)
+            val arriving = gifs.shownSlot("arriving")
+            runCurrent()
+
+            assertFalse(slot.hasTurn)
+            assertFalse(arriving.hasTurn)
+            assertEquals(emptySet<String>(), players.playing)
+        }
+
+    @Test
+    fun `playing again after a hold, a GIF with its turn starts again`() =
+        runTest {
+            val gifs = gifs(cap = 2)
+            gifs.shownSlot("gif")
+            runCurrent()
+            gifs.setPlayback(SurfacePlayback.Hold)
+            runCurrent()
+
+            gifs.setPlayback(SurfacePlayback.Play)
+            runCurrent()
+
+            assertEquals(setOf("gif"), players.playing)
+            assertEquals(listOf("gif", "gif"), players.started)
         }
 
     @Test

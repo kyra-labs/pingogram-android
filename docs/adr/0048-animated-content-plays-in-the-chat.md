@@ -143,8 +143,9 @@ About four stickers on screen, each 512 × 512 at 30 fps drawn at 542 px:
    - No bundled libvpx: it would add a native library and APK size per ABI. It is considered again, as an owner
      decision, only if the platform decoder with GPU conversion is still too slow.
 4. **Shared rules**: playback pauses off screen (the sticker pipeline's rule of a frame not drawn within 250 ms; for a
-   GIF, less than a fifth of the bubble in the window) and when the window loses focus; at most 30 frames per second;
-   reduced motion shows stills.
+   GIF, less than a fifth of the bubble in the window) and when the window loses focus; a GIF holds its frame from Back
+   while its conversation leaves (`0049-chat-list-under-the-conversation.md`); at most 30 frames per second; reduced
+   motion shows stills.
 5. **Power saving**: "Stop autoplay" also stops GIFs in the chat, and "Stop animated stickers and emoji" also stops
    video stickers. Both are on with Battery Saver by default, as today.
 
