@@ -6,7 +6,7 @@
 RESULTS are the *-benchmarkData.json files of a run, or directories holding them (searched recursively), e.g.
 benchmark/build/outputs/connected_android_test_additional_output/, or a baseline file (benchmark/baselines/*.json) to
 check its figures against the budgets. It fails (exit code 1) when a benchmark misses a
-budget of benchmark/budgets.json, or when a time or a memory figure (MemoryUsageMetric's kB) is more than 10% above the
+budget of benchmark/budgets.json, or when a time or a memory figure (dumpsys meminfo's kB) is more than 10% above the
 baseline of the same benchmark (default: the baseline in benchmark/baselines/ named after the device of the run, or the
 only one there). --write-baseline writes the run as a new baseline instead of checking regressions; budgets are checked
 either way. A benchmark whose class has budgets but whose test matches no budget key (a renamed test) is a warning.
@@ -109,7 +109,7 @@ def is_time(key):
 
 
 def is_memory(key):
-    """Whether [key] is a memory figure compared for regressions: MemoryUsageMetric's counters, in kB."""
+    """Whether [key] is a memory figure compared for regressions: the App Summary of dumpsys meminfo, in kB."""
     return key.split(".")[0].endswith("Kb")
 
 

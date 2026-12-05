@@ -152,5 +152,6 @@ What blocks 1.0, in order:
   leaks only on a device, and none has run yet: no leak is known, in B's modules (`feature:calls`, `feature:media`) or
   others'. The first runs on the owner's phone (PERFORMANCE §9 says how) list them here, by module. Owner, then each
   module's owner.
-- **No JankStats in debug builds** (`docs/PERFORMANCE.md` §9): not a dependency yet. A.
+- **JankStats**: not used, by decision (2026-12-05). The frame budgets are checked by the scroll benchmarks' frame
+  timing on a release build (`docs/PERFORMANCE.md` §9); JankStats would add a dependency for debug builds only.
 - **The nightly workflow** (§9 "to add in M2") does not exist. It is only useful with a device in CI. Owner.

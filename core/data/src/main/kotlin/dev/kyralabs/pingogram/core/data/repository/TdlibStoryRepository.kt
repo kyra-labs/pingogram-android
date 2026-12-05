@@ -96,7 +96,7 @@ class TdlibStoryRepository
         }
 
         override suspend fun loadMoreActiveStories(list: StoryList): Outcome<Boolean> =
-            when (val answer = client.request(TdApi.LoadActiveStories(list.toTdStoryList()))) {
+            when (val answer = client.requestWhenReady(TdApi.LoadActiveStories(list.toTdStoryList()))) {
                 is Outcome.Success -> Outcome.Success(true)
 
                 // 404: every chat with active stories is loaded.

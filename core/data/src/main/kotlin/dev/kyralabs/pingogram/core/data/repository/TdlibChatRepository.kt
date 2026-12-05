@@ -109,7 +109,7 @@ class TdlibChatRepository
             list: ChatListType,
             limit: Int,
         ): Outcome<Boolean> =
-            when (val result = client.request(TdApi.LoadChats(list.toTdChatList(), limit))) {
+            when (val result = client.requestWhenReady(TdApi.LoadChats(list.toTdChatList(), limit))) {
                 is Outcome.Success -> Outcome.Success(true)
 
                 // TDLib answers 404 once every chat of the list is loaded, and "Chat list not found" for a folder

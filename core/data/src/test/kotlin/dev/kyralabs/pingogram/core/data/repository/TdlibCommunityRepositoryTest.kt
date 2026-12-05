@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.CommunityAddResult
 import dev.kyralabs.pingogram.core.domain.model.CommunityChat
 import dev.kyralabs.pingogram.core.domain.model.CommunityDetails
 import dev.kyralabs.pingogram.core.domain.model.CommunityRole
+import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
@@ -29,7 +30,7 @@ import org.junit.jupiter.api.Test
 /** Communities: the cache of `updateCommunity`, their full info and its updates, renaming and deleting. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TdlibCommunityRepositoryTest {
-    private val client = FakeTdlibClient()
+    private val client = FakeTdlibClient(authState = AuthState.Ready)
 
     private fun TestScope.repository() = TdlibCommunityRepository(client, backgroundScope)
 
