@@ -241,6 +241,11 @@ and clear the view models in a main-thread message posted outside a frame).
   - `closeChat.list.firstState`: a mark in the first frame that composes a list state other than the one held while
     the list was stopped.
   - `closeChat.navBar.show`: a mark in the frame whose composition shows the floating navigation bar again.
+  - Measured on the S24 (main at `219fb9872`): the list's state lands in frame 1 and its upstream never restarted, so
+    it stays as it is. Frame 2 still rendered both layers for the first time and measured the bar again.
+  - So the first renders get a frame each, and the motion is not delayed. From Back by the button, the conversation's
+    alpha stays under 1 by less than half a colour step: frame 1, which draws it anyway, draws it into its layer, and
+    frame 2 renders only the list's. The bar coming back in frame 2 is placed again, not measured.
 
 ## Consequences
 

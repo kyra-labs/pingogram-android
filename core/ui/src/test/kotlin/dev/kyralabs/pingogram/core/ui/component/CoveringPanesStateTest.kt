@@ -91,9 +91,50 @@ class CoveringPanesStateTest {
         assertTrue(state.hasLeft)
     }
 
-    /** Takes the cover away on [spec], one frame every 1/120 s as on the S24, keeping each frame's progress. */
+    @Test
+    fun `by the button, the cover has a layer from Back's first frame, while the list below stays at 0`() {
+        animate { cover(snap()) }
+        val covering = state.coverAlpha()
+        leaveAt120Hz(ExpressiveMotionScheme.defaultSpatialSpec())
+
+        assertEquals(1f, covering)
+        // Back's first frame: the cover drawn into its own layer (alpha under 1), the list not drawn at all.
+        assertEquals(1f, frames.first())
+        assertEquals(LEAVING_ALPHA, coverAlphas.first())
+        assertTrue(LEAVING_ALPHA < 1f && LEAVING_ALPHA > 1f - 1f / 255)
+        assertEquals(0f, 1f - belowShifts.first())
+        // The next frame draws the list's layer for the first time, the cover's being drawn already.
+        assertTrue(1f - belowShifts[1] > 0f, "the list not drawn in Back's second frame")
+        assertTrue(coverAlphas.all { it <= LEAVING_ALPHA }, "the cover lost its layer on the way out: $coverAlphas")
+        assertEquals(0f, coverAlphas.last())
+    }
+
+    @Test
+    fun `a back gesture keeps the cover's fade, and the list below stays in place`() {
+        animate { cover(snap()) }
+        state.startBack()
+        state.seekBack(0.4f)
+        val seeking = state.coverAlpha()
+        val belowWhileSeeking = state.belowShift()
+
+        assertEquals(0.8f, seeking, 0.0001f)
+        assertEquals(0f, belowWhileSeeking)
+    }
+
+    /** Takes the cover away on [spec], one frame every 1/120 s as on the S24, keeping each frame's values. */
     private fun leaveAt120Hz(spec: AnimationSpec<Float>) =
-        runTest { withContext(FramesAt120Hz { frames += state.progress.value }) { state.uncover(spec) } }
+        runTest {
+            val clock =
+                FramesAt120Hz {
+                    frames += state.progress.value
+                    coverAlphas += state.coverAlpha()
+                    belowShifts += state.belowShift()
+                }
+            withContext(clock) { state.uncover(spec) }
+        }
+
+    private val coverAlphas = mutableListOf<Float>()
+    private val belowShifts = mutableListOf<Float>()
 
     /** A 120 Hz display's frames, one after another, calling [afterFrame] once each frame has run. */
     private class FramesAt120Hz(
