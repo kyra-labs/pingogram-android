@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.AutoLock
 import dev.kyralabs.pingogram.core.domain.model.PasscodeType
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
@@ -24,8 +25,6 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.RadioItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsBody
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsContent
@@ -143,14 +142,10 @@ internal fun PasscodeLockScreen(
         }
     }
     if (state is PasscodeLockUiState.On && state.showTurnOffDialog) {
-        DestructiveDialog(
-            icon = null,
-            texts =
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_passcode_turn_off_dialog_title),
-                    text = stringResource(R.string.settings_passcode_turn_off_dialog_text),
-                    confirm = stringResource(R.string.settings_passcode_turn_off_dialog_confirm),
-                ),
+        ConfirmationDialog(
+            title = stringResource(R.string.settings_passcode_turn_off_dialog_title),
+            text = stringResource(R.string.settings_passcode_turn_off_dialog_text),
+            confirm = stringResource(R.string.settings_passcode_turn_off_dialog_confirm),
             onConfirm = { onEvent(PasscodeLockEvent.ConfirmTurnOff) },
             onDismiss = { onEvent(PasscodeLockEvent.DismissTurnOff) },
         )

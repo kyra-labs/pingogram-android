@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -50,8 +51,6 @@ import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
 import dev.kyralabs.pingogram.feature.settings.ui.account.StepProgress
 import dev.kyralabs.pingogram.feature.settings.ui.preview.SettingsPreviewData
@@ -242,14 +241,11 @@ internal fun ColumnScope.ResetStep(
         onPrimary = { confirm = true },
     )
     if (confirm) {
-        DestructiveDialog(
+        ConfirmationDialog(
             icon = R.drawable.ic_password,
-            texts =
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_two_step_reset_title),
-                    text = stringResource(R.string.settings_two_step_reset_text),
-                    confirm = stringResource(R.string.settings_two_step_reset_confirm),
-                ),
+            title = stringResource(R.string.settings_two_step_reset_title),
+            text = stringResource(R.string.settings_two_step_reset_text),
+            confirm = stringResource(R.string.settings_two_step_reset_confirm),
             onConfirm = {
                 confirm = false
                 onEvent(Event.ConfirmReset)
