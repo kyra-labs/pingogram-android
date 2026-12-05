@@ -229,6 +229,16 @@ and clear the view models in a main-thread message posted outside a frame).
   - Not yet measured on the S24: the disposal frame alone, and how long the message takes. If the frame still misses
     its deadline, the next step splits the disposal across frames by subtree. If the message takes over 16 ms, the
     next step counts the conversation's live collectors at teardown.
+- **Back's first two frames** (the owner's step 8b re-measure: frame 2 over 8.33 ms from vsync to the RenderThread's
+  end in 9 of 10 runs, laying out the list again and drawing two full-screen layers for the first time). Four trace
+  sections tell what the list catches up on there, and in which frame:
+  - `closeChat.list.resume`: around the covered list's lifecycle going from CREATED to RESUMED, with its collectors
+    starting inside it.
+  - `chats.uiState.recompute`: an async section from the chat list state's upstream starting again to its first value.
+    It shows only when the upstream had stopped, more than 5 s after the list stopped collecting it.
+  - `closeChat.list.firstState`: a mark in the first frame that composes a list state other than the one held while
+    the list was stopped.
+  - `closeChat.navBar.show`: a mark in the frame whose composition shows the floating navigation bar again.
 
 ## Consequences
 
