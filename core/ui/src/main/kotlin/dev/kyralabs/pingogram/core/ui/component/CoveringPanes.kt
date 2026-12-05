@@ -23,6 +23,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyralabs.pingogram.core.ui.navigation.Covered
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
+import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
+import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 
 /**
@@ -110,7 +112,15 @@ private fun CoveredLayer(
     }
     LaunchedEffect(owner, state) {
         snapshotFlow { state.coversFully }.collect { fully ->
-            owner.cap = if (fully) Lifecycle.State.CREATED else Lifecycle.State.RESUMED
+            when {
+                fully -> {
+                    owner.cap = Lifecycle.State.CREATED
+                }
+
+                owner.cap != Lifecycle.State.RESUMED -> {
+                    TeardownTrace.section(CloseChatTrace.LIST_RESUME) { owner.cap = Lifecycle.State.RESUMED }
+                }
+            }
         }
     }
     // Under an alpha of 0 its layer is never drawn, but anything that changes in it is recorded again: what animates

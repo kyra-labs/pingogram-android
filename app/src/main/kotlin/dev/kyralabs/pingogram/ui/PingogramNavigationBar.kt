@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
 import dev.kyralabs.pingogram.navigation.TopLevelDestination
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -92,6 +94,12 @@ internal fun FloatingNavigationBar(
     val position = remember { Animatable(if (visible) 1f else 0f) }
     val alpha = remember { Animatable(if (visible) 1f else 0f) }
     val placed = remember { derivedStateOf { alpha.value > 0f } }
+    // Read as the composition applies, so the mark lands in the frame that shows the bar again, not in a later one.
+    val wasVisible = remember { booleanArrayOf(visible) }
+    SideEffect {
+        if (visible && !wasVisible[0]) CloseChatTrace.mark(CloseChatTrace.NAV_BAR_SHOW)
+        wasVisible[0] = visible
+    }
     LaunchedEffect(visible) {
         val target = if (visible) 1f else 0f
         launch {
