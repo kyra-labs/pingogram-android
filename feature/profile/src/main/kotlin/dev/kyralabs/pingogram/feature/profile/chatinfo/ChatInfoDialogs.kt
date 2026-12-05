@@ -1,7 +1,6 @@
 package dev.kyralabs.pingogram.feature.profile.chatinfo
 
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import dev.kyralabs.pingogram.core.domain.model.GroupKind
@@ -11,8 +10,8 @@ import dev.kyralabs.pingogram.feature.profile.R
 
 /**
  * The info page's confirmations (`docs/DESIGN_SYSTEM.md` §6 "Dialogs": `AlertDialog`s for destructive confirmations):
- * leaving, deleting for everyone and clearing the history, each naming the chat ([title]) and its confirm button in
- * `error`; and the link's QR code in a sheet ([QrCodeSheet]). "Cancel" closes a dialog.
+ * leaving, deleting for everyone and clearing the history, each a [ConfirmationDialog] naming the chat ([title])
+ * with its confirm button in `error`; and the link's QR code in a sheet ([QrCodeSheet]). "Cancel" closes a dialog.
  */
 @Composable
 internal fun ChatInfoDialogs(
@@ -24,21 +23,24 @@ internal fun ChatInfoDialogs(
     val isChannel = kind == GroupKind.Channel
     // The title, isolated: each text keeps its language's direction around it.
     val name = title.bidiIsolated()
+    val onConfirm = { onEvent(ChatInfoEvent.Confirm) }
+    val onDismiss = { onEvent(ChatInfoEvent.DismissDialog) }
     when (dialog) {
         ChatInfoDialog.Leave -> {
-            DestructiveDialog(
+            ConfirmationDialog(
                 title =
                     stringResource(
                         if (isChannel) R.string.chat_info_leave_channel_title else R.string.chat_info_leave_group_title,
                     ),
                 text = stringResource(R.string.chat_info_leave_text, name).bidiIsolated(),
                 confirm = stringResource(R.string.chat_info_action_leave),
-                onEvent = onEvent,
+                onConfirm = onConfirm,
+                onDismiss = onDismiss,
             )
         }
 
         ChatInfoDialog.Delete -> {
-            DestructiveDialog(
+            ConfirmationDialog(
                 title =
                     stringResource(
                         if (isChannel) {
@@ -49,16 +51,18 @@ internal fun ChatInfoDialogs(
                     ),
                 text = stringResource(R.string.chat_info_delete_text, name).bidiIsolated(),
                 confirm = stringResource(R.string.chat_info_delete_confirm),
-                onEvent = onEvent,
+                onConfirm = onConfirm,
+                onDismiss = onDismiss,
             )
         }
 
         ChatInfoDialog.ClearHistory -> {
-            DestructiveDialog(
+            ConfirmationDialog(
                 title = stringResource(R.string.chat_info_clear_history_title),
                 text = stringResource(R.string.chat_info_clear_history_text, name).bidiIsolated(),
                 confirm = stringResource(R.string.chat_info_clear_history_confirm),
-                onEvent = onEvent,
+                onConfirm = onConfirm,
+                onDismiss = onDismiss,
             )
         }
 
@@ -72,23 +76,4 @@ internal fun ChatInfoDialogs(
 
         null -> {}
     }
-}
-
-/**
- * A destructive confirmation: [title], [text], "Cancel", and [confirm] in `error`, which sends [ChatInfoEvent.Confirm].
- */
-@Composable
-internal fun DestructiveDialog(
-    title: String,
-    text: String,
-    confirm: String,
-    onEvent: (ChatInfoEvent) -> Unit,
-) {
-    ConfirmationDialog(
-        title = title,
-        text = text,
-        confirm = confirm,
-        onConfirm = { onEvent(ChatInfoEvent.Confirm) },
-        onDismiss = { onEvent(ChatInfoEvent.DismissDialog) },
-    )
 }
