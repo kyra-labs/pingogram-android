@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
@@ -41,10 +42,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStore
 internal fun SavedMessagesConversation(
     messageId: Long?,
     conversation: @Composable (topic: MessageTopic?, messageId: Long?) -> Unit,
-    viewModel: SavedTabsViewModel = hiltViewModel(key = "saved-tabs"),
-    tagsViewModel: SavedTagsViewModel = hiltViewModel(key = "saved-tags"),
-    bookmarksViewModel: SavedBookmarksViewModel = hiltViewModel(key = "saved-bookmarks"),
 ) {
+    val (viewModel, tagsViewModel, bookmarksViewModel) = savedViewModels()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tagsState by tagsViewModel.uiState.collectAsStateWithLifecycle()
     // The message a tag's list opened, which "All" shows; null for where the conversation was opened at.
@@ -105,6 +104,17 @@ internal fun SavedMessagesConversation(
         }
     }
 }
+
+/** Saved Messages' view models, their making traced ([OpenChatTrace.SAVED_VIEW_MODELS]). */
+@Composable
+private fun savedViewModels(): Triple<SavedTabsViewModel, SavedTagsViewModel, SavedBookmarksViewModel> =
+    OpenChatTrace.section(OpenChatTrace.SAVED_VIEW_MODELS) {
+        Triple(
+            hiltViewModel(key = "saved-tabs"),
+            hiltViewModel(key = "saved-tags"),
+            hiltViewModel(key = "saved-bookmarks"),
+        )
+    }
 
 /** What the conversation's place shows: a tag's messages, or the conversation where [tag] is null. */
 private data class TagView(

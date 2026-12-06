@@ -161,7 +161,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * text field takes the focus once it shows.
  */
 @Suppress(
-    "LongParameterList", // The chat and where in it, what it opens elsewhere, and its view models.
+    "LongParameterList", // The chat and where in it, and what it opens elsewhere.
     // Wires the view models' state, effects and sheets in one place, the screen and its sheets in the provider of
     // the custom emoji they draw.
     "LongMethod",
@@ -188,59 +188,65 @@ internal fun ConversationRoute(
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
     onLeft: (() -> Unit)? = onBack,
-    viewModel: ChatViewModel =
-        hiltViewModel<ChatViewModel, ChatViewModel.Factory>(key = "chat-$chatId-$topic") {
-            it.create(chatId, messageId, topic)
-        },
-    panelViewModel: EmojiPanelViewModel =
+) {
+    // Made here rather than as default arguments, so their making is traced (docs/PERFORMANCE.md §9): an async step,
+    // as a section holds one call that returns one value.
+    OpenChatTrace.beginStep(OpenChatTrace.VIEW_MODELS)
+    val viewModel: ChatViewModel =
+        OpenChatTrace.section(OpenChatTrace.CHAT_VIEW_MODEL) {
+            hiltViewModel<ChatViewModel, ChatViewModel.Factory>(key = "chat-$chatId-$topic") {
+                it.create(chatId, messageId, topic)
+            }
+        }
+    val panelViewModel: EmojiPanelViewModel =
         hiltViewModel<EmojiPanelViewModel, EmojiPanelViewModel.Factory>(key = "emoji-panel-$chatId") {
             it.create(chatId)
-        },
-    connectionViewModel: ChatConnectionViewModel = hiltViewModel(),
-    sendKeysViewModel: SendKeysViewModel = hiltViewModel(),
-    doubleTapViewModel: DoubleTapViewModel = hiltViewModel(),
-    welcomeViewModel: WelcomePackViewModel =
+        }
+    val connectionViewModel: ChatConnectionViewModel = hiltViewModel()
+    val sendKeysViewModel: SendKeysViewModel = hiltViewModel()
+    val doubleTapViewModel: DoubleTapViewModel = hiltViewModel()
+    val welcomeViewModel: WelcomePackViewModel =
         hiltViewModel<WelcomePackViewModel, WelcomePackViewModel.Factory>(key = "welcome-$chatId") {
             it.create(chatId)
-        },
-    birthdaysViewModel: BirthdaySuggestionsViewModel =
+        }
+    val birthdaysViewModel: BirthdaySuggestionsViewModel =
         hiltViewModel<BirthdaySuggestionsViewModel, BirthdaySuggestionsViewModel.Factory>(key = "birthdays-$chatId") {
             it.create(chatId)
-        },
-    actionBarViewModel: ChatActionBarViewModel =
+        }
+    val actionBarViewModel: ChatActionBarViewModel =
         hiltViewModel<ChatActionBarViewModel, ChatActionBarViewModel.Factory>(key = "actionbar-$chatId") {
             it.create(chatId)
-        },
-    aiEditorViewModel: AiEditorViewModel =
+        }
+    val aiEditorViewModel: AiEditorViewModel =
         hiltViewModel<AiEditorViewModel, AiEditorViewModel.Factory>(key = "ai-editor-$chatId") {
             it.create(chatId)
-        },
-    reminderViewModel: ReminderSheetViewModel =
+        }
+    val reminderViewModel: ReminderSheetViewModel =
         hiltViewModel<ReminderSheetViewModel, ReminderSheetViewModel.Factory>(key = "reminder-$chatId") {
             it.create(chatId)
-        },
-    keywordMatchViewModel: KeywordMatchViewModel =
+        }
+    val keywordMatchViewModel: KeywordMatchViewModel =
         hiltViewModel<KeywordMatchViewModel, KeywordMatchViewModel.Factory>(key = "keyword-$chatId-$messageId") {
             it.create(chatId, messageId)
-        },
-    wallpaperViewModel: ChatWallpaperViewModel =
+        }
+    val wallpaperViewModel: ChatWallpaperViewModel =
         hiltViewModel<ChatWallpaperViewModel, ChatWallpaperViewModel.Factory>(key = "wallpaper-$chatId") {
             it.create(chatId)
-        },
-    localNameViewModel: ChatLocalNameViewModel =
+        }
+    val localNameViewModel: ChatLocalNameViewModel =
         hiltViewModel<ChatLocalNameViewModel, ChatLocalNameViewModel.Factory>(key = "local-name-$chatId") {
             it.create(chatId)
-        },
-    mutedWordsViewModel: ChatMutedWordsViewModel =
+        }
+    val mutedWordsViewModel: ChatMutedWordsViewModel =
         hiltViewModel<ChatMutedWordsViewModel, ChatMutedWordsViewModel.Factory>(key = "muted-words-$chatId") {
             it.create(chatId)
-        },
-    listenViewModel: ListenViewModel =
-        hiltViewModel<ListenViewModel, ListenViewModel.Factory>(key = "listen-$chatId") { it.create(chatId) },
-    emojiPackViewModel: EmojiPackViewModel = hiltViewModel(key = "emoji-pack-$chatId"),
-    menuViewModel: ChatMenuViewModel =
-        hiltViewModel<ChatMenuViewModel, ChatMenuViewModel.Factory>(key = "menu-$chatId") { it.create(chatId) },
-) {
+        }
+    val listenViewModel: ListenViewModel =
+        hiltViewModel<ListenViewModel, ListenViewModel.Factory>(key = "listen-$chatId") { it.create(chatId) }
+    val emojiPackViewModel: EmojiPackViewModel = hiltViewModel(key = "emoji-pack-$chatId")
+    val menuViewModel: ChatMenuViewModel =
+        hiltViewModel<ChatMenuViewModel, ChatMenuViewModel.Factory>(key = "menu-$chatId") { it.create(chatId) }
+    OpenChatTrace.endStep(OpenChatTrace.VIEW_MODELS)
     val conversation by viewModel.uiState.collectAsStateWithLifecycle()
     // The chat's name on this phone (REQUIREMENTS.md FR-X20) titles its own conversation; a topic or thread keeps its
     // header.

@@ -1022,8 +1022,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     inside it.
 - `androidx.tracing` sections: `openChat`, `closeChat`, `applyUpdates`, `buildBubble`, `decodeSticker`. Inside
   `openChat`, `OpenChatTrace` names what a long frame of the open holds: the tap's wait for the prefetch and the
-  pane's enter (`openChat.prefetchWait`, `openChat.enter`, async); what the main view model starts
-  (`chat.vm.start`); the state's first value
+  pane's enter (`openChat.prefetchWait`, `openChat.enter`, async); the view models made (`saved.viewModels`,
+  `chat.viewModels` async, `chat.vm.chat`) and what the main one starts (`chat.vm.start`); the state's first value
   (`chat.uiState.first`, async); the message list's measures (`chat.messages.measure`) and the bubble texts built
   (`chat.bubble.annotate`); and marks where what the chat opens as is known (`chat.opening.resolve`), its first
   content composes (`chat.content.first`), its GIFs and wallpaper colors arrive (`chat.gifs.ready`,

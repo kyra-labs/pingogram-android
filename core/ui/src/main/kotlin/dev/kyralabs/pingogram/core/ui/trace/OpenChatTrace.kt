@@ -24,6 +24,15 @@ object OpenChatTrace {
     /** Mark: what the chat opens as (a conversation, Saved Messages, a forum's topics) is known. */
     const val OPENING_RESOLVE = "chat.opening.resolve"
 
+    /** Section: Saved Messages' own view models made. */
+    const val SAVED_VIEW_MODELS = "saved.viewModels"
+
+    /** Async: the conversation's view models made, [CHAT_VIEW_MODEL] among them; a step, as they are several values. */
+    const val VIEW_MODELS = "chat.viewModels"
+
+    /** Section: the conversation's main view model made. */
+    const val CHAT_VIEW_MODEL = "chat.vm.chat"
+
     /** Section: what the main view model starts on the main thread once its first frame is done. */
     const val VM_START = "chat.vm.start"
 
