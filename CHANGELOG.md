@@ -171,6 +171,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   browser can open it instead of crashing.
 - Replying from a Conversation widget to a locked chat asks for the passcode first, and shows nothing of the
   chat until it is opened.
+- A locked channel no longer counts toward the Chats tab's Feed button, nor makes it show.
 - With several accounts, pictures and animated stickers come from the account on screen, and the account
   switcher shows each account's own photo, instead of another account's file with the same number.
 - With large text, the mentions and archive counts on the Chats header's buttons stay whole and leave their icon
