@@ -53,12 +53,13 @@ class CoveringPanesState(
     }
 
     /**
-     * Whether the layer below holds its endless animations still: while it is covered fully, and from Back by the
-     * button until the way out's last frame, so the layer it fades in on stays as first rendered. Not after a back
-     * gesture, which started and showed it at full alpha from its first frame.
+     * Whether the layer below holds its endless animations still: while the cover comes in over it, so they take none
+     * of the way in's frames; while it is covered fully; and from Back by the button until the way out's last frame,
+     * so the layer it fades in on stays as first rendered. Not after a back gesture, which started and showed it at
+     * full alpha from its first frame.
      */
     internal val holdsBelow: Boolean by derivedStateOf {
-        coversFully || (!isCovering && !leavesByGesture && progress.value > 0f)
+        isEntering || coversFully || (!isCovering && !leavesByGesture && progress.value > 0f)
     }
 
     /**
