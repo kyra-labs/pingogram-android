@@ -71,10 +71,10 @@ import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.ui.component.BottomFade
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
-import dev.kyralabs.pingogram.core.ui.component.LoadingIndicatorDelay
 import dev.kyralabs.pingogram.core.ui.component.DeleteChatDialog
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
+import dev.kyralabs.pingogram.core.ui.component.LoadingIndicatorDelay
 import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarInsets
 import dev.kyralabs.pingogram.core.ui.component.ScrollToTopOnReselect
 import dev.kyralabs.pingogram.core.ui.component.floatingToolbarInsets
@@ -102,8 +102,8 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import dev.kyralabs.pingogram.core.ui.R as UiR
 import kotlin.time.Duration.Companion.seconds
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A chat list (`REQUIREMENTS.md` FR-L1–L5, FR-L8, FR-L9; `docs/DESIGN_SYSTEM.md` §6): the Chats tab, under its large
@@ -358,7 +358,10 @@ private fun FolderListContent(args: FolderListArgs) {
             val loading = stringResource(R.string.chat_list_loading)
             Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) {
                 // Longer than TDLib takes to open at a start, so the screen stays still until the chats come.
-                DelayedLoadingIndicator(Modifier.semantics { contentDescription = loading }, delay = ChatListLoadingDelay)
+                DelayedLoadingIndicator(
+                    Modifier.semantics { contentDescription = loading },
+                    delay = ChatListLoadingDelay,
+                )
             }
         }
 

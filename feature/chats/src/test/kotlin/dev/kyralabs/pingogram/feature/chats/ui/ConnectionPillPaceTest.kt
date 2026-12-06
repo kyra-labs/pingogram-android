@@ -91,7 +91,9 @@ class ConnectionPillPaceTest {
     /** What the header shows, collected from now on. */
     private fun TestScope.shown(): List<ConnectionStatus> {
         val shown = mutableListOf<ConnectionStatus>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { status.pacedForPill().collect { shown += it } }
+        backgroundScope.launch(
+            UnconfinedTestDispatcher(testScheduler),
+        ) { status.pacedForPill().collect { shown += it } }
         return shown
     }
 }
