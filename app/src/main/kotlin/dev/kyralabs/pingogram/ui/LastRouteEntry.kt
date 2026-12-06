@@ -32,4 +32,3 @@ internal class LastRouteEntry(
 
 /** A [LastRouteEntry] for route [T]. */
 internal inline fun <reified T : Any> lastRouteEntry(): LastRouteEntry = LastRouteEntry { it.hasRoute<T>() }
-
