@@ -240,7 +240,7 @@ class DockedSearchTest {
         awaitRow(ADA_TITLE)
         searchButton().performClick()
         composeRule.waitForIdle()
-        val last = LastSearchEntry().apply { saw(navController.currentBackStackEntry) }
+        val last = lastRouteEntry<SearchRoute>().apply { saw(navController.currentBackStackEntry) }
         assertTrue(last.mayBeOnStack())
 
         pressBack()
