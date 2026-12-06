@@ -199,6 +199,8 @@ internal fun ChatsListDetail(
     HandOverOnResize(twoPanes, overList, opener)
     ShowChatEffect(chatToShow, opener, onChatShown)
     val tapChat = rememberChatTap(prefetch, scope, twoPanes, opener)
+    // The chat a row last said is the user's own Saved Messages: its conversation need not find out what it is.
+    var savedMessagesChat by remember { mutableStateOf<Long?>(null) }
     // What was last shown keeps its pane while the pane leaves, so it does not turn empty as it slides out.
     var lastChatId by remember { mutableStateOf<Long?>(null) }
     var lastExtra by remember { mutableStateOf<ChatsPaneContent?>(null) }
@@ -225,6 +227,7 @@ internal fun ChatsListDetail(
                 onOpenScheduledMessages = onOpenScheduledMessages,
                 onOpenWallpaper = onOpenWallpaper,
                 onOpenMiniApp = onOpenMiniApp,
+                savedMessages = chatId == savedMessagesChat,
             )
         },
         modifier = if (twoPanes) modifier.background(MaterialTheme.colorScheme.surfaceContainer) else modifier,
@@ -265,6 +268,10 @@ internal fun ChatsListDetail(
                                     onOpenArchive = onOpenArchive,
                                     // Only a tap in the list reads the chat's messages ahead (audit F1).
                                     onOpenChat = { keyboard.opening(it, twoPanes) { tapChat(it) } },
+                                    onOpenSavedMessages = {
+                                        savedMessagesChat = it
+                                        keyboard.opening(it, twoPanes) { tapChat(it) }
+                                    },
                                     onOpenNewChat = onOpenNewChat,
                                     onOpenStory = onOpenStory,
                                     onNewStory = onNewStory,
@@ -312,6 +319,7 @@ internal fun ChatsListDetail(
                             onOpenMiniApp = onOpenMiniApp,
                             // Beside the list too, where it has no back button: a chat left or deleted closes.
                             onLeft = opener::closeChat,
+                            savedMessages = chatId == savedMessagesChat,
                         )
                     } else {
                         NoChatSelected()

@@ -119,7 +119,7 @@ internal fun ChatRow(
     ) {
         ChatListItem(
             item = item,
-            onClick = { onEvent(ChatListEvent.ChatClicked(item.id)) },
+            onClick = { onEvent(ChatListEvent.ChatClicked(item.id, savedMessages = item.isSavedMessages)) },
             modifier =
                 Modifier.semantics {
                     if (selectionMode) {

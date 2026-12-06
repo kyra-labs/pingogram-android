@@ -136,6 +136,23 @@ class ChatListScreenTest {
         assertEquals(listOf(ChatListEvent.ChatClicked(GRACE_ID)), events)
     }
 
+    @Test
+    fun `a tap on the user's own Saved Messages says it is, and on another chat does not`() {
+        val rows =
+            ChatListPreviewData.items
+                .map { if (it.id == GRACE_ID) it.copy(isSavedMessages = true) else it }
+                .toPersistentList()
+        setScreen(ChatListPreviewData.content.copy(content = ChatListContent.Content(rows)))
+
+        row(GRACE).performClick()
+        row(ADA).performClick()
+
+        assertEquals(
+            listOf(ChatListEvent.ChatClicked(GRACE_ID, savedMessages = true), ChatListEvent.ChatClicked(ADA_ID)),
+            events,
+        )
+    }
+
     // Screen readers
 
     @Test

@@ -57,7 +57,8 @@ import kotlinx.coroutines.launch
  * [onEditFolder] with its folder (null for "All chats"), and offers "Edit folder" only where it is given. The header's
  * search and account buttons do what [headerActions] says; its status line reads [ChatListViewModel.summary]. A row
  * of the "Keyword alerts" tab opens its chat at its match through [onOpenMessage], or as any row without it. A topic a
- * forum's row names opens through [onOpenTopic], or the forum without it.
+ * forum's row names opens through [onOpenTopic], or the forum without it. The user's own Saved Messages opens through
+ * [onOpenSavedMessages], which knows it is (as any chat without it).
  */
 @Composable
 internal fun ChatListRoute(
@@ -72,6 +73,7 @@ internal fun ChatListRoute(
     headerActions: ChatListHeaderActions? = null,
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     onOpenTopic: ((chatId: Long, topicId: Int) -> Unit)? = null,
+    onOpenSavedMessages: (chatId: Long) -> Unit = onOpenChat,
     viewModel: ChatListViewModel =
         hiltViewModel<ChatListViewModel, ChatListViewModel.Factory> { it.create(ChatListKind.Chats) },
     storyRings: StoryRingsViewModel = hiltViewModel(),
@@ -114,6 +116,7 @@ internal fun ChatListRoute(
                     onBack = {},
                     onOpenMessage = onOpenMessage ?: { chatId, _ -> onOpenChat(chatId) },
                     onOpenTopic = onOpenTopic ?: { chatId, _ -> onOpenChat(chatId) },
+                    onOpenSavedMessages = onOpenSavedMessages,
                 ),
             modifier = modifier,
             openChatId = openChatId,
@@ -195,7 +198,7 @@ internal fun ArchivedChatsRoute(
 /**
  * Where a chat list leads: the archive, a chat (at a message: a keyword alert's match, or the chat where [onOpenMessage]
  * is not given; a forum's topic, or the forum where [onOpenTopic] is not given), the New chat screen, back, and the
- * archive's settings.
+ * archive's settings. The user's own Saved Messages opens through [onOpenSavedMessages], which knows it is.
  */
 private class ChatListNavigation(
     val onOpenArchive: () -> Unit,
@@ -205,6 +208,7 @@ private class ChatListNavigation(
     val onOpenArchiveSettings: () -> Unit = {},
     val onOpenMessage: (chatId: Long, messageId: Long) -> Unit = { chatId, _ -> onOpenChat(chatId) },
     val onOpenTopic: (chatId: Long, topicId: Int) -> Unit = { chatId, _ -> onOpenChat(chatId) },
+    val onOpenSavedMessages: (chatId: Long) -> Unit = onOpenChat,
 ) {
     /** Opens [effect]'s chat, at its message or in its topic if it names one. */
     fun open(effect: ChatListEffect.OpenChat) {
@@ -213,6 +217,7 @@ private class ChatListNavigation(
         when {
             messageId != null -> onOpenMessage(effect.chatId, messageId)
             topicId != null -> onOpenTopic(effect.chatId, topicId)
+            effect.savedMessages -> onOpenSavedMessages(effect.chatId)
             else -> onOpenChat(effect.chatId)
         }
     }

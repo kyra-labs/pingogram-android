@@ -61,7 +61,8 @@ import dev.kyralabs.pingogram.core.navigation.SearchRoute as SearchDestination
  * menu. A row of the "Keyword alerts" tab (board 30) opens its chat at its match through [onOpenMessage], as a found
  * message opens; without it, as any row. A topic a forum's row names (its newest topic's tab, the names after it) opens
  * that topic's conversation through [onOpenTopic], as Telegram's apps do; without it, the forum. Its rows on screen can
- * take the focus through [rowFocus].
+ * take the focus through [rowFocus]. The user's own Saved Messages opens through [onOpenSavedMessages], which then
+ * knows it is, or as any chat without it.
  */
 @Composable
 fun ChatListPane(
@@ -77,6 +78,7 @@ fun ChatListPane(
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     onOpenTopic: ((chatId: Long, topicId: Int) -> Unit)? = null,
     rowFocus: ChatRowFocus? = null,
+    onOpenSavedMessages: (chatId: Long) -> Unit = onOpenChat,
 ) {
     CompositionLocalProvider(LocalChatRowFocus provides rowFocus) {
         ChatListRoute(
@@ -91,6 +93,7 @@ fun ChatListPane(
             headerActions = headerActions,
             onOpenMessage = onOpenMessage,
             onOpenTopic = onOpenTopic,
+            onOpenSavedMessages = onOpenSavedMessages,
         )
     }
 }
