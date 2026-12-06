@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -72,6 +73,21 @@ class DefaultChatLockRepositoryTest {
 
             chats.setLocked(setOf(1), locked = false)
             assertEquals(setOf(2L), chats.lockedChatIds.first())
+        }
+
+    @Test
+    fun `the locked chats are read once for all the screens that hide them`() =
+        runTest {
+            val chats = repository()
+            val seen = List(SCREENS) { MutableStateFlow<Set<Long>?>(null) }
+            seen.forEach { screen -> backgroundScope.launch { chats.lockedChatIds.collect { screen.value = it } } }
+            runCurrent()
+
+            chats.setLocked(setOf(1, 2), locked = true)
+            runCurrent()
+
+            assertEquals(1, storage.ids.subscriptionCount.value)
+            assertEquals(List(SCREENS) { setOf(1L, 2L) }, seen.map { it.value })
         }
 
     @Test
@@ -160,5 +176,10 @@ class DefaultChatLockRepositoryTest {
             this.ids.value = ids
             return Outcome.Success(Unit)
         }
+    }
+
+    private companion object {
+        /** The list, its header, the archive row, Catch-up and the folders beside the list, say. */
+        const val SCREENS = 8
     }
 }

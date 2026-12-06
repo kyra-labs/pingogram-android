@@ -92,6 +92,9 @@ class TdlibChatRepository
         /** Each list's sorted chats, shared by its collectors ([chatList]). */
         private val lists = ConcurrentHashMap<ChatListType, Flow<ImmutableList<Chat>>>()
 
+        /** Each list's unread chat count, shared by its collectors ([unreadChatCount]). */
+        private val unreadChatCounts = ConcurrentHashMap<ChatListType, Flow<UnreadChatCount>>()
+
         override fun chatList(list: ChatListType): Flow<ImmutableList<Chat>> =
             lists.computeIfAbsent(list) {
                 store.state
@@ -161,7 +164,13 @@ class TdlibChatRepository
             store.state.map { it.mainChatListPosition }.distinctUntilChanged()
 
         override fun unreadChatCount(list: ChatListType): Flow<UnreadChatCount> =
-            store.state.map { it.unreadChatCounts[list] ?: UnreadChatCount.None }.distinctUntilChanged()
+            unreadChatCounts.computeIfAbsent(list) {
+                store.state
+                    .map { it.unreadChatCounts[list] ?: UnreadChatCount.None }
+                    .distinctUntilChanged()
+                    // Read once per update for all the tabs, headers and badges that show it, while any does.
+                    .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
+            }
 
         override fun unreadMessageCount(list: ChatListType): Flow<UnreadMessageCount> =
             store.state.map { it.unreadMessageCounts[list] ?: UnreadMessageCount.None }.distinctUntilChanged()
