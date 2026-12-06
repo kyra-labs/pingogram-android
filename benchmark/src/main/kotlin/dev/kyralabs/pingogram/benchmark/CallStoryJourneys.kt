@@ -62,10 +62,15 @@ internal fun MacrobenchmarkScope.storyRings(): UiObject2? {
     return device.wait(Until.findObject(By.res(STORY_RINGS)), RINGS_WAIT_MS)
 }
 
-/** Flings the story rings towards their end and back, opening none. */
+/**
+ * Flings the story rings towards their end and back, opening none, and only as far as they scroll. A sideways fling
+ * the row cannot take reaches the chat list under it, which may swipe to another folder tab and leave the row behind:
+ * so a row that fits the screen (only the user's own ring, say) is not flung at all, and the flings stop at each end.
+ */
 internal fun MacrobenchmarkScope.scrollStoryRings() {
-    fling(Direction.RIGHT) { storyRingsRow() }
-    fling(Direction.LEFT) { storyRingsRow() }
+    if (!storyRingsRow().isScrollable) return
+    fling(Direction.RIGHT, stopAtEnd = true) { storyRingsRow() }
+    fling(Direction.LEFT, stopAtEnd = true) { storyRingsRow() }
 }
 
 /** The story rings, found afresh: a row found in an earlier block may be stale. */

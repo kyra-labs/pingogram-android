@@ -120,18 +120,22 @@ internal fun MacrobenchmarkScope.scrollConversation() {
 /**
  * [FLINGS] flings in [direction] of the list [find] returns, each followed by a wait until the app is idle, inside the
  * [margins] set on it: by default clear of the system's back gesture along the sides. The list is found again before
- * each fling: scrolling can replace its node, and a fling on the old one throws `StaleObjectException`.
+ * each fling: scrolling can replace its node, and a fling on the old one throws `StaleObjectException`. With
+ * [stopAtEnd], the flings stop once the list reports its end, so none lands on a list that no longer scrolls: there a
+ * sideways gesture can reach what holds the list instead.
  */
 internal fun MacrobenchmarkScope.fling(
     direction: Direction,
     margins: (UiObject2) -> Unit = { it.setGestureMargin(device.displayWidth / GESTURE_MARGIN_FRACTION) },
+    stopAtEnd: Boolean = false,
     find: () -> UiObject2,
 ) {
     repeat(FLINGS) {
         val list = find()
         margins(list)
-        list.fling(direction)
+        val scrollsOn = list.fling(direction)
         device.waitForIdle()
+        if (stopAtEnd && !scrollsOn) return
     }
 }
 
