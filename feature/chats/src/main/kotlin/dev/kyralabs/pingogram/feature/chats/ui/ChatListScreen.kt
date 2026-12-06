@@ -74,6 +74,7 @@ import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.DeleteChatDialog
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
+import dev.kyralabs.pingogram.core.ui.component.LoadingIndicatorDelay
 import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarInsets
 import dev.kyralabs.pingogram.core.ui.component.ScrollToTopOnReselect
 import dev.kyralabs.pingogram.core.ui.component.floatingToolbarInsets
@@ -101,6 +102,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -355,7 +357,11 @@ private fun FolderListContent(args: FolderListArgs) {
         ChatListContent.Loading -> {
             val loading = stringResource(R.string.chat_list_loading)
             Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) {
-                DelayedLoadingIndicator(Modifier.semantics { contentDescription = loading })
+                // Longer than TDLib takes to open at a start, so the screen stays still until the chats come.
+                DelayedLoadingIndicator(
+                    Modifier.semantics { contentDescription = loading },
+                    delay = ChatListLoadingDelay,
+                )
             }
         }
 
@@ -600,6 +606,12 @@ private fun ChatListError(
 
 /** How close to its end the list asks for more chats: about a page of rows ahead of the user. */
 private const val LOAD_MORE_THRESHOLD = 20
+
+/**
+ * How long a list loads its first chats before its loading indicator shows: longer than TDLib takes to open and send
+ * them at a start, so nothing animates meanwhile. Other screens keep [LoadingIndicatorDelay].
+ */
+internal val ChatListLoadingDelay = 1.seconds
 
 private const val CHAT_ROW = "chat"
 

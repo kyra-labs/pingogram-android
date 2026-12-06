@@ -417,7 +417,7 @@ class ChatListViewModel internal constructor(
     val uiState: StateFlow<ChatListUiState> =
         combine(
             listState,
-            connectionRepository.connectionStatus,
+            connectionRepository.connectionStatus.pacedForPill(),
             // The tabs' counts at the counts' pace, the tabs themselves at once; the rows follow every change.
             combine(folderTabs, feedTab, ::Pair).distinctUntilChanged().atCountPace(shapeOf = ::tabsShape),
             archive,

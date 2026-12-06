@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.folder
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -89,11 +90,14 @@ class ChatListViewModelTest : ChatListViewModelHarness() {
         }
 
     @Test
-    fun `the connection status is shown`() =
+    fun `the connection status is shown once it lasted a second`() =
         runTest {
             val viewModel = viewModel()
 
             connection.connectionStatus.value = ConnectionStatus.WaitingForNetwork
+            runCurrent()
+            assertEquals(ConnectionStatus.Ready, viewModel.state.connection)
+            advanceTimeBy(ConnectionPillDelay)
             runCurrent()
 
             assertEquals(ConnectionStatus.WaitingForNetwork, viewModel.state.connection)
