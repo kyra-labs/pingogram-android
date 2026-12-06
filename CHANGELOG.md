@@ -63,6 +63,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Changed
 - Pingogram opens faster when you're signed in: your chats appear while Telegram's local data is still opening,
   instead of after it, and fill in as it opens. If you were signed out meanwhile, the sign-in screen replaces them.
+- The chat list's "Connecting…", "Updating…" and "Waiting for network" pill shows only once the connection has been
+  away for a second, so a quick reconnect no longer flashes it, and the chat list stays still while Pingogram opens.
 - A photo wallpaper uses less memory on Android 10 and later: only the part of the photo a chat can show is
   kept, so a large photo stays ready instead of loading again each time you open a chat.
 - Pingogram keeps fewer decoded pictures in memory: as many as one screen of the chat list and one open chat show,
