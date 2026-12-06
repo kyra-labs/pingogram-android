@@ -313,13 +313,16 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `ImmutableList`/`ImmutableMap`; no `List<T>` in UI state.
 - `LazyColumn`: stable `key`, `contentType` per message kind, `reverseLayout` for chat,
   `rememberLazyListState` saved in `SavedStateHandle`, `LazyListPrefetchStrategy` default. The chat list and the
-  conversation take `core:ui`'s `rememberScrollingListState`, a list state with a cache window
-  (`LazyLayoutCacheWindow`, half a viewport ahead and one behind): rows near the viewport compose and measure ahead in
-  the frames' idle time instead of one at a time in the frame that shows them, and rows prefetched there stay composed
-  for a screen behind, so a fling back does not compose them again. On the JVM (`*ScrollCostTest`, §9) it took the
-  P90 of a scroll frame's CPU time 2–7% and its P99 2–9% lower in the chat list, and 11–12% and 15–21% lower in the
-  conversation, for 5–9% more at the median, where it prefetches; Robolectric runs that prefetch inside the frames,
-  so a phone, where it runs between them, gains more.
+  conversation take `core:ui`'s `rememberScrollingListState`, a list state with its own prefetch strategy
+  (`AheadPrefetchStrategy`): while the list scrolls, the rows within half a viewport beyond it, at most 8, nearest
+  first, compose and measure ahead in the frames' idle time instead of one at a time in the frame that shows them.
+  It replaced a cache window (`LazyLayoutCacheWindow`, half a viewport ahead and one behind), whose
+  `keepAroundItems` composes in the measure pass every row of the window not composed yet, up to 60 rows in one
+  frame on the owner's phone after a change to the list (below, "The cache window's one long frame"). The strategy
+  keeps no row behind the viewport, so a fling back composes those rows again, in idle time too. On the JVM
+  (`*ScrollCostTest`, §9) the cache window took the P90 of a scroll frame's CPU time 2–7% and its P99 2–9% lower in
+  the chat list, and 11–12% and 15–21% lower in the conversation, for 5–9% more at the median, where it prefetches;
+  Robolectric runs prefetch inside the frames, so those figures do not compare the two on a phone.
 - Per-item rules: no `LaunchedEffect`/`collectAsState` inside items; derive everything in the
   ViewModel. Timestamps formatted once in the mapper (recompute on minute tick through a single
   shared `StateFlow<Instant>` consumed by the ViewModel, not by composables).
