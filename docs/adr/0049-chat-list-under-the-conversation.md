@@ -85,8 +85,9 @@ What exists today:
      recorded, under a graphics layer at alpha 0, which RenderThread skips. Its semantics and focus are cleared, as
      `OverlayHost`'s covered screen. It is laid out and recorded again only when something in it changes. Its
      collections are stopped (below) and its endless animations hold still (`LocalAnimationsPaused`), so that is rare.
-     They hold on through the way out by the button too, and go on in its last frame, so nothing in the list renders
-     its layer again while it fades in (the connection pill's indicator holds still meanwhile). After a back gesture
+     They hold from the way in, so they take none of its frames, and on through the way out by the button too, and go
+     on in its last frame, so nothing in the list renders its layer again while it fades in (the connection pill's
+     indicator holds still meanwhile). After a back gesture
      they go on from its first frame, as the list shows at full alpha. Back's first frame then changes only the layer's
      alpha. Before, the list was neither measured nor placed. Back's
      first frame then laid out, placed and recorded the whole list again, making its layers anew: late in 9 of 10

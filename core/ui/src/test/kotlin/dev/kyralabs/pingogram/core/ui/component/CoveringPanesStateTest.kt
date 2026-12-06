@@ -152,6 +152,17 @@ class CoveringPanesStateTest {
     }
 
     @Test
+    fun `the list's animations hold in each frame of the way in, and on once it is covered fully`() {
+        val before = state.holdsBelow
+        val held = mutableListOf<Boolean>()
+        runTest { withContext(FramesAt120Hz { held += state.holdsBelow }) { state.cover(ENTER) } }
+
+        assertFalse(before)
+        assertTrue(held.size > 1 && held.all { it }, "the list's animations went on while the cover came in: $held")
+        assertTrue(state.coversFully && state.holdsBelow)
+    }
+
+    @Test
     fun `the cover is entering in each frame of its way in, not once settled, and never on its way out`() {
         val before = state.isEntering
         val entering = mutableListOf<Boolean>()

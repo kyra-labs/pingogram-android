@@ -90,9 +90,10 @@ fun CoveringPanes(
 
 /**
  * [content] with a lifecycle of its own, its parent's held at CREATED while [state] covers it fully, and its endless
- * animations held still then and on the cover's way out by the button ([CoveringPanesState.holdsBelow]). It stays laid
- * out under the cover, so its recorded drawing is kept and Back's first frame lays out and records none of it again;
- * only its layer's alpha changes ([belowMotion]), and nothing in it renders that layer again until the way out ends.
+ * animations held still then, on the cover's way in, and on its way out by the button
+ * ([CoveringPanesState.holdsBelow]). It stays laid out under the cover, so its recorded drawing is kept and Back's
+ * first frame lays out and records none of it again; only its layer's alpha changes ([belowMotion]), and nothing in it
+ * renders that layer again until the way out ends.
  */
 @Composable
 private fun CoveredLayer(
