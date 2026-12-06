@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -16,10 +17,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
-import dev.kyralabs.pingogram.core.ui.R as UiR
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.R
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A row's one swipe state ([RowSwipe]): the row and what it reveals ([SwipeBackground]) read the same "away from its
@@ -43,6 +45,9 @@ class RowSwipeTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var swipe: RowSwipe
+
+    // The row's own scope, whose frame clock runs the swipe's spring back.
+    private lateinit var scope: CoroutineScope
 
     @Test
     fun `a row is away from its place while dragged, and back at rest once released short of the threshold`() {
@@ -72,7 +77,7 @@ class RowSwipeTest {
             composeRule.waitForIdle()
             assertTrue(swipe.swiping)
 
-            composeRule.runOnIdle { runBlocking { swipe.state.reset() } }
+            composeRule.runOnIdle { scope.launch { swipe.state.reset() } }
             composeRule.waitForIdle()
             assertFalse(swipe.swiping)
         }
@@ -106,6 +111,7 @@ class RowSwipeTest {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 swipe = rememberRowSwipe()
+                scope = rememberCoroutineScope()
                 SwipeToDismissBox(
                     state = swipe.state,
                     backgroundContent = {
@@ -125,7 +131,8 @@ class RowSwipeTest {
 
     private companion object {
         const val ROW = "row"
-        val REVEAL = SwipeReveal(UiR.drawable.ic_visibility_off, R.string.chat_list_archive_row_swipe_hide, SwipeTone.Secondary)
+        val REVEAL =
+            SwipeReveal(UiR.drawable.ic_visibility_off, R.string.chat_list_archive_row_swipe_hide, SwipeTone.Secondary)
         val FEEDBACK_SPEC = spring<Float>()
     }
 }
