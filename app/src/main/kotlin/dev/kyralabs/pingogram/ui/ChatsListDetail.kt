@@ -199,7 +199,7 @@ internal fun ChatsListDetail(
     HandOverOnResize(twoPanes, overList, opener)
     ShowChatEffect(chatToShow, opener, onChatShown)
     val tapChat = rememberChatTap(prefetch, scope, twoPanes, opener)
-    // The chat a row last said is the user's own Saved Messages: its conversation need not find out (audit F1).
+    // The chat a row last said is the user's own Saved Messages: its conversation need not find out what it is.
     var savedMessagesChat by remember { mutableStateOf<Long?>(null) }
     // What was last shown keeps its pane while the pane leaves, so it does not turn empty as it slides out.
     var lastChatId by remember { mutableStateOf<Long?>(null) }
