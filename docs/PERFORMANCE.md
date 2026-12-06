@@ -382,9 +382,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   file (playing never downloads); one `MediaCodec` loop each, no player library, built, played and released off the
   main thread, its decoder kept for the next GIF; the hardware decoder looked up once per process, and the players set
   up once the conversation's way in has ended, given to the bubbles as state so only GIF bubbles recompose; none starts
-  while the list scrolls, so a GIF starts once its bubble rests; ≤ 30 fps; paused while less than a fifth of the bubble is in the window, while the window has no focus (or the
-  message menu holds animations still), under reduced motion and power saving's "Stop autoplay". The others show their
-  still and GIF badge; the media viewer plays them with Media3.
+  while the list scrolls, so a GIF starts once its bubble rests; ≤ 30 fps; paused while less than a fifth of the bubble
+  is in the window, while the window has no focus (or the message menu holds animations still), under reduced motion
+  and power saving's "Stop autoplay". The others show their still and GIF badge; the media viewer plays them with
+  Media3.
 - Custom emoji (`docs/adr/0022-custom-emoji-rendering.md`) go through the same pipeline: animated ones are decoded,
   cached (first frames by sticker and size) and played by `AnimatedStickers`, and each custom emoji that plays counts
   as one of the 8 animating items, sharing them with stickers (the same id twice in one text is one); still ones come
