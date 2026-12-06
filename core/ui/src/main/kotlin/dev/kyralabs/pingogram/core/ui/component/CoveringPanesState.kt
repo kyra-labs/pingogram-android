@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 
 /**
  * Where [CoveringPanes] stands: whether its cover is wanted ([isCovering]), how far in it is, and a back gesture
@@ -85,7 +86,12 @@ class CoveringPanesState(
         isCovering = true
         backProgress = null
         leavesByGesture = false
-        progress.animateTo(1f, spec)
+        OpenChatTrace.beginStep(OpenChatTrace.ENTER)
+        try {
+            progress.animateTo(1f, spec)
+        } finally {
+            OpenChatTrace.endStep(OpenChatTrace.ENTER)
+        }
     }
 
     /** Takes the cover away on [spec] (Back by the button, or the end of a back gesture after [startBack]). */

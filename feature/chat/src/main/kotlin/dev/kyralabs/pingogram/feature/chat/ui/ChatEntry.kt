@@ -9,6 +9,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.component.LocalLockedChatGate
+import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.feature.chat.ui.directmessages.DirectMessagesRoute
 import dev.kyralabs.pingogram.feature.chat.ui.saved.SavedMessagesConversation
 import dev.kyralabs.pingogram.feature.chat.ui.topics.ChatOpening
@@ -135,6 +137,7 @@ private fun OpenedChat(
             it.create(chatId, messageId)
         }
     val state by opening.opening.collectAsStateWithLifecycle()
+    MarkWhen(OpenChatTrace.OPENING_RESOLVE, state != ChatOpening.Unknown)
     when (val shown = state) {
         ChatOpening.Unknown -> {
             ChatScreen(state = ChatUiState(), onEvent = {}, onBack = onBack, modifier = modifier)
