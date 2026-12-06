@@ -59,8 +59,9 @@ class DefaultChatLockRepositoryTest {
             val chats = repository()
 
             assertEquals(Outcome.Success(Unit), chats.setLocked(setOf(1, 2), locked = true))
-            assertEquals(setOf(1L, 2L), chats.lockedChatIds.first())
+            // Shared, so a write reaches the collectors once the share ran, as it reaches hiddenChatIds.
             runCurrent()
+            assertEquals(setOf(1L, 2L), chats.lockedChatIds.first())
             assertEquals(setOf(1L, 2L), chats.hiddenChatIds.value)
 
             assertEquals(PasscodeCheck.Wrong, chats.unlock("0000"))
@@ -72,6 +73,7 @@ class DefaultChatLockRepositoryTest {
             assertEquals(setOf(1L, 2L), chats.lockedChatIds.first())
 
             chats.setLocked(setOf(1), locked = false)
+            runCurrent()
             assertEquals(setOf(2L), chats.lockedChatIds.first())
         }
 
