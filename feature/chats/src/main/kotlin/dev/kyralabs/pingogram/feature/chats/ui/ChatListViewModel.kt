@@ -374,13 +374,12 @@ class ChatListViewModel internal constructor(
                 }.sharedIn(viewModelScope, dispatcher)
         }
 
-    /** The Feed tab, while the main list holds 2 or more channels; never in the archive. */
+    /** The Feed tab, while the main list holds 2 or more channels that show (not locked); never in the archive. */
     private val feedTab: Flow<FeedTab?> =
         if (kind == ChatListKind.Archive) {
             flowOf(null)
         } else {
-            chatRepository
-                .chatList(ChatListType.Main)
+            sources.visibleMain
                 .map { chats -> feedTabOf(chats) }
                 .distinctUntilChanged()
         }
