@@ -329,12 +329,11 @@ class ChatListViewModel internal constructor(
             RowSnapshot(users, supergroups, secretChats, actions, myUserId, now, localNames, muted)
         }.sharedIn(viewModelScope, dispatcher)
 
-    /** Locked chats (docs/adr/0029-locked-chats.md) never show here, open or not: they have a list of their own. */
-    private val lockedChatIds = chatLock.lockedChatIds.distinctUntilChanged()
+    private val sources = ChatListSources(chatRepository, chatLock, keywordChats)
 
     private val listState: Flow<ListState> =
         selectedList.flatMapLatest { list ->
-            val chats = chatsOf(list, chatRepository, keywordChats).without(lockedChatIds)
+            val chats = sources.visible(list)
             combine(
                 chats,
                 rowSources,
@@ -392,7 +391,7 @@ class ChatListViewModel internal constructor(
         } else {
             combine(
                 chatRepository.unreadChatCount(ChatListType.Archive),
-                chatRepository.chatList(ChatListType.Archive).without(lockedChatIds),
+                sources.visibleArchive,
                 archiveRowRepository.style,
             ) { count, chats, style -> ArchivePlace(archiveEntry(count, chats), style) }
                 .distinctUntilChanged()
@@ -400,7 +399,7 @@ class ChatListViewModel internal constructor(
         }
 
     private val overlays: Flow<Overlays> =
-        combine(selection.ids, deleteDialog, lockedChatIds) { ids, dialog, locked ->
+        combine(selection.ids, deleteDialog, sources.lockedChatIds) { ids, dialog, locked ->
             Overlays(ids, dialog, hasLockedChats = kind == ChatListKind.Chats && locked.isNotEmpty())
         }.sharedIn(viewModelScope, dispatcher)
 
@@ -461,7 +460,7 @@ class ChatListViewModel internal constructor(
                     } else {
                         val mapper = ChatListItemMapper()
                         combine(
-                            chatsOf(type, chatRepository, keywordChats).without(lockedChatIds),
+                            sources.visible(type),
                             rowSources,
                             loads.map { it[type] ?: ListLoad() }.distinctUntilChanged(),
                             communities.of(type),
@@ -497,9 +496,7 @@ class ChatListViewModel internal constructor(
             MutableStateFlow(ChatListSummary())
         } else {
             val mentions =
-                chatRepository
-                    .chatList(ChatListType.Main)
-                    .without(lockedChatIds)
+                sources.visibleMain
                     .map { chats -> chats.count { it.unreadMentionCount > 0 } }
                     .distinctUntilChanged()
             // The name and photo only: the user's own status changes nothing here.
@@ -516,21 +513,12 @@ class ChatListViewModel internal constructor(
                     .offeredAt(minutes)
                     .flowOn(dispatcher)
                     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
-            val hasDrafts =
-                combine(chatRepository.chatList(ChatListType.Main), chatRepository.chatList(ChatListType.Archive)) {
-                    main,
-                    archive,
-                    ->
-                    main + archive
-                }.without(lockedChatIds)
-                    .map { chats -> chats.any { it.shownDraft != null } }
-                    .distinctUntilChanged()
             combine(
                 chatRepository.unreadChatCount(ChatListType.Main),
                 mentions,
                 account,
                 catchUp,
-                combine(hasDrafts, unanswered, ::Pair),
+                combine(sources.hasDrafts, unanswered, ::Pair),
             ) { unread, mentioned, me, catchUpCount, (drafts, unanswered) ->
                 ChatListSummary(
                     unreadChats = unread.unreadUnmutedCount,
@@ -965,14 +953,6 @@ private fun tabsShape(tabs: Pair<List<FolderTab>, FeedTab?>): Any =
 /** The Feed tab shows from this many channels (`docs/DESIGN_SYSTEM.md` §6 "Channel feed"). */
 private const val FEED_TAB_MIN_CHANNELS = 2
 
-/** [list]'s chats: TDLib's, or for the "Keyword alerts" tab those with a match ([KeywordAlertChats]). */
-private fun chatsOf(
-    list: ChatListType,
-    chatRepository: ChatRepository,
-    keywordChats: KeywordAlertChats,
-): Flow<List<Chat>> =
-    if (list == ChatListViewModel.KEYWORD_ALERTS_LIST) keywordChats.chats else chatRepository.chatList(list)
-
 /** The word each chat of [list] matched, for its chip: only on the "Keyword alerts" tab. */
 private fun keywordWordsOf(
     list: ChatListType,
@@ -993,10 +973,6 @@ private fun <T> Flow<T>.sharedIn(
     scope: CoroutineScope,
     dispatcher: CoroutineDispatcher,
 ): Flow<T> = flowOn(dispatcher).shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
-
-/** These chats without those of [locked]. */
-private fun Flow<List<Chat>>.without(locked: Flow<Set<Long>>): Flow<List<Chat>> =
-    combine(this, locked) { chats, ids -> if (ids.isEmpty()) chats else chats.filterNot { it.id in ids } }
 
 /** How many rows the list pins, from its first: TDLib orders pinned chats first. */
 private fun List<ChatListItemModel>.pinnedCount(): Int = indexOfFirst { !it.isPinned }.let { if (it < 0) size else it }
