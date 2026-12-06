@@ -58,7 +58,7 @@ internal object ShownRowsTrace {
     const val LAST_VISIBLE = "chatList.lastVisible"
     const val ITEMS = "chatList.items"
 
-    /** Sets the counters to [first], [last] and [total] through [counter], by default the platform's while it traces. */
+    /** Sets the counters to [first], [last] and [total] through [counter], by default the platform's when traced. */
     fun set(
         first: Int,
         last: Int,

@@ -23,6 +23,9 @@ class ShownRowsTraceTest {
 
         ShownRowsTrace.set(first = -1, last = -1, total = 0) { name, value -> counters[name] = value }
 
-        assertEquals(mapOf("chatList.firstVisible" to -1L, "chatList.lastVisible" to -1L, "chatList.items" to 0L), counters)
+        assertEquals(
+            mapOf("chatList.firstVisible" to -1L, "chatList.lastVisible" to -1L, "chatList.items" to 0L),
+            counters,
+        )
     }
 }
