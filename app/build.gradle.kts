@@ -35,6 +35,15 @@ android {
         }
     }
 
+    // Dex stored uncompressed, so ART maps it straight from the APK and loads its pages as they are used. Compressed
+    // (the default below minSdk 28), ART copies it into the .vdex, which Android may read whole as the app starts.
+    // Larger APK: needs the owner's decision on the APK size budget (docs/PERFORMANCE.md §1).
+    packaging {
+        dex {
+            useLegacyPackaging = false
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
