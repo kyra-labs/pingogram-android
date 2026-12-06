@@ -151,6 +151,20 @@ class CoveringPanesStateTest {
         assertTrue(coverHelds.last())
     }
 
+    @Test
+    fun `the cover is entering in each frame of its way in, not once settled, and never on its way out`() {
+        val before = state.isEntering
+        val entering = mutableListOf<Boolean>()
+        runTest { withContext(FramesAt120Hz { entering += state.isEntering }) { state.cover(ENTER) } }
+        val settled = state.isEntering
+        leaveAt120Hz(ExpressiveMotionScheme.defaultSpatialSpec())
+
+        assertFalse(before)
+        assertTrue(entering.size > 1 && entering.all { it }, "not entering while it came in: $entering")
+        assertFalse(settled)
+        assertTrue(enterings.none { it }, "entering on its way out: $enterings")
+    }
+
     /** Takes the cover away on [spec], one frame every 1/120 s as on the S24, keeping each frame's values. */
     private fun leaveAt120Hz(spec: AnimationSpec<Float>) =
         runTest {
@@ -161,6 +175,7 @@ class CoveringPanesStateTest {
                     belowShifts += state.belowShift()
                     belowHelds += state.holdsBelow
                     coverHelds += state.holdsCover
+                    enterings += state.isEntering
                 }
             withContext(clock) { state.uncover(spec) }
         }
@@ -169,6 +184,7 @@ class CoveringPanesStateTest {
     private val belowShifts = mutableListOf<Float>()
     private val belowHelds = mutableListOf<Boolean>()
     private val coverHelds = mutableListOf<Boolean>()
+    private val enterings = mutableListOf<Boolean>()
 
     /** A 120 Hz display's frames, one after another, calling [afterFrame] once each frame has run. */
     private class FramesAt120Hz(
@@ -184,6 +200,11 @@ class CoveringPanesStateTest {
         private companion object {
             const val FRAME_NANOS = 1_000_000_000L / 120
         }
+    }
+
+    private companion object {
+        /** The way in the chat list's tap uses: the default spatial spring. */
+        val ENTER = ExpressiveMotionScheme.defaultSpatialSpec<Float>()
     }
 
     /** Runs every animation frame at once: snapped animations need a frame clock, not real frames. */

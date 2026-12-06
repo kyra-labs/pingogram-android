@@ -19,20 +19,21 @@ import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
 import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 
 /**
- * The GIF of file [fileId] in its bubble ([ChatGifs]): the bubble's turn to play while at least a fifth of it is in the
- * window ([InlineGifs.MIN_VISIBLE_FRACTION]) and its file is on the device, and while it has its turn, a surface over
- * its still that the GIF plays on: see-through until the first frame, so the still shows until then. Whether it has
- * its turn, so the bubble can leave its badge out.
+ * The GIF of file [fileId] in its bubble ([ChatGifs], once its GIFs are set up: [inline]): the bubble's turn to play
+ * while at least a fifth of it is in the window ([InlineGifs.MIN_VISIBLE_FRACTION]) and its file is on the device, and
+ * while it has its turn, a surface over its still that the GIF plays on: see-through until the first frame, so the
+ * still shows until then. Whether it has its turn, so the bubble can leave its badge out.
  */
 @Composable
 internal fun BoxScope.inlineGifSurface(
     gifs: ChatGifs,
+    inline: InlineGifs,
     fileId: Int,
 ): Boolean {
     // Taken where the bubble is shown, not while composing it: a composition left unused leaves no slot behind.
     var slot by remember { mutableStateOf<GifSlot?>(null) }
-    DisposableEffect(gifs) {
-        val taken = gifs.gifs.slot()
+    DisposableEffect(inline) {
+        val taken = inline.slot()
         slot = taken
         onDispose {
             TeardownTrace.section("chat.gifSlot.leave", taken::leave)

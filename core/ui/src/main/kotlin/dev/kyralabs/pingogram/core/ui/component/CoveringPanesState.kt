@@ -47,6 +47,11 @@ class CoveringPanesState(
         isCovering && backProgress == null && progress.value == 1f && !progress.isRunning
     }
 
+    /** The cover is on its way in: wanted, and still moving towards in. Not on its way out, nor once settled. */
+    internal val isEntering: Boolean by derivedStateOf {
+        isCovering && progress.isRunning && progress.targetValue == 1f
+    }
+
     /**
      * Whether the layer below holds its endless animations still: while it is covered fully, and from Back by the
      * button until the way out's last frame, so the layer it fades in on stays as first rendered. Not after a back

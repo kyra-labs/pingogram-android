@@ -98,6 +98,8 @@ internal fun MessageAnimation(
     val label = fileSizeText(animation.file.size)
     val hidden = content.hasSpoiler || content.isSecret || LocalPrivacyHidden.current
     val gifs = LocalChatGifs.current?.takeUnless { hidden }
+    // Read as state: set up once the conversation is in, they recompose the GIF bubbles alone.
+    val inline = gifs?.gifs
     VideoFrame(
         frame =
             VideoFrameModel(
@@ -112,7 +114,12 @@ internal fun MessageAnimation(
         modifier = modifier,
         shape = shape,
         maxWidth = maxWidth,
-        player = gifs?.let { { inlineGifSurface(it, animation.file.id) } },
+        player =
+            if (gifs != null && inline != null) {
+                { inlineGifSurface(gifs, inline, animation.file.id) }
+            } else {
+                null
+            },
     )
 }
 

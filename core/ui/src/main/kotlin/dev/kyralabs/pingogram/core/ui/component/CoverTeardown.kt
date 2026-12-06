@@ -26,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyralabs.pingogram.core.ui.navigation.Covered
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
+import dev.kyralabs.pingogram.core.ui.transition.LocalCoverEntering
 import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
 import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 import kotlinx.coroutines.flow.collectLatest
@@ -38,7 +39,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * is neither measured nor placed, so nothing draws, touches or reads it out, until [tearDownOnceStill] disposes of it;
  * view models it holds are cleared only then. Its endless animations hold still ([LocalAnimationsPaused]) from Back by
  * the button, and after a back gesture once it has left ([CoveringPanesState.holdsCover]). What plays on surfaces of
- * its own holds from Back and gives them up the frame after it has left ([SurfacePlayback]).
+ * its own holds from Back and gives them up the frame after it has left ([SurfacePlayback]). While it comes in, it
+ * says so ([LocalCoverEntering]).
  */
 @Composable
 internal fun CoverLayer(
@@ -68,6 +70,7 @@ internal fun CoverLayer(
     // two frames after it at least ([tearDownOnceStill]): the frame of its own where what plays gives its surface up.
     val released = remember { mutableStateOf(false) }
     if (left) LaunchedEffect(Unit) { withFrameNanos { released.value = true } }
+    val entering = remember(state) { { state.isEntering } }
     val outerPlayback = LocalSurfacePlayback.current
     val playback =
         remember(state, outerPlayback) {
@@ -95,6 +98,7 @@ internal fun CoverLayer(
             LocalLifecycleOwner provides owner,
             LocalAnimationsPaused provides paused,
             LocalSurfacePlayback provides playback,
+            LocalCoverEntering provides entering,
             content = content,
         )
     }
