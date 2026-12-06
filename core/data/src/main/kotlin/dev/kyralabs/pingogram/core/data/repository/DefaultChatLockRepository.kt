@@ -65,9 +65,9 @@ class DefaultChatLockRepository internal constructor(
     override val unlocked: StateFlow<Boolean> = mutableUnlocked.asStateFlow()
 
     /**
-     * Read once for every screen that hides locked chats: the stored ids and the passcode each come from the settings
-     * file, which every collector would otherwise parse again at every change of any setting. Shared from the start,
-     * as [hiddenChatIds] keeps it read from the start anyway.
+     * Worked out once for every screen that hides locked chats: the stored ids and the passcode each come from a
+     * preferences store, whose contents every collector would otherwise map again at each change. Shared from the
+     * start, as [hiddenChatIds] keeps it collected from the start anyway.
      */
     override val lockedChatIds: Flow<Set<Long>> =
         combine(storage.ids, passcodeRepository.settings) { ids, settings ->
