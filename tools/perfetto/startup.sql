@@ -42,6 +42,38 @@ WHERE slice.name IN ('app.inject', 'app.loadTdjni', 'app.tdlibStart', 'app.start
 GROUP BY slice.name
 ORDER BY slice.name;
 
+-- The frames the app drew while TDLib opened its database (tdlib.open, docs/PERFORMANCE.md §2), per start and thread:
+-- the process's first frame apart from the others. A still screen draws its first frames there and little else.
+WITH opening AS (
+  SELECT slice.ts, slice.dur, process_track.upid
+  FROM slice
+  JOIN process_track ON slice.track_id = process_track.id
+  WHERE slice.name = 'tdlib.open'
+),
+frame AS (
+  SELECT thread.upid, thread.name AS thread, slice.ts, slice.dur,
+    ROW_NUMBER() OVER (PARTITION BY thread.utid ORDER BY slice.ts) AS nth
+  FROM slice
+  JOIN thread_track ON slice.track_id = thread_track.id
+  JOIN thread USING (utid)
+  JOIN process USING (upid)
+  WHERE process.name LIKE 'dev.kyralabs.pingogram%'
+    AND slice.depth = 0
+    AND ((thread.is_main_thread AND slice.name LIKE 'Choreographer#doFrame%')
+      OR (thread.name = 'RenderThread' AND slice.name LIKE 'DrawFrame%'))
+)
+SELECT
+  ROUND(opening.dur / 1e6, 1) AS open_ms,
+  frame.thread,
+  SUM(frame.nth = 1) AS first_frame,
+  ROUND(SUM(CASE WHEN frame.nth = 1 THEN frame.dur ELSE 0 END) / 1e6, 1) AS first_frame_ms,
+  SUM(frame.nth > 1) AS other_frames,
+  ROUND(SUM(CASE WHEN frame.nth > 1 THEN frame.dur ELSE 0 END) / 1e6, 1) AS other_frames_ms
+FROM opening
+LEFT JOIN frame ON frame.upid = opening.upid AND frame.ts >= opening.ts AND frame.ts < opening.ts + opening.dur
+GROUP BY opening.ts, frame.thread
+ORDER BY opening.ts, frame.thread;
+
 -- What the main thread did during the starts, beyond the app's sections: the longest framework slices, summed over all
 -- starts (bindApplication, activityStart, inflate, Choreographer#doFrame, binder transactions, class loading).
 SELECT

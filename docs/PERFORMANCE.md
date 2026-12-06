@@ -48,9 +48,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   steps have async sections too (`TdlibStartTrace`), which cold starts report: the client's creation with `libtdjni`'s
   load (`tdlib.create`), the parameters with the database key's unwrap (`tdlib.parameters`, at the same time), TDLib
   opening its database until it reports the login step (`tdlib.open`), and that step's wait in the update queue until
-  `authState` holds it (`tdlib.stepQueued`). The splash's exit animation (`docs/DESIGN_SYSTEM.md` §8) runs over the
-  app's first frame and holds nothing back; the splash theme for the next start is handed to the system off the main
-  thread.
+  `authState` holds it (`tdlib.stepQueued`). The app sets no splash exit animation (`docs/DESIGN_SYSTEM.md` §8): it
+  drew a frame on every vsync while it ran, which since the first frame comes before TDLib is open (ADR 0050) is
+  inside `tdlib.open`, where the owner's trace (2026-12-06) shows TDLib's threads waiting for a core (runnable 151 ms,
+  was 34). `tools/perfetto/startup.sql` counts the frames drawn inside `tdlib.open`. The splash theme for the next start is
+  handed to the system off the main thread.
 - Start-up binder calls the first frame does not need wait until the window drew it (`FirstFrameGate`; 3 s in a
   process that shows no activity): deleting the notification channels of accounts that left the device, and posting
   again, with its conversation shortcut, a restored notification Android no longer shows.

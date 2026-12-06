@@ -844,10 +844,10 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
   (Android 12+: the wallpaper's neutral palette, the platform's background roles from 14; brand colors before 12); on
   Android 13+ `MainActivity` hands the system the splash theme of the current Appearance settings
   (`SplashScreen.setSplashScreenTheme`, `SplashScreenThemes.kt`: theme mode, dynamic or brand, AMOLED black), which it
-  shows from the next start on. Before 13 the splash cannot know the settings: the app has not read them yet. It
-  leaves by fading out on `defaultEffectsSpec` while its icon grows on `defaultSpatialSpec`
-  (`setOnExitAnimationListener`, the expressive motion scheme outside composition, scaled by the animator duration
-  scale), over the app's first frame.
+  shows from the next start on. Before 13 the splash cannot know the settings: the app has not read them yet. The app
+  sets no exit animation (owner decision 2026-12-06): on Android 12+ the system removes the splash with its own exit,
+  drawn outside the app; before 12 the splash is the starting window, which gives way to the app's first frame. So
+  the app draws nothing after its first frame while TDLib opens (`docs/PERFORMANCE.md` §2).
 - The owner's artwork lives in `art/` (SVG, the source); the app's vectors are converted from it:
   `app` `ic_launcher_*` (the mark `#2156C4` on white, the icon's own colors, also on the splash
   screen's icon circle), `core:notifications` `ic_notification` and `core:ui` `ic_pingogram` (the
