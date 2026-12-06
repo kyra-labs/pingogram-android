@@ -14,6 +14,9 @@ internal object StartupTrace {
     /** TDLib's client is started (its work runs on a background dispatcher). */
     const val TDLIB_START = "app.tdlibStart"
 
+    /** TDLib's native library loads on a thread of its own, from `attachBaseContext` ([TdjniPreload]). */
+    const val LOAD_TDJNI = "app.loadTdjni"
+
     /** What follows TDLib's state in every process is made and started, in the background. */
     const val STARTERS = "app.starters"
 

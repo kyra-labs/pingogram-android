@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram
 
 import android.app.Application
+import android.content.Context
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil3.ImageLoader
@@ -33,6 +34,7 @@ import dev.kyralabs.pingogram.feature.miniapp.web.MiniAppProfiles
 import dev.kyralabs.pingogram.startup.FirstFrameSettings
 import dev.kyralabs.pingogram.startup.LoginHint
 import dev.kyralabs.pingogram.startup.StartupTrace
+import dev.kyralabs.pingogram.startup.TdjniPreload
 import dev.kyralabs.pingogram.startup.asyncTraceSection
 import dev.kyralabs.pingogram.ui.NavigationLabelWidths
 import dev.kyralabs.pingogram.widget.ConversationWidgetUpdater
@@ -168,6 +170,16 @@ class PingogramApplication :
     override fun onTerminate() {
         if (::applicationScope.isInitialized) applicationScope.cancel()
         super.onTerminate()
+    }
+
+    /** Loads TDLib's native library ahead of TDLib's start. */
+    private val tdjniPreload = TdjniPreload()
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // As early as the app's code runs: TDLib's library loads while the content providers and Hilt's injection do,
+        // rather than when TDLib starts (tdlib.create).
+        tdjniPreload.start()
     }
 
     override fun onCreate() {
