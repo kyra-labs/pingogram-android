@@ -773,6 +773,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     which M5 caps. The RenderThread still spends about 5 ms on each frame of the way out ("Drawing", "flush
     commands", "dequeueBuffer"). `media-viewer.sql` counted no RenderThread draws on this phone, which names them
     with their vsync id ("DrawFrames 162342341"); it matches those now.
+- The chat list's rows in a trace: the counters `chatList.firstVisible`, `chatList.lastVisible` and `chatList.items`
+  (`feature:chats`' `ShownRowsTrace`) follow the rows the list shown has on screen and how many it has, set at each
+  change once the frame that laid it out is over. Read around a long frame of `ChatListScrollBenchmark`, they show
+  whether the rows jumped or the number of rows changed just before it. Like the sections below, they cost a check of
+  a flag while no trace records the app, and record only on Android 10 and later.
 - Measure first (the review of 2026-11-23, v2.6.0): three costs the review suspected but no one has measured are
   traced, to be fixed only where the owner's numbers show them slow. Sync trace sections, on the thread that does the
   work: `passcodeHash` (one PBKDF2-HMAC-SHA512 hash of the passcode lock at 210,000 rounds, `PasscodeTrace`, when a
