@@ -104,8 +104,9 @@ import javax.inject.Inject
  *
  * The theme follows the Appearance settings ([MainActivityViewModel.appearance]), and so do the system bars' icons:
  * light on a dark theme, dark on a light one, whatever the system's own setting. Nothing is composed until the settings
- * are read, so the app never draws in a theme the user did not choose; the splash screen covers that wait. It then
- * fades out over the app as its icon grows ([animateExit]). On Android 13+ the next start's splash screen takes the
+ * are read, so the app never draws in a theme the user did not choose; the splash screen covers that wait. The system
+ * then removes it with its own exit, outside the app, so the app draws nothing after its first frame while TDLib
+ * opens (`docs/DESIGN_SYSTEM.md` §8). On Android 13+ the next start's splash screen takes the
  * background of the theme the settings resolve to ([splashScreenThemeOf]); the system keeps it, so it is set off the
  * main thread whenever it changes.
  *
@@ -246,7 +247,6 @@ class MainActivity : ComponentActivity() {
             // The bound reference creates the view model now, which starts listening to TDLib, reading the settings and
             // the splash time limit.
             splashScreen.setKeepOnScreenCondition(viewModel::keepSplashScreen)
-            splashScreen.setOnExitAnimationListener { it.animateExit(lifecycleScope) }
             enableEdgeToEdge()
             // Hands the intent on, or switches to its account first; opens the app again when the shown one changes.
             accountRestart =
