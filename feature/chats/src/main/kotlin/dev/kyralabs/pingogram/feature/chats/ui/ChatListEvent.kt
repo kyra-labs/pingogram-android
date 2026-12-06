@@ -31,11 +31,13 @@ sealed interface ChatListEvent {
 
     /**
      * A row was tapped, or with [topicId] a topic a forum's row names: selects or deselects the chat in selection mode;
-     * otherwise opens its conversation, or that topic's, as Telegram's apps do.
+     * otherwise opens its conversation, or that topic's, as Telegram's apps do. [savedMessages]: the row is the user's
+     * own Saved Messages, which the conversation then need not find out.
      */
     data class ChatClicked(
         val chatId: Long,
         val topicId: Int? = null,
+        val savedMessages: Boolean = false,
     ) : ChatListEvent
 
     /** A row was long-pressed: starts selection mode with the chat, or selects or deselects it in selection mode. */

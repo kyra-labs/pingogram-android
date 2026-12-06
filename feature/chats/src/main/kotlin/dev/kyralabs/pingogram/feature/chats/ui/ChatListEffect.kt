@@ -35,11 +35,12 @@ sealed interface ChatListEffect {
 
     /**
      * Opens the conversation of chat [chatId], at message [messageId] if any (a keyword alert's match), or of its forum
-     * topic [topicId] if any (a topic its row names).
+     * topic [topicId] if any (a topic its row names); [savedMessages] if it is the user's own Saved Messages.
      */
     data class OpenChat(
         val chatId: Long,
         val messageId: Long? = null,
         val topicId: Int? = null,
+        val savedMessages: Boolean = false,
     ) : ChatListEffect
 }

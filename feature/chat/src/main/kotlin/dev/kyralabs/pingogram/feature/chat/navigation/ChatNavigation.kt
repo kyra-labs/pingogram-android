@@ -115,6 +115,9 @@ fun NavGraphBuilder.chatScreen(
  * With [focusComposer] (the chat was opened from the list with a hardware keyboard, `docs/DESIGN_SYSTEM.md` §9), the
  * composer's text field takes the focus once it shows, so typing can start at once; a chat without a composer
  * leaves the focus where it was.
+ *
+ * With [savedMessages] (the chat list's row said the chat is the user's own Saved Messages), the conversation shows
+ * from its first frame without finding out what the chat is ([ChatRoute]).
  */
 @Suppress("LongParameterList") // The chat and where in it, what it opens elsewhere, and the composer's focus.
 @Composable
@@ -134,6 +137,7 @@ fun ChatPane(
     topicId: Int? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
     onLeft: (() -> Unit)? = onBack,
+    savedMessages: Boolean = false,
 ) {
     key(chatId, messageId, topicId) {
         var threads by rememberSaveable(stateSaver = PaneThreads.Saver) { mutableStateOf(PaneThreads()) }
@@ -186,6 +190,7 @@ fun ChatPane(
                         onOpenMessage = onOpenMessage,
                         onOpenMiniApp = onOpenMiniApp,
                         onLeft = onLeft,
+                        savedMessages = savedMessages && top == null,
                     )
                 }
             }
