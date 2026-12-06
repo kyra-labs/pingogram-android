@@ -329,7 +329,7 @@ class ChatListViewModel internal constructor(
             RowSnapshot(users, supergroups, secretChats, actions, myUserId, now, localNames, muted)
         }.sharedIn(viewModelScope, dispatcher)
 
-    private val sources = ChatListSources(chatRepository, chatLock, keywordChats)
+    private val sources = ChatListSources(chatRepository, chatLock, keywordChats, viewModelScope, dispatcher)
 
     private val listState: Flow<ListState> =
         selectedList.flatMapLatest { list ->
@@ -963,16 +963,6 @@ private fun keywordWordsOf(
     } else {
         flowOf(emptyMap())
     }
-
-/**
- * This flow run once, on [dispatcher], for every state of [ChatListViewModel] that reads it (the list, the folders
- * beside it, the tabs, the view model's own collectors), while any does; forgotten when none does, so a state that
- * comes back never starts from a stale value.
- */
-private fun <T> Flow<T>.sharedIn(
-    scope: CoroutineScope,
-    dispatcher: CoroutineDispatcher,
-): Flow<T> = flowOn(dispatcher).shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
 
 /** How many rows the list pins, from its first: TDLib orders pinned chats first. */
 private fun List<ChatListItemModel>.pinnedCount(): Int = indexOfFirst { !it.isPinned }.let { if (it < 0) size else it }
