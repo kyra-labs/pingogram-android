@@ -417,8 +417,8 @@ private val ChatRowAction.swipeLabel: Int
  *
  * A modifier node rather than an effect in every row (`docs/PERFORMANCE.md` §4): it watches the offset in its own
  * coroutine scope, without recomposing, and only while the row is away from its place ([SwipeBackground]), which makes
- * [iconScale] for each swipe at its resting size. While the row springs back after its action ran, the icon shrinks without a
- * haptic. With animations turned off, Compose ends the spring at once.
+ * [iconScale] for each swipe at its resting size. While the row springs back after its action ran, the icon shrinks
+ * without a haptic. With animations turned off, Compose ends the spring at once.
  */
 private fun Modifier.swipeThresholdFeedback(
     state: SwipeToDismissBoxState,
