@@ -10,6 +10,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
+import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatType
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.Normalizer
 import java.util.Locale
 import javax.inject.Inject
@@ -76,18 +78,27 @@ fun interface WidgetChatChooser {
     ): Boolean
 }
 
-/** Keeps the chat in the widget's Glance state ([ConversationWidgetSetup.choose]). */
-internal class GlanceWidgetChatChooser
+/**
+ * Keeps the chat in the widget's Glance state ([ConversationWidgetSetup.choose]) on [dispatcher], off the main thread:
+ * it asks the system for the widget, writes the widget's state and asks for it to be drawn again.
+ */
+internal class GlanceWidgetChatChooser internal constructor(
+    private val context: Context,
+    private val dispatcher: CoroutineDispatcher,
+    private val setup: suspend (Context, Int, Int, Long) -> Boolean,
+) : WidgetChatChooser {
     @Inject
     constructor(
-        @param:ApplicationContext private val context: Context,
-    ) : WidgetChatChooser {
-        override suspend fun choose(
-            appWidgetId: Int,
-            slot: Int,
-            chatId: Long,
-        ): Boolean = ConversationWidgetSetup.choose(context, appWidgetId, slot, chatId)
-    }
+        @ApplicationContext context: Context,
+        @Dispatcher(IO) dispatcher: CoroutineDispatcher,
+    ) : this(context, dispatcher, ConversationWidgetSetup::choose)
+
+    override suspend fun choose(
+        appWidgetId: Int,
+        slot: Int,
+        chatId: Long,
+    ): Boolean = withContext(dispatcher) { setup(context, appWidgetId, slot, chatId) }
+}
 
 /**
  * What the picker reads of the shown account: its main chat list, users, who it is, its locked chats, which
