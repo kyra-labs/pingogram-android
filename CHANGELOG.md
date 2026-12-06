@@ -152,6 +152,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   instead of being read again.
 
 ### Fixed
+- Tapping the chat just closed, as it was being cleared away, no longer shows the closed conversation again.
 - With a keyboard, going back to the chat list from a chat that left the list meanwhile no longer loses the focus.
 - Opening a chat's scheduled messages no longer closes the app.
 - The end of going back from a chat to the chat list no longer hitches.

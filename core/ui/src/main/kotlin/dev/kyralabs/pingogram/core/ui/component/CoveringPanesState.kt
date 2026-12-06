@@ -71,7 +71,7 @@ class CoveringPanesState(
     /** Whether the cover went out and waits to be disposed of: from Back until [tearDown]. */
     private var teardownPending by mutableStateOf(false)
 
-    /** Changes when a cover that has left is wanted again, so a new one is composed in place of the old. */
+    /** Changes as a cover that has left goes or is wanted again, so it is never composed again in either case. */
     internal var generation by mutableIntStateOf(0)
         private set
 
@@ -111,9 +111,14 @@ class CoveringPanesState(
         leavesByGesture = false
     }
 
-    /** Disposes of the cover that has left, if it still has: [CoveringPanes] calls it once nothing moves. */
+    /**
+     * Disposes of the cover that has left, if it still has: [CoveringPanes] calls it once nothing moves. A new
+     * [generation] too, as [cover] can come before the frame that disposes of it, and must not show it again.
+     */
     internal fun tearDown() {
-        if (hasLeft) teardownPending = false
+        if (!hasLeft) return
+        teardownPending = false
+        generation++
     }
 
     /** A back gesture began: from this frame the layer below is placed and started again, under the cover. */

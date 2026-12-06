@@ -35,6 +35,7 @@ import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
 import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -172,6 +173,25 @@ class CoverTeardownTest {
 
         composeRule.runOnIdle { scope.launch { state.cover(snap()) } }
         composeRule.waitForIdle()
+
+        assertTrue("The old cover was not disposed of", disposedAt != null)
+        assertEquals("The old cover's view models were not cleared as it went", disposedAt, clearedAt)
+        assertEquals(2, covers)
+        assertEquals(Lifecycle.State.RESUMED, coverLifecycle?.currentState)
+        composeRule.onNodeWithText(COVER_TEXT).assertExists()
+    }
+
+    @Test
+    fun `covered again after its teardown but before the next frame, the old cover is still never shown again`() {
+        setContent()
+        leave()
+
+        // A tap's open can land between the teardown and the frame that would dispose of the cover.
+        composeRule.runOnIdle {
+            state.tearDown()
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { state.cover(snap()) }
+        }
+        advanceFrames(SETTLE_FRAMES)
 
         assertTrue("The old cover was not disposed of", disposedAt != null)
         assertEquals("The old cover's view models were not cleared as it went", disposedAt, clearedAt)
