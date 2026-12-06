@@ -15,6 +15,10 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.onNodeWithText
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,6 +75,33 @@ class ChatListIdleTest {
         catchUp()
 
         assertIdle("connected")
+    }
+
+    @Test
+    fun `while TDLib opens, the chat list draws no frames until the connection has been away a second`() {
+        val status = MutableStateFlow(ConnectionStatus.Connecting)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            // As the view model shows it, paced, while TDLib opens its database and the chats have not come.
+            val connection by remember { status.pacedForPill() }.collectAsState(ConnectionStatus.Ready)
+            PingogramTheme(dynamicColor = false) {
+                ChatListScreen(
+                    state = ChatListUiState(content = ChatListContent.Loading, connection = connection),
+                    onEvent = {},
+                    summary = { ChatListSummary() },
+                )
+            }
+        }
+        repeat(FIRST_FRAMES) { frame() }
+        repeat(OPENING_FRAMES) {
+            frame()
+            val since = (FIRST_FRAMES + it) * FRAME_MILLIS
+            assertFalse("a frame is requested $since ms after the first, while TDLib opens", framePending())
+        }
+
+        repeat(SETTLE_FRAMES) { frame() }
+
+        composeRule.onNodeWithText("Connecting…").assertExists()
     }
 
     @Test
@@ -221,6 +252,12 @@ class ChatListIdleTest {
         const val SETTLE_FRAMES = 90
         const val CHANGE_FRAMES = 60
         const val IDLE_FRAMES = 60
+
+        /** The first frames, which lay the screen out. */
+        const val FIRST_FRAMES = 10
+
+        /** Then frames up to short of the second after which the pill and the list's indicator are due. */
+        const val OPENING_FRAMES = 45
 
         /** How many values each count takes while catching up. */
         const val COUNT_STEPS = 4
