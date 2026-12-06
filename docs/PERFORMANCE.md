@@ -1020,7 +1020,14 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     (code not compiled yet, first text layouts, shaders), so the window stays as it is until a trace says which rows
     it composed. `chat-list-scroll.sql` now lists every `keepAroundItems` over 2 ms with when it ran and what ran
     inside it.
-- `androidx.tracing` sections: `openChat`, `closeChat`, `applyUpdates`, `buildBubble`, `decodeSticker`.
+- `androidx.tracing` sections: `openChat`, `closeChat`, `applyUpdates`, `buildBubble`, `decodeSticker`. Inside
+  `openChat`, `OpenChatTrace` names what a long frame of the open holds: the tap's wait for the prefetch and the
+  pane's enter (`openChat.prefetchWait`, `openChat.enter`, async); what the main view model starts
+  (`chat.vm.start`); the state's first value
+  (`chat.uiState.first`, async); the message list's measures (`chat.messages.measure`) and the bubble texts built
+  (`chat.bubble.annotate`); and marks where what the chat opens as is known (`chat.opening.resolve`), its first
+  content composes (`chat.content.first`), its GIFs and wallpaper colors arrive (`chat.gifs.ready`,
+  `chat.theme.scheme`), and Saved Messages' tabs come (`saved.tabs.first`, then `saved.tabs.grow`, async).
 - Perfetto config committed under `tools/perfetto/`; `docs/adr/` records every budget change.
 - Video calls (`docs/adr/0019-video-and-group-calls-scope.md`): every remote frame crosses JNI as a new `byte[]`, about
   1.4 MB at 720p, 30 a second, and is copied once more into a direct buffer for WebRTC's renderer. The frame path has

@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.core.ui.theme.MessageBubbleShapes
 import dev.kyralabs.pingogram.core.ui.theme.SenderHues
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.feature.chat.ui.drop.MessageDragOut
 import dev.kyralabs.pingogram.feature.chat.ui.rich.RichTextCache
 
@@ -321,15 +322,17 @@ internal class AnnotatedTextCache {
         val cached = entries[bubble.id]
         if (cached != null && cached.matches(text, styles, revealed, emojiLinks)) return cached.annotated
         val annotated =
-            text.toAnnotatedString(
-                styles,
-                revealed,
-                onSpoilerClick,
-                onLinkClick,
-                drawsBlocks = true,
-                onMentionClick,
-                onCustomEmojiClick,
-            )
+            OpenChatTrace.section(OpenChatTrace.BUBBLE_ANNOTATE) {
+                text.toAnnotatedString(
+                    styles,
+                    revealed,
+                    onSpoilerClick,
+                    onLinkClick,
+                    drawsBlocks = true,
+                    onMentionClick,
+                    onCustomEmojiClick,
+                )
+            }
         entries[bubble.id] = Entry(text, styles, revealed, emojiLinks, annotated)
         return annotated
     }

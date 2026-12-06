@@ -9,6 +9,7 @@ import android.content.res.Resources
 import android.os.Build
 import android.text.format.DateFormat
 import android.view.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,7 +40,9 @@ import dev.kyralabs.pingogram.core.ui.text.IncognitoKeyboard
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
+import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalSharedMediaShapes
 import dev.kyralabs.pingogram.core.ui.wallpaper.PhotoSeedEffect
 import dev.kyralabs.pingogram.feature.chat.R
@@ -309,6 +312,7 @@ internal fun ConversationRoute(
     val showsUndoRedo by sendKeysViewModel.showsUndoRedo.collectAsStateWithLifecycle()
     val doubleTap by doubleTapViewModel.doubleTap.collectAsStateWithLifecycle()
     ChatStartedEffect(viewModel)
+    MarkWhen(OpenChatTrace.CONTENT_FIRST, state.content !is ChatContent.Loading)
     OpenChatTraceEffect(chatId, shown = state.content !is ChatContent.Loading)
     SendMessageTraceEffect(state.content)
     val snackbarHostState = remember { SnackbarHostState() }
@@ -421,7 +425,9 @@ internal fun ConversationRoute(
         // The conversation in its wallpaper's colors (docs/adr/0041-chat-colors-from-the-wallpaper.md).
         // A secret chat's text fields never let the keyboard learn, whatever the setting (REQUIREMENTS.md FR-X7).
         IncognitoKeyboard(enabled = state.header?.secret != null) {
+            val themeScheme = MaterialTheme.colorScheme
             WallpaperColorsTheme(shownWallpaper.seed) {
+                MarkWhen(OpenChatTrace.THEME_SCHEME, MaterialTheme.colorScheme !== themeScheme)
                 ChatActionBarHost(actionBarViewModel, onEvent, snackbarHostState, shown = topic == null) {
                     AiEditorHost(aiEditorViewModel, viewModel.composerText, snackbarHostState) {
                         ChatScreen(

@@ -4,6 +4,7 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.kyralabs.pingogram.core.domain.usecase.PrefetchChatHistory
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -30,15 +31,18 @@ internal class ChatTap(
         begin(chatId)
         if (slides()) {
             waitingFor = chatId
+            OpenChatTrace.beginStep(OpenChatTrace.PREFETCH_WAIT)
             scope.launch {
                 prefetch.prefetch(chatId)
                 if (waitingFor == chatId) {
                     waitingFor = null
+                    OpenChatTrace.endStep(OpenChatTrace.PREFETCH_WAIT)
                     open(chatId)
                 }
             }
         } else {
             waitingFor = null
+            OpenChatTrace.endStep(OpenChatTrace.PREFETCH_WAIT)
             scope.launch { prefetch.prefetch(chatId) }
             open(chatId)
         }
@@ -47,6 +51,7 @@ internal class ChatTap(
     /** The chat list left the screen: nothing opens, and the reading stops unless the conversation joined it. */
     fun cancel() {
         waitingFor = null
+        OpenChatTrace.endStep(OpenChatTrace.PREFETCH_WAIT)
         prefetch.cancel()
     }
 }

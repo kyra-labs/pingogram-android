@@ -57,7 +57,9 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
+import dev.kyralabs.pingogram.core.ui.trace.tracedMeasure
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaViewport
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachInputs
@@ -557,6 +559,7 @@ private fun MessageList(
         LazyColumn(
             modifier =
                 modifier
+                    .tracedMeasure(OpenChatTrace.MESSAGES_MEASURE)
                     .fillMaxSize()
                     .anchorPlacement(jumpState, listState, listPadding, margin = spacing.extraExtraLarge)
                     .hideUntilAnchored(content.anchor, content.items, jumpState)

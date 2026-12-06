@@ -60,6 +60,8 @@ import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.VoiceNoteRepository
 import dev.kyralabs.pingogram.core.ui.text.messagePreviewText
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
+import dev.kyralabs.pingogram.core.ui.trace.tracedUntilFirstValue
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ChatAttachments
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ChecklistEditor
@@ -1223,6 +1225,7 @@ class ChatViewModel internal constructor(
             .combine(checklists.changes) { state, changes -> state.withChecklists(changes) }
             .combine(richMessages.state) { state, rich -> state.withRichMessages(rich) }
             .flowOn(dispatcher)
+            .tracedUntilFirstValue(OpenChatTrace.UI_STATE_FIRST)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
 
     init {
@@ -1238,27 +1241,29 @@ class ChatViewModel internal constructor(
         // The screen creates the view model in the frame that first composes it. What it starts runs once that frame is
         // done (dispatched, not at once as the main thread's immediate dispatcher would), so the frame does not wait.
         viewModelScope.launch(Dispatchers.Main) {
-            composer.start()
-            attachments.start()
-            if (attachments.isPollOpen.value) attachments.loadPollLimits()
-            shares.start()
-            replyElsewhere.start()
-            bots.start()
-            search.start()
-            botKeyboard.start()
-            recorder.start()
-            chatActions.start(
-                composer.text.writing(composer.mode),
-                ongoingAction(recorder.state, history, transfers.uploads).flowOn(dispatcher),
-            )
-            views.start()
-            autoDownloads.start()
-            customEmojis.start(composer.text)
-            translation.start()
-            summaries.start()
-            giveaways.restore()
-            window.open()
-            sponsored.start(foundChat, userRepository.users)
+            OpenChatTrace.section(OpenChatTrace.VM_START) {
+                composer.start()
+                attachments.start()
+                if (attachments.isPollOpen.value) attachments.loadPollLimits()
+                shares.start()
+                replyElsewhere.start()
+                bots.start()
+                search.start()
+                botKeyboard.start()
+                recorder.start()
+                chatActions.start(
+                    composer.text.writing(composer.mode),
+                    ongoingAction(recorder.state, history, transfers.uploads).flowOn(dispatcher),
+                )
+                views.start()
+                autoDownloads.start()
+                customEmojis.start(composer.text)
+                translation.start()
+                summaries.start()
+                giveaways.restore()
+                window.open()
+                sponsored.start(foundChat, userRepository.users)
+            }
         }
     }
 

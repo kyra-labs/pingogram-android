@@ -13,6 +13,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalWindowInfo
 import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalAutoplay
@@ -58,6 +60,7 @@ internal fun rememberChatGifs(
         value = withContext(Dispatchers.Default) { InlineGifCap.hardwareDecoder() }
     }
     val found = decoder?.takeIf { InlineGifCap.of(it.instances) > 0 } ?: return null
+    MarkWhen(OpenChatTrace.GIFS_READY, true)
     val cap = InlineGifCap.of(found.instances)
     val scope = rememberCoroutineScope()
     val players = remember(found) { MediaCodecGifPlayers(found.name, Dispatchers.IO.limitedParallelism(cap)) }

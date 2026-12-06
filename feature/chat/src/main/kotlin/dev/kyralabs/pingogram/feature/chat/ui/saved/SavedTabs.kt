@@ -1,5 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui.saved
 
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -41,10 +43,13 @@ import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.feature.chat.R
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 
 /**
  * What the conversation shows below its top bar, on the bar's `surfaceContainer`: Saved Messages' tabs
@@ -189,7 +194,24 @@ internal fun ConversationTabsSlot(tabs: (@Composable () -> Unit)?) {
     // Kept, not state, so keeping them recomposes nothing.
     val last = remember { arrayOfNulls<@Composable () -> Unit>(1) }
     if (tabs != null) last[0] = tabs
-    GrowingVisibility(visible = tabs != null) { last[0]?.invoke() }
+    MarkWhen(OpenChatTrace.SAVED_TABS_FIRST, tabs != null)
+    GrowingVisibility(visible = tabs != null) {
+        TracedGrow(transition)
+        last[0]?.invoke()
+    }
+}
+
+/** Traces the tabs' growing in ([OpenChatTrace.SAVED_TABS_GROW]) from their first frame until [transition] settles. */
+@Composable
+private fun TracedGrow(transition: Transition<EnterExitState>) {
+    LaunchedEffect(transition) {
+        OpenChatTrace.beginStep(OpenChatTrace.SAVED_TABS_GROW)
+        try {
+            snapshotFlow { transition.currentState == EnterExitState.Visible }.first { it }
+        } finally {
+            OpenChatTrace.endStep(OpenChatTrace.SAVED_TABS_GROW)
+        }
+    }
 }
 
 /** The "All" tab, which the Baseline Profile's journeys pick first (benchmark's SavedJourneys.kt). */
