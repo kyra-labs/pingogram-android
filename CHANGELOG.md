@@ -108,6 +108,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   wallpaper scroll under them, and the list keeps its place as a bar comes and goes.
 - A chat opens with its messages already in place as it slides in, rather than laying them out in the middle of the
   slide.
+- The chat list and conversations no longer stall for a moment when they change while you scroll: rows just
+  ahead are prepared between frames, and none all at once.
 - Scrolling a chat full of photos, videos and albums is smoother.
 - Photos you scroll past before they have loaded stop downloading, so the ones on screen come sooner and less data
   is used; scroll back and they continue where they stopped. Photos you saved keep downloading.
