@@ -37,8 +37,8 @@ SELECT
   ROUND(AVG(slice.dur) / 1e6, 1) AS avg_ms,
   ROUND(MAX(slice.dur) / 1e6, 1) AS max_ms
 FROM slice
-WHERE slice.name IN ('app.inject', 'app.tdlibStart', 'app.starters', 'app.readSettings', 'main.onCreate',
-                     'main.awaitSettings', 'openChat', 'closeChat')
+WHERE slice.name IN ('app.inject', 'app.loadTdjni', 'app.tdlibStart', 'app.starters', 'app.readSettings',
+                     'main.onCreate', 'main.awaitSettings', 'openChat', 'closeChat')
 GROUP BY slice.name
 ORDER BY slice.name;
 

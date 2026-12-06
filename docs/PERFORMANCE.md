@@ -94,7 +94,13 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   So the start hides what it can instead: `PingogramApplication` starts TDLib first, as soon as the caches subscribe
   to its updates (`accounts.start()`; updates have no replay, `docs/TDLIB.md`), before the settings read, the font
   warm-up and `app.starters` take the `Default` dispatcher. It cannot start earlier: Hilt's injection makes the caches
-  (`app.inject`, 8 ms), and the app's first code before it runs only that long before.
+  (`app.inject`, 8 ms), and the app's first code before it runs only that long before. What can start earlier does:
+  `PingogramApplication.attachBaseContext` loads TDLib's native library on a thread of its own (`TdjniPreload`,
+  `app.loadTdjni`), while the content providers and Hilt's injection run. Most of `tdlib.create` (41.9 ms before, on
+  the owner's S24) was that load, which `Client`'s static initializer now finds done, or waits for. A library that
+  fails to load is left to `Client`, which fails as before. Expected: `tdlib.open` starts 20–40 ms sooner, and
+  `PG:loginKnown` and the time to full display end that much sooner. **Acceptance** (the owner's phone): the time to
+  full display and `PG:loginKnown` fall; the time to initial display and `app.inject` no more than 10% worse.
 - **The start from the last known sign-in state** (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`): the
   first frame no longer waits for `tdlib.open`. Each account keeps whether TDLib last reported it signed in, in a file
   of a few bytes (`SignInHintFiles`), which `PingogramApplication` reads as it starts (`app.readLoginHint`). Where it
@@ -203,8 +209,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `am start -W` reports for each.
   A warm start keeps the process and starts the activity with `NEW_TASK | CLEAR_TASK`, which destroys it and creates it
   again. `startup.sql` summarizes the trace: each start's time to first frame
-  and to full display, the app's sections (`app.inject`, `app.tdlibStart`, `app.starters`, `app.readSettings`,
-  `main.onCreate`, `main.awaitSettings`), the main thread's longest framework slices and states, and the emoji font's load. The trace
+  and to full display, the app's sections (`app.inject`, `app.loadTdjni`, `app.tdlibStart`, `app.starters`,
+  `app.readSettings`, `main.onCreate`, `main.awaitSettings`), the main thread's longest framework slices and states, and
+  the emoji font's load. The trace
   runs to hundreds of MB (300 MB on a Galaxy S24 Ultra before CPU idle states and binder transactions were left out),
   too large to send: `summarize.py` runs `startup.sql` on it with Perfetto's Python package (`pip install perfetto`)
   into `summary.txt`, a few KB of numbers, which the scripts write themselves where the package is installed.
