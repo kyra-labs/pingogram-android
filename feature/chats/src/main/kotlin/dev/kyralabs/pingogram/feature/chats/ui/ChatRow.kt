@@ -21,6 +21,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -101,19 +102,14 @@ internal fun ChatRow(
     val swipes = LocalChatSwipes.current
     val start = item.rowActionFor(swipes.start)
     val end = item.rowActionFor(swipes.end)
-    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
-    // Not rememberSwipeToDismissBoxState, which saves the state: a row that left the list while springing back (an
-    // archived chat) would come back with Undo swiped away, and run its swipe again at once.
-    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
-    val iconScale = remember { Animatable(SWIPE_ICON_RESTING_SCALE) }
-    // Changes only when a swipe starts or ends, not in every frame of it.
-    val dragged by remember(state) { derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled } }
+    val swipe = rememberRowSwipe()
+    val state = swipe.state
     val resources = LocalResources.current
     val iconSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     SwipeToDismissBox(
         state = state,
         backgroundContent = {
-            SwipeBackground(state, start?.reveal, end?.reveal, iconScale, SwipeFeedback(threshold, iconSpec))
+            SwipeBackground(swipe, start?.reveal, end?.reveal, SwipeFeedback(swipe.threshold, iconSpec))
         },
         modifier = modifier.confirmOnCommit(state),
         enableDismissFromStartToEnd = start != null,
@@ -151,11 +147,33 @@ internal fun ChatRow(
             onLongClickLabel = if (selectionMode) null else stringResource(R.string.chat_list_select),
             selected = selected,
             open = open,
-            dragged = dragged,
+            dragged = swipe.swiping,
             segment = segment,
             onTopicClick = { onEvent(ChatListEvent.ChatClicked(item.id, topicId = it)) },
         )
     }
+}
+
+/**
+ * A row's swipe, one per row: the box's [state] and whether the row is away from its place ([swiping]), which the row
+ * and what its swipe reveals ([SwipeBackground]) both read. Not saved: a row that left the list while springing back
+ * (an archived chat) would come back with Undo swiped away, and run its swipe again at once.
+ */
+@Stable
+internal class RowSwipe(
+    val threshold: (Float) -> Float,
+) {
+    val state = SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold)
+
+    /** Changes only when a swipe starts or ends, not in every frame of it. */
+    val swiping by derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled }
+}
+
+/** A [RowSwipe] for the row's whole life, at rest, with the default threshold. */
+@Composable
+internal fun rememberRowSwipe(): RowSwipe {
+    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
+    return remember { RowSwipe(threshold) }
 }
 
 /**
@@ -261,26 +279,26 @@ private val ChatRowAction.reveal: SwipeReveal
  * row. The icons and labels are composed only while the row is away from its place: at rest nothing shows them, and
  * every row of a list would compose and lay out two of each, when a folder's rows replace another's or the list comes
  * back from another screen. So is the threshold's [feedback] ([swipeThresholdFeedback]), whose watch would otherwise
- * start with every row the list brings into view.
+ * start with every row the list brings into view, and the icons' scale, made for each swipe at its resting size.
  */
 @Composable
 internal fun SwipeBackground(
-    state: SwipeToDismissBoxState,
+    swipe: RowSwipe,
     start: SwipeReveal?,
     end: SwipeReveal?,
-    iconScale: Animatable<Float, AnimationVector1D>,
     feedback: SwipeFeedback,
 ) {
+    val state = swipe.state
     val startColors = start?.tone.swipeColors()
     val endColors = end?.tone.swipeColors()
-    val swiping by remember(state) { derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled } }
+    val iconScale = if (swipe.swiping) remember { Animatable(SWIPE_ICON_RESTING_SCALE) } else null
     val shape = MaterialTheme.shapes.large
     Box(
         Modifier
             .fillMaxSize()
             // Measures the row's whole width, the distance of a full swipe, before the insets.
             .then(
-                if (swiping) {
+                if (iconScale != null) {
                     Modifier.swipeThresholdFeedback(state, feedback.positionalThreshold, iconScale, feedback.iconSpec)
                 } else {
                     Modifier
@@ -297,7 +315,7 @@ internal fun SwipeBackground(
                 drawOutline(shape.createOutline(size, layoutDirection, this), color)
             },
     ) {
-        if (swiping) {
+        if (iconScale != null) {
             start?.let {
                 SwipeActionLabel(
                     reveal = it,
@@ -398,8 +416,8 @@ private val ChatRowAction.swipeLabel: Int
  * on [animationSpec], back to its resting size before it.
  *
  * A modifier node rather than an effect in every row (`docs/PERFORMANCE.md` §4): it watches the offset in its own
- * coroutine scope, without recomposing, and only while the row is away from its place ([SwipeBackground]); each swipe
- * starts with the icon at its resting size. While the row springs back after its action ran, the icon shrinks without a
+ * coroutine scope, without recomposing, and only while the row is away from its place ([SwipeBackground]), which makes
+ * [iconScale] for each swipe at its resting size. While the row springs back after its action ran, the icon shrinks without a
  * haptic. With animations turned off, Compose ends the spring at once.
  */
 private fun Modifier.swipeThresholdFeedback(
@@ -449,8 +467,6 @@ private class SwipeThresholdFeedbackNode(
     }
 
     override fun onAttach() {
-        // A swipe that ended before the icon shrank back left it larger.
-        coroutineScope.launch { iconScale.snapTo(SWIPE_ICON_RESTING_SCALE) }
         watch()
     }
 
