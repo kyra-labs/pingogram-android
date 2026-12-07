@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.benchmark
 
+import android.content.Intent
 import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
@@ -61,14 +62,24 @@ class ConversationScrollBenchmark {
     @Test
     fun scrollBaselineProfile() = scroll(CompilationMode.Partial(BaselineProfileMode.Require))
 
-    private fun scroll(compilationMode: CompilationMode) {
+    /**
+     * [scrollBaselineProfile] with the GIFs in the bubbles off, and nothing else ([NO_INLINE_GIFS]): the other arm of
+     * an A/B of what playing them costs the scroll. Only the benchmarks' builds read the extra.
+     */
+    @Test
+    fun scrollNoGifsBaselineProfile() = scroll(CompilationMode.Partial(BaselineProfileMode.Require), inlineGifs = false)
+
+    private fun scroll(
+        compilationMode: CompilationMode,
+        inlineGifs: Boolean = true,
+    ) {
         rule.measureRepeated(
             packageName = TARGET_PACKAGE,
             metrics = listOf(FrameTimingMetric()),
             compilationMode = compilationMode,
             iterations = ITERATIONS,
             setupBlock = {
-                coldStart()
+                coldStart { if (!inlineGifs) it.putExtra(NO_INLINE_GIFS, true) }
                 openSavedMessages()
                 showAllSavedMessages()
             },
@@ -111,14 +122,21 @@ class BookmarksScrollBenchmark {
 }
 
 /**
- * Starts the app cold in a setup block: kills it, then starts the launcher activity. Not `StartupMode.COLD`: with a
- * startup mode, Macrobenchmark kills the process again after the setup block, so the measured block would find the
- * app gone (no chat list, or a stale message list).
+ * Starts the app cold in a setup block: kills it, then starts the launcher activity, its intent set by [intent]. Not
+ * `StartupMode.COLD`: with a startup mode, Macrobenchmark kills the process again after the setup block, so the
+ * measured block would find the app gone (no chat list, or a stale message list).
  */
-internal fun MacrobenchmarkScope.coldStart() {
+internal fun MacrobenchmarkScope.coldStart(intent: (Intent) -> Unit = {}) {
     killProcess()
     pressHome()
-    startActivityAndWait()
+    startActivityAndWait(intent)
 }
+
+/**
+ * The launch extra that turns the GIFs in a conversation's bubbles off, honoured only by the builds the benchmarks run
+ * (`benchmarkRelease`, `nonMinifiedRelease`): the app's `BenchmarkOverrides.NO_INLINE_GIFS`, which a test module cannot
+ * reach, under the same name.
+ */
+internal const val NO_INLINE_GIFS = "dev.kyralabs.pingogram.benchmark.NO_INLINE_GIFS"
 
 private const val ITERATIONS = 5

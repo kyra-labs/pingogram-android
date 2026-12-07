@@ -169,9 +169,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Whether GIFs play by themselves ([LocalAutoplay]), read once injected; stills until power saving is known, as a
-     * GIF starting and stopping at once would only flicker.
+     * GIF starting and stopping at once would only flicker. Stills throughout where a benchmark starts the app with
+     * them off ([BenchmarkOverrides]).
      */
-    private val autoplay by lazy { powerSaving.inEffect.map { !it.noAutoplay } }
+    private val autoplay by lazy {
+        // A constant false outside the benchmarks' builds, where the compiler leaves the intent's read out.
+        val gifsOff = if (BuildConfig.BENCHMARK_OVERRIDES) BenchmarkOverrides.noInlineGifs(intent) else false
+        powerSaving.inEffect.map { !it.noAutoplay && !gifsOff }
+    }
 
     /** What the call buttons call through ([LocalCallStarter]): `feature:calls`' call screen. */
     @Inject
