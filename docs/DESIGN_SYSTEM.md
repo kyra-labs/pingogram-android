@@ -849,15 +849,16 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
   drawn outside the app; before 12 the splash is the starting window, which gives way to the app's first frame. So
   the app draws nothing after its first frame while TDLib opens (`docs/PERFORMANCE.md` §2).
 - The owner's artwork lives in `art/` (SVG, the source); the app's vectors are converted from it:
-  `app` `ic_launcher_*` (the mark `#2156C4` on white, the icon's own colors, also on the splash
-  screen's icon circle), `core:notifications` `ic_notification` and `core:ui` `ic_pingogram` (the
-  mark), and `feature:auth` `pingogram_wordmark` (the wordmark alone). In the UI the mark and the wordmark are
-  one-color and tinted with theme roles (Welcome: the mark `onPrimary` on its `primary` shape, the wordmark
-  `onSurface`; About: `onPrimary` on its `primary` badge), so they follow dynamic color; the brand blue only on the
-  launcher icon and the splash screen (owner decision 2026-11-15, board 23).
+  `app` `ic_launcher_*` (the mark on white, the icon's own colors: a gradient from deep `#1D3FBF` through core
+  `#2563EB` to sky `#3F8EF2`, with a `#A9D2FF` glow from 60% to 0% over it; also on the splash screen's icon
+  circle; debug builds draw it in orange, `app/src/debug`), `core:notifications` `ic_notification` and
+  `core:ui` `ic_pingogram` (the mark), and `feature:auth` `pingogram_wordmark` (the wordmark alone). In the UI
+  the mark and the wordmark are one-color and tinted with theme roles (Welcome: the mark `onPrimary` on its
+  `primary` shape, the wordmark `onSurface`; About: `onPrimary` on its `primary` badge), so they follow dynamic
+  color; the brand blue only on the launcher icon and the splash screen (owner decision 2026-11-15, board 23).
 - App shortcuts (the launcher icon's long press): adaptive icons, a Material Symbol (edit, search, bookmark) at 30 dp
-  on the 108 dp layer in the brand's light `onPrimaryContainer` on `primaryContainer`, with a monochrome layer for
-  themed icons. Launchers draw them outside the app, so they cannot follow its theme.
+  on the 108 dp layer in the mark's deep blue `#1D3FBF` on light blue `#D9E6FF` (the owner's), with a monochrome
+  layer for themed icons. Launchers draw them outside the app, so they cannot follow its theme.
 - Illustrations (`docs/adr/0046-illustrations.md`): the owner's 49 flat scenes in `art/illustrations/` (one SVG per
   scene, its still frame; `motion-spec.json` for the motion; `README.txt` for the export rules) are the source. Their
   code is generated into `core:ui` (`Illustrations.kt`, by `tools/illustrations/generate.py`), never edited by hand,

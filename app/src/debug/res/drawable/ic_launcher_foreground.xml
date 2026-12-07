@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds' adaptive icon foreground, from art/ic_launcher_foreground_debug.svg: the mark in orange, so a debug
+     build is told apart from the release on the launcher and the splash screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M69.9174 32.3322L29.8709 48.441C27.2147 49.51 27.4379 53.3565 30.2158 54.0992L43.8847 57.7626C46.9889 58.6069 49.4004 61.0195 50.2347 64.1119L53.8985 77.7894C54.6413 80.557 58.4882 80.7903 59.5673 78.1243L75.6677 38.082C77.1232 34.4601 73.5396 30.8769 69.9174 32.3322Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="35.0177"
+                android:endY="72.9902"
+                android:startX="79.6077"
+                android:startY="28.3955"
+                android:type="linear">
+                <item
+                    android:color="#FFC2410C"
+                    android:offset="0" />
+                <item
+                    android:color="#FFEA580C"
+                    android:offset="0.45" />
+                <item
+                    android:color="#FFFB8A3C"
+                    android:offset="0.85" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M69.9174 32.3322L29.8709 48.441C27.2147 49.51 27.4379 53.3565 30.2158 54.0992L43.8847 57.7626C46.9889 58.6069 49.4004 61.0195 50.2347 64.1119L53.8985 77.7894C54.6413 80.557 58.4882 80.7903 59.5673 78.1243L75.6677 38.082C77.1232 34.4601 73.5396 30.8769 69.9174 32.3322Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="46.1617"
+                android:centerY="61.8381"
+                android:gradientRadius="20.9048"
+                android:type="radial">
+                <item
+                    android:color="#99FFD2AE"
+                    android:offset="0" />
+                <item
+                    android:color="#00FFD2AE"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

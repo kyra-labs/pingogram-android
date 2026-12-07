@@ -1,0 +1,16 @@
+<svg width="26" height="26" viewBox="-0.5 -0.5 26 26" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<use xlink:href="#mark" fill="url(#gradient)"/>
+<use xlink:href="#mark" fill="url(#glow)"/>
+<defs>
+<linearGradient id="gradient" x1="26.8762" y1="-1.87732" x2="3.65223" y2="21.3467" gradientUnits="userSpaceOnUse">
+<stop stop-color="#1D3FBF"/>
+<stop offset="0.45" stop-color="#2563EB"/>
+<stop offset="0.85" stop-color="#3F8EF2"/>
+</linearGradient>
+<radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(9.45823 15.5407) scale(10.8868)">
+<stop stop-color="#A9D2FF" stop-opacity="0.6"/>
+<stop offset="1" stop-color="#A9D2FF" stop-opacity="0"/>
+</radialGradient>
+<path id="mark" d="M21.8297 0.173034L0.974321 8.56303C-0.408982 9.11978 -0.292713 11.1232 1.15394 11.51L8.27243 13.418C9.88902 13.8577 11.1449 15.1143 11.5794 16.725L13.4874 23.8487C13.8742 25.2901 15.8776 25.4116 16.4396 24.0231L24.8244 3.1677C25.5823 1.28132 23.7161 -0.58495 21.8297 0.173034Z"/>
+</defs>
+</svg>
