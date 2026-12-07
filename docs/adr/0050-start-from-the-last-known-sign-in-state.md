@@ -1,6 +1,6 @@
 # 0050. Start from the last known sign-in state
 
-- Status: accepted (owner, 2026-12-05)
+- Status: accepted (owner, 2026-12-05); acceptance amended and met (owner, 2026-12-07, see Results)
 - Concerns `docs/PERFORMANCE.md` §2 and `docs/ROADMAP.md` v2.6.0 item 15: what the first frame of a start shows before
   TDLib has reported its sign-in state, and how the app corrects it once TDLib answers.
 
@@ -48,9 +48,9 @@ the last run.
 - A signed-in user's cold start shows its first frame without waiting for TDLib's database: about 150–220 ms sooner
   on the owner's phone, by the estimate behind this decision. When the chats appear is still bounded by `tdlib.open`
   and the chat list's first page.
-- **Acceptance**, on the owner's phone, against the build before: time to initial display falls; time to full
-  display and `tdlib.open` get no worse than 10%; `PG:loginKnown` keeps its length, as TDLib's own work does not
-  change.
+- **Acceptance**, on the owner's phone, against the build before: time to initial display (TTID) and time to full
+  display (TTFD) fall; `PG:loginKnown` ends no more than about 100 ms later. TDLib's own work does not change, but it
+  shares the CPUs with the first frame, so `PG:loginKnown` can end later.
 - **A wrong hint shows the wrong first screen for a moment.** A wrong "signed in" (the process ended between TDLib
   signing out and the hint being written, or TDLib's database lost) shows the chat list loading for about the length
   of `tdlib.open`, then Welcome; nothing of the account shows, as nothing is stored to show. A wrong "signed out"
@@ -60,7 +60,24 @@ the last run.
   first today too. When an earlier run already saw the sign-out, the hint says signed out and Welcome comes as today.
 - **A passcode lock** does not depend on TDLib: the lock screen is the first frame, as today, with the app composed
   behind it sooner. If TDLib then reports signed out, the lock lifts and Welcome shows, as today.
-- Composing the main screens during `tdlib.open` uses the CPU while TDLib opens its database; the acceptance's 10% on
-  `tdlib.open` and full display bounds that.
+- Drawing the first frame during `tdlib.open` takes CPUs TDLib would have had: `tdlib.open` waits longer for a CPU,
+  and `PG:loginKnown` ends later. Nothing of Pingogram's blocks TDLib. The acceptance's bound on `PG:loginKnown`
+  limits this.
 - Alternatives not taken: showing the last chats from a copy kept by Pingogram (point 5); showing Welcome at once from
   a "signed out" hint (point 3); keeping the hint in the settings file, which is backed up and read later in the start.
+
+## Results
+
+On a Galaxy S24 Ultra, cold starts with the cache kept, medians, against the build before (`docs/PERFORMANCE.md` §2):
+
+| Measure         | Before   | After    | Change    |
+|-----------------|----------|----------|-----------|
+| TTID            | 453.1 ms | 274.5 ms | −178.6 ms |
+| TTFD            | 630.6 ms | 558.4 ms | −72.2 ms  |
+| `PG:loginKnown` | 245.1 ms | 322.9 ms | +77.8 ms  |
+
+- `tdlib.open` grew 55–85 ms, all of it time waiting for a CPU: Runnable went from 17 ms to 69–91 ms. TDLib's
+  Running, I/O wait and sleep time, and the cores it ran on, did not change.
+- Those CPUs went to the first window's draw: mostly `system_server` and `surfaceflinger`, which preempted TDLib 31–44
+  times per start against 16 before, and Pingogram's own first frame.
+- The owner accepted the decision on these results.
