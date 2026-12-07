@@ -106,6 +106,7 @@ abstract class ChatListViewModelHarness {
         kind = kind,
         savedStateHandle = handle,
         chatRepository = chats,
+        chatCounts = FakeChatCountRepository(chats, chatLock),
         userRepository = users,
         groupRepository = groups,
         secretChatRepository = secretChats,
