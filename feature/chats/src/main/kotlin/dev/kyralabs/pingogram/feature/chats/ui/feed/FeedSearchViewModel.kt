@@ -7,9 +7,7 @@ import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.time.WallClock
-import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
-import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.ui.text.MatchHighlight
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListTimeFormatter
@@ -34,7 +32,8 @@ import javax.inject.Inject
 /**
  * The Channel feed's search (`REQUIREMENTS.md` FR-X5, owner decision 2026-11-19) as [uiState]: the posts in the user's
  * channels that match the query ([SearchRepository.searchMessages] in channels only), newest first, page by page,
- * leaving out channels the feed's channel filter leaves out while it is on ([FeedSearchEvent.ChannelsChosen]). A query
+ * leaving out channels the feed's channel filter leaves out while it is on ([FeedSearchEvent.ChannelsChosen]), and
+ * locked channels until the passcode opens them, as search does (`docs/adr/0029-locked-chats.md`). A query
  * is searched once it has not changed for [DEBOUNCE_MILLIS]; a new one cancels the old one's pages. Rows are global
  * search's message rows ([toSearchItem]), mapped on the dispatcher. Tests replace the clock, time patterns,
  * dispatcher and language ([locale]).
@@ -42,8 +41,7 @@ import javax.inject.Inject
 @HiltViewModel
 class FeedSearchViewModel internal constructor(
     private val searchRepository: SearchRepository,
-    userRepository: UserRepository,
-    groupRepository: GroupRepository,
+    feedSources: FeedSearchSources,
     private val clock: WallClock,
     private val timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
@@ -52,12 +50,11 @@ class FeedSearchViewModel internal constructor(
     @Inject
     constructor(
         searchRepository: SearchRepository,
-        userRepository: UserRepository,
-        groupRepository: GroupRepository,
+        feedSources: FeedSearchSources,
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
-    ) : this(searchRepository, userRepository, groupRepository, clock, timePatterns, dispatcher, Locale::getDefault)
+    ) : this(searchRepository, feedSources, clock, timePatterns, dispatcher, Locale::getDefault)
 
     private val search = MutableStateFlow(Search("", MessagePages.None))
     private val chosen = MutableStateFlow<Set<Long>?>(null)
@@ -65,18 +62,19 @@ class FeedSearchViewModel internal constructor(
     private var timeFormatter: ChatListTimeFormatter? = null
 
     private val sources =
-        combine(
-            userRepository.users,
-            groupRepository.supergroups,
-            groupRepository.basicGroups,
-            userRepository.myUserId,
-            clock.minutes,
-        ) { users, supergroups, basicGroups, myUserId, now ->
-            SearchRowSources(users, supergroups, basicGroups, myUserId, now, timeFormatter())
+        combine(feedSources.people, clock.minutes) { people, now ->
+            SearchRowSources(
+                people.users,
+                people.supergroups,
+                people.basicGroups,
+                people.myUserId,
+                now,
+                timeFormatter(),
+            )
         }
 
     val uiState: StateFlow<FeedSearchUiState> =
-        combine(search, chosen, sources, ::toUiState)
+        combine(search, chosen, feedSources.hiddenChannels, sources, ::toUiState)
             .flowOn(dispatcher)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), FeedSearchUiState())
 
@@ -126,10 +124,14 @@ class FeedSearchViewModel internal constructor(
         }
     }
 
-    /** Runs on the dispatcher: the rows of the posts found in the [chosen] channels (all for null). */
+    /**
+     * Runs on the dispatcher: the rows of the posts found in the [chosen] channels (all for null), none of the [hidden]
+     * ones. A page whose posts are all left out keeps [FeedSearchUiState.canLoadMore], so the next is asked for.
+     */
     private fun toUiState(
         search: Search,
         chosen: Set<Long>?,
+        hidden: Set<Long>,
         sources: SearchRowSources,
     ): FeedSearchUiState {
         val highlight = MatchHighlight.of(search.query)
@@ -138,7 +140,7 @@ class FeedSearchViewModel internal constructor(
             query = search.query,
             results =
                 pages.found
-                    .filter { chosen == null || it.chat.id in chosen }
+                    .filter { (chosen == null || it.chat.id in chosen) && it.chat.id !in hidden }
                     .map { it.toSearchItem(sources, highlight) }
                     .toImmutableList(),
             highlight = highlight,
