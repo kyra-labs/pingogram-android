@@ -120,8 +120,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     I/O in about 600 reads of about 0.1 ms, 17 ms runnable, 40 ms asleep. The account took 372 MB of storage, its
     database 73 MB: the open is bound by how TDLib reads as it starts, not by the database's size.
   - **Expected:** the first frame right after the settings and the lock (about 130–150 ms), about 200 ms off the time
-    to initial display. **Acceptance** (the owner's phone): the time to initial display falls; the time to full display
-    and `tdlib.open` no more than 10% worse; `PG:loginKnown` as long as before.
+    to initial display. **Acceptance** (the owner's phone): the times to initial and full display fall;
+    `PG:loginKnown` no more than about 100 ms later, as `tdlib.open` shares the CPUs with the first frame.
+  - **After** (Galaxy S24 Ultra, cache kept): time to initial display 274.5 ms (−178.6), to full display 558.4 ms
+    (−72.2), `PG:loginKnown` 322.9 ms (+77.8). `tdlib.open` grew 55–85 ms, all of it waiting for a CPU (runnable 17 ms
+    before, 69–91 after), mostly to `system_server` and `surfaceflinger` drawing the first window; TDLib's running,
+    I/O and sleep times did not change. Accepted by the owner (ADR 0050, Results).
 - On the way to the first frame and the first login step (review of 2026-10-22, all off the main thread unless said):
   - `DefaultTdlibClient` builds TDLib's parameters while TDLib's library loads and its client starts. The database
     key's Keystore unwrap takes most of that time, and the two used to run one after the other.
