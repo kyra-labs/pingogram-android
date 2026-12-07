@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.domain.repository.ChannelFeedRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionBarRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatBoostRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatCreationRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatEventLogRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatExportRepository
@@ -138,6 +139,9 @@ import dev.kyralabs.pingogram.core.domain.repository.WelcomeMessageRepository
 object ActiveAccountModule {
     @Provides
     fun authRepository(accounts: Accounts): AuthRepository = accounts.active.authRepository()
+
+    @Provides
+    fun chatCountRepository(accounts: Accounts): ChatCountRepository = accounts.active.chatCountRepository()
 
     @Provides
     fun chatLockRepository(accounts: Accounts): ChatLockRepository = accounts.active.chatLockRepository()

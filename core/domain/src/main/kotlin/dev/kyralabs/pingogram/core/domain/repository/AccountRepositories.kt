@@ -10,6 +10,8 @@ package dev.kyralabs.pingogram.core.domain.repository
 interface AccountRepositories {
     fun authRepository(): AuthRepository
 
+    fun chatCountRepository(): ChatCountRepository
+
     fun chatLockRepository(): ChatLockRepository
 
     fun connectionRepository(): ConnectionRepository

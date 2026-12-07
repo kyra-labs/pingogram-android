@@ -175,6 +175,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A locked channel no longer counts toward the Chats tab's Feed button, nor makes it show.
 - A locked channel's posts no longer show in the Feed while it is locked, nor in the Feed's search until the
   passcode opens the locked chats.
+- The account switcher's unread count for each account no longer counts its locked chats.
 - With several accounts, pictures and animated stickers come from the account on screen, and the account
   switcher shows each account's own photo, instead of another account's file with the same number.
 - With large text, the mentions and archive counts on the Chats header's buttons stay whole and leave their icon
