@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.startup.LoginHint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertEquals
@@ -32,7 +33,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit.MILLISECONDS
 import javax.inject.Inject
+import kotlin.concurrent.thread
+import kotlin.coroutines.EmptyCoroutineContext
 import dev.kyralabs.pingogram.feature.auth.R as AuthR
 
 /**
@@ -113,11 +118,17 @@ class MainActivityLoginHintTest {
             composeRule.waitForIdle()
             assertTrue(tdlib.sentOf<TdApi.GetInternalLinkType>().isEmpty())
 
-            runBlocking { tdlib.emitAuthorizationState(TdApiFixtures.ready()) }
-            // The link view model asks TDLib on the main thread, which waitUntil alone does not run here.
-            composeRule.waitForIdle()
+            // TDLib's answer, from a thread of its own, reaches the main thread through the Default dispatcher's
+            // threads: held, it comes only after the main thread went idle, as it can under load.
+            val answer =
+                holdingDefaultThreads {
+                    val answer = thread { runBlocking { tdlib.emitAuthorizationState(TdApiFixtures.ready()) } }
+                    composeRule.waitForIdle()
+                    answer
+                }
 
-            composeRule.waitUntil(TIMEOUT_MILLIS) { tdlib.sentOf<TdApi.GetInternalLinkType>().isNotEmpty() }
+            awaitSent<TdApi.GetInternalLinkType>()
+            answer.join(TIMEOUT_MILLIS)
             assertEquals(SETTINGS_LINK, tdlib.sentOf<TdApi.GetInternalLinkType>().single().link)
         }
     }
@@ -140,6 +151,37 @@ class MainActivityLoginHintTest {
     ) {
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule.onAllNodes(hasText(string(id))).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /**
+     * Waits until TDLib was sent a [T], running the main thread at each look: what sends it may resume there from
+     * another thread at any time, and [waitUntil][androidx.compose.ui.test.junit4.ComposeTestRule.waitUntil] alone
+     * runs only the composition, not the main thread's queue.
+     */
+    private inline fun <reified T : TdApi.Function<*>> awaitSent() {
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.waitForIdle()
+            tdlib.sentOf<T>().isNotEmpty()
+        }
+    }
+
+    /** Runs [block] with every thread of [Dispatchers.Default] busy, so that what is sent there runs after it. */
+    private fun <T> holdingDefaultThreads(block: () -> T): T {
+        val threads = Runtime.getRuntime().availableProcessors().coerceAtLeast(2)
+        val started = CountDownLatch(threads)
+        val release = CountDownLatch(1)
+        repeat(threads) {
+            Dispatchers.Default.dispatch(EmptyCoroutineContext) {
+                started.countDown()
+                release.await()
+            }
+        }
+        try {
+            assertTrue("The Default dispatcher's threads were not held", started.await(TIMEOUT_MILLIS, MILLISECONDS))
+            return block()
+        } finally {
+            release.countDown()
         }
     }
 
