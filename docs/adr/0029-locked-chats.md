@@ -1,7 +1,8 @@
 # 0029 · Locked chats
 
 Date: 2026-10-24 · Status: accepted by the owner 2026-10-25, as proposed except decision 2, where (b) was chosen
-(`docs/audit/feature-gaps-octogram.md`, P1). Extends `docs/adr/0005-passcode-lock.md`.
+(`docs/audit/feature-gaps-octogram.md`, P1); Counts decided 2026-12-07. Extends
+`docs/adr/0005-passcode-lock.md`.
 
 ## Context
 
@@ -66,6 +67,44 @@ The owner's answers (2026-10-25): 1 (a), 2 **(b)**, 3 yes, 4 yes, 5 not now.
 - **Locking:** from the Locked chats page ("Lock a chat", a picker of the chat list's and the archive's chats). Locking
   from a chat's own actions and profile comes later.
 - **Turning the passcode off or logging out** unlocks every chat for good.
+
+## Counts
+
+The owner's decisions (2026-12-07): a locked chat counts nowhere, open or not, as the chat list leaves it out
+(`lockedChatIds`).
+
+- **How:** each count stays TDLib's number, less the locked chats that belong to that list and meet the count's rule,
+  never below 0. Not a recount of the chats on hand: a list holds only the chats loaded so far, while TDLib's counts
+  cover all of it.
+- **Which lists a locked chat belongs to:** `chat.chat_lists` ("Chat lists to which the chat belongs"), kept current by
+  `updateChatAddedToList` and `updateChatRemovedFromList`. Not `chat.positions`: td_api.tl says a chat can have a
+  position in a list it doesn't belong to, and none in one it does. Each locked chat is read once with `getChat` (an
+  offline method) when the locks change, so that a chat no list has loaded is known too. td_api.tl doesn't say in words
+  that `chat_lists` covers folders the app never loaded; a folder it missed would count the chat, as it does without
+  this rule, and nothing else.
+- **The rules:** "unread" is TDLib's (unread messages, or marked as unread); "muted" is the chat's own setting or, where
+  it has none, the default for its kind of chat.
+
+  - **Chats header:** `unreadChatCount(Main).unread_unmuted_count`, less the locked chats there that are unread and
+    not muted.
+  - **A folder tab's badge** (All chats too): `unreadChatCount(list).unread_unmuted_count`, less those that are
+    unread and not muted. Its "Mark as read" shows while `unread_count`, less those that are unread, is above 0.
+  - **Archive row:** its chats are `total_count` less the locked chats there, and the row goes at 0; its unread are
+    `unread_count` less those that are unread.
+  - **Account switcher:** each account's `unreadChatCount(Main).unread_count`, less its own locked chats there that
+    are unread.
+  - **Recent chats widget** (messages, not chats): `unreadMessageCount(Main).unread_unmuted_count`, less the unread
+    messages of the locked chats there that are not muted.
+
+- **A folder's "Mark as read"** still marks its locked chats as read: that shows nothing of them.
+- **The launcher badge** is not a count the app sets: launchers draw it from the notifications shown. Locked chats add
+  only their one "New message" notification, which sets no number, so there is nothing to subtract.
+- **The notifications' summary** ("N new messages", shown where the conversations don't fit, such as a watch) counts
+  the locked chats as the one message their notification says, not their real number.
+- **Differs from TDLib only for a moment:** TDLib sends a count and the chat's own change (read, marked as unread,
+  muted) as separate updates, so between the two a count can be off by one.
+- **Cost:** per update of a count, a pass over the locked chats (a handful); a chat list's own updates cost nothing
+  more. An account with no locked chat does no extra work.
 
 ## Consequences
 
