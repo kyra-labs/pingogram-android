@@ -594,6 +594,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   generation. Both are non-debuggable and profileable, and are signed with the debug key, so they
   need no release credentials. They keep the release `applicationId` but not its signature:
   uninstall a release-signed Pingogram from the device first.
+- Benchmark overrides: launch extras that only these two build types read (`BuildConfig.BENCHMARK_OVERRIDES`; in
+  every other build the read is compiled out), each turning one thing off for an A/B without a setting on the
+  device. `NO_INLINE_GIFS` (`:app`'s `BenchmarkOverrides`) turns off the GIFs that play in a conversation's bubbles
+  and nothing else (video stickers keep playing); `ConversationScrollBenchmark.scrollNoGifsBaselineProfile` starts
+  with it, the other arm of `scrollBaselineProfile`. The `*BaselineProfile` budgets apply to it; no baseline
+  records it.
 - Regenerate the Baseline + Startup Profile with `tools/benchmark/generate-profiles.sh` (or
   `powershell -ExecutionPolicy Bypass -File tools\benchmark\generate-profiles.ps1`; device on API 33+, or rooted on
   API 28+) and commit `app/src/main/generated/baselineProfiles/`; both flavors ship it. Do this before benchmarking:

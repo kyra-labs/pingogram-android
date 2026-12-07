@@ -20,6 +20,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.kyralabs.pingogram"
+        // Whether the launch extras of BenchmarkOverrides are read: only in the builds :benchmark runs, below.
+        buildConfigField("boolean", "BENCHMARK_OVERRIDES", "false")
     }
 
     // shortcut_target_package below.
@@ -57,6 +59,7 @@ android {
             create(name) {
                 initWith(getByName("release"))
                 signingConfig = signingConfigs.getByName("debug")
+                buildConfigField("boolean", "BENCHMARK_OVERRIDES", "true")
             }
         }
     }
