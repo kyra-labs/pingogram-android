@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.core.domain.model
 
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 
 /**
  * A chat as TDLib knows it (`ChatRepository`): what the chat list and the conversation header show
@@ -95,6 +97,11 @@ data class Chat(
      * `updateChatAccentColors`); -1 for none.
      */
     val profileAccentColorId: Int = -1,
+    /**
+     * The chat lists the chat belongs to (td_api.tl `chat.chat_lists`), which the lists' counts go by. Not always those
+     * of [positions]: a chat can have a position in a list it does not belong to, and none in one it does.
+     */
+    val lists: ImmutableSet<ChatListType> = persistentSetOf(),
 ) {
     /** The chat's position in [list]; null if the chat is not shown there. */
     fun positionIn(list: ChatListType): ChatPosition? = positions.firstOrNull { it.list == list }
