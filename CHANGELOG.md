@@ -146,6 +146,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - While a message's menu is open, the stickers, custom emoji and typing dots behind its blur hold still, so the phone
   no longer redraws the blur for every frame they move.
 - Lists with group and channel photos, and messages with custom emoji, take less work to draw while they scroll.
+- Saved Messages with many saved chats opens more smoothly: its tabs show those that fit the screen at first, and
+  the rest join them once the conversation is in.
 - Conversations with many photos, videos and stickers do less work for each of them while they scroll.
 - Rotating the phone, folding or unfolding it, resizing the app's window and switching dark mode no longer reload the
   app: what is on screen stays where it was, and the colors change smoothly.

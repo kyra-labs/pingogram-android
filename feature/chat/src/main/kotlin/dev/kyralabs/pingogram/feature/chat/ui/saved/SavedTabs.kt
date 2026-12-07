@@ -6,6 +6,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
@@ -21,18 +23,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.component.fadingEdges
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
@@ -45,6 +53,8 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
 import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
+import dev.kyralabs.pingogram.core.ui.transition.LocalCoverEntering
+import dev.kyralabs.pingogram.core.ui.transition.rememberEnterSettled
 import dev.kyralabs.pingogram.feature.chat.R
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -63,7 +73,8 @@ internal val LocalConversationTabs = compositionLocalOf<(@Composable () -> Unit)
  * messages from, as the chat list's folder tabs, a connected [ButtonGroup] of [ToggleButton]s in a horizontal scroll
  * that brings the selected tab into view and fades at its edges, so the group never overflows into its menu. Names of
  * chats are user content; the selected label `labelLargeEmphasized`, unchecked buttons on `surfaceContainerHighest`, a
- * step above the bar. Screen readers hear tabs. [onNearEnd] asks for more topics as the row nears its end.
+ * step above the bar. Screen readers hear tabs. [onNearEnd] asks for more topics as the row nears its end. Its first
+ * frame composes only the tabs that can fill the row ([rememberComposedTabs]), not a whole page of topics.
  */
 @Composable
 internal fun SavedTabs(
@@ -75,10 +86,11 @@ internal fun SavedTabs(
 ) {
     val tabs = state.tabs
     val colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
-    val labels = tabs.map { it.title.resolve() }
-    val scroll =
-        rememberTabScroll(tabs.size, selectedIndex = tabs.indexOfFirst { it.topicId == state.selectedTopicId }, margin)
-    NearEndEffect(scroll.state, onNearEnd)
+    val selectedIndex = tabs.indexOfFirst { it.topicId == state.selectedTopicId }
+    val composed = rememberComposedTabs(tabs.size, selectedIndex)
+    val labels = List(composed) { tabs[it].title.resolve() }
+    val scroll = rememberTabScroll(tabs.size, selectedIndex, margin)
+    NearEndEffect(scroll.state, allComposed = composed == tabs.size, onNearEnd)
     ButtonGroup(
         // Never measured: the group always fits in its scroll.
         overflowIndicator = {},
@@ -93,7 +105,8 @@ internal fun SavedTabs(
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        tabs.forEachIndexed { index, tab ->
+        for (index in 0 until composed) {
+            val tab = tabs[index]
             val selected = tab.topicId == state.selectedTopicId
             customItem(
                 buttonGroupContent = {
@@ -130,15 +143,60 @@ internal fun SavedTabs(
     }
 }
 
-/** Calls [onNearEnd] whenever the row comes within a screen of its end. */
+/**
+ * How many of [tabCount] tabs to compose, from the first: in the first frame enough to fill the row however short
+ * their labels, past the selected one ([selectedIndex]), so the tabs' frame holds a screen of them rather than a page
+ * of topics; the rest a row's worth per frame once the conversation is in, so they take none of the way in's frames.
+ */
+@Composable
+private fun rememberComposedTabs(
+    tabCount: Int,
+    selectedIndex: Int,
+): Int {
+    val batch = rowFillingTabs()
+    var grown by remember { mutableIntStateOf(0) }
+    val composed = minOf(tabCount, maxOf(batch, selectedIndex + 2, grown))
+    val latest by rememberUpdatedState(composed)
+    val settled = rememberEnterSettled()
+    val entering = LocalCoverEntering.current
+    LaunchedEffect(settled, tabCount, batch) {
+        if (!settled) return@LaunchedEffect
+        snapshotFlow { entering() }.first { !it }
+        while (latest < tabCount) {
+            withFrameNanos { grown = latest + minOf(batch, tabCount - latest) }
+        }
+    }
+    return composed
+}
+
+/**
+ * Tabs enough to fill a row as wide as the window and run past its end, each at its narrowest: an empty label, only
+ * the button's padding and the group's space. Every tab, where the window's width is not known.
+ */
+@Composable
+private fun rowFillingTabs(): Int {
+    val window = LocalWindowInfo.current.containerSize.width
+    val padding = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.MinHeight)
+    val narrowest =
+        with(LocalDensity.current) {
+            val start = padding.calculateStartPadding(LayoutDirection.Ltr)
+            val end = padding.calculateEndPadding(LayoutDirection.Ltr)
+            (start + end + ButtonGroupDefaults.ConnectedSpaceBetween).roundToPx()
+        }
+    return if (window > 0 && narrowest > 0) window / narrowest + 2 else Int.MAX_VALUE
+}
+
+/** Calls [onNearEnd] whenever the row, every tab of it composed ([allComposed]), comes within a screen of its end. */
 @Composable
 private fun NearEndEffect(
     state: ScrollState,
+    allComposed: Boolean,
     onNearEnd: () -> Unit,
 ) {
     val nearEnd by rememberUpdatedState(onNearEnd)
+    val complete by rememberUpdatedState(allComposed)
     LaunchedEffect(state) {
-        snapshotFlow { state.maxValue - state.value < state.viewportSize }
+        snapshotFlow { complete && state.maxValue - state.value < state.viewportSize }
             .distinctUntilChanged()
             .filter { it }
             .collect { nearEnd() }
