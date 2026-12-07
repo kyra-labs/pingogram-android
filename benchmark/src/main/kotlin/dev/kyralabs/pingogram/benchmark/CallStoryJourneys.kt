@@ -94,9 +94,8 @@ internal fun MacrobenchmarkScope.openOwnStories(): Boolean {
     return shown
 }
 
-// The tags in :app (PingogramNavigationBar.kt), feature:contacts (ContactsScreen.kt), feature:calls
-// (RecentCallsScreen.kt), feature:chats (StoryRings.kt) and feature:media (StoryViewerScreen.kt).
-private const val NAV_CHATS = "nav_chats"
+// The tags in :app (PingogramNavigationBar.kt, as GestureMargins.kt's NAV_CHATS), feature:contacts (ContactsScreen.kt),
+// feature:calls (RecentCallsScreen.kt), feature:chats (StoryRings.kt) and feature:media (StoryViewerScreen.kt).
 private const val NAV_CONTACTS = "nav_contacts"
 private const val RECENT_CALLS_BUTTON = "contacts_recent_calls"
 private const val RECENT_CALLS_LIST = "recent_calls_list"

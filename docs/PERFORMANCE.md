@@ -798,6 +798,13 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   change once the frame that laid it out is over. Read around a long frame of `ChatListScrollBenchmark`, they show
   whether the rows jumped or the number of rows changed just before it. Like the sections below, they cost a check of
   a flag while no trace records the app, and record only on Android 10 and later.
+- `ChatListScrollBenchmark` did not scroll the list down until 2026-12-07, at least since v2.0.0. Its flings used the
+  side margin (a fifth of the width) as their bottom margin, and the list reaches the window's bottom behind the
+  floating navigation bar, so each fling down began on the bar, which took the touch. The counters above showed it on
+  the owner's phone: `chatList.firstVisible` stayed 0 through every fling. The flings up only stretched the list at
+  its top. Every chat list figure before then, its baseline and the A/Bs that used it included, measured the first
+  pages loading and that stretch, not a scroll. The journey now starts its flings above the bar
+  (`setChatListGestureMargins`, also used to find Saved Messages), with the same three flings each way.
 - A conversation's GIFs in a trace (`feature:chat`'s `GifTrace`): the counter `chat.gifs.playing` follows how many
   hardware decoders play a GIF on its bubble's surface, in every conversation open. Sections on the decoder's thread
   mark a GIF's start, `chat.gifDecoder.start` (a decoder configured for the bubble's new surface and started, one
