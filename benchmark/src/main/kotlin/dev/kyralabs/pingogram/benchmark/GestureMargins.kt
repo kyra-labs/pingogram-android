@@ -25,13 +25,13 @@ internal fun MacrobenchmarkScope.setMessageGestureMargins(list: UiObject2) {
 }
 
 /**
- * Margins for a gesture on the chat [list] that keep it where the rows show. The list reaches the window's bottom
- * behind the floating navigation bar, which a gesture starting there reaches instead of the list: with the side
- * margin alone, every fling down began on the bar and left the list where it was. So the bottom margin clears the
- * bar's top (its tabs are as tall as the pill, [NAV_CHATS]) by the side margin; where no bar shows (a navigation
- * rail), the side margin alone, as before.
+ * Margins for a gesture on a [list] on a tab (the chat list, the Settings page) that keep it where its content shows.
+ * Such a list reaches the window's bottom behind the floating navigation bar, which a gesture starting there reaches
+ * instead of the list: with the side margin alone, every fling down began on the bar and left the list where it was.
+ * So the bottom margin clears the bar's top (its tabs are as tall as the pill, [NAV_CHATS]) by the side margin; where
+ * no bar shows (a navigation rail, or a screen pushed above the tab, which does not place it), the side margin alone.
  */
-internal fun MacrobenchmarkScope.setChatListGestureMargins(list: UiObject2) {
+internal fun MacrobenchmarkScope.setTabGestureMargins(list: UiObject2) {
     val bounds = list.visibleBounds
     val barTop =
         device
