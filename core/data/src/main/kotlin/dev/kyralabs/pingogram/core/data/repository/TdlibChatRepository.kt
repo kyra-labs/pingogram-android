@@ -44,6 +44,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -431,6 +432,14 @@ private fun chatChange(update: TdApi.Update): ChatChange? =
             ChatChange(update.chatId) { it.copy(isMarkedAsUnread = update.isMarkedAsUnread) }
         }
 
+        is TdApi.UpdateChatAddedToList -> {
+            ChatChange(update.chatId) { it.withList(update.chatList, belongs = true) }
+        }
+
+        is TdApi.UpdateChatRemovedFromList -> {
+            ChatChange(update.chatId) { it.withList(update.chatList, belongs = false) }
+        }
+
         else -> {
             chatSettingChange(update)
         }
@@ -511,6 +520,15 @@ private fun Chat.withPosition(position: TdApi.ChatPosition): Chat {
     return copy(positions = (if (newPosition.order == 0L) others else others + newPosition).toImmutableList())
 }
 
+/** The chat added to [list] or removed from it, in the lists it belongs to ([Chat.lists]). */
+private fun Chat.withList(
+    list: TdApi.ChatList,
+    belongs: Boolean,
+): Chat {
+    val type = list.toChatListType() ?: return this
+    return copy(lists = (if (belongs) lists + type else lists - type).toImmutableSet())
+}
+
 /** The chats in [list], sorted as TDLib requires. */
 private fun Map<Long, CachedChat>.sortedIn(list: ChatListType): ImmutableList<Chat> =
     values
@@ -535,6 +553,7 @@ private val CHAT_UPDATES: Set<KClass<out TdApi.Update>> =
     setOf(
         TdApi.UpdateChatAccentColors::class,
         TdApi.UpdateChatActionBar::class,
+        TdApi.UpdateChatAddedToList::class,
         TdApi.UpdateChatDraftMessage::class,
         TdApi.UpdateChatFolders::class,
         TdApi.UpdateChatHasProtectedContent::class,
@@ -552,6 +571,7 @@ private val CHAT_UPDATES: Set<KClass<out TdApi.Update>> =
         TdApi.UpdateChatPosition::class,
         TdApi.UpdateChatReadInbox::class,
         TdApi.UpdateChatReadOutbox::class,
+        TdApi.UpdateChatRemovedFromList::class,
         TdApi.UpdateChatReplyMarkup::class,
         TdApi.UpdateChatTitle::class,
         TdApi.UpdateChatUnreadMentionCount::class,

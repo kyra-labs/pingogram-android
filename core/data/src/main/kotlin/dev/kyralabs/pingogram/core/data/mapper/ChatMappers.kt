@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.domain.model.NotificationScope
 import dev.kyralabs.pingogram.core.domain.model.UnreadChatCount
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import org.drinkless.tdlib.TdApi
 
 /**
@@ -44,6 +45,7 @@ internal fun TdApi.Chat.toChat(mutedScopes: Set<NotificationScope>): Chat? {
         hasScheduledMessages = hasScheduledMessages,
         actionBar = actionBar?.toChatActionBar(),
         profileAccentColorId = profileAccentColorId,
+        lists = chatLists.mapNotNull { it.toChatListType() }.toImmutableSet(),
     )
 }
 
