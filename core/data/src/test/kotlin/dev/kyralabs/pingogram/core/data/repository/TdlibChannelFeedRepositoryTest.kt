@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.isUnreadPost
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chat
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chatPosition
@@ -43,6 +44,8 @@ class TdlibChannelFeedRepositoryTest {
 
     private val failing = mutableSetOf<Long>()
 
+    private val chatLock = FakeChatLockRepository()
+
     /** What TDLib keeps of each channel on the phone, by chat id; where absent, what [histories] holds. */
     private val onPhone = mutableMapOf<Long, List<TdApi.Message>>()
 
@@ -75,6 +78,7 @@ class TdlibChannelFeedRepositoryTest {
         TdlibChannelFeedRepository(
             client,
             TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats()),
+            chatLock,
             backgroundScope,
         )
 
@@ -116,6 +120,45 @@ class TdlibChannelFeedRepositoryTest {
     }
 
     private fun ChannelFeed.post(id: Long) = posts.single { it.message.id == id }.message
+
+    @Test
+    fun `a locked channel's posts show nowhere while it is locked, open or not, and at once when its lock goes`() =
+        runTest {
+            val repository = repository()
+            channel(1, 12, 11)
+            channel(2, 25, 24)
+            chatLock.lock(setOf(2L))
+            repository.load()
+            val feed = collected(repository)
+
+            assertEquals(listOf(1L to 12L, 1L to 11L), feed().ids())
+            assertEquals(1, feed().channelCount)
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf(1L to 12L, 1L to 11L), feed().ids())
+
+            chatLock.lock(emptySet())
+            runCurrent()
+            assertEquals(listOf(2L to 25L, 2L to 24L, 1L to 12L, 1L to 11L), feed().ids())
+            assertEquals(2, feed().channelCount)
+        }
+
+    @Test
+    fun `with a locked channel left out, the newest posts of the others still fill the feed`() =
+        runTest {
+            val repository = repository()
+            // Ten posts in each of 31 channels, each channel's newer than the one before: one channel more than
+            // the feed holds, the newest of them locked.
+            val channels = 1L..31L
+            channels.forEach { id -> channel(id, *LongArray(10) { id * 100 + 9 - it }) }
+            chatLock.lock(setOf(31L))
+            repository.load()
+            val feed = collected(repository)
+
+            assertEquals(300, feed().posts.size)
+            assertEquals((1L..30L).toSet(), feed().posts.map { it.chat.id }.toSet())
+        }
 
     @Test
     fun `a post follows TDLib's updates of its views, edit and content while the feed is collected`() =

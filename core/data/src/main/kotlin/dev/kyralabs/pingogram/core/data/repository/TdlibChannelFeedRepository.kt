@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.FoundMessage
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.repository.ChannelFeedRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import kotlinx.collections.immutable.toImmutableList
@@ -48,6 +49,8 @@ import javax.inject.Inject
  *   oldest), at most [PARALLEL_READS] channels at once. A channel not read yet first shows what TDLib keeps of it on
  *   the phone (`only_local`), which needs no request to the server; the server's answer then replaces it.
  * - **Seeing**: `viewMessages` with `messageSourceOther` and `force_read`, which marks posts read in a closed channel.
+ * - **Locked channels** (`docs/adr/0029-locked-chats.md`): no post of theirs shows while they are locked, open or not,
+ *   as in the chat list; they are still read, so that their posts show at once when their lock is removed.
  */
 @AccountScoped
 class TdlibChannelFeedRepository
@@ -55,6 +58,7 @@ class TdlibChannelFeedRepository
     constructor(
         private val client: TdlibClient,
         private val chatRepository: ChatRepository,
+        private val chatLock: ChatLockRepository,
         @ApplicationScope private val scope: CoroutineScope,
     ) : ChannelFeedRepository {
         private val held = ChannelFeedPosts()
@@ -68,6 +72,8 @@ class TdlibChannelFeedRepository
                 channels
                     .onEach { held.channels = it }
                     .onEach(::readSinceRead)
+                    // Before the newest posts are picked, so that the channels that show fill the feed.
+                    .combine(chatLock.lockedChatIds) { channels, locked -> channels.filterNot { it.id in locked } }
                     .combine(held.read, ::Pair)
                     .combine(held.gone) { (channels, read), gone ->
                         val posts =

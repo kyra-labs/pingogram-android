@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.FoundMessage
 import dev.kyralabs.pingogram.core.domain.model.FoundMessages
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.ME
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.NOW
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.chat
@@ -43,6 +44,7 @@ import java.util.Locale
 class FeedSearchViewModelTest {
     private val search = FakeSearchRepository()
     private val users = FakeUserRepository().apply { myUserId.value = ME }
+    private val chatLock = FakeChatLockRepository()
 
     @BeforeEach
     fun setUp() {
@@ -59,8 +61,7 @@ class FeedSearchViewModelTest {
         val viewModel =
             FeedSearchViewModel(
                 searchRepository = search,
-                userRepository = users,
-                groupRepository = FakeGroupRepository(),
+                feedSources = FeedSearchSources(users, FakeGroupRepository(), chatLock),
                 clock = FakeWallClock(NOW),
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
@@ -137,6 +138,42 @@ class FeedSearchViewModelTest {
             send(viewModel, FeedSearchEvent.ChannelsChosen(null))
             assertEquals(listOf(1L to 11L, 2L to 21L, 1L to 12L), viewModel.found)
             assertEquals(1, search.calls.size)
+        }
+
+    @Test
+    fun `a locked channel's posts are found nowhere until the passcode opens the locked chats`() =
+        runTest {
+            search.onSearchMessages = { _, _ -> page(post(1, 11), post(2, 21), post(1, 12)) }
+            chatLock.lock(setOf(2L))
+            val viewModel = viewModel()
+            type(viewModel, "release")
+
+            assertEquals(listOf(1L to 11L, 1L to 12L), viewModel.found)
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf(1L to 11L, 2L to 21L, 1L to 12L), viewModel.found)
+            chatLock.setUnlocked(false)
+            runCurrent()
+            assertEquals(listOf(1L to 11L, 1L to 12L), viewModel.found)
+        }
+
+    @Test
+    fun `a page of locked channels' posts only still leads to the next page`() =
+        runTest {
+            var answers = listOf(page(post(2, 21), post(2, 22), next = "o2"), page(post(1, 11)))
+            search.onSearchMessages = { _, _ -> answers.first().also { answers = answers.drop(1) } }
+            chatLock.lock(setOf(2L))
+            val viewModel = viewModel()
+            type(viewModel, "release")
+
+            // Nothing to show yet, but not "No results": the screen asks for the next page.
+            assertEquals(emptyList<Pair<Long, Long>>(), viewModel.found)
+            assertTrue(viewModel.uiState.value.canLoadMore)
+            assertFalse(viewModel.uiState.value.isEmpty)
+            send(viewModel, FeedSearchEvent.LoadMore)
+
+            assertEquals(listOf(1L to 11L), viewModel.found)
+            assertFalse(viewModel.uiState.value.canLoadMore)
         }
 
     @Test
