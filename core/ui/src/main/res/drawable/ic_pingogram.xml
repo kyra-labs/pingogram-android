@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Pingogram mark alone, from art/logo_mark_mono.svg; tinted by the composable that draws it. -->
+<!-- The Pingogram mark alone, from art/logo_mark_mono.svg; tinted by the composable that draws it.
+     Its rounded tips reach half a unit past the 25-unit square, so the viewport leaves that room. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="25"
-    android:viewportHeight="25">
-    <path
-        android:fillColor="#FF000000"
-        android:pathData="M21.8297 0.173034L0.974321 8.56303C-0.408982 9.11978 -0.292713 11.1232 1.15394 11.51L8.27243 13.418C9.88902 13.8577 11.1449 15.1143 11.5794 16.725L13.4874 23.8487C13.8742 25.2901 15.8776 25.4116 16.4396 24.0231L24.8244 3.1677C25.5823 1.28132 23.7161 -0.58495 21.8297 0.173034Z" />
+    android:viewportWidth="26"
+    android:viewportHeight="26">
+    <group
+        android:translateX="0.5"
+        android:translateY="0.5">
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M21.8297 0.173034L0.974321 8.56303C-0.408982 9.11978 -0.292713 11.1232 1.15394 11.51L8.27243 13.418C9.88902 13.8577 11.1449 15.1143 11.5794 16.725L13.4874 23.8487C13.8742 25.2901 15.8776 25.4116 16.4396 24.0231L24.8244 3.1677C25.5823 1.28132 23.7161 -0.58495 21.8297 0.173034Z" />
+    </group>
 </vector>
