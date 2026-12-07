@@ -4,6 +4,7 @@ import android.app.Application
 import dev.kyralabs.pingogram.core.data.repository.OpenChats
 import dev.kyralabs.pingogram.core.data.repository.SecretChatLinkPreviews
 import dev.kyralabs.pingogram.core.data.repository.TdlibAuthRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibChatCountRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibGroupRepository
@@ -82,12 +83,15 @@ class ConversationWidgetUpdaterTest {
         val context = RuntimeEnvironment.getApplication()
         val dispatcher = StandardTestDispatcher(testScheduler)
         val files = TdlibFileRepository(client, TdlibTransferRepository(client, backgroundScope), backgroundScope)
+        val chats = TdlibChatRepository(client, backgroundScope, dispatcher, OpenChats())
+        val chatLock = FakeChatLockRepository(locked = lockedChats)
         return WidgetAccount(
             auth = TdlibAuthRepository(client, backgroundScope, dispatcher),
-            chats = TdlibChatRepository(client, backgroundScope, dispatcher, OpenChats()),
+            chats = chats,
             users = TdlibUserRepository(client, backgroundScope),
             groups = TdlibGroupRepository(client, backgroundScope),
-            chatLock = FakeChatLockRepository(locked = lockedChats),
+            chatLock = chatLock,
+            counts = TdlibChatCountRepository(client, chats, chatLock, backgroundScope),
             avatars =
                 AvatarIcons(
                     context,

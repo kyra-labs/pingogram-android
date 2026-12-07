@@ -176,6 +176,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A locked channel's posts no longer show in the Feed while it is locked, nor in the Feed's search until the
   passcode opens the locked chats.
 - The account switcher's unread count for each account no longer counts its locked chats.
+- The Chats header's unread count, the folder tabs' badges and "Mark as read", and the archive row no longer count
+  locked chats; the archive row goes when every archived chat is locked.
+- The "Unread counter" home screen widget no longer counts the unread messages of locked chats.
 - The notifications' summary ("N new messages", as on a watch) counts locked chats as the one message their
   notification shows, not their real number of messages.
 - With several accounts, pictures and animated stickers come from the account on screen, and the account
