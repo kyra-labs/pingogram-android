@@ -24,6 +24,7 @@ import dev.kyralabs.pingogram.core.domain.model.UnreadChatCount
 import dev.kyralabs.pingogram.core.domain.repository.ArchiveRowRepository
 import dev.kyralabs.pingogram.core.domain.repository.ArchiveSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.CommunityRepository
@@ -108,6 +109,8 @@ import java.util.Locale
  * - **Archive row** (Chats tab only): full, compact or hidden as [ArchiveRowRepository] keeps it on the device; a
  *   hidden row leaves the archive to the top bar ([ChatListUiState.hiddenArchive]). Its style and the tabs' "Mark all
  *   as read" go through [ChatListActions].
+ * - **Counts** (the header's, the tabs' and the archive row's) are TDLib's without locked chats, open or not, as the
+ *   list leaves them out ([ChatCountRepository], `docs/adr/0029-locked-chats.md`, Counts).
  *
  * It takes one repository per kind of data the list combines, plus the clock, dispatcher, language and time patterns
  * that tests replace, hence `LongParameterList` is suppressed. The Chats tab and the archive create it with their
@@ -120,6 +123,7 @@ class ChatListViewModel internal constructor(
     private val kind: ChatListKind,
     private val savedStateHandle: SavedStateHandle,
     private val chatRepository: ChatRepository,
+    private val chatCounts: ChatCountRepository,
     userRepository: UserRepository,
     groupRepository: GroupRepository,
     secretChatRepository: SecretChatRepository,
@@ -146,6 +150,7 @@ class ChatListViewModel internal constructor(
         @Assisted kind: ChatListKind,
         savedStateHandle: SavedStateHandle,
         chatRepository: ChatRepository,
+        chatCounts: ChatCountRepository,
         userRepository: UserRepository,
         groupRepository: GroupRepository,
         secretChatRepository: SecretChatRepository,
@@ -169,6 +174,7 @@ class ChatListViewModel internal constructor(
         kind,
         savedStateHandle,
         chatRepository,
+        chatCounts,
         userRepository,
         groupRepository,
         secretChatRepository,
@@ -362,7 +368,7 @@ class ChatListViewModel internal constructor(
                         flowOf(persistentListOf())
                     } else {
                         val lists = listOf(ChatListType.Main) + folders.map { ChatListType.Folder(it.id) }
-                        val unread = combine(lists.map(chatRepository::unreadChatCount)) { it.toList() }
+                        val unread = combine(lists.map(chatCounts::unreadChatCount)) { it.toList() }
                         combine(unread, chatRepository.mainChatListPosition, keywordMatchCount) {
                             counts,
                             mainPosition,
@@ -389,7 +395,7 @@ class ChatListViewModel internal constructor(
             flowOf(ArchivePlace(entry = null, style = ArchiveRowStyle.Full))
         } else {
             combine(
-                chatRepository.unreadChatCount(ChatListType.Archive),
+                chatCounts.unreadChatCount(ChatListType.Archive),
                 sources.visibleArchive,
                 archiveRowRepository.style,
             ) { count, chats, style -> ArchivePlace(archiveEntry(count, chats), style) }
@@ -513,7 +519,7 @@ class ChatListViewModel internal constructor(
                     .flowOn(dispatcher)
                     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
             combine(
-                chatRepository.unreadChatCount(ChatListType.Main),
+                chatCounts.unreadChatCount(ChatListType.Main),
                 mentions,
                 account,
                 catchUp,
