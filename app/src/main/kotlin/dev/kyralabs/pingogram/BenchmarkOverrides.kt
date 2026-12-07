@@ -16,6 +16,9 @@ internal object BenchmarkOverrides {
      */
     const val NO_INLINE_GIFS = "dev.kyralabs.pingogram.benchmark.NO_INLINE_GIFS"
 
-    /** Whether [intent] asks for the inline GIFs off ([NO_INLINE_GIFS]); read only behind the benchmarks' build flag. */
+    /**
+     * Whether [intent] asks for the inline GIFs off ([NO_INLINE_GIFS]); read only behind the benchmarks' build
+     * flag.
+     */
     fun noInlineGifs(intent: Intent?): Boolean = intent?.getBooleanExtra(NO_INLINE_GIFS, false) == true
 }
