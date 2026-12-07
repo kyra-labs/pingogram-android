@@ -172,7 +172,7 @@ private fun ColumnScope.WelcomeActions(onEvent: (AuthEvent) -> Unit) {
 
 private const val WORDMARK_WIDTH_FRACTION = 0.75f
 
-/** The wordmark's width over its height (`art/logo_full_mono.svg`, without the mark: 456 by 77). */
+/** The wordmark's width over its height (`pingogram_wordmark`'s viewport, 456 by 77). */
 private const val WORDMARK_ASPECT_RATIO = 456f / 77f
 
 @PingogramPreviews

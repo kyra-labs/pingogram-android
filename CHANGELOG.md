@@ -61,6 +61,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   their picture. Power saving's "Stop autoplay" and Android's "Remove animations" keep them still.
 
 ### Changed
+- A new app icon.
 - Pingogram opens faster when you're signed in: your chats appear while Telegram's local data is still opening,
   instead of after it, and fill in as it opens. If you were signed out meanwhile, the sign-in screen replaces them.
 - The chat list's "Connecting…", "Updating…" and "Waiting for network" pill shows only once the connection has been
