@@ -792,6 +792,14 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   change once the frame that laid it out is over. Read around a long frame of `ChatListScrollBenchmark`, they show
   whether the rows jumped or the number of rows changed just before it. Like the sections below, they cost a check of
   a flag while no trace records the app, and record only on Android 10 and later.
+- A conversation's GIFs in a trace (`feature:chat`'s `GifTrace`): the counter `chat.gifs.playing` follows how many
+  hardware decoders play a GIF on its bubble's surface, in every conversation open. Sections on the decoder's thread
+  mark a GIF's start, `chat.gifDecoder.start` (a decoder configured for the bubble's new surface and started, one
+  kept from an earlier GIF included), with `chat.gifDecoder.create` inside it when none was kept, and each loop,
+  `chat.gifDecoder.loop` (the decoder flushed to play the GIF from its first frame). Read around a long frame of
+  `ConversationScrollBenchmark` next to the RenderThread's state, they show whether a decoder had just started on a
+  new surface and how many played. They cost a check of a flag while no trace records the app, at a GIF's start, end
+  and loop, never at each frame, and record only on Android 10 and later.
 - Measure first (the review of 2026-11-23, v2.6.0): three costs the review suspected but no one has measured are
   traced, to be fixed only where the owner's numbers show them slow. Sync trace sections, on the thread that does the
   work: `passcodeHash` (one PBKDF2-HMAC-SHA512 hash of the passcode lock at 210,000 rounds, `PasscodeTrace`, when a
