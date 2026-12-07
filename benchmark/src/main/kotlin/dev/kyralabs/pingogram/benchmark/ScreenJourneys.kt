@@ -24,13 +24,16 @@ internal fun MacrobenchmarkScope.searchChats(query: String): Boolean {
     return field != null
 }
 
-/** Opens the Settings tab from the header's account button, scrolls its page down and up, and goes back to Chats. */
+/**
+ * Opens the Settings tab from the header's account button, scrolls its page down and up above the floating navigation
+ * bar ([setTabGestureMargins]), and goes back to Chats.
+ */
 internal fun MacrobenchmarkScope.browseSettings(): Boolean {
     val account = device.wait(Until.findObject(By.res(CHAT_LIST_ACCOUNT)), TIMEOUT_MS) ?: return false
     account.click()
     val home = device.wait(Until.findObject(By.res(SETTINGS_HOME)), TIMEOUT_MS)
     home?.findObject(By.scrollable(true))?.let { page ->
-        page.setGestureMargin(device.displayWidth / GESTURE_MARGIN_FRACTION)
+        setTabGestureMargins(page)
         page.fling(Direction.DOWN)
         page.fling(Direction.UP)
     }

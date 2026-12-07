@@ -26,11 +26,11 @@ internal fun MacrobenchmarkScope.waitForChatList(): UiObject2 =
 
 /**
  * Flings the chat list down [FLINGS] times, loading more chats on the way, and back up, above the floating navigation
- * bar ([setChatListGestureMargins]).
+ * bar ([setTabGestureMargins]).
  */
 internal fun MacrobenchmarkScope.scrollChatList() {
-    fling(Direction.DOWN, margins = { setChatListGestureMargins(it) }) { waitForChatList() }
-    fling(Direction.UP, margins = { setChatListGestureMargins(it) }) { waitForChatList() }
+    fling(Direction.DOWN, margins = { setTabGestureMargins(it) }) { waitForChatList() }
+    fling(Direction.UP, margins = { setTabGestureMargins(it) }) { waitForChatList() }
 }
 
 /**
@@ -39,7 +39,7 @@ internal fun MacrobenchmarkScope.scrollChatList() {
  */
 internal fun MacrobenchmarkScope.openSavedMessages(): UiObject2 {
     val list = waitForChatList()
-    setChatListGestureMargins(list)
+    setTabGestureMargins(list)
     val row =
         device.findObject(By.res(SAVED_MESSAGES))
             ?: list.scrollUntil(Direction.DOWN, Until.findObject(By.res(SAVED_MESSAGES)))
