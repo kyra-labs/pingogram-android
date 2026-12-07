@@ -42,6 +42,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibChannelFeedRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatActionBarRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatActionRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatBoostRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibChatCountRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatCreationRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatEventLogRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatExportRepository
@@ -153,6 +154,7 @@ import dev.kyralabs.pingogram.core.domain.repository.ChannelFeedRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionBarRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatBoostRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatCreationRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatEventLogRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatExportRepository
@@ -272,6 +274,9 @@ import dev.kyralabs.pingogram.core.domain.repository.WelcomeMessageRepository
 interface RepositoryModule {
     @Binds
     fun authRepository(repository: TdlibAuthRepository): AuthRepository
+
+    @Binds
+    fun chatCountRepository(repository: TdlibChatCountRepository): ChatCountRepository
 
     @Binds
     fun chatLockRepository(repository: DefaultChatLockRepository): ChatLockRepository
