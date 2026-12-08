@@ -18,9 +18,8 @@
   <path id="anim-route/dot-6" class="slot-line" data-paint="fill" d="M65,24.9A1.8,1.8 0 1 1 68.6,24.9A1.8,1.8 0 1 1 65,24.9Z"/>
   <path id="anim-route/dot-7" class="slot-line" data-paint="fill" d="M71.9,34.6A1.8,1.8 0 1 1 75.5,34.6A1.8,1.8 0 1 1 71.9,34.6Z"/>
 </g>
-<g id="anim-dart" data-pivot="94.4,58.4">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M107.6,46.4L81.2,56L92,60.8L96.8,71.6Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M105.5,48.5L92.9,59.6L94.1,61.7Z"/>
+<g id="anim-dart" data-pivot="96.2,57">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M103.4,47.7L83.9,54.7C82.6,55.2 82.6,57 83.9,57.4L90.4,59.4C91.9,59.9 93,61.1 93.4,62.6L94.9,69.3C95.2,70.6 97,70.8 97.6,69.5L106.1,50.6C106.9,48.9 105.2,47.1 103.4,47.7Z"/>
 </g>
 <g id="slot-accent">
   <path class="slot-accent" stroke-width="1.5" stroke-linejoin="round" data-paint="fill+stroke" d="M18,22A2,2 0 1 1 22,22A2,2 0 1 1 18,22Z"/>

@@ -254,7 +254,7 @@ private val s01Scene by lazy {
         groups =
             listOf(
                 Group("anim-speed", 84f, 114f),
-                Group("anim-dart", 88f, 110f),
+                Group("anim-dart", 91.1f, 107.7f),
                 Group("anim-spark", 210f, 30f),
             ),
         paths =
@@ -350,7 +350,7 @@ private val s01Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M78.9,118.7L67.1,129.5",
+                        "M79.3,118.2L67.5,129.1",
                 ),
                 PathSpec(
                     name = "anim-speed/line-2",
@@ -358,7 +358,7 @@ private val s01Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M81.4,125.8L75.5,131.2",
+                        "M81,125.8L75.2,131.3",
                 ),
                 PathSpec(
                     name = "anim-speed/line-3",
@@ -366,7 +366,7 @@ private val s01Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M72.7,115L67.6,119.7",
+                        "M72.3,115.1L67.2,119.8",
                 ),
                 PathSpec(
                     name = "anim-dart/body",
@@ -374,15 +374,9 @@ private val s01Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M110,90L66,106L84,114L92,132Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 1,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M106.5,93.5L85.5,112L87.5,115.5Z",
+                        "M103.1,92.2L70.5,103.8C68.3,104.6 68.4,107.7 70.6,108.4L81.4,111.7" +
+                            "C83.9,112.5 85.7,114.5 86.3,117L88.8,128.1C89.3,130.3 92.4,130.7 93.3,128.6L107.5,97" +
+                            "C108.8,94.2 106,91.2 103.1,92.2Z",
                 ),
                 PathSpec(
                     name = "anim-spark/sparkle",
@@ -426,7 +420,7 @@ private val s01Scene by lazy {
                 Track(Loop, 10, StrokeAlpha, floatArrayOf(1f, 0.35f, 1f), Window(1200, 1600, Standard)),
                 Track(Loop, 2, ScaleX, floatArrayOf(1f, 0.7f, 1f), Window(700, 600, Standard)),
                 Track(Loop, 2, ScaleY, floatArrayOf(1f, 0.7f, 1f), Window(700, 600, Standard)),
-                Track(Loop, 13, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 600, Standard)),
+                Track(Loop, 12, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 600, Standard)),
             ),
     )
 }
@@ -441,7 +435,7 @@ private val s02Scene by lazy {
             listOf(
                 Group("anim-bubble", 140f, 114f),
                 Group("anim-speed", 182f, 130.4f),
-                Group("anim-dart", 185.2f, 127.2f),
+                Group("anim-dart", 187.7f, 125.4f),
                 Group("anim-spark", 210f, 38f),
             ),
         paths =
@@ -529,7 +523,7 @@ private val s02Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M177.9,134.2L168.5,142.8",
+                        "M178.2,133.8L168.8,142.4",
                 ),
                 PathSpec(
                     name = "anim-speed/line-2",
@@ -537,7 +531,7 @@ private val s02Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M179.9,139.8L175.2,144.2",
+                        "M179.6,139.9L174.9,144.2",
                 ),
                 PathSpec(
                     name = "anim-speed/line-3",
@@ -545,7 +539,7 @@ private val s02Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M173,131.2L168.9,135",
+                        "M172.7,131.3L168.6,135.1",
                 ),
                 PathSpec(
                     name = "anim-dart/body",
@@ -553,15 +547,9 @@ private val s02Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M202.8,111.2L167.6,124L182,130.4L188.4,144.8Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 2,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M200,114L183.2,128.8L184.8,131.6Z",
+                        "M197.3,113L171.2,122.3C169.5,122.9 169.5,125.4 171.3,125.9L179.9,128.6" +
+                            "C181.9,129.2 183.4,130.8 183.8,132.8L185.8,141.7C186.2,143.5 188.7,143.7 189.4,142" +
+                            "L200.8,116.8C201.8,114.5 199.6,112.1 197.3,113Z",
                 ),
                 PathSpec(
                     name = "anim-spark/sparkle",
@@ -595,7 +583,7 @@ private val s02Scene by lazy {
                 Track(Loop, 11, StrokeAlpha, floatArrayOf(1f, 0.3f, 1f), Window(1000, 1500, Standard)),
                 Track(Loop, 3, ScaleX, floatArrayOf(1f, 0.7f, 1f), Window(700, 400, Standard)),
                 Track(Loop, 3, ScaleY, floatArrayOf(1f, 0.7f, 1f), Window(700, 400, Standard)),
-                Track(Loop, 14, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 400, Standard)),
+                Track(Loop, 13, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 400, Standard)),
             ),
     )
 }
@@ -770,7 +758,7 @@ private val s04Scene by lazy {
                 Group("anim-person", 96f, 148f),
                 Group("anim-slot", 146f, 124f),
                 Group("anim-speed", 126f, 63.6f),
-                Group("anim-dart", 128.8f, 60.8f),
+                Group("anim-dart", 130.9f, 59.2f),
             ),
         paths =
             listOf(
@@ -885,7 +873,7 @@ private val s04Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M122.4,66.9L114.2,74.5",
+                        "M122.7,66.5L114.5,74.1",
                 ),
                 PathSpec(
                     name = "anim-speed/line-2",
@@ -893,7 +881,7 @@ private val s04Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M124.2,71.9L120,75.6",
+                        "M123.9,71.9L119.8,75.7",
                 ),
                 PathSpec(
                     name = "anim-speed/line-3",
@@ -901,7 +889,7 @@ private val s04Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M118.1,64.3L114.5,67.6",
+                        "M117.8,64.4L114.2,67.7",
                 ),
                 PathSpec(
                     name = "anim-dart/body",
@@ -909,15 +897,9 @@ private val s04Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M144.2,46.8L113.4,58L126,63.6L131.6,76.2Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 3,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M141.8,49.2L127,62.2L128.4,64.7Z",
+                        "M139.3,48.4L116.5,56.5C115,57 115.1,59.2 116.6,59.7L124.2,62" +
+                            "C125.9,62.6 127.2,64 127.6,65.7L129.3,73.5C129.7,75 131.9,75.3 132.5,73.8L142.4,51.7" +
+                            "C143.3,49.7 141.4,47.6 139.3,48.4Z",
                 ),
                 PathSpec(
                     name = "spark/sparkle",
@@ -964,7 +946,7 @@ private val s05Scene by lazy {
         timing = Timing(450, 3600, loops = 2),
         groups =
             listOf(
-                Group("anim-dart", 82f, 106f),
+                Group("anim-dart", 85.7f, 105f),
                 Group("anim-ping", 126.9f, 85.3f),
             ),
         paths =
@@ -1041,7 +1023,7 @@ private val s05Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 0.3f),
                     data =
-                        "M70.3,110.7L55.3,116.3",
+                        "M70.8,110.3L55.9,116",
                 ),
                 PathSpec(
                     name = "speed/line-2",
@@ -1049,7 +1031,7 @@ private val s05Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 0.3f),
                     data =
-                        "M70,118.2L62.5,121",
+                        "M69.6,118.1L62.1,120.9",
                 ),
                 PathSpec(
                     name = "speed/line-3",
@@ -1057,7 +1039,7 @@ private val s05Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 0.3f),
                     data =
-                        "M65.9,104.9L59.5,107.4",
+                        "M65.6,104.9L59,107.3",
                 ),
                 PathSpec(
                     name = "anim-dart/body",
@@ -1065,15 +1047,9 @@ private val s05Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M109.9,95.7L63.1,94L76.8,108.2L77.5,127.9Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 0,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M105.3,97.6L78.9,106.9L79.5,110.9Z",
+                        "M102.6,95.2L68.1,93.7C65.8,93.6 64.7,96.5 66.5,98L75.2,105.2" +
+                            "C77.2,106.8 78.2,109.3 77.8,111.9L75.9,123.1C75.6,125.3 78.3,126.8 80,125.2L104.9,101.3" +
+                            "C107.2,99.1 105.8,95.3 102.6,95.2Z",
                 ),
                 PathSpec(
                     name = "anim-ping/dot-1",
@@ -1128,9 +1104,9 @@ private val s05Scene by lazy {
             listOf(
                 Track(Entrance, 0, TranslateX, floatArrayOf(0f, 0f), Window(450, 0, Spring)),
                 Track(Entrance, 0, TranslateY, floatArrayOf(-10f, 0f), Window(450, 0, Spring)),
-                Track(Loop, 12, FillAlpha, floatArrayOf(0.35f, 1f, 0.35f), Window(600, 300, Standard)),
-                Track(Loop, 13, FillAlpha, floatArrayOf(0.35f, 1f, 0.35f), Window(600, 600, Standard)),
-                Track(Loop, 14, FillAlpha, floatArrayOf(0.35f, 1f, 0.35f), Window(600, 900, Standard)),
+                Track(Loop, 11, FillAlpha, floatArrayOf(0.35f, 1f, 0.35f), Window(600, 300, Standard)),
+                Track(Loop, 12, FillAlpha, floatArrayOf(0.35f, 1f, 0.35f), Window(600, 600, Standard)),
+                Track(Loop, 13, FillAlpha, floatArrayOf(0.35f, 1f, 0.35f), Window(600, 900, Standard)),
                 Track(Loop, 0, Rotation, floatArrayOf(0f, -6f, 0f), Window(1200, 2000, Emphasized)),
             ),
     )
@@ -1228,15 +1204,8 @@ private val s06Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M121.1,79.7L74.9,71.5L86.5,87.5L84.5,107.1Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 2,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M116.3,81L88.8,86.5L88.8,90.5Z",
+                        "M118.3,77L84.3,70.8C82,70.3 80.5,73 82.1,74.7L89.8,83.1C91.5,85 92.1,87.6 91.3,90.1" +
+                            "L88,100.9C87.3,103.1 89.8,104.9 91.7,103.6L119.7,83.3C122.2,81.5 121.4,77.5 118.3,77Z",
                 ),
                 PathSpec(
                     name = null,
@@ -1280,7 +1249,7 @@ private val s07Scene by lazy {
             listOf(
                 Group("anim-speed", 140f, 43.2f),
                 Group("anim-front", 120f, 142f),
-                Group("anim-dart", 143.6f, 39.6f),
+                Group("anim-dart", 146.4f, 37.6f),
                 Group("anim-spark", 46f, 44f),
             ),
         paths =
@@ -1333,7 +1302,7 @@ private val s07Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M135.4,47.4L124.8,57.1",
+                        "M135.8,47L125.2,56.7",
                 ),
                 PathSpec(
                     name = "anim-speed/line-2",
@@ -1341,7 +1310,7 @@ private val s07Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M137.7,53.8L132.3,58.7",
+                        "M137.3,53.9L132,58.7",
                 ),
                 PathSpec(
                     name = "anim-speed/line-3",
@@ -1349,7 +1318,7 @@ private val s07Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M129.8,44.1L125.2,48.3",
+                        "M129.5,44.2L124.9,48.5",
                 ),
                 PathSpec(
                     name = "anim-front/fill",
@@ -1375,15 +1344,9 @@ private val s07Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M163.4,21.6L123.8,36L140,43.2L147.2,59.4Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 2,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M160.2,24.8L141.3,41.4L143.2,44.5Z",
+                        "M157.2,23.6L127.8,34.1C125.9,34.7 125.9,37.5 127.9,38.1L137.7,41.2" +
+                            "C139.9,41.9 141.5,43.7 142.1,45.9L144.3,55.9C144.8,57.9 147.5,58.2 148.4,56.3L161.1,27.9" +
+                            "C162.3,25.3 159.8,22.7 157.2,23.6Z",
                 ),
                 PathSpec(
                     name = "anim-spark/sparkle",
@@ -1418,7 +1381,7 @@ private val s07Scene by lazy {
                 Track(Loop, 6, StrokeAlpha, floatArrayOf(1f, 0.35f, 1f), Window(1200, 1600, Standard)),
                 Track(Loop, 3, ScaleX, floatArrayOf(1f, 0.7f, 1f), Window(700, 600, Standard)),
                 Track(Loop, 3, ScaleY, floatArrayOf(1f, 0.7f, 1f), Window(700, 600, Standard)),
-                Track(Loop, 11, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 600, Standard)),
+                Track(Loop, 10, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 600, Standard)),
             ),
     )
 }
@@ -1432,7 +1395,7 @@ private val s08Scene by lazy {
         groups =
             listOf(
                 Group("anim-lid", 72f, 86f),
-                Group("anim-dart", 151.2f, 37.2f),
+                Group("anim-dart", 153.7f, 35.4f),
                 Group("anim-spark", 50f, 52f),
             ),
         paths =
@@ -1504,7 +1467,7 @@ private val s08Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M143.9,44.2L134.5,52.8",
+                        "M144.2,43.8L134.8,52.4",
                 ),
                 PathSpec(
                     name = "speed/line-2",
@@ -1512,7 +1475,7 @@ private val s08Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M145.9,49.8L141.2,54.2",
+                        "M145.6,49.9L140.9,54.2",
                 ),
                 PathSpec(
                     name = "speed/line-3",
@@ -1520,7 +1483,7 @@ private val s08Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M139,41.2L134.9,45",
+                        "M138.7,41.3L134.6,45.1",
                 ),
                 PathSpec(
                     name = "anim-dart/body",
@@ -1528,15 +1491,9 @@ private val s08Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M168.8,21.2L133.6,34L148,40.4L154.4,54.8Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 1,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M166,24L149.2,38.8L150.8,41.6Z",
+                        "M163.3,23L137.2,32.3C135.5,32.9 135.5,35.4 137.3,35.9L145.9,38.6" +
+                            "C147.9,39.2 149.4,40.8 149.8,42.8L151.8,51.7C152.2,53.5 154.7,53.7 155.4,52L166.8,26.8" +
+                            "C167.8,24.5 165.6,22.1 163.3,23Z",
                 ),
                 PathSpec(
                     name = "anim-spark/sparkle",
@@ -1570,7 +1527,7 @@ private val s08Scene by lazy {
                 Track(Loop, 1, TranslateY, floatArrayOf(0f, -3f, 0f), Window(1600, 1600, Emphasized)),
                 Track(Loop, 2, ScaleX, floatArrayOf(1f, 0.7f, 1f), Window(700, 600, Standard)),
                 Track(Loop, 2, ScaleY, floatArrayOf(1f, 0.7f, 1f), Window(700, 600, Standard)),
-                Track(Loop, 11, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 600, Standard)),
+                Track(Loop, 10, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 600, Standard)),
             ),
     )
 }
@@ -1585,7 +1542,7 @@ private val s09Scene by lazy {
             listOf(
                 Group("anim-person", 160f, 168f),
                 Group("anim-speed", 214f, 59.2f),
-                Group("anim-dart", 219.6f, 53.6f),
+                Group("anim-dart", 223.9f, 50.4f),
                 Group("anim-spark", 66f, 120f),
             ),
         paths =
@@ -1703,7 +1660,7 @@ private val s09Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M206.9,65.8L190.3,80.9",
+                        "M207.4,65.1L190.9,80.3",
                 ),
                 PathSpec(
                     name = "anim-speed/line-2",
@@ -1711,7 +1668,7 @@ private val s09Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M210.4,75.7L202.1,83.3",
+                        "M209.8,75.8L201.6,83.4",
                 ),
                 PathSpec(
                     name = "anim-speed/line-3",
@@ -1719,7 +1676,7 @@ private val s09Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M198.2,60.6L191,67.2",
+                        "M197.7,60.7L190.5,67.4",
                 ),
                 PathSpec(
                     name = "anim-dart/body",
@@ -1727,15 +1684,9 @@ private val s09Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M250.4,25.6L188.8,48L214,59.2L225.2,84.4Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 2,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M245.5,30.5L216.1,56.4L218.9,61.3Z",
+                        "M240.7,28.7L195.1,45C192.1,46 192.1,50.4 195.2,51.3L210.4,56" +
+                            "C213.8,57.1 216.4,59.9 217.2,63.4L220.7,78.9C221.4,82.1 225.7,82.5 227,79.6L246.9,35.4" +
+                            "C248.7,31.4 244.8,27.2 240.7,28.7Z",
                 ),
                 PathSpec(
                     name = "anim-spark/sparkle",
@@ -1783,7 +1734,7 @@ private val s09Scene by lazy {
                 Track(Loop, 15, StrokeAlpha, floatArrayOf(1f, 0.35f, 1f), Window(1400, 1800, Standard)),
                 Track(Loop, 3, ScaleX, floatArrayOf(1f, 0.7f, 1f), Window(700, 600, Standard)),
                 Track(Loop, 3, ScaleY, floatArrayOf(1f, 0.7f, 1f), Window(700, 600, Standard)),
-                Track(Loop, 18, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 600, Standard)),
+                Track(Loop, 17, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 600, Standard)),
             ),
     )
 }
@@ -1798,7 +1749,7 @@ private val s10aScene by lazy {
             listOf(
                 Group("anim-phone", 160f, 164f),
                 Group("anim-speed", 198f, 50f),
-                Group("anim-dart", 202f, 46f),
+                Group("anim-dart", 205.1f, 43.7f),
             ),
         paths =
             listOf(
@@ -1949,7 +1900,7 @@ private val s10aScene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M192.9,54.7L181.1,65.5",
+                        "M193.3,54.2L181.5,65.1",
                 ),
                 PathSpec(
                     name = "anim-speed/line-2",
@@ -1957,7 +1908,7 @@ private val s10aScene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M195.4,61.8L189.5,67.2",
+                        "M195,61.8L189.2,67.3",
                 ),
                 PathSpec(
                     name = "anim-speed/line-3",
@@ -1965,7 +1916,7 @@ private val s10aScene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M186.7,51L181.6,55.7",
+                        "M186.3,51.1L181.2,55.8",
                 ),
                 PathSpec(
                     name = "anim-dart/body",
@@ -1973,15 +1924,9 @@ private val s10aScene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M224,26L180,42L198,50L206,68Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 2,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M220.5,29.5L199.5,48L201.5,51.5Z",
+                        "M217.1,28.2L184.5,39.8C182.3,40.6 182.4,43.7 184.6,44.4L195.4,47.7" +
+                            "C197.9,48.5 199.7,50.5 200.3,53L202.8,64.1C203.3,66.3 206.4,66.7 207.3,64.6L221.5,33" +
+                            "C222.8,30.2 220,27.2 217.1,28.2Z",
                 ),
                 PathSpec(
                     name = null,
@@ -2028,7 +1973,7 @@ private val s10bScene by lazy {
             listOf(
                 Group("anim-bubble", 200f, 97f),
                 Group("anim-speed", 90f, 126f),
-                Group("anim-dart", 94f, 122f),
+                Group("anim-dart", 97.1f, 119.7f),
             ),
         paths =
             listOf(
@@ -2220,7 +2165,7 @@ private val s10bScene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M84.9,130.7L73.1,141.5",
+                        "M85.3,130.2L73.5,141.1",
                 ),
                 PathSpec(
                     name = "anim-speed/line-2",
@@ -2228,7 +2173,7 @@ private val s10bScene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M87.4,137.8L81.5,143.2",
+                        "M87,137.8L81.2,143.3",
                 ),
                 PathSpec(
                     name = "anim-speed/line-3",
@@ -2236,7 +2181,7 @@ private val s10bScene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M78.7,127L73.6,131.7",
+                        "M78.3,127.1L73.2,131.8",
                 ),
                 PathSpec(
                     name = "anim-dart/body",
@@ -2244,15 +2189,9 @@ private val s10bScene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M116,102L72,118L90,126L98,144Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 2,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M112.5,105.5L91.5,124L93.5,127.5Z",
+                        "M109.1,104.2L76.5,115.8C74.3,116.6 74.4,119.7 76.6,120.4L87.4,123.7" +
+                            "C89.9,124.5 91.7,126.5 92.3,129L94.8,140.1C95.3,142.3 98.4,142.7 99.3,140.6L113.5,109" +
+                            "C114.8,106.2 112,103.2 109.1,104.2Z",
                 ),
                 PathSpec(
                     name = null,
@@ -2490,7 +2429,7 @@ private val s11Scene by lazy {
             listOf(
                 Group("anim-burst", 120f, 92f),
                 Group("anim-trail", 56f, 132f),
-                Group("anim-dart", 120.4f, 92.4f),
+                Group("anim-dart", 124.1f, 90.4f),
                 Group("anim-spark", 198f, 40f),
                 Group("anim-spark-2", 44f, 54f),
             ),
@@ -2585,15 +2524,9 @@ private val s11Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M147.4,74L97,84.7L115.4,96.1L121.4,117Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 2,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M143.1,77.3L117.4,94.2L119,98.3Z",
+                        "M139.5,75.3L102.3,83C99.8,83.5 99.4,86.9 101.7,88L113,93.3" +
+                            "C115.5,94.5 117.2,97 117.5,99.8L118.5,112.2C118.7,114.8 122,115.6 123.3,113.4L143.6,81.2" +
+                            "C145.4,78.3 142.9,74.6 139.5,75.3Z",
                 ),
                 PathSpec(
                     name = "anim-spark/sparkle",
@@ -2639,8 +2572,8 @@ private val s11Scene by lazy {
                 Track(Loop, 0, ScaleY, floatArrayOf(1f, 1.04f, 1f), Window(2000, 1200, Emphasized)),
                 Track(Loop, 3, ScaleX, floatArrayOf(1f, 0.7f, 1f), Window(700, 400, Standard)),
                 Track(Loop, 3, ScaleY, floatArrayOf(1f, 0.7f, 1f), Window(700, 400, Standard)),
-                Track(Loop, 10, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 400, Standard)),
-                Track(Loop, 11, FillAlpha, floatArrayOf(1f, 0.3f, 1f), Window(700, 2200, Standard)),
+                Track(Loop, 9, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 400, Standard)),
+                Track(Loop, 10, FillAlpha, floatArrayOf(1f, 0.3f, 1f), Window(700, 2200, Standard)),
             ),
     )
 }
@@ -2894,7 +2827,7 @@ private val s13Scene by lazy {
         timing = Timing(600, 3200, loops = 2),
         groups =
             listOf(
-                Group("anim-dart", 115.2f, 85.2f),
+                Group("anim-dart", 117.7f, 83.4f),
                 Group("anim-pencil", 172f, 118f),
                 Group("anim-spark", 48f, 52f),
             ),
@@ -2948,15 +2881,9 @@ private val s13Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M132.8,69.2L97.6,82L112,88.4L118.4,102.8Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 0,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M130,72L113.2,86.8L114.8,89.6Z",
+                        "M127.3,71L101.2,80.3C99.5,80.9 99.5,83.4 101.3,83.9L109.9,86.6" +
+                            "C111.9,87.2 113.4,88.8 113.8,90.8L115.8,99.7C116.2,101.5 118.7,101.7 119.4,100" +
+                            "L130.8,74.8C131.8,72.5 129.6,70.1 127.3,71Z",
                 ),
                 PathSpec(
                     name = "anim-pencil/body",
@@ -3013,7 +2940,7 @@ private val s13Scene by lazy {
                 Track(Loop, 0, TranslateY, floatArrayOf(0f, -3f, 0f), Window(800, 2000, Standard)),
                 Track(Loop, 2, ScaleX, floatArrayOf(1f, 0.7f, 1f), Window(500, 2600, Standard)),
                 Track(Loop, 2, ScaleY, floatArrayOf(1f, 0.7f, 1f), Window(500, 2600, Standard)),
-                Track(Loop, 9, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(500, 2600, Standard)),
+                Track(Loop, 8, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(500, 2600, Standard)),
             ),
     )
 }
@@ -3395,15 +3322,9 @@ private val s16Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M143.4,72.4L103.8,86.8L120,94L127.2,110.2Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 1,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M140.2,75.5L121.3,92.2L123.2,95.3Z",
+                        "M137.2,74.4L107.8,84.9C105.9,85.5 105.9,88.3 107.9,88.9L117.7,92" +
+                            "C119.9,92.7 121.5,94.5 122.1,96.7L124.3,106.7C124.8,108.7 127.5,109 128.4,107.1" +
+                            "L141.1,78.7C142.3,76.1 139.8,73.5 137.2,74.4Z",
                 ),
                 PathSpec(
                     name = "anim-dart/hub",
@@ -3440,7 +3361,7 @@ private val s16Scene by lazy {
                 Track(Loop, 0, Rotation, floatArrayOf(0f, -4f, 4f, 0f), Window(600, 1600, Standard)),
                 Track(Loop, 2, ScaleX, floatArrayOf(1f, 0.7f, 1f), Window(700, 400, Standard)),
                 Track(Loop, 2, ScaleY, floatArrayOf(1f, 0.7f, 1f), Window(700, 400, Standard)),
-                Track(Loop, 12, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 400, Standard)),
+                Track(Loop, 11, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(700, 400, Standard)),
             ),
     )
 }
@@ -3454,7 +3375,7 @@ private val s17Scene by lazy {
         groups =
             listOf(
                 Group("anim-trail", 150f, 90f),
-                Group("anim-dart", 181.2f, 41.2f),
+                Group("anim-dart", 183.7f, 39.4f),
                 Group("anim-spark", 40f, 46f),
             ),
         paths =
@@ -3635,15 +3556,9 @@ private val s17Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M198.8,25.2L163.6,38L178,44.4L184.4,58.8Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 1,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M196,28L179.2,42.8L180.8,45.6Z",
+                        "M193.3,27L167.2,36.3C165.5,36.9 165.5,39.4 167.3,39.9L175.9,42.6" +
+                            "C177.9,43.2 179.4,44.8 179.8,46.8L181.8,55.7C182.2,57.5 184.7,57.7 185.4,56L196.8,30.8" +
+                            "C197.8,28.5 195.6,26.1 193.3,27Z",
                 ),
                 PathSpec(
                     name = "anim-spark/sparkle",
@@ -3677,7 +3592,7 @@ private val s17Scene by lazy {
                 Track(Loop, 19, FillAlpha, floatArrayOf(1f, 0.3f, 1f), Window(500, 750, Standard)),
                 Track(Loop, 2, ScaleX, floatArrayOf(1f, 0.7f, 1f), Window(500, 2600, Standard)),
                 Track(Loop, 2, ScaleY, floatArrayOf(1f, 0.7f, 1f), Window(500, 2600, Standard)),
-                Track(Loop, 22, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(500, 2600, Standard)),
+                Track(Loop, 21, FillAlpha, floatArrayOf(1f, 0.4f, 1f), Window(500, 2600, Standard)),
             ),
     )
 }
@@ -5849,7 +5764,7 @@ private val s36Scene by lazy {
         groups =
             listOf(
                 Group("anim-route", 60f, 40f),
-                Group("anim-dart", 94.4f, 58.4f),
+                Group("anim-dart", 96.2f, 57f),
             ),
         paths =
             listOf(
@@ -5956,15 +5871,8 @@ private val s36Scene by lazy {
                     ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M107.6,46.4L81.2,56L92,60.8L96.8,71.6Z",
-                ),
-                PathSpec(
-                    name = "anim-dart/crease",
-                    group = 1,
-                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
-                    alpha = Alpha(1f, 1f),
-                    data =
-                        "M105.5,48.5L92.9,59.6L94.1,61.7Z",
+                        "M103.4,47.7L83.9,54.7C82.6,55.2 82.6,57 83.9,57.4L90.4,59.4C91.9,59.9 93,61.1 93.4,62.6" +
+                            "L94.9,69.3C95.2,70.6 97,70.8 97.6,69.5L106.1,50.6C106.9,48.9 105.2,47.1 103.4,47.7Z",
                 ),
                 PathSpec(
                     name = null,

@@ -11,17 +11,16 @@
   <path class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M66.5,72.5V63.5A10,10 0 0 1 76.5,53.5H100.5"/>
 </g>
 <g id="anim-speed" data-pivot="140,43.2">
-  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M135.4,47.4L124.8,57.1"/>
-  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M137.7,53.8L132.3,58.7"/>
-  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M129.8,44.1L125.2,48.3"/>
+  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M135.8,47L125.2,56.7"/>
+  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M137.3,53.9L132,58.7"/>
+  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M129.5,44.2L124.9,48.5"/>
 </g>
 <g id="anim-front" data-pivot="120,142">
   <path id="anim-front/fill" class="slot-surface-high" data-paint="fill" d="M78,86H162A14,14 0 0 1 176,100V128A14,14 0 0 1 162,142H78A14,14 0 0 1 64,128V100A14,14 0 0 1 78,86Z"/>
   <path id="anim-front/line" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M152.7,83.5L164.5,83.5A14,14 0 0 1 178.5,97.5L178.5,125.5A14,14 0 0 1 164.5,139.5L80.5,139.5A14,14 0 0 1 66.5,125.5L66.5,97.5A14,14 0 0 1 80.5,83.5L141,83.5"/>
 </g>
-<g id="anim-dart" data-pivot="143.6,39.6">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M163.4,21.6L123.8,36L140,43.2L147.2,59.4Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M160.2,24.8L141.3,41.4L143.2,44.5Z"/>
+<g id="anim-dart" data-pivot="146.4,37.6">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M157.2,23.6L127.8,34.1C125.9,34.7 125.9,37.5 127.9,38.1L137.7,41.2C139.9,41.9 141.5,43.7 142.1,45.9L144.3,55.9C144.8,57.9 147.5,58.2 148.4,56.3L161.1,27.9C162.3,25.3 159.8,22.7 157.2,23.6Z"/>
 </g>
 <g id="anim-spark" data-pivot="46,44">
   <path id="anim-spark/sparkle" class="slot-accent" stroke-width="1.5" stroke-linejoin="round" data-paint="fill+stroke" d="M46,38L47,39L47.3,40.9L47.4,41.8L47.8,42.2L48.2,42.6L49.1,42.7L51,43L52,44L51,45L49.1,45.3L48.2,45.4L47.8,45.8L47.4,46.2L47.3,47.1L47,49L46,50L45,49L44.7,47.1L44.6,46.2L44.2,45.8L43.8,45.4L42.9,45.3L41,45L40,44L41,43L42.9,42.7L43.8,42.6L44.2,42.2L44.6,41.8L44.7,40.9L45,39Z"/>

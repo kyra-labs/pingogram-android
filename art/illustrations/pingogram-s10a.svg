@@ -24,13 +24,12 @@
   <path id="anim-phone/key-9" class="slot-line" data-paint="fill" d="M173.8,132A2.2,2.2 0 1 1 178.2,132A2.2,2.2 0 1 1 173.8,132Z"/>
 </g>
 <g id="anim-speed" data-pivot="198,50">
-  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M192.9,54.7L181.1,65.5"/>
-  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M195.4,61.8L189.5,67.2"/>
-  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M186.7,51L181.6,55.7"/>
+  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M193.3,54.2L181.5,65.1"/>
+  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M195,61.8L189.2,67.3"/>
+  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M186.3,51.1L181.2,55.8"/>
 </g>
-<g id="anim-dart" data-pivot="202,46">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M224,26L180,42L198,50L206,68Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M220.5,29.5L199.5,48L201.5,51.5Z"/>
+<g id="anim-dart" data-pivot="205.1,43.7">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M217.1,28.2L184.5,39.8C182.3,40.6 182.4,43.7 184.6,44.4L195.4,47.7C197.9,48.5 199.7,50.5 200.3,53L202.8,64.1C203.3,66.3 206.4,66.7 207.3,64.6L221.5,33C222.8,30.2 220,27.2 217.1,28.2Z"/>
 </g>
 <g id="slot-accent">
   <path class="slot-accent" stroke-width="1.5" stroke-linejoin="round" data-paint="fill+stroke" d="M94,146A2,2 0 1 1 98,146A2,2 0 1 1 94,146Z"/>

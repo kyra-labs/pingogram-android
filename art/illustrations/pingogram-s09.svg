@@ -26,13 +26,12 @@
   <path id="anim-person/mouth" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M155.5,141.1Q160,144.3 164.5,141.1"/>
 </g>
 <g id="anim-speed" data-pivot="214,59.2">
-  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M206.9,65.8L190.3,80.9"/>
-  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M210.4,75.7L202.1,83.3"/>
-  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M198.2,60.6L191,67.2"/>
+  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M207.4,65.1L190.9,80.3"/>
+  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M209.8,75.8L201.6,83.4"/>
+  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M197.7,60.7L190.5,67.4"/>
 </g>
-<g id="anim-dart" data-pivot="219.6,53.6">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M250.4,25.6L188.8,48L214,59.2L225.2,84.4Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M245.5,30.5L216.1,56.4L218.9,61.3Z"/>
+<g id="anim-dart" data-pivot="223.9,50.4">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M240.7,28.7L195.1,45C192.1,46 192.1,50.4 195.2,51.3L210.4,56C213.8,57.1 216.4,59.9 217.2,63.4L220.7,78.9C221.4,82.1 225.7,82.5 227,79.6L246.9,35.4C248.7,31.4 244.8,27.2 240.7,28.7Z"/>
 </g>
 <g id="anim-spark" data-pivot="66,120">
   <path id="anim-spark/sparkle" class="slot-accent" stroke-width="1.5" stroke-linejoin="round" data-paint="fill+stroke" d="M66,113L67.2,114.2L67.5,116.3L67.7,117.5L68.1,117.9L68.5,118.3L69.7,118.5L71.8,118.8L73,120L71.8,121.2L69.7,121.5L68.5,121.7L68.1,122.1L67.7,122.5L67.5,123.7L67.2,125.8L66,127L64.8,125.8L64.5,123.7L64.3,122.5L63.9,122.1L63.5,121.7L62.3,121.5L60.2,121.2L59,120L60.2,118.8L62.3,118.5L63.5,118.3L63.9,117.9L64.3,117.5L64.5,116.3L64.8,114.2Z"/>
