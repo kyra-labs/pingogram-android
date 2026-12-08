@@ -191,8 +191,9 @@ Store listings read the fastlane metadata in `fastlane/metadata/android/en-US/` 
   no changelog of their own.
 - **Images**: `tools/fastlane/images.sh` renders the icon from `art/` with headless Chromium (`CHROMIUM=…` if it is
   not on the PATH), copies the owner's feature graphic `art/feature_graphic.png` unchanged, and copies the light
-  screenshots of `docs/screenshots/`, which `tools/readme/screenshots.sh` makes from the goldens; run both after
-  re-recording the goldens they use.
+  screenshots of `docs/screenshots/`, which `tools/readme/screenshots.sh` makes from the goldens with an Android 17
+  status bar and gesture bar drawn around them (Node.js with Playwright); run both after re-recording the goldens
+  they use.
 - **F-Droid's main repository** builds from source with its own key. `docs/fdroid/dev.kyralabs.pingogram.yml` drafts
   its recipe for review, in fdroiddata's format; it is not submitted. The build side is ready:
   - `-Ppingogram.unsignedRelease=true` packages release APKs without a signing config (`*-release-unsigned.apk`);
