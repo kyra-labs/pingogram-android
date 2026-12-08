@@ -198,7 +198,7 @@ class SavedTabsFirstFrameTest {
         /** At least this many of the narrowest tabs show on a compact phone; the rest of the row is past its end. */
         const val VISIBLE_TABS = 5
 
-        /** A row's worth of tabs at their narrowest on a compact phone, and one past its end: 411 dp over 34 dp, + 2. */
+        /** A row of the narrowest tabs on a compact phone and one past its end: 411 dp over 34 dp, + 2. */
         const val FIRST_FRAME_TABS = 14
         const val FAR = 60
 
