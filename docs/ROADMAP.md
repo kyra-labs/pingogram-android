@@ -248,6 +248,7 @@ The rest of the review of 2026-11-23, in this order:
    keyboard buttons, the document download button and segmented list rows keep the path clips Material gives them
 11. [x] Chat list: sub-flows shared, not collected several times; one swipe state per row; no exception thrown on each
     navigation; the widget's chat picker off the main thread
+12. [x] Profile and benchmark journeys for calls and stories
 15. [x] Start: the wait for TDLib's sign-in state (`PG:loginKnown`, about 220 ms of v2.5.0's 612 ms cold start);
     the first frame starts from the last known sign-in state (ADR 0050)
 16. [x] Start: v2.3.0 measured on the same account, to separate the database's growth from the code (v2.5.0's cold
@@ -325,7 +326,6 @@ The rest of the review of 2026-11-23, in this order:
   rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
   reporter without work per scroll frame (it reports exactly what it does today)
 - [ ] The channel feed local-first (§3): what TDLib has on the phone before any request to the server
-- [ ] Profile and benchmark journeys for calls and stories
 - [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
   allocations, QR scanning cropped to its frame
 - [ ] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
