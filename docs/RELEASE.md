@@ -189,9 +189,10 @@ Store listings read the fastlane metadata in `fastlane/metadata/android/en-US/` 
   MINOR * 10_000 + PATCH * 100`, e.g. `40000.txt` for 0.4.0), a short summary of the CHANGELOG section, in the
   `chore(release)` pull request. Stores install the universal APK or build it; per-ABI version codes (…01–…03) have
   no changelog of their own.
-- **Images**: `tools/fastlane/images.sh` renders the icon and the feature graphic from `art/` with headless Chromium
-  (`CHROMIUM=…` if it is not on the PATH) and copies the light screenshots of `docs/screenshots/`, which
-  `tools/readme/screenshots.sh` makes from the goldens; run both after re-recording the goldens they use.
+- **Images**: `tools/fastlane/images.sh` renders the icon from `art/` with headless Chromium (`CHROMIUM=…` if it is
+  not on the PATH), copies the owner's feature graphic `art/feature_graphic.png` unchanged, and copies the light
+  screenshots of `docs/screenshots/`, which `tools/readme/screenshots.sh` makes from the goldens; run both after
+  re-recording the goldens they use.
 - **F-Droid's main repository** builds from source with its own key. `docs/fdroid/dev.kyralabs.pingogram.yml` drafts
   its recipe for review, in fdroiddata's format; it is not submitted. The build side is ready:
   - `-Ppingogram.unsignedRelease=true` packages release APKs without a signing config (`*-release-unsigned.apk`);

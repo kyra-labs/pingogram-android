@@ -162,7 +162,8 @@ description (`REQUIREMENTS.md` §2). Play's metadata policy forbids implying an 
   `search-light`, `appearance-light`, `settings-dark`, `welcome-light`; a call screen once a device capture exists
   (`feature/calls` goldens are 411 dp phones: capture from a device for the listing). Tablet (7" and 10"):
   `tablet-light`, `tablet-dark` (1080 × 1146, already within 2:1).
-- **Feature graphic** (1024 × 500): the owner's artwork (`art/`), the mark on `#2156C4`; not generated here.
+- **Feature graphic** (1024 × 500): the owner's artwork, `art/feature_graphic.png` (the logo, the tagline "Your
+  chats, in Material 3 Expressive." and a phone showing the chat list), PNG without alpha; not generated here.
 - **App icon** (512 × 512): exported from `art/` (the adaptive icon's foreground on white), PNG without alpha.
 
 ## 5. Content rating and target audience
