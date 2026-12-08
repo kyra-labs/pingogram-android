@@ -471,6 +471,21 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   viewer (`sharedMediaBounds`) only once its media is asked to open (`SharedMediaShapes.opening`, before the viewer
   composes) and while a viewer's page shows it; the others only publish their corners. A still sticker's emoji leaves
   the composition once its picture has faded in over it.
+- Overscroll keeps the platform stretch, Compose's default `AndroidEdgeEffectOverscrollEffect` (owner decision
+  2026-12-08), so a list's end feels native. On Android 12 and later the renderer draws the stretch through an
+  offscreen layer, which it allocates the first time a list hits its end. Measured on the owner's phone (S24 Ultra,
+  API 37), with the chat list flung against its top, and the official Telegram app doing the same:
+  - Pingogram: a 1640×2467 layer (the list's canvas, plus the 30 dp a side that Compose adds), 16.7 MB;
+    `vkAllocateMemory` 8.36 ms inside `flush layers`; `DrawFrames` 23.7 ms, the only App Deadline Missed frame of
+    the three hits.
+  - The official app: a 1440×3288 layer, 19.7 MB; `vkAllocateMemory` 6.65 ms; `DrawFrames` 15.1 ms. It shows a
+    short stretch with no glow (rows about 1.7% further apart in a capture).
+  - On later hits neither app allocates: Pingogram's longest frames were 7.3 and 8.2 ms, the official app's 16.4
+    and 14.3 ms.
+
+  A stretch of our own, drawn without a layer, was considered and not taken. Revisit when users report a stutter as
+  a list reaches its end, or when a later Compose or Android version changes the layer (its size, or an allocation
+  on every hit).
 
 ### Overdraw
 
