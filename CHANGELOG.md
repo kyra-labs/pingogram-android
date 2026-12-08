@@ -9,6 +9,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-08
+
 ### Added
 - Video stickers play in the conversation, on Android 10 and later; on earlier versions they show their picture. Up
   to two play at once, and power saving holds them still.
@@ -1932,7 +1934,9 @@ Pingogram's new look: a bolder Material 3 Expressive design for chats, contacts 
   the emphasized type styles, the increased shape sizes) are internal.
 - Backups and device transfer are disabled for all app data.
 
-[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.1...v2.7.0
+[2.5.1]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.2.0...v2.3.0
