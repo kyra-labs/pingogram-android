@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.AppInfo
+import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachPreview
@@ -101,6 +103,41 @@ internal class ChatStateMapper(
                 },
             poll = overlays.pollSheet(chat, canWrite, canSchedule, options),
             checklistForm = overlays.checklistSheet(canWrite, canSchedule, options),
+        )
+    }
+
+    /**
+     * The top bar and composer of [chat] as memory knows it, with its [group] and [people], before the first [state]:
+     * without what people are doing in it, a group's members who wrote last, the reply bar, bots and the send-as
+     * choice, which [state] adds. A secret chat's composer waits for [state]: memory does not hold its secret chat.
+     */
+    fun known(
+        chat: Chat,
+        group: ChatGroup,
+        people: ChatPeople,
+    ): KnownConversation {
+        val header =
+            HeaderSources(
+                chat = chat,
+                memberCount = group.memberCount,
+                actions = emptyList(),
+                people = people,
+                now = clock.now(),
+                timeFormatter = timeFormatter(),
+                isForum = group.supergroup?.isForum == true,
+            ).toHeader()
+        val user = chat.userId?.let(people.users::get)
+        val composer =
+            if (chat.type is ChatType.Secret) {
+                ComposerUiState.Hidden
+            } else {
+                composerState(chat, user, group.basicGroup, group.supergroup)
+            }
+        val premium = people.myUserId?.let(people.users::get)?.isPremium == true
+        val options = attachOptions(chat, user, people.myUserId, isPremium = premium)
+        return KnownConversation(
+            header = header,
+            composer = (composer as? ComposerUiState.Available)?.withBar(null, options, premium) ?: composer,
         )
     }
 

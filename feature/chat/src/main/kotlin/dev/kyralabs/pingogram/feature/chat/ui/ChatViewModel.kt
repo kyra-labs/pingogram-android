@@ -538,6 +538,10 @@ class ChatViewModel internal constructor(
 
     private val stateMapper = ChatStateMapper(clock, timePatterns, locale, appInfo, inThread = topic != null)
 
+    /** What the screen shows until [uiState]'s first value ([knownConversation]); none in a topic, which it needs. */
+    internal val known: KnownConversation? =
+        stateMapper.takeIf { topic == null }?.knownConversation(chatId, chatRepository, userRepository, groupRepository)
+
     private val effectChannel = Channel<ChatEffect>(Channel.BUFFERED)
 
     /** One-off effects for the screen: snackbars and opening a location. */

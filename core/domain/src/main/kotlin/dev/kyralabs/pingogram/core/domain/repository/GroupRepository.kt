@@ -25,4 +25,10 @@ interface GroupRepository {
 
     /** The supergroup or channel with [id], then every change; null while TDLib has not announced it. */
     fun supergroup(id: Long): Flow<Supergroup?>
+
+    /** The basic group with [id] as memory holds it now, without waiting (`ChatRepository.knownChat`); else null. */
+    fun knownBasicGroup(id: Long): BasicGroup? = null
+
+    /** The supergroup or channel with [id] as memory holds it now, without waiting; null while unknown. */
+    fun knownSupergroup(id: Long): Supergroup? = null
 }
