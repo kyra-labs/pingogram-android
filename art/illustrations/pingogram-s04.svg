@@ -24,13 +24,12 @@
   <path id="anim-slot/shoulders" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M125,146A21,15 0 0 1 167,146"/>
 </g>
 <g id="anim-speed" data-pivot="126,63.6">
-  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M122.4,66.9L114.2,74.5"/>
-  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M124.2,71.9L120,75.6"/>
-  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M118.1,64.3L114.5,67.6"/>
+  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M122.7,66.5L114.5,74.1"/>
+  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M123.9,71.9L119.8,75.7"/>
+  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M117.8,64.4L114.2,67.7"/>
 </g>
-<g id="anim-dart" data-pivot="128.8,60.8">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M144.2,46.8L113.4,58L126,63.6L131.6,76.2Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M141.8,49.2L127,62.2L128.4,64.7Z"/>
+<g id="anim-dart" data-pivot="130.9,59.2">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M139.3,48.4L116.5,56.5C115,57 115.1,59.2 116.6,59.7L124.2,62C125.9,62.6 127.2,64 127.6,65.7L129.3,73.5C129.7,75 131.9,75.3 132.5,73.8L142.4,51.7C143.3,49.7 141.4,47.6 139.3,48.4Z"/>
 </g>
 <g id="slot-accent">
   <path id="spark/sparkle" class="slot-accent" stroke-width="1.5" stroke-linejoin="round" data-paint="fill+stroke" d="M200,34L201,35L201.3,36.9L201.4,37.8L201.8,38.2L202.2,38.6L203.1,38.7L205,39L206,40L205,41L203.1,41.3L202.2,41.4L201.8,41.8L201.4,42.2L201.3,43.1L201,45L200,46L199,45L198.7,43.1L198.6,42.2L198.2,41.8L197.8,41.4L196.9,41.3L195,41L194,40L195,39L196.9,38.7L197.8,38.6L198.2,38.2L198.6,37.8L198.7,36.9L199,35Z"/>

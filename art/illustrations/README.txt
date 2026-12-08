@@ -10,12 +10,15 @@ svg/            One static SVG per scene = the still frame = the reduced-motion 
   class         Slot name: slot-primary, slot-primary-container, slot-secondary-container,
                 slot-tertiary-container, slot-surface-high, slot-line, slot-accent.
   data-paint    fill | stroke | fill+stroke. fill+stroke = fill and stroke in the same slot
-                (3 px round join on slot-primary softens the dart's corners; 1.5 px on accents).
+                (3 px round join on slot-primary softens the mark's corners; 1.5 px on accents).
   stroke        slot-line strokes are 2 px, round caps and joins. The line's "break" is drawn
                 as an open path, so no trim is needed.
   *-opacity     A resting fillAlpha/strokeAlpha (e.g. faded speed lines in s05).
   anim-* groups Animated groups; data-pivot = pivotX,pivotY in viewport units.
                 Paths inside are named group/part (anim-speed/line-1) for alpha tracks.
+  anim-dart     The Pingogram mark (one path, anim-dart/body; no crease). Pivot = the mark's
+                area centroid, except s06 (its tip, where it touches the wall) and s16 (the
+                clock hub it turns on).
   fill-rule     Rings with holes are an outer shape plus a reversed inner one (nonZero works):
                 s03 lens, s28 story ring, s39 link rings, s43 key bow.
 

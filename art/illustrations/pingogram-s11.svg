@@ -14,9 +14,8 @@
   <path id="anim-trail/dot-4" class="slot-line" data-paint="fill" d="M59.8,124.4A1.8,1.8 0 1 1 63.4,124.4A1.8,1.8 0 1 1 59.8,124.4Z"/>
   <path id="anim-trail/dot-5" class="slot-line" data-paint="fill" d="M74.8,118.2A1.8,1.8 0 1 1 78.4,118.2A1.8,1.8 0 1 1 74.8,118.2Z"/>
 </g>
-<g id="anim-dart" data-pivot="120.4,92.4">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M147.4,74L97,84.7L115.4,96.1L121.4,117Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M143.1,77.3L117.4,94.2L119,98.3Z"/>
+<g id="anim-dart" data-pivot="124.1,90.4">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M139.5,75.3L102.3,83C99.8,83.5 99.4,86.9 101.7,88L113,93.3C115.5,94.5 117.2,97 117.5,99.8L118.5,112.2C118.7,114.8 122,115.6 123.3,113.4L143.6,81.2C145.4,78.3 142.9,74.6 139.5,75.3Z"/>
 </g>
 <g id="anim-spark" data-pivot="198,40">
   <path id="anim-spark/sparkle" class="slot-accent" stroke-width="1.5" stroke-linejoin="round" data-paint="fill+stroke" d="M198,33L199.2,34.2L199.5,36.3L199.7,37.5L200.1,37.9L200.5,38.3L201.7,38.5L203.8,38.8L205,40L203.8,41.2L201.7,41.5L200.5,41.7L200.1,42.1L199.7,42.5L199.5,43.7L199.2,45.8L198,47L196.8,45.8L196.5,43.7L196.3,42.5L195.9,42.1L195.5,41.7L194.3,41.5L192.2,41.2L191,40L192.2,38.8L194.3,38.5L195.5,38.3L195.9,37.9L196.3,37.5L196.5,36.3L196.8,34.2Z"/>

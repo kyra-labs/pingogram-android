@@ -16,13 +16,12 @@
   <path class="slot-surface-high" data-paint="fill" d="M42,134H134A6,6 0 0 1 140,140V140A6,6 0 0 1 134,146H42A6,6 0 0 1 36,140V140A6,6 0 0 1 42,134Z"/>
 </g>
 <g id="slot-line-2">
-  <path id="speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.3" data-paint="stroke" d="M70.3,110.7L55.3,116.3"/>
-  <path id="speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.3" data-paint="stroke" d="M70,118.2L62.5,121"/>
-  <path id="speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.3" data-paint="stroke" d="M65.9,104.9L59.5,107.4"/>
+  <path id="speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.3" data-paint="stroke" d="M70.8,110.3L55.9,116"/>
+  <path id="speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.3" data-paint="stroke" d="M69.6,118.1L62.1,120.9"/>
+  <path id="speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.3" data-paint="stroke" d="M65.6,104.9L59,107.3"/>
 </g>
-<g id="anim-dart" data-pivot="82,106">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M109.9,95.7L63.1,94L76.8,108.2L77.5,127.9Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M105.3,97.6L78.9,106.9L79.5,110.9Z"/>
+<g id="anim-dart" data-pivot="85.7,105">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M102.6,95.2L68.1,93.7C65.8,93.6 64.7,96.5 66.5,98L75.2,105.2C77.2,106.8 78.2,109.3 77.8,111.9L75.9,123.1C75.6,125.3 78.3,126.8 80,125.2L104.9,101.3C107.2,99.1 105.8,95.3 102.6,95.2Z"/>
 </g>
 <g id="anim-ping" data-pivot="126.9,85.3">
   <path id="anim-ping/dot-1" class="slot-line" fill-opacity="0.35" data-paint="fill" d="M116.1,90.7A1.8,1.8 0 1 1 119.7,90.7A1.8,1.8 0 1 1 116.1,90.7Z"/>

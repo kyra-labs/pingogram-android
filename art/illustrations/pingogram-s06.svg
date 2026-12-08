@@ -15,8 +15,7 @@
   <path id="anim-bump/arc-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M108.1,72.2A15,15 0 0 1 114.8,66.1"/>
 </g>
 <g id="anim-dart" data-pivot="121.1,79.7">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M121.1,79.7L74.9,71.5L86.5,87.5L84.5,107.1Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M116.3,81L88.8,86.5L88.8,90.5Z"/>
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M118.3,77L84.3,70.8C82,70.3 80.5,73 82.1,74.7L89.8,83.1C91.5,85 92.1,87.6 91.3,90.1L88,100.9C87.3,103.1 89.8,104.9 91.7,103.6L119.7,83.3C122.2,81.5 121.4,77.5 118.3,77Z"/>
 </g>
 <g id="slot-accent">
   <path class="slot-accent" stroke-width="1.5" stroke-linejoin="round" data-paint="fill+stroke" d="M42,62A2,2 0 1 1 46,62A2,2 0 1 1 42,62Z"/>
