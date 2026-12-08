@@ -4074,7 +4074,9 @@ private val s21Scene by lazy {
                     ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
                     alpha = Alpha(1f, 1f),
                     data =
-                        "M131,116L109,124L118,128L122,137Z",
+                        "M127.5,117.1L111.2,122.9C110.2,123.3 110.2,124.8 111.3,125.2L116.7,126.9" +
+                            "C117.9,127.3 118.9,128.3 119.1,129.5L120.4,135.1C120.6,136.2 122.2,136.3 122.7,135.3" +
+                            "L129.7,119.5C130.4,118.1 129,116.6 127.5,117.1Z",
                 ),
                 PathSpec(
                     name = "anim-press/line-1",
