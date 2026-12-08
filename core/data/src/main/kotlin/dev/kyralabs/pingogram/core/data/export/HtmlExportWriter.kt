@@ -227,12 +227,13 @@ internal class HtmlExportWriter(
         /** The schemes a message's link may have to be one in the page. */
         val LINKABLE = Regex("^(https?|tg)://", RegexOption.IGNORE_CASE)
 
-        // The page's look: Pingogram's own, light or dark with the reader's system, no web fonts.
+        // The page's look: Pingogram's own, light or dark with the reader's system, no web fonts. Links and the user's
+        // messages take the brand scheme's primary and primaryContainer (core:ui Color.kt), as the app's do.
         const val STYLE =
             ":root{color-scheme:light dark;--bg:#f9f9ff;--text:#191c20;--muted:#44474e;--in:#e7e8ee;" +
-                "--out:#d9e2ff;--line:#c4c6d0;--link:#2156c4}" +
+                "--out:#dbe1ff;--line:#c4c6d0;--link:#0053db}" +
                 "@media (prefers-color-scheme:dark){:root{--bg:#111318;--text:#e2e2e9;--muted:#c4c6d0;" +
-                "--in:#282a2f;--out:#2b4678;--line:#44474e;--link:#b1c5ff}}" +
+                "--in:#282a2f;--out:#003ea8;--line:#44474e;--link:#b4c5ff}}" +
                 "body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}" +
                 "header,main{max-width:720px;margin:0 auto;padding:16px}" +
                 "header{border-bottom:1px solid var(--line)}h1{font-size:28px;margin:0 0 4px}" +

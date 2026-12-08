@@ -77,10 +77,10 @@ fun PingogramTheme(
   (contrast 0 / 0.5 / 1), into `core/ui/.../theme/Color.kt` (`themeColorScheme`), and its splash screens into `:app`.
   Change a seed there and run `npm ci && npm run generate`; never hand-edit the output (CI generates it again and fails
   on a difference).
-  - Pingogram, the default: `#2156C4`, the blue of the app icon (`art/`; chosen by the owner 2026-10-19), with
-    `SchemeVibrant`, chosen by the owner on 2026-10-19. `SchemeTonalSpot` turned the icon's vivid blue into a
-    greyish `#495D92`; Expressive turns `primary` green and Fidelity makes the containers saturated
-    (`docs/audit/images/brand-scheme-variants.png`).
+  - Pingogram, the default: `#2563EB`, the blue of the new app icon (`art/`; chosen by the owner 2026-12-08, replacing
+    2026-10-19's `#2156C4`), with `SchemeVibrant`, chosen by the owner on 2026-10-19. `SchemeTonalSpot` turned the
+    previous icon's vivid blue into a greyish `#495D92`; Expressive turns `primary` green and Fidelity makes the
+    containers saturated (`docs/audit/images/brand-scheme-variants.png`).
   - Basic colors: Blue, Teal, Green, Lime, Yellow, Orange, Red, Pink, Purple, Indigo and Brown, seeded with the Material
     Design 500 colors, with `SchemeTonalSpot` (Material Theme Builder's and Android's default style); Monochrome with
     `SchemeMonochrome`. No style choice: one variant per theme.
