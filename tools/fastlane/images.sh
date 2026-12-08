@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Writes the store images of fastlane/metadata/android/en-US/images/ (F-Droid; docs/RELEASE.md):
-# the 512 px icon and the 1024 × 500 feature graphic, rendered from the owner's artwork in art/ with headless
-# Chromium, and the phone and tablet screenshots, copied from docs/screenshots/ (the README's, made from the
-# Roborazzi goldens by tools/readme/screenshots.sh, so run that first after re-recording goldens).
+# the 512 px icon, rendered from the owner's artwork in art/ with headless Chromium; the 1024 × 500 feature
+# graphic, copied unchanged from the owner's art/feature_graphic.png; and the phone and tablet screenshots, copied
+# from docs/screenshots/ (the README's, made from the Roborazzi goldens by tools/readme/screenshots.sh, so run
+# that first after re-recording goldens).
 # Usage: tools/fastlane/images.sh   (CHROMIUM=/path/to/chrome if `chromium` is not on the PATH)
 set -euo pipefail
 
@@ -32,16 +33,10 @@ cat >"$work/icon.html" <<HTML
 </body></html>
 HTML
 
-# The feature graphic: the logo on the brand scheme's light background (core/ui Color.kt, background).
-cat >"$work/feature.html" <<HTML
-<html><body style="margin:0;width:1024px;height:500px;background:#FAF8FF;display:flex;align-items:center;justify-content:center">
-<img src="$root/art/logo_full.svg" style="width:640px">
-</body></html>
-HTML
-
 mkdir -p "$images/phoneScreenshots" "$images/tenInchScreenshots"
 render "$work/icon.html" 512 512 "$images/icon.png"
-render "$work/feature.html" 1024 500 "$images/featureGraphic.png"
+# The feature graphic is the owner's finished artwork, so it is copied, never rendered.
+cp "$root/art/feature_graphic.png" "$images/featureGraphic.png"
 
 # Light screenshots, in the order a store shows them.
 shots=(welcome chats chat channel contacts search settings appearance)
