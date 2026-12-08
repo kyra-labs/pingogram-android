@@ -1,6 +1,14 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalInspectionMode
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
@@ -35,7 +43,28 @@ internal fun ChatStateMapper.knownConversation(
 ): KnownConversation? {
     val chat = chats.knownChat(chatId) ?: return null
     val myUserId = users.myUserId.value
-    val known = listOfNotNull(chat.userId, myUserId).mapNotNull { id -> users.knownUser(id) }
-    val people = ChatPeople(known.associateBy { it.id }, myUserId, chats = emptyMap())
+    val knownUsers = listOfNotNull(chat.userId, myUserId).mapNotNull { id -> users.knownUser(id) }
+    val people = ChatPeople(knownUsers.associateBy { it.id }, myUserId, chats = emptyMap())
     return known(chat, groups.knownGroupOf(chat), people)
+}
+
+/**
+ * The composer the bottom bar shows: [state]'s, or until its first value the one memory [known]; nothing in the
+ * screen's first frame, which lays out the top bar, so the composer is laid out in the next frame, on its own.
+ */
+@Composable
+internal fun shownComposer(
+    state: ChatUiState,
+    known: KnownConversation?,
+): ComposerUiState {
+    // A static preview draws one frame: the composer is in it there.
+    val inspecting = LocalInspectionMode.current
+    var afterFirstFrame by remember { mutableStateOf(inspecting) }
+    if (!afterFirstFrame) LaunchedEffect(Unit) { withFrameNanos { afterFirstFrame = true } }
+    val stateArrived = state.header != null || state.content != ChatContent.Loading
+    return when {
+        !afterFirstFrame -> ComposerUiState.Hidden
+        stateArrived -> state.composer
+        else -> known?.composer ?: state.composer
+    }
 }

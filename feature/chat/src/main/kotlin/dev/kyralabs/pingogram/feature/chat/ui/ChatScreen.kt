@@ -29,7 +29,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.IntState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -37,11 +36,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
@@ -233,14 +230,11 @@ internal fun ChatScreen(
     videoNotePreview: SurfaceRequest? = null,
     known: KnownConversation? = null,
 ) {
-    val content = state.content
-    val composerState = shownComposer(state, known)
     val selectionBack = rememberSelectionBack(enabled = state.selection != null) { onEvent(SelectionEvent.Clear) }
-    LeaveComposerWhileSelecting(selecting = state.selection != null)
     val showJump by remember(listState) { derivedStateOf { listState.canScrollBackward } }
-    val scrollToNewest = rememberJumpToNewest(listState, content, onEvent)
+    val scrollToNewest = rememberJumpToNewest(listState, state.content, onEvent)
     var attachMenuOpen by rememberSaveable { mutableStateOf(false) }
-    val scrollToSent = rememberScrollingToSent(content, scrollToNewest)
+    val scrollToSent = rememberScrollingToSent(state.content, scrollToNewest)
     val bubbleResources = rememberChatBubbleResources(state, jumpState, lift, onEvent)
     val lifted = liftedBubble(state, lift)
     Box(modifier.conversationKeys(state, searching = search != null, onEvent)) {
@@ -264,7 +258,7 @@ internal fun ChatScreen(
                 bottomBar = {
                     ChatScreenBottomBar(
                         state = state,
-                        composerState = composerState,
+                        known = known,
                         search = search,
                         recording = recording,
                         recordMode = recordMode,
@@ -284,7 +278,7 @@ internal fun ChatScreen(
                 onOpenScheduledMessages = onOpenScheduledMessages,
                 welcome = welcome,
                 onWelcomeEvent = onWelcomeEvent,
-                jumpButton = { JumpButtonSlot(content, showJump, state, scrollToNewest, onEvent) },
+                jumpButton = { JumpButtonSlot(state.content, showJump, state, scrollToNewest, onEvent) },
                 modifier = Modifier.fillMaxSize().blurBehindMenu(lift, MaterialTheme.sizes.messageMenuBlur),
                 // Over the messages, above the composer, while a video message records.
                 overlay = { RoundVideoPreview(recording, videoNotePreview) },
@@ -390,27 +384,6 @@ private fun ChatScaffold(
 }
 
 /**
- * The composer the bottom bar shows: [state]'s, or until its first value the one memory [known]; nothing in the
- * screen's first frame, which lays out the top bar, so the composer is laid out in the next frame, on its own.
- */
-@Composable
-private fun shownComposer(
-    state: ChatUiState,
-    known: KnownConversation?,
-): ComposerUiState {
-    // A static preview draws one frame: the composer is in it there.
-    val inspecting = LocalInspectionMode.current
-    var afterFirstFrame by remember { mutableStateOf(inspecting) }
-    if (!afterFirstFrame) LaunchedEffect(Unit) { withFrameNanos { afterFirstFrame = true } }
-    val stateArrived = state.header != null || state.content != ChatContent.Loading
-    return when {
-        !afterFirstFrame -> ComposerUiState.Hidden
-        stateArrived -> state.composer
-        else -> known?.composer ?: state.composer
-    }
-}
-
-/**
  * The bottom of the screen: the composer ([ChatBottomBar]), or in selection mode the selection toolbar in its place
  * ([SelectionBottomBar]), which shrinks with the predictive back gesture's [selectionBack]. Sending reports through
  * [onSent], except an edit, whose message stays where it is; so does sending the voice message being [recording].
@@ -422,7 +395,7 @@ private fun shownComposer(
 @Composable
 private fun ChatScreenBottomBar(
     state: ChatUiState,
-    composerState: ComposerUiState,
+    known: KnownConversation?,
     search: ChatSearchUiState?,
     recording: VoiceRecordingUiState?,
     recordMode: RecordModeUiState,
@@ -439,12 +412,14 @@ private fun ChatScreenBottomBar(
     hasCamera: Boolean,
     onAttach: (option: AttachOption?) -> Unit,
 ) {
+    val composerState = shownComposer(state, known)
     // The composer's camera button only where the device has a camera, as the attach menu's.
     val composer = remember(composerState, hasCamera) { composerState.withoutCameraUnless(hasCamera) }
     val bots = rememberBotInput(commandSuggestions, botReply, onEvent, onSent)
     val inline = rememberInlineInput(inlineResults, composerState, onEvent, onSent)
     // Remembered, so a new state (its first, say) does not compose the composer again for an equal function.
     val voice = remember(onEvent, onSent) { voiceEvents(onEvent, onSent = { onSent(SendOptions()) }) }
+    LeaveComposerWhileSelecting(selecting = state.selection != null)
     // Not while selecting: selection mode shows over search, and back leaves it first.
     val searchBack = rememberSearchBack(open = search != null, selecting = state.selection != null, onEvent)
     SelectionBottomBar(
