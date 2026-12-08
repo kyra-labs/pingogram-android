@@ -1,0 +1,20 @@
+<!--
+ * Copyright (C) 2025 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+-->
+<!-- Source: AOSP platform/frameworks/base, packages/SystemUI/src/com/android/systemui/statusbar/pipeline/battery/shared/ui/BatteryFrame.kt (bodyPathSpec, capPathSpec) and .../battery/ui/composable/UnifiedBattery.kt (BatteryMeasurePolicy: a full battery, 1 unit before the cap, the cap centred vertically), branch android17-release. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="26.5" height="13" viewBox="0 0 26.5 13">
+  <rect x="0" y="0" width="24" height="13" rx="4" ry="4" fill="#000"/>
+  <path transform="translate(25 3.485)" fill="#000" d="M0.3333,-0.0037L0,-0.0037L0,6.0234L0.3333,6.0234C0.9777,6.0234 1.5,5.5011 1.5,4.8567L1.5,1.163C1.5,0.5187 0.9777,-0.0037 0.3333,-0.0037Z"/>
+</svg>
