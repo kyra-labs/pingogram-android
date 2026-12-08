@@ -35,18 +35,26 @@ internal fun MacrobenchmarkScope.scrollChatList() {
 
 /**
  * Opens Saved Messages from the chat list and returns its messages. The journeys open no other chat: opening one marks
- * its messages as read.
+ * its messages as read. It looks up the list before down: after [scrollChatList], whose flings up need not reach the
+ * top again, the row may be above the screen.
  */
 internal fun MacrobenchmarkScope.openSavedMessages(): UiObject2 {
-    val list = waitForChatList()
-    setTabGestureMargins(list)
+    waitForChatList()
     val row =
         device.findObject(By.res(SAVED_MESSAGES))
-            ?: list.scrollUntil(Direction.DOWN, Until.findObject(By.res(SAVED_MESSAGES)))
-            ?: error("Saved Messages is not in the chat list. Send yourself a few messages there first.")
+            ?: scrollChatListUntilSavedMessages(Direction.UP)
+            ?: scrollChatListUntilSavedMessages(Direction.DOWN)
+            ?: screenMissing("Saved Messages is not in the chat list. Send yourself a few messages there first.")
     row.click()
     return device.wait(Until.findObject(By.res(MESSAGE_LIST)), TIMEOUT_MS)
         ?: error("Saved Messages did not open within $TIMEOUT_MS ms.")
+}
+
+/** Scrolls the chat list, found afresh, in [direction] above the navigation bar until Saved Messages shows. */
+private fun MacrobenchmarkScope.scrollChatListUntilSavedMessages(direction: Direction): UiObject2? {
+    val list = waitForChatList()
+    setTabGestureMargins(list)
+    return list.scrollUntil(direction, Until.findObject(By.res(SAVED_MESSAGES)))
 }
 
 /**
