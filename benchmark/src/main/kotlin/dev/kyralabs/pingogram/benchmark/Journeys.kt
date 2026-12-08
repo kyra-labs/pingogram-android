@@ -34,30 +34,6 @@ internal fun MacrobenchmarkScope.scrollChatList() {
 }
 
 /**
- * Opens Saved Messages from the chat list and returns its messages. The journeys open no other chat: opening one marks
- * its messages as read. It looks up the list before down: after [scrollChatList], whose flings up need not reach the
- * top again, the row may be above the screen.
- */
-internal fun MacrobenchmarkScope.openSavedMessages(): UiObject2 {
-    waitForChatList()
-    val row =
-        device.findObject(By.res(SAVED_MESSAGES))
-            ?: scrollChatListUntilSavedMessages(Direction.UP)
-            ?: scrollChatListUntilSavedMessages(Direction.DOWN)
-            ?: screenMissing("Saved Messages is not in the chat list. Send yourself a few messages there first.")
-    row.click()
-    return device.wait(Until.findObject(By.res(MESSAGE_LIST)), TIMEOUT_MS)
-        ?: error("Saved Messages did not open within $TIMEOUT_MS ms.")
-}
-
-/** Scrolls the chat list, found afresh, in [direction] above the navigation bar until Saved Messages shows. */
-private fun MacrobenchmarkScope.scrollChatListUntilSavedMessages(direction: Direction): UiObject2? {
-    val list = waitForChatList()
-    setTabGestureMargins(list)
-    return list.scrollUntil(direction, Until.findObject(By.res(SAVED_MESSAGES)))
-}
-
-/**
  * Goes back to the chat list from wherever the app is (a conversation, the Bookmarks page or Catch-up the last
  * iteration opened), up to [BACK_PRESSES] times. It first waits for one of those screens or the chat list, and presses
  * back only while one of those screens shows and the chat list does not: right after a start the app may still be
@@ -152,7 +128,6 @@ internal fun MacrobenchmarkScope.fling(
 
 // The tags in feature:chats (ChatListScreen.kt) and feature:chat (ChatScreen.kt).
 private const val CHAT_LIST = "chat_list"
-private const val SAVED_MESSAGES = "saved_messages"
 private const val MESSAGE_LIST = "message_list"
 
 /** How long the journeys wait for a screen: TDLib may still be loading after a cold start. */
@@ -162,6 +137,7 @@ private const val TIMEOUT_MS = 10_000L
 private const val BACK_WAIT_MS = 2_000L
 
 private const val FLINGS = 3
+
 private const val BACK_PRESSES = 3
 private const val GESTURE_MARGIN_FRACTION = 5
 
