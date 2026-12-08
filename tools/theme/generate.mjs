@@ -27,11 +27,12 @@ const { Hct, TonalPalette, argbFromHex } = mcu;
 
 // The color themes of Settings → Appearance → Theme (docs/DESIGN_SYSTEM.md §2.1,
 // docs/adr/0016-color-themes.md). Order and names match core:domain's ThemePalette, whose `when` over this table
-// stops compiling if one is missing. Pingogram keeps the brand scheme the owner chose (SchemeVibrant, 2026-10-19); the
-// curated ones use SchemeTonalSpot, Material Theme Builder's default and Android's default style for wallpaper colors,
-// seeded with the Material Design 500 colors; Monochrome uses SchemeMonochrome.
+// stops compiling if one is missing. Pingogram keeps the brand scheme the owner chose (SchemeVibrant, 2026-10-19) on
+// the new logo's blue (2026-12-08); the curated ones use SchemeTonalSpot, Material Theme Builder's default and
+// Android's default style for wallpaper colors, seeded with the Material Design 500 colors; Monochrome uses
+// SchemeMonochrome.
 const PALETTES = [
-  { name: 'Pingogram', seed: '#2156C4', variant: 'Vibrant' },
+  { name: 'Pingogram', seed: '#2563EB', variant: 'Vibrant' },
   { name: 'Blue', seed: '#2196F3', variant: 'TonalSpot' },
   { name: 'Teal', seed: '#009688', variant: 'TonalSpot' },
   { name: 'Green', seed: '#4CAF50', variant: 'TonalSpot' },
