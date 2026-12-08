@@ -148,6 +148,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Lists with group and channel photos, and messages with custom emoji, take less work to draw while they scroll.
 - Saved Messages with many saved chats opens more smoothly: its tabs show those that fit the screen at first, and
   the rest join them once the conversation is in.
+- A chat's top bar shows its name and picture from the moment it starts to open, and the message box comes right
+  after, instead of both waiting for the chat to load.
 - Conversations with many photos, videos and stickers do less work for each of them while they scroll.
 - Rotating the phone, folding or unfolding it, resizing the app's window and switching dark mode no longer reload the
   app: what is on screen stays where it was, and the colors change smoothly.

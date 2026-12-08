@@ -174,13 +174,19 @@ private const val MAX_UNREAD_SHOWN = 99
 
 /**
  * What sending does to the list of [content]: a message sent now goes to the bottom of the list, which [scrollToNewest]
- * brings into view. Scheduled ones do not.
+ * brings into view. Scheduled ones do not. The same function as [content] changes, so the composer it goes to is not
+ * composed again when the messages come.
  */
-internal fun scrollingToSent(
+@Composable
+internal fun rememberScrollingToSent(
     content: ChatContent,
     scrollToNewest: () -> Unit,
-): (SendOptions) -> Unit =
-    { options -> if (options.scheduledAt == null && content is ChatContent.Content) scrollToNewest() }
+): (SendOptions) -> Unit {
+    val hasMessages by rememberUpdatedState(content is ChatContent.Content)
+    return remember(scrollToNewest) {
+        { options -> if (options.scheduledAt == null && hasMessages) scrollToNewest() }
+    }
+}
 
 /**
  * The jump-to-bottom button, while the list is away from the newest message ([showJump]) or the history does not reach

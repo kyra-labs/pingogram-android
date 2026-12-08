@@ -121,6 +121,8 @@ class FakeChatRepository : ChatRepository {
 
     override fun chat(id: Long): Flow<Chat?> = chats.map { it[id] }.distinctUntilChanged()
 
+    override fun knownChat(id: Long): Chat? = chats.value[id]
+
     override suspend fun getChat(id: Long): Outcome<Chat> {
         getChatRequests += id
         return onGetChat(id)
@@ -746,6 +748,8 @@ class FakeUserRepository : UserRepository {
 
     override fun user(id: Long): Flow<User?> = userMap.map { it[id] }.distinctUntilChanged()
 
+    override fun knownUser(id: Long): User? = userMap.value[id]
+
     private fun Map<Long, User>.withoutStatus() = mapValues { it.value.copy(status = UserStatus.Empty) }
 
     /** A user of [setUsers], else [DomainError.NotFound]. */
@@ -785,6 +789,10 @@ class FakeGroupRepository : GroupRepository {
     override val supergroups: Flow<ImmutableMap<Long, Supergroup>> get() = supergroupMap.map { it.toImmutableMap() }
 
     override fun supergroup(id: Long): Flow<Supergroup?> = supergroupMap.map { it[id] }.distinctUntilChanged()
+
+    override fun knownBasicGroup(id: Long): BasicGroup? = basicGroupMap.value[id]
+
+    override fun knownSupergroup(id: Long): Supergroup? = supergroupMap.value[id]
 }
 
 class FakeChatActionRepository : ChatActionRepository {

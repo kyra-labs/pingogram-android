@@ -49,6 +49,12 @@ interface ChatRepository {
     fun chat(id: Long): Flow<Chat?>
 
     /**
+     * The chat with [id] as memory holds it now, read on the caller's thread without waiting: what a screen shows in
+     * its first frame, before [chat] emits. Null while TDLib has not announced it.
+     */
+    fun knownChat(id: Long): Chat? = null
+
+    /**
      * The chats of [ids] TDLib has announced, by id, then every change of any of them: one flow for them all, where a
      * [chat] per id would each follow every chat's changes (`docs/PERFORMANCE.md` §3).
      */

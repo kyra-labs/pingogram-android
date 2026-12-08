@@ -411,6 +411,7 @@ internal fun ConversationRoute(
                     AiEditorHost(chatId, viewModel.composerText, snackbarHostState) {
                         ChatScreen(
                             state = state,
+                            known = remember(localName) { viewModel.known?.withLocalName(localName) },
                             onEvent = onEvent,
                             onBack = onBack,
                             modifier = modifier,

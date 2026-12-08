@@ -123,6 +123,10 @@ class TdlibChatRepository
 
         override fun chat(id: Long): Flow<Chat?> = store.state.map { it.chats[id]?.chat }.distinctUntilChanged()
 
+        override fun knownChat(id: Long): Chat? =
+            store.state.value.chats[id]
+                ?.chat
+
         override fun chats(ids: Set<Long>): Flow<Map<Long, Chat>> =
             store.state
                 .map { state -> ids.mapNotNull { id -> state.chats[id]?.chat?.let { id to it } }.toMap() }
