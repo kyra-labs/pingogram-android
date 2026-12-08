@@ -158,10 +158,11 @@ description (`REQUIREMENTS.md` §2). Play's metadata policy forbids implying an 
 - **Screenshots**: Play takes 2–8 phone screenshots, PNG or JPEG, 320–3840 px on each side, the long side at most
   twice the short side. `docs/screenshots/` are 540 × 1223 or 540 × 1255 with their system bars (up to 2.32:1)
   and must be padded to 9:16 first: run `python3 tools/play/screenshots.py` (writes `build/play/screenshots/`: each
-  centred on its own background at 9:16, 688 × 1223 or 706 × 1255, nothing scaled). Phone set, in this order: `chats-light`, `chat-light`, `channel-light`, `contacts-dark`,
-  `search-light`, `appearance-light`, `settings-dark`, `welcome-light`; a call screen once a device capture exists
-  (`feature/calls` goldens are 411 dp phones: capture from a device for the listing). Tablet (7" and 10"):
-  `tablet-light`, `tablet-dark` (1080 × 1197, already within 2:1).
+  centred on its own background at 9:16, 688 × 1223 or 706 × 1255, nothing scaled). Phone set, in this order:
+  `chats-light`, `chat-light`, `channel-light`, `contacts-dark`, `search-light`, `appearance-light`, `settings-dark`,
+  `welcome-light`; a call screen once a device capture exists (`feature/calls` goldens are 411 dp phones: capture
+  from a device for the listing). Tablet (7" and 10"): `tablet-light`, `tablet-dark` (1080 × 1197, already within
+  2:1).
 - **Feature graphic** (1024 × 500): the owner's artwork, `art/feature_graphic.png` (the logo, the tagline "Your
   chats, in Material 3 Expressive." and a phone showing the chat list), PNG without alpha; not generated here.
 - **App icon** (512 × 512): exported from `art/` (the adaptive icon's foreground on white), PNG without alpha.
