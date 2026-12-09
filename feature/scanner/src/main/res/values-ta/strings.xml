@@ -1,31 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The QR code scanner (REQUIREMENTS.md FR-P5). -->
-    <string name="scanner_title"></string>
-    <string name="scanner_close"></string>
-    <string name="scanner_torch"></string>
-    <string name="scanner_from_image"></string>
-    <string name="scanner_hint_any"></string>
-    <string name="scanner_hint_device"></string>
-    <string name="scanner_rationale_title"></string>
-    <string name="scanner_rationale_body"></string>
-    <string name="scanner_denied_body"></string>
-    <string name="scanner_continue"></string>
-    <string name="scanner_open_settings"></string>
-    <string name="scanner_no_camera_title"></string>
-    <string name="scanner_no_camera_body"></string>
-    <string name="scanner_resolving"></string>
-    <string name="scanner_not_telegram"></string>
-    <string name="scanner_not_login"></string>
-    <string name="scanner_not_login_body"></string>
-    <string name="scanner_login_code"></string>
-    <string name="scanner_login_code_body"></string>
-    <string name="scanner_not_found"></string>
-    <string name="scanner_unsupported"></string>
-    <string name="scanner_no_code"></string>
-    <string name="scanner_no_code_body"></string>
-    <string name="scanner_image_unreadable"></string>
-    <string name="scanner_failed"></string>
-    <string name="scanner_copy"></string>
-    <string name="scanner_scan_again"></string>
-</resources>
+    </resources>
