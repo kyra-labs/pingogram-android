@@ -5,6 +5,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 
 /*
  * Opening Saved Messages, the one chat the journeys open, from the chat list (Journeys.kt), wherever the list is
@@ -21,9 +22,25 @@ internal fun MacrobenchmarkScope.openSavedMessages(): UiObject2 {
         tappableSavedMessages()
             ?: savedMessagesFromTop()
             ?: screenMissing("Saved Messages is not in the chat list. Send yourself a few messages there first.")
-    row.click()
+    tapUntilOpening(row)
     return device.wait(Until.findObject(By.res(MESSAGE_LIST)), TIMEOUT_MS)
         ?: screenMissing("Saved Messages did not open within $TIMEOUT_MS ms.")
+}
+
+/**
+ * Taps [first] and, while no conversation starts to show within [OPEN_WAIT_MS], taps the row again where it is still
+ * tappable, [OPEN_TAPS] times in all. A tap while the list still glides after a fling only stops the list, and the
+ * row's bounds cannot tell: they are still while the list settles. A conversation shows its top bar in its first frame,
+ * so no second tap lands on a conversation that is opening.
+ */
+private fun MacrobenchmarkScope.tapUntilOpening(first: UiObject2) {
+    var row: UiObject2? = first
+    var taps = 0
+    while (row != null && taps < OPEN_TAPS) {
+        row.click()
+        taps++
+        row = if (device.wait(Until.hasObject(By.res(CONVERSATION)), OPEN_WAIT_MS)) null else tappableSavedMessages()
+    }
 }
 
 /**
@@ -87,8 +104,15 @@ private const val SAVED_MESSAGES = "saved_messages"
 private const val FOLDER_BAR = "folder_bar"
 private const val MESSAGE_LIST = "message_list"
 
+/** A conversation on screen: its messages, or its top bar's title (feature:chat's ChatTitle.kt), which come first. */
+private val CONVERSATION: Pattern = Pattern.compile("message_list|chat_title")
+
 /** How long the journey waits for Saved Messages to open. */
 private const val TIMEOUT_MS = 10_000L
+
+/** How long [tapUntilOpening] waits for a conversation to start showing after a tap, and how often it taps. */
+private const val OPEN_WAIT_MS = 3_000L
+private const val OPEN_TAPS = 3
 
 /** How far [savedMessagesFromTop] looks down the chat list, and how much of it each swipe moves. */
 private const val SEARCH_SWIPES = 30
