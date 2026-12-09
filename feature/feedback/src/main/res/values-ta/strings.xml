@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Send feedback (FeedbackScreen, docs/TESTING_GUIDE.md) -->
+    <string name="feedback_title"></string>
+    <string name="feedback_back"></string>
+    <string name="feedback_intro"></string>
+    <string name="feedback_description"></string>
+    <string name="feedback_description_hint"></string>
+    <string name="feedback_section_report"></string>
+    <string name="feedback_app"></string>
+    <string name="feedback_device"></string>
+    <string name="feedback_crash"></string>
+    <string name="feedback_crash_time"></string>
+    <string name="feedback_no_crash"></string>
+    <string name="feedback_log"></string>
+    <plurals name="feedback_log_lines">
+        </plurals>
+    <string name="feedback_log_empty"></string>
+    <string name="feedback_redacted"></string>
+    <string name="feedback_show_report"></string>
+    <string name="feedback_hide_report"></string>
+    <string name="feedback_copy"></string>
+    <string name="feedback_copy_label"></string>
+    <string name="feedback_copied"></string>
+    <string name="feedback_delete_crash"></string>
+    <string name="feedback_crash_deleted"></string>
+    <string name="feedback_open_issue"></string>
+    <string name="feedback_share"></string>
+    <string name="feedback_share_title"></string>
+    <string name="feedback_no_browser"></string>
+    <string name="feedback_issue_note"></string>
+</resources>
