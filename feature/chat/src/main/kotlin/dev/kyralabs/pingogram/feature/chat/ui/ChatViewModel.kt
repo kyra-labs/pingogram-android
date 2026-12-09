@@ -74,7 +74,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.bot.BotCommandsSheet
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotStartInbox
 import dev.kyralabs.pingogram.feature.chat.ui.bot.ChatBotCommands
 import dev.kyralabs.pingogram.feature.chat.ui.bot.CommandSuggestions
-import dev.kyralabs.pingogram.feature.chat.ui.bot.MiniAppOpener
 import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
 import dev.kyralabs.pingogram.feature.chat.ui.bot.withBots
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotButtonDialog
@@ -324,9 +323,9 @@ import java.util.concurrent.TimeUnit.SECONDS
 @Suppress(
     "LongParameterList",
     // One part per feature of the conversation, each its own class; the state mapping, the event routing, the replied
-    // messages, the lookups and the message features are held elsewhere. The bots', the composer's, the message
-    // actions' and the selection's parts are made here until a feature next touches them, which moves them into
-    // holders over ChatPartContext. The two constructors' parameter lists stay: tests use one, Hilt the other.
+    // messages, the lookups, the message features and most bots' parts are held elsewhere. The bots' keyboard, the
+    // composer's, the message actions' and the selection's parts are made here until they move into holders over
+    // ChatPartContext. The two constructors' parameter lists stay: tests use one, Hilt the other.
     "LargeClass",
 )
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -547,6 +546,41 @@ class ChatViewModel internal constructor(
     /** One-off effects for the screen: snackbars and opening a location. */
     val effects: Flow<ChatEffect> = effectChannel.receiveAsFlow()
 
+    /**
+     * The history as the screen shows it, for what follows it while the screen collects. A snapshot is
+     * [currentHistory], or [loadedMessage] for one message without suspending.
+     */
+    private val history: SharedFlow<ChatHistory> =
+        messageRepository
+            .history(chatId)
+            .onEach(replies::fetchMissing)
+            // A `Reject` haptic when a message being sent fails while the screen is shown (SendFailures).
+            .onEach { if (sendFailures.failedSince(it) && onScreen.value) effectChannel.trySend(ChatEffect.SendFailed) }
+            .flowOn(dispatcher)
+            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
+
+    /** What the parts of the conversation share ([ChatPartContext]). */
+    private val parts =
+        ChatPartContext(
+            chatId = chatId,
+            savedState = savedStateHandle,
+            scope = viewModelScope,
+            onEffect = { effectChannel.trySend(it) },
+            history = history,
+            messageOf = ::loadedMessage,
+        )
+
+    /** What most parts of the conversation reach ([ConversationRepositories]). */
+    private val repositories =
+        ConversationRepositories(
+            users = userRepository,
+            chats = chatRepository,
+            search = searchRepository,
+            groups = groupRepository,
+            messages = messageRepository,
+            attachments = thread.attachments(attachmentRepository),
+        )
+
     private val files = ChatFiles(fileRepository, viewModelScope) { effectChannel.trySend(ChatEffect.ShowError(it)) }
 
     private val autoDownloads = ChatAutoDownloads(fileRepository, files, autoDownloadPolicy.rules, viewModelScope)
@@ -700,21 +734,32 @@ class ChatViewModel internal constructor(
 
     private val joining = ChatJoining(chatId, chatJoinRepository, viewModelScope) { effectChannel.trySend(it) }
 
-    private val bots =
-        ChatBotCommands(
-            chatId = chatId,
-            sources = slashSources,
-            users = userRepository,
-            chats = chatRepository,
-            messages = messageRepository,
-            composer = composer,
-            inbox = botStartInbox,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
+    /** The bots' commands, inline bots and buttons ([ChatBotParts]). */
+    private val botParts =
+        ChatBotParts(
+            parts = parts,
+            bots =
+                BotRepositories(
+                    slash = slashSources,
+                    starts = botStartInbox,
+                    inline = inlineBotRepositories,
+                    inlineBots = thread.inlineBots(inlineBotRepositories.bots),
+                    buttons = botButtonRepository,
+                    shareInbox = shareInbox,
+                ),
+            repositories = repositories,
+            conversation =
+                BotConversation(
+                    composer = composer,
+                    canWrite = { uiState.value.composer is ComposerUiState.Available },
+                ),
+            dispatcher = dispatcher,
             log = log,
             confirmsCommands = confirmsBotCommands,
         )
+    private val bots = botParts.commands
+    private val inlineBots = botParts.inlineBots
+    private val botButtons = botParts.buttons
 
     /** The bots' commands sheet; null while it is closed. Kept out of [uiState], like the forward sheet. */
     val botCommandsSheet: StateFlow<BotCommandsSheet?> get() = bots.sheet
@@ -725,22 +770,6 @@ class ChatViewModel internal constructor(
     /** The commands suggested above the composer while one is typed; null while none is. Kept out of [uiState]. */
     val commandSuggestions: StateFlow<CommandSuggestions?> get() = bots.suggestions
 
-    /** What a bot's Mini App button in this chat opens, for the reply keyboard and the inline results' button. */
-    private val miniAppOpener =
-        MiniAppOpener(chatId, slashSources.miniApps, slashSources.webView, chatRepository, userRepository)
-
-    private val inlineBots =
-        ChatInlineBots(
-            chatId = chatId,
-            repositories = inlineBotRepositories,
-            bots = thread.inlineBots(inlineBotRepositories.bots),
-            composer = composer,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-            log = log,
-            miniApps = miniAppOpener,
-        )
-
     /** The inline bot and its results while the field holds an inline query; null while not. Kept out of [uiState]. */
     val inlineResults: StateFlow<InlineBotUiState?> get() = inlineBots.state
 
@@ -749,24 +778,6 @@ class ChatViewModel internal constructor(
 
     /** The send-as picker; null while it is not open. Kept out of [uiState], like the forward sheet. */
     val sendAsSheet: StateFlow<SendAsSheet?> get() = sendAs.sheet
-
-    private val botButtons =
-        ChatBotButtons(
-            chatId = chatId,
-            repository = botButtonRepository,
-            users = userRepository,
-            chats = chatRepository,
-            search = searchRepository,
-            groups = groupRepository,
-            composer = composer,
-            shareInbox = shareInbox,
-            messageOf = ::loadedMessage,
-            canWrite = { uiState.value.composer is ComposerUiState.Available },
-            scope = viewModelScope,
-            dispatcher = dispatcher,
-            onEffect = { effectChannel.trySend(it) },
-            miniApps = miniAppOpener,
-        )
 
     /** The alert or question after a bot's button was tapped; null while none shows. Kept out of [uiState]. */
     val botButtonDialog: StateFlow<BotButtonDialog?> get() = botButtons.dialog
@@ -920,30 +931,6 @@ class ChatViewModel internal constructor(
     /** The chat once found, then every change: what the parts that need the chat itself follow. */
     private val foundChat: Flow<Chat> = chat.mapNotNull { (it as? ChatLookup.Found)?.chat }
 
-    /**
-     * The history as the screen shows it, for what follows it while the screen collects. A snapshot is
-     * [currentHistory], or [loadedMessage] for one message without suspending.
-     */
-    private val history: SharedFlow<ChatHistory> =
-        messageRepository
-            .history(chatId)
-            .onEach(replies::fetchMissing)
-            // A `Reject` haptic when a message being sent fails while the screen is shown (SendFailures).
-            .onEach { if (sendFailures.failedSince(it) && onScreen.value) effectChannel.trySend(ChatEffect.SendFailed) }
-            .flowOn(dispatcher)
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
-
-    /** What the parts of the conversation share ([ChatPartContext]). */
-    private val parts =
-        ChatPartContext(
-            chatId = chatId,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-            history = history,
-            messageOf = ::loadedMessage,
-        )
-
     /** What single messages hold: translations, transcripts, polls, checklists, giveaways and dates. */
     private val features =
         ChatMessageFeatures(
@@ -1027,7 +1014,7 @@ class ChatViewModel internal constructor(
             scope = viewModelScope,
             dispatcher = dispatcher,
             onEffect = { effectChannel.trySend(it) },
-            miniApps = miniAppOpener,
+            miniApps = botParts.miniApps,
         )
 
     /** The bot's keyboard in the composer, and its field's hint. Kept out of [uiState]: only the composer shows it. */
