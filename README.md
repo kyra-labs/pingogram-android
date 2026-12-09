@@ -8,7 +8,7 @@
 <h3>A fast, private Telegram client for Android, in Material 3 Expressive.</h3>
 
 <p>
-<a href="https://play.google.com/store/apps/details?id=dev.kyralabs.pingogram"><img src="docs/images/google-play-badge.png" height="60" alt="Get it on Google Play"></a>
+<!-- Google Play: hidden until the listing is approved; restore from git history -->
 <a href="https://github.com/kyra-labs/pingogram-android/releases/latest"><img src="docs/images/github-badge.png" height="60" alt="Get it on GitHub"></a>
 <a href="https://url.cloud.huawei.com/CXKdcPQ1DW"><img src="docs/images/appgallery-badge.png" height="60" alt="Explore it on AppGallery"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/kyra-labs/pingogram-android"><img src="docs/images/obtainium-badge.png" height="60" alt="Get it on Obtainium"></a>
@@ -58,11 +58,27 @@ Telegram, through TDLib.
   <tr>
     <td align="center" width="33%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/wallpaper-dark.png">
-        <img src="docs/screenshots/wallpaper-light.png" alt="The wallpaper page: a large preview of the conversation, light and dark theme, and the wallpapers" width="240">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chats-dark.png">
+        <img src="docs/screenshots/chats-light.png" alt="The chat list with folder tabs, pinned chats, unread counts and mentions" width="240">
       </picture>
-      <br><sub>One wallpaper page with a live preview</sub>
+      <br><sub>Chats and folders</sub>
     </td>
+    <td align="center" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">
+        <img src="docs/screenshots/chat-light.png" alt="A group chat with a pinned message, a forwarded post, a link preview and reactions, each person in their own color" width="240">
+      </picture>
+      <br><sub>Group chats in each person's color</sub>
+    </td>
+    <td align="center" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/wallpaper-chat-dark.png">
+        <img src="docs/screenshots/wallpaper-chat-light.png" alt="A conversation whose bubbles, bars and composer take their colors from its warm wallpaper" width="240">
+      </picture>
+      <br><sub>Chats in their wallpaper's colors</sub>
+    </td>
+  </tr>
+  <tr>
     <td align="center" width="33%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/channel-dark.png">
@@ -75,7 +91,14 @@ Telegram, through TDLib.
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/search-dark.png">
         <img src="docs/screenshots/search-light.png" alt="Search with the people you write to most, filter chips with counts and results" width="240">
       </picture>
-      <br><sub>Search chats, people and messages</sub>
+      <br><sub>Search across chats and messages</sub>
+    </td>
+    <td align="center" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/appearance-dark.png">
+        <img src="docs/screenshots/appearance-light.png" alt="Appearance settings: a live preview, light and dark modes, AMOLED black, color themes, contrast" width="240">
+      </picture>
+      <br><sub>Themes and contrast</sub>
     </td>
   </tr>
   <tr>
@@ -84,16 +107,25 @@ Telegram, through TDLib.
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/contacts-dark.png">
         <img src="docs/screenshots/contacts-light.png" alt="Contacts with who is online now and alphabetical sections" width="240">
       </picture>
-      <br><sub>Contacts and who is online</sub>
+      <br><sub>Contacts and who's online</sub>
     </td>
     <td align="center" width="33%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/appearance-dark.png">
-        <img src="docs/screenshots/appearance-light.png" alt="Appearance settings: a live preview, light and dark modes, AMOLED black, color themes, contrast" width="240">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark.png">
+        <img src="docs/screenshots/settings-light.png" alt="Settings: your profile, Reminders, Focus, Keyword alerts, Backup and restore, Appearance and Chats" width="240">
       </picture>
-      <br><sub>Themes, contrast and a live preview</sub>
+      <br><sub>Settings and your profile</sub>
     </td>
     <td align="center" width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/wallpaper-dark.png">
+        <img src="docs/screenshots/wallpaper-light.png" alt="The wallpaper page: a large preview of the conversation, light and dark theme, and the wallpapers" width="240">
+      </picture>
+      <br><sub>Wallpapers with a live preview</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png">
         <img src="docs/screenshots/welcome-light.png" alt="Welcome screen" width="240">
@@ -107,7 +139,7 @@ Telegram, through TDLib.
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tablet-dark.png">
         <img src="docs/screenshots/tablet-light.png" alt="Chat list and conversation side by side on a tablet" width="640">
       </picture>
-      <br><sub>Chat list and conversation side by side on tablets and foldables</sub>
+      <br><sub>Chat list and chat side by side on tablets</sub>
     </td>
   </tr>
 </table>
@@ -192,14 +224,14 @@ from your phone's wallpaper by default. They follow your GitHub light or dark th
 
 ## Download
 
-<a href="https://play.google.com/store/apps/details?id=dev.kyralabs.pingogram"><img src="docs/images/google-play-badge.png" height="60" alt="Get it on Google Play"></a>
+<!-- Google Play: hidden until the listing is approved; restore from git history -->
 <a href="https://github.com/kyra-labs/pingogram-android/releases/latest"><img src="docs/images/github-badge.png" height="60" alt="Get it on GitHub"></a>
 <a href="https://url.cloud.huawei.com/CXKdcPQ1DW"><img src="docs/images/appgallery-badge.png" height="60" alt="Explore it on AppGallery"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/kyra-labs/pingogram-android"><img src="docs/images/obtainium-badge.png" height="60" alt="Get it on Obtainium"></a>
 
 Pingogram needs Android 8.0 or newer and installs alongside other Telegram apps.
 
-- **Google Play:** the build with Google's push service, so new messages arrive while the app is closed.
+<!-- Google Play: hidden until the listing is approved; restore from git history -->
 - **GitHub:** the APKs on the [Releases page](https://github.com/kyra-labs/pingogram-android/releases). The plain APKs
   have no Google services: turn on Settings → Notifications → "Keep connected" to get messages while Pingogram is
   closed. The APKs ending in `-gms` use Google's push service instead. Both are the same app, and one replaces the
@@ -279,5 +311,5 @@ services and Firebase libraries, which the `gms` build uses for push notificatio
 ([LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)). The components above keep their own licenses.
 
 "Telegram" is a trademark of Telegram FZ-LLC; Pingogram is an independent project, not affiliated with Telegram.
-Google Play and the Google Play logo are trademarks of Google LLC. HUAWEI and AppGallery are trademarks of Huawei
+Google Play is a trademark of Google LLC. HUAWEI and AppGallery are trademarks of Huawei
 Technologies Co., Ltd.; GitHub is a trademark of GitHub, Inc.; Google Sans Flex and Material Symbols are Google's.
