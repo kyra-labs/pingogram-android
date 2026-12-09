@@ -345,8 +345,8 @@ the misses for v2.7.0):
   Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
 
 Translations (the owner, on Weblate):
-- [ ] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
-  needs to ship
+- [x] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
+  needs to ship (2026-12-09)
 - [ ] Brazilian Portuguese added
 
 Features, in this order:
