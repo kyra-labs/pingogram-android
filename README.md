@@ -49,8 +49,9 @@ all your chats: what changes is the app around them. No analytics, no ads, no tr
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <b>Feed and Catch-up</b><br>
-      Your channels' newest posts in one list, unread first. Catch-up steps through your unread chats one at a time.
+      <b>Catch-up and Mentions &amp; replies</b><br>
+      Catch-up takes you through your unread chats one at a time, to reply, mark as read or skip. Mentions &amp;
+      replies gathers what mentions or answers you in groups.
     </td>
     <td width="50%" valign="top">
       <b>Private by design</b><br>
