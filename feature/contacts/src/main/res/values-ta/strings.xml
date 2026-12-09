@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Contacts tab (ContactsScreen) -->
+    <string name="contacts_title"></string>
+    <string name="contacts_search"></string>
+    <string name="contacts_search_clear"></string>
+    <string name="contacts_add"></string>
+    <string name="contacts_loading"></string>
+    <string name="contacts_no_results"></string>
+    <string name="contacts_empty_title"></string>
+    <string name="contacts_empty_body"></string>
+    <string name="contacts_error_title"></string>
+    <string name="contacts_retry"></string>
+    <!-- The fast-scroll index along the list's edge, for screen readers: its value is a letter. -->
+    <string name="contacts_index"></string>
+    <!-- What a long press on a contact does, for screen readers. -->
+    <string name="contacts_row_menu"></string>
+    <string name="contacts_edit"></string>
+    <string name="contacts_delete"></string>
+    <string name="contacts_delete_title"></string>
+    <!-- %1$s is the contact's name. -->
+    <string name="contacts_delete_text"></string>
+    <string name="contacts_delete_confirm"></string>
+    <string name="contacts_dialog_cancel"></string>
+    <!-- Snackbar; %1$s is the contact's name. -->
+    <string name="contacts_deleted"></string>
+    <!-- Under a contact's name: what Telegram tells about when they were last online. -->
+    <string name="contacts_status_online"></string>
+    <string name="contacts_status_just_now"></string>
+    <plurals name="contacts_status_minutes">
+        </plurals>
+    <!-- %1$s is a time of day, "9:41 AM". -->
+    <string name="contacts_status_today"></string>
+    <!-- %1$s is a time of day, "9:41 AM". -->
+    <string name="contacts_status_yesterday"></string>
+    <!-- %1$s is a date, "Mar 17" or "3/17/2024". -->
+    <string name="contacts_status_date"></string>
+    <!-- The contact's privacy settings hide when they were last online; Telegram tells roughly. -->
+    <string name="contacts_status_recently"></string>
+    <string name="contacts_status_week"></string>
+    <string name="contacts_status_month"></string>
+    <string name="contacts_status_long_ago"></string>
+    <string name="contacts_status_bot"></string>
+    <!-- Inviting someone to Telegram through Android's share sheet. It invites to Telegram, not to this app. -->
+    <string name="contacts_invite_title"></string>
+    <!-- %1$s is the link to download Telegram. -->
+    <string name="contacts_invite_text"></string>
+    <!-- Add contact and Edit contact (NewContactScreen, EditContactScreen) -->
+    <string name="contacts_back"></string>
+    <string name="contacts_method_phone"></string>
+    <string name="contacts_method_username"></string>
+    <string name="contacts_first_name"></string>
+    <string name="contacts_first_name_optional"></string>
+    <string name="contacts_last_name_optional"></string>
+    <!-- The field of the note the user keeps about a contact, which only they see. -->
+    <string name="contacts_note"></string>
+    <string name="contacts_note_private"></string>
+    <!-- The note's character counter: %1$d characters typed of at most %2$d. -->
+    <string name="contacts_note_counter"></string>
+    <!-- Spoken by screen readers for the note's counter: %1$d characters typed of at most %2$d (the quantity). -->
+    <plurals name="contacts_note_counter_description">
+        </plurals>
+    <string name="contacts_phone_number"></string>
+    <!-- "Calling code", the "+44" part, never "country code": some places are regions. -->
+    <string name="contacts_phone_number_note"></string>
+    <string name="contacts_username"></string>
+    <string name="contacts_username_note"></string>
+    <string name="contacts_add_action"></string>
+    <string name="contacts_save"></string>
+    <string name="contacts_error_first_name"></string>
+    <string name="contacts_error_phone_number"></string>
+    <string name="contacts_error_username"></string>
+    <!-- %1$s is how long to wait, "1 minute 20 seconds". -->
+    <string name="contacts_flood_wait"></string>
+    <!-- %1$s is the phone number that was entered. -->
+    <string name="contacts_not_on_telegram_title"></string>
+    <string name="contacts_not_on_telegram_body"></string>
+    <string name="contacts_change_number"></string>
+    <string name="contacts_invite_action"></string>
+    <string name="contacts_edit_title"></string>
+    <string name="contacts_add_to_contacts"></string>
+    <string name="contacts_edit_loading"></string>
+    <string name="contacts_edit_error_title"></string>
+    <string name="contacts_share_phone_number"></string>
+    <!-- %1$s is the contact's first name. -->
+    <string name="contacts_share_phone_number_summary"></string>
+    <!-- The summary while no name is typed on the Add contact form. -->
+    <string name="contacts_share_phone_number_summary_unnamed"></string>
+    <string name="contacts_delete_contact"></string>
+    <!-- Contacts sync on the Contacts tab (ContactSyncItems). It sends the phone's names and numbers to Telegram. -->
+    <string name="contacts_sync_offer_title"></string>
+    <string name="contacts_sync_offer_body"></string>
+    <string name="contacts_sync_not_now"></string>
+    <string name="contacts_sync_turn_on"></string>
+    <string name="contacts_sync_paused_title"></string>
+    <string name="contacts_sync_paused_body"></string>
+    <string name="contacts_sync_turn_off"></string>
+    <string name="contacts_sync_allow"></string>
+    <string name="contacts_sync_open_settings"></string>
+    <string name="contacts_sync_on_title"></string>
+    <string name="contacts_sync_syncing"></string>
+    <!-- %1$s says what went wrong. -->
+    <string name="contacts_sync_failed"></string>
+    <string name="contacts_sync_never"></string>
+    <string name="contacts_sync_now"></string>
+    <string name="contacts_sync_last_just_now"></string>
+    <plurals name="contacts_sync_last_minutes">
+        </plurals>
+    <!-- %1$s is a time of day, "9:41 AM". -->
+    <string name="contacts_sync_last_today"></string>
+    <!-- %1$s is a date, "Mar 17". -->
+    <string name="contacts_sync_last_date"></string>
+    <!-- After a contact's status, for screen readers: contacts sync found them among the phone's contacts. -->
+    <string name="contacts_from_phone"></string>
+    <!-- The section of the phone's contacts no one uses Telegram with. -->
+    <string name="contacts_invite_section"></string>
+    <!-- For screen readers; %1$s is the contact's name. -->
+    <string name="contacts_invite_person"></string>
+    <string name="contacts_recent_calls"></string>
+    <!-- The experimental look (docs/DESIGN_SYSTEM.md §13.8). -->
+    <plurals name="contacts_count">
+        </plurals>
+    <string name="contacts_status_separator"></string>
+    <plurals name="contacts_online_count">
+        </plurals>
+    <string name="contacts_actions"></string>
+    <string name="contacts_action_invite"></string>
+    <string name="contacts_action_my_qr"></string>
+    <string name="contacts_action_scan"></string>
+    <string name="contacts_online_now"></string>
+    <string name="contacts_online_person"></string>
+    <!-- The Birthdays page (FR-X18): contacts with a birthday these days. -->
+    <string name="birthdays_title"></string>
+    <string name="birthdays_back"></string>
+    <string name="birthdays_loading"></string>
+    <string name="birthdays_today"></string>
+    <string name="birthdays_upcoming"></string>
+    <string name="birthdays_past"></string>
+    <!-- A birthday's date and the age the contact turns: "November 24 · turns 36". -->
+    <plurals name="birthdays_date_turns">
+        </plurals>
+    <!-- For screen readers: the toggle that sets a yearly reminder. %1$s is the contact's name. -->
+    <string name="birthdays_remind_me"></string>
+    <string name="birthdays_add_to_calendar"></string>
+    <string name="birthdays_calendar_event"></string>
+    <string name="birthdays_no_calendar"></string>
+    <string name="birthdays_reminder_failed"></string>
+    <string name="birthdays_empty_title"></string>
+    <string name="birthdays_empty_body"></string>
+    <!-- The Contacts tab's Birthdays row: who has a birthday these days. %1$s and %2$s are names. -->
+    <string name="birthdays_row_two"></string>
+    <plurals name="birthdays_row_more">
+        </plurals>
+</resources>
