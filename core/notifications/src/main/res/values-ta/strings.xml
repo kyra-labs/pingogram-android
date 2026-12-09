@@ -1,3 +1,92 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="chat_export_file_exported_on"></string>
+    <string name="notification_channel_transfers"></string>
+    <string name="chat_export_file_in_reply_to"></string>
+    <string name="notification_spoiler"></string>
+    <string name="notification_new_secret_chat"></string>
+    <string name="chat_export_notification_waiting"></string>
+    <string name="notification_channel_groups"></string>
+    <string name="notification_channel_private_chats_description"></string>
+    <string name="reminder_notification_title_locked"></string>
+    <plurals name="daily_digest_unread">
+        </plurals>
+    <string name="notification_channel_other"></string>
+    <string name="notification_reply"></string>
+    <string name="daily_digest_text"></string>
+    <string name="keyword_alert_open"></string>
+    <string name="transfer_percent"></string>
+    <string name="transfer_cancel"></string>
+    <string name="notification_channel_keyword_alerts_description"></string>
+    <string name="notification_channel_calls"></string>
+    <string name="notification_channel_reminders"></string>
+    <string name="chat_export_file_no_messages"></string>
+    <string name="notification_channel_channels_description"></string>
+    <string name="chat_export_file_unavailable"></string>
+    <string name="notification_channel_other_description"></string>
+    <string name="keyword_alert_mark_as_read"></string>
+    <string name="notification_new_message"></string>
+    <string name="notification_working"></string>
+    <string name="chat_export_notification_cancel"></string>
+    <string name="notification_channel_transfers_description"></string>
+    <plurals name="daily_digest_reminders">
+        </plurals>
+    <plurals name="daily_digest_mentions">
+        </plurals>
+    <string name="call_notification_incoming_focus"></string>
+    <string name="notification_channel_calls_description"></string>
+    <string name="birthday_notification_text"></string>
+    <string name="call_notification_stop_sharing"></string>
+    <plurals name="transfer_downloading">
+        </plurals>
+    <string name="notification_channel_ongoing_calls_description"></string>
+    <string name="chat_export_file_edited"></string>
+    <string name="notification_channel_daily_digest_description"></string>
+    <string name="call_notification_incoming"></string>
+    <string name="notification_incoming_call"></string>
+    <plurals name="transfer_sending_and_downloading">
+        </plurals>
+    <string name="chat_export_file_reply_not_exported"></string>
+    <string name="chat_export_file_not_exported"></string>
+    <plurals name="transfer_sending">
+        </plurals>
+    <string name="notification_channel_daily_digest"></string>
+    <string name="reminder_action_snooze"></string>
+    <plurals name="daily_digest_more">
+        </plurals>
+    <string name="chat_export_file_forwarded_from"></string>
+    <string name="call_notification_voice_chat"></string>
+    <string name="reminder_notification_deleted"></string>
+    <string name="notification_channel_channels"></string>
+    <plurals name="chat_export_file_messages">
+        </plurals>
+    <string name="notification_mark_as_read"></string>
+    <string name="reminder_notification_locked"></string>
+    <string name="birthday_notification_title"></string>
+    <string name="chat_export_file_too_large"></string>
+    <plurals name="notification_new_messages">
+        </plurals>
+    <plurals name="chat_export_notification_messages">
+        </plurals>
+    <string name="notification_channel_ongoing_calls"></string>
+    <string name="chat_export_file_self_destructing"></string>
+    <string name="notification_you"></string>
+    <string name="notification_channel_private_chats"></string>
+    <plurals name="keyword_alert_group_count">
+        </plurals>
+    <string name="chat_export_notification_title"></string>
+    <string name="birthday_notification_title_unnamed"></string>
+    <string name="keyword_alert_group"></string>
+    <string name="notification_reply_label"></string>
+    <string name="chat_export_notification_failed"></string>
+    <string name="notification_channel_groups_description"></string>
+    <string name="reminder_action_open"></string>
+    <string name="notification_channel_reminders_description"></string>
+    <string name="transfer_progress"></string>
+    <string name="notification_channel_keyword_alerts"></string>
+    <string name="chat_export_notification_done"></string>
+    <string name="notification_unknown_chat"></string>
+    <string name="keyword_alert_subtext"></string>
+    <string name="notification_someone"></string>
+    <string name="reminder_notification_title"></string>
+</resources>
