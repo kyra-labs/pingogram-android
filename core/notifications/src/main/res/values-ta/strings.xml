@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification channels, in the system's notification settings. Never "Telegram" (CLAUDE.md rule 2). -->
+    <string name="notification_channel_private_chats"></string>
+    <string name="notification_channel_private_chats_description"></string>
+    <string name="notification_channel_groups"></string>
+    <string name="notification_channel_groups_description"></string>
+    <string name="notification_channel_channels"></string>
+    <string name="notification_channel_channels_description"></string>
+    <string name="notification_channel_calls"></string>
+    <string name="notification_channel_calls_description"></string>
+    <string name="notification_channel_ongoing_calls"></string>
+    <string name="notification_channel_ongoing_calls_description"></string>
+    <!-- The incoming call notification's text, under the caller's name. -->
+    <string name="call_notification_incoming"></string>
+    <string name="call_notification_incoming_focus"></string>
+    <!-- The name of a voice chat's notification while its chat's title is not known yet. -->
+    <string name="call_notification_voice_chat"></string>
+    <string name="call_notification_stop_sharing"></string>
+    <string name="notification_channel_other"></string>
+    <string name="notification_channel_other_description"></string>
+    <string name="notification_channel_transfers"></string>
+    <string name="notification_channel_transfers_description"></string>
+    <string name="notification_channel_reminders"></string>
+    <string name="notification_channel_reminders_description"></string>
+    <!-- A message reminder's notification: its title, the chat's name. -->
+    <string name="reminder_notification_title"></string>
+    <string name="reminder_notification_deleted"></string>
+    <string name="reminder_notification_title_locked"></string>
+    <string name="reminder_notification_locked"></string>
+    <string name="reminder_action_open"></string>
+    <string name="reminder_action_snooze"></string>
+    <!-- A birthday reminder the user set on the Birthdays page (FR-X18). %1$s is the contact's name. -->
+    <string name="birthday_notification_title"></string>
+    <string name="birthday_notification_title_unnamed"></string>
+    <string name="birthday_notification_text"></string>
+    <string name="notification_channel_keyword_alerts"></string>
+    <string name="notification_channel_keyword_alerts_description"></string>
+    <string name="notification_channel_daily_digest"></string>
+    <string name="notification_channel_daily_digest_description"></string>
+    <!-- The Daily digest (FR-X23): its counts, joined with " · ", over up to five chat names. -->
+    <plurals name="daily_digest_unread">
+        </plurals>
+    <plurals name="daily_digest_mentions">
+        </plurals>
+    <plurals name="daily_digest_reminders">
+        </plurals>
+    <string name="daily_digest_text"></string>
+    <plurals name="daily_digest_more">
+        </plurals>
+    <!-- A keyword alert's subtext, beside the app's name: the word that matched, and that its chat is muted (alerts come for muted chats only). -->
+    <string name="keyword_alert_subtext"></string>
+    <string name="keyword_alert_open"></string>
+    <string name="keyword_alert_mark_as_read"></string>
+    <!-- The title of the notification that groups several keyword alerts. -->
+    <string name="keyword_alert_group"></string>
+    <plurals name="keyword_alert_group_count">
+        </plurals>
+    <!-- Notification texts. -->
+    <!-- Shown instead of a message when the chat's settings hide message previews. -->
+    <string name="notification_new_message"></string>
+    <!-- Stands for a part of a message the sender hid as a spoiler, which a notification never shows. -->
+    <string name="notification_spoiler"></string>
+    <string name="notification_new_secret_chat"></string>
+    <string name="notification_incoming_call"></string>
+    <!-- A sender TDLib knows nothing about. -->
+    <string name="notification_someone"></string>
+    <!-- The title of a chat TDLib does not know (rare). -->
+    <string name="notification_unknown_chat"></string>
+    <!-- The current user in a conversation notification, beside their own messages. -->
+    <string name="notification_you"></string>
+    <plurals name="notification_new_messages">
+        </plurals>
+    <string name="notification_reply"></string>
+    <!-- The hint in the reply field of a notification. -->
+    <string name="notification_reply_label"></string>
+    <string name="notification_mark_as_read"></string>
+    <!-- Shown briefly on older Android versions while a reply is sent or messages are marked as read. -->
+    <string name="notification_working"></string>
+    <!-- The progress notification of the files the user sends and downloads (FR-N4), while they are on their way. -->
+    <plurals name="transfer_sending">
+        </plurals>
+    <plurals name="transfer_downloading">
+        </plurals>
+    <plurals name="transfer_sending_and_downloading">
+        </plurals>
+    <!-- How much has been transferred, e.g. "1.2 MB of 4.5 MB". -->
+    <string name="transfer_progress"></string>
+    <!-- The percentage of a transfer, short enough for the status bar chip of a Live Update (Android 16). -->
+    <string name="transfer_percent"></string>
+    <!-- Cancels every transfer: downloads stop, messages being sent are deleted. -->
+    <string name="transfer_cancel"></string>
+    <!-- The notifications of a chat export (Export chat): while it runs, then once it ended. -->
+    <!-- %1$s is the chat's name. -->
+    <string name="chat_export_notification_title"></string>
+    <plurals name="chat_export_notification_messages">
+        </plurals>
+    <!-- Telegram asked to wait before the next messages; %d is the seconds. -->
+    <string name="chat_export_notification_waiting"></string>
+    <!-- Stops the export and deletes what it wrote. -->
+    <string name="chat_export_notification_cancel"></string>
+    <string name="chat_export_notification_done"></string>
+    <string name="chat_export_notification_failed"></string>
+    <!-- The words of an exported chat's HTML page (messages.html), in the app's language. -->
+    <!-- %1$s is the date and time. -->
+    <string name="chat_export_file_exported_on"></string>
+    <plurals name="chat_export_file_messages">
+        </plurals>
+    <!-- %1$s is the original sender's name. -->
+    <string name="chat_export_file_forwarded_from"></string>
+    <!-- A link to the message replied to, further up the page. -->
+    <string name="chat_export_file_in_reply_to"></string>
+    <string name="chat_export_file_reply_not_exported"></string>
+    <!-- After a message's time, when it was edited. -->
+    <string name="chat_export_file_edited"></string>
+    <!-- %1$s is what the file is: Photo, Video, Voice message… -->
+    <string name="chat_export_file_not_exported"></string>
+    <string name="chat_export_file_too_large"></string>
+    <string name="chat_export_file_self_destructing"></string>
+    <string name="chat_export_file_unavailable"></string>
+    <string name="chat_export_file_no_messages"></string>
+</resources>
