@@ -1,0 +1,420 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Errors (errorText); every DomainError has one. -->
+    <string name="error_flood_wait"></string>
+    <string name="error_network"></string>
+    <string name="error_unauthorized"></string>
+    <string name="error_not_found"></string>
+    <string name="error_already_requested"></string>
+    <string name="error_app_update_required"></string>
+    <string name="error_unknown"></string>
+    <string name="error_input_rejected"></string>
+    <!-- Debug builds only: %1$d is TDLib's error code, %2$s its message. -->
+    <string name="error_unknown_details"></string>
+    <string name="error_phone_number_invalid"></string>
+    <string name="error_phone_number_banned"></string>
+    <string name="error_phone_number_flood"></string>
+    <string name="error_phone_number_occupied"></string>
+    <string name="error_birthdate_invalid"></string>
+    <string name="error_code_invalid"></string>
+    <string name="error_code_expired"></string>
+    <string name="error_password_invalid"></string>
+    <string name="error_first_name_invalid"></string>
+    <string name="error_last_name_invalid"></string>
+    <string name="error_email_invalid"></string>
+    <string name="error_email_not_allowed"></string>
+    <string name="error_password_recovery_unavailable"></string>
+    <string name="error_password_recovery_expired"></string>
+    <string name="error_too_many_pinned_chats"></string>
+    <string name="error_too_many_chat_folders"></string>
+    <string name="error_chat_folder_empty"></string>
+    <string name="error_premium_required"></string>
+    <string name="error_username_taken"></string>
+    <string name="error_username_invalid"></string>
+    <string name="error_username_for_sale"></string>
+    <string name="error_bio_too_long"></string>
+    <string name="error_photo_invalid"></string>
+    <string name="error_title_invalid"></string>
+    <string name="error_too_many_chats"></string>
+    <string name="error_too_many_public_links"></string>
+    <string name="error_account_restricted"></string>
+    <!-- A picked photo, video, file or contact could not be read. -->
+    <string name="error_file_unavailable"></string>
+    <string name="error_file_too_large"></string>
+    <string name="error_story_video_not_cut"></string>
+    <!-- The chat does not allow this kind of message, e.g. polls in a private chat. -->
+    <string name="error_sending_not_allowed"></string>
+    <!-- Groups and channels: what administrators change. -->
+    <string name="error_admin_rights_required"></string>
+    <string name="error_description_too_long"></string>
+    <string name="error_not_mutual_contact"></string>
+    <string name="error_too_many_admins"></string>
+    <string name="error_invite_link_invalid"></string>
+    <string name="error_chat_full"></string>
+    <string name="error_community_full"></string>
+    <string name="error_qr_login_expired"></string>
+    <!-- The call button's menu (CallButtonMenu), and the same as screen readers' custom actions. -->
+    <string name="call_voice"></string>
+    <string name="call_video"></string>
+    <!-- The demo's call button: the sample person calls the user a moment later, so a call can be answered. -->
+    <string name="call_receive_demo"></string>
+    <string name="error_call_privacy_restricted"></string>
+    <string name="error_call_peer_outdated"></string>
+    <!-- Who saw a message ("Seen by"): Telegram keeps it for a while only, and not in large groups. -->
+    <string name="error_message_viewers_unavailable"></string>
+    <string name="error_poll_closed"></string>
+    <!-- The demo for app store reviewers shows sample chats on the phone, without Telegram: what it cannot do (calls, joining links, changing the account). -->
+    <string name="error_ai_edit_limit"></string>
+    <string name="error_too_many_text_styles"></string>
+    <string name="error_not_available_in_demo"></string>
+    <!-- Remaining time in countdowns (durationText). -->
+    <plurals name="duration_seconds">
+        </plurals>
+    <plurals name="duration_minutes">
+        </plurals>
+    <plurals name="duration_hours">
+        </plurals>
+    <!-- Names (UserNames.kt) and the current user's own chat. -->
+    <string name="user_deleted_account"></string>
+    <string name="chat_saved_messages"></string>
+    <!-- A secret chat's state, in the chat list's preview line and the conversation's subtitle (REQUIREMENTS.md FR-E1). -->
+    <string name="secret_chat_waiting"></string>
+    <string name="secret_chat_joining"></string>
+    <string name="secret_chat_ended"></string>
+    <!-- Under a user's name (UserStatusFormatter.kt): what Telegram tells about when they were last online, in the
+         conversation's top bar and the profile. -->
+    <string name="user_status_online"></string>
+    <string name="user_status_last_seen_just_now"></string>
+    <plurals name="user_status_last_seen_minutes">
+        </plurals>
+    <!-- %1$s is a time of day, "9:41 AM". -->
+    <string name="user_status_last_seen_today"></string>
+    <!-- %1$s is a time of day, "9:41 AM". -->
+    <string name="user_status_last_seen_yesterday"></string>
+    <!-- %1$s is a date, "Mar 17" or "3/17/2024". -->
+    <string name="user_status_last_seen_date"></string>
+    <!-- The user's privacy settings hide when they were last online; Telegram tells roughly. -->
+    <string name="user_status_last_seen_recently"></string>
+    <string name="user_status_last_seen_week"></string>
+    <string name="user_status_last_seen_month"></string>
+    <string name="user_status_last_seen_long_ago"></string>
+    <!-- Message previews (MessagePreview.kt): one line for a message in the chat list, replies and notifications. -->
+    <!-- The sender of a message by the current user, before its preview. -->
+    <string name="preview_sender_you"></string>
+    <!-- Someone whose name is not known. -->
+    <string name="preview_someone"></string>
+    <!-- %1$s is what kind of message it is ("Photo", "Poll"), %2$s its caption or text. -->
+    <string name="preview_with_text"></string>
+    <string name="preview_photo"></string>
+    <string name="preview_video"></string>
+    <string name="preview_gif"></string>
+    <string name="preview_sticker"></string>
+    <!-- %1$s is the emoji the sticker stands for. -->
+    <string name="preview_sticker_emoji"></string>
+    <string name="preview_voice_message"></string>
+    <!-- In place of a group message's text in the chat list and notifications, while it has a muted word (REQUIREMENTS.md FR-X21) -->
+    <string name="preview_muted_word"></string>
+    <string name="preview_video_message"></string>
+    <string name="preview_audio"></string>
+    <!-- %1$s is the performer of a song, %2$s its title. -->
+    <string name="preview_audio_performer_title"></string>
+    <string name="preview_file"></string>
+    <string name="preview_location"></string>
+    <string name="preview_live_location"></string>
+    <string name="preview_contact"></string>
+    <string name="preview_poll"></string>
+    <string name="preview_quiz"></string>
+    <string name="preview_checklist"></string>
+    <string name="preview_game"></string>
+    <string name="preview_invoice"></string>
+    <string name="preview_story"></string>
+    <!-- A post whose photos and videos unlock for Telegram Stars. -->
+    <string name="preview_paid_media"></string>
+    <!-- A channel's giveaway of Telegram Premium or Telegram Stars, and the message that names its winners. -->
+    <string name="preview_giveaway"></string>
+    <string name="preview_giveaway_winners"></string>
+    <string name="preview_expired_photo"></string>
+    <string name="preview_expired_video"></string>
+    <string name="preview_expired_voice_message"></string>
+    <string name="preview_expired_video_message"></string>
+    <string name="preview_unsupported"></string>
+    <!-- A rich message (a channel's post with headings and sections) that has no text or media to name it by. -->
+    <string name="preview_rich_message"></string>
+    <!-- A service message of a kind Pingogram does not describe yet (gifts, payments, forum topics, …). -->
+    <!-- What became of a post a subscriber suggested to a channel through its direct messages. -->
+    <string name="preview_suggested_post_approved"></string>
+    <string name="preview_suggested_post_declined"></string>
+    <!-- %1$s is the administrators' comment. -->
+    <string name="preview_suggested_post_declined_comment"></string>
+    <string name="preview_suggested_post_failed"></string>
+    <string name="preview_suggested_post_paid"></string>
+    <string name="preview_suggested_post_refunded"></string>
+    <string name="preview_service_other"></string>
+    <!-- Service messages: %1$s is who did it (a first name or a chat's title); "you" strings are the current user's. -->
+    <string name="preview_created_group"></string>
+    <string name="preview_you_created_group"></string>
+    <string name="preview_channel_created"></string>
+    <string name="preview_changed_title"></string>
+    <string name="preview_you_changed_title"></string>
+    <string name="preview_changed_photo"></string>
+    <string name="preview_you_changed_photo"></string>
+    <string name="preview_removed_photo"></string>
+    <string name="preview_you_removed_photo"></string>
+    <string name="preview_joined"></string>
+    <string name="preview_you_joined"></string>
+    <string name="preview_joined_by_link"></string>
+    <string name="preview_you_joined_by_link"></string>
+    <string name="preview_left"></string>
+    <string name="preview_you_left"></string>
+    <!-- %2$s is the member who was added. -->
+    <string name="preview_added_member"></string>
+    <!-- %1$s is the member who was added. -->
+    <string name="preview_you_added_member"></string>
+    <string name="preview_added_you"></string>
+    <plurals name="preview_added_members">
+        </plurals>
+    <plurals name="preview_you_added_members">
+        </plurals>
+    <!-- %2$s is the member who was removed. -->
+    <string name="preview_removed_member"></string>
+    <!-- %1$s is the member who was removed. -->
+    <string name="preview_you_removed_member"></string>
+    <string name="preview_removed_you"></string>
+    <string name="preview_pinned"></string>
+    <string name="preview_you_pinned"></string>
+    <string name="preview_added_poll_option"></string>
+    <string name="preview_you_added_poll_option"></string>
+    <string name="preview_removed_poll_option"></string>
+    <string name="preview_you_removed_poll_option"></string>
+    <!-- Forum topics: %2$s (%1$s in "you" strings) is the topic's name. -->
+    <string name="preview_created_topic"></string>
+    <string name="preview_you_created_topic"></string>
+    <string name="preview_renamed_topic"></string>
+    <string name="preview_you_renamed_topic"></string>
+    <string name="preview_changed_topic_icon"></string>
+    <string name="preview_you_changed_topic_icon"></string>
+    <string name="preview_edited_topic"></string>
+    <string name="preview_you_edited_topic"></string>
+    <string name="preview_closed_topic"></string>
+    <string name="preview_you_closed_topic"></string>
+    <string name="preview_reopened_topic"></string>
+    <string name="preview_you_reopened_topic"></string>
+    <string name="preview_hid_topic"></string>
+    <string name="preview_you_hid_topic"></string>
+    <string name="preview_unhid_topic"></string>
+    <string name="preview_you_unhid_topic"></string>
+    <!-- A service message in a private chat: the current user set a new wallpaper for this chat, seen by them alone. -->
+    <string name="preview_you_set_wallpaper"></string>
+    <!-- A service message in a private chat: %1$s, the other person's name, set a new wallpaper for this chat. -->
+    <string name="preview_set_wallpaper"></string>
+    <!-- A service message in a private chat: the current user set a new wallpaper for both people; %1$s is the other person's name. -->
+    <string name="preview_you_set_wallpaper_for_both"></string>
+    <string name="preview_took_screenshot"></string>
+    <string name="preview_you_took_screenshot"></string>
+    <string name="preview_call_outgoing"></string>
+    <string name="preview_call_incoming"></string>
+    <string name="preview_call_missed"></string>
+    <string name="preview_call_cancelled"></string>
+    <string name="preview_call_declined"></string>
+    <string name="preview_video_call_outgoing"></string>
+    <string name="preview_video_call_incoming"></string>
+    <string name="preview_group_call_active"></string>
+    <string name="preview_group_video_call_active"></string>
+    <string name="preview_group_call_missed"></string>
+    <string name="preview_group_call_ended"></string>
+    <string name="preview_video_call_missed"></string>
+    <string name="preview_video_call_cancelled"></string>
+    <string name="preview_video_call_declined"></string>
+    <string name="preview_upgraded"></string>
+    <string name="preview_auto_delete_on"></string>
+    <string name="preview_auto_delete_off"></string>
+    <!-- One of the user's contacts created a Telegram account. -->
+    <string name="preview_contact_registered"></string>
+    <!-- The current user suggested a birthday to the other person of a private chat. -->
+    <string name="preview_you_suggested_birthday"></string>
+    <!-- %1$s suggested a birthday to the current user. -->
+    <string name="preview_suggested_birthday"></string>
+    <string name="preview_video_chat_scheduled"></string>
+    <string name="preview_video_chat_started"></string>
+    <string name="preview_video_chat_ended"></string>
+    <string name="preview_invited_to_video_chat"></string>
+    <string name="preview_you_invited_to_video_chat"></string>
+    <!-- Checklists: %2$d tasks were marked as done or as not done, or added to a checklist. -->
+    <plurals name="preview_marked_tasks_done">
+        </plurals>
+    <plurals name="preview_you_marked_tasks_done">
+        </plurals>
+    <plurals name="preview_marked_tasks_not_done">
+        </plurals>
+    <plurals name="preview_you_marked_tasks_not_done">
+        </plurals>
+    <plurals name="preview_changed_tasks">
+        </plurals>
+    <plurals name="preview_you_changed_tasks">
+        </plurals>
+    <plurals name="preview_added_tasks">
+        </plurals>
+    <plurals name="preview_you_added_tasks">
+        </plurals>
+    <!-- What someone in a private chat is doing right now (ChatActionText.kt), in place of the last message. -->
+    <string name="action_typing"></string>
+    <string name="action_recording_voice"></string>
+    <string name="action_sending_voice"></string>
+    <string name="action_recording_video"></string>
+    <string name="action_sending_video"></string>
+    <string name="action_recording_video_message"></string>
+    <string name="action_sending_video_message"></string>
+    <string name="action_sending_photo"></string>
+    <string name="action_sending_file"></string>
+    <string name="action_choosing_sticker"></string>
+    <string name="action_choosing_location"></string>
+    <string name="action_choosing_contact"></string>
+    <string name="action_playing_game"></string>
+    <!-- %1$s is an animated emoji the other user tapped. -->
+    <string name="action_watching_animation"></string>
+    <!-- The same in a group: %1$s is the first name of who is doing it. -->
+    <string name="named_action_typing"></string>
+    <string name="named_action_recording_voice"></string>
+    <string name="named_action_sending_voice"></string>
+    <string name="named_action_recording_video"></string>
+    <string name="named_action_sending_video"></string>
+    <string name="named_action_recording_video_message"></string>
+    <string name="named_action_sending_video_message"></string>
+    <string name="named_action_sending_photo"></string>
+    <string name="named_action_sending_file"></string>
+    <string name="named_action_choosing_sticker"></string>
+    <string name="named_action_choosing_location"></string>
+    <string name="named_action_choosing_contact"></string>
+    <string name="named_action_playing_game"></string>
+    <!-- %2$s is an animated emoji the user tapped. -->
+    <string name="named_action_watching_animation"></string>
+    <string name="typing_two"></string>
+    <plurals name="typing_many">
+        </plurals>
+    <!-- Contacts sync (core:ui contactsync), on the Contacts tab and in Settings → Privacy and security. What it sends
+         and when must stay honest: the phone's names and numbers go to Telegram, which finds who uses it. -->
+    <string name="contact_sync_rationale_title"></string>
+    <string name="contact_sync_rationale_what"></string>
+    <string name="contact_sync_rationale_when"></string>
+    <string name="contact_sync_rationale_off"></string>
+    <string name="contact_sync_not_now"></string>
+    <string name="contact_sync_continue"></string>
+    <string name="contact_sync_turn_off_title"></string>
+    <string name="contact_sync_turn_off_text"></string>
+    <string name="contact_sync_turn_off"></string>
+    <string name="contact_sync_cancel"></string>
+    <string name="contact_sync_turned_off"></string>
+    <string name="contact_sync_settings"></string>
+    <!-- The photo editor of Edit profile and of a group's or channel's info: opens the system photo picker. -->
+    <string name="photo_editor_set"></string>
+    <string name="photo_editor_remove"></string>
+    <!-- Spoken by screen readers for the progress while the picked image is prepared and before its upload reports progress. -->
+    <string name="photo_editor_preparing"></string>
+    <!-- Spoken by screen readers for the upload progress around the photo. -->
+    <string name="photo_editor_uploading"></string>
+    <!-- Spoken by screen readers for the progress while the photo is removed. -->
+    <string name="photo_editor_removing"></string>
+    <!-- The drag handle between the conversation and the profile or group info beside it, on very wide windows -->
+    <string name="pane_extra_drag_handle"></string>
+    <string name="pane_extra_width_narrow"></string>
+    <string name="pane_extra_width_medium"></string>
+    <string name="pane_extra_width_wide"></string>
+    <string name="pane_extra_width_next"></string>
+    <!-- What separates the parts of a description screen readers read as one ("Alice, online, Admin"): a comma and a
+         space in English. The quotes keep the space; translate the punctuation inside them. -->
+    <string name="list_separator"></string>
+    <!-- The bar of a chat's voice chat at the top of its conversation (docs/adr/0023-group-voice-chats-and-live-streams.md). -->
+    <string name="voice_chat_bar_title"></string>
+    <string name="voice_chat_bar_live_stream"></string>
+    <!-- %s: the number, formatted for the language ("1,284"). -->
+    <plurals name="voice_chat_bar_participants">
+        </plurals>
+    <plurals name="voice_chat_bar_watching">
+        </plurals>
+    <!-- Joins the voice chat or live stream. -->
+    <string name="voice_chat_bar_join"></string>
+    <!-- Opens the voice chat the user is in. -->
+    <string name="voice_chat_bar_open"></string>
+    <!-- Phone number entry, sign-in and changing the number in Settings (FR-A2, FR-S1). The picker lists places that
+         are regions, not countries (Hong Kong, Puerto Rico…): always say "country or region", never "country" alone
+         (Huawei AppGallery review guideline 4.8). -->
+    <string name="phone_country"></string>
+    <string name="phone_country_choose"></string>
+    <string name="phone_country_search"></string>
+    <string name="phone_country_search_clear"></string>
+    <string name="phone_country_none"></string>
+    <string name="phone_calling_code"></string>
+    <string name="phone_number"></string>
+    <!-- A login code (FR-A3, and changing the number); %1$s is the phone number. -->
+    <string name="login_code_label"></string>
+    <string name="login_code_sent_telegram"></string>
+    <string name="login_code_sent_sms"></string>
+    <string name="login_code_sent_sms_word"></string>
+    <string name="login_code_sent_sms_phrase"></string>
+    <!-- The same, when Telegram tells the start of the code: %1$s the phone number, %2$s the code word's first letters or
+         the code phrase's first word. One sentence each, so languages can order the parts as they need. -->
+    <string name="login_code_sent_sms_word_start"></string>
+    <string name="login_code_sent_sms_phrase_start"></string>
+    <string name="login_code_sent_call"></string>
+    <string name="login_code_sent_flash_call"></string>
+    <!-- %2$s: the beginning of the calling number; %3$d: how many of its last digits make the code. -->
+    <plurals name="login_code_sent_missed_call">
+        </plurals>
+    <string name="login_code_sent_fragment"></string>
+    <string name="login_code_sent_unsupported"></string>
+    <string name="login_code_resend_sms"></string>
+    <string name="login_code_resend_call"></string>
+    <string name="login_code_resend_telegram"></string>
+    <string name="login_code_resend_fragment"></string>
+    <!-- %1$s: the remaining time, e.g. "42 seconds". -->
+    <string name="login_code_resend_in"></string>
+    <!-- The resend countdown by the way the next code comes; %1$s is the time left, e.g. "0:42". -->
+    <string name="login_code_resend_sms_in"></string>
+    <string name="login_code_resend_call_in"></string>
+    <string name="login_code_resend_telegram_in"></string>
+    <!-- The birthday picker (Edit profile, suggesting a birthday to a contact): its default title. -->
+    <string name="birthday_title"></string>
+    <string name="birthday_show_year"></string>
+    <string name="birthday_remove"></string>
+    <string name="birthday_cancel"></string>
+    <string name="birthday_done"></string>
+    <!-- A confirmation dialog's button that does nothing (ConfirmationDialog). -->
+    <string name="dialog_cancel"></string>
+    <!-- A birthday suggestion in a chat (board 16b): %1$s is who suggested it. -->
+    <string name="birthday_suggestion_title"></string>
+    <!-- The same card for a suggestion the user sent: %1$s is whom it was suggested to. -->
+    <string name="birthday_suggestion_title_outgoing"></string>
+    <!-- %1$s is who may see the birthday under the user's Birthday privacy setting, e.g. "My contacts". -->
+    <string name="birthday_suggestion_text"></string>
+    <string name="birthday_suggestion_text_no_privacy"></string>
+    <!-- %1$s is whom the birthday was suggested to. -->
+    <string name="birthday_suggestion_text_outgoing"></string>
+    <string name="birthday_suggestion_decline"></string>
+    <string name="birthday_suggestion_accept"></string>
+    <string name="birthday_suggestion_accepted"></string>
+    <string name="birthday_suggestion_declined"></string>
+    <!-- A statistics chart for screen readers: a series' name, first, last and highest values. -->
+    <string name="chart_series"></string>
+    <!-- Opening the camera app to take a photo for a chat or a story, refused the camera permission. -->
+    <string name="photo_capture_permission_needed"></string>
+    <!-- The snackbar's action once Android no longer asks for the camera permission: the app's settings page. -->
+    <string name="photo_capture_settings"></string>
+    <!-- A message reminder's day and time: "Sun, 9:00 AM" (the owner's board 29). -->
+    <string name="reminder_label_day_time"></string>
+    <string name="reminder_label_today"></string>
+    <!-- Deleting chats (DeleteChatDialog). %1$s is the chat's name. -->
+    <string name="delete_chat_title"></string>
+    <string name="delete_chat_leave_group_title"></string>
+    <string name="delete_chat_leave_channel_title"></string>
+    <plurals name="delete_chat_many_title">
+        </plurals>
+    <string name="delete_chat_body"></string>
+    <string name="delete_chat_leave_body"></string>
+    <string name="delete_chat_many_body"></string>
+    <string name="delete_chat_for_user"></string>
+    <string name="delete_chat_for_members"></string>
+    <string name="delete_chat_for_subscribers"></string>
+    <string name="delete_chat_confirm"></string>
+    <string name="delete_chat_leave_confirm"></string>
+    <string name="delete_chat_cancel"></string>
+</resources>
