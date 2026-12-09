@@ -155,85 +155,87 @@ all your chats: what changes is the app around them. No analytics, no ads, no tr
 
 <table>
   <tr>
-    <td align="center" width="33%">
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chats-dark.png">
-        <img src="docs/screenshots/chats-light.png" alt="The chat list with folder tabs, pinned chats, unread counts and mentions" width="240">
+        <img src="docs/screenshots/chats-light.png" alt="The chat list with folder tabs, pinned chats, unread counts and mentions" width="300">
       </picture>
       <br><sub>Chats and folders</sub>
     </td>
-    <td align="center" width="33%">
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chat-dark.png">
-        <img src="docs/screenshots/chat-light.png" alt="A group chat with a pinned message, a forwarded post, a link preview and reactions, each person in their own color" width="240">
+        <img src="docs/screenshots/chat-light.png" alt="A group chat with a pinned message, a forwarded post, a link preview and reactions, each person in their own color" width="300">
       </picture>
       <br><sub>Group chats in each person's color</sub>
     </td>
-    <td align="center" width="33%">
+  </tr>
+  <tr>
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/wallpaper-chat-dark.png">
-        <img src="docs/screenshots/wallpaper-chat-light.png" alt="A conversation whose bubbles, bars and composer take their colors from its warm wallpaper" width="240">
+        <img src="docs/screenshots/wallpaper-chat-light.png" alt="A conversation whose bubbles, bars and composer take their colors from its warm wallpaper" width="300">
       </picture>
       <br><sub>Chats in their wallpaper's colors</sub>
     </td>
-  </tr>
-  <tr>
-    <td align="center" width="33%">
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/channel-dark.png">
-        <img src="docs/screenshots/channel-light.png" alt="Channel with a post, an unread divider and a group of files" width="240">
+        <img src="docs/screenshots/channel-light.png" alt="Channel with a post, an unread divider and a group of files" width="300">
       </picture>
       <br><sub>Channels and files</sub>
     </td>
-    <td align="center" width="33%">
+  </tr>
+  <tr>
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/search-dark.png">
-        <img src="docs/screenshots/search-light.png" alt="Search with the people you write to most, filter chips with counts and results" width="240">
+        <img src="docs/screenshots/search-light.png" alt="Search with the people you write to most, filter chips with counts and results" width="300">
       </picture>
       <br><sub>Search across chats and messages</sub>
     </td>
-    <td align="center" width="33%">
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/appearance-dark.png">
-        <img src="docs/screenshots/appearance-light.png" alt="Appearance settings: a live preview, light and dark modes, AMOLED black, color themes, contrast" width="240">
+        <img src="docs/screenshots/appearance-light.png" alt="Appearance settings: a live preview, light and dark modes, AMOLED black, color themes, contrast" width="300">
       </picture>
       <br><sub>Themes and contrast</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" width="33%">
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/contacts-dark.png">
-        <img src="docs/screenshots/contacts-light.png" alt="Contacts with who is online now and alphabetical sections" width="240">
+        <img src="docs/screenshots/contacts-light.png" alt="Contacts with who is online now and alphabetical sections" width="300">
       </picture>
       <br><sub>Contacts and who's online</sub>
     </td>
-    <td align="center" width="33%">
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark.png">
-        <img src="docs/screenshots/settings-light.png" alt="Settings: your profile, Reminders, Focus, Keyword alerts, Backup and restore, Appearance and Chats" width="240">
+        <img src="docs/screenshots/settings-light.png" alt="Settings: your profile, Reminders, Focus, Keyword alerts, Backup and restore, Appearance and Chats" width="300">
       </picture>
       <br><sub>Settings and your profile</sub>
     </td>
-    <td align="center" width="33%">
+  </tr>
+  <tr>
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/wallpaper-dark.png">
-        <img src="docs/screenshots/wallpaper-light.png" alt="The wallpaper page: a large preview of the conversation, light and dark theme, and the wallpapers" width="240">
+        <img src="docs/screenshots/wallpaper-light.png" alt="The wallpaper page: a large preview of the conversation, light and dark theme, and the wallpapers" width="300">
       </picture>
       <br><sub>Wallpapers with a live preview</sub>
     </td>
-  </tr>
-  <tr>
-    <td align="center" colspan="3">
+    <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png">
-        <img src="docs/screenshots/welcome-light.png" alt="Welcome screen" width="240">
+        <img src="docs/screenshots/welcome-light.png" alt="Welcome screen" width="300">
       </picture>
       <br><sub>Welcome</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="3">
+    <td align="center" colspan="2">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tablet-dark.png">
         <img src="docs/screenshots/tablet-light.png" alt="Chat list and conversation side by side on a tablet" width="100%">
