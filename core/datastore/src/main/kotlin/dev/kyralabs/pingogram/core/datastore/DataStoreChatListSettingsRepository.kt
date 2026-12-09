@@ -48,6 +48,7 @@ class DataStoreChatListSettingsRepository
                         catchUpIncludesMuted = preferences[CATCH_UP_INCLUDES_MUTED] ?: defaults.catchUpIncludesMuted,
                         showFolderTabCounters = preferences[FOLDER_TAB_COUNTERS] ?: defaults.showFolderTabCounters,
                         showDraftsButton = preferences[DRAFTS_BUTTON] ?: defaults.showDraftsButton,
+                        showCatchUp = preferences[CATCH_UP] ?: defaults.showCatchUp,
                     )
                 }.distinctUntilChanged()
 
@@ -82,6 +83,8 @@ class DataStoreChatListSettingsRepository
 
         override suspend fun setShowDraftsButton(show: Boolean): Outcome<Unit> =
             dataStore.save { it[DRAFTS_BUTTON] = show }
+
+        override suspend fun setShowCatchUp(show: Boolean): Outcome<Unit> = dataStore.save { it[CATCH_UP] = show }
     }
 
 /**
@@ -111,3 +114,4 @@ private val FOLDER_TAB_STYLE = stringPreferencesKey("chat_list.folder_tab_style"
 private val CATCH_UP_INCLUDES_MUTED = booleanPreferencesKey("chat_list.catch_up_includes_muted")
 private val FOLDER_TAB_COUNTERS = booleanPreferencesKey("chat_list.folder_tab_counters")
 private val DRAFTS_BUTTON = booleanPreferencesKey("chat_list.drafts_button")
+private val CATCH_UP = booleanPreferencesKey("chat_list.catch_up")

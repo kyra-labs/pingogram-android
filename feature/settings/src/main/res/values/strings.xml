@@ -1514,6 +1514,9 @@
     <string name="settings_section_chat_list">Chat list</string>
     <string name="settings_drafts_button">Drafts button</string>
     <string name="settings_drafts_button_summary">Shows a button for your unsent messages at the top of Chats</string>
+    <!-- Whether the top of Chats offers Catch-up, its "Catch up · 12 chats" chip (feature:chats catch_up_chip). -->
+    <string name="settings_catch_up">Catch up</string>
+    <string name="settings_catch_up_summary">Offers to go through your unread chats one at a time, at the top of Chats</string>
     <string name="settings_unanswered_button">Unanswered button</string>
     <!-- Settings → Chats → Cleanup suggestions (FR-X24). -->
     <string name="settings_cleanup">Cleanup suggestions</string>

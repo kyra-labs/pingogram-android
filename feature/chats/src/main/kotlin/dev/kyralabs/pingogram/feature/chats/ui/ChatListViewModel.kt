@@ -498,7 +498,7 @@ class ChatListViewModel internal constructor(
                 combine(userRepository.myUserId, userRepository.profiles) { id, users ->
                     id?.let(users::get)?.let { HeaderAccount(it.id, it.fullName(), it.profilePhoto) }
                 }.distinctUntilChanged()
-            val catchUp = catchUpChats.count
+            val catchUp = catchUpChats.offeredCount
             // Not offered until known: the header shows without waiting for the dismissals or the notes. Held as
             // state, so that once the header collects again after a pause (the list under a conversation), it starts
             // from the last answer rather than from none, and nothing in it changes for the pause.

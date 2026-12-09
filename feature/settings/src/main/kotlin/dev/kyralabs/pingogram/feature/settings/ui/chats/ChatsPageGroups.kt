@@ -204,6 +204,15 @@ internal fun ChatListBehaviorGroup(
                 onCheckedChange = { onEvent(ChatsPageEvent.SetShowDraftsButton(it)) },
             )
         }
+        item { shapes ->
+            SwitchItem(
+                title = stringResource(R.string.settings_catch_up),
+                summary = stringResource(R.string.settings_catch_up_summary),
+                checked = chatList.showCatchUp,
+                shapes = shapes,
+                onCheckedChange = { onEvent(ChatsPageEvent.SetShowCatchUp(it)) },
+            )
+        }
         unansweredItems(state.unanswered, onEvent)
         item { shapes ->
             SwitchItem(

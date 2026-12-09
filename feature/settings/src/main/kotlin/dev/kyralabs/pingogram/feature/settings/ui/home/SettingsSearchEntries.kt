@@ -35,6 +35,7 @@ internal val SettingEntries: List<HomeEntry> by lazy {
         setting(SettingsPage.Chats, R.string.settings_undo_redo),
         setting(SettingsPage.Chats, R.string.settings_listen),
         setting(SettingsPage.Chats, R.string.settings_drafts_button),
+        setting(SettingsPage.Chats, R.string.settings_catch_up),
         setting(SettingsPage.Chats, R.string.settings_unanswered_button),
         setting(SettingsPage.Chats, R.string.settings_compact_chat_list),
         setting(SettingsPage.Chats, R.string.settings_notes_and_names),
