@@ -44,6 +44,8 @@ Every user-visible text is a string resource in its module's `res/values/strings
   card does (`CountSentence`).
 - **Translator comments** (`<!-- … -->` above a string or a group) where a string is ambiguous: where it shows, what
   each placeholder holds, how long it may be.
+- **No `<string-array>` in a `strings*.xml` file**: Weblate does not support them. Each item is its own string, and the
+  array that lists them (`@string/…`) lives in `res/values/arrays.xml`, which Weblate does not read.
 - **`translatable="false"`** for the brand (Pingogram) and technical strings (URLs, the `t.me/` prefix); a format of
   punctuation only stays translatable, as punctuation differs between languages.
 - Dates, times and numbers are formatted with the user's locale (`DateTimeFormatter`, `NumberFormat`), not in strings.
