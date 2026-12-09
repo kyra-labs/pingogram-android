@@ -1,3 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="widget_compose_new_description"></string>
+    <string name="chats_no_chat_selected_title"></string>
+    <string name="widget_compose_label"></string>
+    <string name="widget_conversation_picker_search"></string>
+    <string name="link_open_in_browser"></string>
+    <string name="link_mini_apps_webview_outdated"></string>
+    <string name="link_mini_apps_update_webview"></string>
+    <string name="widget_compose_message"></string>
+    <string name="shortcut_saved_messages"></string>
+    <string name="widget_conversation_label"></string>
+    <string name="widget_conversation_empty"></string>
+    <string name="proxy_switched"></string>
+    <string name="link_login_code"></string>
+    <string name="tile_privacy_screen"></string>
+    <string name="widget_privacy_screen"></string>
+    <string name="widget_conversation_picker_title"></string>
+    <string name="shortcut_new_chat"></string>
+    <string name="widget_conversation_picker_none"></string>
+    <string name="widget_unread_locked"></string>
+    <string name="nav_contacts"></string>
+    <string name="demo_banner_text"></string>
+    <string name="widget_unread_all_read"></string>
+    <string name="link_not_found_mini_app"></string>
+    <string name="link_not_found_phone_number"></string>
+    <string name="widget_conversation_retry"></string>
+    <string name="link_not_found_message"></string>
+    <string name="widget_conversation_description"></string>
+    <string name="widget_unread_mention"></string>
+    <string name="nav_settings"></string>
+    <string name="nav_chats"></string>
+    <string name="widget_conversation_picker_clear"></string>
+    <string name="shortcut_search"></string>
+    <string name="tile_focus_until"></string>
+    <string name="widget_unread_unread"></string>
+    <plurals name="widget_unread_mentions">
+        </plurals>
+    <string name="widget_compose_description"></string>
+    <string name="link_no_browser"></string>
+    <string name="account_menu_current"></string>
+    <string name="account_menu_switch"></string>
+    <string name="tile_privacy_screen_off"></string>
+    <string name="link_not_found_user_token"></string>
+    <string name="widget_compose_new"></string>
+    <string name="widget_new_chat"></string>
+    <string name="widget_title"></string>
+    <string name="link_mini_apps_off"></string>
+    <string name="link_not_found_username"></string>
+    <string name="shortcut_saved_messages_long"></string>
+    <string name="widget_muted"></string>
+    <string name="widget_no_chats"></string>
+    <string name="widget_signed_out"></string>
+    <string name="widget_conversation_choose"></string>
+    <string name="chats_no_chat_selected_body"></string>
+    <string name="account_menu_add"></string>
+    <string name="demo_banner_separator" translatable="false"></string>
+    <string name="widget_conversation_sign_in"></string>
+    <plurals name="widget_unread_messages">
+        </plurals>
+    <string name="demo_banner_label"></string>
+    <string name="widget_reply_send"></string>
+    <string name="tile_focus"></string>
+    <string name="widget_conversation_failed"></string>
+    <string name="widget_recent_chats_label"></string>
+    <string name="link_opening_cancel"></string>
+    <string name="link_not_supported"></string>
+    <string name="link_not_found_chat"></string>
+    <plurals name="account_menu_unread_chats">
+        </plurals>
+    <string name="widget_compose_voice"></string>
+    <string name="link_opening"></string>
+    <string name="widget_compose_voice_description"></string>
+    <string name="shortcut_new_chat_long"></string>
+    <string name="tile_new_message"></string>
+    <string name="widget_secret_chat"></string>
+    <string name="link_not_yet"></string>
+    <string name="widget_preview_sender"></string>
+    <string name="widget_conversation_reply_to"></string>
+    <string name="tile_focus_off"></string>
+    <string name="widget_unread_signed_out"></string>
+    <string name="widget_reply_to"></string>
+    <string name="shortcut_search_long"></string>
+    <string name="widget_unread_label"></string>
+    <string name="app_name" translatable="false"></string>
+    <string name="link_mini_apps_settings"></string>
+    <string name="widget_conversation_reply"></string>
+    <string name="tile_privacy_screen_on"></string>
+    <string name="widget_reply_placeholder"></string>
+    <string name="widget_unread_description"></string>
+    <string name="widget_locked"></string>
+    <string name="widget_recent_chats_description"></string>
+</resources>
