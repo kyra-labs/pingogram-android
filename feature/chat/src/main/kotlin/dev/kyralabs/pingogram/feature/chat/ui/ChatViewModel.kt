@@ -323,9 +323,9 @@ import java.util.concurrent.TimeUnit.SECONDS
 @Suppress(
     "LongParameterList",
     // One part per feature of the conversation, each its own class; the state mapping, the event routing, the replied
-    // messages, the lookups, the message features and most bots' parts are held elsewhere. The bots' keyboard, the
-    // composer's, the message actions' and the selection's parts are made here until they move into holders over
-    // ChatPartContext. The two constructors' parameter lists stay: tests use one, Hilt the other.
+    // messages, the lookups, the message features and the bots' parts are held elsewhere. The composer's, the message
+    // actions' and the selection's parts are made here until they move into holders over ChatPartContext. The two
+    // constructors' parameter lists stay: tests use one, Hilt the other.
     "LargeClass",
 )
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -570,6 +570,15 @@ class ChatViewModel internal constructor(
             messageOf = ::loadedMessage,
         )
 
+    /** The chat, or why it is not there (yet), as the conversation shows it ([lookup]). */
+    private val chat: Flow<ChatLookup> =
+        chatRepository
+            .lookup(chatId, chatAttempts, thread.state)
+            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
+
+    /** The chat once found, then every change: what the parts that need the chat itself follow. */
+    private val foundChat: Flow<Chat> = chat.mapNotNull { (it as? ChatLookup.Found)?.chat }
+
     /** What most parts of the conversation reach ([ConversationRepositories]). */
     private val repositories =
         ConversationRepositories(
@@ -734,7 +743,7 @@ class ChatViewModel internal constructor(
 
     private val joining = ChatJoining(chatId, chatJoinRepository, viewModelScope) { effectChannel.trySend(it) }
 
-    /** The bots' commands, inline bots and buttons ([ChatBotParts]). */
+    /** The bots' commands, inline bots, buttons and keyboard ([ChatBotParts]). */
     private val botParts =
         ChatBotParts(
             parts = parts,
@@ -751,7 +760,12 @@ class ChatViewModel internal constructor(
             conversation =
                 BotConversation(
                     composer = composer,
+                    topic = topic,
+                    chat = foundChat,
                     canWrite = { uiState.value.composer is ComposerUiState.Available },
+                    // uiState is made below: read once collected.
+                    writable = flowOf(Unit).flatMapLatest { uiState.map { it.composer is ComposerUiState.Available } },
+                    onOpenPoll = attachments::openPoll,
                 ),
             dispatcher = dispatcher,
             log = log,
@@ -760,6 +774,7 @@ class ChatViewModel internal constructor(
     private val bots = botParts.commands
     private val inlineBots = botParts.inlineBots
     private val botButtons = botParts.buttons
+    private val botKeyboard = botParts.keyboard
 
     /** The bots' commands sheet; null while it is closed. Kept out of [uiState], like the forward sheet. */
     val botCommandsSheet: StateFlow<BotCommandsSheet?> get() = bots.sheet
@@ -922,15 +937,6 @@ class ChatViewModel internal constructor(
     /** What the form of a new checklist holds, for its fields; kept like [composerText]. */
     val checklistEditor: ChecklistEditor get() = attachments.checklist
 
-    /** The chat, or why it is not there (yet), as the conversation shows it ([lookup]). */
-    private val chat: Flow<ChatLookup> =
-        chatRepository
-            .lookup(chatId, chatAttempts, thread.state)
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
-
-    /** The chat once found, then every change: what the parts that need the chat itself follow. */
-    private val foundChat: Flow<Chat> = chat.mapNotNull { (it as? ChatLookup.Found)?.chat }
-
     /** What single messages hold: translations, transcripts, polls, checklists, giveaways and dates. */
     private val features =
         ChatMessageFeatures(
@@ -990,31 +996,6 @@ class ChatViewModel internal constructor(
             initialMessageId = initialMessageId,
             place = places.place(chatId, topic, savedStateHandle),
             onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val botKeyboard =
-        ChatBotKeyboard(
-            chatId = chatId,
-            topic = topic,
-            chat = foundChat,
-            history = history,
-            messages = messageRepository,
-            attachments = thread.attachments(attachmentRepository),
-            repository = botButtonRepository,
-            users = userRepository,
-            chats = chatRepository,
-            search = searchRepository,
-            groups = groupRepository,
-            composer = composer,
-            savedState = savedStateHandle,
-            canWrite = { uiState.value.composer is ComposerUiState.Available },
-            // uiState is made below: read once collected.
-            writable = flowOf(Unit).flatMapLatest { uiState.map { it.composer is ComposerUiState.Available } },
-            onOpenPoll = attachments::openPoll,
-            scope = viewModelScope,
-            dispatcher = dispatcher,
-            onEffect = { effectChannel.trySend(it) },
-            miniApps = botParts.miniApps,
         )
 
     /** The bot's keyboard in the composer, and its field's hint. Kept out of [uiState]: only the composer shows it. */
