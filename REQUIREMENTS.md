@@ -268,29 +268,8 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   the switch stays in Settings only, as the speed chip is a single tap with no menu to hold it. While one is in the
   player, a speed chip beside its time (on a round video message, at its circle's bottom) cycles 1× → 1.5× → 2×, at
   once and remembered for the app for whatever plays next; music plays at 1×.
-- FR-X5 Should: **Channel feed.** The user's channels as one timeline, newest posts first, each post with its channel
-  and "Open in channel", laid out as the owner's design board shows. Owner decisions of 2026-11-18:
-  - A "Feed" folder tab shows once the user follows 2 or more channels; Settings → Chat folders → "Show Feed tab" (on
-    by default) hides it.
-  - A post counts as read once 60% of it is on screen for 1 second, as in the channel, and is marked read there.
-  - Each channel's sponsored message shows once per feed session, where the channel would show it (after that
-    channel's newest post), looking and acting as in the channel: its label and buttons, its view reported when shown
-    and its click when tapped, never dimmed, shrunk or left out.
-  - "Mark all as read" asks first when it would mark 20 or more posts.
-  Owner decisions of 2026-11-19:
-  - Older posts stay current without opening the channels and without timers or polling: the feed takes whatever
-    updates TDLib sends for its posts (reactions and views, edits, deletions), reads a post again (`getMessages`)
-    right after the user reacts to it from the feed, and reads the posts on screen again, one call per channel,
-    whenever the feed comes back into view or is pulled to refresh. A post `getMessages` no longer returns leaves the
-    feed. A long press offers the reactions bar above the lifted card.
-  - The feed's search button searches posts in the user's channels (`searchMessages` with the channel chat type
-    filter), leaving out channels the feed's channel filter leaves out while it is on; results show as global search's
-    message rows, and a tap opens the post in its channel, as a card does.
-  Owner decision of 2026-11-20:
-  - With a hardware keyboard, the arrow keys move the focus between the cards, the list keeping the focused one in
-    view, and Enter opens the post in its channel, as a tap does; Tab reaches the buttons in a card (its reactions,
-    More, Open in channel), and More or the Menu key (Shift+F10) opens the post's menu. Two panes keep the focus on
-    the card whose channel opened beside the feed; screen readers keep the card's custom actions.
+- FR-X5 Removed: **Channel feed.** The followed channels' posts as one timeline, shipped in v2.4.0 and removed in
+  v2.8.0 (owner's review of 2026-12-08, decided 2026-12-09, `docs/ROADMAP.md`); Catch-up and Mentions & replies stay.
 - FR-X6 Should: **Backup and restore of what Pingogram keeps on the phone** (`docs/adr/0039-local-backup-and-restore.md`,
   owner decisions of 2026-11-17). Settings → On this phone → Backup & restore: a folder the user picks once (Storage
   Access Framework, no permission), "Back up now" into one file encrypted with a password set at the first backup,

@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The "Folder tabs" group of the Chat folders page (owner decision 2026-11-19): what the tabs show, and the Edit
- * folders button and Feed tab as switch rows.
+ * folders button and the unread counters as switch rows.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -92,19 +92,6 @@ class ChatFoldersScreenTest {
             .performClick()
 
         assertEquals(listOf(ChatFoldersEvent.SetShowEditFoldersButton(false)), events)
-    }
-
-    @Test
-    fun `the Show Feed tab row is a switch, on at first, whose tap hides the tab`() {
-        setScreen()
-
-        scrollTo("feedTab")
-        switchRow(R.string.settings_show_feed_tab)
-            .assert(on())
-            .assert(hasText(string(R.string.settings_show_feed_tab_summary)))
-            .performClick()
-
-        assertEquals(listOf(ChatFoldersEvent.SetShowFeedTab(false)), events)
     }
 
     @Test
