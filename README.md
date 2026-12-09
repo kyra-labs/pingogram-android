@@ -251,12 +251,12 @@ from your phone's wallpaper by default. They follow your GitHub light or dark th
 Pingogram needs Android 8.0 or newer and installs alongside other Telegram apps.
 
 <!-- Google Play: hidden until the listing is approved; restore from git history -->
-| Get it from | Pick it if | New messages while Pingogram is closed |
-|---|---|---|
-| [GitHub](https://github.com/kyra-labs/pingogram-android/releases/latest), plain APK | you want no Google services | Settings → Notifications → **Push through UnifiedPush**, with a push app such as [ntfy](https://ntfy.sh), or **Keep connected** |
-| [GitHub](https://github.com/kyra-labs/pingogram-android/releases/latest), `-gms` APK | your phone has Google Play services | Google's push service, as other apps use; nothing to set up |
-| [AppGallery](https://url.cloud.huawei.com/CXKdcPQ1DW) | you have a Huawei phone | The plain build: UnifiedPush or Keep connected |
-| [Obtainium](https://github.com/ImranR98/Obtainium) | you want updates straight from GitHub | The build its APK filter picks: `arm64-v8a\.apk$` plain, `arm64-v8a-gms\.apk$` with Google's push |
+| Get it from | New messages while Pingogram is closed |
+|---|---|
+| **[GitHub](https://github.com/kyra-labs/pingogram-android/releases/latest), plain APK**<br>Without Google's services | Settings → Notifications → **Push through UnifiedPush**, with a push app such as [ntfy](https://ntfy.sh), or **Keep connected** |
+| **[GitHub](https://github.com/kyra-labs/pingogram-android/releases/latest), `-gms` APK**<br>For phones with Google Play services | Google's push service, as other apps use; nothing to set up |
+| **[AppGallery](https://url.cloud.huawei.com/CXKdcPQ1DW)**<br>For Huawei phones | The plain build: UnifiedPush or Keep connected |
+| **[Obtainium](https://github.com/ImranR98/Obtainium)**<br>Updates straight from GitHub | The build its APK filter picks: `arm64-v8a\.apk$` plain, `arm64-v8a-gms\.apk$` with Google's push |
 
 - The plain and `-gms` APKs are the same app: one replaces the other and keeps your data.
 - Use `-universal.apk` unless you know your phone's ABI, and check it against `SHA256SUMS.txt`.
