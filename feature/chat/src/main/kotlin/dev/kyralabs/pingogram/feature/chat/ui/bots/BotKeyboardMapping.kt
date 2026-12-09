@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.BotButtonEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatContent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
+import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.UnsupportedButton
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
@@ -61,6 +62,7 @@ internal fun BotButtonStyle.tone(): BotButtonTone =
  */
 internal fun ChatUiState.withPendingButtons(
     pending: PersistentMap<Long, PersistentSet<BotButtonPosition>>,
+    copies: OverlayCopies = OverlayCopies(),
 ): ChatUiState {
     val content = content as? ChatContent.Content
     if (pending.isEmpty() || content == null) return this
@@ -73,10 +75,10 @@ internal fun ChatUiState.withPendingButtons(
                 item
             } else {
                 changed = true
-                item.copy(keyboard = keyboard.copy(pending = buttons))
+                copies.entry(item.key, item, buttons) { item.copy(keyboard = keyboard.copy(pending = buttons)) }
             }
         }
-    return if (changed) copy(content = content.copy(items = items.toImmutableList())) else this
+    return if (changed) copy(content = content.copy(items = copies.list(items))) else this
 }
 
 /** The snackbar of [effect]: the bot's answer, or what Pingogram does not offer yet. */

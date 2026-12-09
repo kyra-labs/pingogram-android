@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatContent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
+import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.PollEffect
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.findById
@@ -388,7 +389,10 @@ private fun choicesOf(saved: List<String>): PersistentMap<Long, PersistentSet<In
  * The state with the answers checked in polls ([ChatPolls.choices]) copied into their bubbles only, so no other
  * recomposes; the state as it is while none is checked.
  */
-internal fun ChatUiState.withPollChoices(choices: PersistentMap<Long, PersistentSet<Int>>): ChatUiState {
+internal fun ChatUiState.withPollChoices(
+    choices: PersistentMap<Long, PersistentSet<Int>>,
+    copies: OverlayCopies = OverlayCopies(),
+): ChatUiState {
     val content = content as? ChatContent.Content
     if (choices.isEmpty() || content == null) return this
     var changed = false
@@ -400,8 +404,8 @@ internal fun ChatUiState.withPollChoices(choices: PersistentMap<Long, Persistent
                 item
             } else {
                 changed = true
-                bubble.copy(pollChoices = checked)
+                copies.entry(bubble.key, bubble, checked) { bubble.copy(pollChoices = checked) }
             }
         }
-    return if (changed) copy(content = content.copy(items = items.toImmutableList())) else this
+    return if (changed) copy(content = content.copy(items = copies.list(items))) else this
 }
