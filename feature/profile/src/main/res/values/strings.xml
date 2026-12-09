@@ -797,7 +797,7 @@
     <string name="statistics_period">%1$s, as Telegram counts it</string>
     <string name="statistics_overview">Overview</string>
     <string name="statistics_top_members">Top members</string>
-    <plurals name="statistics_messages">
+    <plurals name="statistics_messages_count">
         <item quantity="one">%1$d message</item>
         <item quantity="other">%1$d messages</item>
     </plurals>

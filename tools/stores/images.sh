@@ -2,7 +2,7 @@
 # Writes the listing images of Samsung Galaxy Store and Huawei AppGallery (docs/STORES.md §5) into build/stores/:
 #   galaxy/icon.png          512 × 512 PNG, no transparency
 #   galaxy/cover.png         1200 × 675 cover image (Galaxy Store asks for it in some categories and countries only)
-#   galaxy/screenshots/      the 8 light phone screenshots, padded to exactly 9:16 (666 × 1184), numbered in order
+#   galaxy/screenshots/      the 8 light phone screenshots, padded to exactly 9:16, numbered in order
 #   appgallery/icon.png      512 × 512 PNG, square, no rounded corners or padding, no transparency
 #   appgallery/screenshots/  the same 8 screenshots (AppGallery asks for 9:16)
 # The icon is the store icon of fastlane/metadata/android/en-US/images/ (tools/fastlane/images.sh, from art/); the
@@ -24,7 +24,7 @@ mkdir -p "$out/galaxy/screenshots" "$out/appgallery/screenshots"
 
 # Screenshots: exactly 9:16, light, in the order a store shows them (as tools/fastlane/images.sh orders them).
 python3 "$root/tools/play/screenshots.py" --exact "$root/docs/screenshots" "$work/shots" >/dev/null
-shots=(welcome chats chat channel contacts search settings appearance)
+shots=(chats chat wallpaper-chat channel search appearance contacts settings)
 for i in "${!shots[@]}"; do
   for store in galaxy appgallery; do
     cp "$work/shots/${shots[$i]}-light.png" "$out/$store/screenshots/$((i + 1)).png"

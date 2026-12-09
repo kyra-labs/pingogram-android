@@ -18,10 +18,21 @@ internal fun MacrobenchmarkScope.searchChats(query: String): Boolean {
     val field = device.wait(Until.findObject(By.clazz(EDIT_TEXT)), TIMEOUT_MS)
     field?.text = query
     device.wait(Until.hasObject(By.scrollable(true)), RESULTS_WAIT_MS)
-    device.pressBack()
-    device.pressBack()
+    leaveSearch()
     waitForChatList()
     return field != null
+}
+
+/**
+ * Presses back only while the search field shows: the first press may just hide the keyboard, or, when the keyboard
+ * has not come up yet, already close search, and a press on the chat list would close the app.
+ */
+private fun MacrobenchmarkScope.leaveSearch() {
+    repeat(SEARCH_BACK_PRESSES) {
+        if (!device.hasObject(By.clazz(EDIT_TEXT))) return
+        device.pressBack()
+        device.wait(Until.gone(By.clazz(EDIT_TEXT)), BACK_WAIT_MS)
+    }
 }
 
 /**
@@ -73,6 +84,12 @@ private const val TIMEOUT_MS = 10_000L
 
 /** How long a search waits for its results, which come from TDLib's local search. */
 private const val RESULTS_WAIT_MS = 3_000L
+
+/** How long a back press is given to close search before the field is checked again. */
+private const val BACK_WAIT_MS = 2_000L
+
+/** Back presses that leave search: the keyboard, search itself and one spare for a press the app missed. */
+private const val SEARCH_BACK_PRESSES = 3
 
 /** How long a profile is waited for, short: Saved Messages' title may open none. */
 private const val PROFILE_WAIT_MS = 3_000L
