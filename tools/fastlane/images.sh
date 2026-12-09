@@ -39,7 +39,7 @@ render "$work/icon.html" 512 512 "$images/icon.png"
 cp "$root/art/feature_graphic.png" "$images/featureGraphic.png"
 
 # Light screenshots, in the order a store shows them.
-shots=(welcome chats chat channel contacts search settings appearance)
+shots=(chats chat wallpaper-chat channel search appearance contacts settings)
 rm -f "$images/phoneScreenshots"/*.png "$images/tenInchScreenshots"/*.png
 for i in "${!shots[@]}"; do
   cp "$root/docs/screenshots/${shots[$i]}-light.png" "$images/phoneScreenshots/$((i + 1)).png"
