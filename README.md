@@ -139,7 +139,7 @@ Telegram, through TDLib.
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tablet-dark.png">
         <img src="docs/screenshots/tablet-light.png" alt="Chat list and conversation side by side on a tablet" width="640">
       </picture>
-      <br><sub>Chat list and chat side by side on tablets</sub>
+      <br><sub>Chat list and chat side by side on tablets and foldables</sub>
     </td>
   </tr>
 </table>
