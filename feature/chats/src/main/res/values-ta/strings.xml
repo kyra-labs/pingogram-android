@@ -1,3 +1,426 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="chat_list_connecting"></string>
+    <string name="feed_filter_only_unread"></string>
+    <string name="feed_action_bookmark"></string>
+    <string name="catch_up_title"></string>
+    <string name="chat_list_a11y_read"></string>
+    <string name="feed_back_to_chats"></string>
+    <string name="chat_list_focus_keep_off"></string>
+    <string name="search_posts_exhausted_body"></string>
+    <string name="mentions_empty_body"></string>
+    <string name="create_link_copied"></string>
+    <string name="catch_up_position"></string>
+    <string name="feed_filter"></string>
+    <plurals name="feed_filter_show">
+        </plurals>
+    <string name="archive_settings_keep_folders_implied"></string>
+    <string name="search_placeholder"></string>
+    <string name="search_posts_title"></string>
+    <string name="chat_list_focus_until"></string>
+    <string name="chat_list_unread_overflow"></string>
+    <plurals name="catch_up_done_read">
+        </plurals>
+    <string name="create_channel_members"></string>
+    <string name="catch_up_reply_placeholder"></string>
+    <string name="search_hint_title"></string>
+    <string name="restore_prompt_restore"></string>
+    <plurals name="search_posts_exhausted_title">
+        </plurals>
+    <string name="catch_up_swipe_hint"></string>
+    <string name="catch_up_settings"></string>
+    <string name="create_link_invalid"></string>
+    <string name="feed_action_copy_link"></string>
+    <string name="search_section_contacts"></string>
+    <string name="archive_settings_row_footer"></string>
+    <string name="search_hint_body"></string>
+    <string name="create_public_note"></string>
+    <string name="feed_new_at"></string>
+    <string name="create_link_share"></string>
+    <string name="chat_list_archived_one"></string>
+    <string name="archive_settings_row_header"></string>
+    <string name="chat_list_undo"></string>
+    <string name="feed_search_close"></string>
+    <string name="unanswered_title"></string>
+    <string name="search_section_media"></string>
+    <string name="create_link_note"></string>
+    <plurals name="chat_list_community_chats_muted">
+        </plurals>
+    <string name="search_section_posts"></string>
+    <string name="stories_not_posted"></string>
+    <plurals name="search_filter_count">
+        </plurals>
+    <string name="chat_list_focus_until_schedule"></string>
+    <string name="catch_up_stamp_read"></string>
+    <plurals name="create_group_members">
+        </plurals>
+    <string name="create_photo_remove"></string>
+    <string name="mentions_unread"></string>
+    <string name="feed_search_hint_title"></string>
+    <string name="stories_upload_note"></string>
+    <string name="unanswered_back"></string>
+    <plurals name="feed_channels">
+        </plurals>
+    <string name="drafts_empty_body"></string>
+    <string name="create_link_check_failed"></string>
+    <string name="mentions_error_title"></string>
+    <plurals name="feed_mark_all_title">
+        </plurals>
+    <string name="chat_list_loading"></string>
+    <string name="chat_list_edit_folder"></string>
+    <string name="chat_list_focus_manage"></string>
+    <plurals name="feed_poll_votes">
+        </plurals>
+    <string name="chat_list_community_collapsed"></string>
+    <string name="feed_ad_in"></string>
+    <string name="search_no_links_title"></string>
+    <string name="chat_list_status"></string>
+    <string name="archive_settings_row_compact_summary"></string>
+    <string name="chat_list_a11y_keyword"></string>
+    <string name="create_no_contacts"></string>
+    <string name="search_clear_recents"></string>
+    <string name="feed_summary"></string>
+    <string name="chat_list_waiting_for_network"></string>
+    <string name="new_chat_back"></string>
+    <plurals name="create_too_many_members">
+        </plurals>
+    <string name="catch_up_since"></string>
+    <string name="stories_a11y_unseen"></string>
+    <string name="stories_posting"></string>
+    <string name="chat_list_empty_title"></string>
+    <string name="catch_up_separator"></string>
+    <string name="archive_settings_row_compact"></string>
+    <string name="feed_empty_body"></string>
+    <plurals name="create_not_added_title">
+        </plurals>
+    <string name="chat_list_archive_row_hide"></string>
+    <string name="feed_retry"></string>
+    <string name="create_link_ends_with_underscore"></string>
+    <string name="archive_settings_kept_header"></string>
+    <string name="drafts_title"></string>
+    <string name="chat_list_a11y_verified"></string>
+    <string name="search_clear"></string>
+    <string name="chat_list_archive_back"></string>
+    <string name="create_not_added_text"></string>
+    <string name="new_chat_group"></string>
+    <plurals name="catch_up_earlier">
+        </plurals>
+    <string name="chat_list_sender"></string>
+    <string name="chat_list_community_expanded"></string>
+    <plurals name="catch_up_done_skipped">
+        </plurals>
+    <string name="catch_up_back"></string>
+    <plurals name="catch_up_chip_description">
+        </plurals>
+    <string name="archive_settings_row_hidden"></string>
+    <string name="chat_list_a11y_topics"></string>
+    <string name="catch_up_close"></string>
+    <string name="chat_list_focus_title"></string>
+    <plurals name="catch_up_done_summary">
+        </plurals>
+    <string name="chat_list_a11y_failed"></string>
+    <string name="chat_list_a11y_secret"></string>
+    <string name="create_link_prefix" translatable="false"></string>
+    <string name="create_link_checking"></string>
+    <string name="stories_upload_remove"></string>
+    <string name="chat_list_action_mark_read"></string>
+    <string name="chat_list_focus_starts"></string>
+    <string name="unanswered_empty_title"></string>
+    <plurals name="chat_list_a11y_unread">
+        </plurals>
+    <plurals name="create_link_too_long">
+        </plurals>
+    <string name="chat_list_unread_count"></string>
+    <string name="chat_list_connecting_to_proxy"></string>
+    <string name="chat_list_error_title"></string>
+    <string name="archive_settings_new_chats_header"></string>
+    <string name="chat_list_archive_empty_title"></string>
+    <string name="search_filter_posts"></string>
+    <string name="chat_list_action_archive"></string>
+    <string name="feed_album_more"></string>
+    <string name="create_channel_name_error"></string>
+    <string name="feed_filter_chosen"></string>
+    <string name="search_filter_links"></string>
+    <string name="mentions_empty_title"></string>
+    <string name="chat_list_pinned"></string>
+    <string name="chat_list_a11y_online"></string>
+    <string name="create_member_remove"></string>
+    <string name="new_chat_channel"></string>
+    <string name="chat_list_focus_keep_until"></string>
+    <string name="feed_empty_title"></string>
+    <string name="feed_link_label"></string>
+    <plurals name="search_members">
+        </plurals>
+    <string name="catch_up_open_chat"></string>
+    <plurals name="search_subscribers">
+        </plurals>
+    <string name="unanswered_empty_body"></string>
+    <string name="create_auto_delete_month"></string>
+    <string name="create_channel_description"></string>
+    <string name="archive_settings_row_full_summary"></string>
+    <string name="create_flood_wait"></string>
+    <string name="create_search"></string>
+    <string name="stories_add_story"></string>
+    <string name="catch_up_reply_to_message"></string>
+    <string name="unanswered_reply"></string>
+    <string name="unanswered_loading"></string>
+    <string name="catch_up_reply_note"></string>
+    <string name="catch_up_reply_cancel"></string>
+    <string name="catch_up_reply"></string>
+    <string name="create_link_unavailable"></string>
+    <plurals name="catch_up_chip">
+        </plurals>
+    <string name="create_group_photo"></string>
+    <plurals name="create_link_too_short">
+        </plurals>
+    <string name="chat_list_keyword_alerts"></string>
+    <string name="chat_list_action_unmute"></string>
+    <plurals name="chat_list_status_unread">
+        </plurals>
+    <plurals name="catch_up_card">
+        </plurals>
+    <string name="create_group"></string>
+    <string name="archive_settings_keep_folders_summary"></string>
+    <string name="mentions_back"></string>
+    <string name="create_channel_description_note"></string>
+    <string name="archive_settings_new_chats"></string>
+    <string name="catch_up_reply_to"></string>
+    <string name="catch_up_done_title"></string>
+    <string name="chat_list_edit_folders"></string>
+    <plurals name="catch_up_done_replied">
+        </plurals>
+    <string name="search_filter_all"></string>
+    <string name="search_section_messages"></string>
+    <string name="create_group_name"></string>
+    <string name="archive_settings_keep_folders"></string>
+    <string name="chat_list_locked_chats"></string>
+    <string name="chat_list_a11y_tab"></string>
+    <string name="search_filter_media"></string>
+    <string name="chat_list_focus_pill_until"></string>
+    <plurals name="chat_list_a11y_unread_topics">
+        </plurals>
+    <string name="stories_upload_sent"></string>
+    <string name="archive_settings_title"></string>
+    <string name="chat_list_focus_off_summary"></string>
+    <string name="search_filter_messages"></string>
+    <string name="chat_list_folder_empty_body"></string>
+    <string name="chat_list_a11y_sent"></string>
+    <string name="mentions_loading"></string>
+    <string name="chat_list_a11y_muted"></string>
+    <string name="new_chat_loading"></string>
+    <string name="feed_earlier"></string>
+    <string name="chat_list_connected"></string>
+    <plurals name="chat_list_archive_chat_count">
+        </plurals>
+    <string name="feed_action_forward"></string>
+    <string name="search_no_results_title"></string>
+    <string name="feed_action_mark_channel_unread"></string>
+    <plurals name="chat_list_a11y_unread_community_chats">
+        </plurals>
+    <string name="feed_caught_up"></string>
+    <string name="notification_prompt_open_settings"></string>
+    <string name="restore_prompt_title_folder"></string>
+    <string name="feed_mark_all_cancel"></string>
+    <string name="create_link_taken"></string>
+    <plurals name="chat_list_a11y_unread_chats">
+        </plurals>
+    <string name="notification_prompt_body"></string>
+    <string name="mentions_title"></string>
+    <string name="search_a11y_no_results"></string>
+    <string name="chat_list_badge_scam"></string>
+    <plurals name="chat_list_community_chats">
+        </plurals>
+    <string name="create_group_no_members"></string>
+    <string name="chat_list_title"></string>
+    <string name="feed_post_more"></string>
+    <plurals name="chat_list_a11y_unread_posts">
+        </plurals>
+    <plurals name="catch_up_done_minutes">
+        </plurals>
+    <string name="mentions_retry"></string>
+    <string name="chat_list_archive_row_swipe_hide"></string>
+    <plurals name="chat_list_selected">
+        </plurals>
+    <string name="create_channel_photo"></string>
+    <string name="feed_read_here_older"></string>
+    <string name="archive_settings_keep_unmuted_summary"></string>
+    <string name="create_link_characters"></string>
+    <string name="chat_list_updating"></string>
+    <string name="chat_list_archive_row_hidden"></string>
+    <string name="create_auto_delete_day"></string>
+    <string name="feed_back"></string>
+    <string name="chat_list_action_mute"></string>
+    <string name="search_remove_recent"></string>
+    <string name="create_auto_delete_week"></string>
+    <plurals name="stories_upload_title">
+        </plurals>
+    <string name="create_link_consecutive_underscores"></string>
+    <string name="drafts_loading"></string>
+    <plurals name="catch_up_minutes_left">
+        </plurals>
+    <string name="notification_prompt_blocked_title"></string>
+    <string name="create_private"></string>
+    <string name="catch_up_progress"></string>
+    <plurals name="search_a11y_results">
+        </plurals>
+    <string name="chat_list_focus_by_hand"></string>
+    <string name="catch_up_stamp_skip"></string>
+    <string name="search_no_results_body"></string>
+    <string name="create_auto_delete"></string>
+    <string name="archive_settings_new_chats_footer"></string>
+    <string name="chat_list_retry"></string>
+    <string name="chat_list_focus_pill_spoken"></string>
+    <string name="search_filter_contacts"></string>
+    <string name="chat_list_focus_pill"></string>
+    <string name="create_add"></string>
+    <plurals name="mentions_a11y_unread_chats">
+        </plurals>
+    <string name="feed_bookmarked"></string>
+    <string name="search_posts_search"></string>
+    <string name="search_username" translatable="false"></string>
+    <string name="search_no_media_body"></string>
+    <string name="chat_list_feed_tab"></string>
+    <plurals name="feed_unread">
+        </plurals>
+    <string name="chat_list_mark_all_as_read"></string>
+    <string name="notification_prompt_blocked_body"></string>
+    <string name="unanswered_dismiss"></string>
+    <string name="search_section_chats"></string>
+    <string name="feed_link_copied"></string>
+    <string name="chat_list_a11y_marked_unread"></string>
+    <string name="search_no_media_title"></string>
+    <string name="catch_up_mark_as_read"></string>
+    <string name="new_chat"></string>
+    <string name="catch_up_include_muted_summary"></string>
+    <string name="chat_list_action_unarchive"></string>
+    <string name="archive_settings_error"></string>
+    <string name="chat_list_swipe_read"></string>
+    <string name="feed_search_placeholder"></string>
+    <string name="chat_list_badge_fake"></string>
+    <string name="search_no_links_body"></string>
+    <string name="chat_list_focus_switch"></string>
+    <string name="chat_list_search"></string>
+    <string name="chat_list_focus_off"></string>
+    <string name="create_channel_name"></string>
+    <string name="mentions_earlier"></string>
+    <string name="archive_settings_row_full"></string>
+    <string name="chat_list_community_menu"></string>
+    <string name="restore_prompt_title_file"></string>
+    <string name="chat_list_a11y_reaction"></string>
+    <string name="feed_action_mark_read"></string>
+    <string name="stories_posting_percent"></string>
+    <plurals name="catch_up_unread">
+        </plurals>
+    <string name="catch_up_empty_title"></string>
+    <string name="feed_error_title"></string>
+    <string name="stories_upload_waiting"></string>
+    <string name="feed_filter_all"></string>
+    <string name="create_group_name_error"></string>
+    <string name="catch_up_include_muted"></string>
+    <string name="restore_prompt_body"></string>
+    <string name="create_link"></string>
+    <string name="chat_list_action_pin"></string>
+    <string name="create_channel_type"></string>
+    <string name="stories_upload_stop"></string>
+    <string name="create_next"></string>
+    <string name="feed_show_read"></string>
+    <plurals name="catch_up_review_skipped">
+        </plurals>
+    <string name="chat_list_locked_chats_summary"></string>
+    <string name="archive_settings_row_hidden_summary"></string>
+    <string name="archive_settings_keep_unmuted"></string>
+    <string name="chat_list_community_separately"></string>
+    <string name="restore_prompt_choose"></string>
+    <string name="stories_upload_view"></string>
+    <string name="create_not_added_ok"></string>
+    <string name="chat_list_select"></string>
+    <plurals name="stories_upload_failed_title">
+        </plurals>
+    <string name="drafts_back"></string>
+    <string name="chat_list_draft"></string>
+    <string name="chat_list_a11y_sender_text"></string>
+    <string name="create_public"></string>
+    <string name="chat_list_action_mark_unread"></string>
+    <string name="chat_list_focus_keep"></string>
+    <string name="chat_list_focus_keep_hour"></string>
+    <string name="create_auto_delete_off"></string>
+    <string name="create_link_first_letter"></string>
+    <string name="create_not_added_text_channel"></string>
+    <string name="archive_settings_kept_footer"></string>
+    <string name="catch_up_empty_body"></string>
+    <plurals name="search_posts_left">
+        </plurals>
+    <string name="create_link_for_sale"></string>
+    <string name="chat_list_folder_empty_title"></string>
+    <string name="archive_settings_new_chats_unavailable"></string>
+    <string name="archive_settings_new_chats_summary"></string>
+    <string name="chat_list_action_delete"></string>
+    <string name="feed_poll_share"></string>
+    <string name="feed_filter_reset"></string>
+    <string name="stories_your_story"></string>
+    <string name="chat_list_open_topic"></string>
+    <string name="chat_list_your_profile"></string>
+    <string name="feed_ad_from"></string>
+    <string name="feed_filter_mark_all"></string>
+    <string name="create_auto_delete_off_note"></string>
+    <string name="create_link_available"></string>
+    <string name="chat_list_archived_chats"></string>
+    <string name="feed_search"></string>
+    <string name="chat_list_clear_selection"></string>
+    <string name="chat_list_archive_row_menu"></string>
+    <string name="stories_a11y_seen"></string>
+    <string name="create_not_added_share"></string>
+    <plurals name="search_posts_offer">
+        </plurals>
+    <string name="search_section_recent"></string>
+    <string name="feed_loading"></string>
+    <string name="feed_poll_anonymous"></string>
+    <string name="archive_settings_loading"></string>
+    <string name="search_section_global"></string>
+    <string name="chat_list_a11y_mention"></string>
+    <string name="notification_prompt_not_now"></string>
+    <string name="create_auto_delete_note"></string>
+    <string name="new_chat_no_contacts"></string>
+    <string name="chat_list_focus_until_off"></string>
+    <plurals name="stories_count">
+        </plurals>
+    <string name="create_skip"></string>
+    <string name="restore_prompt_not_now"></string>
+    <string name="create_search_clear"></string>
+    <string name="notification_prompt_allow"></string>
+    <string name="feed_open_in_channel"></string>
+    <string name="feed_mark_all_body"></string>
+    <string name="notification_prompt_title"></string>
+    <plurals name="chat_list_archived_many">
+        </plurals>
+    <string name="create_link_loading"></string>
+    <string name="new_chat_contact"></string>
+    <plurals name="chat_list_status_mentions">
+        </plurals>
+    <string name="chat_list_a11y_pinned"></string>
+    <string name="chat_list_archive_empty_body"></string>
+    <string name="search_searching"></string>
+    <string name="search_retry"></string>
+    <string name="new_chat_contacts"></string>
+    <plurals name="feed_read_here">
+        </plurals>
+    <string name="create_no_results"></string>
+    <string name="drafts_empty_title"></string>
+    <string name="create_private_note"></string>
+    <string name="chat_list_action_unpin"></string>
+    <string name="create_link_copy"></string>
+    <string name="search_filter_chats"></string>
+    <string name="chat_list_all_chats"></string>
+    <plurals name="catch_up_mentions">
+        </plurals>
+    <string name="chat_list_a11y_pending"></string>
+    <string name="search_back"></string>
+    <string name="catch_up_skip"></string>
+    <string name="search_section_links"></string>
+    <string name="chat_list_swipe_unread"></string>
+    <string name="catch_up_settings_title"></string>
+    <string name="catch_up_send_and_next"></string>
+    <string name="feed_title"></string>
+    <string name="chat_list_empty_body"></string>
+    <string name="feed_search_hint_body"></string>
+</resources>
