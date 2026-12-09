@@ -230,43 +230,29 @@ The owner's decisions of 2026-11-23 and 2026-11-24, in two parts that can go sid
 off in Settings (`REQUIREMENTS.md` §5.10).
 
 The rest of the review of 2026-11-23, in this order:
-1. [ ] `MainActivity` handles rotation, folding, resizing and dark mode without being recreated (`configChanges`, as
+1. [x] `MainActivity` handles rotation, folding, resizing and dark mode without being recreated (`configChanges`, as
    the call and media activities already do), each screen checked (owner, 2026-11-24)
-2. [ ] ntgcalls linked with a version script, `--gc-sections` and packed relocations: about 1–1.5 MB off the arm64 APK
+2. [x] ntgcalls linked with a version script, `--gc-sections` and packed relocations: about 1–1.5 MB off the arm64 APK
    (owner, 2026-11-24)
 3. [x] detekt rules for what is banned today only by discipline: `GlobalScope`, `runBlocking`, `composed {}`,
    `SubcomposeAsyncImage`. The five `runBlocking` calls that remain return a result an API needs before it returns
    (push, the media data source, call encryption), off the main thread, each suppressed with its reason (2026-12-05)
-4. [ ] The Compose stability configuration made true: the plain `List`, `Set` and `Map` properties of
+4. [x] The Compose stability configuration made true: the plain `List`, `Set` and `Map` properties of
    `core.domain.model` become immutable collections, or the configuration stops calling them stable
 5. [x] `docs/PERFORMANCE.md` says how budgets are checked (`compare.py` on the owner's phone before each release, not
    CI); a memory benchmark for "chat list idle"; JankStats added where the doc names it, or removed from the doc
-6. [ ] `ChatViewModel` split into parts, with no change in behaviour, before the features below touch it
-7. [ ] The message menu's blur stops re-rendering while stickers and typing dots animate under it
-8. [ ] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
-   rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
-   reporter without work per scroll frame (it reports exactly what it does today)
+7. [x] The message menu's blur stops re-rendering while stickers and typing dots animate under it
 9. [x] Rendering: no path clips on scrolling content (polygon avatars, custom emoji; §5); shared-element setup only on
    the tapped bubble; no hidden emoji text under static stickers; the video player's buffer sized for local files; call
    video set up off the main thread; the emoji panel's cells cached. By decision (2026-12-05), the connected bot
    keyboard buttons, the document download button and segmented list rows keep the path clips Material gives them
-10. [ ] The channel feed local-first (§3): what TDLib has on the phone before any request to the server
-11. [ ] Chat list: sub-flows shared, not collected several times; one swipe state per row; no exception thrown on each
+11. [x] Chat list: sub-flows shared, not collected several times; one swipe state per row; no exception thrown on each
     navigation; the widget's chat picker off the main thread
-12. [ ] Profile and benchmark journeys for calls and stories
-13. [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
-    allocations, QR scanning cropped to its frame
-14. [ ] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
-    warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143)
+12. [x] Profile and benchmark journeys for calls and stories
 15. [x] Start: the wait for TDLib's sign-in state (`PG:loginKnown`, about 220 ms of v2.5.0's 612 ms cold start);
     the first frame starts from the last known sign-in state (ADR 0050)
 16. [x] Start: v2.3.0 measured on the same account, to separate the database's growth from the code (v2.5.0's cold
     start to the first frame is 456 ms, 2.3.0's baseline 383)
-
-Translations (the owner, on Weblate):
-- [ ] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
-  needs to ship
-- [ ] Brazilian Portuguese added
 
 Features, in this order:
 - [x] Notes and names on this phone: a private note on any chat, and a chat's own name for you, both in backups
@@ -279,7 +265,6 @@ Features, in this order:
 - [x] A Quick Settings tile that blurs message text and photos until tapped
 - [x] Listen to posts: Android's on-device text-to-speech reads a message or a channel's unread posts aloud
 - [x] Proxies: added from a QR code, their speed tested, and a working one chosen when the current one fails
-- [ ] Two-line compact chat list rows, if the owner wants them after trying the one-line rows
 
 ## v2.7.0
 
@@ -330,6 +315,29 @@ From the second review of 2026-11-26, what is not fixed before v2.6.0 (owner dec
 - [x] `ChatViewModel` after its split: one way to read the current history, each state owned once, its internal types
   in their own files
 - [x] Tests: a backup from an older release restores; the daily digest's and birthdays' schedulers
+
+## v2.8.0
+
+What v2.6.0 planned and v2.7.0 did not finish.
+
+The rest of the review of 2026-11-23, in this order:
+- [ ] `ChatViewModel` split into parts, with no change in behaviour, before the features below touch it
+- [ ] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
+  rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
+  reporter without work per scroll frame (it reports exactly what it does today)
+- [ ] The channel feed local-first (§3): what TDLib has on the phone before any request to the server
+- [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
+  allocations, QR scanning cropped to its frame
+- [ ] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
+  warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143)
+
+Translations (the owner, on Weblate):
+- [ ] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
+  needs to ship
+- [ ] Brazilian Portuguese added
+
+Features, in this order:
+- [ ] Two-line compact chat list rows, if the owner wants them after trying the one-line rows
 
 ## Later
 
