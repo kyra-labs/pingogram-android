@@ -9,7 +9,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
-## [2.7.0] - 2026-12-08
+## [2.7.0] - 2026-12-09
 
 ### Added
 - Video stickers play in the conversation, on Android 10 and later; on earlier versions they show their picture. Up
