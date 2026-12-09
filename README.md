@@ -7,7 +7,7 @@
 
 <h3>A fast, private Telegram client for Android, in Material 3 Expressive.</h3>
 
-<!-- Google Play: hidden until the listing is approved; restore from git history -->
+<a href="https://play.google.com/store/apps/details?id=dev.kyralabs.pingogram"><img src="docs/images/google-play-badge.png" height="54" alt="Get it on Google Play"></a>
 <a href="https://github.com/kyra-labs/pingogram-android/releases/latest"><img src="docs/images/github-badge.png" height="54" alt="Get it on GitHub"></a>
 <a href="https://url.cloud.huawei.com/CXKdcPQ1DW"><img src="docs/images/appgallery-badge.png" height="54" alt="Explore it on AppGallery"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/kyra-labs/pingogram-android"><img src="docs/images/obtainium-badge.png" height="54" alt="Get it on Obtainium"></a>
@@ -250,11 +250,11 @@ from your phone's wallpaper by default. They follow your GitHub light or dark th
 
 Pingogram needs Android 8.0 or newer and installs alongside other Telegram apps.
 
-<!-- Google Play: hidden until the listing is approved; restore from git history -->
 | Get it from | New messages while Pingogram is closed |
 |---|---|
+| **[Google Play](https://play.google.com/store/apps/details?id=dev.kyralabs.pingogram)**<br>For phones with Google Play services | Google's push service, as other apps use; nothing to set up |
 | **[GitHub](https://github.com/kyra-labs/pingogram-android/releases/latest), plain APK**<br>Without Google's services | Settings → Notifications → **Push through UnifiedPush**, with a push app such as [ntfy](https://ntfy.sh), or **Keep connected** |
-| **[GitHub](https://github.com/kyra-labs/pingogram-android/releases/latest), `-gms` APK**<br>For phones with Google Play services | Google's push service, as other apps use; nothing to set up |
+| **[GitHub](https://github.com/kyra-labs/pingogram-android/releases/latest), `-gms` APK**<br>For phones with Google Play services, outside the store | Google's push service, as other apps use; nothing to set up |
 | **[AppGallery](https://url.cloud.huawei.com/CXKdcPQ1DW)**<br>For Huawei phones | The plain build: UnifiedPush or Keep connected |
 | **[Obtainium](https://github.com/ImranR98/Obtainium)**<br>Updates straight from GitHub | The build its APK filter picks: `arm64-v8a\.apk$` plain, `arm64-v8a-gms\.apk$` with Google's push |
 
@@ -331,5 +331,5 @@ services and Firebase libraries, which the `gms` build uses for push notificatio
 ([LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)). The components above keep their own licenses.
 
 "Telegram" is a trademark of Telegram FZ-LLC; Pingogram is an independent project, not affiliated with Telegram.
-Google Play is a trademark of Google LLC. HUAWEI and AppGallery are trademarks of Huawei
+Google Play and the Google Play logo are trademarks of Google LLC. HUAWEI and AppGallery are trademarks of Huawei
 Technologies Co., Ltd.; GitHub is a trademark of GitHub, Inc.; Google Sans Flex and Material Symbols are Google's.
