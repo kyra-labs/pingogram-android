@@ -1,3 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="sponsored_premium_required"></string>
+    <string name="sponsored_additional_info"></string>
+    <string name="sponsored_about"></string>
+    <string name="sponsored_premium_note"></string>
+    <string name="sponsored_report"></string>
+    <string name="sponsored_ads_hidden"></string>
+    <string name="sponsored_reported"></string>
+    <string name="sponsored_report_back"></string>
+    <string name="sponsored_about_recommended"></string>
+    <string name="sponsored_label"></string>
+    <string name="sponsored_label_recommended"></string>
+    <string name="sponsored_report_failed"></string>
+    <string name="sponsored_advertiser"></string>
+    <string name="sponsored_no_app"></string>
+    <string name="sponsored_about_text"></string>
+</resources>
