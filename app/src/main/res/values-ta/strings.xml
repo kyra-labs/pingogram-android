@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false"></string>
+    <!-- Navigation bar and rail labels -->
+    <string name="nav_chats"></string>
+    <string name="nav_contacts"></string>
+    <string name="nav_settings"></string>
+    <!-- The search button next to the navigation bar and at the top of the rail -->
+    <!-- The Settings tab's long press (docs/adr/0031-multiple-accounts.md): the device's accounts. -->
+    <string name="account_menu_switch"></string>
+    <string name="account_menu_add"></string>
+    <string name="account_menu_current"></string>
+    <plurals name="account_menu_unread_chats">
+        </plurals>
+    <!-- App shortcuts (res/xml/shortcuts.xml), shown when the launcher icon is long-pressed: the short label at most
+         about 10 characters, the long one where the launcher has room -->
+    <string name="shortcut_new_chat"></string>
+    <string name="shortcut_new_chat_long"></string>
+    <string name="shortcut_search"></string>
+    <string name="shortcut_search_long"></string>
+    <string name="shortcut_saved_messages"></string>
+    <string name="shortcut_saved_messages_long"></string>
+    <!-- The home screen widget of recent chats (docs/adr/0017-home-screen-widget.md): its name and description in the
+         launcher's widget list, its title and "New chat" button, the messages it shows instead of chats -->
+    <!-- The unread counter widget (board 33): its name and description in the launcher's widget list, what it shows
+         under the count, when nothing is unread, and what screen readers hear. -->
+    <string name="widget_unread_label"></string>
+    <string name="widget_unread_description"></string>
+    <string name="widget_unread_unread"></string>
+    <plurals name="widget_unread_mentions">
+        </plurals>
+    <string name="widget_unread_all_read"></string>
+    <string name="widget_unread_signed_out"></string>
+    <string name="widget_unread_locked"></string>
+    <!-- The Quick compose widget (board 33). -->
+    <string name="widget_compose_label"></string>
+    <string name="widget_compose_description"></string>
+    <string name="widget_compose_new"></string>
+    <string name="widget_compose_message"></string>
+    <string name="widget_compose_voice"></string>
+    <string name="widget_compose_new_description"></string>
+    <string name="widget_compose_voice_description"></string>
+    <!-- The Conversation widget (board 33): one chat's newest messages and a reply. -->
+    <string name="widget_conversation_label"></string>
+    <string name="widget_conversation_description"></string>
+    <string name="widget_conversation_choose"></string>
+    <string name="widget_conversation_sign_in"></string>
+    <string name="widget_conversation_failed"></string>
+    <string name="widget_conversation_retry"></string>
+    <string name="widget_conversation_empty"></string>
+    <!-- The Conversation widget while the privacy screen keeps message text off the home screen (FR-X25). -->
+    <string name="widget_privacy_screen"></string>
+    <!-- The reply field's placeholder -->
+    <string name="widget_conversation_reply"></string>
+    <!-- Spoken by screen readers for the reply button: "Reply to Trip" -->
+    <string name="widget_conversation_reply_to"></string>
+    <!-- The chat picker the widget's "Choose a chat" opens in the app -->
+    <string name="widget_conversation_picker_title"></string>
+    <string name="widget_conversation_picker_search"></string>
+    <string name="widget_conversation_picker_clear"></string>
+    <string name="widget_conversation_picker_none"></string>
+    <!-- The small reply sheet the widget's Reply opens: "Reply to" over the chat's name -->
+    <string name="widget_reply_to"></string>
+    <string name="widget_reply_placeholder"></string>
+    <string name="widget_reply_send"></string>
+    <string name="widget_recent_chats_label"></string>
+    <string name="widget_recent_chats_description"></string>
+    <string name="widget_title"></string>
+    <string name="widget_new_chat"></string>
+    <string name="widget_signed_out"></string>
+    <string name="widget_locked"></string>
+    <string name="widget_no_chats"></string>
+    <!-- In place of a secret chat's last message, which stays off the home screen -->
+    <string name="widget_secret_chat"></string>
+    <!-- A group's last message after its sender: "Alice: Hi there" -->
+    <string name="widget_preview_sender"></string>
+    <!-- Spoken by screen readers for a muted chat in the widget. -->
+    <string name="widget_muted"></string>
+    <!-- Spoken by screen readers for a chat with an unread mention in the widget, shown as "@". -->
+    <string name="widget_unread_mention"></string>
+    <plurals name="widget_unread_messages">
+        </plurals>
+    <!-- The conversation pane beside the chat list on large screens, while no chat is open -->
+    <string name="chats_no_chat_selected_title"></string>
+    <string name="chats_no_chat_selected_body"></string>
+    <!-- Telegram links (tg://, t.me) opened from another app or tapped in the app (docs/adr/0013-deep-links.md) -->
+    <!-- Shown while a link is looked up for longer than a moment, with a button that stops it -->
+    <string name="link_opening"></string>
+    <string name="link_opening_cancel"></string>
+    <string name="link_not_supported"></string>
+    <!-- A link that cannot open where the app is now (outside the main screens) -->
+    <string name="link_not_yet"></string>
+    <string name="link_open_in_browser"></string>
+    <string name="link_no_browser"></string>
+    <!-- REQUIREMENTS.md FR-X27: the proxy in use stopped connecting; %1$s is the new proxy's name or address. -->
+    <string name="proxy_switched"></string>
+    <!-- A link with a login code (t.me/login/…): Pingogram never enters it, as someone may be logging in with it -->
+    <string name="link_login_code"></string>
+    <string name="link_not_found_username"></string>
+    <string name="link_not_found_phone_number"></string>
+    <string name="link_not_found_user_token"></string>
+    <string name="link_not_found_message"></string>
+    <string name="link_not_found_chat"></string>
+    <!-- A link to a bot's Mini App (t.me/bot/app) that the bot does not have -->
+    <string name="link_not_found_mini_app"></string>
+    <!-- A link to a bot's Mini App while Settings → Chats → "Mini Apps" is off; its action opens that page -->
+    <string name="link_mini_apps_off"></string>
+    <string name="link_mini_apps_settings"></string>
+    <!-- A Mini App's link while Android System WebView is too old to run it; its action opens WebView's app page -->
+    <string name="link_mini_apps_webview_outdated"></string>
+    <string name="link_mini_apps_update_webview"></string>
+    <!-- The banner above every screen of the demo for app store reviewers (sample chats on the phone, without a Telegram account). The label starts it, then the separator and the text. -->
+    <string name="demo_banner_label"></string>
+    <string name="demo_banner_separator" translatable="false"></string>
+    <string name="demo_banner_text"></string>
+    <!-- Quick Settings tiles (docs/DESIGN_SYSTEM.md §13.13, boards 31 and 33): their labels at most about 15 characters -->
+    <string name="tile_focus"></string>
+    <!-- The privacy screen's Quick Settings tile (REQUIREMENTS.md FR-X25) and its state below its name. -->
+    <string name="tile_privacy_screen"></string>
+    <string name="tile_privacy_screen_on"></string>
+    <string name="tile_privacy_screen_off"></string>
+    <string name="tile_focus_off"></string>
+    <!-- The Focus tile's subtitle while a profile is on: its name (%1$s) and when it ends (%2$s, a time such as 18:00) -->
+    <string name="tile_focus_until"></string>
+    <string name="tile_new_message"></string>
+</resources>
