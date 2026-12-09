@@ -1248,8 +1248,6 @@
     <string name="settings_show_stories_summary">Кольца историй над чатами. Если выключить, Pingogram не загружает там истории</string>
     <string name="settings_edit_folders_button">Кнопка изменения папок</string>
     <string name="settings_edit_folders_button_summary">Показывает кнопку в конце вкладок папок</string>
-    <string name="settings_show_feed_tab">Показывать вкладку «Лента»</string>
-    <string name="settings_show_feed_tab_summary">Ставит самые новые публикации каналов, на которые вы подписаны, первыми во вкладках папок</string>
     <string name="settings_chat_type_icons">Значки типов чатов</string>
     <string name="settings_chat_type_icons_summary">Показывает значок перед названиями групп и каналов</string>
     <string name="settings_folder_tabs">Вкладки папок</string>

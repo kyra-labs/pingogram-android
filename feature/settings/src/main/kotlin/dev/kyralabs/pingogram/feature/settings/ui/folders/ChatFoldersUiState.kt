@@ -83,11 +83,6 @@ sealed interface ChatFoldersEvent {
         val show: Boolean,
     ) : ChatFoldersEvent
 
-    /** "Show Feed tab" turned on or off. */
-    data class SetShowFeedTab(
-        val show: Boolean,
-    ) : ChatFoldersEvent
-
     /** "Unread counters" turned on or off. */
     data class SetShowFolderTabCounters(
         val show: Boolean,

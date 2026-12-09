@@ -1184,8 +1184,6 @@
     <string name="settings_show_stories_summary">உங்கள் அரட்டைகளுக்கு மேலே ஸ்டோரி வளையங்கள். ஆஃப் செய்தால், Pingogram அங்கே ஸ்டோரிகளை ஏற்றாது</string>
     <string name="settings_edit_folders_button">கோப்புறைகளைத் திருத்தும் பொத்தான்</string>
     <string name="settings_edit_folders_button_summary">கோப்புறைத் தாவல்களின் முடிவில் ஒரு பொத்தானைக் காட்டும்</string>
-    <string name="settings_show_feed_tab">ஃபீட் தாவலைக் காட்டு</string>
-    <string name="settings_show_feed_tab_summary">நீங்கள் பின்தொடரும் சேனல்களின் புதிய பதிவுகளைக் கோப்புறைத் தாவல்களில் முதலில் வைக்கும்</string>
     <string name="settings_chat_type_icons">அரட்டை வகை ஐகான்கள்</string>
     <string name="settings_chat_type_icons_summary">குழுக்கள் மற்றும் சேனல்களின் பெயர்களுக்கு முன் ஒரு சின்னத்தைக் காட்டும்</string>
     <string name="settings_folder_tabs">கோப்புறைத் தாவல்கள்</string>

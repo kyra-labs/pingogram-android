@@ -37,7 +37,6 @@ data class ChatListUiState(
     val content: ChatListContent = ChatListContent.Loading,
     val connection: ConnectionStatus = ConnectionStatus.Ready,
     val folderTabs: ImmutableList<FolderTab> = persistentListOf(),
-    val feedTab: FeedTab? = null,
     val selectedFolderId: Int? = null,
     val archive: ArchiveEntry? = null,
     val hasLockedChats: Boolean = false,
@@ -67,11 +66,10 @@ internal data class FolderBarState(
     val tabs: ImmutableList<FolderTab>,
     val selectedFolderId: Int?,
     val isSelecting: Boolean,
-    val feedTab: FeedTab?,
 )
 
 internal val ChatListUiState.folderBar: FolderBarState
-    get() = FolderBarState(folderTabs, selectedFolderId, isSelecting = selection != null, feedTab)
+    get() = FolderBarState(folderTabs, selectedFolderId, isSelecting = selection != null)
 
 /**
  * What the Chats tab's header says (`docs/DESIGN_SYSTEM.md` §6 "Chat list top bar"; owner decision 2026-11-06), kept
@@ -182,16 +180,6 @@ data class CommunityEntry(
 ) {
     override fun toString() = "CommunityEntry(id=$id, chats=${chats.size}, isExpanded=$isExpanded, …)"
 }
-
-/**
- * The Channel feed's tab (`docs/DESIGN_SYSTEM.md` §6 "Channel feed"), first in the folder row while the user follows
- * [channelCount] channels, 2 or more: their [unreadCount] unread posts. It opens the feed rather than a list.
- */
-@Immutable
-data class FeedTab(
-    val unreadCount: Int,
-    val channelCount: Int,
-)
 
 /** The folder id of the "Keyword alerts" tab ([FolderTab.KeywordAlerts]), which no TDLib folder has. */
 internal const val KEYWORD_ALERTS_FOLDER_ID = Int.MIN_VALUE

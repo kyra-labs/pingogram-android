@@ -197,7 +197,6 @@ internal fun ChatListScreen(
                 header,
                 stories,
                 onEditFolder,
-                onOpenFeed = headerActions?.openFeed ?: {},
             )
         }
         SelectionToolbarHost(
@@ -259,7 +258,6 @@ private fun ChatListBody(
     header: @Composable () -> Unit,
     stories: (@Composable (Modifier) -> Unit)?,
     onEditFolder: ((folderId: Int?) -> Unit)?,
-    onOpenFeed: () -> Unit,
 ) {
     val state = rememberShownList(uiState, listStates, folderSwitch)
     val hasStories = stories != null
@@ -267,8 +265,7 @@ private fun ChatListBody(
     ScrollToTopOnReselect(ChatsRoute, shownListState, enabled = state.kind == ChatListKind.Chats)
     val folderLists = remember { FolderLists() }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val showsFeedTab = uiState.feedTab != null && LocalChatSwipes.current.feedTab
-    val showsTabs = uiState.kind == ChatListKind.Chats && (uiState.folderTabs.isNotEmpty() || showsFeedTab)
+    val showsTabs = uiState.kind == ChatListKind.Chats && uiState.folderTabs.isNotEmpty()
     val folderBar = remember { FolderBarSpace() }
     ContentSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { sheetPadding ->
         // Below the folder bar while it shows, read in the layout phase (FolderBarSpace).
@@ -283,7 +280,7 @@ private fun ChatListBody(
                 if (showsTabs) {
                     // The same modifier while the padding is: the bar then skips when only the rows change.
                     val sides = remember(sheetPadding) { Modifier.padding(sheetPadding.sidesOnly()) }
-                    FolderBar(uiState.folderBar, onEvent, onEditFolder, onOpenFeed, folderBar, sides)
+                    FolderBar(uiState.folderBar, onEvent, onEditFolder, folderBar, sides)
                 }
                 Box(Modifier.fillMaxSize().folderSwipe(uiState, folderSwitch, neighbours, onEvent)) {
                     folderLists.of(state.selectedFolderId)(

@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
  * - **Unanswered**: its button, while a private chat waits for an answer, opens their page ([openUnanswered],
  *   `REQUIREMENTS.md` FR-X22).
  * - **Focus**: the Focus switcher's "Manage" opens Settings → Focus ([openFocus], board 31).
- * - **Feed**: the Feed tab, first in the folder row, opens the Channel feed ([openFeed], `REQUIREMENTS.md` FR-X5).
  * - **Restore**: the restore card above the list opens Backup & restore restoring a backup ([openBackup], by its
  *   document URI; `docs/adr/0039-local-backup-and-restore.md`).
  */
@@ -38,26 +37,8 @@ class ChatListHeaderActions(
     val openDrafts: () -> Unit = {},
     val openUnanswered: () -> Unit = {},
     val openFocus: () -> Unit = {},
-    val openFeed: () -> Unit = {},
     val openBackup: (document: String) -> Unit = {},
 ) {
     /** Search shows, docked or as its own destination: the search button is away. */
     val isSearchOpen: Boolean get() = searchOpen.value
-
-    /** The same actions, the Feed tab doing [open] instead: on two panes, the feed docks in the list pane. */
-    fun withOpenFeed(open: () -> Unit): ChatListHeaderActions =
-        ChatListHeaderActions(
-            search = search,
-            searchOpen = searchOpen,
-            openSearch = openSearch,
-            openAccount = openAccount,
-            accountMenu = accountMenu,
-            openCatchUp = openCatchUp,
-            openMentions = openMentions,
-            openDrafts = openDrafts,
-            openUnanswered = openUnanswered,
-            openFocus = openFocus,
-            openFeed = open,
-            openBackup = openBackup,
-        )
 }

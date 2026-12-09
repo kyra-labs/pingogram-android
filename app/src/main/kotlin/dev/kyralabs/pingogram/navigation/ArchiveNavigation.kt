@@ -11,14 +11,13 @@ import dev.kyralabs.pingogram.feature.chats.navigation.archiveScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.archiveSettingsScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.catchUpScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.draftsScreen
-import dev.kyralabs.pingogram.feature.chats.navigation.feedScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.mentionsScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.unansweredScreen
 
 /**
  * The archived chats, pushed above the Chats tab as a conversation is, and their settings, pushed above them, and
- * Catch-up, Mentions & replies, Drafts and the Channel feed; a chat opens with [openChat], a topic a forum's row names
- * pushed as its chat would be, and a mention, reply or feed post pushes its chat at the message.
+ * Catch-up, Mentions & replies, Drafts and Unanswered; a chat opens with [openChat], a topic a forum's row names
+ * pushed as its chat would be, and a mention or reply pushes its chat at the message.
  */
 internal fun NavGraphBuilder.archive(
     navController: NavHostController,
@@ -47,17 +46,6 @@ internal fun NavGraphBuilder.archive(
         onBack = { navController.popBackStack() },
         onReply = { chatId ->
             navController.navigate(ChatRoute(chatId, focusComposer = true)) { launchSingleTop = true }
-        },
-    )
-    // The Channel feed, pushed above the Chats tab from its Feed tab: a post it opens pushes its channel at the post,
-    // and a post's "Forward" opens the forward sheet above it.
-    feedScreen(
-        onBack = { navController.popBackStack() },
-        onOpenPost = { chatId, messageId ->
-            navController.navigate(ChatRoute(chatId, messageId)) { launchSingleTop = true }
-        },
-        onForward = { chatId, messageIds ->
-            navController.navigate(ForwardRoute(chatId, messageIds)) { launchSingleTop = true }
         },
     )
 }

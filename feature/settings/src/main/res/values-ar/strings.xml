@@ -1312,8 +1312,6 @@
     <string name="settings_show_stories_summary">حلقات القصص فوق دردشاتك. وعند الإيقاف، لا يحمّل Pingogram أي قصص هناك</string>
     <string name="settings_edit_folders_button">زر تعديل المجلدات</string>
     <string name="settings_edit_folders_button_summary">يعرض زرًا في نهاية تبويبات المجلدات</string>
-    <string name="settings_show_feed_tab">إظهار تبويب الخلاصة</string>
-    <string name="settings_show_feed_tab_summary">يضع أحدث المنشورات من القنوات التي تتابعها أولًا في تبويبات المجلدات</string>
     <string name="settings_chat_type_icons">أيقونات نوع الدردشة</string>
     <string name="settings_chat_type_icons_summary">يعرض رمزًا قبل أسماء المجموعات والقنوات</string>
     <string name="settings_folder_tabs">تبويبات المجلدات</string>
