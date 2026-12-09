@@ -580,16 +580,15 @@
     <string name="bookmark_tag_delete">Delete %1$s</string>
     <string name="bookmark_tag_move_up">Move up</string>
     <string name="bookmark_tag_move_down">Move down</string>
-    <string-array name="bookmark_tag_colors">
-        <item>Color: Red</item>
-        <item>Color: Orange</item>
-        <item>Color: Violet</item>
-        <item>Color: Green</item>
-        <item>Color: Teal</item>
-        <item>Color: Blue</item>
-        <item>Color: Pink</item>
-        <item>Color: Gold</item>
-    </string-array>
+    <!-- The tag color swatches' names, spoken by screen readers, in the order of res/values/arrays.xml. -->
+    <string name="bookmark_tag_color_red">Color: Red</string>
+    <string name="bookmark_tag_color_orange">Color: Orange</string>
+    <string name="bookmark_tag_color_violet">Color: Violet</string>
+    <string name="bookmark_tag_color_green">Color: Green</string>
+    <string name="bookmark_tag_color_teal">Color: Teal</string>
+    <string name="bookmark_tag_color_blue">Color: Blue</string>
+    <string name="bookmark_tag_color_pink">Color: Pink</string>
+    <string name="bookmark_tag_color_gold">Color: Gold</string>
     <!-- The question before deleting a tag: %1$s is its name. -->
     <string name="bookmark_tag_delete_title">Delete “%1$s”?</string>
     <!-- What deleting a tag does to the bookmarks that have other tags too. -->
