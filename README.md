@@ -2,24 +2,19 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo_full_dark.svg">
-  <img src="art/logo_full.svg" alt="Pingogram" width="320">
+  <img src="art/logo_full.svg" alt="Pingogram" width="280">
 </picture>
 
 <h3>A fast, private Telegram client for Android, in Material 3 Expressive.</h3>
 
-<p>
 <!-- Google Play: hidden until the listing is approved; restore from git history -->
-<a href="https://github.com/kyra-labs/pingogram-android/releases/latest"><img src="docs/images/github-badge.png" height="60" alt="Get it on GitHub"></a>
-<a href="https://url.cloud.huawei.com/CXKdcPQ1DW"><img src="docs/images/appgallery-badge.png" height="60" alt="Explore it on AppGallery"></a>
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/kyra-labs/pingogram-android"><img src="docs/images/obtainium-badge.png" height="60" alt="Get it on Obtainium"></a>
-</p>
+<a href="https://github.com/kyra-labs/pingogram-android/releases/latest"><img src="docs/images/github-badge.png" height="54" alt="Get it on GitHub"></a>
+<a href="https://url.cloud.huawei.com/CXKdcPQ1DW"><img src="docs/images/appgallery-badge.png" height="54" alt="Explore it on AppGallery"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/kyra-labs/pingogram-android"><img src="docs/images/obtainium-badge.png" height="54" alt="Get it on Obtainium"></a>
 
-<p>
-  <a href="https://github.com/kyra-labs/pingogram-android/actions/workflows/ci.yml"><img src="https://github.com/kyra-labs/pingogram-android/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/kyra-labs/pingogram-android/releases"><img src="https://img.shields.io/github/v/release/kyra-labs/pingogram-android?label=release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPL v3"></a>
-  <a href="https://hosted.weblate.org/engage/pingogram/"><img src="https://hosted.weblate.org/widget/pingogram/svg-badge.svg" alt="Translation status"></a>
-</p>
+<sub><a href="#highlights">Highlights</a> · <a href="#screenshots">Screenshots</a> ·
+<a href="#download-and-install">Download</a> · <a href="CHANGELOG.md">What's new</a> ·
+<a href="docs/ROADMAP.md">Roadmap</a> · <a href="https://hosted.weblate.org/engage/pingogram/">Translate</a></sub>
 
 <!-- Generated from the Roborazzi goldens; regenerate with tools/readme/screenshots.sh -->
 <picture>
@@ -31,8 +26,7 @@
 
 Pingogram is an open-source Telegram client for Android, written from scratch in Kotlin and Jetpack Compose on
 [TDLib](https://github.com/tdlib/td), Telegram's official client library. Sign in with your Telegram account and keep
-all your chats: what changes is the app around them. No analytics, no ads, no trackers. Pingogram talks only to
-Telegram, through TDLib.
+all your chats: what changes is the app around them. No analytics, no ads, no trackers.
 
 > [!NOTE]
 > Pingogram is an independent project, **not** affiliated with Telegram. It uses Telegram's official client library
@@ -40,17 +34,122 @@ Telegram, through TDLib.
 
 ## Highlights
 
-- **Material 3 Expressive, all the way.** Google Sans Flex type, expressive shapes, spring motion, dynamic color, and
-  layouts that adapt from phones to tablets and foldables.
-- **Chats in your wallpaper's colors.** *New in 2.4.* Photos, patterns or colors for your account or a single chat; a
-  chat with a wallpaper takes its colors from it, and one wallpaper page previews it all before you apply.
-- **A Feed of your channels.** Their newest posts as one list, unread first, plus Catch-up for unread chats and a page
-  of the messages that mention or reply to you.
-- **Private by design.** Nothing leaves your phone except to Telegram. Bookmarks, reminders, snippets and keyword
-  alerts stay on this phone, and backups are encrypted with a password you choose.
-- **Calls.** End-to-end encrypted voice and video calls, group voice chats with video, and live streams.
-- **Fast on purpose.** Start-up, scrolling and opening a chat are measured on a real phone against
-  [performance budgets](docs/PERFORMANCE.md) before every release.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <b>Material 3 Expressive</b><br>
+      Google Sans Flex, expressive shapes, spring motion and dynamic color, in layouts that adapt from phones to
+      tablets and foldables.
+    </td>
+    <td width="50%" valign="top">
+      <b>Your wallpaper's colors</b><br>
+      A chat with a wallpaper takes its colors from it, and with Chat wallpaper colors the whole app does too, in light
+      and dark.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>Feed and Catch-up</b><br>
+      Your channels' newest posts in one list, unread first. Catch-up steps through your unread chats one at a time.
+    </td>
+    <td width="50%" valign="top">
+      <b>Private by design</b><br>
+      Bookmarks, reminders, notes and names stay on your phone, and backups are encrypted with your password.
+      <a href="PRIVACY.md">What leaves your phone</a>.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>Calls</b><br>
+      End-to-end encrypted voice and video calls that ring like phone calls, group voice chats with video, and live
+      streams.
+    </td>
+    <td width="50%" valign="top">
+      <b>Fast on purpose</b><br>
+      Start-up, scrolling and opening a chat are measured on a real phone against
+      <a href="docs/PERFORMANCE.md">performance budgets</a> before every release.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <b>Mini Apps</b><br>
+      <i>New in 2.7.</i> Bots' own apps open from their buttons, menus and links once you turn them on. Your
+      phone number, location and files reach a bot only when you allow it.
+    </td>
+    <td width="50%" valign="top">
+      <b>UnifiedPush</b><br>
+      <i>New in 2.7.</i> Without Google's services, new messages wake Pingogram through a push app such as
+      ntfy, instead of a connection kept open.
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><b>Every feature</b></summary>
+
+#### Chats and the chat list
+
+- Folders as tabs that slide with your finger, pinned chats grouped at the top, unread, mention and reaction badges,
+  typing and online status, drafts, the archive, swipe to archive or mark as read, and multi-select with a floating
+  toolbar.
+- **Feed:** the newest posts from the channels you follow as one list, unread first, with its own search, filter,
+  reactions and "Open in channel". **Catch-up** steps through your unread chats; **Mentions & replies** collects the
+  messages that mention you or reply to you.
+- **Unanswered** lists private chats where the other person wrote last and you haven't answered for days; **Cleanup
+  suggestions** offers chats you haven't opened for months to mute, archive or leave. Neither acts on its own.
+- Your own names and private notes for groups, channels, bots and people who aren't your contacts, kept on your phone.
+- Stories above the chats: watch, react, share and post them, with viewers for your own and story albums on profiles.
+- Search across your chats, contacts, public chats and channels, and messages, with the people you write to most.
+
+#### Conversations
+
+- Paged history that opens at the first unread message, formatted text, replies, forwards, link previews and
+  reactions; photos and albums, videos, GIFs and video stickers that play in the chat, stickers, voice and round video
+  messages, music, documents, polls, locations and contacts; a full-screen media viewer.
+- Wallpapers for your account (light and dark apart) and for a single chat: photos, patterns and colors, with the
+  chat in the wallpaper's colors, a blurred top bar and the message box floating over it.
+- Write with formatting, silent and scheduled send, synced drafts and snippets (type `/` and a name); reply, edit,
+  pin, react, forward, select, report and save; attach photos, videos, files, location, contacts and polls; record
+  voice messages; emoji and sticker panel, with your emoji packs if you have Telegram Premium.
+- Voice messages at 1.5× or 2× and with silences skipped; "Listen" reads posts aloud with a voice on your phone;
+  "Add to calendar" and "Open in maps" for dates and addresses in a message, found on your phone.
+- Groups and channels in color (each person's own hue, role labels), rich channel posts, comment threads, forum
+  topics and secret chats with a self-destruct timer. Muted words collapse group messages you'd rather not see.
+- Bots: command menus, inline buttons, keyboards, inline bots ("@gif cats"), Start and Mini Apps.
+
+#### Calls and notifications
+
+- End-to-end encrypted voice and video calls with the four emojis to compare; they ring like phone calls, on the lock
+  screen too, and work with your headset, car and watch.
+- Picture-in-picture, screen sharing, group voice chats with video, live streams, and group calls by link.
+- Notifications per chat with reply and mark as read, settings and exceptions per kind of chat, a test notification,
+  and a quiet daily digest of your unread chats, mentions and reminders.
+
+#### Settings, privacy and your data
+
+- Your account and profile, privacy, blocked users, active sessions, two-step verification, a passcode lock with
+  fingerprint or face, and a privacy screen that blurs messages until you tap them.
+- Appearance: system, light or dark theme, AMOLED black, contrast, your phone's or your chat wallpaper's colors or one
+  of 14 color themes, message text size, bubble corners and a compact or detailed chat header.
+- Backup & restore of what Pingogram keeps only on this phone (settings, bookmarks, reminders, keyword alerts,
+  snippets, and your notes and names for chats), encrypted with your password, by hand or automatically.
+- Proxies for every account, from a link or a QR code, with a speed test and a switch to a working one.
+- Data and storage, language, and "Send feedback or report a bug", which prepares a report you read and share
+  yourself.
+- Permissions are asked only when you use what needs them, with the reason first: notifications, the microphone, the
+  location you send, contacts (only if you turn on contacts sync) and the camera.
+
+#### The rest of Android
+
+- A floating navigation bar on phones, a navigation rail with list-detail on larger screens, edge-to-edge, predictive
+  back, and layouts that hold up at 200% font size and with TalkBack.
+- Telegram links (`tg://`, `t.me` and more) open in Pingogram; QR codes for login, joining and your own profile;
+  sharing into Pingogram from other apps; a recent chats widget and app shortcuts.
+- Sign in with your phone number (every code type), two-step verification, QR code login or a new account.
+
+**Not yet:** games and payments. The [roadmap](docs/ROADMAP.md) lists what is left.
+
+</details>
 
 ## Screenshots
 
@@ -137,7 +236,7 @@ Telegram, through TDLib.
     <td align="center" colspan="3">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tablet-dark.png">
-        <img src="docs/screenshots/tablet-light.png" alt="Chat list and conversation side by side on a tablet" width="640">
+        <img src="docs/screenshots/tablet-light.png" alt="Chat list and conversation side by side on a tablet" width="100%">
       </picture>
       <br><sub>Chat list and chat side by side on tablets and foldables</sub>
     </td>
@@ -147,100 +246,21 @@ Telegram, through TDLib.
 <sub>From the app's screenshot tests, with sample data and in the brand colors; on Android 12+ the app takes its colors
 from your phone's wallpaper by default. They follow your GitHub light or dark theme.</sub>
 
-## Features
-
-<details>
-<summary><b>Chats and the chat list</b></summary>
-
-- Folders as tabs that slide with your finger, pinned chats grouped at the top, unread, mention and reaction badges,
-  typing and online status, drafts, the archive, swipe to archive or mark as read, and multi-select with a floating
-  toolbar.
-- **Feed:** the newest posts from the channels you follow as one list, unread first, with its own search, filter,
-  reactions and "Open in channel". **Catch-up** steps through your unread chats; **Mentions & replies** collects the
-  messages that mention you or reply to you.
-- Stories above the chats: watch, react, share and post them, with viewers for your own and story albums on profiles.
-- Search across your chats, contacts, public chats and channels, and messages, with the people you write to most.
-
-</details>
-
-<details>
-<summary><b>Conversations</b></summary>
-
-- Paged history that opens at the first unread message, formatted text, replies, forwards, link previews and
-  reactions; photos and albums, videos, GIFs, stickers (animated too), voice and round video messages, music,
-  documents, polls, locations and contacts; a full-screen media viewer.
-- Wallpapers for your account (light and dark apart) and for a single chat: photos, patterns and colors, with the
-  chat in the wallpaper's colors, a blurred top bar and the message box floating over it.
-- Write with formatting, silent and scheduled send, synced drafts and snippets (type `/` and a name); reply, edit,
-  pin, react, forward, select, report and save; attach photos, videos, files, location, contacts and polls; record
-  voice messages; emoji and sticker panel.
-- Voice messages at 1.5× or 2× and with silences skipped; "Add to calendar" and "Open in maps" for dates and
-  addresses in a message, found on your phone.
-- Groups and channels in color (each person's own hue, role labels), rich channel posts, comment threads, forum
-  topics and secret chats with a self-destruct timer.
-- Bots: command menus, inline buttons, keyboards, inline bots ("@gif cats") and Start.
-
-</details>
-
-<details>
-<summary><b>Calls and notifications</b></summary>
-
-- End-to-end encrypted voice and video calls with the four emojis to compare; they ring like phone calls, on the lock
-  screen too, and work with your headset, car and watch.
-- Picture-in-picture, screen sharing, group voice chats with video, live streams, and group calls by link.
-- Notifications per chat with reply and mark as read, settings and exceptions per kind of chat, and "Keep connected"
-  for the builds without Google services.
-
-</details>
-
-<details>
-<summary><b>Settings, privacy and your data</b></summary>
-
-- Your account and profile, privacy, blocked users, active sessions, two-step verification, and a passcode lock with
-  fingerprint or face.
-- Appearance: system, light or dark theme, AMOLED black, contrast, your wallpaper's colors or one of 13 color themes,
-  message text size and bubble corners.
-- Backup & restore of what Pingogram keeps only on this phone (settings, bookmarks, reminders, keyword alerts and
-  snippets), encrypted with your password, by hand or automatically.
-- Data and storage, language, and "Send feedback or report a bug", which prepares a report you read and share
-  yourself.
-- Permissions are asked only when you use what needs them, with the reason first: notifications, the microphone, the
-  location you send, contacts (only if you turn on contacts sync) and the camera.
-
-</details>
-
-<details>
-<summary><b>The rest of Android</b></summary>
-
-- A floating navigation bar on phones, a navigation rail with list-detail on larger screens, edge-to-edge, predictive
-  back, and layouts that hold up at 200% font size and with TalkBack.
-- Telegram links (`tg://`, `t.me` and more) open in Pingogram; QR codes for login, joining and your own profile;
-  sharing into Pingogram from other apps; a recent chats widget and app shortcuts.
-- Sign in with your phone number (every code type), two-step verification, QR code login or a new account.
-
-</details>
-
-**Not yet:** Mini Apps, games and payments, and sending custom emoji. The [roadmap](docs/ROADMAP.md) lists what is left.
-
-## Download
-
-<!-- Google Play: hidden until the listing is approved; restore from git history -->
-<a href="https://github.com/kyra-labs/pingogram-android/releases/latest"><img src="docs/images/github-badge.png" height="60" alt="Get it on GitHub"></a>
-<a href="https://url.cloud.huawei.com/CXKdcPQ1DW"><img src="docs/images/appgallery-badge.png" height="60" alt="Explore it on AppGallery"></a>
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/kyra-labs/pingogram-android"><img src="docs/images/obtainium-badge.png" height="60" alt="Get it on Obtainium"></a>
+## Download and install
 
 Pingogram needs Android 8.0 or newer and installs alongside other Telegram apps.
 
 <!-- Google Play: hidden until the listing is approved; restore from git history -->
-- **GitHub:** the APKs on the [Releases page](https://github.com/kyra-labs/pingogram-android/releases). The plain APKs
-  have no Google services: turn on Settings → Notifications → "Keep connected" to get messages while Pingogram is
-  closed. The APKs ending in `-gms` use Google's push service instead. Both are the same app, and one replaces the
-  other with your data kept. Use `-universal.apk` unless you know your phone's ABI, and verify it with
-  `SHA256SUMS.txt`.
-- **AppGallery** (Huawei phones): the plain build, so turn on "Keep connected"; offered in every country AppGallery
-  serves except India.
-- **[Obtainium](https://github.com/ImranR98/Obtainium)** installs from the GitHub releases and keeps Pingogram updated.
-  Set the APK filter to `arm64-v8a\.apk$` (most phones) or `arm64-v8a-gms\.apk$` for Google's push service.
+| Get it from | Pick it if | New messages while Pingogram is closed |
+|---|---|---|
+| [GitHub](https://github.com/kyra-labs/pingogram-android/releases/latest), plain APK | you want no Google services | Settings → Notifications → **Push through UnifiedPush**, with a push app such as [ntfy](https://ntfy.sh), or **Keep connected** |
+| [GitHub](https://github.com/kyra-labs/pingogram-android/releases/latest), `-gms` APK | your phone has Google Play services | Google's push service, as other apps use; nothing to set up |
+| [AppGallery](https://url.cloud.huawei.com/CXKdcPQ1DW) | you have a Huawei phone | The plain build: UnifiedPush or Keep connected |
+| [Obtainium](https://github.com/ImranR98/Obtainium) | you want updates straight from GitHub | The build its APK filter picks: `arm64-v8a\.apk$` plain, `arm64-v8a-gms\.apk$` with Google's push |
+
+- The plain and `-gms` APKs are the same app: one replaces the other and keeps your data.
+- Use `-universal.apk` unless you know your phone's ABI, and check it against `SHA256SUMS.txt`.
+- AppGallery offers Pingogram in every country it serves except India.
 
 ## Translations
 
