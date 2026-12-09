@@ -58,7 +58,6 @@ import dev.kyralabs.pingogram.core.domain.repository.SponsoredMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.TypingStatusRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.VoiceNoteRepository
-import dev.kyralabs.pingogram.core.ui.text.messagePreviewText
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.trace.tracedUntilFirstValue
@@ -98,7 +97,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.dates.DateTimeSheet
 import dev.kyralabs.pingogram.feature.chat.ui.directmessages.messageChannelButton
 import dev.kyralabs.pingogram.feature.chat.ui.directmessages.withMessageChannel
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatForwarding
-import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ForwardSheet
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.GiveawayInfoSheet
@@ -323,7 +321,7 @@ import java.util.concurrent.TimeUnit.SECONDS
 @Suppress(
     "LongParameterList",
     // One part per feature of the conversation, each its own class; the state mapping, the event routing, the replied
-    // messages, the lookups, the message features and the bots' parts are held elsewhere. The composer's, the message
+    // messages, the lookups, the message features, the bots' and the composer's parts are held elsewhere. The message
     // actions' and the selection's parts are made here until they move into holders over ChatPartContext. The two
     // constructors' parameter lists stay: tests use one, Hilt the other.
     "LargeClass",
@@ -640,87 +638,48 @@ class ChatViewModel internal constructor(
     /** Where the round video message playing shows its picture: the surface its bubble draws; null when it has none. */
     var videoNoteSurface: Surface? by playback::videoSurface
 
-    private val composer: ChatComposer =
-        ChatComposer(
-            chatId = chatId,
-            repository = messageRepository,
-            actions = messageActionRepository,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            drafts = thread.drafts(chatRepository.chat(chatId)),
-            messageOf = { id -> loadedMessage(id) ?: composerTargets[id] },
-            onEffect = { effectChannel.trySend(it) },
-            log = log,
-        )
-
-    /** Whether picked photos and videos go without compression by default (Data and storage). */
-    private val originalQualityByDefault =
-        sendsPhotosInOriginalQuality.stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    private val attachments =
-        ChatAttachments(
-            chatId = chatId,
-            repository = thread.attachments(attachmentRepository),
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            replies = composer,
-            onEffect = { effectChannel.trySend(it) },
-            originalByDefault = { originalQualityByDefault.value },
-            pollLimits = { pollRepository.limits() },
-            now = { clock.now().epochSecond },
-        )
-
-    private val recorder =
-        ChatRecorder(
-            chatId = chatId,
-            recorder = voiceRecorder,
-            repository = thread.voiceNotes(voiceNoteRepository),
-            video = videoNotes.recorder,
-            videoNotes = thread.videoNotes(videoNotes.repository),
-            settings = videoNotes.settings,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            replies = composer,
-            clock = recordingClock,
-            onStart = { playback.pause() },
-            onEffect = { effectChannel.trySend(it) },
-            log = log,
-        )
-
-    private val shares =
-        ChatShares(chatId, shareInbox, onScreen.asStateFlow(), composer, attachments, viewModelScope) {
-            effectChannel.trySend(ChatEffect.RecordVoiceNow)
-        }
-
-    /** Replying to a message in another chat, both ways ([ChatReplyElsewhere]). */
-    private val replyElsewhere =
-        ChatReplyElsewhere(
-            chatId = chatId,
-            targets = ChatTargets(chatRepository, searchRepository, userRepository, groupRepository, viewModelScope),
-            inbox = shareInbox,
-            onScreen = onScreen.asStateFlow(),
-            composer = composer,
-            previewOf = { id ->
-                loadedMessage(id)?.let { messagePreviewText(it, userRepository.myUserId.value) { null } }
-            },
-            scope = viewModelScope,
+    /** The composer and what it sends, records and replies with ([ChatComposerParts]). */
+    private val composerParts =
+        ChatComposerParts(
+            parts = parts,
+            repositories = repositories,
+            sources =
+                ComposerSources(
+                    actions = messageActionRepository,
+                    recording =
+                        ComposerRecording(
+                            voice = voiceRecorder,
+                            voiceNotes = thread.voiceNotes(voiceNoteRepository),
+                            video = videoNotes,
+                            videoNotes = thread.videoNotes(videoNotes.repository),
+                            clock = recordingClock,
+                        ),
+                    sendAs = sendAsRepository,
+                    shareInbox = shareInbox,
+                    polls = pollRepository,
+                ),
+            conversation =
+                ComposerConversation(
+                    drafts = thread.drafts(chatRepository.chat(chatId)),
+                    onScreen = onScreen.asStateFlow(),
+                    originalByDefault = sendsPhotosInOriginalQuality,
+                    now = { clock.now().epochSecond },
+                    onRecordStart = { playback.pause() },
+                ),
             dispatcher = dispatcher,
-            onEffect = { effectChannel.trySend(it) },
+            log = log,
         )
+    private val composer = composerParts.composer
+    private val composerTargets = composerParts.targets
+    private val attachments = composerParts.attachments
+    private val recorder = composerParts.recorder
+    private val shares = composerParts.shares
+    private val replyElsewhere = composerParts.replyElsewhere
+    private val mediaReplacement = composerParts.mediaReplacement
+    private val sendAs = composerParts.sendAs
 
     /** The chat picker of "Reply in another chat"; null while it is closed. Kept out of [uiState]. */
     val replyChatsSheet: StateFlow<ReplyChatsSheet?> get() = replyElsewhere.sheet
-
-    /** Replacing the media of the message being edited ([ChatMediaReplacement]). */
-    private val mediaReplacement =
-        ChatMediaReplacement(
-            chatId = chatId,
-            repository = thread.attachments(attachmentRepository),
-            composer = composer,
-            attachments = attachments,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
 
     /** The voice or video message being recorded in the composer; null while there is none. */
     val voiceRecording: StateFlow<VoiceRecordingUiState?> get() = recorder.state
@@ -730,16 +689,6 @@ class ChatViewModel internal constructor(
 
     /** The camera's preview while a video message records, for the round preview; null otherwise. */
     val videoNotePreview: StateFlow<SurfaceRequest?> = videoNotes.recorder.preview
-
-    private val sendAs =
-        ChatSendAs(
-            chatId = chatId,
-            chats = chatRepository,
-            users = userRepository,
-            repository = sendAsRepository,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
 
     private val joining = ChatJoining(chatId, chatJoinRepository, viewModelScope) { effectChannel.trySend(it) }
 
@@ -815,9 +764,6 @@ class ChatViewModel internal constructor(
 
     /** The self-destruct timer or encryption key sheet of a secret chat; null while none is open. */
     val secretChatSheet: StateFlow<SecretChatSheet?> get() = secret.sheet
-
-    /** The messages the composer's bars show that are not loaded. */
-    private val composerTargets = ComposerTargets(chatId, messageRepository, viewModelScope, composer::onMessageGone)
 
     /** The latest chat, history, user and composer, for the message actions; null while the chat is not known. */
     private val actionContext: suspend () -> ActionContext? = {
