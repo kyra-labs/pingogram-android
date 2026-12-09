@@ -1101,20 +1101,24 @@ class ChatViewModel internal constructor(
             .combine(joining.isJoining) { state, isJoining -> state.withJoining(isJoining) }
             .combine(messageChannel) { state, button -> state.withMessageChannel(button) }
             .combine(pinned.bar) { state, bar -> state.copy(pinnedBar = bar) }
-            .combine(botButtons.pending) { state, pending -> state.withPendingButtons(pending) }
-            .combine(translation.bubbles.combine(summaries.bubbles, ::withSummaries)) { state, translations ->
+            .combine(botButtons.pending) { state, pending ->
+                state.withPendingButtons(pending, features.overlays.pendingButtons)
+            }.combine(translation.bubbles.combine(summaries.bubbles, ::withSummaries)) { state, translations ->
                 state.withTranslations(translations, features.overlays.translations)
             }.combine(translation.bar) { state, bar -> state.copy(translateBar = bar) }
             .combine(scheduled.bar) { state, bar -> state.copy(scheduledBar = bar) }
             .combine(transcripts?.bubbles ?: flowOf(persistentMapOf())) { state, transcripts ->
-                state.withTranscripts(transcripts, canTranscribe = this.transcripts?.isAvailable == true)
+                val canTranscribe = this.transcripts?.isAvailable == true
+                state.withTranscripts(transcripts, canTranscribe, features.overlays.transcripts)
             }.combine(search.highlight) { state, terms -> state.withSearchMatch(terms, features.overlays.search) }
             .combine(keywordShown) { state, shown -> state.withKeywordMatch(shown, features.overlays.keyword) }
-            .combine(polls.choices) { state, choices -> state.withPollChoices(choices) }
-            .combine(pollOptions.adding) { state, adding -> state.withPollAdding(adding) }
-            .combine(checklists.changes) { state, changes -> state.withChecklists(changes) }
-            .combine(richMessages.state) { state, rich -> state.withRichMessages(rich) }
-            .flowOn(dispatcher)
+            .combine(polls.choices) { state, choices -> state.withPollChoices(choices, features.overlays.pollChoices) }
+            .combine(pollOptions.adding) { state, adding -> state.withPollAdding(adding, features.overlays.pollAdding) }
+            .combine(checklists.changes) { state, changes ->
+                state.withChecklists(changes, features.overlays.checklists)
+            }.combine(richMessages.state) { state, rich ->
+                state.withRichMessages(rich, features.overlays.richMessages)
+            }.flowOn(dispatcher)
             .tracedUntilFirstValue(OpenChatTrace.UI_STATE_FIRST)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
 
