@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * [TdlibChatRepository.chatList] shares one sorted list among its collectors (`docs/PERFORMANCE.md` §3): the chat
- * list's tab, the Feed tab's count and the header's mention count sort the main list once per change, not once each.
+ * list's tab and the header's mention count sort the main list once per change, not once each.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TdlibChatListSharingTest {
