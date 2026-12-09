@@ -325,19 +325,79 @@ The rest of the review of 2026-11-23, in this order:
 - [ ] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
   rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
   reporter without work per scroll frame (it reports exactly what it does today)
-- [ ] The channel feed local-first (§3): what TDLib has on the phone before any request to the server
 - [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
   allocations, QR scanning cropped to its frame
 - [ ] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
   warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143)
 
+What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
+the misses for v2.7.0):
+- [ ] Idle chat list memory: 230–267 MB PSS against `docs/PERFORMANCE.md` §1's 120 MB, the first PSS reading. Of the
+  benchmark's 261 MB median: graphics 95, native heap 84, code 38, Java heap 33, system 5. Find what holds the
+  graphics and native memory (buffers and bitmaps; TDLib's caches and decoders), then the owner sets the budget in an
+  ADR
+- [ ] Chat list scroll back under budget: P90 9.7 ms against 8 and 4 frames over 32 ms against 0 with the profile
+  (v2.5.0: 7.5 ms and 1); frames past their deadline rose from 49% to 74%, while stutter stayed at 0.25%. First a
+  run of v2.5.0's build and the new one side by side on the same account, to tell the code from the account and the
+  phone's temperature
+- [ ] `CallsAndStoriesBenchmark.recentCalls` measures frames: its trace had none in either mode
+- [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
+  Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
+
 Translations (the owner, on Weblate):
-- [ ] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
-  needs to ship
+- [x] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
+  needs to ship (2026-12-09)
 - [ ] Brazilian Portuguese added
 
 Features, in this order:
 - [ ] Two-line compact chat list rows, if the owner wants them after trying the one-line rows
+
+The Material 3 Expressive audit of 2026-12-08 (`docs/audit/m3-expressive-full-audit-2026-12.md`, finding ids in
+brackets) and the owner's review of the same day, decided by the owner on 2026-12-09.
+
+Fixes, in this order:
+- [ ] Settings pages: the expanded title starts lower and further in, as in Android's Settings; the storage page's
+  "used on this device" on the baseline of the size; the colored switch row's start padding and height as Android's;
+  on each page, icons on every group or on none (SP-19)
+- [ ] Pinned messages: the collapsing title stays below the back arrow and the content below the status bar; "jump to
+  message" lands on that message; pinned media shown in full and usable (photos, videos and files open and play)
+- [ ] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
+  the navigation pill; the body, a sent message's status and the composer area change with motion (MM-01 to MM-03); a
+  cancelled back gesture animates back (PB-02)
+- [ ] Chat list: space below the unread and Catch-up counts when the header is expanded, and below its buttons when
+  collapsed; Mentions and Replies open and close with Search's motion, with any other mismatch found on the way; badges,
+  a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07)
+- [ ] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
+- [ ] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02
+- [ ] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
+  AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
+
+Design changes, each shown in before and after screenshots first:
+- [ ] Page and tab titles at normal width (`wdth` 100), keeping their roundness and weight (TY-07)
+- [ ] Colored icon circles only on the main Settings page; inner pages show plain icons in the text color
+  (`docs/DESIGN_SYSTEM.md` §13.10 changes with it)
+- [ ] No trailing chevrons on settings rows
+- [ ] No blur or gradient behind the floating navigation bar
+- [ ] The predictive back preview keeps the leaving screen opaque and only scales it (PB-01, the audit's small option)
+- [ ] Emphasized type only for unread, selected and primary items (TY-03, TY-04)
+
+Ripples stay the platform's own, as overscroll does: One UI draws its own effect.
+
+Settings and features:
+- [ ] The Feed removed, with its code; CO-01, DV-01 and the Feed's other findings go with it
+- [ ] A Chats setting to show or hide Catch-up, on by default
+- [ ] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
+  removed
+- [ ] Shouts: a setting with a one-line explanation and a small preview, on by default
+- [ ] Voice messages and music keep playing in the background, with a media session and its controls (NA-01). It adds a
+  foreground-service permission, which the owner approved; the owner merges that PR
+- [ ] `material3` 1.5.0 stable, once confirmed released (G-01); the owner merges it, as it changes
+  `gradle/libs.versions.toml`
+- [ ] After the fixes: a sticker pack's sheet from a sticker in a chat (add, share, copy link, remove); emoji
+  suggestions after a `:` from TDLib's emoji search; images, GIFs and stickers from the keyboard or the clipboard
+  (NA-03); Material's letter spacing for scripts Google Sans Flex does not cover (TY-02)
+
+Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a manifest change).
 
 ## Later
 
