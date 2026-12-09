@@ -332,10 +332,12 @@ The rest of the review of 2026-11-23, in this order:
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):
-- [ ] Idle chat list memory: 230–267 MB PSS against `docs/PERFORMANCE.md` §1's 120 MB, the first PSS reading. Find
-  where it goes (Java heap, native heap, graphics, code), then the owner sets the budget in an ADR
+- [ ] Idle chat list memory: 230–267 MB PSS against `docs/PERFORMANCE.md` §1's 120 MB, the first PSS reading. Of the
+  benchmark's 261 MB median: graphics 95, native heap 84, code 38, Java heap 33, system 5. Find what holds the
+  graphics and native memory (buffers and bitmaps; TDLib's caches and decoders), then the owner sets the budget in an
+  ADR
 - [ ] Chat list scroll back under budget: P90 9.7 ms against 8 and 4 frames over 32 ms against 0 with the profile
-  (v2.5.0: 7.5 ms and 1). First a run of v2.5.0's build and the new one side by side on the same account, to tell the
+  (v2.5.0: 7.5 ms and 1); frames past their deadline rose from 49% to 74%, while stutter stayed at 0.25%. First a run of v2.5.0's build and the new one side by side on the same account, to tell the
   code from the account and the phone's temperature
 - [ ] `CallsAndStoriesBenchmark.recentCalls` measures frames: its trace had none in either mode
 - [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
