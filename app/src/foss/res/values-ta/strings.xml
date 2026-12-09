@@ -1,3 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="keep_connected_notification_text"></string>
+    <string name="keep_connected_channel"></string>
+    <string name="unified_push_lost_text"></string>
+    <string name="unified_push_checking"></string>
+    <string name="keep_connected_channel_description"></string>
+    <string name="unified_push_lost_title"></string>
+    <string name="keep_connected_notification_title"></string>
+    <string name="keep_connected_turn_off"></string>
+</resources>
