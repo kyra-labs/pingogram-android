@@ -9,6 +9,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Changed
+- Libraries updated: Material 3 to the stable `1.5.0`, so Pingogram no longer uses a pre-release of it.
+
 ## [2.7.0] - 2026-12-09
 
 ### Added
