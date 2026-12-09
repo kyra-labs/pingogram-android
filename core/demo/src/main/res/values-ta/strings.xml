@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The demo's sample chats (docs/adr/0034-demo-mode-for-store-review.md): made-up people, a group and a channel that
+     app store reviewers see without a Telegram account. Everything is fictional and plainly so. In message texts,
+     **two asterisks** mark bold, __two underscores__ italic and `backticks` code; keep the marks around the words
+     they format. Links stay as they are. --><resources>
+    </resources>

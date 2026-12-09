@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="bookmark_tag_colors">
+        <item>Color: Red</item>
+        <item>Color: Orange</item>
+        <item>Color: Violet</item>
+        <item>Color: Green</item>
+        <item>Color: Teal</item>
+        <item>Color: Blue</item>
+        <item>Color: Pink</item>
+        <item>Color: Gold</item>
+    </string-array>
+</resources>
