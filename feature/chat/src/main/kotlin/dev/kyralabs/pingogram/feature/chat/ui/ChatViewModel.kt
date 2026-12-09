@@ -321,9 +321,9 @@ import java.util.concurrent.TimeUnit.SECONDS
 @Suppress(
     "LongParameterList",
     // One part per feature of the conversation, each its own class; the state mapping, the event routing, the replied
-    // messages, the lookups, the message features, the bots' and the composer's parts are held elsewhere. The message
-    // actions' and the selection's parts are made here until they move into holders over ChatPartContext. The two
-    // constructors' parameter lists stay: tests use one, Hilt the other.
+    // messages, the lookups, and the message features', bots', composer's and message actions' parts are held in
+    // holders over ChatPartContext. What stays is the wiring of those holders, the state chain and the screen's
+    // lifecycle. The two constructors' parameter lists stay: tests use one, Hilt the other.
     "LargeClass",
 )
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -778,79 +778,51 @@ class ChatViewModel internal constructor(
         }
     }
 
-    private val messageActions =
-        ChatMessageActions(
-            chatId = chatId,
-            repository = messageActionRepository,
-            composer = composer,
-            scope = viewModelScope,
-            current = actionContext,
-            onEffect = { effectChannel.trySend(it) },
-            onForward = { forwarding.open(it) },
-            onSelect = { selection.select(it) },
-            onReport = { reporting.start(it) },
-            onReplyElsewhere = { replyElsewhere.open(it) },
-            inThread = topic != null,
-            onSave = { saving.save(it) },
-            onSelectionDeleted = { selection.clear() },
-            translationAction = { message ->
-                // A bubble showing its summary offers its full text back, not a translation of the summary.
-                val summary = summaries.actionFor(message)
-                listOfNotNull(translation.actionFor(message).takeIf { summary != MessageAction.ShowFullText }, summary)
-            },
-            onRetractVote = { polls.retract(it) },
-            onStopPoll = { polls.askStop(it) },
-            findInText = { message ->
-                textFinder?.find(message.content.textOrCaption.text, SECONDS.toMillis(message.date))
-                    ?: TextFindings.None
-            },
-        )
-
-    private val selection =
-        ChatSelection(
-            chatId = chatId,
-            repository = messageActionRepository,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            current = actionContext,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val reporting =
-        ChatReporting(
-            chatId = chatId,
-            repository = messageActionRepository,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-            onReported = { selection.clear() },
-        )
-
-    private val saving =
-        ChatSaving(
-            files = fileRepository,
-            storage = sharedStorageRepository,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val forwarding =
-        ChatForwarding(
-            fromChatId = chatId,
-            chats = chatRepository,
-            search = searchRepository,
-            users = userRepository,
-            groups = groupRepository,
-            actions = messageActionRepository,
-            scope = viewModelScope,
+    /** The message actions, selection, reports, saving and forwarding ([ChatMessageActionParts]). */
+    private val actionParts =
+        ChatMessageActionParts(
+            parts = parts,
+            repositories = repositories,
+            sources =
+                MessageActionSources(
+                    actions = messageActionRepository,
+                    files = fileRepository,
+                    storage = sharedStorageRepository,
+                    targetPreferences = targetPreferences,
+                ),
+            conversation =
+                MessageActionConversation(
+                    composer = composer,
+                    current = actionContext,
+                    history = ::currentHistory,
+                    inThread = topic != null,
+                    onReplyElsewhere = { replyElsewhere.open(it) },
+                ),
+            features =
+                MessageActionFeatures(
+                    translationAction = { message ->
+                        // A bubble showing its summary offers its full text back, not a translation of the summary.
+                        val summary = summaries.actionFor(message)
+                        listOfNotNull(
+                            translation.actionFor(message).takeIf { summary != MessageAction.ShowFullText },
+                            summary,
+                        )
+                    },
+                    findInText = { message ->
+                        textFinder?.find(message.content.textOrCaption.text, SECONDS.toMillis(message.date))
+                            ?: TextFindings.None
+                    },
+                    onRetractVote = { polls.retract(it) },
+                    onStopPoll = { polls.askStop(it) },
+                ),
             dispatcher = dispatcher,
-            targetPreferences = targetPreferences,
-            onEffect = { effectChannel.trySend(it) },
         )
-
-    /** The events of selection mode, reporting and saving. */
-    private val selectionEvents =
-        ChatSelectionEvents(selection, reporting, saving, messageActions, forwarding, ::currentHistory)
+    private val messageActions = actionParts.messageActions
+    private val selection = actionParts.selection
+    private val reporting = actionParts.reporting
+    private val saving = actionParts.saving
+    private val forwarding = actionParts.forwarding
+    private val selectionEvents = actionParts.selectionEvents
 
     /** The events of the message actions, the reactions, the forward sheet and the attach menu. */
     private val messageEvents =
