@@ -337,8 +337,9 @@ the misses for v2.7.0):
   graphics and native memory (buffers and bitmaps; TDLib's caches and decoders), then the owner sets the budget in an
   ADR
 - [ ] Chat list scroll back under budget: P90 9.7 ms against 8 and 4 frames over 32 ms against 0 with the profile
-  (v2.5.0: 7.5 ms and 1); frames past their deadline rose from 49% to 74%, while stutter stayed at 0.25%. First a run of v2.5.0's build and the new one side by side on the same account, to tell the
-  code from the account and the phone's temperature
+  (v2.5.0: 7.5 ms and 1); frames past their deadline rose from 49% to 74%, while stutter stayed at 0.25%. First a
+  run of v2.5.0's build and the new one side by side on the same account, to tell the code from the account and the
+  phone's temperature
 - [ ] `CallsAndStoriesBenchmark.recentCalls` measures frames: its trace had none in either mode
 - [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
   Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
