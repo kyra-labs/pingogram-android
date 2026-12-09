@@ -78,7 +78,7 @@ paths, and choose "Use existing repository: pingogram/settings" so they share on
 | File format | Android String Resource |
 | File mask | `feature/settings/src/main/res/values-*/strings.xml` |
 | Monolingual base language file | `feature/settings/src/main/res/values/strings.xml` |
-| Template for new translations | `feature/settings/src/main/res/values/strings.xml` |
+| Template for new translations | empty (a new language starts as an empty file; with the base file here, Weblate copies every string into it with no text) |
 | Edit base file | off |
 | Language code style | Android style (`values-pt-rBR`) |
 | Source language | English |
@@ -88,35 +88,52 @@ paths, and choose "Use existing repository: pingogram/settings" so they share on
 | Commit message when translating | `chore(i18n): translate {{ component_name }} into {{ language_name }}`, a blank line, then `Translation: {{ project_name }}/{{ component_name }}`, `Translate-URL: {{ url }}` and `Signed-off-by: {{ author }}` |
 | Version control parameters | Merge method `squash` (`merge_request_merge_method`); open a pull request on (`create_merge_request`) |
 
-The components (name, slug, the module directory the paths start with):
+The components (name, slug, the module directory the paths start with). Each file mask is
+`<directory>/values-*/strings.xml` and each base file `<directory>/values/strings.xml`, except where a file is named:
 
 | Component | Slug | Module directory |
 |---|---|---|
 | App | `app` | `app/src/main/res` |
-| App (GitHub builds) | `app-foss` | `app/src/foss/res` |
-| Common | `core-ui` | `core/ui/src/main/res` |
-| Notifications | `notifications` | `core/notifications/src/main/res` |
+| App (FOSS build) | `app-foss` | `app/src/foss/res` |
 | Sign-in | `auth` | `feature/auth/src/main/res` |
-| Calls | `calls` | `feature/calls/src/main/res` |
-| Chat | `chat` | `feature/chat/src/main/res` |
 | Chats | `chats` | `feature/chats/src/main/res` |
-| Contacts | `contacts` | `feature/contacts/src/main/res` |
-| Feedback | `feedback` | `feature/feedback/src/main/res` |
+| Chat | `chat` | `feature/chat/src/main/res` |
+| Shared UI | `ui` | `core/ui/src/main/res` |
+| Sponsored messages | `sponsored` | `core/ui/src/main/res`, file `strings_sponsored.xml` |
+| Notifications | `notifications` | `core/notifications/src/main/res` |
+| Profile | `profile` | `feature/profile/src/main/res` |
 | Media | `media` | `feature/media/src/main/res` |
-| Profiles | `profile` | `feature/profile/src/main/res` |
-| QR codes | `scanner` | `feature/scanner/src/main/res` |
+| Calls | `calls` | `feature/calls/src/main/res` |
+| Contacts | `contacts` | `feature/contacts/src/main/res` |
+| Mini Apps | `miniapp` | `feature/miniapp/src/main/res` |
+| QR scanner | `scanner` | `feature/scanner/src/main/res` |
+| Feedback | `feedback` | `feature/feedback/src/main/res` |
+| Demo mode | `demo` | `core/demo/src/main/res` |
 | Settings | `settings` | `feature/settings/src/main/res` |
+
+Not components: `app/src/debug` (only the untranslated debug name) and `fastlane/` (the store texts).
+
+Chat's other string files (`feature/chat/src/main/res/values/strings_*.xml`) are one component each, made by the
+**Component discovery** add-on on the Settings component (the one that owns the repository): regular expression
+`feature/chat/src/main/res/values/strings_(?P<component>[^/]*)\.xml`, file mask
+`feature/chat/src/main/res/values-*/strings_{{ component }}.xml`, monolingual base filename
+`feature/chat/src/main/res/values/strings_{{ component }}.xml`, base file for new translations empty, name
+`Chat – {{ component|title }}`, Android String Resource, "Clone add-ons from the main component" and "Remove components
+for inexistent files" on. A new `strings_*.xml` file in `feature/chat` becomes a component by itself; a new string file
+elsewhere needs a component added here.
 
 Plus a **Glossary** component (Weblate's own glossary, "Manage → Glossary"), shared by the components.
 
 Add-ons on the project (Manage → Add-ons): **Squash Git commits**, mode "All commits into one", commit message
 `chore(i18n): translations from Weblate`, "Append trailers" on (it credits every translator with `Co-authored-by:`);
-**Cleanup translation files** (drops strings the source no longer has). The pull request from `weblate` is reviewed like
-any other: CI must pass (placeholders and plurals are checked by Lint), and its title stays
-`chore(i18n): translations from Weblate`. Unlike other pull requests, it is merged with a merge commit (owner decision
-2026-11-23): Weblate's commits then reach `main` unchanged and its next update follows on. A squash merge rewrites
-them, Weblate's next update stops on a conflict, and only Repository maintenance → Reset (with no pending changes)
-clears it.
+**Cleanup translation files** (drops strings the source no longer has); **Remove blank strings** (drops strings with no
+text, so Android falls back to English instead of showing nothing). Never **Add missing languages** with a template for
+new translations set, **Prefill translation with source**, **Fill read-only strings with source** or **Automatic
+translation**: each puts text in a language that no translator wrote. The pull request from `weblate` is reviewed like
+any other: CI must pass (placeholders and plurals are checked by Lint), and its title stays `chore(i18n): translations
+from Weblate`. Unlike other pull requests, it is merged with a merge commit (owner decision 2026-11-23): Weblate's
+commits then reach `main` unchanged and its next update follows on. A squash merge rewrites them, Weblate's next update
+stops on a conflict, and only Repository maintenance → Reset (with no pending changes) clears it.
 
 The README's badge links to `https://hosted.weblate.org/engage/pingogram/` and shows
 `https://hosted.weblate.org/widget/pingogram/svg-badge.svg`; check both work once the project exists.
