@@ -4,14 +4,19 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.BotButtonStyle
 import dev.kyralabs.pingogram.core.domain.model.CallbackAnswer
 import dev.kyralabs.pingogram.core.domain.model.CallbackData
+import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.InlineKeyboardButton
 import dev.kyralabs.pingogram.core.domain.model.InlineKeyboardButtonType
+import dev.kyralabs.pingogram.core.domain.model.KeyboardButton
+import dev.kyralabs.pingogram.core.domain.model.KeyboardButtonType
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.ReplyMarkup
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotButtonPosition
@@ -23,8 +28,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -39,6 +46,9 @@ class ChatBotPartsTest : ChatViewModelHarness() {
     private fun TestScope.botParts(
         loaded: Message? = null,
         confirmsCommands: Flow<Boolean> = flowOf(false),
+        history: MutableSharedFlow<ChatHistory> = MutableSharedFlow(replay = 1),
+        chat: Flow<Chat> = emptyFlow(),
+        onOpenPoll: (requiredQuiz: Boolean?) -> Unit = {},
     ): ChatBotParts {
         val composer =
             ChatComposer(
@@ -59,7 +69,7 @@ class ChatBotPartsTest : ChatViewModelHarness() {
                     savedState = savedState,
                     scope = backgroundScope,
                     onEffect = { effects += it },
-                    history = MutableSharedFlow<ChatHistory>(replay = 1),
+                    history = history,
                     messageOf = { id -> loaded?.takeIf { it.id == id } },
                 ),
             bots =
@@ -72,7 +82,15 @@ class ChatBotPartsTest : ChatViewModelHarness() {
                     shareInbox = shareInbox,
                 ),
             repositories = ConversationRepositories(users, chats, search, groups, messages, attachments),
-            conversation = BotConversation(composer = composer, canWrite = { true }),
+            conversation =
+                BotConversation(
+                    composer = composer,
+                    topic = null,
+                    chat = chat,
+                    canWrite = { true },
+                    writable = flowOf(true),
+                    onOpenPoll = onOpenPoll,
+                ),
             dispatcher = StandardTestDispatcher(testScheduler),
             log = { logged += it },
             confirmsCommands = confirmsCommands,
@@ -113,6 +131,39 @@ class ChatBotPartsTest : ChatViewModelHarness() {
             runCurrent()
 
             assertEquals(listOf(ChatEffect.OpenUrl(URL)), effects)
+        }
+
+    @Test
+    fun `the keyboard follows the conversation's chat and history, and its poll button opens the poll form`() =
+        runTest {
+            val quiz = KeyboardButton("Quiz", BotButtonStyle.Default, KeyboardButtonType.RequestPoll(quiz = true))
+            val markup =
+                ReplyMarkup.ShowKeyboard(
+                    rows = persistentListOf(persistentListOf(quiz)),
+                    resize = false,
+                    oneTime = false,
+                    persistent = false,
+                    personal = false,
+                    placeholder = "",
+                    forceReply = false,
+                )
+            val shown = MutableSharedFlow<ChatHistory>(replay = 1)
+            shown.tryEmit(history(message(MESSAGE, PRIVATE_CHAT).copy(replyMarkup = markup)))
+            val opened = mutableListOf<Boolean?>()
+            val keyboard =
+                botParts(
+                    history = shown,
+                    chat = flowOf(chat().copy(replyMarkupMessageId = MESSAGE)),
+                    onOpenPoll = { opened += it },
+                ).keyboard
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { keyboard.state.collect {} }
+            runCurrent()
+
+            keyboard.onEvent(BotKeyboardEvent.Press(MESSAGE, BotButtonPosition(0, 0)))
+            runCurrent()
+
+            assertEquals(listOf<Boolean?>(true), opened)
+            assertTrue(effects.isEmpty())
         }
 
     private companion object {
