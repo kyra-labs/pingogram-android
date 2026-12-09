@@ -89,8 +89,8 @@ internal class ChatBotParts(
 }
 
 /**
- * Where [ChatBotParts] reach bots: their commands and Mini Apps, their starts, inline bots ([inlineBots] the topic's in a
- * topic), the buttons under their messages, and the shares those buttons hand to other chats.
+ * Where [ChatBotParts] reach bots: their commands and Mini Apps, their starts, inline bots ([inlineBots] the
+ * topic's in a topic), the buttons under their messages, and the shares those buttons hand to other chats.
  */
 internal class BotRepositories(
     val slash: SlashSources,
