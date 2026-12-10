@@ -32,6 +32,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- A small group's info page shows its members by name, not as "Deleted account".
 - Data and storage: "used on this device" now sits on the same line as the size before it.
 - The speed chip on a playing voice or round video message is easier to tap: a tap just above or below it changes
   the speed instead of landing on the waveform.
@@ -52,10 +53,6 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   switching at once.
 - Joining a group or channel, starting a bot, or a chat you can no longer write in now fades the bottom of the
   chat into its new controls, the messages moving with it, instead of jumping.
-
-### Fixed
-
-- A small group's info page shows its members by name, not as "Deleted account".
 
 ## [2.7.0] - 2026-12-09
 
