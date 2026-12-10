@@ -454,7 +454,9 @@ a row of §6 or §13 differs, this subsection wins; the rows are edited, and the
   - Bars and blocks that grow in (the pinned, translate and scheduled bars, banners, suggestions) shrink away on
     `defaultSpatialSpec` too. A fast exit stays only where §6 names one: the sticker suggestions and the floating
     navigation bar (Q-01).
-  - Fades come in on `defaultEffectsSpec` and leave on `fastEffectsSpec`, everywhere (Q-02).
+  - Fades come in on `defaultEffectsSpec` and leave on `fastEffectsSpec`, everywhere, but for small elements that pop
+    in place (a check, a dot, a badge, a small button: `popIn`), which fade in on `fastEffectsSpec` too, as Material's
+    speed by size moves small components fast (Q-02; owner decision 2026-12-09, MO-05).
   - A whole screen growing out of a button or a thumbnail (New chat, search, avatar → profile, thumbnail → media
     viewer) moves its bounds and corners on `slowSpatialSpec` on the way in and on `defaultSpatialSpec` on the way
     back, as material3's full-screen search bar expands and collapses. Shared-axis pushes keep `defaultSpatialSpec`:

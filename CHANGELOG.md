@@ -15,6 +15,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   button's progress stays smoother as new messages and updates arrive.
 - Settings pages set their big title lower and a little further in, as Android's own Settings does, and the
   colored switch at the top of a page (such as "Use raise to listen") is taller, with its text further in.
+- The lock screen, full-screen pages, the sign-in banners, the message selection bar and the in-chat search bar
+  leave with the same motion as the rest of the app.
 - Settings pages show icons only beside actions (such as "Add" or "Back up now") and items (such as a folder or a
   sticker set), so each page's rows line up; Privacy and security shows none. Settings itself keeps its icons.
 
