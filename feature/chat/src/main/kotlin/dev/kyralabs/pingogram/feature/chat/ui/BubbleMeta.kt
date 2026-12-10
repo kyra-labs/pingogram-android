@@ -18,7 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -242,28 +245,27 @@ private fun StatusIcon(
     val shown = remember { ShownStatus(status) }
     val change = remember(status) { shown.changeTo(status) }
     val tint = tintOf(status)
-    var fade: Modifier = Modifier
-    val color =
-        if (change == null) {
-            remember(tint) { ColorProducer { tint } }
-        } else {
-            val spec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-            LaunchedEffect(change) { change.progress.animateTo(1f, spec) }
-            val fromTint = tintOf(change.from)
-            val color =
-                remember(change, tint, fromTint) { ColorProducer { lerp(fromTint, tint, change.progress.value) } }
-            val from = painterResource(change.from.icon)
-            fade =
-                Modifier
-                    .drawBehind {
-                        with(from) { draw(size, 1f - change.progress.value, ColorFilter.tint(color())) }
-                    }.graphicsLayer { alpha = change.progress.value }
-            color
-        }
+    val modifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall)
+    // Drawn as any icon unless fading, so a settled state looks exactly as one that never changed.
+    if (change == null || change.isDone) {
+        Icon(painter = painterResource(status.icon), contentDescription = null, modifier = modifier, tint = tint)
+        return
+    }
+    val spec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    LaunchedEffect(change) {
+        change.progress.animateTo(1f, spec)
+        change.isDone = true
+    }
+    val fromTint = tintOf(change.from)
+    val color = remember(change, tint, fromTint) { ColorProducer { lerp(fromTint, tint, change.progress.value) } }
+    val from = painterResource(change.from.icon)
     Icon(
         painter = painterResource(status.icon),
         contentDescription = null,
-        modifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall).then(fade),
+        modifier =
+            modifier
+                .drawBehind { with(from) { draw(size, 1f - change.progress.value, ColorFilter.tint(color())) } }
+                .graphicsLayer { alpha = change.progress.value },
         tint = color,
     )
 }
@@ -289,11 +291,12 @@ private class ShownStatus(
     }
 }
 
-/** A state fading out ([from]) as the next fades in, by [progress] from 0 to 1. */
+/** A state fading out ([from]) as the next fades in, by [progress] from 0 to 1, until [isDone]. */
 private class StatusChange(
     val from: OutgoingStatus,
 ) {
     val progress = Animatable(0f)
+    var isDone by mutableStateOf(false)
 }
 
 /**
