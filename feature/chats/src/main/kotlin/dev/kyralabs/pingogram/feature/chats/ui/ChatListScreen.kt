@@ -77,6 +77,7 @@ import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
 import dev.kyralabs.pingogram.core.ui.component.LoadingIndicatorDelay
 import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarInsets
 import dev.kyralabs.pingogram.core.ui.component.ScrollToTopOnReselect
+import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.floatingToolbarInsets
 import dev.kyralabs.pingogram.core.ui.component.listRowInset
 import dev.kyralabs.pingogram.core.ui.component.plusSides
@@ -350,50 +351,53 @@ private fun FolderListContent(args: FolderListArgs) {
     val onEvent = args.onEvent
     val modifier = args.modifier
     val contentPadding = args.contentPadding
-    when (val content = state.content) {
-        ChatListContent.Loading -> {
-            val loading = stringResource(R.string.chat_list_loading)
-            Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) {
-                // Longer than TDLib takes to open at a start, so the screen stays still until the chats come.
-                DelayedLoadingIndicator(
-                    Modifier.semantics { contentDescription = loading },
-                    delay = ChatListLoadingDelay,
+    // Loading, empty, error and the chats crossfade into each other (audit MM-06); new chats in the list do not.
+    StateCrossfade(targetState = state.content, contentKey = { it::class }, label = "chatListContent") { content ->
+        when (content) {
+            ChatListContent.Loading -> {
+                val loading = stringResource(R.string.chat_list_loading)
+                Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) {
+                    // Longer than TDLib takes to open at a start, so the screen stays still until the chats come.
+                    DelayedLoadingIndicator(
+                        Modifier.semantics { contentDescription = loading },
+                        delay = ChatListLoadingDelay,
+                    )
+                }
+            }
+
+            is ChatListContent.Empty -> {
+                ChatListEmptyWithArchive(
+                    archive = state.archive,
+                    kind = state.kind,
+                    isFolder = content.isFolder,
+                    onEvent = onEvent,
+                    modifier = modifier.padding(contentPadding),
+                ) { if (state.hasLockedChats) LockedChatsRow(enabled = true) }
+            }
+
+            is ChatListContent.Error -> {
+                ChatListError(
+                    content = content,
+                    onRetry = { onEvent(ChatListEvent.Retry) },
+                    modifier = modifier.padding(contentPadding),
                 )
             }
-        }
 
-        is ChatListContent.Empty -> {
-            ChatListEmptyWithArchive(
-                archive = state.archive,
-                kind = state.kind,
-                isFolder = content.isFolder,
-                onEvent = onEvent,
-                modifier = modifier.padding(contentPadding),
-            ) { if (state.hasLockedChats) LockedChatsRow(enabled = true) }
-        }
-
-        is ChatListContent.Error -> {
-            ChatListError(
-                content = content,
-                onRetry = { onEvent(ChatListEvent.Retry) },
-                modifier = modifier.padding(contentPadding),
-            )
-        }
-
-        is ChatListContent.Content -> {
-            ChatList(
-                items = content.items,
-                pinnedCount = content.pinnedCount,
-                communities = content.communities,
-                state = state,
-                stories = args.stories,
-                listState = args.listState,
-                contentPadding = contentPadding,
-                openChatId = args.openChatId,
-                active = args.active,
-                onEvent = onEvent,
-                modifier = modifier,
-            )
+            is ChatListContent.Content -> {
+                ChatList(
+                    items = content.items,
+                    pinnedCount = content.pinnedCount,
+                    communities = content.communities,
+                    state = state,
+                    stories = args.stories,
+                    listState = args.listState,
+                    contentPadding = contentPadding,
+                    openChatId = args.openChatId,
+                    active = args.active,
+                    onEvent = onEvent,
+                    modifier = modifier,
+                )
+            }
         }
     }
 }
