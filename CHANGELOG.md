@@ -56,6 +56,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   chat into its new controls, the messages moving with it, instead of jumping.
 - Starting the back gesture on an open chat and then cancelling it lets the chat glide back to full size instead of
   snapping back.
+- "Jump to message" on the pinned messages page now lands on that message when the chat was opened from the Chats
+  tab, instead of where you had left the chat.
 
 ## [2.7.0] - 2026-12-09
 

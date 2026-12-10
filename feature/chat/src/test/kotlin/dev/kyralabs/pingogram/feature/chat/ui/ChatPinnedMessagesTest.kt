@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
@@ -223,6 +224,39 @@ class ChatPinnedMessagesTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a jump waiting as the conversation opens again lands on its message, not where the user left`() =
+        runViewModelTest {
+            val first = pinning(1, 2, 4)
+            visible(first, 3, 4, 5)
+            clear(first)
+            // The page jumped while the conversation was away (its view models cleared, as in the Chats tab).
+            pinnedJumps.request(PRIVATE_CHAT, null, 1)
+
+            val again = viewModel(handle = SavedStateHandle())
+            runCurrent()
+
+            assertEquals(AnchorTarget.Message(1), again.anchor.target)
+            assertEquals(1L, again.bar?.messageId)
+        }
+
+    @Test
+    fun `a waiting jump that fails to load leaves the conversation opening where the user left`() =
+        runViewModelTest {
+            val first = pinning(1, 2, 4)
+            visible(first, 3, 4, 5)
+            clear(first)
+            messages.onLoadAround = { _, id ->
+                if (id == GONE) Outcome.Failure(DomainError.Network) else Outcome.Success(Unit)
+            }
+            pinnedJumps.request(PRIVATE_CHAT, null, GONE)
+
+            val again = viewModel(handle = SavedStateHandle())
+            runCurrent()
+
+            assertEquals(AnchorTarget.Message(5, highlight = false, atBottom = true), again.anchor.target)
+        }
+
+    @Test
     fun `a jump for another chat or topic is left for its conversation`() =
         runViewModelTest {
             val viewModel = pinning(1, 2, 4)
@@ -245,4 +279,9 @@ class ChatPinnedMessagesTest : ChatViewModelHarness() {
             assertNull(viewModel.bar?.sender)
             assertEquals(7L, viewModel.bar?.messageId)
         }
+
+    private companion object {
+        /** A pinned message no longer there to load. */
+        const val GONE = 99L
+    }
 }
