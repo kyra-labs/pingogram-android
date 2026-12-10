@@ -364,9 +364,9 @@ Fixes, in this order:
 - [ ] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
   the navigation pill; the body, a sent message's status and the composer area change with motion (MM-01 to MM-03); a
   cancelled back gesture animates back (PB-02)
-- [ ] Chat list: space below the unread and Catch-up counts when the header is expanded, and below its buttons when
+- [x] Chat list: space below the unread and Catch-up counts when the header is expanded, and below its buttons when
   collapsed; Mentions and Replies open and close with Search's motion, with any other mismatch found on the way; badges,
-  a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07)
+  a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07) (2026-12-10)
 - [ ] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
 - [ ] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02
 - [ ] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
