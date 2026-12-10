@@ -2,8 +2,10 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
 import dev.kyralabs.pingogram.core.domain.repository.HiddenPinsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
 import kotlinx.collections.immutable.ImmutableList
@@ -51,6 +53,16 @@ class FakePinnedMessageRepository : PinnedMessageRepository {
             if (error != null) Outcome.Failure(error) else Outcome.Success(pins[chatId].orEmpty().toImmutableList())
         }.distinctUntilChanged()
     }
+
+    /** The page's pins: all of them in one page, as [pinnedMessagesOrError] gives them. */
+    override fun pinnedPages(
+        chatId: Long,
+        topic: MessageTopic?,
+        loadOlder: Flow<Unit>,
+    ): Flow<Outcome<PinnedMessages>> =
+        pinnedMessagesOrError(chatId, topic).map { loaded ->
+            loaded.map { PinnedMessages(it, it.size, reachedOldest = true) }
+        }
 
     var onUnpinAll: suspend (Long) -> Outcome<Unit> = { Outcome.Success(Unit) }
 
