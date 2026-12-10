@@ -322,7 +322,7 @@ What v2.6.0 planned and v2.7.0 did not finish.
 
 The rest of the review of 2026-11-23, in this order:
 - [x] `ChatViewModel` split into parts, with no change in behaviour, before the features below touch it
-- [ ] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
+- [x] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
   rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
   reporter without work per scroll frame (it reports exactly what it does today)
 - [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's

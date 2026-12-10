@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -153,17 +154,31 @@ internal fun ReportSponsoredViews(
             }
             if (cards.isEmpty()) return@snapshotFlow emptySet()
             val layout = listState.layoutInfo
-            val viewport = layout.viewport
-            layout.visibleItemsInfo.mapNotNullTo(HashSet()) { info ->
-                val id = cards[info.key] ?: return@mapNotNullTo null
-                val end = info.offset + info.size
-                val whole = info.offset >= 0 && end <= viewport
-                val fills = info.size > viewport && info.offset <= 0 && end >= viewport
-                id.takeIf { whole || fills }
-            }
+            layout.visibleItemsInfo.viewedCards(cards, layout.viewport)
         }.distinctUntilChanged()
             .collect { ids -> ids.forEach { currentOnEvent(SponsoredEvent.Viewed(it)) } }
     }
+}
+
+/**
+ * The ids of [cards] these entries show wholly within [viewport], or filling it; the one empty set while they show
+ * none, so a frame of a scroll past no card makes nothing.
+ */
+internal fun List<LazyListItemInfo>.viewedCards(
+    cards: Map<Any, Long>,
+    viewport: Int,
+): Set<Long> {
+    var viewed: MutableSet<Long>? = null
+    // By index: a frame of a scroll makes no iterator either.
+    for (index in indices) {
+        val info = get(index)
+        val id = cards[info.key] ?: continue
+        val end = info.offset + info.size
+        val whole = info.offset >= 0 && end <= viewport
+        val fills = info.size > viewport && info.offset <= 0 && end >= viewport
+        if (whole || fills) (viewed ?: HashSet<Long>().also { viewed = it }).add(id)
+    }
+    return viewed ?: emptySet()
 }
 
 /** The ids of the sponsored cards among these entries, by their entries' keys. */

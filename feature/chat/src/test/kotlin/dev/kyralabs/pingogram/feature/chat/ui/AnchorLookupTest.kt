@@ -25,9 +25,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * [FollowListAnchor] looks the anchor's entry up among the items only while the anchor waits for the list: once the
- * list moved to it, the conversation's updates (a new message, an edit) look nothing up. The items count how often
- * they are walked through; the list itself reads them by index.
+ * [FollowListAnchor] looks the anchor's entry up among the items only while the anchor waits for the list, and
+ * [hideUntilAnchored] decides then whether the list hides for it: once the list moved to it, the conversation's
+ * updates (a new message, an edit) look nothing up. The items count how often they are walked through; the list
+ * itself reads them by index.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -40,6 +41,7 @@ class AnchorLookupTest {
 
     private val bubbles = (200L downTo 1L).map { ChatPreviewData.bubble(it, "Message $it", time = "9:41 AM") }
     private val anchor = ListAnchor(id = 1, AnchorTarget.Message(FAR_BACK))
+    private val unread = ListAnchor(id = 2, AnchorTarget.Unread)
     private var items by mutableStateOf(CountingList(bubbles))
 
     private fun setList(state: MessageJumpState) {
@@ -49,6 +51,14 @@ class AnchorLookupTest {
                 items(items, key = { it.key }) { Box(Modifier.fillMaxWidth().height(ROW.dp)) }
             }
             FollowListAnchor(ChatContent.Content(items, true, false, null, anchor = anchor), listState, state, 0)
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** A list hiding until it moves to the unread divider, which these items lack: the decision walks them all. */
+    private fun setHidden(state: MessageJumpState) {
+        composeRule.setContent {
+            Box(Modifier.fillMaxWidth().height(ROW.dp).hideUntilAnchored(unread, items, state))
         }
         composeRule.waitForIdle()
     }
@@ -71,6 +81,24 @@ class AnchorLookupTest {
     @Test
     fun `an anchor still waiting for the list is looked up`() {
         setList(MessageJumpState())
+
+        update()
+
+        assertTrue("${items.iterations}", items.iterations > 0)
+    }
+
+    @Test
+    fun `whether the list hides for an anchor it moved to is decided no more as the items change`() {
+        setHidden(MessageJumpState(movedToAnchor = unread.id))
+
+        update()
+
+        assertEquals(0, items.iterations)
+    }
+
+    @Test
+    fun `whether the list hides for an anchor still waiting is decided again as the items change`() {
+        setHidden(MessageJumpState())
 
         update()
 
