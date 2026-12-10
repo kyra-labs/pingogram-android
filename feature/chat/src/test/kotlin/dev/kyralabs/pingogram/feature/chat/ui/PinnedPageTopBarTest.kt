@@ -1,33 +1,32 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedMessagesScreen
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageEvent
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPagePreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageUiState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlin.math.roundToInt
 
 /**
- * The pinned messages page's list scrolls under its top bar (`docs/DESIGN_SYSTEM.md` §6 "Pinned messages bar"): the
- * title, half scrolled away, never shows over back and search, as it did through a transparent bar.
+ * The pinned messages page's top bar is the conversation's compact one (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages
+ * page"): "Pinned messages" over the count, one heading, and "More options" with the search and, where the user may
+ * unpin, "Unpin all".
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -38,42 +37,47 @@ class PinnedPageTopBarTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test
-    fun `the title scrolled half away goes under the top bar, not over it`() {
-        lateinit var listState: LazyListState
-        var barColor = Color.Unspecified
-        var scrolledPx = 0
+    private val events = mutableListOf<PinnedPageEvent>()
+
+    private fun show(state: PinnedPageUiState) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                barColor = MaterialTheme.colorScheme.surfaceContainer
-                scrolledPx = with(LocalDensity.current) { SCROLLED.dp.roundToPx() }
-                listState = rememberLazyListState()
-                PinnedMessagesScreen(state = CONTENT, onEvent = {}, onBack = {}, listState = listState)
+                PinnedMessagesScreen(state = state, onEvent = events::add, onBack = {})
             }
         }
-        composeRule.runOnIdle { listState.requestScrollToItem(index = 0, scrollOffset = scrolledPx) }
-        composeRule.waitForIdle()
-
-        val back = composeRule.onNodeWithContentDescription(string(R.string.pinned_back)).getBoundsInRoot()
-        val search = composeRule.onNodeWithContentDescription(string(R.string.pinned_search)).getBoundsInRoot()
-        val density = composeRule.density.density
-        val pixels = composeRule.onRoot().captureToImage().toPixelMap()
-        // Between back and search, the bar's height: only the bar's color, no part of the title.
-        val others =
-            (back.bottom.px(density) / 2 until back.bottom.px(density)).sumOf { y ->
-                (back.right.px(density) until search.left.px(density)).count { x -> pixels[x, y] != barColor }
-            }
-        assertEquals("pixels of the bar that are not its color", 0, others)
     }
 
-    private fun Dp.px(density: Float): Int = (value * density).roundToInt()
+    @Test
+    fun `the title and the count read as one heading`() {
+        show(PinnedPagePreviewData.content)
+
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        composeRule.onNode(heading and hasText("23 messages", substring = true)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.pinned_page_title), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.assertAccessible()
+    }
+
+    @Test
+    fun `more options opens the search, and unpins them all where the user may`() {
+        show(PinnedPagePreviewData.content)
+
+        composeRule.onNodeWithContentDescription(string(R.string.pinned_more)).performClick()
+        composeRule.onNodeWithText(string(R.string.pinned_unpin_all)).assertIsDisplayed()
+        composeRule.assertAccessible()
+        composeRule.onNodeWithText(string(R.string.pinned_search)).performClick()
+
+        assertEquals(PinnedPageEvent.OpenSearch, events.last())
+    }
+
+    @Test
+    fun `without the right to unpin, more options only searches`() {
+        show(PinnedPagePreviewData.content.copy(canUnpin = false))
+
+        composeRule.onNodeWithContentDescription(string(R.string.pinned_more)).performClick()
+
+        composeRule.onNodeWithText(string(R.string.pinned_search)).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.pinned_unpin_all))).fetchSemanticsNodes().size)
+    }
 
     private fun string(id: Int): String = composeRule.activity.getString(id)
-
-    private companion object {
-        /** About half the title's height: its top half under the bar, its bottom half below it. */
-        const val SCROLLED = 32
-
-        val CONTENT = PinnedMessagesPageScreenshotTest.STATES.getValue("content")
-    }
 }

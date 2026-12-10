@@ -1,7 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,24 +14,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
-import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import dev.kyralabs.pingogram.feature.chat.R
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * The page's one list: the title and subtitle, then [months] (or [states], the loading, empty and error states, in
- * their place) under their headers, each month a segmented group of cards, newest first. Every item is at most
- * `contentMaxWidth` wide and centred, inside [margin].
+ * The page's one list, below the top bar: [months] (or [states], the loading, empty and error states, in their place)
+ * under their headers, each month a segmented group of cards, newest first. Every item is at most `contentMaxWidth`
+ * wide and centred, inside [margin].
  */
 @Suppress("LongParameterList") // The state, its months or states, the list and its padding, the margin, the events.
 @Composable
@@ -54,7 +48,6 @@ internal fun PinnedPageList(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
-        item(key = "title", contentType = "title") { PinnedTitle(state, item) }
         states?.invoke(this)
         months.forEach { month ->
             item(key = "month:${month.label}", contentType = "month") {
@@ -72,34 +65,6 @@ internal fun PinnedPageList(
                 }
             }
         }
-    }
-}
-
-/** "Pinned messages" in `displaySmallWide` over "Pingogram Beta · 23 pinned · newest first" (one heading). */
-@Composable
-private fun PinnedTitle(
-    state: PinnedPageUiState,
-    modifier: Modifier,
-) {
-    val title = state.chatTitle
-    val subtitle =
-        if (title != null) {
-            pluralStringResource(R.plurals.pinned_page_subtitle, state.total, title, state.total)
-        } else {
-            pluralStringResource(R.plurals.pinned_page_subtitle_no_title, state.total, state.total)
-        }
-    Column(modifier.padding(bottom = MaterialTheme.spacing.small).semantics(mergeDescendants = true) { heading() }) {
-        Text(
-            text = stringResource(R.string.pinned_page_title),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.experimentalTypography.displaySmallWide,
-        )
-        Text(
-            text = subtitle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
     }
 }
 
