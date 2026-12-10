@@ -196,11 +196,7 @@ class TdlibChatCreationRepository
             }
         }
 
-        /**
-         * Adds [members] to chat [chatId] of [type], a request at a time: whom Telegram did not add. A request failing
-         * for its own people (they left Telegram, or may not be added) leaves them out and goes on; one failing for
-         * every request after it (a wait, the network, the user's rights, a full group) is the answer.
-         */
+        /** Adds [members] to chat [chatId] of [type], a request at a time, as [addEach] sends them. */
         private suspend fun addMembers(
             chatId: Long,
             members: List<Long>,
@@ -225,14 +221,7 @@ class TdlibChatCreationRepository
                         return Outcome.Failure(DomainError.NotFound)
                     }
                 }
-            val notAdded = LinkedHashSet<Long>()
-            for ((people, request) in requests) {
-                when (val answer = client.request(request)) {
-                    is Outcome.Success -> notAdded += answer.value.userIds()
-                    is Outcome.Failure -> if (answer.error.stopsAdding()) return answer else notAdded += people
-                }
-            }
-            return Outcome.Success(notAdded.toImmutableList())
+            return client.addEach(requests)
         }
 
         private suspend fun chatType(chatId: Long): Outcome<TdApi.ChatType> =
@@ -277,6 +266,24 @@ class TdlibChatCreationRepository
             const val CHANNEL_BATCH = 100
         }
     }
+
+/**
+ * Sends [requests], each adding its people: whom Telegram did not add. A request failing for its own people (they
+ * left Telegram, or may not be added) leaves them out and goes on; one failing for every request after it (a wait,
+ * the network, the user's rights, a full group) is the answer.
+ */
+private suspend fun TdlibClient.addEach(
+    requests: List<Pair<List<Long>, TdApi.Function<TdApi.FailedToAddMembers>>>,
+): Outcome<ImmutableList<Long>> {
+    val notAdded = LinkedHashSet<Long>()
+    for ((people, call) in requests) {
+        when (val answer = request(call)) {
+            is Outcome.Success -> notAdded += answer.value.userIds()
+            is Outcome.Failure -> if (answer.error.stopsAdding()) return answer else notAdded += people
+        }
+    }
+    return Outcome.Success(notAdded.toImmutableList())
+}
 
 /** Whether this status is of someone in the chat: a basic group has no restricted members, nor banned ones. */
 private fun TdApi.ChatMemberStatus.isPresent(): Boolean =
