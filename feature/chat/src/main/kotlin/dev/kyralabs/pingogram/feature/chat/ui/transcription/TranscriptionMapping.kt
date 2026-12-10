@@ -3,8 +3,8 @@ package dev.kyralabs.pingogram.feature.chat.ui.transcription
 import dev.kyralabs.pingogram.feature.chat.ui.ChatContent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
+import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.toImmutableList
 
 /**
  * The state with each bubble of [transcripts] showing its transcript, and whether the device can transcribe
@@ -14,6 +14,7 @@ import kotlinx.collections.immutable.toImmutableList
 internal fun ChatUiState.withTranscripts(
     transcripts: ImmutableMap<Long, BubbleTranscript>,
     canTranscribe: Boolean,
+    copies: OverlayCopies = OverlayCopies(),
 ): ChatUiState {
     val state = if (canTranscribe != this.canTranscribe) copy(canTranscribe = canTranscribe) else this
     val content = state.content as? ChatContent.Content
@@ -26,8 +27,8 @@ internal fun ChatUiState.withTranscripts(
                 item
             } else {
                 changed = true
-                item.copy(transcript = transcript)
+                copies.entry(item.key, item, transcript) { item.copy(transcript = transcript) }
             }
         }
-    return if (changed) state.copy(content = content.copy(items = items.toImmutableList())) else state
+    return if (changed) state.copy(content = content.copy(items = copies.list(items))) else state
 }

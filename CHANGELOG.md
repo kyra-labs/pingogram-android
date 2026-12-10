@@ -9,7 +9,13 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Changed
+
+- A chat showing a voice message's transcript, a poll or checklist you're changing, an expanded rich message or a bot
+  button's progress stays smoother as new messages and updates arrive.
+
 ### Removed
+
 - The Feed: the Feed tab, its page and Settings → Chat folders → "Show Feed tab". Catch-up and Mentions & replies
   stay.
 

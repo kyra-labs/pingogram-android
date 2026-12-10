@@ -321,7 +321,7 @@ From the second review of 2026-11-26, what is not fixed before v2.6.0 (owner dec
 What v2.6.0 planned and v2.7.0 did not finish.
 
 The rest of the review of 2026-11-23, in this order:
-- [ ] `ChatViewModel` split into parts, with no change in behaviour, before the features below touch it
+- [x] `ChatViewModel` split into parts, with no change in behaviour, before the features below touch it
 - [ ] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
   rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
   reporter without work per scroll frame (it reports exactly what it does today)
@@ -406,7 +406,7 @@ Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a m
   recompiling every feature; `ChatListViewModel`'s 20 parameters; the code `ProfileViewModel` and `ChatInfoViewModel`
   duplicate; `StoryViewerViewModel`'s own downloads and ticker; `flowOn` and fewer `SharingStarted.Eagerly` in
   `feature:settings`; per-chat DataStore keys removed with their chat; `ChatViewModel` under detekt's LargeClass
-  limit, its bots', composer's, message actions' and selection's parts moved into holders
+  limit
 - [ ] Tall image documents decoded at the width they show, and in regions when zoomed, rather than whole (the review of
   2026-11-26, moved from v2.7.0)
 - [ ] A native sticker renderer only if a trace shows Lottie's software rendering missing frames after v2.5.0's
