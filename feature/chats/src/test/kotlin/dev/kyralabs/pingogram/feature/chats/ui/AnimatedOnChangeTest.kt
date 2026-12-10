@@ -21,7 +21,8 @@ import org.robolectric.annotation.Config
 
 /**
  * [AnimatedOnChange] composes a transition only once its value changed: the chat list's rows animate a change
- * without paying for a transition while nothing changed, or as they are composed while the list scrolls (`docs/PERFORMANCE.md` §4).
+ * without paying for a transition while nothing changed, or as they are composed while the list scrolls
+ * (`docs/PERFORMANCE.md` §4).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
