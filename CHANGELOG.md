@@ -44,6 +44,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A new message at the bottom of a chat fades in as the messages above it move up, instead of appearing at once.
 - In a channel or topic you can only read, the last message no longer sits under the navigation bar.
 - A chat's messages, its empty state and an error fade into one another instead of switching at once.
+- A sent message's clock, check and double check fade into one another, and turn to the read color, instead of
+  switching at once.
 
 ## [2.7.0] - 2026-12-09
 
