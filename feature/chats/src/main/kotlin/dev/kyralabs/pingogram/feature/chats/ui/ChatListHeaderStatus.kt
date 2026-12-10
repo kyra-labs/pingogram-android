@@ -33,6 +33,9 @@ import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
+import dev.kyralabs.pingogram.feature.chats.navigation.HeaderPage
+import dev.kyralabs.pingogram.feature.chats.navigation.headerButtonTransform
+import dev.kyralabs.pingogram.feature.chats.navigation.opensHeaderPage
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChip
 import dev.kyralabs.pingogram.feature.chats.ui.focus.ChatListFocus
 import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusPillChip
@@ -89,7 +92,7 @@ internal fun HeaderSubtitle(
  * The status line (owner decision 2026-11-06): the main list's unread chats in `primary` and the emphasized weight,
  * then "· 3 mentions" in `onSurfaceVariant`, in `bodyMedium`; one text, so screen readers read it once. Nothing while
  * nothing is unread. From five chats to catch up on, the Catch-up chip ([CatchUpChip], owner decision 2026-11-15)
- * follows it, [onCatchUp] opening Catch-up.
+ * follows it, [onCatchUp] opening Catch-up, which grows out of the chip ([headerButtonTransform]).
  */
 @Composable
 private fun StatusLine(
@@ -103,7 +106,13 @@ private fun StatusLine(
     ) {
         // The chip keeps its size; the counts give way to it at large font scales.
         if (summary.hasStatus) StatusText(summary, Modifier.weight(1f, fill = false))
-        if (summary.offersCatchUp) CatchUpChip(summary.catchUpChats, onCatchUp)
+        if (summary.offersCatchUp) {
+            CatchUpChip(
+                summary.catchUpChats,
+                opensHeaderPage(HeaderPage.CatchUp, onCatchUp),
+                Modifier.headerButtonTransform(HeaderPage.CatchUp),
+            )
+        }
     }
 }
 
@@ -184,7 +193,7 @@ private fun FocusPillSlot(focus: ChatListFocus) {
 /**
  * Drafts (`docs/DESIGN_SYSTEM.md` §6 "Drafts"): a [TopBarAction] with the description symbol, which opens the page of
  * unsent messages, shown only while a chat has a draft ([summary]'s, read here alone so its flips recompose the button
- * and nothing else).
+ * and nothing else). The button grows into the page ([headerButtonTransform]).
  */
 @Composable
 internal fun HeaderDraftsButton(
@@ -192,14 +201,19 @@ internal fun HeaderDraftsButton(
     onClick: () -> Unit,
 ) {
     if (!summary().hasDrafts) return
-    TopBarAction(label = stringResource(R.string.drafts_title), onClick = onClick) {
+    TopBarAction(
+        label = stringResource(R.string.drafts_title),
+        onClick = opensHeaderPage(HeaderPage.Drafts, onClick),
+        modifier = Modifier.headerButtonTransform(HeaderPage.Drafts),
+    ) {
         Icon(painterResource(UiR.drawable.ic_description), contentDescription = null)
     }
 }
 
 /**
  * Unanswered (`docs/DESIGN_SYSTEM.md` §6 "Unanswered"): a [TopBarAction] with the reply symbol, which opens the page
- * of private chats waiting for an answer, shown only while one waits and its button is on ([summary]'s).
+ * of private chats waiting for an answer, shown only while one waits and its button is on ([summary]'s). The button
+ * grows into the page ([headerButtonTransform]).
  */
 @Composable
 internal fun HeaderUnansweredButton(
@@ -207,15 +221,19 @@ internal fun HeaderUnansweredButton(
     onClick: () -> Unit,
 ) {
     if (!summary().hasUnanswered) return
-    TopBarAction(label = stringResource(R.string.unanswered_title), onClick = onClick) {
+    TopBarAction(
+        label = stringResource(R.string.unanswered_title),
+        onClick = opensHeaderPage(HeaderPage.Unanswered, onClick),
+        modifier = Modifier.headerButtonTransform(HeaderPage.Unanswered),
+    ) {
         Icon(painterResource(UiR.drawable.ic_reply), contentDescription = null)
     }
 }
 
 /**
  * Mentions & replies (`docs/DESIGN_SYSTEM.md` §6): a [TopBarAction] with the alternate email symbol, which opens the
- * page, and how many chats have unread mentions ([summary]'s) in a `primary` badge. Screen readers hear "Mentions &
- * replies, 3 chats with unread mentions".
+ * page and grows into it ([headerButtonTransform]), and how many chats have unread mentions ([summary]'s) in a
+ * `primary` badge. Screen readers hear "Mentions & replies, 3 chats with unread mentions".
  */
 @Composable
 internal fun HeaderMentionsButton(
@@ -226,7 +244,8 @@ internal fun HeaderMentionsButton(
     val resources = LocalResources.current
     TopBarAction(
         label = label,
-        onClick = onClick,
+        onClick = opensHeaderPage(HeaderPage.Mentions, onClick),
+        modifier = Modifier.headerButtonTransform(HeaderPage.Mentions),
         description = {
             val count = summary().mentionChats
             if (count > 0) {

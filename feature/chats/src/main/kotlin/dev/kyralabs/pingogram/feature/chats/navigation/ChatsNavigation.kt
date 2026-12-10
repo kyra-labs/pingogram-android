@@ -106,7 +106,15 @@ fun NavGraphBuilder.mentionsScreen(
     onBack: () -> Unit,
     onOpenMessage: (chatId: Long, messageId: Long) -> Unit,
 ) {
-    composable<MentionsDestination> { MentionsRoute(onBack = onBack, onOpenMessage = onOpenMessage) }
+    composable<MentionsDestination> {
+        ProvideNavAnimatedVisibilityScope(this) {
+            MentionsRoute(
+                onBack = onBack,
+                onOpenMessage = onOpenMessage,
+                modifier = Modifier.headerPageTransform(HeaderPage.Mentions),
+            )
+        }
+    }
 }
 
 /**
@@ -145,7 +153,15 @@ fun NavGraphBuilder.catchUpScreen(
     onBack: () -> Unit,
     onOpenChat: (chatId: Long) -> Unit,
 ) {
-    composable<CatchUpDestination> { CatchUpRoute(onBack = onBack, onOpenChat = onOpenChat) }
+    composable<CatchUpDestination> {
+        ProvideNavAnimatedVisibilityScope(this) {
+            CatchUpRoute(
+                onBack = onBack,
+                onOpenChat = onOpenChat,
+                modifier = Modifier.headerPageTransform(HeaderPage.CatchUp),
+            )
+        }
+    }
 }
 
 /**
