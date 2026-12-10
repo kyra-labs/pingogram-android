@@ -23,9 +23,9 @@ import org.robolectric.annotation.Config
 
 /**
  * The title of the settings pages' top bar ([SettingsTopBar], `docs/DESIGN_SYSTEM.md` §13.10): `displaySmallEmphasized`
- * at the normal width on the bar's expanded row and `titleLargeEmphasized` on its collapsed one, picked from the row the bar's title slot fills,
- * never from the bar's text styles; laid out only on the row that shows (`docs/PERFORMANCE.md`, "Overdraw"). Compared
- * by font family and weight, as a long title may get smaller.
+ * at the normal width on the bar's expanded row and `titleLargeEmphasized` on its collapsed one, picked from the row
+ * the bar's title slot fills, never from the bar's text styles; laid out only on the row that shows
+ * (`docs/PERFORMANCE.md`, "Overdraw"). Compared by font family and weight, as a long title may get smaller.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
