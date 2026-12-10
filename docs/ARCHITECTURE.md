@@ -740,7 +740,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `PinnedEvent.ListDragged`), unpins (`MessageActionRepository.unpin`, where `getMessageProperties` of the newest pin allows it) or
   hides. "All pinned messages" opens the page of every pin, `PinnedMessagesRoute` of `core:navigation`
   (`ChatEffect.OpenPinnedMessages`, which the route hands to `feature:chat`'s `LocalPinnedMessagesLauncher`, provided by
-  `:app`): `PinnedMessagesViewModel` (`PinnedMessageRepository.pinnedMessagesOrError`, so a failed load shows) maps
+  `:app`): `PinnedMessagesViewModel` (`PinnedMessageRepository.pinnedMessagesOrError`, so a failed load shows; the
+  search in its saved state) maps
   the pins with the conversation's own mapping into its bubbles (`MessageBubbleRow`, as the scheduled messages are),
   oldest first, loading older pins page by page as the list nears the oldest, and takes the bubbles' events with the
   conversation's parts (`ChatFiles`, `ChatPlayback`, the message menu and reactions); a message's jump button, and
