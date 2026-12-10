@@ -402,9 +402,14 @@ Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a m
 From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and the open GitHub issues):
 - [ ] Play listing: Ads answered "No", as `docs/PLAY_STORE.md` says, with the sponsored-messages note for the reviewer
   (the owner, in Play Console)
-- [ ] Bold and emphasized text bold in CJK too: the system fallback font gets the style's weight; then a bundled CJK
-  font that matches Google Sans Flex's look and weights, the owner open to it (2026-12-10), chosen in an ADR that
-  weighs its APK size against a subset or a download on first use and changes `CLAUDE.md` rule 4b (#1403)
+- [ ] CJK text as bold as the text beside it (#1403; owner decision 2026-12-10), in this order:
+  1. The phone's own CJK fallback font gets each style's weight (no font bundled)
+  2. Measured on a Pixel (Noto Sans CJK) and a Samsung (its own CJK font): CJK bold beside Latin bold, in chat names,
+     titles and message text, with screenshots
+  3. Only if it still looks thin: an ADR for Noto Sans CJK as the app's own fallback (`Typeface.CustomFallbackBuilder`,
+     Android 10 and later), bundled as a subset of common characters or downloaded on first use (in `foss` from the
+     GitHub release assets), with measured sizes; it raises the 53 MB arm64 APK budget if bundled and changes
+     `CLAUDE.md` rule 4b and `docs/DESIGN_SYSTEM.md` §3, so the owner decides and merges it
 - [ ] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
 - [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
   once the reporters say when and where it happens (Reddit, #1392)
