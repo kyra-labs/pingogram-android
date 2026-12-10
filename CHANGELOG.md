@@ -46,6 +46,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A chat's messages, its empty state and an error fade into one another instead of switching at once.
 - A sent message's clock, check and double check fade into one another, and turn to the read color, instead of
   switching at once.
+- Joining a group or channel, starting a bot, or a chat you can no longer write in now fades the bottom of the
+  chat into its new controls, the messages moving with it, instead of jumping.
 
 ## [2.7.0] - 2026-12-09
 
