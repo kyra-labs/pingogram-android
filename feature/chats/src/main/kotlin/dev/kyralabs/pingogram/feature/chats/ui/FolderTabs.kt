@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,10 @@ import dev.kyralabs.pingogram.core.ui.component.folderIconDrawable
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.theme.growInHorizontally
+import dev.kyralabs.pingogram.core.ui.theme.popIn
+import dev.kyralabs.pingogram.core.ui.theme.popOut
+import dev.kyralabs.pingogram.core.ui.theme.shrinkOutHorizontally
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
@@ -286,10 +291,10 @@ private fun FolderToggleButton(
         val showsLabel = style != FolderTabStyle.Icon || selected
         val badge = tabBadgeColors(selected, colors)
         if (style != FolderTabStyle.Text) {
-            if (showsLabel || unread == 0) {
+            if (showsLabel) {
                 TabIcon(tab)
             } else {
-                BadgedBox(badge = { TabBadge(unread, badge.first, badge.second) }) { TabIcon(tab) }
+                BadgedBox(badge = { TabBadge(unread, badge.first, badge.second, inline = false) }) { TabIcon(tab) }
             }
         }
         if (showsLabel) {
@@ -303,14 +308,7 @@ private fun FolderToggleButton(
                 maxLines = 1,
                 style = if (selected) typography.labelLargeEmphasized else typography.labelLarge,
             )
-            if (unread > 0) {
-                TabBadge(
-                    count = unread,
-                    containerColor = badge.first,
-                    contentColor = badge.second,
-                    modifier = Modifier.padding(start = MaterialTheme.spacing.small),
-                )
-            }
+            TabBadge(count = unread, containerColor = badge.first, contentColor = badge.second, inline = true)
         }
     }
 }
@@ -352,16 +350,38 @@ private fun tabBadgeColors(
 /** TDLib's icon name of the main list, the "All chats" tab's symbol. */
 private const val ALL_CHATS_ICON = "All"
 
+/**
+ * A tab's unread count, [inline] after its name or on its icon (audit MM-07): it pops in and out ([popIn], [popOut]),
+ * beside the name with the tab's width growing and shrinking with it, and the count rolls ([RollingCount]). At rest
+ * it is the badge alone, or nothing at 0 ([AnimatedOnChange]).
+ */
 @Composable
 private fun TabBadge(
     count: Int,
     containerColor: Color,
     contentColor: Color,
-    modifier: Modifier = Modifier,
+    inline: Boolean,
 ) {
-    Badge(modifier = modifier, containerColor = containerColor, contentColor = contentColor) {
-        Text(stringResource(R.string.chat_list_unread_count, count))
+    val badge: @Composable (Int) -> Unit = { shown ->
+        Badge(
+            modifier = if (inline) Modifier.padding(start = MaterialTheme.spacing.small) else Modifier,
+            containerColor = containerColor,
+            contentColor = contentColor,
+        ) { RollingCount(shown) { stringResource(R.string.chat_list_unread_count, it) } }
     }
+    AnimatedOnChange(
+        target = count,
+        key = { it > 0 },
+        animated = { transition ->
+            val motion = MaterialTheme.motionScheme
+            transition.AnimatedVisibility(
+                visible = { it > 0 },
+                // Beside the name the button's width follows the badge; on the icon it pops in place.
+                enter = if (inline) growInHorizontally(motion) + popIn(motion) else popIn(motion),
+                exit = if (inline) shrinkOutHorizontally(motion) + popOut(motion) else popOut(motion),
+            ) { badge(if (transition.targetState > 0) transition.targetState else transition.currentState) }
+        },
+    ) { if (it > 0) badge(it) }
 }
 
 @Composable
