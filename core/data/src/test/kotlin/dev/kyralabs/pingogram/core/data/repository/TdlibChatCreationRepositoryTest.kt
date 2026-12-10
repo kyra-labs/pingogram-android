@@ -309,6 +309,25 @@ class TdlibChatCreationRepositoryTest {
         }
 
     @Test
+    fun `who is in a basic group already is not added again, nor counted as not added`() =
+        runTest {
+            client.on(TdApi.GetChat::class, TdResult.Success(chat(id = -5, type = TdApi.ChatTypeBasicGroup(9))))
+            val info =
+                TdApi.BasicGroupFullInfo().also {
+                    it.members =
+                        arrayOf(
+                            TdApi.ChatMember(TdApi.MessageSenderUser(6), "", 0, 0, TdApi.ChatMemberStatusMember(0)),
+                            TdApi.ChatMember(TdApi.MessageSenderUser(7), "", 0, 0, TdApi.ChatMemberStatusLeft()),
+                        )
+                }
+            client.on(TdApi.GetBasicGroupFullInfo::class, TdResult.Success(info))
+            client.on(TdApi.AddChatMember::class, TdResult.Success(failed()))
+
+            assertEquals(Outcome.Success(persistentListOf<Long>()), repository().addMembers(-5, listOf(6, 7)))
+            assertEquals(listOf(7L), client.sentOf<TdApi.AddChatMember>().map { it.userId })
+        }
+
+    @Test
     fun `a wait, or rights the user lacks, stop adding and are the answer`() =
         runTest {
             client.on(TdApi.GetChat::class, TdResult.Success(chat(id = -5, type = TdApi.ChatTypeBasicGroup(9))))

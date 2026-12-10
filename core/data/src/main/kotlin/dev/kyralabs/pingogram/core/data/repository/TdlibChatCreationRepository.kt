@@ -209,7 +209,11 @@ class TdlibChatCreationRepository
             val requests: List<Pair<List<Long>, TdApi.Function<TdApi.FailedToAddMembers>>> =
                 when (type) {
                     is TdApi.ChatTypeBasicGroup -> {
-                        members.map { listOf(it) to TdApi.AddChatMember(chatId, it, FORWARD_LIMIT) }
+                        // Who is in already is left alone: Telegram would refuse to add them again.
+                        val present = basicGroupMembers(type.basicGroupId)
+                        members
+                            .filter { it !in present }
+                            .map { listOf(it) to TdApi.AddChatMember(chatId, it, FORWARD_LIMIT) }
                     }
 
                     is TdApi.ChatTypeSupergroup -> {
@@ -233,6 +237,16 @@ class TdlibChatCreationRepository
 
         private suspend fun chatType(chatId: Long): Outcome<TdApi.ChatType> =
             client.request(TdApi.GetChat(chatId)).map { it.type }
+
+        /** The users in basic group [id] now, as its full info lists them; none if it cannot be read. */
+        private suspend fun basicGroupMembers(id: Long): Set<Long> =
+            client
+                .request(TdApi.GetBasicGroupFullInfo(id))
+                .getOrNull()
+                ?.members
+                .orEmpty()
+                .filter { it.status.isPresent() }
+                .mapNotNullTo(HashSet()) { (it.memberId as? TdApi.MessageSenderUser)?.userId }
 
         /**
          * Uploads [path] as chat [chatId]'s photo in the app's scope, then deletes the copy, whatever TDLib answered.
@@ -262,6 +276,14 @@ class TdlibChatCreationRepository
             /** The most people td_api.tl's `addChatMembers` adds to a channel at once. */
             const val CHANNEL_BATCH = 100
         }
+    }
+
+/** Whether this status is of someone in the chat: a basic group has no restricted members, nor banned ones. */
+private fun TdApi.ChatMemberStatus.isPresent(): Boolean =
+    when (this) {
+        is TdApi.ChatMemberStatusCreator -> isMember
+        is TdApi.ChatMemberStatusAdministrator, is TdApi.ChatMemberStatusMember -> true
+        else -> false
     }
 
 /** Whether this failure to add people fails every further request as well: then adding stops with it. */
