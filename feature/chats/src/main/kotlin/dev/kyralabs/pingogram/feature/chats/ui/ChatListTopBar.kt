@@ -169,6 +169,9 @@ internal fun ChatListTopBar(
         Column(Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth)) {
             TabHeader(
                 scrollBehavior = scrollBehavior,
+                // Room between the status line or the Catch-up chip (expanded), or the actions (collapsed), and the
+                // folder tabs on the list's sheet below.
+                modifier = Modifier.padding(bottom = MaterialTheme.spacing.small),
                 title = { style ->
                     SelectionTitle(
                         title = stringResource(R.string.chat_list_title),

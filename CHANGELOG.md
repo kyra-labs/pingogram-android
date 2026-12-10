@@ -15,6 +15,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
+  grow out of their buttons and shrink back into them, as Search does.
 - A chat showing a voice message's transcript, a poll or checklist you're changing, an expanded rich message or a bot
   button's progress stays smoother as new messages and updates arrive.
 - Settings pages set their big title lower and a little further in, as Android's own Settings does, and the
