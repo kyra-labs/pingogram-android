@@ -399,6 +399,21 @@ Settings and features:
 
 Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a manifest change).
 
+From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and the open GitHub issues):
+- [ ] Play listing: Ads answered "No", as `docs/PLAY_STORE.md` says, with the sponsored-messages note for the reviewer
+  (the owner, in Play Console)
+- [ ] Bold and emphasized text bold in CJK too: the system fallback font gets the style's weight (#1403)
+- [ ] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+- [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
+  once the reporters say when and where it happens (Reddit, #1392)
+- [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
+- [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
+- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap; a proxy
+  indicator in the Chats header while a proxy is on, opening the list, if the owner approves its design (#1393, #1397)
+- [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
+- [ ] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010)
+- [ ] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010)
+
 ## Later
 
 - [ ] Refactors from the review of 2026-11-23, each when a feature next touches its area: `CallManager` and
@@ -428,5 +443,6 @@ shipped with voice chats (ADR 0024); custom emoji packs, bot reply keyboards and
 
 - [ ] Reaction notifications, once TDLib handles reaction pushes (owner decision 2026-11-19; `docs/TDLIB.md`,
   "Reaction and poll-vote notifications")
+- [ ] A photo editor before sending (crop, rotate, draw), then perhaps video trimming (#1263)
 
 Features other clients have, with verdicts and priorities: `docs/audit/feature-gaps-octogram.md` (2026-10-24).
