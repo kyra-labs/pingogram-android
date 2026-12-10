@@ -33,8 +33,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.component.animateItem
+import dev.kyralabs.pingogram.core.ui.component.pageTitleStyle
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
-import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
@@ -90,7 +90,10 @@ internal fun PinnedPageList(
     }
 }
 
-/** "Pinned messages" in `displaySmallWide` over "Pingogram Beta · 23 pinned · newest first" (one heading). */
+/**
+ * "Pinned messages" in a page title's style ([pageTitleStyle]) over "Pingogram Beta · 23 pinned · newest first" (one
+ * heading).
+ */
 @Composable
 private fun PinnedTitle(
     state: PinnedPageUiState,
@@ -108,7 +111,7 @@ private fun PinnedTitle(
             text = stringResource(R.string.pinned_page_title),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.experimentalTypography.displaySmallWide,
+            style = pageTitleStyle(expanded = true),
         )
         Text(
             text = subtitle,

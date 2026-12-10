@@ -15,7 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
-import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
+import dev.kyralabs.pingogram.core.ui.component.pageTitleStyle
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -24,14 +24,14 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The bar's expanded height (`docs/DESIGN_SYSTEM.md` §13.10): the collapsed row, the room that sets the title as low as
- * Android's Settings sets its own, one line of `displaySmallWide` and the room below it, in the current font scale.
+ * Android's Settings sets its own, one line of the expanded title ([pageTitleStyle]) and the room below it, in the
+ * current font scale.
  */
 @Composable
 internal fun settingsTopBarExpandedHeight(): Dp {
     val line =
         with(LocalDensity.current) {
-            MaterialTheme.experimentalTypography.displaySmallWide.lineHeight
-                .toDp()
+            pageTitleStyle(expanded = true).lineHeight.toDp()
         }
     val spacing = MaterialTheme.spacing
     return TopAppBarDefaults.MediumAppBarCollapsedHeight + spacing.extraExtraLarge + spacing.small + line +

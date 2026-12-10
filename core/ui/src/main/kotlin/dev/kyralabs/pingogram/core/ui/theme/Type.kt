@@ -80,9 +80,8 @@ private val MessageTexts = ConcurrentHashMap<MessageTextKey, TextStyle>()
  * big letters and numerals, each with `opsz` equal to its size. Built once per adjustment and grade like
  * [pingogramTypography], and only read by the experimental look (`MaterialTheme.experimentalTypography`).
  *
- * @property displaySmallWide the tabs' large titles ("Chats", "Contacts", "Settings").
+ * @property displaySmallWide big headings that are not a page's title ("All caught up", About's "Pingogram").
  * @property headlineSmallWide the account card's name on Settings home.
- * @property titleLargeWide the tabs' titles once their header collapsed.
  * @property titleMediumWide a conversation's title in its top bar.
  * @property headlineLargeCondensed the Contacts tab's section letters.
  * @property displaySmallCondensed big numerals, and a channel post's headline (§13.7).
@@ -93,7 +92,6 @@ private val MessageTexts = ConcurrentHashMap<MessageTextKey, TextStyle>()
 class ExperimentalTypography internal constructor(
     val displaySmallWide: TextStyle,
     val headlineSmallWide: TextStyle,
-    val titleLargeWide: TextStyle,
     val titleMediumWide: TextStyle,
     val headlineLargeCondensed: TextStyle,
     val displaySmallCondensed: TextStyle,
@@ -114,7 +112,6 @@ fun pingogramExperimentalTypography(
         ExperimentalTypography(
             displaySmallWide = tokens.displaySmall.at(WIDE_WIDTH),
             headlineSmallWide = tokens.headlineSmall.at(WIDE_WIDTH),
-            titleLargeWide = tokens.titleLarge.at(WIDE_WIDTH),
             titleMediumWide = tokens.titleMedium.at(WIDE_WIDTH),
             headlineLargeCondensed = tokens.headlineLarge.at(CONDENSED_WIDTH),
             displaySmallCondensed = tokens.displaySmall.at(CONDENSED_WIDTH),
