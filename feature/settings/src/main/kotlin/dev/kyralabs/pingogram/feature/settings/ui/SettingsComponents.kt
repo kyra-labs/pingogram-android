@@ -217,7 +217,11 @@ internal fun SettingsTopBarTitle(
     val style = if (expanded) wide.displaySmallWide else wide.titleLargeWide
     Text(
         text = title,
-        modifier = Modifier.semantics { heading() },
+        // Expanded, it starts `spacing.small` in from the window margin, as Android's Settings starts its own.
+        modifier =
+            Modifier
+                .padding(start = if (expanded) MaterialTheme.spacing.small else 0.dp)
+                .semantics { heading() },
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         autoSize = TextAutoSize.StepBased(maxFontSize = style.fontSize),

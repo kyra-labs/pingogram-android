@@ -333,7 +333,6 @@ private fun SecuritySection(
                     } else {
                         stringResource(R.string.settings_passcode_lock_off)
                     },
-                icon = R.drawable.ic_pin_filled,
                 shapes = shapes,
                 onClick = { onOpen(PrivacySecurityPage.PasscodeLock) },
             )
@@ -352,7 +351,6 @@ private fun SecuritySection(
                         state.sessionCount,
                         numbers.format(state.sessionCount),
                     ),
-                icon = R.drawable.ic_devices_filled,
                 shapes = shapes,
                 onClick = { onOpen(PrivacySecurityPage.ActiveSessions) },
             )
@@ -361,7 +359,6 @@ private fun SecuritySection(
             PageItem(
                 title = stringResource(R.string.settings_websites),
                 summary = stringResource(R.string.settings_websites_summary),
-                icon = UiR.drawable.ic_public,
                 shapes = shapes,
                 onClick = { onOpen(PrivacySecurityPage.Websites) },
             )
@@ -379,7 +376,6 @@ private fun TwoStepVerificationItem(
     SettingsRow(
         title = stringResource(R.string.settings_two_step_verification),
         shapes = shapes,
-        icon = R.drawable.ic_password,
         supportingContent = {
             Column {
                 // The pending recovery email in it is isolated (`bidiIsolated`): it takes its language's direction.

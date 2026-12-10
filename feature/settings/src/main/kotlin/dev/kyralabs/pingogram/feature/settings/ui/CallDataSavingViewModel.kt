@@ -66,7 +66,6 @@ internal fun CallsGroup(
             SettingsSegment(shapes) {
                 SettingsListItem(
                     shapes = ListItemDefaults.shapes(),
-                    leadingContent = { SettingsItemIcon(UiR.drawable.ic_call_filled) },
                     supportingContent = { Text(stringResource(R.string.settings_call_data_saving_summary)) },
                     colors = nestedItemColors(),
                 ) {

@@ -57,7 +57,6 @@ internal fun DeleteDraftsItem(
     SettingsRow(
         title = stringResource(R.string.settings_delete_drafts),
         shapes = shapes,
-        icon = UiR.drawable.ic_edit_filled,
         supportingContent = { Text(stringResource(R.string.settings_delete_drafts_summary)) },
         trailingContent =
             if (isDeleting) {
@@ -68,7 +67,6 @@ internal fun DeleteDraftsItem(
         onClick = onClick,
         enabled = !isDeleting,
         colors = destructiveItemColors(),
-        iconTone = SettingsIconTone.Error,
     )
 }
 

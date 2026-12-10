@@ -23,8 +23,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 // category colors, and the chevrons of rows that open a page.
 
 /**
- * The bar's expanded height (`docs/DESIGN_SYSTEM.md` §13.10): the collapsed row, one line of `displaySmallWide` and the
- * room below it, in the current font scale.
+ * The bar's expanded height (`docs/DESIGN_SYSTEM.md` §13.10): the collapsed row, the room that sets the title as low as
+ * Android's Settings sets its own, one line of `displaySmallWide` and the room below it, in the current font scale.
  */
 @Composable
 internal fun settingsTopBarExpandedHeight(): Dp {
@@ -33,7 +33,9 @@ internal fun settingsTopBarExpandedHeight(): Dp {
             MaterialTheme.experimentalTypography.displaySmallWide.lineHeight
                 .toDp()
         }
-    return TopAppBarDefaults.MediumAppBarCollapsedHeight + line + MaterialTheme.spacing.medium
+    val spacing = MaterialTheme.spacing
+    return TopAppBarDefaults.MediumAppBarCollapsedHeight + spacing.extraExtraLarge + spacing.small + line +
+        spacing.medium
 }
 
 /**
