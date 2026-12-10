@@ -467,6 +467,25 @@ private fun ChatScreenBottomBar(
     }
 }
 
+/** A chat without messages: a secret chat's intro, a bot's, or the empty state. */
+@Composable
+private fun EmptyChatBody(
+    state: ChatUiState,
+    modifier: Modifier,
+) {
+    val header = state.header
+    val botIntro = state.botIntro
+    if (header?.secret != null) {
+        Box(modifier.padding(MaterialTheme.spacing.medium), contentAlignment = Alignment.Center) {
+            SecretChatIntro(header.title)
+        }
+    } else if (botIntro != null) {
+        BotIntroArea(botIntro, modifier)
+    } else {
+        ChatEmpty(modifier)
+    }
+}
+
 /**
  * What the sheet shows for [state]'s content: progress, an empty or error state, or the messages; below the newest of
  * a read channel's, once the list reaches it, the pull toward the [nextChannel] ([NextChannelIndicator]). The floating
@@ -495,17 +514,7 @@ internal fun ChatBody(
                 }
 
                 ChatContent.Empty -> {
-                    val header = state.header
-                    val botIntro = state.botIntro
-                    if (header?.secret != null) {
-                        Box(bodyModifier.padding(MaterialTheme.spacing.medium), contentAlignment = Alignment.Center) {
-                            SecretChatIntro(header.title)
-                        }
-                    } else if (botIntro != null) {
-                        BotIntroArea(botIntro, bodyModifier)
-                    } else {
-                        ChatEmpty(bodyModifier)
-                    }
+                    EmptyChatBody(state, bodyModifier)
                 }
 
                 is ChatContent.Error -> {
