@@ -740,9 +740,12 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `PinnedEvent.ListDragged`), unpins (`MessageActionRepository.unpin`, where `getMessageProperties` of the newest pin allows it) or
   hides. "All pinned messages" opens the page of every pin, `PinnedMessagesRoute` of `core:navigation`
   (`ChatEffect.OpenPinnedMessages`, which the route hands to `feature:chat`'s `LocalPinnedMessagesLauncher`, provided by
-  `:app`): `PinnedMessagesViewModel` (`PinnedMessageRepository.pinnedMessagesOrError`, so a failed load shows; the
-  filter and the search in its saved state) maps the cards (`PinnedCards.kt`), and "Jump to message" goes back through
-  `PinnedJumps` (a singleton, in memory, like `ShareInbox`), which the conversation of that chat and topic takes.
+  `:app`): `PinnedMessagesViewModel` (`PinnedMessageRepository.pinnedMessagesOrError`, so a failed load shows) maps
+  the pins with the conversation's own mapping into its bubbles (`MessageBubbleRow`, as the scheduled messages are),
+  oldest first, loading older pins page by page as the list nears the oldest, and takes the bubbles' events with the
+  conversation's parts (`ChatFiles`, `ChatPlayback`, the message menu and reactions); a message's jump button, and
+  the menu's Reply and Edit, go back through `PinnedJumps` (a singleton, in memory, like `ShareInbox`), which the
+  conversation of that chat and topic takes.
 - **Seen by and reactions** (FR-C6): `core:domain`'s `MessageInteractionRepository` (`TdlibMessageInteractionRepository`,
   `core:data`, no cache) lists who saw a group message (`getMessageViewers`, all at once, the latest view first) and who
   added its reactions (`getMessageAddedReactions`, every kind or one, paged by `next_offset`); `MSG_TOO_OLD` and
