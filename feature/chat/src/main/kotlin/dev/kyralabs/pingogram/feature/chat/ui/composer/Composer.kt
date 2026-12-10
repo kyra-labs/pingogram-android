@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
@@ -167,8 +169,12 @@ internal fun ChatBottomBar(
     bots: BotInput = BotInput(),
     inline: InlineBotInput = InlineBotInput(),
 ) {
-    // Nothing in a channel the user only reads, or while the chat is not known.
-    if (composer == ComposerUiState.Hidden) return
+    // Nothing in a channel the user only reads, or while the chat is not known: only the room the navigation bar takes.
+    // A Scaffold pads its content by its bottom bar's height, not by the insets, so the newest message stays above it.
+    if (composer == ComposerUiState.Hidden) {
+        Spacer(modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
+        return
+    }
     val drag = rememberRecordDrag()
     val suggestionsState = remember { CommandSuggestionsState() }
     val inlineState = remember { InlineResultsState() }
