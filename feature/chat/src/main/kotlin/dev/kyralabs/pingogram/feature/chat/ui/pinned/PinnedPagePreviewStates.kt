@@ -86,7 +86,7 @@ internal object PinnedPagePreviewData {
                 4,
                 "Nov 12, 6:05 PM",
                 "Debug build for testers",
-                file = PinnedFile("pingogram-2.2.0-arm64-v8a.apk", 52_000_000, "APK"),
+                file = PinnedFile("pingogram-2.2.0-arm64-v8a.apk", 52_000_000, "APK", fileId = 40),
             ),
             card(
                 20,

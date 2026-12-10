@@ -173,11 +173,11 @@ private fun MessageContent.pinnedClip(): PinnedClip? =
         }
     }
 
-/** A file's name, size and kind ("APK", "PDF": its extension) for a file or a song. */
+/** A file's name, size, kind ("APK", "PDF": its extension) and id for a file or a song. */
 private fun MessageContent.pinnedFile(): PinnedFile? =
     when (this) {
         is MessageContent.Document -> {
-            PinnedFile(document.fileName, document.file.size, extensionOf(document.fileName))
+            PinnedFile(document.fileName, document.file.size, extensionOf(document.fileName), document.file.id)
         }
 
         is MessageContent.Audio -> {
@@ -187,6 +187,7 @@ private fun MessageContent.pinnedFile(): PinnedFile? =
                 },
                 audio.file.size,
                 extensionOf(audio.fileName),
+                audio.file.id,
             )
         }
 

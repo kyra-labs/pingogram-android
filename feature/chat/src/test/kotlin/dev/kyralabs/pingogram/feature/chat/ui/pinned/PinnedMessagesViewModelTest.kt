@@ -3,6 +3,10 @@ package dev.kyralabs.pingogram.feature.chat.ui.pinned
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.Audio
+import dev.kyralabs.pingogram.core.domain.model.Document
+import dev.kyralabs.pingogram.core.domain.model.FileRef
+import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
@@ -10,6 +14,8 @@ import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
+import dev.kyralabs.pingogram.core.domain.model.Thumbnail
+import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
@@ -22,6 +28,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
 import dev.kyralabs.pingogram.feature.chat.ui.FakeChatRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakeFileRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeTimePatterns
@@ -59,6 +66,7 @@ class PinnedMessagesViewModelTest {
     private val users = FakeUserRepository().apply { myUserId.value = ME }
     private val pinned = FakePinnedMessageRepository()
     private val actions = FakeMessageActionRepository()
+    private val files = FakeFileRepository()
     private val jumps = PinnedJumps()
     private val clock = FakeWallClock(NOW)
 
@@ -87,6 +95,7 @@ class PinnedMessagesViewModelTest {
                 chatRepository = chats,
                 userRepository = users,
                 actions = actions,
+                fileRepository = files,
                 jumps = jumps,
                 clock = clock,
                 timePatterns = FakeTimePatterns(),
@@ -102,6 +111,13 @@ class PinnedMessagesViewModelTest {
         val effects = mutableListOf<PinnedPageEffect>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.effects.collect(effects::add) }
         return effects
+    }
+
+    /** The pins' file states as the screen reads them, collected from now on. */
+    private fun TestScope.transfersOf(viewModel: PinnedMessagesViewModel): () -> Map<Int, FileState> {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.transfers.fileStates.collect {} }
+        runCurrent()
+        return { viewModel.transfers.fileStates.value }
     }
 
     private fun TestScope.send(
@@ -250,6 +266,83 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
+    fun `a pinned file's download shows on its card, and a tap downloads it in the background or stops it`() =
+        runTest {
+            pinned.setPinned(PRIVATE_CHAT, file(1, document(REPORT_FILE, "Report.pdf", "application/pdf")))
+            files.setFile(REPORT_FILE, FileState.NotDownloaded(2_000, canBeDownloaded = true))
+            val viewModel = viewModel()
+            val transfers = transfersOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.DownloadFile(REPORT_FILE))
+            files.setFile(REPORT_FILE, FileState.Downloading(500, 2_000, isActive = true))
+            runCurrent()
+            send(viewModel, PinnedPageEvent.CancelDownload(REPORT_FILE))
+
+            assertEquals(listOf("download:$REPORT_FILE:Requested", "cancel:$REPORT_FILE"), files.calls)
+            assertEquals(FileState.Downloading(500, 2_000, isActive = true), transfers()[REPORT_FILE])
+            assertEquals(
+                REPORT_FILE,
+                viewModel.months
+                    .single()
+                    .cards
+                    .single()
+                    .file
+                    ?.fileId,
+            )
+        }
+
+    @Test
+    fun `a downloaded file opens in another app, and one not downloaded yet does not`() =
+        runTest {
+            pinned.setPinned(
+                PRIVATE_CHAT,
+                file(2, document(REPORT_FILE, "Report.pdf", "application/pdf")),
+                file(1, document(APK_FILE, "app.apk", "")),
+            )
+            files.setFile(REPORT_FILE, FileState.Downloaded("/files/report.pdf", 2_000))
+            files.setFile(APK_FILE, FileState.NotDownloaded(2_000, canBeDownloaded = true))
+            val viewModel = viewModel()
+            transfersOf(viewModel)
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.OpenFile(1))
+            send(viewModel, PinnedPageEvent.OpenFile(2))
+
+            assertEquals(listOf(PinnedPageEffect.OpenFile("/files/report.pdf", "application/pdf")), effects)
+        }
+
+    @Test
+    fun `a downloaded song opens in another app, which finds its type by its name`() =
+        runTest {
+            val song = Audio(180, "Song", "Band", "song.mp3", null, null, FileRef(SONG_FILE, 4_000))
+            pinned.setPinned(PRIVATE_CHAT, message(1, content = MessageContent.Audio(song, FormattedText.Empty)))
+            files.setFile(SONG_FILE, FileState.Downloaded("/files/song.mp3", 4_000))
+            val viewModel = viewModel()
+            transfersOf(viewModel)
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.OpenFile(1))
+
+            assertEquals(listOf(PinnedPageEffect.OpenFile("/files/song.mp3", null)), effects)
+        }
+
+    @Test
+    fun `a downloaded picture sent as a file opens in the media viewer`() =
+        runTest {
+            val thumbnail = Thumbnail(ThumbnailFormat.Jpeg, 320, 240, FileRef(id = 9, size = 10))
+            val picture = document(PICTURE_FILE, "photo.png", "image/png").copy(thumbnail = thumbnail)
+            pinned.setPinned(PRIVATE_CHAT, file(1, picture))
+            files.setFile(PICTURE_FILE, FileState.Downloaded("/files/photo.png", 2_000))
+            val viewModel = viewModel()
+            transfersOf(viewModel)
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.OpenFile(1))
+
+            assertEquals(listOf(PinnedPageEffect.OpenMedia(PRIVATE_CHAT, 1)), effects)
+        }
+
+    @Test
     fun `copy sends the message's text to the clipboard`() =
         runTest {
             pinThree()
@@ -310,6 +403,17 @@ class PinnedMessagesViewModelTest {
         )
     }
 
+    private fun document(
+        fileId: Int,
+        name: String,
+        mimeType: String,
+    ) = Document(name, mimeType, minithumbnail = null, thumbnail = null, file = FileRef(fileId, 2_000))
+
+    private fun file(
+        id: Long,
+        document: Document,
+    ): Message = message(id, content = MessageContent.Document(document, FormattedText.Empty))
+
     private fun text(
         id: Long,
         text: String,
@@ -335,3 +439,8 @@ class PinnedMessagesViewModelTest {
         )
     }
 }
+
+private const val REPORT_FILE = 70
+private const val APK_FILE = 71
+private const val SONG_FILE = 72
+private const val PICTURE_FILE = 73

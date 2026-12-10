@@ -12,21 +12,29 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatHistory
+import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
+import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.core.domain.model.isViewableImage
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
+import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFiles
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
+import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
 import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,6 +73,9 @@ import javax.inject.Inject
  * ([PinnedPageEffect.Leave]).
  * - **Copy** sends the message's text to the clipboard ([PinnedPageEffect.CopyText]).
  * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]).
+ * - **A file or a song** downloads when tapped, as in the chat ([ChatFiles]: in the background, its progress in
+ *   [transfers]), and once downloaded opens in another app ([PinnedPageEffect.OpenFile]); a picture sent as a file
+ *   opens in the media viewer.
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
  * "Unpin
  *   all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's `unpinAllChatMessages`
@@ -83,6 +94,7 @@ class PinnedMessagesViewModel internal constructor(
     chatRepository: ChatRepository,
     userRepository: UserRepository,
     private val actions: MessageActionRepository,
+    fileRepository: FileRepository,
     private val jumps: PinnedJumps,
     private val clock: WallClock,
     private val timePatterns: TimePatterns,
@@ -96,6 +108,7 @@ class PinnedMessagesViewModel internal constructor(
         chatRepository: ChatRepository,
         userRepository: UserRepository,
         actions: MessageActionRepository,
+        fileRepository: FileRepository,
         jumps: PinnedJumps,
         clock: WallClock,
         timePatterns: TimePatterns,
@@ -108,6 +121,7 @@ class PinnedMessagesViewModel internal constructor(
         chatRepository,
         userRepository,
         actions,
+        fileRepository,
         jumps,
         clock,
         timePatterns,
@@ -140,6 +154,24 @@ class PinnedMessagesViewModel internal constructor(
                         emit(null)
                     }
             }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
+
+    private val files =
+        ChatFiles(fileRepository, viewModelScope) { effectChannel.trySend(PinnedPageEffect.ShowError(it)) }
+
+    /**
+     * How far the pins' files are downloaded, apart from [uiState] so that a tick recomposes only the card whose file
+     * it is ([ChatTransfers], `docs/PERFORMANCE.md`); followed while the screen reads them.
+     */
+    internal val transfers =
+        ChatTransfers(
+            fileStates =
+                files
+                    .statesOf(
+                        pins.map { ChatHistory(it?.getOrNull().orEmpty().toImmutableList(), reachedStart = true) },
+                    ).flowOn(dispatcher)
+                    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), persistentMapOf()),
+            uploads = ChatTransfers.None.uploads,
+        )
 
     /** Whether the user may unpin the chat's messages, asked of TDLib for the newest pin. */
     private val canUnpin: Flow<Boolean> =
@@ -200,6 +232,9 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.Search -> savedState[KEY_QUERY] = event.query
             is PinnedPageEvent.Jump -> jump(event.messageId)
             is PinnedPageEvent.OpenMedia -> effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, event.messageId))
+            is PinnedPageEvent.DownloadFile -> files.download(event.fileId)
+            is PinnedPageEvent.CancelDownload -> files.cancelDownload(event.fileId)
+            is PinnedPageEvent.OpenFile -> openFile(event.messageId)
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
@@ -223,6 +258,35 @@ class PinnedMessagesViewModel internal constructor(
         viewModelScope.launch {
             val message = pins.first()?.getOrNull()?.firstOrNull { it.id == messageId } ?: return@launch
             effectChannel.trySend(PinnedPageEffect.CopyText(message.content.textOrCaption.text))
+        }
+    }
+
+    /**
+     * Opens the downloaded file or song of pin [messageId] in another app, or a picture sent as a file in the media
+     * viewer; nothing while it is not downloaded.
+     */
+    private fun openFile(messageId: Long) {
+        viewModelScope.launch {
+            val content =
+                pins
+                    .first()
+                    ?.getOrNull()
+                    ?.firstOrNull { it.id == messageId }
+                    ?.content
+            val (file, mimeType) =
+                when (content) {
+                    is MessageContent.Document -> content.document.file to content.document.mimeType
+                    is MessageContent.Audio -> content.audio.file to ""
+                    else -> return@launch
+                }
+            val path = (transfers.fileStates.value[file.id] as? FileState.Downloaded)?.path ?: return@launch
+            val effect =
+                if ((content as? MessageContent.Document)?.document?.isViewableImage == true) {
+                    PinnedPageEffect.OpenMedia(chatId, messageId)
+                } else {
+                    PinnedPageEffect.OpenFile(path, mimeType.ifBlank { null })
+                }
+            effectChannel.trySend(effect)
         }
     }
 
@@ -367,6 +431,21 @@ sealed interface PinnedPageEvent {
         val messageId: Long,
     ) : PinnedPageEvent
 
+    /** The download of file [fileId] of a file card, as the card's tap starts it or goes on with it. */
+    data class DownloadFile(
+        val fileId: Int,
+    ) : PinnedPageEvent
+
+    /** Stops the download of file [fileId]; what came stays, and downloading again goes on from there. */
+    data class CancelDownload(
+        val fileId: Int,
+    ) : PinnedPageEvent
+
+    /** The downloaded file or song of message [messageId] was tapped: it opens. */
+    data class OpenFile(
+        val messageId: Long,
+    ) : PinnedPageEvent
+
     data class Copy(
         val messageId: Long,
     ) : PinnedPageEvent
@@ -401,6 +480,14 @@ sealed interface PinnedPageEffect {
         val chatId: Long,
         val messageId: Long,
     ) : PinnedPageEffect
+
+    /** Open the downloaded file at [path], of type [mimeType] where known, in another app. */
+    data class OpenFile(
+        val path: String,
+        val mimeType: String?,
+    ) : PinnedPageEffect {
+        override fun toString() = "OpenFile(mimeType=$mimeType, …)"
+    }
 
     data object UnpinnedAll : PinnedPageEffect
 

@@ -100,13 +100,16 @@ data class PinnedCard(
     override fun toString() = "PinnedCard(messageId=$messageId, number=$number, …)"
 }
 
-/** A pinned file: its [name] and its size in bytes ([size]), and what kind ([kind], e.g. "APK", "PDF"; may be empty).
-* */
+/**
+ * A pinned file: its [name], its size in bytes ([size]), what kind ([kind], e.g. "APK", "PDF"; may be empty) and its
+ * TDLib file [fileId], whose download the card shows.
+ */
 @Immutable
 data class PinnedFile(
     val name: String,
     val size: Long,
     val kind: String,
+    val fileId: Int,
 ) {
     override fun toString() = "PinnedFile(size=$size, …)"
 }
