@@ -37,6 +37,9 @@ import kotlin.time.Duration.Companion.minutes
  * - **Groups**: `createNewBasicGroupChat`, whose `failed_to_add_members` names the people Telegram did not add. With
  *   no one to add, or more than a basic group holds, `createNewSupergroupChat` instead (as Telegram's own apps do),
  *   then `addChatMembers` for whom the user picked.
+ * - **Adding members** later: `addChatMember` for each person in a basic group, which shows them its last
+ *   [FORWARD_LIMIT] messages; `addChatMembers` in batches of [SUPERGROUP_BATCH] for a supergroup, [CHANNEL_BATCH] for a
+ *   channel, as td_api.tl allows at most.
  * - **Channels**: `createNewSupergroupChat` with `is_channel`; `checkChatUsername` and `setSupergroupUsername` make one
  *   public, `supergroupFullInfo.invite_link` (or `replacePrimaryChatInviteLink` while it has none) is a private one's
  *   link.
@@ -100,7 +103,7 @@ class TdlibChatCreationRepository
                         if (members.isEmpty()) {
                             persistentListOf()
                         } else {
-                            addMembers(chatId, members).getOrNull() ?: members.toImmutableList()
+                            addMembers(chatId, members, created.value.type).getOrNull() ?: members.toImmutableList()
                         }
                     Outcome.Success(CreatedGroup(chatId, notAdded))
                 }
@@ -187,11 +190,52 @@ class TdlibChatCreationRepository
         ): Outcome<ImmutableList<Long>> {
             val members = userIds.distinct().take(ChatCreationLimits.MEMBERS_TO_ADD_MAX)
             if (members.isEmpty()) return Outcome.Success(persistentListOf())
-            return client.request(TdApi.AddChatMembers(chatId, members.toLongArray())).map { it.userIds() }
+            return when (val type = chatType(chatId)) {
+                is Outcome.Failure -> type
+                is Outcome.Success -> addMembers(chatId, members, type.value)
+            }
+        }
+
+        /** Adds [members] to chat [chatId] of [type], a request at a time, as [addEach] sends them. */
+        private suspend fun addMembers(
+            chatId: Long,
+            members: List<Long>,
+            type: TdApi.ChatType,
+        ): Outcome<ImmutableList<Long>> {
+            val requests: List<Pair<List<Long>, TdApi.Function<TdApi.FailedToAddMembers>>> =
+                when (type) {
+                    is TdApi.ChatTypeBasicGroup -> {
+                        // Who is in already is left alone: Telegram would refuse to add them again.
+                        val present = basicGroupMembers(type.basicGroupId)
+                        members
+                            .filter { it !in present }
+                            .map { listOf(it) to TdApi.AddChatMember(chatId, it, FORWARD_LIMIT) }
+                    }
+
+                    is TdApi.ChatTypeSupergroup -> {
+                        val batch = if (type.isChannel) CHANNEL_BATCH else SUPERGROUP_BATCH
+                        members.chunked(batch).map { it to TdApi.AddChatMembers(chatId, it.toLongArray()) }
+                    }
+
+                    else -> {
+                        return Outcome.Failure(DomainError.NotFound)
+                    }
+                }
+            return client.addEach(requests)
         }
 
         private suspend fun chatType(chatId: Long): Outcome<TdApi.ChatType> =
             client.request(TdApi.GetChat(chatId)).map { it.type }
+
+        /** The users in basic group [id] now, as its full info lists them; none if it cannot be read. */
+        private suspend fun basicGroupMembers(id: Long): Set<Long> =
+            client
+                .request(TdApi.GetBasicGroupFullInfo(id))
+                .getOrNull()
+                ?.members
+                .orEmpty()
+                .filter { it.status.isPresent() }
+                .mapNotNullTo(HashSet()) { (it.memberId as? TdApi.MessageSenderUser)?.userId }
 
         /**
          * Uploads [path] as chat [chatId]'s photo in the app's scope, then deletes the copy, whatever TDLib answered.
@@ -211,8 +255,54 @@ class TdlibChatCreationRepository
 
         private companion object {
             val PHOTO_UPLOAD_TIMEOUT = 10.minutes
+
+            /** How many of a basic group's last messages a new member sees: td_api.tl's most, as a group's context. */
+            const val FORWARD_LIMIT = 100
+
+            /** The most people td_api.tl's `addChatMembers` adds to a supergroup at once. */
+            const val SUPERGROUP_BATCH = 20
+
+            /** The most people td_api.tl's `addChatMembers` adds to a channel at once. */
+            const val CHANNEL_BATCH = 100
         }
     }
+
+/**
+ * Sends [requests], each adding its people: whom Telegram did not add. A request failing for its own people (they
+ * left Telegram, or may not be added) leaves them out and goes on; one failing for every request after it (a wait,
+ * the network, the user's rights, a full group) is the answer.
+ */
+private suspend fun TdlibClient.addEach(
+    requests: List<Pair<List<Long>, TdApi.Function<TdApi.FailedToAddMembers>>>,
+): Outcome<ImmutableList<Long>> {
+    val notAdded = LinkedHashSet<Long>()
+    for ((people, call) in requests) {
+        when (val answer = request(call)) {
+            is Outcome.Success -> notAdded += answer.value.userIds()
+            is Outcome.Failure -> if (answer.error.stopsAdding()) return answer else notAdded += people
+        }
+    }
+    return Outcome.Success(notAdded.toImmutableList())
+}
+
+/** Whether this status is of someone in the chat: a basic group has no restricted members, nor banned ones. */
+private fun TdApi.ChatMemberStatus.isPresent(): Boolean =
+    when (this) {
+        is TdApi.ChatMemberStatusCreator -> isMember
+        is TdApi.ChatMemberStatusAdministrator, is TdApi.ChatMemberStatusMember -> true
+        else -> false
+    }
+
+/** Whether this failure to add people fails every further request as well: then adding stops with it. */
+private fun DomainError.stopsAdding(): Boolean =
+    this is DomainError.FloodWait ||
+        this == DomainError.Network ||
+        this == DomainError.Unauthorized ||
+        this == DomainError.NotFound ||
+        this == DomainError.AdminRightsRequired ||
+        this == DomainError.ChatFull ||
+        this == DomainError.AccountRestricted ||
+        this == DomainError.NotAvailableInDemo
 
 /** The users Telegram did not add; none without a list. */
 private fun TdApi.FailedToAddMembers?.userIds(): ImmutableList<Long> =
