@@ -29,6 +29,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Data and storage: "used on this device" now sits on the same line as the size before it.
 - The speed chip on a playing voice or round video message is easier to tap: a tap just above or below it changes
   the speed instead of landing on the waveform.
+- With AMOLED black, messages from others keep their dark gray bubble instead of disappearing into the black
+  background.
 
 ### Removed
 
