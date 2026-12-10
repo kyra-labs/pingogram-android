@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -54,10 +53,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The pinned messages page (the owner's design "Pinned messages page", `docs/DESIGN_SYSTEM.md` §6 "Pinned messages
- * bar"), on `surfaceContainer`: a small top bar with back, search and More ("Unpin all" where the user may unpin),
- * which
- * the search bar replaces while searching; then [PinnedPageList]: the title, the filter chips and the pins under their
- * months, or a loading indicator once loading takes a moment, the empty state, or an error with "Try again".
+ * bar"), on `surfaceContainer`: a small top bar on that color with back, search and More ("Unpin all" where the user
+ * may unpin), which the search bar replaces while searching; then, scrolling under it, [PinnedPageList]: the title,
+ * the filter chips and the pins under their months, or a loading indicator once loading takes a moment, the empty
+ * state, or an error with "Try again".
  */
 @Composable
 internal fun PinnedMessagesScreen(
@@ -113,10 +112,12 @@ private fun PinnedTopBar(
             }
             if (state.canUnpin && state.total > 0) MoreMenu(onEvent)
         },
+        // The page's own color, not transparent: the list scrolls under the bar, so the title never runs over back and
+        // nothing shows under the status bar.
         colors =
             TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             ),
     )
 }

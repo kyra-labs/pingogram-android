@@ -58,6 +58,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   snapping back.
 - "Jump to message" on the pinned messages page now lands on that message when the chat was opened from the Chats
   tab, instead of where you had left the chat.
+- Pinned messages: the list now scrolls under the top bar, so the title no longer runs over the back arrow and no
+  message shows under the status bar.
 
 ## [2.7.0] - 2026-12-09
 
