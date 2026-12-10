@@ -26,8 +26,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *
  * They change with motion (`docs/DESIGN_SYSTEM.md` §5, audit MM-04): a badge pops in and out ([ShownOnChange]), the
  * count rolls ([RollingCount]), the count, the dot and the pin pop in each other's place ([LastBadgeSlot]), and muting
- * or unmuting the chat, or highlighting its row, recolors them on the fast effects spring. Only a change composes a transition
- * ([AnimatedOnChange]), so rows at rest and rows composed as the list scrolls cost what they did.
+ * or unmuting the chat, or highlighting its row, recolors them on the fast effects spring. Only a change composes a
+ * transition ([AnimatedOnChange]), so rows at rest and rows composed as the list scrolls cost what they did.
  */
 @Composable
 internal fun UnreadBadges(
