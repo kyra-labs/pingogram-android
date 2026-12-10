@@ -1,7 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import dev.kyralabs.pingogram.core.domain.model.Chat
-import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
@@ -12,7 +11,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.ItemInputs
 import dev.kyralabs.pingogram.feature.chat.ui.ItemSources
 import dev.kyralabs.pingogram.feature.chat.ui.MessageState
 import dev.kyralabs.pingogram.feature.chat.ui.NO_UNREAD_DIVIDER
-import dev.kyralabs.pingogram.feature.chat.ui.ReplyState
 import dev.kyralabs.pingogram.feature.chat.ui.inputsOf
 import dev.kyralabs.pingogram.feature.chat.ui.itemUnits
 import dev.kyralabs.pingogram.feature.chat.ui.toItem
@@ -23,20 +21,19 @@ import java.time.Instant
 import java.time.LocalDate
 
 /**
- * What the page's items are made from, as of one emission: the [chat], its pins that the search keeps ([pins], newest
- * first, as the repository gives them), the messages they reply to that were fetched ([replies], by the replying
- * message's id), those whose spoilers were revealed, who they name, and the minute and formatter of the dates.
+ * What the page's items are made from, as of one emission: the [chat], its pins that the search keeps ([messages]: the
+ * pins as a history, newest first as the repository gives them, the messages they reply to that were fetched, those
+ * whose spoilers were revealed), who they name, and the minute and formatter of the dates.
  */
-@Suppress("LongParameterList") // The chat, its pins, what they refer to and were tapped, and the dates.
 internal class PinnedSources(
     val chat: Chat,
-    val pins: List<Message>,
-    val replies: Map<Long, ReplyState>,
-    val revealedSpoilers: Set<Long>,
+    val messages: MessageState,
     val people: ChatPeople,
     val now: Instant,
     val timeFormatter: ChatTimeFormatter,
-)
+) {
+    val pins: List<Message> get() = messages.history.messages
+}
 
 /**
  * Maps the pins to the conversation's [ChatItem]s, newest first for the list's reverse layout (`docs/DESIGN_SYSTEM.md`
@@ -91,12 +88,7 @@ internal class PinnedItemMapper {
 private fun PinnedSources.toItemSources(today: LocalDate): ItemSources =
     ItemSources(
         chat = chat,
-        messages =
-            MessageState(
-                history = ChatHistory(pins.toImmutableList(), reachedStart = true),
-                replies = replies,
-                revealedSpoilers = revealedSpoilers,
-            ),
+        messages = messages,
         people = people,
         unreadAfterId = NO_UNREAD_DIVIDER,
         today = today,

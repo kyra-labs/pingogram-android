@@ -9,6 +9,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
 import dev.kyralabs.pingogram.feature.chat.ui.FakeTimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
+import dev.kyralabs.pingogram.feature.chat.ui.MessageState
 import dev.kyralabs.pingogram.feature.chat.ui.assertUniqueKeys
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
@@ -33,9 +34,7 @@ class PinnedItemMapperTest {
         mapper.map(
             PinnedSources(
                 chat = ChatFixtures.chat(),
-                pins = pins.toList(),
-                replies = emptyMap(),
-                revealedSpoilers = emptySet(),
+                messages = MessageState(ChatFixtures.history(*pins), emptyMap(), emptySet()),
                 people = ChatPeople(users = emptyMap(), myUserId = null, chats = emptyMap()),
                 now = NOW,
                 timeFormatter = formatter,
