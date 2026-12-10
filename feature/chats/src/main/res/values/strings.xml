@@ -389,6 +389,7 @@
     <string name="create_link_share">Share</string>
     <string name="create_link_copied">Link copied</string>
     <string name="create_channel_members">Add subscribers</string>
+    <string name="add_members_title">Add members</string>
     <plurals name="create_not_added_title">
         <item quantity="one">%d person wasn\'t added</item>
         <item quantity="other">%d people weren\'t added</item>
