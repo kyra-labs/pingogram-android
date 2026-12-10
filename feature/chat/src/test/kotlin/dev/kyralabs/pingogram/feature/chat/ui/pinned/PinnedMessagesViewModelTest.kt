@@ -48,10 +48,9 @@ import java.time.Duration
 import java.util.Locale
 
 /**
- * The pinned messages page of [PinnedMessagesViewModel] (the owner's design, `docs/DESIGN_SYSTEM.md` §6 "Pinned
- * messages
- * bar"): the cards under their months, the filters with their counts, the search, the states, each action with its
- * errors, the jump handed to the conversation, and what survives process death.
+ * The pinned messages page of [PinnedMessagesViewModel] (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the
+ * cards under their months, the search, the states, each action with its errors, the jump handed to the conversation,
+ * and what survives process death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PinnedMessagesViewModelTest {
@@ -172,34 +171,16 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
-    fun `counts each filter and shows only the kind chosen, which survives process death`() =
+    fun `searches the pins on the device, which survives process death, and closing it shows them all again`() =
         runTest {
             pinThree()
             val savedState = SavedStateHandle()
             val viewModel = viewModel(savedState)
 
-            assertEquals(
-                listOf(3, 2, 0, 0, 1),
-                viewModel.uiState.value.filters
-                    .map { it.count },
-            )
-            send(viewModel, PinnedPageEvent.SelectFilter(PinnedFilter.Links))
-            assertEquals(listOf(2L), viewModel.ids)
-
-            val restored = viewModel(savedState)
-            assertEquals(PinnedFilter.Links, restored.uiState.value.selected)
-            assertEquals(listOf(2L), restored.ids)
-        }
-
-    @Test
-    fun `searches the pins on the device, and closing the search shows them all again`() =
-        runTest {
-            pinThree()
-            val viewModel = viewModel()
-
             send(viewModel, PinnedPageEvent.OpenSearch)
             send(viewModel, PinnedPageEvent.Search("beta welcome"))
             assertEquals(listOf(1L), viewModel.ids)
+            assertEquals(listOf(1L), viewModel(savedState).ids)
 
             send(viewModel, PinnedPageEvent.Search("nothing like this"))
             assertEquals(PinnedPageContent.Empty(filtered = true), viewModel.uiState.value.content)

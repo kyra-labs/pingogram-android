@@ -4,7 +4,6 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
-import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -28,30 +27,6 @@ import java.time.Instant
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-/** What a pinned message is for the page's filters: one kind each, so the chips' counts add up to all of them. */
-internal fun Message.pinnedKind(): PinnedFilter =
-    when (val content = content) {
-        is MessageContent.Photo, is MessageContent.Video, is MessageContent.Animation, is MessageContent.VideoNote -> {
-            PinnedFilter.Media
-        }
-
-        is MessageContent.Document, is MessageContent.Audio -> {
-            PinnedFilter.Files
-        }
-
-        is MessageContent.Text -> {
-            val hasUrl =
-                content.text.entities.any {
-                    it.type is TextEntityType.Url || it.type is TextEntityType.TextUrl
-                }
-            if (content.linkPreview != null || hasUrl) PinnedFilter.Links else PinnedFilter.Text
-        }
-
-        else -> {
-            PinnedFilter.Text
-        }
-    }
 
 /** What the page's search looks through in a pinned message: its text, its file's name and its link's title and host.
 * */
