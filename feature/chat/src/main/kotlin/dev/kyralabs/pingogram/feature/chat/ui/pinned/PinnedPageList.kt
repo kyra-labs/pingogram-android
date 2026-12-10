@@ -1,85 +1,93 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
-import dev.kyralabs.pingogram.core.ui.component.animateItem
-import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
-import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
+import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.ChatItemRow
+import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
+import dev.kyralabs.pingogram.feature.chat.ui.MessageShortcuts
+import dev.kyralabs.pingogram.feature.chat.ui.collect
+import dev.kyralabs.pingogram.feature.chat.ui.contentType
+import dev.kyralabs.pingogram.feature.chat.ui.entry
+import dev.kyralabs.pingogram.feature.chat.ui.inset
+import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
+import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageJumpState
+import dev.kyralabs.pingogram.feature.chat.ui.topSpacing
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 
 /**
- * The page's one list, laid out from the bottom up as the conversation's (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned
- * messages page"): it opens at the newest pin, at the bottom, and the oldest is at the top, under its month's header.
- * [months] (or [states], the loading, empty and error states, in their place) come newest first, each month a
- * segmented group of cards. Nearing the oldest pin loaded asks for older ones ([PinnedPageEvent.LoadOlder]) until
- * [PinnedPageUiState.reachedOldest]. Every item is at most `contentMaxWidth` wide and centred, inside [margin].
+ * The page's one list, the conversation's own (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the pins as its
+ * bubbles under their days ([items], newest first, or [states], the loading, empty and error states, in their place),
+ * drawn by the conversation's entry row ([ChatItemRow]) with its spacing and motion, from the bottom up: it opens at the
+ * newest pin, and the oldest is at the top. Nearing the oldest pin loaded asks for older ones
+ * ([PinnedPageEvent.LoadOlder]) until [PinnedPageUiState.reachedOldest]. The bubbles' events reach the page as its own
+ * ([toPinnedEvent]).
  */
-@Suppress("LongParameterList") // The state, its months or states, the list and its padding, the margin, the events.
 @Composable
 internal fun PinnedPageList(
     state: PinnedPageUiState,
-    months: ImmutableList<PinnedMonth>,
+    items: ImmutableList<ChatItem>,
     listState: LazyListState,
     contentPadding: PaddingValues,
-    margin: Dp,
     onEvent: (PinnedPageEvent) -> Unit,
     states: (LazyListScope.() -> Unit)? = null,
 ) {
-    val motion = rememberItemMotion()
-    val maxWidth = MaterialTheme.sizes.contentMaxWidth
-    val item = Modifier.fillMaxWidth().padding(horizontal = margin).widthIn(max = maxWidth)
-    if (!state.reachedOldest && months.isNotEmpty()) LoadOlderNearTop(listState, onEvent)
+    val spacing = MaterialTheme.spacing
+    val motionScheme = MaterialTheme.motionScheme
+    val currentOnEvent by rememberUpdatedState(onEvent)
+    val onBubbleEvent: (ChatEvent) -> Unit = remember { { event -> event.toPinnedEvent()?.let(currentOnEvent) } }
+    val canCopy = state.canCopy
+    val resources =
+        rememberBubbleResources(rememberMessageJumpState(), remember(canCopy) { MessageShortcuts(canCopy = canCopy) })
+    val transfers = ChatTransfers.None.collect()
+    val listPadding =
+        remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
+    if (!state.reachedOldest && items.isNotEmpty()) LoadOlderNearTop(listState, onEvent)
     LazyColumn(
+        modifier = Modifier.fillMaxSize(),
         state = listState,
-        contentPadding = contentPadding,
+        contentPadding = listPadding,
         // From the bottom up: the first item, the newest pin, sits at the bottom, where the list opens.
         reverseLayout = true,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap, Alignment.Bottom),
     ) {
         states?.invoke(this)
-        months.forEach { month ->
-            month.cards.forEachIndexed { index, card ->
-                item(key = card.messageId, contentType = "card") {
-                    PinnedCardItem(
-                        card = card,
-                        // Newest first, from the bottom up: the month's oldest card is its group's top.
-                        shape = ListItemDefaults.segmentedShapes(month.cards.size - 1 - index, month.cards.size).shape,
-                        canUnpin = state.canUnpin,
-                        onEvent = onEvent,
-                        modifier = item.animateItem(this, motion),
-                    )
-                }
-            }
-            // After its cards, so above them.
-            item(key = "month:${month.label}", contentType = "month") {
-                MonthHeader(month.label, item.animateItem(this, motion))
-            }
+        items(items, key = { it.key }, contentType = { it.contentType }) { item ->
+            val itemModifier = Modifier.entry(this, motionScheme, item.topSpacing(spacing.small, spacing.extraSmall))
+            ChatItemRow(item, transfers, playback = null, resources, onBubbleEvent, itemModifier)
         }
     }
 }
+
+/**
+ * The bubbles' events as the page takes them: tapped media opens in the viewer, tapped spoilers show, a reply's quote
+ * jumps to the replied message in the conversation, and a screen reader's "Copy" copies. A long press jumps to the
+ * message, until the page has the conversation's message menu.
+ */
+private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
+    when (this) {
+        is ChatEvent.OpenMedia -> PinnedPageEvent.OpenMedia(messageId)
+        is ChatEvent.RevealSpoilers -> PinnedPageEvent.RevealSpoilers(messageId)
+        is ChatEvent.OpenReply -> PinnedPageEvent.Jump(messageId)
+        is ChatEvent.ShowMessageActions -> PinnedPageEvent.Jump(messageId)
+        is ChatEvent.Copy -> PinnedPageEvent.Copy(messageId)
+        else -> null
+    }
 
 /**
  * Asks for the next older page while the top of the list, its last items, is within [LOAD_OLDER_THRESHOLD] items of
@@ -105,20 +113,3 @@ private fun LoadOlderNearTop(
 
 /** How many items from the top of the list the next older page is asked for. */
 private const val LOAD_OLDER_THRESHOLD = 8
-
-/** A month's header in `titleSmallEmphasized` `primary`, a heading. */
-@Composable
-private fun MonthHeader(
-    label: String,
-    modifier: Modifier,
-) {
-    Text(
-        text = label,
-        modifier =
-            modifier
-                .padding(top = MaterialTheme.spacing.large, bottom = MaterialTheme.spacing.small)
-                .semantics { heading() },
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.titleSmallEmphasized,
-    )
-}

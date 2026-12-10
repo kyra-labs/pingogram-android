@@ -12,12 +12,13 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.Message
-import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
+import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
@@ -25,8 +26,14 @@ import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
+import dev.kyralabs.pingogram.feature.chat.ui.MessageState
+import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
+import dev.kyralabs.pingogram.feature.chat.ui.ReplyState
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
+import dev.kyralabs.pingogram.feature.chat.ui.referencedChatIds
 import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
+import kotlinx.collections.immutable.PersistentSet
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,10 +52,12 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.Locale
@@ -57,15 +66,16 @@ import javax.inject.Inject
 /**
  * The pinned messages page of the route's chat (its forum topic or thread, if the route names one), as the conversation
  * shows its history (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the newest pins first, older ones paged in
- * as the list asks, under their months ([pinnedMonths]), numbered from the oldest of Telegram's total, and searched on
- * the device; the search and its words are kept in the saved state.
+ * as the list asks, as the conversation's bubbles under their days ([PinnedItemMapper]), with the messages they reply
+ * to ([RepliedMessages]), Telegram's total in the top bar, and searched on the device; the search and its words are
+ * kept in the saved state.
  *
  * - **Pins** come from [PinnedMessageRepository.pinnedPages], the next older page on [PinnedPageEvent.LoadOlder], and
  *   follow every pin and unpin; a failed load is the page's error, which [PinnedPageEvent.Retry] loads again.
  * - **Jump to message** hands the message to the conversation below ([PinnedJumps]) and leaves
  * ([PinnedPageEffect.Leave]).
  * - **Copy** sends the message's text to the clipboard ([PinnedPageEffect.CopyText]).
- * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]).
+ * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]); tapped spoilers show.
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
  * "Unpin
  *   all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's `unpinAllChatMessages`
@@ -83,6 +93,7 @@ class PinnedMessagesViewModel internal constructor(
     private val repository: PinnedMessageRepository,
     chatRepository: ChatRepository,
     userRepository: UserRepository,
+    messageRepository: MessageRepository,
     private val actions: MessageActionRepository,
     private val jumps: PinnedJumps,
     private val clock: WallClock,
@@ -96,6 +107,7 @@ class PinnedMessagesViewModel internal constructor(
         repository: PinnedMessageRepository,
         chatRepository: ChatRepository,
         userRepository: UserRepository,
+        messageRepository: MessageRepository,
         actions: MessageActionRepository,
         jumps: PinnedJumps,
         clock: WallClock,
@@ -108,6 +120,7 @@ class PinnedMessagesViewModel internal constructor(
         repository,
         chatRepository,
         userRepository,
+        messageRepository,
         actions,
         jumps,
         clock,
@@ -128,6 +141,13 @@ class PinnedMessagesViewModel internal constructor(
 
     private var timeFormatter: ChatTimeFormatter? = null
 
+    private val mapper = PinnedItemMapper()
+
+    /** The messages the pins reply to, fetched where they are not pins themselves. */
+    private val replies = RepliedMessages(chatId, messageRepository, viewModelScope)
+
+    private val revealedSpoilers = MutableStateFlow<PersistentSet<Long>>(persistentSetOf())
+
     /** The list's requests for the next older page. */
     private val olderRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -139,7 +159,8 @@ class PinnedMessagesViewModel internal constructor(
                     .pinnedPages(chatId, topic, olderRequests)
                     .map<_, Outcome<PinnedMessages>?> { it }
                     .onStart { emit(null) }
-            }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
+            }.onEach { pins -> pins?.getOrNull()?.let { replies.fetchMissing(it.history) } }
+            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
 
     /** Whether the user may unpin the chat's messages, asked of TDLib for the newest pin. */
     private val canUnpin: Flow<Boolean> =
@@ -150,13 +171,13 @@ class PinnedMessagesViewModel internal constructor(
             .onStart { emit(false) }
 
     /**
-     * The chats that sent pins other than this one, by id: a linked channel, whose posts its discussion group shows as
-     * the channel's, named by its title.
+     * The chats the pins name besides this one, by id: senders (a linked channel, whose posts its discussion group
+     * shows as the channel's), the origins of forwards and the senders of replied messages.
      */
-    private val senderChats: Flow<Map<Long, ChatRef>> =
-        pins
-            .map { pins -> pins.loaded.senderChatIds(except = chatId) }
-            .distinctUntilChanged()
+    private val referencedChats: Flow<Map<Long, ChatRef>> =
+        combine(pins, replies.state) { pins, replies ->
+            referencedChatIds(chatId, ChatHistory(pins.loaded.toImmutableList(), reachedStart = true), replies)
+        }.distinctUntilChanged()
             .flatMapLatest { ids ->
                 if (ids.isEmpty()) {
                     flowOf(emptyMap())
@@ -169,7 +190,7 @@ class PinnedMessagesViewModel internal constructor(
         combine(
             userRepository.profiles,
             userRepository.myUserId,
-            senderChats,
+            referencedChats,
         ) { users, myUserId, chats -> ChatPeople(users, myUserId, chats) }
 
     private val search: Flow<Search> =
@@ -177,7 +198,14 @@ class PinnedMessagesViewModel internal constructor(
 
     val uiState: StateFlow<PinnedPageUiState> =
         combine(
-            combine(pins, chatRepository.chat(chatId).filterNotNull(), people, ::Sources),
+            combine(
+                pins,
+                chatRepository.chat(chatId).filterNotNull(),
+                people,
+                replies.state,
+                revealedSpoilers,
+                ::Sources,
+            ),
             search,
             canUnpin,
             confirmUnpinAll,
@@ -194,6 +222,7 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.Search -> savedState[KEY_QUERY] = event.query
             is PinnedPageEvent.Jump -> jump(event.messageId)
             is PinnedPageEvent.OpenMedia -> effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, event.messageId))
+            is PinnedPageEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
@@ -238,7 +267,7 @@ class PinnedMessagesViewModel internal constructor(
         }
     }
 
-    /** Runs on the dispatcher: the count and the cards. */
+    /** Runs on the dispatcher: the count and the bubbles. */
     private fun state(
         sources: Sources,
         search: Search,
@@ -259,12 +288,11 @@ class PinnedMessagesViewModel internal constructor(
                 }
 
                 is Outcome.Success -> {
-                    val cardSources = CardSources(sources.chat, sources.people, formatter(), now)
-                    val months = pinnedMonths(pins.value, { it.matches(query) }, cardSources)
-                    if (months.isEmpty()) {
+                    val shown = pins.value.messages.filter { it.matches(query) }
+                    if (shown.isEmpty()) {
                         PinnedPageContent.Empty(filtered = pins.value.messages.isNotEmpty())
                     } else {
-                        PinnedPageContent.Content(months.toImmutableList())
+                        PinnedPageContent.Content(mapper.map(sources.itemSources(shown, now)))
                     }
                 }
             }
@@ -277,7 +305,16 @@ class PinnedMessagesViewModel internal constructor(
             content = content,
             canUnpin = canUnpin,
             confirmUnpinAll = confirm,
+            canCopy = !sources.chat.hasProtectedContent,
         )
+    }
+
+    private fun Sources.itemSources(
+        shown: List<Message>,
+        now: Instant,
+    ): PinnedSources {
+        val history = ChatHistory(shown.toImmutableList(), reachedStart = true)
+        return PinnedSources(chat, MessageState(history, this.replies, this.revealedSpoilers), people, now, formatter())
     }
 
     /** The formatter for the current time zone, language and clock setting, which can change while the app runs. */
@@ -289,11 +326,13 @@ class PinnedMessagesViewModel internal constructor(
             ?: ChatTimeFormatter(zone, locale, is24HourClock, timePatterns).also { timeFormatter = it }
     }
 
-    /** The pins and what names their senders. */
+    /** The pins, what they name and reply to, and their spoilers shown. */
     private class Sources(
         val pins: Outcome<PinnedMessages>?,
         val chat: Chat,
         val people: ChatPeople,
+        val replies: Map<Long, ReplyState>,
+        val revealedSpoilers: Set<Long>,
     )
 
     /** Whether the search is open, and its words. */
@@ -347,6 +386,11 @@ sealed interface PinnedPageEvent {
         val messageId: Long,
     ) : PinnedPageEvent
 
+    /** A hidden spoiler of message [messageId] was tapped: every spoiler of its text shows. */
+    data class RevealSpoilers(
+        val messageId: Long,
+    ) : PinnedPageEvent
+
     data class Copy(
         val messageId: Long,
     ) : PinnedPageEvent
@@ -396,6 +440,6 @@ sealed interface PinnedPageEffect {
 private val Outcome<PinnedMessages>?.loaded: List<Message>
     get() = this?.getOrNull()?.messages.orEmpty()
 
-/** The ids of the chats that sent these messages, other than chat [except]. */
-private fun List<Message>.senderChatIds(except: Long): Set<Long> =
-    mapNotNullTo(mutableSetOf()) { message -> (message.sender as? MessageSender.Chat)?.chatId?.takeIf { it != except } }
+/** The pins as a history, for what the conversation's helpers look through. */
+private val PinnedMessages.history: ChatHistory
+    get() = ChatHistory(messages, reachedStart = true)

@@ -49,7 +49,6 @@ import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.rememberScrollingListState
-import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -189,7 +188,7 @@ private fun MoreMenu(
     }
 }
 
-/** The list with the content's months, or with its state in their place. */
+/** The list with the content's pins, or with its state in their place. */
 @Composable
 private fun PinnedBody(
     state: PinnedPageUiState,
@@ -197,9 +196,8 @@ private fun PinnedBody(
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
-    val margin = windowMargin()
     val content = state.content
-    val months = (content as? PinnedPageContent.Content)?.months ?: persistentListOf()
+    val items = (content as? PinnedPageContent.Content)?.items ?: persistentListOf()
     val states: (LazyListScope.() -> Unit)? =
         when (content) {
             is PinnedPageContent.Content -> {
@@ -210,7 +208,7 @@ private fun PinnedBody(
                 { item(key = "state", contentType = "state") { PinnedState(content, onEvent) } }
             }
         }
-    PinnedPageList(state, months, listState, contentPadding, margin, onEvent, states)
+    PinnedPageList(state, items, listState, contentPadding, onEvent, states)
 }
 
 /** Loading after a moment, the empty states, or the error with "Try again", in the rest of the viewport. */

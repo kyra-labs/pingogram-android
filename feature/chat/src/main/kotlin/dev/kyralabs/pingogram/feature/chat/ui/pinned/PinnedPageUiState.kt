@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.SenderAvatar
 import kotlinx.collections.immutable.ImmutableList
 
@@ -13,8 +14,9 @@ import kotlinx.collections.immutable.ImmutableList
  * The pinned messages page (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the chat's title ([chatTitle], null
  * until known) and how many messages are pinned, Telegram's total ([total]); whether the oldest is loaded
  * ([reachedOldest]), or the list asks for older ones as it nears them; the search's [query] while it is open
- * ([searching]); the [content]; whether the user may unpin the chat's messages ([canUnpin], which "Unpin all" and each
- * card's unpin need), and the question before unpinning them all ([confirmUnpinAll]).
+ * ([searching]); the [content]; whether the user may unpin the chat's messages ([canUnpin], which "Unpin all" needs),
+ * and the question before unpinning them all ([confirmUnpinAll]); whether the chat lets its messages be copied
+ * ([canCopy]).
  */
 @Immutable
 data class PinnedPageUiState(
@@ -26,6 +28,7 @@ data class PinnedPageUiState(
     val content: PinnedPageContent = PinnedPageContent.Loading,
     val canUnpin: Boolean = false,
     val confirmUnpinAll: Boolean = false,
+    val canCopy: Boolean = true,
 )
 
 /** What the page's list shows. */
@@ -41,9 +44,12 @@ sealed interface PinnedPageContent {
         val error: DomainError,
     ) : PinnedPageContent
 
-    /** The pins loaded, newest first (the list shows them from the bottom up), under their [months]. */
+    /**
+     * The pins loaded as the conversation's bubbles under their days ([items]), newest first: the list shows them from
+     * the bottom up.
+     */
     data class Content(
-        val months: ImmutableList<PinnedMonth>,
+        val items: ImmutableList<ChatItem>,
     ) : PinnedPageContent
 }
 
