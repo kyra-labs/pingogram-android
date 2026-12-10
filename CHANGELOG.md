@@ -33,6 +33,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Fixed
 
 - Data and storage: "used on this device" now sits on the same line as the size before it.
+- In dark mode, the blue of notifications (the small icon's circle and, on some phones, the action buttons) is
+  lighter, so it stays easy to see on the dark notification shade.
 - The speed chip on a playing voice or round video message is easier to tap: a tap just above or below it changes
   the speed instead of landing on the waveform.
 - With AMOLED black, messages from others keep their dark gray bubble instead of disappearing into the black

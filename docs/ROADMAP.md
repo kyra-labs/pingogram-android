@@ -369,7 +369,7 @@ Fixes, in this order:
   a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07) (2026-12-10)
 - [ ] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
 - [ ] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02
-- [ ] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
+- [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
   AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
 
 Design changes, each shown in before and after screenshots first:
