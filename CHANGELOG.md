@@ -53,6 +53,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Joining a group or channel, starting a bot, or a chat you can no longer write in now fades the bottom of the
   chat into its new controls, the messages moving with it, instead of jumping.
 
+### Fixed
+
+- A small group's info page shows its members by name, not as "Deleted account".
+
 ## [2.7.0] - 2026-12-09
 
 ### Added

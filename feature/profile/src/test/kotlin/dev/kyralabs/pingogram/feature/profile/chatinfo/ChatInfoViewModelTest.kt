@@ -49,14 +49,17 @@ import java.util.Locale
 class ChatInfoViewModelTest : GroupViewModelTest() {
     private val idVisibility = FakeIdVisibilityRepository()
 
-    private suspend fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): ChatInfoViewModel {
+    private suspend fun TestScope.viewModel(
+        handle: SavedStateHandle = SavedStateHandle(),
+        chat: TdApi.Chat = chat(),
+    ): ChatInfoViewModel {
         val communityRepository = TdlibCommunityRepository(client, backgroundScope)
         val users = TdlibUserRepository(client, backgroundScope)
         val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
         runCurrent()
         client.emit(TdApiFixtures.myIdOption(ME))
         client.emit(TdApiFixtures.updateUser(TdApiFixtures.user(id = ADA, firstName = "Ada", lastName = "Lovelace")))
-        client.emit(TdApiFixtures.updateNewChat(chat()))
+        client.emit(TdApiFixtures.updateNewChat(chat))
         client.on(
             TdApi.SearchChatMessages::class,
             TdResult.Success(TdApi.FoundChatMessages(0, emptyArray(), 0)),
@@ -136,6 +139,30 @@ class ChatInfoViewModelTest : GroupViewModelTest() {
             val preview = client.sentOf<TdApi.GetSupergroupMembers>().single()
             assertInstanceOf(TdApi.SupergroupMembersFilterRecent::class.java, preview.filter)
             assertEquals(ChatInfoViewModel.MEMBERS_PREVIEW, preview.limit)
+        }
+
+    @Test
+    fun `a basic group's first members show by name, from the users TDLib announced`() =
+        runTest {
+            val chat = TdApiFixtures.chat(id = CHAT, type = TdApi.ChatTypeBasicGroup(BASIC_GROUP), title = "Book club")
+            client.on(TdApi.GetChat::class, TdResult.Success(chat))
+            client.on(TdApi.GetBasicGroup::class, TdResult.Success(TdApiFixtures.basicGroup(id = BASIC_GROUP)))
+            val full =
+                TdApi.BasicGroupFullInfo().also {
+                    it.description = ""
+                    it.members =
+                        arrayOf(member(ADA, TdApiFixtures.creatorStatus()), member(ME, TdApiFixtures.memberStatus()))
+                }
+            client.on(TdApi.GetBasicGroupFullInfo::class, TdResult.Success(full))
+
+            val viewModel = viewModel(chat = chat)
+
+            with(checkNotNull(viewModel.content.members)) {
+                assertEquals(GroupKind.BasicGroup, viewModel.content.kind)
+                assertEquals(UiText.Plain("Ada Lovelace"), items.first().name)
+            }
+            // A basic group's members come with its full info: no page of them is asked for.
+            assertTrue(client.sentOf<TdApi.GetSupergroupMembers>().isEmpty())
         }
 
     @Test
@@ -548,3 +575,4 @@ class ChatInfoViewModelTest : GroupViewModelTest() {
 }
 
 private const val COMMUNITY = 77L
+private const val BASIC_GROUP = 5L
