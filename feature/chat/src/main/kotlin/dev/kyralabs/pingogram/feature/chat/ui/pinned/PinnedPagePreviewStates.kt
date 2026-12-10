@@ -10,7 +10,7 @@ import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.SenderAvatar
 import kotlinx.collections.immutable.persistentListOf
 
-/** The page's states for previews and goldens: the pins, loading, none, none the search finds and an error. */
+/** The page's states for previews and goldens: the newest pins, loading, none, none the search finds and an error. */
 internal class PinnedPagePreviewStates : PreviewParameterProvider<PinnedPageUiState> {
     override val values =
         sequenceOf(
@@ -114,6 +114,8 @@ internal object PinnedPagePreviewData {
         PinnedPageUiState(
             chatTitle = "Pingogram Beta",
             total = 23,
+            // The newest of 23: older ones load as the list scrolls up.
+            reachedOldest = false,
             content =
                 PinnedPageContent.Content(
                     persistentListOf(
