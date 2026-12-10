@@ -194,8 +194,7 @@ internal fun SettingsSegment(
  * list item's pressed shape on the motion scheme's fast spatial spring (the list item's own); without, it only shows.
  * Either way screen readers read it as one item. With [selected] as well (a page row of Settings home beside the open
  * page, `docs/DESIGN_SYSTEM.md` §7) it is selectable, in the list item's selected colors and shape while [selected]
- * is true. With [opensPage] (a row that opens another page) it ends in a chevron where it has no [trailingContent].
- * Without an [icon], [leading] is its leading content where it draws its own (a Focus profile's badge).
+ * is true. Without an [icon], [leading] is its leading content where it draws its own (a Focus profile's badge).
  */
 @Suppress("LongParameterList") // A list item's slots and states, and the icon's tone.
 @Composable
@@ -211,11 +210,8 @@ internal fun SettingsRow(
     colors: ListItemColors = settingsRowColors(),
     iconTone: SettingsIconTone? = null,
     selected: Boolean? = null,
-    opensPage: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    // A row that opens another page ends in a chevron (docs/DESIGN_SYSTEM.md §13.10).
-    val trailingContent = trailingContent ?: if (opensPage) ({ PageChevron() }) else null
     val leadingContent: (@Composable () -> Unit)? =
         icon?.let {
             { SettingsItemIcon(it, iconTone ?: SettingsIconTone.Category, enabled, selected = selected == true) }
@@ -264,8 +260,8 @@ internal fun SettingsRow(
 
 /**
  * A row that opens another settings page: its [title] and [summary], after its [icon] where it is an action or an item
- * (`docs/DESIGN_SYSTEM.md` §13.10, "Row icons"); selectable with [selected] (see [SettingsRow]). It ends in a chevron
- * ([PageChevron]).
+ * (`docs/DESIGN_SYSTEM.md` §13.10, "Row icons"); selectable with [selected] (see [SettingsRow]). Nothing
+ * at its end says it opens a page (`docs/DESIGN_SYSTEM.md` §13.10).
  */
 @Composable
 internal fun PageItem(
@@ -283,7 +279,6 @@ internal fun PageItem(
         supportingContent = { Text(summary) },
         onClick = onClick,
         selected = selected,
-        opensPage = true,
     )
 }
 

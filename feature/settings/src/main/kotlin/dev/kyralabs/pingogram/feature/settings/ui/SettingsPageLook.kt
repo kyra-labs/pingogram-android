@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.settings.ui
 
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
@@ -13,14 +12,12 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // Every settings page's shared look (docs/DESIGN_SYSTEM.md §13.10): the top bar's height, the groups' spacing and
-// category colors, and the chevrons of rows that open a page.
+// category colors.
 
 /**
  * The bar's expanded height (`docs/DESIGN_SYSTEM.md` §13.10): the collapsed row, the room that sets the title as low as
@@ -53,19 +50,6 @@ internal fun barEdgeInset(): Dp = MaterialTheme.spacing.windowMarginCompact - Ma
 @Composable
 @ReadOnlyComposable
 internal fun settingsGroupSpacing(): Dp = MaterialTheme.spacing.large
-
-/**
- * The chevron that ends a row opening another page (`docs/DESIGN_SYSTEM.md` §13.10): Material Symbols'
- * `chevron_right` in `onSurfaceVariant`, mirrored right to left by itself, decorative (the row's title names the page).
- */
-@Composable
-internal fun PageChevron() {
-    Icon(
-        painter = painterResource(UiR.drawable.ic_chevron_right),
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
 
 /**
  * Which category color each group of a page takes (`docs/DESIGN_SYSTEM.md` §13.10): the next one down the page, in the
