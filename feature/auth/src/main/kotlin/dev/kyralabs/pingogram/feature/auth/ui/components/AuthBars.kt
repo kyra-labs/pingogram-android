@@ -2,10 +2,6 @@ package dev.kyralabs.pingogram.feature.auth.ui.components
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -43,6 +39,8 @@ import dev.kyralabs.pingogram.core.ui.component.CountdownIndicator
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.text.clockText
 import dev.kyralabs.pingogram.core.ui.text.durationText
+import dev.kyralabs.pingogram.core.ui.theme.growInVertically
+import dev.kyralabs.pingogram.core.ui.theme.shrinkOutVertically
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.time.announcedEveryMinute
@@ -224,8 +222,8 @@ private fun AuthBanner(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier.fillMaxWidth(),
-        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
-        exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
+        enter = growInVertically(motion, expandFrom = Alignment.Bottom),
+        exit = shrinkOutVertically(motion, shrinkTowards = Alignment.Bottom),
     ) {
         val colors = MaterialTheme.colorScheme
         Box(
