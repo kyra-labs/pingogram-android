@@ -147,6 +147,19 @@ class DataStoreChatListSettingsRepositoryTest {
         }
 
     @Test
+    fun `catch-up is offered until it is turned off, and turning it off is kept`() =
+        runTest {
+            val store = dataStore()
+            val repository = DataStoreChatListSettingsRepository(store)
+            assertTrue(repository.settings.first().showCatchUp)
+
+            assertEquals(Outcome.Success(Unit), repository.setShowCatchUp(false))
+
+            assertEquals(ChatListSettings(showCatchUp = false), repository.settings.first())
+            assertFalse(DataStoreChatListSettingsRepository(store).settings.first().showCatchUp)
+        }
+
+    @Test
     fun `chat type icons show until they are turned off, and turning them off is kept`() =
         runTest {
             val store = dataStore()

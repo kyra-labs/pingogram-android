@@ -385,7 +385,7 @@ Ripples stay the platform's own, as overscroll does: One UI draws its own effect
 
 Settings and features:
 - [x] The Feed removed, with its code; CO-01, DV-01 and the Feed's other findings go with it (2026-12-09)
-- [ ] A Chats setting to show or hide Catch-up, on by default
+- [x] A Chats setting to show or hide Catch-up, on by default (2026-12-09)
 - [ ] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
   removed
 - [ ] Shouts: a setting with a one-line explanation and a small preview, on by default

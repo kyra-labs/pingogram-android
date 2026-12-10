@@ -9,6 +9,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Chats → Chat list → "Catch up", on by default: off, the top of Chats no longer offers Catch-up.
+
 ### Changed
 
 - A chat showing a voice message's transcript, a poll or checklist you're changing, an expanded rich message or a bot
