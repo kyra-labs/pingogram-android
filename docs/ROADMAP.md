@@ -356,7 +356,7 @@ The Material 3 Expressive audit of 2026-12-08 (`docs/audit/m3-expressive-full-au
 brackets) and the owner's review of the same day, decided by the owner on 2026-12-09.
 
 Fixes, in this order:
-- [ ] Settings pages: the expanded title starts lower and further in, as in Android's Settings; the storage page's
+- [x] Settings pages: the expanded title starts lower and further in, as in Android's Settings; the storage page's
   "used on this device" on the baseline of the size; the colored switch row's start padding and height as Android's;
   on each page, icons on every group or on none (SP-19)
 - [ ] Pinned messages: the collapsing title stays below the back arrow and the content below the status bar; "jump to
