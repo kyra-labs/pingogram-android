@@ -34,6 +34,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   leave with the same motion as the rest of the app.
 - Settings pages show icons only beside actions (such as "Add" or "Back up now") and items (such as a folder or a
   sticker set), so each page's rows line up; Privacy and security shows none. Settings itself keeps its icons.
+- Pinned messages: the page no longer has filter chips; search finds pinned messages by their words, as before.
 
 ### Fixed
 
