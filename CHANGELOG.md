@@ -42,6 +42,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: the page shows the pinned messages as the chat's own message bubbles, under their days, in place
   of cards. A photo or video opens when tapped, spoilers show, and a reply's quote, or a long press on a message, goes
   to that message in the chat.
+- Pinned messages: a pinned file downloads from the page, shows its progress, can be stopped, and opens once
+  downloaded, as in the chat.
 
 ### Fixed
 

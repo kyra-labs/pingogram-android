@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
+import android.content.Context
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -19,12 +20,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
+import dev.kyralabs.pingogram.core.ui.file.viewTdlibFile
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.copiedNotice
 import dev.kyralabs.pingogram.feature.chat.ui.copyPlainText
+import dev.kyralabs.pingogram.feature.chat.ui.openedFileNotice
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -33,7 +37,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * The pinned messages page of the route's conversation (`docs/DESIGN_SYSTEM.md` §6 "Pinned messages bar"): hoists
  * [PinnedMessagesViewModel], asks before unpinning them all, and turns its effects into snackbars and copies; a jump
  * leaves through [onBack], back to the conversation, which shows the message, and [onOpenMedia] opens a tapped photo,
- * video or GIF in the media viewer.
+ * video or GIF in the media viewer; a downloaded document opens in another app through [openFile], or a snackbar says
+ * that no app can.
  */
 @Composable
 internal fun PinnedMessagesRoute(
@@ -41,6 +46,8 @@ internal fun PinnedMessagesRoute(
     onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PinnedMessagesViewModel = hiltViewModel(),
+    openFile: Context.(path: String, mimeType: String?, chooserTitle: String) -> ExternalFileResult =
+        Context::viewTdlibFile,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -64,6 +71,10 @@ internal fun PinnedMessagesRoute(
                         MediaViewerTrace.beginOpen()
                         currentOnOpenMedia(effect.chatId, effect.messageId)
                         ""
+                    }
+
+                    is PinnedPageEffect.OpenFile -> {
+                        context.openedFileNotice(effect.open, resources, openFile)
                     }
 
                     is PinnedPageEffect.CopyText -> {
@@ -90,6 +101,7 @@ internal fun PinnedMessagesRoute(
         onEvent = viewModel::onEvent,
         onBack = onBack,
         modifier = modifier,
+        transfers = viewModel.transfers,
         snackbarHostState = snackbarHostState,
     )
     if (state.confirmUnpinAll) {

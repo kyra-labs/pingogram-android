@@ -55,6 +55,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.search.ChatSearchTopBar
 import dev.kyralabs.pingogram.feature.chat.ui.titleHeight
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationBarSlot
@@ -75,6 +76,7 @@ internal fun PinnedMessagesScreen(
     onEvent: (PinnedPageEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    transfers: ChatTransfers = ChatTransfers.None,
     listState: LazyListState = rememberScrollingListState(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -89,7 +91,7 @@ internal fun PinnedMessagesScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
-            PinnedBody(state, onEvent, listState, padding)
+            PinnedBody(state, onEvent, transfers, listState, padding)
         }
     }
 }
@@ -193,6 +195,7 @@ private fun MoreMenu(
 private fun PinnedBody(
     state: PinnedPageUiState,
     onEvent: (PinnedPageEvent) -> Unit,
+    transfers: ChatTransfers,
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
@@ -208,7 +211,7 @@ private fun PinnedBody(
                 { item(key = "state", contentType = "state") { PinnedState(content, onEvent) } }
             }
         }
-    PinnedPageList(state, items, listState, contentPadding, onEvent, states)
+    PinnedPageList(state, items, listState, contentPadding, onEvent, transfers, states)
 }
 
 /** Loading after a moment, the empty states, or the error with "Try again", in the rest of the viewport. */
