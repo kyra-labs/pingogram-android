@@ -1,9 +1,16 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Badge
@@ -20,6 +27,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.text.userContent
+import dev.kyralabs.pingogram.core.ui.theme.popIn
+import dev.kyralabs.pingogram.core.ui.theme.popOut
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
@@ -41,11 +50,8 @@ internal fun ChatMeta(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
         horizontalAlignment = Alignment.End,
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            item.outgoingStatus?.let { OutgoingStatusIcon(it) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutgoingStatusSlot(item.outgoingStatus, spaced = showTime)
             if (showTime) {
                 // The time of an unread chat that is not muted: `primary`, emphasized (§13.3).
                 val hot = item.isUnread && !item.isMuted
@@ -76,6 +82,44 @@ internal fun timeOnPreviewLine(): Boolean = isLargeFontScale()
 @ReadOnlyComposable
 internal fun isLargeFontScale(): Boolean = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
 
+/**
+ * The state of the user's last message, [spaced] from the time after it (audit MM-05): a new state crossfades into the
+ * old one's place on the fast effects spring, and one that comes or goes pops in or out ([popIn], [popOut]), the
+ * room it takes changing on the fast spatial spring. At rest it is the icon alone ([AnimatedOnChange]).
+ */
+@Composable
+private fun OutgoingStatusSlot(
+    status: OutgoingStatus?,
+    spaced: Boolean,
+) {
+    val icon: @Composable (OutgoingStatus?) -> Unit = { shown ->
+        if (shown != null) {
+            Box(if (spaced) Modifier.padding(end = MaterialTheme.spacing.extraSmall) else Modifier) {
+                OutgoingStatusIcon(shown)
+            }
+        }
+    }
+    AnimatedOnChange(
+        target = status,
+        animated = { transition ->
+            val motion = MaterialTheme.motionScheme
+            transition.AnimatedContent(
+                transitionSpec = {
+                    val swap =
+                        if (initialState != null && targetState != null) {
+                            fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec())
+                        } else {
+                            popIn(motion) togetherWith popOut(motion)
+                        }
+                    swap using SizeTransform(clip = false) { _, _ -> motion.fastSpatialSpec() }
+                },
+                content = { icon(it) },
+            )
+        },
+        content = icon,
+    )
+}
+
 /** A clock while sending, an error when it failed, one check once sent, two in `primary` once read. */
 @Composable
 private fun OutgoingStatusIcon(status: OutgoingStatus) {
@@ -88,52 +132,6 @@ private fun OutgoingStatusIcon(status: OutgoingStatus) {
             OutgoingStatus.Read -> UiR.drawable.ic_done_all to colors.primary
         }
     InlineIcon(icon, tint, MaterialTheme.sizes.inlineIconSmall)
-}
-
-/**
- * Reactions, mentions and the unread count as badges, in `primary`, or in `surfaceVariant` for a muted chat (a forum's
- * topics with unread messages instead of its messages, [UnreadTopicsBadge]); a dot for a chat marked as unread; the pin
- * of a pinned chat with nothing unread.
- */
-@Composable
-private fun UnreadBadges(
-    item: ChatListItemModel,
-    showsKeyword: Boolean,
-) {
-    val colors = MaterialTheme.colorScheme
-    val container = if (item.isMuted) colors.surfaceVariant else colors.primary
-    val content = if (item.isMuted) colors.onSurfaceVariant else colors.onPrimary
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // At large font scales the chip moves under the preview (RowSupporting), so the title keeps its line.
-        item.keyword?.takeIf { showsKeyword }?.let { KeywordChip(it) }
-        if (item.hasUnreadReactions) {
-            Badge(containerColor = container, contentColor = content) { BadgeIcon(UiR.drawable.ic_favorite_filled) }
-        }
-        if (item.hasUnreadMention) {
-            Badge(containerColor = container, contentColor = content) { BadgeIcon(UiR.drawable.ic_alternate_email) }
-        }
-        val topics = item.unreadTopicCount
-        when {
-            topics != null -> {
-                UnreadTopicsBadge(topics, container, content)
-            }
-
-            item.unreadCount > 0 -> {
-                Badge(containerColor = container, contentColor = content) { Text(unreadCountText(item.unreadCount)) }
-            }
-
-            item.isMarkedAsUnread -> {
-                Badge(containerColor = container)
-            }
-
-            item.isPinned && !item.hasUnreadMention && !item.hasUnreadReactions -> {
-                InlineIcon(UiR.drawable.ic_push_pin, colors.onSurfaceVariant, MaterialTheme.sizes.inlineIconSmall)
-            }
-        }
-    }
 }
 
 /**
@@ -163,7 +161,7 @@ internal fun KeywordChip(
 }
 
 @Composable
-private fun BadgeIcon(
+internal fun BadgeIcon(
     @DrawableRes icon: Int,
 ) {
     Icon(

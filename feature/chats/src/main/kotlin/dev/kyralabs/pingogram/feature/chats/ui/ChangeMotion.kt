@@ -1,6 +1,9 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import dev.kyralabs.pingogram.core.ui.theme.popIn
+import dev.kyralabs.pingogram.core.ui.theme.popOut
 
 /**
  * An unread count as [text] says it, [unreadCountText] unless told (`docs/DESIGN_SYSTEM.md` §5, audit MM-04 and
@@ -43,4 +48,28 @@ internal fun RollingCount(
             ) { Text(text(it)) }
         },
     ) { Text(text(it)) }
+}
+
+/**
+ * [content] while [shown]: it pops in and out in place ([popIn], [popOut]) when [shown] changes, or comes and goes as
+ * [enter] and [exit] say; at rest it is [content] alone or nothing ([AnimatedOnChange]).
+ */
+@Composable
+internal fun ShownOnChange(
+    shown: Boolean,
+    enter: EnterTransition? = null,
+    exit: ExitTransition? = null,
+    content: @Composable () -> Unit,
+) {
+    AnimatedOnChange(
+        target = shown,
+        animated = { transition ->
+            val motion = MaterialTheme.motionScheme
+            transition.AnimatedVisibility(
+                visible = { it },
+                enter = enter ?: popIn(motion),
+                exit = exit ?: popOut(motion),
+            ) { content() }
+        },
+    ) { if (it) content() }
 }
