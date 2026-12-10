@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
@@ -11,10 +12,12 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.message
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageText
 import dev.kyralabs.pingogram.core.testing.inTopic
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -162,6 +165,117 @@ class TdlibPinnedMessageRepositoryTest {
 
             repository().pinnedMessages(CHAT).test {
                 assertTrue(awaitItem().isEmpty())
+            }
+        }
+
+    /** Answers the page's searches from [pages]: by the message each starts from (0: the newest), the next one's. */
+    private fun answerPages(
+        total: Int,
+        vararg pages: Pair<Long, LongArray>,
+    ) {
+        val starts = pages.map { it.first }
+        client.on(TdApi.SearchChatMessages::class) { request ->
+            val index = starts.indexOf(request.fromMessageId)
+            val ids = pages[index].second
+            val next = starts.getOrNull(index + 1) ?: 0L
+            TdResult.Success(TdApi.FoundChatMessages(total, ids.map { pinned(it) }.toTypedArray(), next))
+        }
+    }
+
+    private val PinnedMessages.ids get() = messages.map { it.id }
+
+    @Test
+    fun `the page loads the newest pins, then each older page as it asks, until the oldest`() =
+        runTest {
+            answerPages(total = 5, 0L to longArrayOf(9, 8), 8L to longArrayOf(7, 6), 6L to longArrayOf(5))
+            val loadOlder = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+            repository().pinnedPages(CHAT, null, loadOlder).test {
+                val first = (awaitItem() as Outcome.Success).value
+                assertEquals(listOf(9L, 8L), first.ids)
+                assertEquals(5, first.totalCount)
+                assertFalse(first.reachedOldest)
+
+                loadOlder.emit(Unit)
+                assertEquals(listOf(9L, 8L, 7L, 6L), (awaitItem() as Outcome.Success).value.ids)
+                loadOlder.emit(Unit)
+                val last = (awaitItem() as Outcome.Success).value
+                assertEquals(listOf(9L, 8L, 7L, 6L, 5L), last.ids)
+                assertTrue(last.reachedOldest)
+
+                loadOlder.emit(Unit)
+                expectNoEvents()
+            }
+            val searches = client.sentOf<TdApi.SearchChatMessages>()
+            assertEquals(listOf(0L, 8L, 6L), searches.map { it.fromMessageId })
+            assertEquals(listOf(50, 50, 50), searches.map { it.limit })
+            assertTrue(searches.all { it.filter is TdApi.SearchMessagesFilterPinned })
+        }
+
+    @Test
+    fun `the page's total follows pins and unpins, and its reactions stay current`() =
+        runTest {
+            answerPages(total = 9, 0L to longArrayOf(5, 3), 3L to longArrayOf(2))
+            client.on(TdApi.GetMessage::class) { TdResult.Success(pinned(it.messageId)) }
+
+            repository().pinnedPages(CHAT, null, MutableSharedFlow()).test {
+                assertEquals(9, (awaitItem() as Outcome.Success).value.totalCount)
+
+                client.emit(TdApi.UpdateMessageIsPinned(CHAT, 7, true))
+                val added = (awaitItem() as Outcome.Success).value
+                assertEquals(listOf(7L, 5L, 3L), added.ids)
+                assertEquals(10, added.totalCount)
+
+                client.emit(TdApi.UpdateMessageIsPinned(CHAT, 5, false))
+                assertEquals(9, (awaitItem() as Outcome.Success).value.totalCount)
+
+                client.emit(
+                    TdApi.UpdateMessageInteractionInfo(CHAT, 3, TdApi.MessageInteractionInfo(12, 0, null, null)),
+                )
+                val viewed = (awaitItem() as Outcome.Success).value.messages.single { it.id == 3L }
+                assertEquals(12, viewed.interactionInfo?.viewCount)
+            }
+        }
+
+    @Test
+    fun `an older page that fails leaves the pins, and the next request asks for it again`() =
+        runTest {
+            var fail = true
+            client.on(TdApi.SearchChatMessages::class) { request ->
+                when {
+                    request.fromMessageId == 0L -> {
+                        TdResult.Success(TdApi.FoundChatMessages(3, arrayOf(pinned(9)), 9))
+                    }
+
+                    fail -> {
+                        fail = false
+                        TdResult.Failure(TdError(500, "Network"))
+                    }
+
+                    else -> {
+                        TdResult.Success(TdApi.FoundChatMessages(3, arrayOf(pinned(4), pinned(2)), 0))
+                    }
+                }
+            }
+            val loadOlder = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+            repository().pinnedPages(CHAT, null, loadOlder).test {
+                assertEquals(listOf(9L), (awaitItem() as Outcome.Success).value.ids)
+
+                loadOlder.emit(Unit)
+                loadOlder.emit(Unit)
+                assertEquals(listOf(9L, 4L, 2L), (awaitItem() as Outcome.Success).value.ids)
+            }
+        }
+
+    @Test
+    fun `the page says why its first load failed, and no update hides it`() =
+        runTest {
+            client.on(TdApi.SearchChatMessages::class, TdResult.Failure(TdError(500, "Network")))
+
+            repository().pinnedPages(CHAT, null, MutableSharedFlow()).test {
+                assertTrue(awaitItem() is Outcome.Failure)
+                awaitComplete()
             }
         }
 
