@@ -33,6 +33,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Fixed
 
 - Data and storage: "used on this device" now sits on the same line as the size before it.
+- In dark mode, the blue of notifications (the small icon's circle and, on some phones, the action buttons) is
+  lighter, so it stays easy to see on the dark notification shade.
 - The speed chip on a playing voice or round video message is easier to tap: a tap just above or below it changes
   the speed instead of landing on the waveform.
 - With AMOLED black, messages from others keep their dark gray bubble instead of disappearing into the black
@@ -54,6 +56,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   switching at once.
 - Joining a group or channel, starting a bot, or a chat you can no longer write in now fades the bottom of the
   chat into its new controls, the messages moving with it, instead of jumping.
+- Starting the back gesture on an open chat and then cancelling it lets the chat glide back to full size instead of
+  snapping back.
 
 ## [2.7.0] - 2026-12-09
 

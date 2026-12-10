@@ -203,8 +203,7 @@ class CoveringPanesTest {
         composeRule.runOnIdle { state.startBack() }
         composeRule.waitForIdle()
         val backStarted = belowLifecycle?.currentState
-        composeRule.runOnIdle { state.cancelBack() }
-        composeRule.waitForIdle()
+        run { cancelBack(snap()) }
 
         assertEquals(Lifecycle.State.RESUMED, uncovered)
         assertEquals(Lifecycle.State.CREATED, covered)

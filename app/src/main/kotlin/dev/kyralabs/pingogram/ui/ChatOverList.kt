@@ -28,6 +28,7 @@ import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
 import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -91,6 +92,7 @@ internal class ChatOverList(
      */
     fun close(gesture: Boolean = false) {
         val chatId = saved.value ?: return
+        returning?.cancel()
         CloseChatTrace.begin()
         saved.value = null
         listWaits = false
@@ -119,6 +121,23 @@ internal class ChatOverList(
         shownChatId = null
         scope.launch(start = CoroutineStart.UNDISPATCHED) { panes.uncover(springs.value.instant) }
         return chatId
+    }
+
+    /** A cancelled back gesture's way back to full size, which a new gesture or Back takes over from where it is. */
+    private var returning: Job? = null
+
+    /** A back gesture began: the list below is placed and started again, from where a cancelled one's return was. */
+    fun startBack() {
+        returning?.cancel()
+        panes.startBack()
+    }
+
+    /**
+     * The back gesture was cancelled: the chat returns to full size on the default spatial spring, as every surface's
+     * cancelled back does (`docs/DESIGN_SYSTEM.md` §5), rather than in one frame.
+     */
+    fun cancelBack() {
+        returning = scope.launch { panes.cancelBack(springs.value.enter) }
     }
 
     /** The motion scheme's springs it moves on: shared axis X's, and the gesture's fade as it leaves. */
@@ -184,13 +203,14 @@ internal fun ChatOverListLayout(
         var gesture = false
         try {
             events.collect { event ->
-                if (!gesture) overList.panes.startBack()
+                if (!gesture) overList.startBack()
                 gesture = true
                 overList.panes.seekBack(event.progress)
             }
             overList.close(gesture)
         } catch (cancelled: CancellationException) {
-            overList.panes.cancelBack()
+            // This coroutine can no longer animate: the way back runs in the overlay's scope.
+            overList.cancelBack()
             throw cancelled
         }
     }

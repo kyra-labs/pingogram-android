@@ -361,7 +361,7 @@ Fixes, in this order:
   on each page, icons on every group or on none (SP-19)
 - [ ] Pinned messages: the collapsing title stays below the back arrow and the content below the status bar; "jump to
   message" lands on that message; pinned media shown in full and usable (photos, videos and files open and play)
-- [ ] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
+- [x] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
   the navigation pill; the body, a sent message's status and the composer area change with motion (MM-01 to MM-03); a
   cancelled back gesture animates back (PB-02)
 - [x] Chat list: space below the unread and Catch-up counts when the header is expanded, and below its buttons when
@@ -369,7 +369,7 @@ Fixes, in this order:
   a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07) (2026-12-10)
 - [ ] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
 - [ ] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02
-- [ ] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
+- [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
   AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
 
 Design changes, each shown in before and after screenshots first:
