@@ -399,6 +399,28 @@ Settings and features:
 
 Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a manifest change).
 
+From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and the open GitHub issues):
+- [ ] Play listing: Ads answered "No", as `docs/PLAY_STORE.md` says, with the sponsored-messages note for the reviewer
+  (the owner, in Play Console)
+- [ ] CJK text as bold as the text beside it (#1403; owner decision 2026-12-10), in this order:
+  1. The phone's own CJK fallback font gets each style's weight (no font bundled)
+  2. Measured on a Pixel (Noto Sans CJK) and a Samsung (its own CJK font): CJK bold beside Latin bold, in chat names,
+     titles and message text, with screenshots
+  3. Only if it still looks thin: an ADR for Noto Sans CJK as the app's own fallback (`Typeface.CustomFallbackBuilder`,
+     Android 10 and later), bundled as a subset of common characters or downloaded on first use (in `foss` from the
+     GitHub release assets), with measured sizes; it raises the 53 MB arm64 APK budget if bundled and changes
+     `CLAUDE.md` rule 4b and `docs/DESIGN_SYSTEM.md` §3, so the owner decides and merges it
+- [ ] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+- [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
+  once the reporters say when and where it happens (Reddit, #1392)
+- [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
+- [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
+- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap; a proxy
+  indicator in the Chats header while a proxy is on, opening the list, if the owner approves its design (#1393, #1397)
+- [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
+- [ ] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010)
+- [ ] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010)
+
 ## Later
 
 - [ ] Refactors from the review of 2026-11-23, each when a feature next touches its area: `CallManager` and
@@ -428,5 +450,6 @@ shipped with voice chats (ADR 0024); custom emoji packs, bot reply keyboards and
 
 - [ ] Reaction notifications, once TDLib handles reaction pushes (owner decision 2026-11-19; `docs/TDLIB.md`,
   "Reaction and poll-vote notifications")
+- [ ] A photo editor before sending (crop, rotate, draw), then perhaps video trimming (#1263)
 
 Features other clients have, with verdicts and priorities: `docs/audit/feature-gaps-octogram.md` (2026-10-24).
