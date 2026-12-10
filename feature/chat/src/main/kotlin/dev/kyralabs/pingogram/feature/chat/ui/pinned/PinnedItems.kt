@@ -98,8 +98,9 @@ private fun PinnedSources.toItemSources(today: LocalDate): ItemSources =
         now = now,
     )
 
-/** What the page's search looks through in a pinned message: its text, its file's name and its link's title and host.
-* */
+/**
+ * What the page's search looks through in a pinned message: its text, its file's name and its link's title and host.
+ */
 internal fun Message.matches(query: String): Boolean {
     if (query.isBlank()) return true
     val content = content
