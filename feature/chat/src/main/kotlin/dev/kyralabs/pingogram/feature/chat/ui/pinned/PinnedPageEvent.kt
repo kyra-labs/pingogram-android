@@ -41,6 +41,23 @@ sealed interface PinnedPageEvent {
         val fileId: Int,
     ) : PinnedPageEvent
 
+    /** The voice message, song or round video message [messageId] was tapped to play, or to pause. */
+    data class PlayPause(
+        val messageId: Long,
+    ) : PinnedPageEvent
+
+    /** The voice message or song [messageId] is to play from [fraction] (0–1) of its length. */
+    data class Seek(
+        val messageId: Long,
+        val fraction: Float,
+    ) : PinnedPageEvent
+
+    /** The speed chip of what plays was tapped: speech plays at the next speed, now and from now on. */
+    data object ChangePlaybackSpeed : PinnedPageEvent
+
+    /** The page stopped (another screen above it, or the app in the background): what plays pauses. */
+    data object Stopped : PinnedPageEvent
+
     data class Copy(
         val messageId: Long,
     ) : PinnedPageEvent

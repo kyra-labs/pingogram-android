@@ -25,6 +25,9 @@ sealed interface PinnedPageEffect {
         val open: ChatEffect.OpenFile,
     ) : PinnedPageEffect
 
+    /** A voice message's or song's file could not be played: a snackbar says so. */
+    data object PlaybackFailed : PinnedPageEffect
+
     data object UnpinnedAll : PinnedPageEffect
 
     data class ShowError(

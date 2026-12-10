@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
+import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
@@ -26,6 +27,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.replyTo
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.FakeAudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.FakeChatRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeFileRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository
@@ -69,6 +71,7 @@ class PinnedMessagesViewModelTest {
     private val pinned = FakePinnedMessageRepository()
     private val messages = FakeMessageRepository()
     private val files = FakeFileRepository()
+    private val player = FakeAudioPlayer()
     private val actions = FakeMessageActionRepository()
     private val jumps = PinnedJumps()
     private val clock = FakeWallClock(NOW)
@@ -99,12 +102,15 @@ class PinnedMessagesViewModelTest {
                 userRepository = users,
                 messageRepository = messages,
                 fileRepository = files,
+                audioPlayer = player,
+                playbackSettings = FakePlaybackSettingsRepository(),
                 actions = actions,
                 jumps = jumps,
                 clock = clock,
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
                 locale = { Locale.US },
+                log = {},
             )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.transfers.fileStates.collect {} }
@@ -333,6 +339,41 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
+    fun `a pinned voice message plays on the page's player, and pauses when the page stops`() =
+        runTest {
+            val voice =
+                ContentPreviewData.voiceNote(isListened = true).let { content ->
+                    content.copy(voiceNote = content.voiceNote.copy(file = FileRef(FILE_VOICE, size = 4)))
+                }
+            pinned.setPinned(PRIVATE_CHAT, message(1, date = NOW, content = voice))
+            files.setFile(FILE_VOICE, FileState.Downloaded(path = "/f$FILE_VOICE", size = 4))
+            val viewModel = viewModel()
+
+            send(viewModel, PinnedPageEvent.PlayPause(1))
+
+            assertEquals(listOf("play:/f$FILE_VOICE:Speech:0"), player.calls)
+            assertEquals(
+                1L,
+                viewModel.uiState.value.playback
+                    ?.messageId,
+            )
+            assertTrue(
+                viewModel.uiState.value.playback
+                    ?.playback
+                    ?.isPlaying == true,
+            )
+
+            send(viewModel, PinnedPageEvent.Stopped)
+
+            assertEquals("pause", player.calls.last())
+            assertFalse(
+                viewModel.uiState.value.playback
+                    ?.playback
+                    ?.isPlaying == true,
+            )
+        }
+
+    @Test
     fun `copy sends the message's text to the clipboard`() =
         runTest {
             pinThree()
@@ -426,5 +467,6 @@ class PinnedMessagesViewModelTest {
         const val FILE_REPORT = 701
         const val FILE_PICTURE = 702
         const val FILE_NOTES = 703
+        const val FILE_VOICE = 704
     }
 }

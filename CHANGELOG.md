@@ -44,6 +44,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   to that message in the chat.
 - Pinned messages: a pinned file downloads from the page, shows its progress, can be stopped, and opens once
   downloaded, as in the chat.
+- Pinned messages: pinned voice messages, songs and round videos play on the page, as in the chat, and pause when
+  you leave it.
 
 ### Fixed
 

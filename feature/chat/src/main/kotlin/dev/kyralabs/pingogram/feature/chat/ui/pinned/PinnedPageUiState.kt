@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.pinned
 import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.MessagePlayback
 import kotlinx.collections.immutable.ImmutableList
 
 /**
@@ -11,7 +12,7 @@ import kotlinx.collections.immutable.ImmutableList
  * ([reachedOldest]), or the list asks for older ones as it nears them; the search's [query] while it is open
  * ([searching]); the [content]; whether the user may unpin the chat's messages ([canUnpin], which "Unpin all" needs),
  * and the question before unpinning them all ([confirmUnpinAll]); whether the chat lets its messages be copied
- * ([canCopy]).
+ * ([canCopy]); the pin in the player, playing or paused ([playback]), null when none is.
  */
 @Immutable
 data class PinnedPageUiState(
@@ -24,6 +25,7 @@ data class PinnedPageUiState(
     val canUnpin: Boolean = false,
     val confirmUnpinAll: Boolean = false,
     val canCopy: Boolean = true,
+    val playback: MessagePlayback? = null,
 )
 
 /** What the page's list shows. */
