@@ -65,6 +65,17 @@ class DemoGroupsTest {
         }
 
     @Test
+    fun `a member added to the basic group is one of its members`() =
+        runTest {
+            val (client, _) = client()
+
+            client.ask(TdApi.AddChatMember(DemoData.GROUP_CHAT, DemoData.DEV, 100))
+
+            val members = client.ask(TdApi.GetBasicGroupFullInfo(DemoData.GROUP)).members
+            assertTrue(members.any { (it.memberId as TdApi.MessageSenderUser).userId == DemoData.DEV })
+        }
+
+    @Test
     fun `a member's tag is kept across a restart, with the action recorded`() =
         runTest {
             val (client, _) = client()

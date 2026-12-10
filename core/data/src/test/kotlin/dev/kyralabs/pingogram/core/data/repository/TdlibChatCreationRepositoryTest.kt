@@ -121,9 +121,12 @@ class TdlibChatCreationRepositoryTest {
             val created = repository().createGroup("Everyone", people, MessageAutoDelete.Off, null)
 
             assertEquals(Outcome.Success(CreatedGroup(-100, persistentListOf(3L))), created)
-            val added = client.sentOf<TdApi.AddChatMembers>().single()
-            assertEquals(-100L, added.chatId)
-            assertArrayEquals(people.toLongArray(), added.userIds)
+            // A supergroup takes 20 people a request, as td_api.tl allows; the new chat's type needs no lookup.
+            val added = client.sentOf<TdApi.AddChatMembers>()
+            assertEquals(10, added.size)
+            assertTrue(added.all { it.chatId == -100L })
+            assertArrayEquals(people.toLongArray(), added.flatMap { it.userIds.toList() }.toLongArray())
+            assertTrue(client.sentOf<TdApi.GetChat>().isEmpty())
         }
 
     @Test
@@ -267,12 +270,57 @@ class TdlibChatCreationRepositoryTest {
     @Test
     fun `adding members gives whom Telegram did not add, and nothing is asked for no one`() =
         runTest {
+            client.on(TdApi.GetChat::class, TdResult.Success(supergroupChat(-100, isChannel = true)))
             client.on(TdApi.AddChatMembers::class, TdResult.Success(failed(8)))
             val repository = repository()
 
             assertEquals(Outcome.Success(persistentListOf(8L)), repository.addMembers(-100, listOf(7, 8)))
             assertEquals(Outcome.Success(persistentListOf<Long>()), repository.addMembers(-100, emptyList()))
             assertEquals(1, client.sentOf<TdApi.AddChatMembers>().size)
+        }
+
+    @Test
+    fun `a channel takes 100 people a request`() =
+        runTest {
+            client.on(TdApi.GetChat::class, TdResult.Success(supergroupChat(-100, isChannel = true)))
+            client.on(TdApi.AddChatMembers::class, TdResult.Success(failed()))
+
+            repository().addMembers(-100, (1L..150L).toList())
+
+            assertEquals(listOf(100, 50), client.sentOf<TdApi.AddChatMembers>().map { it.userIds.size })
+        }
+
+    @Test
+    fun `a basic group adds each person with its last 100 messages, leaving out whom Telegram refused`() =
+        runTest {
+            client.on(TdApi.GetChat::class, TdResult.Success(chat(id = -5, type = TdApi.ChatTypeBasicGroup(9))))
+            client.on(TdApi.AddChatMember::class) { function ->
+                when (function.userId) {
+                    7L -> TdResult.Success(failed(7))
+                    8L -> failure(400, "USER_ALREADY_PARTICIPANT")
+                    else -> TdResult.Success(failed())
+                }
+            }
+
+            assertEquals(Outcome.Success(persistentListOf(7L, 8L)), repository().addMembers(-5, listOf(6, 7, 8, 9)))
+            val sent = client.sentOf<TdApi.AddChatMember>()
+            assertEquals(listOf(6L, 7L, 8L, 9L), sent.map { it.userId })
+            assertTrue(sent.all { it.chatId == -5L && it.forwardLimit == 100 })
+        }
+
+    @Test
+    fun `a wait, or rights the user lacks, stop adding and are the answer`() =
+        runTest {
+            client.on(TdApi.GetChat::class, TdResult.Success(chat(id = -5, type = TdApi.ChatTypeBasicGroup(9))))
+            client.on(TdApi.AddChatMember::class, failure(429, "Too Many Requests: retry after 30"))
+            val repository = repository()
+
+            assertEquals(Outcome.Failure(DomainError.FloodWait(30)), repository.addMembers(-5, listOf(6, 7)))
+            assertEquals(1, client.sentOf<TdApi.AddChatMember>().size)
+
+            client.on(TdApi.AddChatMember::class, failure(400, "CHAT_ADMIN_REQUIRED"))
+            assertEquals(Outcome.Failure(DomainError.AdminRightsRequired), repository.addMembers(-5, listOf(6, 7)))
+            assertEquals(2, client.sentOf<TdApi.AddChatMember>().size)
         }
 
     private companion object {
