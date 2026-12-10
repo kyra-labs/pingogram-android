@@ -117,6 +117,7 @@ private fun Preferences.toChatAppearance(defaults: ChatAppearance) =
         groupBubbles = enumOrNull<GroupBubbles>(this[GROUP_BUBBLES]) ?: defaults.groupBubbles,
         // Users from before the setting get the compact bar too (owner decision 2026-12-04).
         headerStyle = enumOrNull<ChatHeaderStyle>(this[CHAT_HEADER_STYLE]) ?: defaults.headerStyle,
+        shouts = this[SHOUTS] ?: defaults.shouts,
     )
 
 private inline fun <reified E : Enum<E>> enumOrNull(name: String?): E? = enumValues<E>().firstOrNull { it.name == name }
@@ -136,3 +137,4 @@ internal val CHAT_WALLPAPER = stringPreferencesKey("appearance.chat.wallpaper")
 internal val GROUP_BUBBLES = stringPreferencesKey("appearance.chat.group_bubbles")
 internal val WALLPAPER_DIMMING = intPreferencesKey("appearance.chat.wallpaper_dimming")
 internal val CHAT_HEADER_STYLE = stringPreferencesKey("appearance.chat.header_style")
+internal val SHOUTS = booleanPreferencesKey("appearance.chat.shouts")

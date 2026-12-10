@@ -100,6 +100,7 @@ internal val BackedUpSettings: Set<String> =
         "appearance.chat.group_bubbles",
         "appearance.chat.wallpaper_dimming",
         "appearance.chat.header_style",
+        "appearance.chat.shouts",
         "appearance.chat.wallpaper_seed.",
         "auto_download.",
         "bots.mini_apps",

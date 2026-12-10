@@ -29,6 +29,7 @@ import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
  * @property wallpaper the conversation's background, or null for none (the sheet's `surface`).
  * @property groupBubbles how the experimental look colors groups' bubbles (`docs/DESIGN_SYSTEM.md` §13.6).
  * @property headerStyle how much the conversation's top bar shows (`docs/DESIGN_SYSTEM.md` §13.5).
+ * @property shouts whether a group's shouted words show large, without a bubble (`docs/DESIGN_SYSTEM.md` §13.6).
  */
 @Immutable
 class ChatStyle(
@@ -37,6 +38,7 @@ class ChatStyle(
     val wallpaper: Brush?,
     val groupBubbles: GroupBubbles = GroupBubbles.Automatic,
     val headerStyle: ChatHeaderStyle = ChatHeaderStyle.Compact,
+    val shouts: Boolean = true,
 ) {
     override fun equals(other: Any?): Boolean =
         other is ChatStyle &&
@@ -44,13 +46,16 @@ class ChatStyle(
             other.bubbleShapes == bubbleShapes &&
             other.wallpaper == wallpaper &&
             other.groupBubbles == groupBubbles &&
-            other.headerStyle == headerStyle
+            other.headerStyle == headerStyle &&
+            other.shouts == shouts
 
     override fun hashCode(): Int =
         (
-            ((messageText.hashCode() * 31 + bubbleShapes.hashCode()) * 31 + wallpaper.hashCode()) * 31 +
-                groupBubbles.hashCode()
-        ) * 31 + headerStyle.hashCode()
+            (
+                ((messageText.hashCode() * 31 + bubbleShapes.hashCode()) * 31 + wallpaper.hashCode()) * 31 +
+                    groupBubbles.hashCode()
+            ) * 31 + headerStyle.hashCode()
+        ) * 31 + shouts.hashCode()
 }
 
 /** The chat appearance of the enclosing [PingogramTheme] (`docs/DESIGN_SYSTEM.md` §3.2, §4). */
@@ -77,6 +82,7 @@ internal fun chatStyle(
         wallpaper = appearance.wallpaper.brush(colorScheme),
         groupBubbles = appearance.groupBubbles,
         headerStyle = appearance.headerStyle,
+        shouts = appearance.shouts,
     )
 
 /** The shape scale's step these corners are. */

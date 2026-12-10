@@ -79,6 +79,8 @@ class FakeAppearanceRepository(
     override suspend fun setChatHeaderStyle(style: ChatHeaderStyle) =
         change { it.copy(chat = it.chat.copy(headerStyle = style)) }
 
+    override suspend fun setShouts(show: Boolean) = change { it.copy(chat = it.chat.copy(shouts = show)) }
+
     private fun change(transform: (AppearanceSettings) -> AppearanceSettings): Outcome<Unit> {
         failure?.let { return Outcome.Failure(it) }
         save(transform(current))

@@ -392,7 +392,7 @@ private fun MessageBubble(
     val shape = resources.theme.shapes.of(bubble.isOutgoing, position.joinsPrevious, position.joinsNext)
     val sizes = MaterialTheme.sizes
     val bubbleModifier = modifier.maxWidthFraction(sizes.bubbleMaxWidthFraction, sizes.bubbleMaxWidth)
-    val frameKind = frameKindOf(bubble)
+    val frameKind = frameKindOf(bubble, MaterialTheme.chatStyle.shouts)
     val bare = frameKind.isBare
     val bareShape = MaterialTheme.shapes.large
     // A message that mentions the user is ringed in `primary` (docs/DESIGN_SYSTEM.md §13.6), the keyword alert match

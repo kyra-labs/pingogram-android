@@ -259,7 +259,8 @@ internal fun RadioItem(
  * clickable list item rather than its toggleable variant, which screen readers would call a checkbox and which would
  * show the row as selected while on. Not [enabled] (a setting that matters only while another is on), it stays in
  * place at Material's disabled alpha, not tappable, and screen readers hear it as disabled. With an [icon], in a
- * group whose other rows have theirs, it leads the row as theirs do ([SettingsItemIcon]).
+ * group whose other rows have theirs, it leads the row as theirs do ([SettingsItemIcon]). A [preview] of what it
+ * changes goes under the summary.
  */
 @Composable
 internal fun SwitchItem(
@@ -270,6 +271,7 @@ internal fun SwitchItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
+    preview: (@Composable () -> Unit)? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -287,7 +289,16 @@ internal fun SwitchItem(
             },
         leadingContent = icon?.let { { SettingsItemIcon(it, enabled = enabled) } },
         trailingContent = { CheckSwitch(checked = checked, enabled = enabled) },
-        supportingContent = { Text(summary) },
+        supportingContent = {
+            if (preview == null) {
+                Text(summary)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+                    Text(summary)
+                    preview()
+                }
+            }
+        },
         colors = settingsRowColors(),
     ) {
         Text(title)

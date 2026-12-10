@@ -388,7 +388,7 @@ Settings and features:
 - [x] A Chats setting to show or hide Catch-up, on by default (2026-12-09)
 - [ ] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
   removed
-- [ ] Shouts: a setting with a one-line explanation and a small preview, on by default
+- [x] Shouts: a setting with a one-line explanation and a small preview, on by default
 - [ ] Voice messages and music keep playing in the background, with a media session and its controls (NA-01). It adds a
   foreground-service permission, which the owner approved; the owner merges that PR
 - [ ] `material3` 1.5.0 stable, once confirmed released (G-01); the owner merges it, as it changes

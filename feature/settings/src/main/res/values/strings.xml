@@ -73,6 +73,12 @@
     <string name="settings_chat_section_messages">Messages</string>
     <!-- Experimental UI only (docs/DESIGN_SYSTEM.md §13.6): how the bubbles of a group's people are colored. -->
     <string name="settings_group_bubbles">Group bubbles</string>
+    <!-- Whether a group message of one short word in capitals ("YES", "SHIP!") shows large, without a bubble
+         (docs/DESIGN_SYSTEM.md §13.6). -->
+    <string name="settings_shouts">Shouts</string>
+    <string name="settings_shouts_summary">A short word in capitals in a group shows large, without a bubble</string>
+    <!-- The sample shout in the setting's preview: one word of at most six characters, in capitals. -->
+    <string name="settings_shouts_sample">YES!</string>
     <!-- Experimental UI's Appearance page (docs/DESIGN_SYSTEM.md §13.10): the top bar's button that puts the look's settings back to their defaults -->
     <string name="settings_appearance_reset">Reset</string>
     <string name="settings_appearance_reset_done">Appearance reset</string>
