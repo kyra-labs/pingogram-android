@@ -232,6 +232,16 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds the shouts switch by its name`() {
+        show()
+        search("shouts")
+
+        composeRule.onNode(hasText(string(R.string.settings_shouts)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Appearance), opened)
+    }
+
+    @Test
     fun `search finds the compact chat list switch by its name`() {
         show()
         search("compact")

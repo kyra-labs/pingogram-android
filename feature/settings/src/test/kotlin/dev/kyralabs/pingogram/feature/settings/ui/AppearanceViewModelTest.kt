@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.core.testing.FakeAppearanceRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -110,6 +111,23 @@ class AppearanceViewModelTest {
         }
 
     @Test
+    fun `shouts show at first, and turning them off saves it`() =
+        runTest {
+            repository.save(AppearanceSettings())
+            val viewModel = viewModel()
+            assertTrue((viewModel.state as AppearanceUiState.Content).settings.chat.shouts)
+
+            send(viewModel, AppearanceEvent.SetShouts(false))
+
+            assertFalse((viewModel.state as AppearanceUiState.Content).settings.chat.shouts)
+            assertFalse(
+                repository.appearance
+                    .first()
+                    .chat.shouts,
+            )
+        }
+
+    @Test
     fun `picking the wallpaper's colors turns dynamic color back on, keeping the theme`() =
         runTest {
             repository.save(AppearanceSettings(colorSource = ColorSource.Basic, palette = ThemePalette.Pink))
@@ -138,6 +156,7 @@ class AppearanceViewModelTest {
                             groupBubbles = GroupBubbles.Tinted,
                             wallpaperDimming = 30,
                             headerStyle = ChatHeaderStyle.Detailed,
+                            shouts = false,
                         ),
                 )
             repository.save(custom)

@@ -16,6 +16,8 @@ import kotlin.math.roundToInt
  *   ([MAX_WALLPAPER_DIMMING]), [DEFAULT_WALLPAPER_DIMMING] until the user changes it. Kept on the device: TDLib keeps
  *   a dimming only for a chat's own wallpaper (owner decision 2026-11-20, `docs/TDLIB.md` "Backgrounds").
  * @property headerStyle how much the conversation's top bar shows.
+ * @property shouts whether a short word in capitals in a group shows large, without a bubble (`docs/DESIGN_SYSTEM.md`
+ *   §13.6); on until the user turns it off.
  */
 data class ChatAppearance(
     val textScale: Float = DEFAULT_TEXT_SCALE,
@@ -24,6 +26,7 @@ data class ChatAppearance(
     val groupBubbles: GroupBubbles = GroupBubbles.Automatic,
     val wallpaperDimming: Int = DEFAULT_WALLPAPER_DIMMING,
     val headerStyle: ChatHeaderStyle = ChatHeaderStyle.Compact,
+    val shouts: Boolean = true,
 ) {
     companion object {
         const val MAX_WALLPAPER_DIMMING = 100

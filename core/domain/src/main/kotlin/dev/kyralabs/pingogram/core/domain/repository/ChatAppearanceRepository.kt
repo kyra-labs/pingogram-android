@@ -34,4 +34,7 @@ interface ChatAppearanceRepository {
 
     /** Saves how much the conversation's top bar shows ([style]); fails as [setChatTextScale] does. */
     suspend fun setChatHeaderStyle(style: ChatHeaderStyle): Outcome<Unit>
+
+    /** Saves whether groups' shouted words show large ([show]); fails as [setChatTextScale] does. */
+    suspend fun setShouts(show: Boolean): Outcome<Unit>
 }

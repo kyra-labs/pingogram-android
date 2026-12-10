@@ -202,6 +202,7 @@ class DataStoreAppearanceRepositoryTest {
             first.setGroupBubbles(GroupBubbles.Tinted)
             first.setWallpaperDimming(35)
             first.setChatHeaderStyle(ChatHeaderStyle.Detailed)
+            first.setShouts(false)
             firstProcess.coroutineContext[Job]?.cancelAndJoin()
 
             val restarted = repository().appearance.first()
@@ -214,6 +215,7 @@ class DataStoreAppearanceRepositoryTest {
                     GroupBubbles.Tinted,
                     35,
                     ChatHeaderStyle.Detailed,
+                    shouts = false,
                 ),
                 restarted.chat,
             )
@@ -231,6 +233,20 @@ class DataStoreAppearanceRepositoryTest {
                     .appearance
                     .first()
                     .chat.headerStyle,
+            )
+        }
+
+    @Test
+    fun `shouts show until the user turns them off, also for settings saved before them`() =
+        runTest {
+            val dataStore = dataStore()
+            dataStore.edit { it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Vivid" }
+
+            assertTrue(
+                repository(dataStore)
+                    .appearance
+                    .first()
+                    .chat.shouts,
             )
         }
 

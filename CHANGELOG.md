@@ -12,6 +12,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Added
 
 - Settings → Chats → Chat list → "Catch up", on by default: off, the top of Chats no longer offers Catch-up.
+- Settings → Appearance → "Shouts", on by default, with a small preview: off, a short word in capitals in a group
+  ("YES", "SHIP!") sits in its bubble instead of showing large.
 
 ### Changed
 
