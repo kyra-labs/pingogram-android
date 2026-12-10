@@ -788,6 +788,16 @@ data class ChatMembersRoute(
 )
 
 /**
+ * Adding people from the contacts to group or channel [chatId] ([isChannel]), `:feature:chats`, pushed above its info
+ * page or its members, which offer it to those allowed to invite.
+ */
+@Serializable
+data class AddMembersRoute(
+    val chatId: Long,
+    val isChannel: Boolean,
+)
+
+/**
  * What member [userId] of group or channel [chatId] may do, pushed above the members: their administrator rights, or
  * their restrictions ([restrict]).
  */

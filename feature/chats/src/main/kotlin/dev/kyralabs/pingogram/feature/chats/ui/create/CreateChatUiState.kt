@@ -202,8 +202,8 @@ sealed interface NewChannelTypeEvent {
 }
 
 /**
- * The last step of creating a channel: whom to add, and the adding on its way ([isAdding]) or a [floodWait], then the
- * people Telegram did not add ([notAdded]).
+ * The last step of creating a channel, or adding people to a group or channel later ([AddMembersViewModel]): the
+ * adding on its way ([isAdding]) or a [floodWait], then the people Telegram did not add ([notAdded]).
  */
 @Immutable
 data class NewChannelMembersUiState(
@@ -226,7 +226,7 @@ sealed interface CreateChatEffect {
     /** On to the next step. */
     data object Next : CreateChatEffect
 
-    /** Done: opens the new chat [chatId], in the flow's place. */
+    /** Done: opens the new chat [chatId], in the flow's place; adding people to a chat, back to its page. */
     data class OpenChat(
         val chatId: Long,
     ) : CreateChatEffect
