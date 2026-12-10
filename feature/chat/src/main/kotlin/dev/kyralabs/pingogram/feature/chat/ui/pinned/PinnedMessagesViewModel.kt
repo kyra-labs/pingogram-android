@@ -7,7 +7,6 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
-import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.time.WallClock
@@ -420,97 +419,6 @@ internal fun MessageTopic?.pinnedMessagesRoute(chatId: Long): PinnedMessagesRout
         savedTopicId = (this as? MessageTopic.SavedMessages)?.topicId,
         directTopicId = (this as? MessageTopic.DirectMessages)?.topicId,
     )
-
-/** What the user does on the pinned messages page. */
-sealed interface PinnedPageEvent {
-    data object OpenSearch : PinnedPageEvent
-
-    /** Back or the search's close: the search and its words go. */
-    data object CloseSearch : PinnedPageEvent
-
-    data class Search(
-        val query: String,
-    ) : PinnedPageEvent
-
-    data class Jump(
-        val messageId: Long,
-    ) : PinnedPageEvent
-
-    /** The photo, video or GIF of message [messageId] was tapped: it opens in the media viewer. */
-    data class OpenMedia(
-        val messageId: Long,
-    ) : PinnedPageEvent
-
-    /** A hidden spoiler of message [messageId] was tapped: every spoiler of its text shows. */
-    data class RevealSpoilers(
-        val messageId: Long,
-    ) : PinnedPageEvent
-
-    /** Download the file [fileId] of a pinned document. */
-    data class DownloadFile(
-        val fileId: Int,
-    ) : PinnedPageEvent
-
-    /** Stop downloading the file [fileId]; what was downloaded stays. */
-    data class CancelDownload(
-        val fileId: Int,
-    ) : PinnedPageEvent
-
-    /** The downloaded document [fileId] of pin [messageId] was tapped, to open it. */
-    data class OpenFile(
-        val messageId: Long,
-        val fileId: Int,
-    ) : PinnedPageEvent
-
-    data class Copy(
-        val messageId: Long,
-    ) : PinnedPageEvent
-
-    data class Unpin(
-        val messageId: Long,
-    ) : PinnedPageEvent
-
-    /** "Unpin all" in the top bar's menu: asks first. */
-    data object UnpinAll : PinnedPageEvent
-
-    data object ConfirmUnpinAll : PinnedPageEvent
-
-    data object DismissUnpinAll : PinnedPageEvent
-
-    /** The oldest pin loaded came near the list's top: the next older page loads, if there is one. */
-    data object LoadOlder : PinnedPageEvent
-
-    data object Retry : PinnedPageEvent
-}
-
-/** One-off effects of the pinned messages page. */
-sealed interface PinnedPageEffect {
-    /** The page leaves, back to the conversation, which shows the message jumped to. */
-    data object Leave : PinnedPageEffect
-
-    data class CopyText(
-        val text: String,
-    ) : PinnedPageEffect {
-        override fun toString() = "CopyText(…)"
-    }
-
-    /** Open the photo, video or GIF of message [messageId] of chat [chatId] in the media viewer, above the page. */
-    data class OpenMedia(
-        val chatId: Long,
-        val messageId: Long,
-    ) : PinnedPageEffect
-
-    /** Open a downloaded document in another app ([open]); a snackbar if no app takes it. */
-    data class OpenFile(
-        val open: ChatEffect.OpenFile,
-    ) : PinnedPageEffect
-
-    data object UnpinnedAll : PinnedPageEffect
-
-    data class ShowError(
-        val error: DomainError,
-    ) : PinnedPageEffect
-}
 
 /** The pins loaded, newest first; none while they load or after a failure. */
 private val Outcome<PinnedMessages>?.loaded: List<Message>
