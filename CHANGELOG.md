@@ -17,6 +17,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
   grow out of their buttons and shrink back into them, as Search does.
+- Chats: a row's unread count rolls to its new number, its badges and a sent message's status pop in and out,
+  and its preview fades when it changes to typing, a draft or a failed message.
 - Chats: a folder tab's unread count pops in and out and rolls to its new number, and the list fades between
   loading, empty and its chats.
 - A chat showing a voice message's transcript, a poll or checklist you're changing, an expanded rich message or a bot
@@ -50,6 +52,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A chat's messages, its empty state and an error fade into one another instead of switching at once.
 - A sent message's clock, check and double check fade into one another, and turn to the read color, instead of
   switching at once.
+- Joining a group or channel, starting a bot, or a chat you can no longer write in now fades the bottom of the
+  chat into its new controls, the messages moving with it, instead of jumping.
 
 ## [2.7.0] - 2026-12-09
 
