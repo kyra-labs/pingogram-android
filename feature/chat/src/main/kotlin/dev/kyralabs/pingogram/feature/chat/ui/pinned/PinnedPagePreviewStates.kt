@@ -10,19 +10,16 @@ import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.SenderAvatar
 import kotlinx.collections.immutable.persistentListOf
 
-/** The page's states for previews and goldens: the pins, loading, none, none found and an error. */
+/** The page's states for previews and goldens: the newest pins, loading, none, none the search finds and an error. */
 internal class PinnedPagePreviewStates : PreviewParameterProvider<PinnedPageUiState> {
     override val values =
         sequenceOf(
             PinnedPagePreviewData.content,
             PinnedPagePreviewData.content.copy(content = PinnedPageContent.Loading),
+            PinnedPagePreviewData.content.copy(total = 0, content = PinnedPageContent.Empty(filtered = false)),
             PinnedPagePreviewData.content.copy(
-                total = 0,
-                filters = persistentListOf(),
-                content = PinnedPageContent.Empty(filtered = false),
-            ),
-            PinnedPagePreviewData.content.copy(
-                selected = PinnedFilter.Links,
+                searching = true,
+                query = "nightly",
                 content = PinnedPageContent.Empty(filtered = true),
             ),
             PinnedPagePreviewData.content.copy(content = PinnedPageContent.Error(DomainError.Network)),
@@ -117,14 +114,8 @@ internal object PinnedPagePreviewData {
         PinnedPageUiState(
             chatTitle = "Pingogram Beta",
             total = 23,
-            filters =
-                persistentListOf(
-                    PinnedFilterChip(PinnedFilter.All, 23),
-                    PinnedFilterChip(PinnedFilter.Text, 14),
-                    PinnedFilterChip(PinnedFilter.Media, 5),
-                    PinnedFilterChip(PinnedFilter.Files, 2),
-                    PinnedFilterChip(PinnedFilter.Links, 2),
-                ),
+            // The newest of 23: older ones load as the list scrolls up.
+            reachedOldest = false,
             content =
                 PinnedPageContent.Content(
                     persistentListOf(

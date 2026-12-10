@@ -48,10 +48,9 @@ import java.time.Duration
 import java.util.Locale
 
 /**
- * The pinned messages page of [PinnedMessagesViewModel] (the owner's design, `docs/DESIGN_SYSTEM.md` §6 "Pinned
- * messages
- * bar"): the cards under their months, the filters with their counts, the search, the states, each action with its
- * errors, the jump handed to the conversation, and what survives process death.
+ * The pinned messages page of [PinnedMessagesViewModel] (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the
+ * cards under their months, Telegram's total and the older pages, the search, the states, each action with its errors,
+ * the jump handed to the conversation, and what survives process death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PinnedMessagesViewModelTest {
@@ -158,6 +157,7 @@ class PinnedMessagesViewModelTest {
             val state = viewModel.uiState.value
             assertEquals("Pingogram Beta", state.chatTitle)
             assertEquals(3, state.total)
+            assertTrue(state.reachedOldest)
             assertEquals(listOf("October", "September"), viewModel.months.map { it.label })
             assertEquals(listOf(3L, 2L, 1L), viewModel.ids)
             assertEquals(listOf(3, 2, 1), viewModel.months.flatMap { month -> month.cards.map { it.number } })
@@ -172,34 +172,36 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
-    fun `counts each filter and shows only the kind chosen, which survives process death`() =
+    fun `counts Telegram's total, numbers the pins from it, and asks for older ones while some are left`() =
+        runTest {
+            pinThree()
+            pinned.pageTotal.value = 23
+            val viewModel = viewModel()
+
+            val state = viewModel.uiState.value
+            assertEquals(23, state.total)
+            assertFalse(state.reachedOldest)
+            assertEquals(listOf(23, 22, 21), viewModel.months.flatMap { month -> month.cards.map { it.number } })
+
+            send(viewModel, PinnedPageEvent.LoadOlder)
+            assertEquals(1, pinned.olderRequests)
+
+            pinned.pageTotal.value = null
+            runCurrent()
+            assertTrue(viewModel.uiState.value.reachedOldest)
+        }
+
+    @Test
+    fun `searches the pins on the device, which survives process death, and closing it shows them all again`() =
         runTest {
             pinThree()
             val savedState = SavedStateHandle()
             val viewModel = viewModel(savedState)
 
-            assertEquals(
-                listOf(3, 2, 0, 0, 1),
-                viewModel.uiState.value.filters
-                    .map { it.count },
-            )
-            send(viewModel, PinnedPageEvent.SelectFilter(PinnedFilter.Links))
-            assertEquals(listOf(2L), viewModel.ids)
-
-            val restored = viewModel(savedState)
-            assertEquals(PinnedFilter.Links, restored.uiState.value.selected)
-            assertEquals(listOf(2L), restored.ids)
-        }
-
-    @Test
-    fun `searches the pins on the device, and closing the search shows them all again`() =
-        runTest {
-            pinThree()
-            val viewModel = viewModel()
-
             send(viewModel, PinnedPageEvent.OpenSearch)
             send(viewModel, PinnedPageEvent.Search("beta welcome"))
             assertEquals(listOf(1L), viewModel.ids)
+            assertEquals(listOf(1L), viewModel(savedState).ids)
 
             send(viewModel, PinnedPageEvent.Search("nothing like this"))
             assertEquals(PinnedPageContent.Empty(filtered = true), viewModel.uiState.value.content)

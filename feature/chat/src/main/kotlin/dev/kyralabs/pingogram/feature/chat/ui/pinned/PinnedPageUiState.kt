@@ -8,22 +8,19 @@ import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.SenderAvatar
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 
 /**
- * The pinned messages page (the owner's design "Pinned messages page", `docs/DESIGN_SYSTEM.md` §6): the chat's title
- * ([chatTitle], null until known) and how many messages are pinned ([total]); the [filters] with their counts and the
- * [selected] one; the search's [query] while it is open ([searching]); the [content]; whether the user may unpin the
- * chat's messages ([canUnpin], which "Unpin all" and each card's unpin need), and the question before unpinning them
- * all
- * ([confirmUnpinAll]).
+ * The pinned messages page (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the chat's title ([chatTitle], null
+ * until known) and how many messages are pinned, Telegram's total ([total]); whether the oldest is loaded
+ * ([reachedOldest]), or the list asks for older ones as it nears them; the search's [query] while it is open
+ * ([searching]); the [content]; whether the user may unpin the chat's messages ([canUnpin], which "Unpin all" and each
+ * card's unpin need), and the question before unpinning them all ([confirmUnpinAll]).
  */
 @Immutable
 data class PinnedPageUiState(
     val chatTitle: String? = null,
     val total: Int = 0,
-    val filters: ImmutableList<PinnedFilterChip> = persistentListOf(),
-    val selected: PinnedFilter = PinnedFilter.All,
+    val reachedOldest: Boolean = true,
     val searching: Boolean = false,
     val query: String = "",
     val content: PinnedPageContent = PinnedPageContent.Loading,
@@ -31,27 +28,11 @@ data class PinnedPageUiState(
     val confirmUnpinAll: Boolean = false,
 )
 
-/** The kinds of pinned message the page filters by. */
-enum class PinnedFilter {
-    All,
-    Text,
-    Media,
-    Files,
-    Links,
-}
-
-/** A filter chip: its [filter] and how many pinned messages it holds. */
-@Immutable
-data class PinnedFilterChip(
-    val filter: PinnedFilter,
-    val count: Int,
-)
-
-/** What the page shows below its chips. */
+/** What the page's list shows. */
 sealed interface PinnedPageContent {
     data object Loading : PinnedPageContent
 
-    /** No pinned message at all ([filtered] false), or none the filter or search finds. */
+    /** No pinned message at all ([filtered] false), or none the search finds. */
     data class Empty(
         val filtered: Boolean,
     ) : PinnedPageContent
@@ -60,7 +41,7 @@ sealed interface PinnedPageContent {
         val error: DomainError,
     ) : PinnedPageContent
 
-    /** The pins, newest first, under their [months]. */
+    /** The pins loaded, newest first (the list shows them from the bottom up), under their [months]. */
     data class Content(
         val months: ImmutableList<PinnedMonth>,
     ) : PinnedPageContent

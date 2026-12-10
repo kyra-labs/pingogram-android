@@ -4,7 +4,7 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
-import dev.kyralabs.pingogram.core.domain.model.TextEntityType
+import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -29,30 +29,6 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** What a pinned message is for the page's filters: one kind each, so the chips' counts add up to all of them. */
-internal fun Message.pinnedKind(): PinnedFilter =
-    when (val content = content) {
-        is MessageContent.Photo, is MessageContent.Video, is MessageContent.Animation, is MessageContent.VideoNote -> {
-            PinnedFilter.Media
-        }
-
-        is MessageContent.Document, is MessageContent.Audio -> {
-            PinnedFilter.Files
-        }
-
-        is MessageContent.Text -> {
-            val hasUrl =
-                content.text.entities.any {
-                    it.type is TextEntityType.Url || it.type is TextEntityType.TextUrl
-                }
-            if (content.linkPreview != null || hasUrl) PinnedFilter.Links else PinnedFilter.Text
-        }
-
-        else -> {
-            PinnedFilter.Text
-        }
-    }
-
 /** What the page's search looks through in a pinned message: its text, its file's name and its link's title and host.
 * */
 internal fun Message.matches(query: String): Boolean {
@@ -75,17 +51,19 @@ internal class CardSources(
     val now: Instant,
 )
 
-/** The cards of [pins] (newest first, all of the chat's) that [shown] keeps, under their months, numbered from the
-* oldest. */
+/**
+ * The cards of [pins] (newest first) that [shown] keeps, under their months, numbered from the oldest of Telegram's
+ * total.
+ */
 internal fun pinnedMonths(
-    pins: List<Message>,
+    pins: PinnedMessages,
     shown: (Message) -> Boolean,
     sources: CardSources,
 ): List<PinnedMonth> {
     val thisYear = YearMonth.from(sources.now.atZone(sources.formatter.zone)).year
     val monthOnly = DateTimeFormatter.ofPattern(MONTH, sources.formatter.locale)
     val monthAndYear = DateTimeFormatter.ofPattern(MONTH_AND_YEAR, sources.formatter.locale)
-    return pins
+    return pins.messages
         .withIndex()
         .filter { (_, message) -> shown(message) }
         .groupBy { (_, message) -> YearMonth.from(Instant.ofEpochSecond(message.date).atZone(sources.formatter.zone)) }
@@ -93,7 +71,7 @@ internal fun pinnedMonths(
             val label = (if (month.year == thisYear) monthOnly else monthAndYear).format(month)
             PinnedMonth(
                 label.replaceFirstChar { it.titlecase(sources.formatter.locale) },
-                entries.map { (index, message) -> message.toCard(pins.size - index, sources) }.toImmutableList(),
+                entries.map { (index, message) -> message.toCard(pins.totalCount - index, sources) }.toImmutableList(),
             )
         }
 }

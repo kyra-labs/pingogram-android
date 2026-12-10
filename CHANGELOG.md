@@ -36,6 +36,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   leave with the same motion as the rest of the app.
 - Settings pages show icons only beside actions (such as "Add" or "Back up now") and items (such as a folder or a
   sticker set), so each page's rows line up; Privacy and security shows none. Settings itself keeps its icons.
+- Pinned messages: the page no longer has filter chips; search finds pinned messages by their words, as before.
+- Pinned messages: the page's top bar is the chat's, with "Pinned messages" over how many there are, above the
+  messages' rounded sheet. Search moved to "More options", beside "Unpin all".
+- Pinned messages: the page opens at the newest pinned message, at the bottom, as a chat does, with older ones above;
+  they load as you scroll up, so a chat's pins past the newest 100 show too, and the count is the chat's whole total.
 
 ### Fixed
 
