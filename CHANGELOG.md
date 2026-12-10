@@ -20,7 +20,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
-- Tab and page titles ("Chats", "Privacy and security", "Pinned messages") are set at the font's normal width,
+- Tab and page titles ("Chats", "Contacts", "Privacy and security") are set at the font's normal width,
   as round and bold as before, so long titles and translations keep their line.
 - Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
   grow out of their buttons and shrink back into them, as Search does.
