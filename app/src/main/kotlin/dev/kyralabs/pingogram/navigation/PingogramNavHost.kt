@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
@@ -35,6 +34,7 @@ import dev.kyralabs.pingogram.core.navigation.NewChatRoute
 import dev.kyralabs.pingogram.core.navigation.WidgetChatPickerRoute
 import dev.kyralabs.pingogram.core.navigation.WidgetReplyRoute
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
+import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 import dev.kyralabs.pingogram.core.ui.theme.fadeThroughEnter
 import dev.kyralabs.pingogram.core.ui.theme.fadeThroughExit
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackPopEnter
@@ -194,7 +194,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(
     axisDistance: Int,
 ): ExitTransition =
     when {
-        initialState.destination.isFullScreen() -> fadeOut(motionScheme.defaultEffectsSpec())
+        initialState.destination.isFullScreen() -> effectsExit(motionScheme)
         isPop() -> sharedAxisXExit(motionScheme, axisDistance, forward = false)
         else -> fadeThroughExit(motionScheme)
     }

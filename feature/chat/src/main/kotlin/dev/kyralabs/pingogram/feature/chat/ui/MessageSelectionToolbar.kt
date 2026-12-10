@@ -127,7 +127,7 @@ internal fun SelectionBottomBar(
             val toolbarIn =
                 slideInVertically(motionScheme.defaultSpatialSpec()) { it } + fadeIn(motionScheme.defaultEffectsSpec())
             val toolbarOut =
-                slideOutVertically(motionScheme.fastSpatialSpec()) { it } + fadeOut(motionScheme.fastEffectsSpec())
+                slideOutVertically(motionScheme.defaultSpatialSpec()) { it } + fadeOut(motionScheme.fastEffectsSpec())
             val transform =
                 if (targetState != null) {
                     toolbarIn togetherWith fadeOut(motionScheme.fastEffectsSpec())
