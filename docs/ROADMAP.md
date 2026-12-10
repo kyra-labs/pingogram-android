@@ -402,7 +402,9 @@ Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a m
 From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and the open GitHub issues):
 - [ ] Play listing: Ads answered "No", as `docs/PLAY_STORE.md` says, with the sponsored-messages note for the reviewer
   (the owner, in Play Console)
-- [ ] Bold and emphasized text bold in CJK too: the system fallback font gets the style's weight (#1403)
+- [ ] Bold and emphasized text bold in CJK too: the system fallback font gets the style's weight; then a bundled CJK
+  font that matches Google Sans Flex's look and weights, the owner open to it (2026-12-10), chosen in an ADR that
+  weighs its APK size against a subset or a download on first use and changes `CLAUDE.md` rule 4b (#1403)
 - [ ] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
 - [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
   once the reporters say when and where it happens (Reddit, #1392)
