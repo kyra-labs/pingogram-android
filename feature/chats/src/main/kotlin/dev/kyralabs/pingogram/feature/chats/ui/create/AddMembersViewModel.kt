@@ -3,7 +3,6 @@ package dev.kyralabs.pingogram.feature.chats.ui.create
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
@@ -37,20 +36,17 @@ import javax.inject.Inject
  *   (their privacy settings), a dialog says who first and offers to share the chat's invite link ([NotAddedDialog]);
  *   it survives process death, as the picks do.
  *
- * It takes the repositories, the clock for the contacts' online dots, and the dispatcher and language that tests
- * replace, hence `LongParameterList` is suppressed.
+ * The chat comes from its [AddMembersRoute] in [savedStateHandle]; tests replace the dispatcher and the language.
  */
-@Suppress("LongParameterList")
 @HiltViewModel
 class AddMembersViewModel internal constructor(
-    private val chatId: Long,
     private val savedStateHandle: SavedStateHandle,
     private val repository: ChatCreationRepository,
     private val userRepository: UserRepository,
     contactRepository: ContactRepository,
     clock: WallClock,
     dispatcher: CoroutineDispatcher,
-    locale: () -> Locale,
+    locale: () -> Locale = Locale::getDefault,
 ) : ViewModel() {
     @Inject
     constructor(
@@ -60,16 +56,10 @@ class AddMembersViewModel internal constructor(
         contactRepository: ContactRepository,
         clock: WallClock,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
-    ) : this(
-        savedStateHandle.toRoute<AddMembersRoute>().chatId,
-        savedStateHandle,
-        repository,
-        userRepository,
-        contactRepository,
-        clock,
-        dispatcher,
-        Locale::getDefault,
-    )
+    ) : this(savedStateHandle, repository, userRepository, contactRepository, clock, dispatcher, Locale::getDefault)
+
+    // Navigation keeps the route's arguments in the handle under their names; read so, tests need no Bundle.
+    private val chatId: Long = checkNotNull(savedStateHandle[AddMembersRoute::chatId.name])
 
     private val effectChannel = Channel<CreateChatEffect>(Channel.BUFFERED)
 

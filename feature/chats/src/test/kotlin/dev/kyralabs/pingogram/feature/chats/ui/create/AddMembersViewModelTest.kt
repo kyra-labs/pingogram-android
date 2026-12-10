@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chats.ui.create
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.navigation.AddMembersRoute
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.NOW
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.user
 import dev.kyralabs.pingogram.feature.chats.ui.FakeUserRepository
@@ -53,10 +54,9 @@ class AddMembersViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel(savedState: SavedStateHandle = SavedStateHandle()): AddMembersViewModel {
+    private fun TestScope.viewModel(savedState: SavedStateHandle = routeState()): AddMembersViewModel {
         val viewModel =
             AddMembersViewModel(
-                chatId = CHAT,
                 savedStateHandle = savedState,
                 repository = creation,
                 userRepository = users,
@@ -69,6 +69,9 @@ class AddMembersViewModelTest {
         runCurrent()
         return viewModel
     }
+
+    /** What navigation puts in the page's [SavedStateHandle]: its route's arguments, by name. */
+    private fun routeState() = SavedStateHandle(mapOf(AddMembersRoute::chatId.name to CHAT))
 
     private fun TestScope.effectsOf(viewModel: AddMembersViewModel): List<CreateChatEffect> {
         val effects = mutableListOf<CreateChatEffect>()
@@ -112,7 +115,7 @@ class AddMembersViewModelTest {
             contacts.setContacts(alan)
             users.setUsers(alan)
             creation.onAddMembers = { Outcome.Success(persistentListOf(3)) }
-            val savedState = SavedStateHandle()
+            val savedState = routeState()
             val viewModel = viewModel(savedState)
             viewModel.onMembersEvent(MemberPickerEvent.Toggle(3))
             viewModel.onAdd()
