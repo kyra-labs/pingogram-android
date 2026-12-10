@@ -19,8 +19,8 @@ import androidx.compose.ui.Alignment
 
 // The transitions of content that comes, goes or swaps in place (docs/DESIGN_SYSTEM.md §5 and §5.1,
 // docs/plans/motion-expressive-plan.md §3.1). Spatial springs move and size it, effects springs fade it; what comes in
-// fades on the default effects spring and what leaves on the fast one (Q-02), and what grew in shrinks away on the
-// default spatial spring unless §6 names a fast exit (Q-01).
+// fades on the default effects spring and what leaves on the fast one (Q-02; small pops, [popIn], fade in on the fast
+// one too), and what grew in shrinks away on the default spatial spring unless §6 names a fast exit (Q-01).
 
 /**
  * A bar, card or row that takes room as it comes: its height grows from [expandFrom] on the [motionScheme]'s default

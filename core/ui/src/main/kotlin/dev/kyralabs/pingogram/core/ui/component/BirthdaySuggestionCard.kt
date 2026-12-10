@@ -3,9 +3,6 @@ package dev.kyralabs.pingogram.core.ui.component
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +47,7 @@ import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.stateCrossfade
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -193,10 +191,7 @@ private fun SuggestionAnswer(
     val answered = status == BirthdaySuggestionStatus.Accepted || status == BirthdaySuggestionStatus.Declined
     AnimatedContent(
         targetState = answered,
-        transitionSpec = {
-            (fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.defaultEffectsSpec()))
-                .using(SizeTransform(sizeAnimationSpec = { _, _ -> motion.defaultSpatialSpec() }))
-        },
+        transitionSpec = stateCrossfade(motion, clip = true),
         contentAlignment = Alignment.Center,
         label = "birthdaySuggestionAnswer",
     ) { isAnswered ->
