@@ -29,6 +29,20 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** What the page's search looks through in a pinned message: its text, its file's name and its link's title and host.
+* */
+internal fun Message.matches(query: String): Boolean {
+    if (query.isBlank()) return true
+    val content = content
+    val haystack =
+        listOfNotNull(
+            content.textOrCaption.text,
+            (content as? MessageContent.Document)?.document?.fileName,
+            (content as? MessageContent.Text)?.linkPreview?.let { "${it.title} ${it.siteName} ${it.displayUrl}" },
+        )
+    return query.trim().split(WHITESPACE).all { word -> haystack.any { it.contains(word, ignoreCase = true) } }
+}
+
 /** What the page's cards are made from, as of one emission. */
 internal class CardSources(
     val chat: Chat,
@@ -194,3 +208,4 @@ private fun dateTimeOf(
 private const val MONTH = "LLLL"
 private const val MONTH_AND_YEAR = "LLLL yyyy"
 private const val MAX_EXTENSION = 5
+private val WHITESPACE = Regex("\\s+")

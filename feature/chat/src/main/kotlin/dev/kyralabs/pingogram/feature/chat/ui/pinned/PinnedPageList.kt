@@ -34,8 +34,8 @@ import kotlinx.coroutines.flow.filter
 /**
  * The page's one list, the conversation's own (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the pins as its
  * bubbles under their days ([items], newest first, or [states], the loading, empty and error states, in their place),
- * drawn by the conversation's entry row ([ChatItemRow]) with its spacing and motion, from the bottom up: it opens at the
- * newest pin, and the oldest is at the top. Nearing the oldest pin loaded asks for older ones
+ * drawn by the conversation's entry row ([ChatItemRow]) with its spacing and motion, from the bottom up: it opens at
+ * the newest pin, and the oldest is at the top. Nearing the oldest pin loaded asks for older ones
  * ([PinnedPageEvent.LoadOlder]) until [PinnedPageUiState.reachedOldest]. The bubbles' events reach the page as its own
  * ([toPinnedEvent]).
  */

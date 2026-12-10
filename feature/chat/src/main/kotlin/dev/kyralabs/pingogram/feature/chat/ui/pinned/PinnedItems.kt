@@ -2,7 +2,6 @@ package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.Message
-import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
@@ -14,7 +13,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.MessageState
 import dev.kyralabs.pingogram.feature.chat.ui.NO_UNREAD_DIVIDER
 import dev.kyralabs.pingogram.feature.chat.ui.inputsOf
 import dev.kyralabs.pingogram.feature.chat.ui.itemUnits
-import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
 import dev.kyralabs.pingogram.feature.chat.ui.toItem
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -97,19 +95,3 @@ private fun PinnedSources.toItemSources(today: LocalDate): ItemSources =
         timeFormatter = timeFormatter,
         now = now,
     )
-
-/** What the page's search looks through in a pinned message: its text, its file's name and its link's title and host.
-* */
-internal fun Message.matches(query: String): Boolean {
-    if (query.isBlank()) return true
-    val content = content
-    val haystack =
-        listOfNotNull(
-            content.textOrCaption.text,
-            (content as? MessageContent.Document)?.document?.fileName,
-            (content as? MessageContent.Text)?.linkPreview?.let { "${it.title} ${it.siteName} ${it.displayUrl}" },
-        )
-    return query.trim().split(WHITESPACE).all { word -> haystack.any { it.contains(word, ignoreCase = true) } }
-}
-
-private val WHITESPACE = Regex("\\s+")
