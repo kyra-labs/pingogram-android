@@ -84,8 +84,8 @@ import javax.inject.Inject
  * ([PinnedPageEffect.Leave]).
  * - **Copy** sends the message's text to the clipboard ([PinnedPageEffect.CopyText]).
  * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]); tapped spoilers show.
- * - **Documents** download and stop as the conversation's do ([ChatFiles], their states in [transfers]); a downloaded one
- *   opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
+ * - **Documents** download and stop as the conversation's do ([ChatFiles], their states in [transfers]); a downloaded
+ *   one opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
  * "Unpin
  *   all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's `unpinAllChatMessages`
