@@ -19,6 +19,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The Feed: the Feed tab, its page and Settings → Chat folders → "Show Feed tab". Catch-up and Mentions & replies
   stay.
 
+### Fixed
+
+- A new message at the bottom of a chat fades in as the messages above it move up, instead of appearing at once.
+
 ## [2.7.0] - 2026-12-09
 
 ### Added
