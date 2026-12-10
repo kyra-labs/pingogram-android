@@ -7,7 +7,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Badge
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,47 +16,49 @@ import dev.kyralabs.pingogram.core.ui.theme.popIn
 import dev.kyralabs.pingogram.core.ui.theme.popOut
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * Reactions, mentions and the unread count as badges, in `primary`, or in `surfaceVariant` for a muted chat (a forum's
- * topics with unread messages instead of its messages, [UnreadTopicsBadge]); a dot for a chat marked as unread; the pin
- * of a pinned chat with nothing unread.
+ * Reactions, mentions and the unread count as badges in [unreadBadgeColors], muted ones apart from a [highlighted]
+ * row's container too (a forum's topics with unread messages instead of its messages, [UnreadTopicsBadge]); a dot for a
+ * chat marked as unread; the pin of a pinned chat with nothing unread.
  *
  * They change with motion (`docs/DESIGN_SYSTEM.md` §5, audit MM-04): a badge pops in and out ([ShownOnChange]), the
  * count rolls ([RollingCount]), the count, the dot and the pin pop in each other's place ([LastBadgeSlot]), and muting
- * or unmuting the chat recolors them on the fast effects spring. Only a change composes a transition
- * ([AnimatedOnChange]), so rows at rest and rows composed as the list scrolls cost what they did.
+ * or unmuting the chat, or highlighting its row, recolors them on the fast effects spring. Only a change composes a
+ * transition ([AnimatedOnChange]), so rows at rest and rows composed as the list scrolls cost what they did.
  */
 @Composable
 internal fun UnreadBadges(
     item: ChatListItemModel,
     showsKeyword: Boolean,
+    highlighted: Boolean,
 ) {
     AnimatedOnChange(
-        target = item.isMuted,
+        target = BadgeTone(item.isMuted, highlighted),
         animated = { transition ->
             val colors = MaterialTheme.colorScheme
             val spec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
-            val container by transition.animateColor({ spec }, label = "badgeContainer") { badgeContainer(it, colors) }
-            val content by transition.animateColor({ spec }, label = "badgeContent") { badgeContent(it, colors) }
+            val container by transition.animateColor({ spec }, label = "badgeContainer") {
+                colors.unreadBadgeColors(it.muted, it.onSelectedRow).container
+            }
+            val content by transition.animateColor({ spec }, label = "badgeContent") {
+                colors.unreadBadgeColors(it.muted, it.onSelectedRow).content
+            }
             BadgeRow(item, showsKeyword, container, content)
         },
-    ) { muted ->
-        val colors = MaterialTheme.colorScheme
-        BadgeRow(item, showsKeyword, badgeContainer(muted, colors), badgeContent(muted, colors))
+    ) { tone ->
+        val (container, content) = MaterialTheme.colorScheme.unreadBadgeColors(tone.muted, tone.onSelectedRow)
+        BadgeRow(item, showsKeyword, container, content)
     }
 }
 
-private fun badgeContainer(
-    muted: Boolean,
-    colors: ColorScheme,
-): Color = if (muted) colors.surfaceVariant else colors.primary
-
-private fun badgeContent(
-    muted: Boolean,
-    colors: ColorScheme,
-): Color = if (muted) colors.onSurfaceVariant else colors.onPrimary
+/** What the badges' colors follow ([unreadBadgeColors]). */
+private data class BadgeTone(
+    val muted: Boolean,
+    val onSelectedRow: Boolean,
+)
 
 @Composable
 private fun BadgeRow(

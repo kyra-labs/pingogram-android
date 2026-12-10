@@ -39,6 +39,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   the speed instead of landing on the waveform.
 - With AMOLED black, messages from others keep their dark gray bubble instead of disappearing into the black
   background.
+- On a selected or open chat, "typing…", "Draft:", a failed message, the read checks and muted unread counts stay
+  readable instead of fading into the highlight.
 
 ### Removed
 

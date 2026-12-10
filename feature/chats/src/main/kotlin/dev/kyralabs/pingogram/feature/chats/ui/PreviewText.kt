@@ -36,23 +36,26 @@ internal class PreviewText(
 /**
  * The second line of a row: typing in `primary`; "Draft:" in `tertiary` before the draft; the sender in `onSurface`
  * before the message, which is in `error` if it failed to send ([isFailed]); the rest, a secret chat's state too, in
- * the row's `onSurfaceVariant`.
+ * the row's `onSurfaceVariant`. On a [highlighted] (selected or open) row's `secondaryContainer` the accents take
+ * `onSecondaryContainer`, as `primary`, `tertiary` and `error` fall under 3:1 there (§2.2).
  * Built again only when its texts or colors change.
  */
 @Composable
 internal fun previewText(
     preview: ChatPreview,
     isFailed: Boolean,
+    highlighted: Boolean = false,
 ): PreviewText {
     val colors = MaterialTheme.colorScheme
+    val accent = { color: Color -> if (highlighted) colors.onSecondaryContainer else color }
     val parts =
         when (preview) {
             is ChatPreview.Action -> {
-                PreviewParts(text = preview.text.resolve(), textColor = colors.primary)
+                PreviewParts(text = preview.text.resolve(), textColor = accent(colors.primary))
             }
 
             is ChatPreview.Draft -> {
-                PreviewParts(stringResource(R.string.chat_list_draft), colors.tertiary, preview.text.resolve())
+                PreviewParts(stringResource(R.string.chat_list_draft), accent(colors.tertiary), preview.text.resolve())
             }
 
             is ChatPreview.Message -> {
@@ -60,7 +63,7 @@ internal fun previewText(
                     label = preview.sender?.let { stringResource(R.string.chat_list_sender, it.resolve()) },
                     labelColor = colors.onSurface,
                     text = preview.text.resolve(),
-                    textColor = if (isFailed) colors.error else Color.Unspecified,
+                    textColor = if (isFailed) accent(colors.error) else Color.Unspecified,
                 )
             }
 
