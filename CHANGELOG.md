@@ -52,6 +52,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   switching at once.
 - Joining a group or channel, starting a bot, or a chat you can no longer write in now fades the bottom of the
   chat into its new controls, the messages moving with it, instead of jumping.
+- Starting the back gesture on an open chat and then cancelling it lets the chat glide back to full size instead of
+  snapping back.
 
 ## [2.7.0] - 2026-12-09
 

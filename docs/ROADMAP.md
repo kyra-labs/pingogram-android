@@ -361,7 +361,7 @@ Fixes, in this order:
   on each page, icons on every group or on none (SP-19)
 - [ ] Pinned messages: the collapsing title stays below the back arrow and the content below the status bar; "jump to
   message" lands on that message; pinned media shown in full and usable (photos, videos and files open and play)
-- [ ] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
+- [x] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
   the navigation pill; the body, a sent message's status and the composer area change with motion (MM-01 to MM-03); a
   cancelled back gesture animates back (PB-02)
 - [x] Chat list: space below the unread and Catch-up counts when the header is expanded, and below its buttons when
