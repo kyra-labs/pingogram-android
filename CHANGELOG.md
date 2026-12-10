@@ -10,6 +10,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ## [Unreleased]
 
 ### Changed
+
 - A chat showing a voice message's transcript, a poll or checklist you're changing, an expanded rich message or a bot
   button's progress stays smoother as new messages and updates arrive.
 - Settings pages set their big title lower and a little further in, as Android's own Settings does, and the
@@ -18,6 +19,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   sticker set), so each page's rows line up; Privacy and security shows none. Settings itself keeps its icons.
 
 ### Fixed
+
 - Data and storage: "used on this device" now sits on the same line as the size before it.
 
 ### Removed
