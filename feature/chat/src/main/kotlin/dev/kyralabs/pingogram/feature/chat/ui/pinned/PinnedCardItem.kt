@@ -59,7 +59,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * `surface` in [shape] (a segment of its month's group), the sender's avatar in its shape, the name in the sender hue's
  * ink (§13.6), when it was sent and a "#23" pin badge on `primaryContainer`; the whole text with its formatting, a
  * photo
- * (`large` corners), a file card or a link preview; then "Jump to message", Copy and Unpin (where [canUnpin]).
+ * (`large` corners) or a video that opens in the media viewer, a file card or a link preview; then "Jump to message",
+ * Copy and Unpin (where [canUnpin]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -77,8 +78,14 @@ internal fun PinnedCardItem(
             verticalArrangement = Arrangement.spacedBy(spacing.small),
         ) {
             CardHeader(card)
-            card.photo?.let { CardPhoto(it) }
-            card.clip?.let { CardClip(it) }
+            card.photo?.let { CardPhoto(it, onOpen = { onEvent(PinnedPageEvent.OpenMedia(card.messageId)) }) }
+            card.clip?.let { clip ->
+                CardClip(
+                    clip = clip,
+                    onOpen = { onEvent(PinnedPageEvent.OpenMedia(card.messageId)) },
+                    onJump = { onEvent(PinnedPageEvent.Jump(card.messageId)) },
+                )
+            }
             CardText(card)
             card.file?.let { CardFile(it) }
             card.link?.let { CardLink(it) }

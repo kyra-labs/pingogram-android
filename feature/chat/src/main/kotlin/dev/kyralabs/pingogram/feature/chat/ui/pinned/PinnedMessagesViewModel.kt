@@ -64,6 +64,7 @@ import javax.inject.Inject
  * - **Jump to message** hands the message to the conversation below ([PinnedJumps]) and leaves
  * ([PinnedPageEffect.Leave]).
  * - **Copy** sends the message's text to the clipboard ([PinnedPageEffect.CopyText]).
+ * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]).
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
  * "Unpin
  *   all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's `unpinAllChatMessages`
@@ -198,6 +199,7 @@ class PinnedMessagesViewModel internal constructor(
             PinnedPageEvent.CloseSearch -> closeSearch()
             is PinnedPageEvent.Search -> savedState[KEY_QUERY] = event.query
             is PinnedPageEvent.Jump -> jump(event.messageId)
+            is PinnedPageEvent.OpenMedia -> effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, event.messageId))
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
@@ -360,6 +362,11 @@ sealed interface PinnedPageEvent {
         val messageId: Long,
     ) : PinnedPageEvent
 
+    /** The photo, video or GIF of message [messageId] was tapped: it opens in the media viewer. */
+    data class OpenMedia(
+        val messageId: Long,
+    ) : PinnedPageEvent
+
     data class Copy(
         val messageId: Long,
     ) : PinnedPageEvent
@@ -388,6 +395,12 @@ sealed interface PinnedPageEffect {
     ) : PinnedPageEffect {
         override fun toString() = "CopyText(…)"
     }
+
+    /** Open the photo, video or GIF of message [messageId] of chat [chatId] in the media viewer, above the page. */
+    data class OpenMedia(
+        val chatId: Long,
+        val messageId: Long,
+    ) : PinnedPageEffect
 
     data object UnpinnedAll : PinnedPageEffect
 

@@ -58,6 +58,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   snapping back.
 - Pinned messages: the list now scrolls under the top bar, so the title no longer runs over the back arrow and no
   message shows under the status bar.
+- Pinned messages: a photo, video or GIF opens full screen when tapped, and a video message shows in the chat,
+  where it plays.
 
 ## [2.7.0] - 2026-12-09
 
