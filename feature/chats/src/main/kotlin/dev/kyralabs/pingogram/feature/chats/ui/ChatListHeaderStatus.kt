@@ -35,6 +35,7 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.HeaderPage
 import dev.kyralabs.pingogram.feature.chats.navigation.headerButtonTransform
+import dev.kyralabs.pingogram.feature.chats.navigation.opensHeaderPage
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChip
 import dev.kyralabs.pingogram.feature.chats.ui.focus.ChatListFocus
 import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusPillChip
@@ -106,7 +107,11 @@ private fun StatusLine(
         // The chip keeps its size; the counts give way to it at large font scales.
         if (summary.hasStatus) StatusText(summary, Modifier.weight(1f, fill = false))
         if (summary.offersCatchUp) {
-            CatchUpChip(summary.catchUpChats, onCatchUp, Modifier.headerButtonTransform(HeaderPage.CatchUp))
+            CatchUpChip(
+                summary.catchUpChats,
+                opensHeaderPage(HeaderPage.CatchUp, onCatchUp),
+                Modifier.headerButtonTransform(HeaderPage.CatchUp),
+            )
         }
     }
 }
@@ -198,7 +203,7 @@ internal fun HeaderDraftsButton(
     if (!summary().hasDrafts) return
     TopBarAction(
         label = stringResource(R.string.drafts_title),
-        onClick = onClick,
+        onClick = opensHeaderPage(HeaderPage.Drafts, onClick),
         modifier = Modifier.headerButtonTransform(HeaderPage.Drafts),
     ) {
         Icon(painterResource(UiR.drawable.ic_description), contentDescription = null)
@@ -218,7 +223,7 @@ internal fun HeaderUnansweredButton(
     if (!summary().hasUnanswered) return
     TopBarAction(
         label = stringResource(R.string.unanswered_title),
-        onClick = onClick,
+        onClick = opensHeaderPage(HeaderPage.Unanswered, onClick),
         modifier = Modifier.headerButtonTransform(HeaderPage.Unanswered),
     ) {
         Icon(painterResource(UiR.drawable.ic_reply), contentDescription = null)
@@ -239,7 +244,7 @@ internal fun HeaderMentionsButton(
     val resources = LocalResources.current
     TopBarAction(
         label = label,
-        onClick = onClick,
+        onClick = opensHeaderPage(HeaderPage.Mentions, onClick),
         modifier = Modifier.headerButtonTransform(HeaderPage.Mentions),
         description = {
             val count = summary().mentionChats
