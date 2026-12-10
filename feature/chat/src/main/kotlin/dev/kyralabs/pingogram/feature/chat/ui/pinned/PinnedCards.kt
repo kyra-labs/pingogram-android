@@ -4,6 +4,7 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
+import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -50,17 +51,19 @@ internal class CardSources(
     val now: Instant,
 )
 
-/** The cards of [pins] (newest first, all of the chat's) that [shown] keeps, under their months, numbered from the
-* oldest. */
+/**
+ * The cards of [pins] (newest first) that [shown] keeps, under their months, numbered from the oldest of Telegram's
+ * total.
+ */
 internal fun pinnedMonths(
-    pins: List<Message>,
+    pins: PinnedMessages,
     shown: (Message) -> Boolean,
     sources: CardSources,
 ): List<PinnedMonth> {
     val thisYear = YearMonth.from(sources.now.atZone(sources.formatter.zone)).year
     val monthOnly = DateTimeFormatter.ofPattern(MONTH, sources.formatter.locale)
     val monthAndYear = DateTimeFormatter.ofPattern(MONTH_AND_YEAR, sources.formatter.locale)
-    return pins
+    return pins.messages
         .withIndex()
         .filter { (_, message) -> shown(message) }
         .groupBy { (_, message) -> YearMonth.from(Instant.ofEpochSecond(message.date).atZone(sources.formatter.zone)) }
@@ -68,7 +71,7 @@ internal fun pinnedMonths(
             val label = (if (month.year == thisYear) monthOnly else monthAndYear).format(month)
             PinnedMonth(
                 label.replaceFirstChar { it.titlecase(sources.formatter.locale) },
-                entries.map { (index, message) -> message.toCard(pins.size - index, sources) }.toImmutableList(),
+                entries.map { (index, message) -> message.toCard(pins.totalCount - index, sources) }.toImmutableList(),
             )
         }
 }

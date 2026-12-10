@@ -49,8 +49,8 @@ import java.util.Locale
 
 /**
  * The pinned messages page of [PinnedMessagesViewModel] (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the
- * cards under their months, the search, the states, each action with its errors, the jump handed to the conversation,
- * and what survives process death.
+ * cards under their months, Telegram's total and the older pages, the search, the states, each action with its errors,
+ * the jump handed to the conversation, and what survives process death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PinnedMessagesViewModelTest {
@@ -157,6 +157,7 @@ class PinnedMessagesViewModelTest {
             val state = viewModel.uiState.value
             assertEquals("Pingogram Beta", state.chatTitle)
             assertEquals(3, state.total)
+            assertTrue(state.reachedOldest)
             assertEquals(listOf("October", "September"), viewModel.months.map { it.label })
             assertEquals(listOf(3L, 2L, 1L), viewModel.ids)
             assertEquals(listOf(3, 2, 1), viewModel.months.flatMap { month -> month.cards.map { it.number } })
@@ -168,6 +169,26 @@ class PinnedMessagesViewModelTest {
                     .first()
                     .name,
             )
+        }
+
+    @Test
+    fun `counts Telegram's total, numbers the pins from it, and asks for older ones while some are left`() =
+        runTest {
+            pinThree()
+            pinned.pageTotal.value = 23
+            val viewModel = viewModel()
+
+            val state = viewModel.uiState.value
+            assertEquals(23, state.total)
+            assertFalse(state.reachedOldest)
+            assertEquals(listOf(23, 22, 21), viewModel.months.flatMap { month -> month.cards.map { it.number } })
+
+            send(viewModel, PinnedPageEvent.LoadOlder)
+            assertEquals(1, pinned.olderRequests)
+
+            pinned.pageTotal.value = null
+            runCurrent()
+            assertTrue(viewModel.uiState.value.reachedOldest)
         }
 
     @Test

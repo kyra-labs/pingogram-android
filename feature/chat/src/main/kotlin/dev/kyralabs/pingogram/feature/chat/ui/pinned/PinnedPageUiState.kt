@@ -11,14 +11,16 @@ import kotlinx.collections.immutable.ImmutableList
 
 /**
  * The pinned messages page (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the chat's title ([chatTitle], null
- * until known) and how many messages are pinned ([total]); the search's [query] while it is open ([searching]); the
- * [content]; whether the user may unpin the chat's messages ([canUnpin], which "Unpin all" and each card's unpin need),
- * and the question before unpinning them all ([confirmUnpinAll]).
+ * until known) and how many messages are pinned, Telegram's total ([total]); whether the oldest is loaded
+ * ([reachedOldest]), or the list asks for older ones as it nears them; the search's [query] while it is open
+ * ([searching]); the [content]; whether the user may unpin the chat's messages ([canUnpin], which "Unpin all" and each
+ * card's unpin need), and the question before unpinning them all ([confirmUnpinAll]).
  */
 @Immutable
 data class PinnedPageUiState(
     val chatTitle: String? = null,
     val total: Int = 0,
+    val reachedOldest: Boolean = true,
     val searching: Boolean = false,
     val query: String = "",
     val content: PinnedPageContent = PinnedPageContent.Loading,
@@ -39,7 +41,7 @@ sealed interface PinnedPageContent {
         val error: DomainError,
     ) : PinnedPageContent
 
-    /** The pins, newest first, under their [months]. */
+    /** The pins loaded, newest first (the list shows them from the bottom up), under their [months]. */
     data class Content(
         val months: ImmutableList<PinnedMonth>,
     ) : PinnedPageContent

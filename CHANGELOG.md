@@ -37,6 +37,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: the page no longer has filter chips; search finds pinned messages by their words, as before.
 - Pinned messages: the page's top bar is the chat's, with "Pinned messages" over how many there are, above the
   messages' rounded sheet. Search moved to "More options", beside "Unpin all".
+- Pinned messages: the page opens at the newest pinned message, at the bottom, as a chat does, with older ones above;
+  they load as you scroll up, so a chat's pins past the newest 100 show too, and the count is the chat's whole total.
 
 ### Fixed
 

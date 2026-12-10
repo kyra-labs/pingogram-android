@@ -15,6 +15,7 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
@@ -26,12 +27,12 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
 import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,13 +55,13 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * The pinned messages page of the route's chat (its forum topic or thread, if the route names one,
- * `docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): every pinned message newest first under its month
- * ([pinnedMonths]), numbered from the oldest, and searched on the device; the search and its words are kept in the
- * saved state.
+ * The pinned messages page of the route's chat (its forum topic or thread, if the route names one), as the conversation
+ * shows its history (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the newest pins first, older ones paged in
+ * as the list asks, under their months ([pinnedMonths]), numbered from the oldest of Telegram's total, and searched on
+ * the device; the search and its words are kept in the saved state.
  *
- * - **Pins** come from [PinnedMessageRepository.pinnedMessagesOrError] and follow every pin and unpin; a failed load is
- *   the page's error, which [PinnedPageEvent.Retry] loads again.
+ * - **Pins** come from [PinnedMessageRepository.pinnedPages], the next older page on [PinnedPageEvent.LoadOlder], and
+ *   follow every pin and unpin; a failed load is the page's error, which [PinnedPageEvent.Retry] loads again.
  * - **Jump to message** hands the message to the conversation below ([PinnedJumps]) and leaves
  * ([PinnedPageEffect.Leave]).
  * - **Copy** sends the message's text to the clipboard ([PinnedPageEffect.CopyText]).
@@ -127,24 +128,23 @@ class PinnedMessagesViewModel internal constructor(
 
     private var timeFormatter: ChatTimeFormatter? = null
 
-    /** The pins, newest first, or why they could not be loaded; null while they load. */
-    private val pins: Flow<Outcome<ImmutableList<Message>>?> =
+    /** The list's requests for the next older page. */
+    private val olderRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** The pins loaded, newest first, or why they could not be loaded; null while they load. */
+    private val pins: Flow<Outcome<PinnedMessages>?> =
         attempts
             .flatMapLatest {
                 repository
-                    .pinnedMessagesOrError(
-                        chatId,
-                        topic,
-                    ).map<_, Outcome<ImmutableList<Message>>?> { it }
-                    .onStart {
-                        emit(null)
-                    }
+                    .pinnedPages(chatId, topic, olderRequests)
+                    .map<_, Outcome<PinnedMessages>?> { it }
+                    .onStart { emit(null) }
             }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
 
     /** Whether the user may unpin the chat's messages, asked of TDLib for the newest pin. */
     private val canUnpin: Flow<Boolean> =
         pins
-            .map { it?.getOrNull()?.firstOrNull()?.id }
+            .map { it.loaded.firstOrNull()?.id }
             .distinctUntilChanged()
             .mapLatest { id -> id != null && actions.properties(chatId, id).getOrNull()?.canBePinned == true }
             .onStart { emit(false) }
@@ -155,7 +155,7 @@ class PinnedMessagesViewModel internal constructor(
      */
     private val senderChats: Flow<Map<Long, ChatRef>> =
         pins
-            .map { pins -> pins?.getOrNull().orEmpty().senderChatIds(except = chatId) }
+            .map { pins -> pins.loaded.senderChatIds(except = chatId) }
             .distinctUntilChanged()
             .flatMapLatest { ids ->
                 if (ids.isEmpty()) {
@@ -199,6 +199,7 @@ class PinnedMessagesViewModel internal constructor(
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
             PinnedPageEvent.DismissUnpinAll -> confirmUnpinAll.value = false
             PinnedPageEvent.ConfirmUnpinAll -> unpinAll()
+            PinnedPageEvent.LoadOlder -> olderRequests.tryEmit(Unit)
             PinnedPageEvent.Retry -> attempts.value++
         }
     }
@@ -215,7 +216,7 @@ class PinnedMessagesViewModel internal constructor(
 
     private fun copy(messageId: Long) {
         viewModelScope.launch {
-            val message = pins.first()?.getOrNull()?.firstOrNull { it.id == messageId } ?: return@launch
+            val message = pins.first().loaded.firstOrNull { it.id == messageId } ?: return@launch
             effectChannel.trySend(PinnedPageEffect.CopyText(message.content.textOrCaption.text))
         }
     }
@@ -261,7 +262,7 @@ class PinnedMessagesViewModel internal constructor(
                     val cardSources = CardSources(sources.chat, sources.people, formatter(), now)
                     val months = pinnedMonths(pins.value, { it.matches(query) }, cardSources)
                     if (months.isEmpty()) {
-                        PinnedPageContent.Empty(filtered = pins.value.isNotEmpty())
+                        PinnedPageContent.Empty(filtered = pins.value.messages.isNotEmpty())
                     } else {
                         PinnedPageContent.Content(months.toImmutableList())
                     }
@@ -269,7 +270,8 @@ class PinnedMessagesViewModel internal constructor(
             }
         return PinnedPageUiState(
             chatTitle = sources.chat.title,
-            total = loaded.orEmpty().size,
+            total = loaded?.totalCount ?: 0,
+            reachedOldest = loaded?.reachedOldest ?: true,
             searching = search.searching,
             query = search.query,
             content = content,
@@ -289,7 +291,7 @@ class PinnedMessagesViewModel internal constructor(
 
     /** The pins and what names their senders. */
     private class Sources(
-        val pins: Outcome<ImmutableList<Message>>?,
+        val pins: Outcome<PinnedMessages>?,
         val chat: Chat,
         val people: ChatPeople,
     )
@@ -360,6 +362,9 @@ sealed interface PinnedPageEvent {
 
     data object DismissUnpinAll : PinnedPageEvent
 
+    /** The oldest pin loaded came near the list's top: the next older page loads, if there is one. */
+    data object LoadOlder : PinnedPageEvent
+
     data object Retry : PinnedPageEvent
 }
 
@@ -386,6 +391,10 @@ sealed interface PinnedPageEffect {
         val error: DomainError,
     ) : PinnedPageEffect
 }
+
+/** The pins loaded, newest first; none while they load or after a failure. */
+private val Outcome<PinnedMessages>?.loaded: List<Message>
+    get() = this?.getOrNull()?.messages.orEmpty()
 
 /** The ids of the chats that sent these messages, other than chat [except]. */
 private fun List<Message>.senderChatIds(except: Long): Set<Long> =
