@@ -232,14 +232,8 @@ internal fun ChatBottomBar(
                         // Not while editing: a button would send a new message; nor while an inline query shows its
                         // results.
                         val usable = shown.bar !is ComposerBar.Edit && inline.state == null
-                        val botKeyboard =
-                            composerBotKeyboard(
-                                panelState,
-                                bots.reply,
-                                usable,
-                                enabled =
-                                    recording == null,
-                            )
+                        val notRecording = recording == null
+                        val botKeyboard = composerBotKeyboard(panelState, bots.reply, usable, enabled = notRecording)
                         Column(
                             Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                         ) {
@@ -251,14 +245,14 @@ internal fun ChatBottomBar(
                                     .widthIn(max = MaterialTheme.sizes.bubbleMaxWidth),
                             ) {
                                 Column(Modifier.composerBars()) {
-                                    CommandSuggestionsArea(bots, suggestionsState, enabled = recording == null)
-                                    InlineResultsArea(inline, inlineState, enabled = recording == null, now = now)
+                                    CommandSuggestionsArea(bots, suggestionsState, enabled = notRecording)
+                                    InlineResultsArea(inline, inlineState, enabled = notRecording, now = now)
                                     StickerSuggestionsInput(
                                         text,
                                         panel,
                                         onPanelEvent,
                                         onSendSticker,
-                                        recording == null && usable,
+                                        notRecording && usable,
                                     )
                                     BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
                                 }
@@ -275,10 +269,8 @@ internal fun ChatBottomBar(
                                     onSendAs,
                                     bots,
                                     // The commands' keys first, then the inline results'; the two never show together.
-                                    onFieldKey = {
-                                        suggestionsState.keysFor(
-                                            bots,
-                                        )(it) || inlineState.keysFor(inline)(it)
+                                    onFieldKey = { key ->
+                                        suggestionsState.keysFor(bots)(key) || inlineState.keysFor(inline)(key)
                                     },
                                     fieldHint = inline.state?.takeIf { it.showsPlaceholder }?.placeholder,
                                     botKeyboard = botKeyboard,
