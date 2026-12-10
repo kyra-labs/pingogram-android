@@ -22,19 +22,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The end of a row: the time with the state of the current user's last message, over the unread badges or the pin.
  * Without [showTime] (large font scales, [timeOnPreviewLine]), only the state over the badges, a narrow column that
- * leaves the title its line. An unread chat that is not muted shows its time in `primary` (§13.3). Screen readers
- * get the row's description instead.
+ * leaves the title its line. An unread chat that is not muted shows its time in `primary` (§13.3). On a [highlighted]
+ * (selected or open) row's `secondaryContainer` the accents take `onSecondaryContainer`, as `primary` and `error` fall
+ * under 3:1 there (§2.2). Screen readers get the row's description instead.
  */
 @Composable
 internal fun ChatMeta(
     item: ChatListItemModel,
     showTime: Boolean = true,
+    highlighted: Boolean = false,
 ) {
     Column(
         modifier = Modifier.clearAndSetSemantics {},
@@ -45,20 +48,26 @@ internal fun ChatMeta(
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            item.outgoingStatus?.let { OutgoingStatusIcon(it) }
+            item.outgoingStatus?.let { OutgoingStatusIcon(it, highlighted) }
             if (showTime) {
                 // The time of an unread chat that is not muted: `primary`, emphasized (§13.3).
                 val hot = item.isUnread && !item.isMuted
                 val typography = MaterialTheme.typography
+                val colors = MaterialTheme.colorScheme
                 Text(
                     text = item.time,
-                    color = if (hot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color =
+                        when {
+                            !hot -> colors.onSurfaceVariant
+                            highlighted -> colors.onSecondaryContainer
+                            else -> colors.primary
+                        },
                     maxLines = 1,
                     style = (if (hot) typography.labelSmallEmphasized else typography.labelSmall).userContent,
                 )
             }
         }
-        UnreadBadges(item, showsKeyword = showTime)
+        UnreadBadges(item, showsKeyword = showTime, highlighted = highlighted)
     }
 }
 
@@ -76,33 +85,51 @@ internal fun timeOnPreviewLine(): Boolean = isLargeFontScale()
 @ReadOnlyComposable
 internal fun isLargeFontScale(): Boolean = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
 
-/** A clock while sending, an error when it failed, one check once sent, two in `primary` once read. */
+/**
+ * A clock while sending, an error when it failed, one check once sent, two in `primary` once read; on a [highlighted]
+ * row the error and the read checks in `onSecondaryContainer`.
+ */
 @Composable
-private fun OutgoingStatusIcon(status: OutgoingStatus) {
+private fun OutgoingStatusIcon(
+    status: OutgoingStatus,
+    highlighted: Boolean,
+) {
     val colors = MaterialTheme.colorScheme
     val (icon, tint) =
         when (status) {
-            OutgoingStatus.Pending -> UiR.drawable.ic_schedule to colors.onSurfaceVariant
-            OutgoingStatus.Failed -> UiR.drawable.ic_error to colors.error
-            OutgoingStatus.Sent -> UiR.drawable.ic_done to colors.onSurfaceVariant
-            OutgoingStatus.Read -> UiR.drawable.ic_done_all to colors.primary
+            OutgoingStatus.Pending -> {
+                UiR.drawable.ic_schedule to colors.onSurfaceVariant
+            }
+
+            OutgoingStatus.Failed -> {
+                UiR.drawable.ic_error to
+                    if (highlighted) colors.onSecondaryContainer else colors.error
+            }
+
+            OutgoingStatus.Sent -> {
+                UiR.drawable.ic_done to colors.onSurfaceVariant
+            }
+
+            OutgoingStatus.Read -> {
+                UiR.drawable.ic_done_all to
+                    if (highlighted) colors.onSecondaryContainer else colors.primary
+            }
         }
     InlineIcon(icon, tint, MaterialTheme.sizes.inlineIconSmall)
 }
 
 /**
- * Reactions, mentions and the unread count as badges, in `primary`, or in `surfaceVariant` for a muted chat (a forum's
- * topics with unread messages instead of its messages, [UnreadTopicsBadge]); a dot for a chat marked as unread; the pin
- * of a pinned chat with nothing unread.
+ * Reactions, mentions and the unread count as badges in [unreadBadgeColors], muted ones apart from a [highlighted]
+ * row's container too (a forum's topics with unread messages instead of its messages, [UnreadTopicsBadge]); a dot for a
+ * chat marked as unread; the pin of a pinned chat with nothing unread.
  */
 @Composable
 private fun UnreadBadges(
     item: ChatListItemModel,
     showsKeyword: Boolean,
+    highlighted: Boolean,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val container = if (item.isMuted) colors.surfaceVariant else colors.primary
-    val content = if (item.isMuted) colors.onSurfaceVariant else colors.onPrimary
+    val (container, content) = MaterialTheme.colorScheme.unreadBadgeColors(item.isMuted, onSelectedRow = highlighted)
     Row(
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
         verticalAlignment = Alignment.CenterVertically,
@@ -130,7 +157,11 @@ private fun UnreadBadges(
             }
 
             item.isPinned && !item.hasUnreadMention && !item.hasUnreadReactions -> {
-                InlineIcon(UiR.drawable.ic_push_pin, colors.onSurfaceVariant, MaterialTheme.sizes.inlineIconSmall)
+                InlineIcon(
+                    UiR.drawable.ic_push_pin,
+                    MaterialTheme.colorScheme.onSurfaceVariant,
+                    MaterialTheme.sizes.inlineIconSmall,
+                )
             }
         }
     }
