@@ -237,6 +237,19 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
+    fun `a tapped photo, video or GIF opens in the media viewer, and the page stays`() =
+        runTest {
+            pinThree()
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.OpenMedia(2))
+
+            assertEquals(listOf(PinnedPageEffect.OpenMedia(PRIVATE_CHAT, 2)), effects)
+            assertEquals(null, jumps.take(PRIVATE_CHAT, null))
+        }
+
+    @Test
     fun `copy sends the message's text to the clipboard`() =
         runTest {
             pinThree()

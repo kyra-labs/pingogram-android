@@ -21,6 +21,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
+import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.copiedNotice
 import dev.kyralabs.pingogram.feature.chat.ui.copyPlainText
@@ -31,17 +32,20 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The pinned messages page of the route's conversation (`docs/DESIGN_SYSTEM.md` §6 "Pinned messages bar"): hoists
  * [PinnedMessagesViewModel], asks before unpinning them all, and turns its effects into snackbars and copies; a jump
- * leaves through [onBack], back to the conversation, which shows the message.
+ * leaves through [onBack], back to the conversation, which shows the message, and [onOpenMedia] opens a tapped photo,
+ * video or GIF in the media viewer.
  */
 @Composable
 internal fun PinnedMessagesRoute(
     onBack: () -> Unit,
+    onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PinnedMessagesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnBack by rememberUpdatedState(onBack)
+    val currentOnOpenMedia by rememberUpdatedState(onOpenMedia)
     val context = LocalContext.current
     val resources = LocalResources.current
     val showDetails = isDebuggable()
@@ -52,6 +56,13 @@ internal fun PinnedMessagesRoute(
                 when (effect) {
                     PinnedPageEffect.Leave -> {
                         currentOnBack()
+                        ""
+                    }
+
+                    is PinnedPageEffect.OpenMedia -> {
+                        // The viewer ends the section once it has drawn the media's page (docs/PERFORMANCE.md §9).
+                        MediaViewerTrace.beginOpen()
+                        currentOnOpenMedia(effect.chatId, effect.messageId)
                         ""
                     }
 
