@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -324,6 +325,42 @@ class ChatScreenTest {
     }
 
     private fun topOf(description: String) = composeRule.onNodeWithContentDescription(description).getBoundsInRoot().top
+
+    @Test
+    fun `the messages crossfade in over an error when they load`() {
+        var state by mutableStateOf(ChatPreviewData.error)
+        setScreen { state }
+
+        composeRule.mainClock.autoAdvance = false
+        state = longChat(unread = 0)
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        // Both while they crossfade: the error fading out, the messages in.
+        composeRule.onNodeWithText(string(R.string.chat_retry)).assertExists()
+        composeRule.onNodeWithContentDescription(NEWEST).assertExists()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.chat_retry)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(NEWEST).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a new message updates the list in place, without a crossfade`() {
+        var state by mutableStateOf(longChat(unread = 0))
+        setScreen { state }
+
+        composeRule.mainClock.autoAdvance = false
+        state = longChat(unread = 0, extra = 1)
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        // One list: a crossfade would show the messages twice while it runs.
+        composeRule.onAllNodesWithContentDescription(NEWEST).assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription(ARRIVED).assertCountEquals(1)
+    }
 
     @Test
     fun `the first message of a new day comes into view with its date`() {

@@ -47,6 +47,7 @@ import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.rememberScrollingListState
 import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
@@ -473,7 +474,7 @@ private fun ChatScreenBottomBar(
  */
 @Suppress("LongParameterList") // The state, its list and what the bubbles share, the sheet's padding, the next channel.
 @Composable
-internal fun BoxScope.ChatBody(
+internal fun ChatBody(
     state: ChatUiState,
     onEvent: (ChatEvent) -> Unit,
     listState: LazyListState,
@@ -484,57 +485,61 @@ internal fun BoxScope.ChatBody(
     onSearch: (() -> Unit)?,
 ) {
     val bodyModifier = Modifier.fillMaxSize().padding(contentPadding)
-    when (val content = state.content) {
-        ChatContent.Loading -> {
-            Box(bodyModifier, contentAlignment = Alignment.Center) { DelayedLoadingIndicator() }
-        }
-
-        ChatContent.Empty -> {
-            val header = state.header
-            val botIntro = state.botIntro
-            if (header?.secret != null) {
-                Box(bodyModifier.padding(MaterialTheme.spacing.medium), contentAlignment = Alignment.Center) {
-                    SecretChatIntro(header.title)
+    // Loading, empty, an error, not found and the messages replace one another with a crossfade; an update within one
+    // (a new message, another error) does not. The list's state lives outside, so the messages keep their place.
+    StateCrossfade(state.content, Modifier.fillMaxSize(), contentKey = { it::class }, label = "ChatBody") { content ->
+        Box(Modifier.fillMaxSize()) {
+            when (content) {
+                ChatContent.Loading -> {
+                    Box(bodyModifier, contentAlignment = Alignment.Center) { DelayedLoadingIndicator() }
                 }
-            } else if (botIntro != null) {
-                BotIntroArea(botIntro, bodyModifier)
-            } else {
-                ChatEmpty(bodyModifier)
-            }
-        }
 
-        is ChatContent.Error -> {
-            ChatError(content, onRetry = { onEvent(ChatEvent.Retry) }, modifier = bodyModifier)
-        }
+                ChatContent.Empty -> {
+                    EmptyChatBody(state, bodyModifier)
+                }
 
-        ChatContent.NotFound -> {
-            ChatNotFound(bodyModifier)
-        }
+                is ChatContent.Error -> {
+                    ChatError(content, onRetry = { onEvent(ChatEvent.Retry) }, modifier = bodyModifier)
+                }
 
-        is ChatContent.Content -> {
-            val pull = rememberNextChannelPull(nextChannel.takeIf { content.reachedEnd }, onEvent)
-            CompositionLocalProvider(LocalChatGifs provides rememberChatGifs(listState, state.transfers)) {
-                MessageList(
-                    state.messageListParts(),
-                    content,
-                    listState,
-                    bubbleResources,
-                    contentPadding,
-                    onEvent,
-                    if (pull != null) Modifier.pullAway(pull) else Modifier,
-                )
+                ChatContent.NotFound -> {
+                    ChatNotFound(bodyModifier)
+                }
+
+                is ChatContent.Content -> {
+                    val pull = rememberNextChannelPull(nextChannel.takeIf { content.reachedEnd }, onEvent)
+                    CompositionLocalProvider(LocalChatGifs provides rememberChatGifs(listState, state.transfers)) {
+                        MessageList(
+                            state.messageListParts(),
+                            content,
+                            listState,
+                            bubbleResources,
+                            contentPadding,
+                            onEvent,
+                            if (pull != null) Modifier.pullAway(pull) else Modifier,
+                        )
+                    }
+                    // At alpha 0 until pulled: composed only while it shows, not under every read channel's end.
+                    if (pull != null && pull.isPulled) {
+                        NextChannelIndicator(
+                            pull = pull,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(
+                                        bottom = contentPadding.calculateBottomPadding() + MaterialTheme.spacing.small,
+                                    ),
+                        )
+                    }
+                    FloatingDatePill(
+                        content.items,
+                        listState,
+                        floatingTop,
+                        Modifier.align(Alignment.TopCenter),
+                        onSearch,
+                    )
+                }
             }
-            // At alpha 0 until pulled: composed only while it shows, not under every read channel's end.
-            if (pull != null && pull.isPulled) {
-                NextChannelIndicator(
-                    pull = pull,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = contentPadding.calculateBottomPadding() + MaterialTheme.spacing.small),
-                )
-            }
-            FloatingDatePill(content.items, listState, floatingTop, Modifier.align(Alignment.TopCenter), onSearch)
         }
     }
 }
