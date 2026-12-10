@@ -14,6 +14,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A chat showing a voice message's transcript, a poll or checklist you're changing, an expanded rich message or a bot
   button's progress stays smoother as new messages and updates arrive.
 
+### Fixed
+
+- A new message at the bottom of a chat fades in as the messages above it move up, instead of appearing at once.
+
 ## [2.7.0] - 2026-12-09
 
 ### Added
