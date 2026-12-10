@@ -263,16 +263,17 @@ internal fun SettingsRow(
 }
 
 /**
- * A row that opens another settings page: its [icon], [title] and [summary]; selectable with [selected] (see
- * [SettingsRow]). It ends in a chevron ([PageChevron]).
+ * A row that opens another settings page: its [title] and [summary], after its [icon] where it is an action or an item
+ * (`docs/DESIGN_SYSTEM.md` §13.10, "Row icons"); selectable with [selected] (see [SettingsRow]). It ends in a chevron
+ * ([PageChevron]).
  */
 @Composable
 internal fun PageItem(
     title: String,
     summary: String,
-    @DrawableRes icon: Int,
     shapes: ListItemShapes,
     onClick: () -> Unit,
+    @DrawableRes icon: Int? = null,
     selected: Boolean? = null,
 ) {
     SettingsRow(

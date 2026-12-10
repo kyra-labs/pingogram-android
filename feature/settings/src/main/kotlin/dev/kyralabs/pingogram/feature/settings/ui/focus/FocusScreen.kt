@@ -294,7 +294,6 @@ private fun WhileOnGroup(
             SettingsRow(
                 title = stringResource(R.string.settings_focus_in_chat_list),
                 shapes = shapes,
-                icon = UiR.drawable.ic_chat_filled,
                 supportingContent = { Text(stringResource(R.string.settings_focus_in_chat_list_summary)) },
                 trailingContent = { CheckSwitch(checked = showsInChatList) },
                 onClick = {

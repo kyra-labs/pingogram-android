@@ -34,7 +34,8 @@ internal fun settingsTopBarExpandedHeight(): Dp {
                 .toDp()
         }
     val spacing = MaterialTheme.spacing
-    return TopAppBarDefaults.MediumAppBarCollapsedHeight + spacing.extraExtraLarge + spacing.small + line + spacing.medium
+    return TopAppBarDefaults.MediumAppBarCollapsedHeight + spacing.extraExtraLarge + spacing.small + line +
+        spacing.medium
 }
 
 /**
