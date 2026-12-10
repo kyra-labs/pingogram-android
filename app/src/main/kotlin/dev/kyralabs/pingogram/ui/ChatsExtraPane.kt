@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXExit
 import dev.kyralabs.pingogram.core.ui.transition.LocalSharedTransitionScope
 import dev.kyralabs.pingogram.feature.chat.navigation.chatExportScreen
 import dev.kyralabs.pingogram.feature.chat.navigation.navigateToChatExport
+import dev.kyralabs.pingogram.feature.chats.navigation.addMembersScreen
 import dev.kyralabs.pingogram.feature.profile.navigation.chatInfoScreens
 import dev.kyralabs.pingogram.feature.profile.navigation.popBackStackAfterGroupChange
 import dev.kyralabs.pingogram.feature.profile.navigation.profileScreen
@@ -126,6 +127,7 @@ private fun ExtraPaneNavHost(
             onOpenMessage = navigation.onOpenMessage,
             onSaved = { navController.popBackStackAfterGroupChange() },
         )
+        addMembersScreen(onBack = back, onDone = { navController.popBackStackAfterGroupChange() })
         // "Export chat" of the pane's profile or info page, in the pane too.
         chatExportScreen(onBack = back)
         chatWallpaperScreen(onBack = back)

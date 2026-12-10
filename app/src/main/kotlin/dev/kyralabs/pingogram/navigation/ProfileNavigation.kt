@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.navigation.ChatRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.ProfileRoute
 import dev.kyralabs.pingogram.feature.chat.navigation.navigateToChatExport
+import dev.kyralabs.pingogram.feature.chats.navigation.addMembersScreen
 import dev.kyralabs.pingogram.feature.contacts.navigation.navigateToEditContact
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToNewStoryAlbum
@@ -78,9 +79,9 @@ private fun NavHostController.openChatFromProfile(
 
 /**
  * The info page of a group or channel and the pages it opens (`REQUIREMENTS.md` FR-P3, FR-P4), each pushed above the
- * one before. A profile it names is pushed above it; a chat opens as from a profile ([besideList]), and so does the
- * shared media. Once the user left or deleted the chat, the back stack returns to the chat list, as the conversation
- * below is gone.
+ * one before, adding people (`:feature:chats`) among them. A profile it names is pushed above it; a chat opens as from
+ * a profile ([besideList]), and so does the shared media. Once the user left or deleted the chat, the back stack
+ * returns to the chat list, as the conversation below is gone.
  */
 internal fun NavGraphBuilder.chatInfo(
     navController: NavHostController,
@@ -98,6 +99,10 @@ internal fun NavGraphBuilder.chatInfo(
         },
         onSaved = { navController.popBackStackAfterGroupChange() },
         stories = profileStories(navController),
+    )
+    addMembersScreen(
+        onBack = { navController.popBackStack() },
+        onDone = { navController.popBackStackAfterGroupChange() },
     )
 }
 

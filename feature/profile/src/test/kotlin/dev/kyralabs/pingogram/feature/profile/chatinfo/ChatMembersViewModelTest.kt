@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -105,6 +106,8 @@ class ChatMembersViewModelTest : GroupViewModelTest() {
                     filters,
                 )
                 assertEquals(1, (list as MembersList.Content).totalCount)
+                // An administrator who may invite users gets the top bar's person-add button.
+                assertTrue(canAdd)
             }
             val ada = viewModel.items.single()
             assertEquals(UiText.Plain("Ada Lovelace"), ada.name)
@@ -119,6 +122,8 @@ class ChatMembersViewModelTest : GroupViewModelTest() {
             val viewModel = viewModel()
 
             assertEquals(listOf(MemberFilter.Recent, MemberFilter.Administrators), viewModel.uiState.value.filters)
+            // The group's permissions do not let members add people.
+            assertFalse(viewModel.uiState.value.canAdd)
             assertTrue(
                 viewModel.items
                     .single()

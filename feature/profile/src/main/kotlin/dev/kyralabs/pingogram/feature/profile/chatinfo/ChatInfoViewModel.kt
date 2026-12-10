@@ -301,20 +301,12 @@ class ChatInfoViewModel internal constructor(
                 overlay.update { it.copy(dialog = null) }
             }
 
-            ChatInfoEvent.CopyLink -> {
-                link()?.let { send(ChatInfoEffect.CopyText(it.url, CopiedChatText.Link)) }
+            ChatInfoEvent.CopyLink, ChatInfoEvent.ShareLink, ChatInfoEvent.ShowQrCode -> {
+                onLinkEvent(event)
             }
 
             ChatInfoEvent.CopyId -> {
                 send(ChatInfoEffect.CopyText(chatId.toString(), CopiedChatText.Id))
-            }
-
-            ChatInfoEvent.ShareLink -> {
-                link()?.let { send(ChatInfoEffect.Share(it.url)) }
-            }
-
-            ChatInfoEvent.ShowQrCode -> {
-                link()?.let { showDialog(ChatInfoDialog.QrCode(it.url)) }
             }
 
             ChatInfoEvent.CopyDescription -> {
@@ -333,6 +325,10 @@ class ChatInfoViewModel internal constructor(
                 send(ChatInfoEffect.OpenMembers(event.filter))
             }
 
+            ChatInfoEvent.AddMembers -> {
+                lastGroup.value?.let { send(ChatInfoEffect.AddMembers(it.kind == GroupKind.Channel)) }
+            }
+
             is ChatInfoEvent.Open -> {
                 send(ChatInfoEffect.Open(event.page))
             }
@@ -342,6 +338,17 @@ class ChatInfoViewModel internal constructor(
                     send(ChatInfoEffect.OpenCommunity(it.id))
                 }
             }
+        }
+    }
+
+    /** Copying or sharing the chat's link, or its QR code: nothing while it has none. */
+    private fun onLinkEvent(event: ChatInfoEvent) {
+        val url = link()?.url ?: return
+        when (event) {
+            ChatInfoEvent.CopyLink -> send(ChatInfoEffect.CopyText(url, CopiedChatText.Link))
+            ChatInfoEvent.ShareLink -> send(ChatInfoEffect.Share(url))
+            ChatInfoEvent.ShowQrCode -> showDialog(ChatInfoDialog.QrCode(url))
+            else -> Unit
         }
     }
 
@@ -647,9 +654,10 @@ class ChatInfoViewModel internal constructor(
                     val userId = (member.sender as? MessageSender.User)?.userId
                     memberItem(member, userId?.let(users::get), null, powers, formatter, now)
                 }
-            MembersPreview(items.toImmutableList(), details.memberCount)
+            MembersPreview(items.toImmutableList(), details.memberCount, canAdd = info.canAddMembers())
         } else {
-            MembersPreview(totalCount = details.memberCount, isHidden = true).takeIf { details.hasHiddenMembers }
+            MembersPreview(totalCount = details.memberCount, isHidden = true, canAdd = info.canAddMembers())
+                .takeIf { details.hasHiddenMembers }
         }
     }
 

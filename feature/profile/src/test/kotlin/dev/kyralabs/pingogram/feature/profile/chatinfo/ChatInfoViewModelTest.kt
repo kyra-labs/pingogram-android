@@ -125,6 +125,7 @@ class ChatInfoViewModelTest : GroupViewModelTest() {
                 assertEquals("Meetups", description?.text)
                 assertEquals(1_024, members?.totalCount)
                 assertEquals(UiText.Plain("Ada Lovelace"), members?.items?.single()?.name)
+                assertTrue(members?.canAdd == true)
                 with(checkNotNull(administration)) {
                     assertTrue(canEditInfo && allowedPermissions != null && canManageInviteLinks)
                     assertEquals(3, administratorCount)
@@ -520,6 +521,7 @@ class ChatInfoViewModelTest : GroupViewModelTest() {
                 ChatInfoEvent.OpenMember(MessageSender.User(ADA)),
                 ChatInfoEvent.OpenMembers(MemberFilter.Banned),
                 ChatInfoEvent.Open(ChatInfoPage.Permissions),
+                ChatInfoEvent.AddMembers,
             )
 
             assertEquals(
@@ -527,6 +529,7 @@ class ChatInfoViewModelTest : GroupViewModelTest() {
                     ChatInfoEffect.OpenProfile(ADA),
                     ChatInfoEffect.OpenMembers(MemberFilter.Banned),
                     ChatInfoEffect.Open(ChatInfoPage.Permissions),
+                    ChatInfoEffect.AddMembers(isChannel = false),
                 ),
                 effects,
             )
