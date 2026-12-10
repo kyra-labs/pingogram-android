@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- On a dark shade the brand seed falls to about 2.5:1: the Pingogram theme's dark primary instead
+         (docs/DESIGN_SYSTEM.md §2.1). -->
+    <color name="notification_accent">#B4C5FF</color>
+</resources>
