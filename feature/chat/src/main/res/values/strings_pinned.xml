@@ -19,16 +19,12 @@
     <string name="pinned_hidden">Pinned messages hidden. They come back when a new message is pinned.</string>
 
 
-    <!-- The pinned messages page (docs/DESIGN_SYSTEM.md §6 "Pinned messages bar"), which "All pinned messages" opens. -->
+    <!-- The pinned messages page (docs/DESIGN_SYSTEM.md §13.5 "Pinned messages page"), which "All pinned messages" opens. -->
     <string name="pinned_page_title">Pinned messages</string>
-    <!-- Under the title: the chat's name, how many are pinned and their order. %1$s is the chat's name. -->
-    <plurals name="pinned_page_subtitle">
-        <item quantity="one">%1$s · %2$d pinned · newest first</item>
-        <item quantity="other">%1$s · %2$d pinned · newest first</item>
-    </plurals>
-    <plurals name="pinned_page_subtitle_no_title">
-        <item quantity="one">%1$d pinned · newest first</item>
-        <item quantity="other">%1$d pinned · newest first</item>
+    <!-- Under the title in the top bar: how many messages are pinned in the chat, Telegram's total. -->
+    <plurals name="pinned_page_count">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
     </plurals>
     <!-- The page's back button, for screen readers. -->
     <string name="pinned_back">Back to chat</string>

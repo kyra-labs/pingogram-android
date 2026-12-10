@@ -1,7 +1,9 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -35,9 +37,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.rememberScrollingListState
@@ -46,17 +54,21 @@ import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
+import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.search.ChatSearchTopBar
+import dev.kyralabs.pingogram.feature.chat.ui.titleHeight
+import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationBarSlot
+import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationSheet
 import kotlinx.collections.immutable.persistentListOf
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The pinned messages page (the owner's design "Pinned messages page", `docs/DESIGN_SYSTEM.md` §6 "Pinned messages
- * bar"), on `surfaceContainer`: a small top bar on that color with back, search and More ("Unpin all" where the user
- * may unpin), which the search bar replaces while searching; then, scrolling under it, [PinnedPageList]: the title,
- * the filter chips and the pins under their months, or a loading indicator once loading takes a moment, the empty
- * state, or an error with "Try again".
+ * The pinned messages page (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page") laid out as the conversation: the
+ * conversation's compact top bar ("Pinned messages" over Telegram's count, back, and "More options" with the search and
+ * "Unpin all" where the user may unpin), which the search bar replaces while searching; below it, on the
+ * conversation's sheet with its rounded corners, [PinnedPageList] from the bottom up, opening at the newest pin, or a
+ * loading indicator once loading takes a moment, the empty state, or an error with "Try again".
  */
 @Composable
 internal fun PinnedMessagesScreen(
@@ -71,15 +83,19 @@ internal fun PinnedMessagesScreen(
     LaunchedEffect(query) { snapshotFlow { query.text.toString() }.collect { onEvent(PinnedPageEvent.Search(it)) } }
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        topBar = { PinnedTopBar(state, query, onEvent, onBack) },
+        topBar = { ConversationBarSlot { barColor -> PinnedTopBar(state, query, onEvent, onBack, barColor) } },
+        // The sheet paints the bar's container around itself (ContentSheet), as the conversation's does.
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        PinnedBody(state, onEvent, listState, innerPadding)
+        ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
+            PinnedBody(state, onEvent, listState, padding)
+        }
     }
 }
 
-/** The top bar, or the search bar in its place while searching. */
+/** The conversation's compact top bar with the page's title and count, or the search bar in its place. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PinnedTopBar(
@@ -87,11 +103,13 @@ private fun PinnedTopBar(
     query: TextFieldState,
     onEvent: (PinnedPageEvent) -> Unit,
     onBack: () -> Unit,
+    barColor: Color,
 ) {
+    val height = titleHeight(ChatHeaderStyle.Compact)
     if (state.searching) {
         ChatSearchTopBar(
             query = query,
-            height = TopAppBarDefaults.TopAppBarExpandedHeight,
+            height = height,
             onClose = {
                 query.edit { replace(0, length, "") }
                 onEvent(PinnedPageEvent.CloseSearch)
@@ -100,32 +118,49 @@ private fun PinnedTopBar(
         return
     }
     TopAppBar(
-        title = {},
+        title = { PinnedTitle(state.total) },
         navigationIcon = {
             IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
                 Icon(painterResource(UiR.drawable.ic_arrow_back), stringResource(R.string.pinned_back))
             }
         },
-        actions = {
-            IconButton(onClick = { onEvent(PinnedPageEvent.OpenSearch) }, shapes = IconButtonDefaults.shapes()) {
-                Icon(painterResource(UiR.drawable.ic_search), stringResource(R.string.pinned_search))
-            }
-            if (state.canUnpin && state.total > 0) MoreMenu(onEvent)
-        },
-        // The page's own color, not transparent: the list scrolls under the bar, so the title never runs over back and
-        // nothing shows under the status bar.
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
+        actions = { MoreMenu(canUnpinAll = state.canUnpin && state.total > 0, onEvent) },
+        expandedHeight = height,
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
+        // As the conversation's: back and More's 40 dp containers on the window margin (docs/DESIGN_SYSTEM.md §7).
+        contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.small),
     )
 }
 
-/** More: an expressive menu with "Unpin all". */
+/** "Pinned messages" over "23 messages", Telegram's count, as the conversation's name over its status; one heading. */
+@Composable
+private fun PinnedTitle(total: Int) {
+    Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
+        Text(
+            text = stringResource(R.string.pinned_page_title),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleMediumEmphasized,
+        )
+        if (total > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.pinned_page_count, total, total),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+/** "More options": an expressive menu with "Search pinned messages" and, where the user may, "Unpin all". */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MoreMenu(onEvent: (PinnedPageEvent) -> Unit) {
+private fun MoreMenu(
+    canUnpinAll: Boolean,
+    onEvent: (PinnedPageEvent) -> Unit,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes()) {
@@ -133,13 +168,23 @@ private fun MoreMenu(onEvent: (PinnedPageEvent) -> Unit) {
         }
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.pinned_unpin_all)) },
+                text = { Text(stringResource(R.string.pinned_search)) },
                 onClick = {
                     open = false
-                    onEvent(PinnedPageEvent.UnpinAll)
+                    onEvent(PinnedPageEvent.OpenSearch)
                 },
-                leadingIcon = { Icon(painterResource(UiR.drawable.ic_keep_off), contentDescription = null) },
+                leadingIcon = { Icon(painterResource(UiR.drawable.ic_search), contentDescription = null) },
             )
+            if (canUnpinAll) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.pinned_unpin_all)) },
+                    onClick = {
+                        open = false
+                        onEvent(PinnedPageEvent.UnpinAll)
+                    },
+                    leadingIcon = { Icon(painterResource(UiR.drawable.ic_keep_off), contentDescription = null) },
+                )
+            }
         }
     }
 }
@@ -150,7 +195,7 @@ private fun PinnedBody(
     state: PinnedPageUiState,
     onEvent: (PinnedPageEvent) -> Unit,
     listState: LazyListState,
-    innerPadding: PaddingValues,
+    contentPadding: PaddingValues,
 ) {
     val margin = windowMargin()
     val content = state.content
@@ -165,7 +210,7 @@ private fun PinnedBody(
                 { item(key = "state", contentType = "state") { PinnedState(content, onEvent) } }
             }
         }
-    PinnedPageList(state, months, listState, innerPadding, margin, onEvent, states)
+    PinnedPageList(state, months, listState, contentPadding, margin, onEvent, states)
 }
 
 /** Loading after a moment, the empty states, or the error with "Try again", in the rest of the viewport. */
@@ -212,8 +257,8 @@ private fun LazyItemScope.PinnedState(
     }
 }
 
-/** The share of the viewport the states take below the title and chips. */
-private const val STATE_HEIGHT = 0.7f
+/** The share of the viewport the states take. */
+private const val STATE_HEIGHT = 1f
 
 @PingogramPreviews
 @Composable
