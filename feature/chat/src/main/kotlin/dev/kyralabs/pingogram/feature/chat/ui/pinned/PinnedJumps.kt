@@ -12,7 +12,8 @@ import javax.inject.Singleton
  * "Jump to message" of the pinned messages page, handed to the conversation below it, in memory: the page asks for a
  * message ([request]) and leaves, and the conversation of that chat and topic takes it ([take]) and shows the message,
  * as a tapped reply quote does. A conversation pushed below the page and one in the Chats tab's detail pane alike, as
- * neither is the page's navigation entry.
+ * neither is the page's navigation entry; one whose view model was cleared while the page showed takes it as it opens
+ * again, and opens there.
  */
 @Singleton
 class PinnedJumps

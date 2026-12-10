@@ -74,7 +74,10 @@ internal class ChatWindow(
     /** The jump loading its messages. */
     private var jump: Job? = null
 
-    /** Loads the messages the conversation opens at, and shows them with their anchor; again after a failure. */
+    /**
+     * Loads the messages the conversation opens at, and shows them with their anchor, unless a jump asked for first
+     * showed its message; again after a failure.
+     */
     fun open() {
         opening?.cancel()
         opening =
@@ -83,6 +86,11 @@ internal class ChatWindow(
                 val unreadAfter =
                     savedState.get<Long>(KEY_UNREAD_AFTER)
                         ?: chat.unreadAfterId().also { savedState[KEY_UNREAD_AFTER] = it }
+                // A jump asked for before the conversation opened (the pinned messages page's, when the conversation's
+                // view model was cleared while the page showed) is where it opens; the opening follows only a failed
+                // one.
+                jump?.join()
+                if (mutableState.value.shown != null) return@launch
                 val restored = savedState.get<Long>(KEY_SHOWN_MESSAGE)?.takeIf { KEY_ANCHOR in savedState }
                 // Left at the newest message, it opens at the newest message, whatever came since.
                 val left = place.left?.takeIf { it < (chat.lastMessage?.id ?: Long.MAX_VALUE) }
