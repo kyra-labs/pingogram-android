@@ -32,6 +32,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- A small group's info page shows its members by name, not as "Deleted account".
 - Data and storage: "used on this device" now sits on the same line as the size before it.
 - In dark mode, the blue of notifications (the small icon's circle and, on some phones, the action buttons) is
   lighter, so it stays easy to see on the dark notification shade.
