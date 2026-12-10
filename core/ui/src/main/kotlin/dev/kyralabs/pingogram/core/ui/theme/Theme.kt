@@ -70,7 +70,11 @@ fun PingogramTheme(
         )
     val categories =
         remember(targetScheme, dark, effectiveContrast) { categoryPalette(targetScheme, dark, effectiveContrast) }
-    val pingogramColors = remember(colorScheme, dark, categories) { pingogramColors(colorScheme, dark, categories) }
+    val amoledBlack = dark && amoled
+    val pingogramColors =
+        remember(colorScheme, dark, categories, amoledBlack) {
+            pingogramColors(colorScheme, dark, categories, amoledBlack)
+        }
     val settings =
         remember(dynamicColor, palette, contrast, amoled, dark, chat, chatWallpaperSeeds) {
             ThemeSettings(dynamicColor, palette, contrast, amoled, dark && amoled, chat, dark, chatWallpaperSeeds)

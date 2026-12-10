@@ -55,11 +55,11 @@ fun WallpaperColorsTheme(
         animateColorScheme(target ?: enclosing, ExpressiveMotionScheme.defaultEffectsSpec(), snap = opening)
     val colorScheme = if (target == null) enclosing else transition
     val colors =
-        remember(colorScheme, enclosingColors, settings.dark) {
+        remember(colorScheme, enclosingColors, settings.dark, settings.amoledBlack) {
             if (colorScheme === enclosing) {
                 enclosingColors
             } else {
-                pingogramColors(colorScheme, settings.dark, enclosingColors.categories)
+                pingogramColors(colorScheme, settings.dark, enclosingColors.categories, settings.amoledBlack)
             }
         }
     MaterialExpressiveTheme(
