@@ -8,11 +8,9 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedMessagesScreen
-import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedMonth
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageContent
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageEvent
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPagePreviewData
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,8 +42,14 @@ class PinnedPageListTest {
             }
         }
 
-        val newest = composeRule.onNodeWithText("Release notes", substring = true).getBoundsInRoot()
-        val older = composeRule.onNodeWithText("Debug build for testers").getBoundsInRoot()
+        val newest =
+            composeRule
+                .onNodeWithText("Release notes", substring = true, useUnmergedTree = true)
+                .getBoundsInRoot()
+        val older =
+            composeRule
+                .onNodeWithText("Read this before reporting", substring = true, useUnmergedTree = true)
+                .getBoundsInRoot()
         assertTrue("the newest pin below the one before it", newest.top >= older.bottom)
     }
 
@@ -53,15 +57,9 @@ class PinnedPageListTest {
     fun `scrolling up to the oldest pin loaded asks for older ones, once for each page`() {
         val events = mutableListOf<PinnedPageEvent>()
         lateinit var listState: LazyListState
-        val cards =
-            (1..PINS).map { PinnedPagePreviewData.cards.first().copy(messageId = it.toLong(), number = it) }.reversed()
-        val state =
-            PinnedPagePreviewData.content.copy(
-                content =
-                    PinnedPageContent.Content(
-                        persistentListOf(PinnedMonth("November", cards.toPersistentList())),
-                    ),
-            )
+        val newest = PinnedPagePreviewData.items.first() as ChatItem.Bubble
+        val pins = (PINS downTo 1).map { newest.copy(id = it.toLong()) }
+        val state = PinnedPagePreviewData.content.copy(content = PinnedPageContent.Content(pins.toPersistentList()))
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 listState = rememberLazyListState()

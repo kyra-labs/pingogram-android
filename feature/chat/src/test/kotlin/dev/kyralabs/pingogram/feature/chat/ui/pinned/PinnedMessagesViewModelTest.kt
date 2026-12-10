@@ -20,13 +20,17 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.channelChat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.replyTo
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
+import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.FakeChatRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeTimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.FakeUserRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeWallClock
+import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,14 +53,16 @@ import java.util.Locale
 
 /**
  * The pinned messages page of [PinnedMessagesViewModel] (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the
- * cards under their months, Telegram's total and the older pages, the search, the states, each action with its errors,
- * the jump handed to the conversation, and what survives process death.
+ * conversation's bubbles under their days with the messages they reply to, Telegram's total and the older pages, the
+ * search, the states, each action with its errors, the jump handed to the conversation, and what survives process
+ * death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PinnedMessagesViewModelTest {
     private val chats = FakeChatRepository()
     private val users = FakeUserRepository().apply { myUserId.value = ME }
     private val pinned = FakePinnedMessageRepository()
+    private val messages = FakeMessageRepository()
     private val actions = FakeMessageActionRepository()
     private val jumps = PinnedJumps()
     private val clock = FakeWallClock(NOW)
@@ -85,6 +91,7 @@ class PinnedMessagesViewModelTest {
                 repository = pinned,
                 chatRepository = chats,
                 userRepository = users,
+                messageRepository = messages,
                 actions = actions,
                 jumps = jumps,
                 clock = clock,
@@ -111,11 +118,14 @@ class PinnedMessagesViewModelTest {
         runCurrent()
     }
 
-    private val PinnedMessagesViewModel.months: List<PinnedMonth>
-        get() = (uiState.value.content as PinnedPageContent.Content).months
+    private val PinnedMessagesViewModel.items: List<ChatItem>
+        get() = (uiState.value.content as PinnedPageContent.Content).items
+
+    private val PinnedMessagesViewModel.bubbles: List<ChatItem.Bubble>
+        get() = items.filterIsInstance<ChatItem.Bubble>()
 
     private val PinnedMessagesViewModel.ids: List<Long>
-        get() = months.flatMap { month -> month.cards.map { it.messageId } }
+        get() = bubbles.map { it.id }
 
     /** Three pins: a text this month, a link this month, a text in the month before. */
     private fun pinThree() {
@@ -135,20 +145,13 @@ class PinnedMessagesViewModelTest {
 
             val viewModel = viewModel()
 
-            assertEquals(
-                UiText.Plain("Channel"),
-                viewModel.months
-                    .single()
-                    .cards
-                    .single()
-                    .name,
-            )
+            assertEquals(UiText.Plain("Channel"), viewModel.bubbles.single().sender)
             // Names and photos: profiles, which no one going online changes.
             assertEquals(0, users.wholeMapCollections)
         }
 
     @Test
-    fun `shows the pins newest first under their months, numbered from the oldest, with the chat's title`() =
+    fun `shows the pins newest first as the conversation's bubbles, each its own group, under their days`() =
         runTest {
             pinThree()
 
@@ -158,17 +161,42 @@ class PinnedMessagesViewModelTest {
             assertEquals("Pingogram Beta", state.chatTitle)
             assertEquals(3, state.total)
             assertTrue(state.reachedOldest)
-            assertEquals(listOf("October", "September"), viewModel.months.map { it.label })
-            assertEquals(listOf(3L, 2L, 1L), viewModel.ids)
-            assertEquals(listOf(3, 2, 1), viewModel.months.flatMap { month -> month.cards.map { it.number } })
             assertEquals(
-                UiText.Plain("Ada Lovelace"),
-                viewModel.months
-                    .first()
-                    .cards
-                    .first()
-                    .name,
+                listOf("3", "date", "2", "date", "1", "date"),
+                viewModel.items.map { if (it is ChatItem.Bubble) "${it.id}" else "date" },
             )
+            assertTrue(viewModel.bubbles.all { it.position == GroupPosition.Single })
+            assertEquals(UiText.Plain("Ada Lovelace"), viewModel.bubbles.first().sender)
+            assertEquals(
+                "Release notes for 2.2.0",
+                viewModel.bubbles
+                    .first()
+                    .text.text,
+            )
+        }
+
+    @Test
+    fun `a pin's reply quotes the replied message, fetched once where it is not a pin, and tapped spoilers show`() =
+        runTest {
+            val replied = text(9, "The plan for the beta", NOW.minus(Duration.ofDays(3)))
+            messages.onRepliedMessage = { _, _ -> Outcome.Success(replied) }
+            pinned.setPinned(PRIVATE_CHAT, message(3, replyTo = replyTo(9)))
+
+            val viewModel = viewModel()
+
+            assertEquals(listOf(PRIVATE_CHAT to 3L), messages.repliedRequests)
+            assertEquals(
+                9L,
+                viewModel.bubbles
+                    .single()
+                    .reply
+                    ?.messageId,
+            )
+            assertFalse(viewModel.bubbles.single().spoilersRevealed)
+
+            send(viewModel, PinnedPageEvent.RevealSpoilers(3))
+
+            assertTrue(viewModel.bubbles.single().spoilersRevealed)
         }
 
     @Test
@@ -181,7 +209,6 @@ class PinnedMessagesViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(23, state.total)
             assertFalse(state.reachedOldest)
-            assertEquals(listOf(23, 22, 21), viewModel.months.flatMap { month -> month.cards.map { it.number } })
 
             send(viewModel, PinnedPageEvent.LoadOlder)
             assertEquals(1, pinned.olderRequests)

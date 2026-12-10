@@ -19,8 +19,8 @@ import org.robolectric.annotation.Config
 /**
  * Goldens of the pinned messages page (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page") on a compact phone, light
  * and dark, and on an expanded window: the conversation's top bar over the newest pins of a beta group from the bottom
- * up (a formatted text, a file, a video, a link preview), loading, none, none the search finds and an error. Brand
- * colors.
+ * up, as the conversation's bubbles under their days (a formatted text, a file, a link preview); loading, none, none
+ * the search finds and an error. Brand colors.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -49,7 +49,7 @@ class PinnedMessagesPageScreenshotTest(
         capture("expanded", ThemeMode.Light)
     }
 
-    /** At 200% font scale (`REQUIREMENTS.md` §6.3): the cards grow and never clip. */
+    /** At 200% font scale (`REQUIREMENTS.md` §6.3): the bubbles grow and never clip. */
     @Test
     @Config(fontScale = FONT_SCALE_200)
     fun fontScale200() {

@@ -39,6 +39,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   messages' rounded sheet. Search moved to "More options", beside "Unpin all".
 - Pinned messages: the page opens at the newest pinned message, at the bottom, as a chat does, with older ones above;
   they load as you scroll up, so a chat's pins past the newest 100 show too, and the count is the chat's whole total.
+- Pinned messages: the page shows the pinned messages as the chat's own message bubbles, under their days, in place
+  of cards. A photo or video opens when tapped, spoilers show, and a reply's quote, or a long press on a message, goes
+  to that message in the chat.
 
 ### Fixed
 
