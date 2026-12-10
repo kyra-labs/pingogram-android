@@ -31,8 +31,6 @@
     <string name="pinned_search">Search pinned messages</string>
     <string name="pinned_more">More options</string>
     <string name="pinned_unpin_all">Unpin all</string>
-    <!-- Goes to a pinned message in the chat. -->
-    <string name="pinned_jump">Jump to message</string>
     <!-- The states. -->
     <string name="pinned_empty_title">No pinned messages</string>
     <string name="pinned_empty_body">Messages pinned in this chat show up here.</string>
