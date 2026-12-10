@@ -455,6 +455,8 @@
     <string name="chat_info_permission_react">React to messages</string>
     <string name="chat_info_permission_edit_tag">Set their own tag</string>
     <string name="chat_info_permission_add_members">Add members</string>
+    <string name="chat_info_add_members">Add members</string>
+    <string name="chat_info_add_subscribers">Add subscribers</string>
     <string name="chat_info_permission_pin_messages">Pin messages</string>
     <string name="chat_info_permission_change_info">Change chat info</string>
     <string name="chat_info_slow_mode">Slow mode</string>

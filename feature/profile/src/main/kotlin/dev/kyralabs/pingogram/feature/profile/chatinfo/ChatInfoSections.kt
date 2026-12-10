@@ -261,7 +261,8 @@ private fun LinkRow(
 
 /**
  * The first members under "Members" ("Subscribers" in a channel), each opening their profile, then "All members" with
- * their count, which opens the members page; where the group hides its members, a row that says so instead.
+ * their count, which opens the members page; where the group hides its members, a row that says so instead. "Add
+ * members" ("Add subscribers") leads them where the user may add people.
  */
 @Composable
 internal fun ChatMembersGroup(
@@ -273,6 +274,20 @@ internal fun ChatMembersGroup(
     val numbers = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
     val isChannel = kind == GroupKind.Channel
     val rows = mutableListOf<ProfileRow>()
+    if (members.canAdd) {
+        rows +=
+            ProfileRow("add") { shapes ->
+                ChatInfoActionRow(
+                    text =
+                        stringResource(
+                            if (isChannel) R.string.chat_info_add_subscribers else R.string.chat_info_add_members,
+                        ),
+                    shapes = shapes,
+                    onClick = { onEvent(ChatInfoEvent.AddMembers) },
+                    contentColor = MaterialTheme.colorScheme.primary,
+                )
+            }
+    }
     if (members.isHidden) {
         rows +=
             ProfileRow("hidden") { shapes ->

@@ -7,6 +7,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import dev.kyralabs.pingogram.core.navigation.AddMembersRoute
 import dev.kyralabs.pingogram.core.navigation.ChatBoostRoute
 import dev.kyralabs.pingogram.core.navigation.ChatExportRoute
 import dev.kyralabs.pingogram.core.navigation.ChatInfoRoute
@@ -89,6 +90,7 @@ fun NavGraphBuilder.chatInfoScreens(
                         onOpenMedia = onOpenMedia,
                         onOpenMessage = onOpenMessage,
                         onOpenCommunity = { communityId -> onOpen(CommunityRoute(communityId)) },
+                        onAddMembers = { isChannel -> onOpen(AddMembersRoute(chatId, isChannel)) },
                     ),
                 stories = stories,
             )
@@ -101,6 +103,7 @@ fun NavGraphBuilder.chatInfoScreens(
             onOpenProfile = onOpenProfile,
             onOpenChat = onOpenChat,
             onOpenRights = { userId, restrict -> onOpen(MemberRightsRoute(chatId, userId, restrict)) },
+            onAddMembers = { isChannel -> onOpen(AddMembersRoute(chatId, isChannel)) },
         )
     }
     composable<MemberRightsRoute> { MemberRightsScreenRoute(onBack = onBack, onSaved = onSaved) }

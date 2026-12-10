@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.profile.chatinfo
 
 import dev.kyralabs.pingogram.core.domain.model.AdministratorRights
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.GroupInfo
 import dev.kyralabs.pingogram.core.domain.model.GroupKind
 import dev.kyralabs.pingogram.core.domain.model.GroupMember
 import dev.kyralabs.pingogram.core.domain.model.MemberRole
@@ -35,6 +36,18 @@ internal data class MemberPowers(
     /** Whether the user may tag people in this group: groups only, with `canManageTags`. */
     val canTagOthers: Boolean get() = kind != GroupKind.Channel && rights.canManageTags
 }
+
+/**
+ * Whether the current user may add people here: an administrator with `canInviteUsers` (a channel's only way in), or,
+ * in a group, a member whom its permissions (their own, while restricted) let add members.
+ */
+internal fun GroupInfo.canAddMembers(): Boolean =
+    when (val role = myRole) {
+        is MemberRole.Owner, is MemberRole.Administrator -> myRights.canInviteUsers
+        MemberRole.Member -> kind != GroupKind.Channel && defaultPermissions.canInviteUsers
+        is MemberRole.Restricted -> kind != GroupKind.Channel && role.isMember && role.permissions.canInviteUsers
+        MemberRole.Left, is MemberRole.Banned -> false
+    }
 
 /**
  * The rows of members (`REQUIREMENTS.md` FR-P3), on the info page and the members page: a user by their name as

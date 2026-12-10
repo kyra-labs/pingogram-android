@@ -84,7 +84,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * fit, then the members as one segmented group ([MemberRow]) under their count, more loading as the end comes near.
  * Loading is a delayed indicator; nobody found the no-results scene (s03) after a search, else the contacts scene
  * (s04); a failure the error scene (s06) with "Try again". Removing a member asks with an `AlertDialog`;
- * setting a tag opens [MemberTagSheet].
+ * setting a tag opens [MemberTagSheet]. Where the user may add people, the top bar's person-add button opens
+ * [onAddMembers].
  */
 @Composable
 internal fun ChatMembersScreen(
@@ -92,6 +93,7 @@ internal fun ChatMembersScreen(
     onEvent: (ChatMembersEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddMembers: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -100,6 +102,20 @@ internal fun ChatMembersScreen(
         onBack = onBack,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
+        actions = {
+            if (state.canAdd) {
+                val isChannel = state.kind == GroupKind.Channel
+                IconButton(onClick = onAddMembers, shapes = IconButtonDefaults.shapes()) {
+                    Icon(
+                        painter = painterResource(UiR.drawable.ic_person_add),
+                        contentDescription =
+                            stringResource(
+                                if (isChannel) R.string.chat_info_add_subscribers else R.string.chat_info_add_members,
+                            ),
+                    )
+                }
+            }
+        },
     ) { innerPadding ->
         InfoPageBody(innerPadding) { contentPadding ->
             MembersBody(state, onEvent, contentPadding, listState)

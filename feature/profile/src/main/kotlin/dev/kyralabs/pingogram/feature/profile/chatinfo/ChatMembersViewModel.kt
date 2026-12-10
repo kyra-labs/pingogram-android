@@ -400,6 +400,7 @@ class ChatMembersViewModel internal constructor(
 
         return ChatMembersUiState(
             kind = kind,
+            canAdd = group?.canAddMembers() == true,
             filter = filter,
             filters = filtersFor(group),
             query = query,

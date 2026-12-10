@@ -333,6 +333,10 @@ class ChatInfoViewModel internal constructor(
                 send(ChatInfoEffect.OpenMembers(event.filter))
             }
 
+            ChatInfoEvent.AddMembers -> {
+                lastGroup.value?.let { send(ChatInfoEffect.AddMembers(it.kind == GroupKind.Channel)) }
+            }
+
             is ChatInfoEvent.Open -> {
                 send(ChatInfoEffect.Open(event.page))
             }
@@ -647,9 +651,10 @@ class ChatInfoViewModel internal constructor(
                     val userId = (member.sender as? MessageSender.User)?.userId
                     memberItem(member, userId?.let(users::get), null, powers, formatter, now)
                 }
-            MembersPreview(items.toImmutableList(), details.memberCount)
+            MembersPreview(items.toImmutableList(), details.memberCount, canAdd = info.canAddMembers())
         } else {
-            MembersPreview(totalCount = details.memberCount, isHidden = true).takeIf { details.hasHiddenMembers }
+            MembersPreview(totalCount = details.memberCount, isHidden = true, canAdd = info.canAddMembers())
+                .takeIf { details.hasHiddenMembers }
         }
     }
 

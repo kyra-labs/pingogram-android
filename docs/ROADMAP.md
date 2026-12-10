@@ -367,7 +367,8 @@ Fixes, in this order:
 - [x] Chat list: space below the unread and Catch-up counts when the header is expanded, and below its buttons when
   collapsed; Mentions and Replies open and close with Search's motion, with any other mismatch found on the way; badges,
   a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07) (2026-12-10)
-- [ ] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
+- [x] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
+  (2026-12-10)
 - [ ] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02
 - [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
   AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
