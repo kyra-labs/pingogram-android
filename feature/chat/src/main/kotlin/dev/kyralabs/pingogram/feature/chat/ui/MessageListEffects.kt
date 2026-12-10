@@ -5,11 +5,10 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlinx.collections.immutable.ImmutableList
@@ -191,6 +190,10 @@ private fun List<ChatItem>.sponsoredCardIds(): Map<Any, Long> =
  * stays where the user scrolled to, and the jump button leads down. Only for what arrives at the chat's end
  * ([reachedEnd], before and after): a newer page coming in below stays below.
  *
+ * Asked for after the composition that brings the entry and before the list measures it ([SideEffect]), so the entry
+ * is laid out in view in the frame it arrives: it fades in and the entries above glide up to make room. Asked for a
+ * frame later, the list would first lay the entry out of view and then jump to it, animating nothing.
+ *
  * [newestKey] is the first entry's, [newestMessageKey] the newest message's ([newestMessageKey]): they differ while a
  * sponsored message is pinned below every message, where a new message arrives above it. The list follows either: a
  * new message, and a sponsored message placed below the newest one.
@@ -202,17 +205,29 @@ internal fun FollowNewestMessage(
     reachedEnd: Boolean,
     listState: LazyListState,
 ) {
-    var shown by remember { mutableStateOf(Triple(newestKey, newestMessageKey, reachedEnd)) }
-    LaunchedEffect(newestKey, newestMessageKey, reachedEnd) {
-        val (previousKey, previousMessageKey, previousReachedEnd) = shown
-        shown = Triple(newestKey, newestMessageKey, reachedEnd)
+    val shown = remember { ShownNewest(newestKey, newestMessageKey, reachedEnd) }
+    SideEffect {
+        val previousKey = shown.key
+        val previousMessageKey = shown.messageKey
+        val previousReachedEnd = shown.reachedEnd
+        shown.key = newestKey
+        shown.messageKey = newestMessageKey
+        shown.reachedEnd = reachedEnd
         val changed = newestKey != previousKey || newestMessageKey != previousMessageKey
-        if (!changed || !previousReachedEnd || !reachedEnd) return@LaunchedEffect
-        // Entries may have come with it (a date separator), so the previous newest ones are looked up by key.
+        if (!changed || !previousReachedEnd || !reachedEnd) return@SideEffect
+        // Entries may have come with it (a date separator), so the previous newest ones are looked up by key, in the
+        // layout the list last measured, the one on screen.
         val visible = listState.layoutInfo.visibleItemsInfo
         if (visible.any { it.key == previousKey || it.key == previousMessageKey }) listState.requestScrollToItem(0)
     }
 }
+
+/** The newest entries [FollowNewestMessage] last saw, and whether the history then reached the chat's end. */
+private class ShownNewest(
+    var key: Any?,
+    var messageKey: Any?,
+    var reachedEnd: Boolean,
+)
 
 /** The key of the newest entry that is not a sponsored message; null if there is none. */
 internal fun List<ChatItem>.newestMessageKey(): Any? = firstOrNull { it !is ChatItem.Sponsored }?.key

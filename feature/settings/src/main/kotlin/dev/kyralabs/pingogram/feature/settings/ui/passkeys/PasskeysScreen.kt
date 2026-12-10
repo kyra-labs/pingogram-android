@@ -307,7 +307,6 @@ private fun Protection(
             SettingsRow(
                 title = stringResource(R.string.settings_two_step_verification),
                 shapes = shapes,
-                icon = R.drawable.ic_password,
                 supportingContent =
                     protection.twoStepVerification?.let { on ->
                         { Text(stringResource(twoStepVerificationText(on))) }
@@ -327,7 +326,6 @@ private fun Protection(
                             count,
                             numbers.format(count),
                         ),
-                    icon = R.drawable.ic_devices_filled,
                     shapes = shapes,
                     onClick = { onOpen(PasskeysLink.ActiveSessions) },
                 )

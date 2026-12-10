@@ -35,7 +35,6 @@ internal fun AccountGroup(
                 SettingsRow(
                     title = stringResource(R.string.settings_login_email),
                     shapes = shapes,
-                    icon = UiR.drawable.ic_alternate_email,
                     supportingContent = { Text(loginEmailPattern, style = LocalTextStyle.current.numericContent) },
                     onClick = { onOpen(PrivacySecurityPage.LoginEmail) },
                     opensPage = true,
@@ -46,7 +45,6 @@ internal fun AccountGroup(
             PageItem(
                 title = stringResource(R.string.settings_auto_delete),
                 summary = autoDeleteText(autoDeleteSeconds),
-                icon = UiR.drawable.ic_timer_filled,
                 shapes = shapes,
                 onClick = { onOpen(PrivacySecurityPage.AutoDelete) },
             )
@@ -56,7 +54,6 @@ internal fun AccountGroup(
             PageItem(
                 title = stringResource(R.string.settings_delete_account),
                 summary = stringResource(R.string.settings_delete_account_summary, ttlText(accountTtlDays)),
-                icon = UiR.drawable.ic_delete_filled,
                 shapes = shapes,
                 onClick = { onOpen(PrivacySecurityPage.DeleteAccount) },
             )

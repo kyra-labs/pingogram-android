@@ -17,11 +17,23 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - A chat showing a voice message's transcript, a poll or checklist you're changing, an expanded rich message or a bot
   button's progress stays smoother as new messages and updates arrive.
+- Settings pages set their big title lower and a little further in, as Android's own Settings does, and the
+  colored switch at the top of a page (such as "Use raise to listen") is taller, with its text further in.
+- Settings pages show icons only beside actions (such as "Add" or "Back up now") and items (such as a folder or a
+  sticker set), so each page's rows line up; Privacy and security shows none. Settings itself keeps its icons.
+
+### Fixed
+
+- Data and storage: "used on this device" now sits on the same line as the size before it.
 
 ### Removed
 
 - The Feed: the Feed tab, its page and Settings → Chat folders → "Show Feed tab". Catch-up and Mentions & replies
   stay.
+
+### Fixed
+
+- A new message at the bottom of a chat fades in as the messages above it move up, instead of appearing at once.
 
 ## [2.7.0] - 2026-12-09
 

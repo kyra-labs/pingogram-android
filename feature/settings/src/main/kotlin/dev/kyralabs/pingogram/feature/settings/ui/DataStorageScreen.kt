@@ -226,7 +226,6 @@ private fun SendingGroup(
             SettingsRow(
                 title = stringResource(R.string.settings_photos_original),
                 shapes = shapes,
-                icon = UiR.drawable.ic_image_filled,
                 supportingContent = { Text(stringResource(R.string.settings_photos_original_summary)) },
                 trailingContent = { CheckSwitch(checked = original) },
                 onClick = {

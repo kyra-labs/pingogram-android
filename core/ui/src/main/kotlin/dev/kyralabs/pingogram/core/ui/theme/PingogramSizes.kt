@@ -124,6 +124,8 @@ import androidx.compose.ui.unit.dp
  *   title keeps its line.
  * @property sideTapZone the edge of a viewer's page, at each side, where a tap turns the page (board 25), at most a
  *   third of the page's width.
+ * @property masterSwitchMinHeight the least height of a settings page's master switch card, as tall as Android's
+ *   Settings draws its own (`docs/DESIGN_SYSTEM.md` §13.10, "Master switch").
  */
 @Immutable
 data class PingogramSizes(
@@ -201,6 +203,7 @@ data class PingogramSizes(
     val headerAction: Dp = 48.dp,
     val rowChipMaxWidth: Dp = 96.dp,
     val sideTapZone: Dp = 96.dp,
+    val masterSwitchMinHeight: Dp = 72.dp,
 )
 
 val LocalPingogramSizes = staticCompositionLocalOf { PingogramSizes() }

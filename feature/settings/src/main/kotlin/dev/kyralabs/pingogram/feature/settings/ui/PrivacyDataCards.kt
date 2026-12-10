@@ -174,14 +174,16 @@ internal fun StorageCard(
             Row(
                 modifier = Modifier.semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.spacedBy(spacing.small),
-                verticalAlignment = Alignment.Bottom,
             ) {
+                // The label sits on the size's baseline, not at the bottom of its taller line.
                 Text(
                     Formatter.formatShortFileSize(context, usage.filesSize + usage.databaseSize),
+                    modifier = Modifier.alignByBaseline(),
                     style = MaterialTheme.experimentalTypography.displaySmallCondensed.numericContent,
                 )
                 Text(
                     stringResource(R.string.settings_storage_used_on_device),
+                    modifier = Modifier.alignByBaseline(),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
