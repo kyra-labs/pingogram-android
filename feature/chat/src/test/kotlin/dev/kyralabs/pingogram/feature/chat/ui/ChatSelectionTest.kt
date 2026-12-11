@@ -46,7 +46,7 @@ import org.junit.jupiter.api.Test
  * Selecting, reporting and saving messages in [ChatViewModel] (`REQUIREMENTS.md` FR-C6 "select, report, save to
  * downloads"): entering and leaving selection mode, toggling, albums, the toolbar's actions as TDLib allows them,
  * deleted messages dropping out, process death; TDLib's report flow; saving files to Downloads, with downloads and the
- * storage permission of Android 8–9.
+ * storage permission of Android 8–9, and the selection's photos and videos to the gallery.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatSelectionTest : ChatViewModelHarness() {
@@ -671,6 +671,86 @@ class ChatSelectionTest : ChatViewModelHarness() {
                     send(viewModel, SelectionEvent.StoragePermissionResult(granted = false))
                     assertEquals(SelectionEffect.StoragePermissionDenied, awaitItem())
                 }
+                assertTrue(sharedStorage.savedToDownloads.isEmpty())
+            }
+
+        @Test
+        fun `photos among the selection add saving to the gallery, and a document alone does not`() =
+            runViewModelTest {
+                val viewModel = withDocument()
+                send(viewModel, SelectionEvent.Select(6))
+                assertTrue(MessageAction.SaveToDownloads in viewModel.state.selection!!.actions)
+                assertFalse(MessageAction.SaveToGallery in viewModel.state.selection!!.actions)
+
+                send(viewModel, SelectionEvent.Toggle(4))
+
+                assertTrue(MessageAction.SaveToDownloads in viewModel.state.selection!!.actions)
+                assertTrue(MessageAction.SaveToGallery in viewModel.state.selection!!.actions)
+            }
+
+        @Test
+        fun `saving to the gallery saves only the photos and videos, with one snackbar for them all`() =
+            runViewModelTest {
+                files.setFile(PHOTO_FILE + 2, FileState.Downloaded("/files/photos/4.jpg", 1_000))
+                files.setFile(PHOTO_FILE + 12, FileState.Downloaded("/files/photos/5.jpg", 1_000))
+                files.setFile(DOCUMENT_FILE, FileState.Downloaded(DOCUMENT_PATH, 1_000))
+                val viewModel = withDocument()
+                send(viewModel, SelectionEvent.Select(4))
+                send(viewModel, SelectionEvent.Toggle(6))
+
+                viewModel.effects.test {
+                    send(viewModel, SelectionEvent.Act(MessageAction.SaveToGallery))
+
+                    assertEquals(SelectionEffect.SavedToGallery(2), awaitItem())
+                }
+                assertEquals(
+                    setOf("/files/photos/4.jpg", "/files/photos/5.jpg"),
+                    sharedStorage.savedToGallery.map { it.path }.toSet(),
+                )
+                assertTrue(sharedStorage.savedToDownloads.isEmpty())
+                assertNull(viewModel.state.selection)
+            }
+
+        @Test
+        fun `files that could not be saved are counted in the one snackbar`() =
+            runViewModelTest {
+                files.setFile(PHOTO_FILE + 2, FileState.Downloaded("/files/photos/4.jpg", 1_000))
+                files.setFile(PHOTO_FILE + 12, FileState.Downloaded("/files/photos/5.jpg", 1_000))
+                sharedStorage.onSave = { !it.path.endsWith("5.jpg") }
+                val viewModel = conversation()
+                send(viewModel, SelectionEvent.Select(4))
+
+                viewModel.effects.test {
+                    send(viewModel, SelectionEvent.Act(MessageAction.SaveToDownloads))
+
+                    assertEquals(SelectionEffect.Saved(1, of = 2), awaitItem())
+                }
+            }
+
+        @Test
+        fun `a grant after process death saves to the gallery when the gallery was chosen`() =
+            runViewModelTest {
+                sharedStorage.needsPermission = true
+                files.setFile(PHOTO_FILE + 2, FileState.Downloaded("/files/photos/4.jpg", 1_000))
+                files.setFile(PHOTO_FILE + 12, FileState.Downloaded("/files/photos/5.jpg", 1_000))
+                val handle = SavedStateHandle()
+                val first = conversation(handle)
+                send(first, SelectionEvent.Select(4))
+
+                first.effects.test {
+                    send(first, SelectionEvent.Act(MessageAction.SaveToGallery))
+                    assertEquals(SelectionEffect.RequestStoragePermission, awaitItem())
+                }
+                clear(first)
+
+                sharedStorage.needsPermission = false
+                val restored = conversation(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
+                restored.effects.test {
+                    send(restored, SelectionEvent.StoragePermissionResult(granted = true))
+
+                    assertEquals(SelectionEffect.SavedToGallery(2), awaitItem())
+                }
+                assertEquals(2, sharedStorage.savedToGallery.size)
                 assertTrue(sharedStorage.savedToDownloads.isEmpty())
             }
 

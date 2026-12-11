@@ -17,6 +17,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - People can be added to a group or channel after it was created: "Add members" ("Add subscribers") first under its
   members, and a button on the members page, for those allowed to add people. Whom Telegram can't add, for their
   privacy settings, are named, with the invite link to send them.
+- Chats: selected messages with photos or videos among them can be saved to the gallery too: Save opens "Save to
+  Downloads" and "Save to gallery", and one snackbar says how many were saved, and of how many.
 
 ### Changed
 
