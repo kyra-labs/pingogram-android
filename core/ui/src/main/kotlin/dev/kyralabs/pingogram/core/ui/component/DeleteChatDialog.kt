@@ -72,7 +72,7 @@ fun DeleteChatDialog(
                                 R.string.delete_chat_confirm
                             },
                         ),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },
@@ -80,7 +80,7 @@ fun DeleteChatDialog(
             TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(
                     text = stringResource(R.string.delete_chat_cancel),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },

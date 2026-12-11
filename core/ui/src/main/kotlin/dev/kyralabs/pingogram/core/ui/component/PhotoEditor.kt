@@ -104,7 +104,7 @@ private fun PhotoButtons(
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(
                 text = stringResource(R.string.photo_editor_set),
-                style = MaterialTheme.typography.labelLargeEmphasized,
+                style = MaterialTheme.typography.labelLarge,
             )
         }
         if (hasPhoto) {
@@ -116,7 +116,7 @@ private fun PhotoButtons(
             ) {
                 Text(
                     text = stringResource(R.string.photo_editor_remove),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
