@@ -7,6 +7,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
+import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -34,6 +36,7 @@ internal interface PlayerModule {
             player: AudioPlayer,
             files: Provider<FileRepository>,
             settings: PlaybackSettingsRepository,
-        ): ChatPlayback = ChatPlayback(player, files::get, settings)
+            media: Provider<SharedMediaRepository>,
+        ): ChatPlayback = ChatPlayback(player, files::get, settings, media::get, AndroidChatLog)
     }
 }

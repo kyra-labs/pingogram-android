@@ -3,15 +3,17 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import android.view.Surface
 import androidx.compose.runtime.mutableFloatStateOf
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.result.onFailure
-import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
+import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
+import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
@@ -42,8 +44,8 @@ import kotlinx.coroutines.launch
  *   shows as playing meanwhile, and pausing it stops the waiting, not the download.
  * - **Seek** ([seek]) moves the message in the player to a fraction of its length, shown at once; another message
  *   starts playing from there.
- * - **Next**: a voice message that ends plays the next newer voice message of its owner's loaded history, as
- *   Telegram does. Songs stop at their end.
+ * - **Next**: a voice message that ends plays the next newer voice message of its chat (or topic), as Telegram does,
+ *   which TDLib's search finds ([media]), loaded or not, so it needs no screen. Songs stop at their end.
  * - **Progress**: while playing, the position goes into snapshot state every [TICK_MILLIS], which [Playback.progress]
  *   reads. Only the playing message's waveform or progress bar reads it, in the draw phase, so a tick neither changes
  *   [state] nor recomposes anything. Nothing ticks while paused: this is a UI ticker during playback, not polling.
@@ -54,13 +56,16 @@ import kotlinx.coroutines.launch
  *   when the owner is gone ([release]), which frees the player while nothing else plays.
  *
  * Main thread only, like the player. A failed download or speed not saved goes to the owner's
- * [ScreenPlayback.onError]; a file the player cannot play to its [ScreenPlayback.onPlaybackFailed]. Public only
+ * [ScreenPlayback.onError]; a file the player cannot play to its [ScreenPlayback.onPlaybackFailed], and to [log]
+ * without user data. Public only
  * because the view models' injected constructors take it.
  */
 class ChatPlayback internal constructor(
     private val player: AudioPlayer,
     private val files: () -> FileRepository,
     private val settings: PlaybackSettingsRepository,
+    private val media: () -> SharedMediaRepository,
+    private val log: ChatLog,
 ) {
     /** Outlives every screen; on the main thread, like the player, once something plays. */
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
@@ -100,9 +105,13 @@ class ChatPlayback internal constructor(
                 stop()
                 if (isVoiceNote) {
                     scope.launch {
-                        val next = ended.owner.history().nextVoiceNoteAfter(ended.messageId)
+                        val owner = ended.owner
+                        val next =
+                            media()
+                                .nextTo(owner.chatId, SharedMediaKind.Voice, ended.messageId, newer = true, owner.topic)
+                                .getOrNull()
                         // Unless the user played something else meanwhile.
-                        if (next != null && session == null) start(ended.owner, next.id, startFraction = 0f)
+                        if (next != null && session == null) start(owner, next.id, startFraction = 0f, found = next)
                     }
                 }
             }
@@ -110,7 +119,8 @@ class ChatPlayback internal constructor(
             override fun onError() {
                 val failed = session ?: return
                 stop()
-                failed.owner.onPlaybackFailed(failed.media?.kind)
+                log.warn("Playback failed: ${failed.media?.kind}")
+                failed.owner.onPlaybackFailed()
             }
         }
 
@@ -200,13 +210,15 @@ class ChatPlayback internal constructor(
 
     /**
      * Stops what was in the player and brings message [messageId] of [owner]'s chat there: once its file is on the
-     * device, it plays from [startFraction] of its length, unless it was paused or replaced meanwhile. Nothing plays
-     * for a message that is not in [owner]'s loaded history or not a voice message or song, or whose download fails.
+     * device, it plays from [startFraction] of its length, unless it was paused or replaced meanwhile. The message is
+     * [found] if given, else in [owner]'s loaded history; nothing plays for one that is in neither or not a voice
+     * message or song, or whose download fails.
      */
     private fun start(
         owner: ScreenPlayback,
         messageId: Long,
         startFraction: Float,
+        found: Message? = null,
     ) {
         stop(publish = false)
         val session = Session(owner, messageId, startFraction)
@@ -216,13 +228,7 @@ class ChatPlayback internal constructor(
             scope.launch {
                 savingSpeed?.join()
                 settings.playbackSpeed.first().let { if (it != speed) speed = it }
-                val media =
-                    owner
-                        .history()
-                        .messages
-                        .findById(messageId)
-                        ?.content
-                        ?.playable
+                val media = (found ?: owner.history().messages.findById(messageId))?.content?.playable
                 val file = media?.let { files().downloaded(it.fileId, owner::onError) }
                 if (media == null || file == null) {
                     if (this@ChatPlayback.session === session) stop()
@@ -359,9 +365,5 @@ private suspend fun FileRepository.downloaded(
     failure?.let(onError)
     return file
 }
-
-/** The voice message that follows [messageId] in time: the oldest newer one, as the history is newest first. */
-private fun ChatHistory.nextVoiceNoteAfter(messageId: Long): Message? =
-    messages.lastOrNull { it.id > messageId && it.content is MessageContent.VoiceNote }
 
 private const val MILLIS = 1000L

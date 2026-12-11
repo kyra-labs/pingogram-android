@@ -623,10 +623,10 @@ class ChatViewModel internal constructor(
         ScreenPlayback(
             playback = chatPlayback,
             chatId = chatId,
+            topic = topic,
             loaded = ::currentHistory,
             showError = { effectChannel.trySend(ChatEffect.ShowError(it)) },
             showPlaybackFailed = { effectChannel.trySend(ChatEffect.PlaybackFailed) },
-            log = log,
         )
 
     /** Where the round video message playing shows its picture: the surface its bubble draws; null when it has none. */
