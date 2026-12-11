@@ -335,118 +335,34 @@ class PinnedMessagesViewModel internal constructor(
 
     fun onEvent(event: PinnedPageEvent) {
         when (event) {
-            PinnedPageEvent.OpenSearch -> {
-                savedState[KEY_SEARCHING] = true
-            }
-
-            PinnedPageEvent.CloseSearch -> {
-                closeSearch()
-            }
-
-            is PinnedPageEvent.Search -> {
-                savedState[KEY_QUERY] = event.query
-            }
-
-            is PinnedPageEvent.Jump -> {
-                jump(event.messageId)
-            }
-
-            is PinnedPageEvent.OpenMedia -> {
-                effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, event.messageId))
-            }
-
-            is PinnedPageEvent.RevealSpoilers -> {
-                revealedSpoilers.update { it.adding(event.messageId) }
-            }
-
-            is PinnedPageEvent.DownloadFile -> {
-                files.download(event.fileId)
-            }
-
-            is PinnedPageEvent.CancelDownload -> {
-                files.cancelDownload(event.fileId)
-            }
-
-            is PinnedPageEvent.OpenFile -> {
-                openFile(event.messageId, event.fileId)
-            }
-
-            is PinnedPageEvent.PlayPause -> {
-                playback.playPause(event.messageId)
-            }
-
-            is PinnedPageEvent.Seek -> {
-                playback.seek(event.messageId, event.fraction)
-            }
-
-            PinnedPageEvent.ChangePlaybackSpeed -> {
-                playback.changeSpeed()
-            }
-
-            PinnedPageEvent.Stopped -> {
-                playback.pause()
-            }
-
-            is PinnedPageEvent.OpenProfile -> {
-                names.openProfile(event.userId)
-            }
-
-            is PinnedPageEvent.OpenChat -> {
-                names.openChat(event.chatId)
-            }
-
-            is PinnedPageEvent.OpenMention -> {
-                names.openMention(event.target)
-            }
-
-            is PinnedPageEvent.OpenForwardSource -> {
-                names.openForwardSource(event.source)
-            }
-
-            is PinnedPageEvent.OpenThread -> {
-                names.openThread(event.messageId)
-            }
-
-            is PinnedPageEvent.OpenLocation -> {
-                val pin = loadedPins.firstOrNull { it.id == event.messageId }
-                pin?.content?.openLocation()?.let { effectChannel.trySend(PinnedPageEffect.OpenLocation(it)) }
-            }
-
-            PinnedPageEvent.OpenUpdatePage -> {
-                effectChannel.trySend(PinnedPageEffect.OpenUrl(LATEST_RELEASE_URL))
-            }
-
-            is PinnedPageEvent.Poll -> {
-                polls.onEvent(event.event)
-            }
-
-            is PinnedPageEvent.Copy -> {
-                copy(event.messageId)
-            }
-
-            is PinnedPageEvent.Unpin -> {
-                unpin(event.messageId)
-            }
-
-            PinnedPageEvent.UnpinAll -> {
-                confirmUnpinAll.value = true
-            }
-
-            PinnedPageEvent.DismissUnpinAll -> {
-                confirmUnpinAll.value = false
-            }
-
-            PinnedPageEvent.ConfirmUnpinAll -> {
-                unpinAll()
-            }
-
-            PinnedPageEvent.LoadOlder -> {
-                olderRequests.tryEmit(Unit)
-            }
-
-            PinnedPageEvent.Retry -> {
-                attempts.value++
-            }
+            PinnedPageEvent.OpenSearch -> savedState[KEY_SEARCHING] = true
+            PinnedPageEvent.CloseSearch -> closeSearch()
+            is PinnedPageEvent.Search -> savedState[KEY_QUERY] = event.query
+            is PinnedPageEvent.Jump -> jump(event.messageId)
+            is PinnedPageEvent.OpenMedia -> effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, event.messageId))
+            is PinnedPageEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
+            is PinnedPageEvent.DownloadFile -> files.download(event.fileId)
+            is PinnedPageEvent.CancelDownload -> files.cancelDownload(event.fileId)
+            is PinnedPageEvent.OpenFile -> openFile(event.messageId, event.fileId)
+            is PinnedPageEvent.PlayPause -> playback.playPause(event.messageId)
+            is PinnedPageEvent.Seek -> playback.seek(event.messageId, event.fraction)
+            PinnedPageEvent.ChangePlaybackSpeed -> playback.changeSpeed()
+            PinnedPageEvent.Stopped -> playback.pause()
+            is PinnedPageEvent.OpenProfile -> names.openProfile(event.userId)
+            is PinnedPageEvent.OpenChat -> names.openChat(event.chatId)
+            is PinnedPageEvent.OpenMention -> names.openMention(event.target)
+            is PinnedPageEvent.OpenForwardSource -> names.openForwardSource(event.source)
+            is PinnedPageEvent.OpenThread -> names.openThread(event.messageId)
+            is PinnedPageEvent.OpenLocation -> loadedPins.locationOf(event.messageId)?.let(effectChannel::trySend)
+            PinnedPageEvent.OpenUpdatePage -> effectChannel.trySend(PinnedPageEffect.OpenUrl(LATEST_RELEASE_URL))
+            is PinnedPageEvent.Poll -> polls.onEvent(event.event)
+            is PinnedPageEvent.Copy -> copy(event.messageId)
+            is PinnedPageEvent.Unpin -> unpin(event.messageId)
+            PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
+            PinnedPageEvent.DismissUnpinAll -> confirmUnpinAll.value = false
+            PinnedPageEvent.ConfirmUnpinAll -> unpinAll()
+            PinnedPageEvent.LoadOlder -> olderRequests.tryEmit(Unit)
+            PinnedPageEvent.Retry -> attempts.value++
         }
     }
 
@@ -586,6 +502,10 @@ class PinnedMessagesViewModel internal constructor(
         const val KEY_QUERY = "pinned.query"
     }
 }
+
+/** What opens pin [messageId]'s location or venue in a maps app; null for other pins. */
+private fun List<Message>.locationOf(messageId: Long): PinnedPageEffect.OpenLocation? =
+    firstOrNull { it.id == messageId }?.content?.openLocation()?.let(PinnedPageEffect::OpenLocation)
 
 /** The pins loaded, newest first; none while they load or after a failure. */
 private val Outcome<PinnedMessages>?.loaded: List<Message>
