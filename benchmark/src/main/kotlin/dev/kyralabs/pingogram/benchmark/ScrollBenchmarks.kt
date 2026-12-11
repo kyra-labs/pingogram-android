@@ -113,7 +113,8 @@ class BookmarksScrollBenchmark {
             iterations = ITERATIONS,
             setupBlock = {
                 coldStart()
-                openBookmarks() ?: error("Saved Messages shows no Bookmarks card. Bookmark a few messages first.")
+                openBookmarks(BOOKMARKS_CARD_WAIT_MS)
+                    ?: screenMissing("Saved Messages shows no Bookmarks card. Bookmark a few messages first.")
             },
         ) {
             scrollBookmarks()
