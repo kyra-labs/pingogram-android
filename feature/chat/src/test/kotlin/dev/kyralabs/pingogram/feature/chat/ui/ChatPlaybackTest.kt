@@ -392,6 +392,19 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             assertEquals(listOf("play:/f$VOICE_1:Speech:0", "stop", "release"), player.calls)
         }
 
+    @Test
+    fun `nothing plays on once the account logs out or another one becomes active`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+            send(viewModel, play(1))
+
+            playbackAccount.end()
+            runCurrent()
+
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0", "stop", "release"), player.calls)
+            assertNull(viewModel.playback)
+        }
+
     // One player in the app
 
     /** A second chat, a group, with voice message 7 (file 507), downloaded, shown by a view model of its own. */
