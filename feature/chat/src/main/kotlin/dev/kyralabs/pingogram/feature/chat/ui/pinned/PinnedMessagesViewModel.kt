@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
+import dev.kyralabs.pingogram.core.domain.repository.MessageThreadRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PollRepository
@@ -39,11 +40,13 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
+import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel.Companion.LATEST_RELEASE_URL
 import dev.kyralabs.pingogram.feature.chat.ui.MessageState
 import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyState
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
+import dev.kyralabs.pingogram.feature.chat.ui.openLocation
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersSheet
@@ -100,7 +103,8 @@ import javax.inject.Inject
  *   conversation, into [PinnedPageUiState.playback]; they pause when the page stops ([PinnedPageEvent.Stopped]).
  * - **Names** open as in the conversation ([PinnedNames]): a sender's profile, a chat a message names, a mention and
  *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
- *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message.
+ *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message. So do a message's thread of
+ *   comments or replies ([PinnedPageEffect.OpenThread]), a location in a maps app and "Update Pingogram".
  * - **Polls** take votes, keep the answers checked in a poll with several answers until they are sent, and show who
  *   voted ([votersSheet]), as in the conversation ([ChatPolls]).
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
@@ -125,6 +129,7 @@ class PinnedMessagesViewModel internal constructor(
     audioPlayer: AudioPlayer,
     playbackSettings: PlaybackSettingsRepository,
     searchRepository: SearchRepository,
+    threadRepository: MessageThreadRepository,
     pollRepository: PollRepository,
     private val actions: MessageActionRepository,
     private val jumps: PinnedJumps,
@@ -145,6 +150,7 @@ class PinnedMessagesViewModel internal constructor(
         audioPlayer: AudioPlayer,
         playbackSettings: PlaybackSettingsRepository,
         searchRepository: SearchRepository,
+        threadRepository: MessageThreadRepository,
         pollRepository: PollRepository,
         actions: MessageActionRepository,
         jumps: PinnedJumps,
@@ -163,6 +169,7 @@ class PinnedMessagesViewModel internal constructor(
         audioPlayer,
         playbackSettings,
         searchRepository,
+        threadRepository,
         pollRepository,
         actions,
         jumps,
@@ -248,7 +255,8 @@ class PinnedMessagesViewModel internal constructor(
         addCloseable { playback.release() }
     }
 
-    private val names = PinnedNames(chatId, searchRepository, viewModelScope, ::jump) { effectChannel.trySend(it) }
+    private val names =
+        PinnedNames(chatId, searchRepository, threadRepository, viewModelScope, ::jump) { effectChannel.trySend(it) }
 
     private val polls =
         ChatPolls(
@@ -344,6 +352,9 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.OpenChat -> names.openChat(event.chatId)
             is PinnedPageEvent.OpenMention -> names.openMention(event.target)
             is PinnedPageEvent.OpenForwardSource -> names.openForwardSource(event.source)
+            is PinnedPageEvent.OpenThread -> names.openThread(event.messageId)
+            is PinnedPageEvent.OpenLocation -> loadedPins.locationOf(event.messageId)?.let(effectChannel::trySend)
+            PinnedPageEvent.OpenUpdatePage -> effectChannel.trySend(PinnedPageEffect.OpenUrl(LATEST_RELEASE_URL))
             is PinnedPageEvent.Poll -> polls.onEvent(event.event)
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
@@ -491,6 +502,10 @@ class PinnedMessagesViewModel internal constructor(
         const val KEY_QUERY = "pinned.query"
     }
 }
+
+/** What opens pin [messageId]'s location or venue in a maps app; null for other pins. */
+private fun List<Message>.locationOf(messageId: Long): PinnedPageEffect.OpenLocation? =
+    firstOrNull { it.id == messageId }?.content?.openLocation()?.let(PinnedPageEffect::OpenLocation)
 
 /** The pins loaded, newest first; none while they load or after a failure. */
 private val Outcome<PinnedMessages>?.loaded: List<Message>

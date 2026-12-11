@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.PollEffect
 
@@ -40,6 +41,17 @@ sealed interface PinnedPageEffect {
     data class OpenMessage(
         val chatId: Long,
         val messageId: Long,
+    ) : PinnedPageEffect
+
+    /** Open the comments or replies of a pinned message, [topic] of chat [chatId], above the page. */
+    data class OpenThread(
+        val chatId: Long,
+        val topic: MessageTopic,
+    ) : PinnedPageEffect
+
+    /** Open a pinned location or venue in a maps app ([open]); a snackbar if there is none. */
+    data class OpenLocation(
+        val open: ChatEffect.OpenLocation,
     ) : PinnedPageEffect
 
     /** The forward's sender hides their account: a snackbar says so. */

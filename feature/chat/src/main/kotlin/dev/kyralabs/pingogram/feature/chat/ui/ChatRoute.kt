@@ -768,7 +768,7 @@ internal fun Context.copyPlainText(text: String) {
  * Opens [location] in a maps app with a `geo:` link; the snackbar's text if no app on the device handles one, else
  * nothing.
  */
-private fun Context.openMap(
+internal fun Context.openMap(
     location: ChatEffect.OpenLocation,
     resources: Resources,
 ): String =
