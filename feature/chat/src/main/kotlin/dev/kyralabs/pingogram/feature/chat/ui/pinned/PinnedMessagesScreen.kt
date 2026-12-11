@@ -14,13 +14,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -30,16 +25,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -56,8 +46,11 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.BarAction
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
-import dev.kyralabs.pingogram.feature.chat.ui.search.ChatSearchTopBar
+import dev.kyralabs.pingogram.feature.chat.ui.MoreMenu
+import dev.kyralabs.pingogram.feature.chat.ui.TonalBarButton
+import dev.kyralabs.pingogram.feature.chat.ui.search.SearchTopBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.titleHeight
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationBackdropBox
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationBarSlot
@@ -101,7 +94,10 @@ internal fun PinnedMessagesScreen(
     }
 }
 
-/** The conversation's compact top bar with the page's title and count, or the search bar in its place. */
+/**
+ * The conversation's compact top bar with the page's title and count, its back and "More options" buttons
+ * ([TonalBarButton], [MoreMenu]), or the conversation's search bar cross-fading in its place ([SearchTopBarSlot]).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PinnedTopBar(
@@ -112,30 +108,25 @@ private fun PinnedTopBar(
     barColor: Color,
 ) {
     val height = titleHeight(ChatHeaderStyle.Compact)
-    if (state.searching) {
-        ChatSearchTopBar(
-            query = query,
-            height = height,
-            onClose = {
-                query.edit { replace(0, length, "") }
-                onEvent(PinnedPageEvent.CloseSearch)
-            },
-        )
-        return
-    }
-    TopAppBar(
-        title = { PinnedTitle(state.total) },
-        navigationIcon = {
-            IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                Icon(painterResource(UiR.drawable.ic_arrow_back), stringResource(R.string.pinned_back))
-            }
+    SearchTopBarSlot(
+        searching = state.searching,
+        query = query,
+        height = height,
+        onClose = {
+            query.edit { replace(0, length, "") }
+            onEvent(PinnedPageEvent.CloseSearch)
         },
-        actions = { MoreMenu(canUnpinAll = state.canUnpin && state.total > 0, onEvent) },
-        expandedHeight = height,
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
-        // As the conversation's: back and More's 40 dp containers on the window margin (docs/DESIGN_SYSTEM.md §7).
-        contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.small),
-    )
+    ) {
+        TopAppBar(
+            title = { PinnedTitle(state.total) },
+            navigationIcon = { TonalBarButton(R.string.pinned_back, UiR.drawable.ic_arrow_back, onBack) },
+            actions = { PinnedMoreMenu(canUnpinAll = state.canUnpin && state.total > 0, onEvent) },
+            expandedHeight = height,
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
+            // As the conversation's: back and More's 40 dp containers on the window margin (docs/DESIGN_SYSTEM.md §7).
+            contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.small),
+        )
+    }
 }
 
 /** "Pinned messages" over "23 messages", Telegram's count, as the conversation's name over its status; one heading. */
@@ -160,39 +151,24 @@ private fun PinnedTitle(total: Int) {
     }
 }
 
-/** "More options": an expressive menu with "Search pinned messages" and, where the user may, "Unpin all". */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** The conversation's "More options" with "Search pinned messages" and, where the user may, "Unpin all" at the end. */
 @Composable
-private fun MoreMenu(
+private fun PinnedMoreMenu(
     canUnpinAll: Boolean,
     onEvent: (PinnedPageEvent) -> Unit,
 ) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes()) {
-            Icon(painterResource(UiR.drawable.ic_more_vert), stringResource(R.string.pinned_more))
+    val search =
+        remember(onEvent) {
+            listOf(BarAction(R.string.pinned_search, UiR.drawable.ic_search, { onEvent(PinnedPageEvent.OpenSearch) }))
         }
-        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.pinned_search)) },
-                onClick = {
-                    open = false
-                    onEvent(PinnedPageEvent.OpenSearch)
-                },
-                leadingIcon = { Icon(painterResource(UiR.drawable.ic_search), contentDescription = null) },
+    val unpinAll =
+        remember(canUnpinAll, onEvent) {
+            listOfNotNull(
+                BarAction(R.string.pinned_unpin_all, UiR.drawable.ic_keep_off, { onEvent(PinnedPageEvent.UnpinAll) })
+                    .takeIf { canUnpinAll },
             )
-            if (canUnpinAll) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.pinned_unpin_all)) },
-                    onClick = {
-                        open = false
-                        onEvent(PinnedPageEvent.UnpinAll)
-                    },
-                    leadingIcon = { Icon(painterResource(UiR.drawable.ic_keep_off), contentDescription = null) },
-                )
-            }
         }
-    }
+    MoreMenu(items = search, destructive = unpinAll)
 }
 
 /** The list with the content's pins, or with its state in their place. */

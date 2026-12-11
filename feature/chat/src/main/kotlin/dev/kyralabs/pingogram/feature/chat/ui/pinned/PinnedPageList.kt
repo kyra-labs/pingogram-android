@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
@@ -60,6 +61,8 @@ internal fun PinnedPageList(
         rememberBubbleResources(
             rememberMessageJumpState(),
             remember(canCopy) { MessageShortcuts(canCopy = canCopy) },
+            // Vivid or tinted group bubbles, as Appearance's "Group bubbles" and the group's size say, as in the chat.
+            vividHues = MaterialTheme.chatStyle.groupBubbles.isVivid(state.groupMemberCount),
             share = rememberJumpButtonStyle(),
         )
     val transferStates = transfers.collect()

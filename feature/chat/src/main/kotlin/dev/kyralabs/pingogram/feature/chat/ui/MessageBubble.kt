@@ -277,23 +277,30 @@ internal fun BubbleRowContent(
             )
         }
         val aligned = Modifier.alignBy { it.bubbleBottom() }
-        if (resources.theme.namesAbove(bubble) && !showsShare) {
-            // Vivid bubbles have their sender's name above them (docs/DESIGN_SYSTEM.md §13.6).
-            WithNameAbove(
-                modifier = aligned,
-                name = { SenderNameAbove(bubble, resources.theme, onEvent) },
-                bubble = { messageBubble(Modifier) },
-            )
-        } else if (showsShare) {
+        // Vivid bubbles have their sender's name above them (docs/DESIGN_SYSTEM.md §13.6), with the button beside
+        // them too where there is one, as on the pinned page.
+        val named: @Composable (Modifier) -> Unit =
+            if (resources.theme.namesAbove(bubble)) {
+                { namedModifier ->
+                    WithNameAbove(
+                        modifier = namedModifier,
+                        name = { SenderNameAbove(bubble, resources.theme, onEvent) },
+                        bubble = { messageBubble(Modifier) },
+                    )
+                }
+            } else {
+                messageBubble
+            }
+        if (showsShare) {
             WithShareButton(
                 isOutgoing = bubble.isOutgoing,
                 style = resources.share,
                 onShare = { onEvent(resources.share.eventFor(bubble)) },
                 modifier = aligned,
-                bubble = { messageBubble(Modifier) },
+                bubble = { named(Modifier) },
             )
         } else {
-            messageBubble(aligned)
+            named(aligned)
         }
     }
 }

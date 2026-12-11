@@ -68,6 +68,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   background.
 - On a selected or open chat, "typing…", "Draft:", a failed message, the read checks and muted unread counts stay
   readable instead of fading into the highlight.
+- Pinned messages: the page's back and "More options" buttons are the chat's filled round buttons, and its search
+  bar fades in and out as the chat's does.
+- Pinned messages: in a group, the page's bubbles follow Chat appearance's group bubble colors, as the chat's do.
 
 ### Removed
 
