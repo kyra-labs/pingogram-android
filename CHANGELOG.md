@@ -56,6 +56,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   sits, shows it in the chat.
 - Pinned messages: tapping a reaction under a pinned message adds yours or takes it back, as in the chat.
 
+### Removed
+
+- The Feed: the Feed tab, its page and Settings → Chat folders → "Show Feed tab". Catch-up and Mentions & replies
+  stay.
+
 ### Fixed
 
 - A small group's info page shows its members by name, not as "Deleted account".
@@ -71,14 +76,6 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: the page's back and "More options" buttons are the chat's filled round buttons, and its search
   bar fades in and out as the chat's does.
 - Pinned messages: in a group, the page's bubbles follow Chat appearance's group bubble colors, as the chat's do.
-
-### Removed
-
-- The Feed: the Feed tab, its page and Settings → Chat folders → "Show Feed tab". Catch-up and Mentions & replies
-  stay.
-
-### Fixed
-
 - A new message at the bottom of a chat fades in as the messages above it move up, instead of appearing at once.
 - In a channel or topic you can only read, the last message no longer sits under the navigation bar.
 - A chat's messages, its empty state and an error fade into one another instead of switching at once.
