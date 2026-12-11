@@ -53,9 +53,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeGroupRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageThreadRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePlaybackAccount
 import dev.kyralabs.pingogram.feature.chat.ui.FakePlaybackControls
-import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePollRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeSearchRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeSharedMediaRepository
