@@ -129,14 +129,14 @@ class CoveringPanesStateTest {
     }
 
     @Test
-    fun `a back gesture keeps the cover's fade, and the list below stays in place`() {
+    fun `a back gesture keeps the cover opaque, and the list below stays in place`() {
         animate { cover(snap()) }
         state.startBack()
         state.seekBack(0.4f)
         val seeking = state.coverAlpha()
         val belowWhileSeeking = state.belowShift()
 
-        assertEquals(0.8f, seeking, 0.0001f)
+        assertEquals(1f, seeking)
         assertEquals(0f, belowWhileSeeking)
     }
 

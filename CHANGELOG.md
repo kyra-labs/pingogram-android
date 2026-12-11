@@ -20,6 +20,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- The back gesture's preview keeps the page you're leaving solid as it shrinks, so the page behind shows around it
+  instead of through it; the page fades only at the very end.
 - Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
   grow out of their buttons and shrink back into them, as Search does.
 - Chats: a row's unread count rolls to its new number, its badges and a sent message's status pop in and out,

@@ -403,11 +403,13 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     search button → search. A whole screen growing out of a button keeps the layout it ends with and is revealed by
     the growing container (`containerTransform`'s `fixedLayout`), so no frame measures its lists and bars anew.
 - Predictive back: Navigation's predictive back with our transitions (`predictiveBackPopExit`,
-  `core:ui`): the screen being left scales to 90% on `defaultSpatialSpec` and fades on
-  `slowEffectsSpec` over the destination beneath, which shows at full opacity. Navigation seeks the
-  transition with the gesture's progress and plays the rest after release at the same pace, so the
-  springs' curves are the gesture's curve. Navigation's default (scale to 70% without fading)
-  leaves an opaque card that is cut at the end. Custom surfaces
+  `core:ui`): the screen being left scales to 90% on `defaultSpatialSpec` and stays opaque while the
+  gesture is held, so the destination beneath shows around it, never through it (owner decision
+  2026-12-10, PB-01); it fades out only over the last 30% of the scale spring's time
+  (`predictiveBackFade`), mostly after the release, so it is never cut. Navigation seeks the transition with
+  the gesture's progress and plays the rest after release at the same pace, so the spring's curve is
+  the gesture's curve. The conversation over the chat list (`CoveringPanes`) stays opaque the same
+  way and fades as it leaves. Custom surfaces
   (media viewer, attach sheet, selection toolbar) implement `PredictiveBackHandler` and scale
   to 90% with the Expressive back-progress curve. The login flow, one destination whose steps come from TDLib, seeks
   its shared-axis Y step transition (a `SeekableTransitionState`, `AuthStepTransition`) towards the step back leads
