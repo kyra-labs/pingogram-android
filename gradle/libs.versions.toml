@@ -173,6 +173,9 @@ kotlinx-serialization-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
 lottie = { group = "com.airbnb.android", name = "lottie", version.ref = "lottie" }
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+# The media session and its notification for voice messages and music playing in the background (feature:chat,
+# NA-01, approved by the owner on 2026-12-11): the same Media3 release as the player, no network.
+media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 # DataSource, for playing TDLib files while they download (core:ui's TdlibDataSource, docs/adr/0028-streaming-media.md):
 # media3-exoplayer depends on it already, so it adds nothing to the app.
 media3-datasource = { group = "androidx.media3", name = "media3-datasource", version.ref = "media3" }
