@@ -34,7 +34,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.ModifierNodeElement
@@ -499,8 +498,6 @@ internal class MorphingClip(
     private val fraction: () -> Float,
 ) : SharedTransitionScope.OverlayClip {
     private val path = Path()
-    private val viewportPath = Path()
-    private val clipped = Path()
 
     override fun getClipPath(
         sharedContentState: SharedTransitionScope.SharedContentState,
@@ -522,22 +519,18 @@ internal class MorphingClip(
         val bottomEnd = radius(from.bottomEnd, to.bottomEnd)
         val bottomStart = radius(from.bottomStart, to.bottomStart)
         val ltr = layoutDirection == LayoutDirection.Ltr
-        path.rewind()
-        path.addRoundRect(
+        val rounded =
             RoundRect(
                 rect = bounds,
                 topLeft = if (ltr) topStart else topEnd,
                 topRight = if (ltr) topEnd else topStart,
                 bottomRight = if (ltr) bottomEnd else bottomStart,
                 bottomLeft = if (ltr) bottomStart else bottomEnd,
-            ),
-        )
-        val cut =
-            viewport?.let { viewportClip(it.viewports.current, bounds, it.atBubble(fraction())) } ?: return path
-        viewportPath.rewind()
-        viewportPath.addRect(cut)
-        clipped.rewind()
-        clipped.op(path, viewportPath, PathOperation.Intersect)
-        return clipped
+            )
+        val cut = viewport?.let { viewportClip(it.viewports.current, bounds, it.atBubble(fraction())) }
+        // One rounded rectangle, never a path operation: the renderer clips to it directly, without a mask.
+        path.rewind()
+        rounded.cutTo(cut)?.let(path::addRoundRect)
+        return path
     }
 }
