@@ -65,6 +65,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Opening a photo, video or GIF from a chat and closing it again is smoother. Stickers, GIFs and typing dots in the
   chat hold still meanwhile, and the photo stays solid as it shrinks back into its bubble.
 - Chat appearance: message text can be as small as 75%, down from 85% (#1010).
+- Voice messages: after one ends, the next newer one plays even when it is far up the chat, and in a forum topic it
+  is the topic's next one.
 
 ### Removed
 

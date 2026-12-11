@@ -205,6 +205,22 @@ class ChatPlaybackTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `the next voice message is the one the chat's search finds, loaded or not`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+            downloaded(UNLOADED_VOICE)
+            sharedMedia.found = { _, _, _, _ -> message(9, content = voice(UNLOADED_VOICE)) }
+            send(viewModel, play(3))
+
+            player.end()
+            runCurrent()
+
+            assertEquals("${ChatFixtures.PRIVATE_CHAT}:Voice:3:newer:null", sharedMedia.searches.single())
+            assertEquals("play:/f$UNLOADED_VOICE:Speech:0", player.calls.last())
+            assertEquals(9L, viewModel.playback?.messageId)
+        }
+
+    @Test
     fun `the newest voice message stops at its end`() =
         runViewModelTest {
             val viewModel = chatWithAudio()
@@ -561,6 +577,7 @@ class ChatPlaybackTest : ChatViewModelHarness() {
         const val VOICE_1 = 501
         const val VOICE_3 = 503
         const val GROUP_VOICE = 507
+        const val UNLOADED_VOICE = 509
         const val TICK = 32L
         const val SECOND = 1000
     }
