@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
+import dev.kyralabs.pingogram.feature.chat.ui.PollEffect
 
 /** One-off effects of the pinned messages page. */
 sealed interface PinnedPageEffect {
@@ -44,6 +45,21 @@ sealed interface PinnedPageEffect {
     /** The forward's sender hides their account: a snackbar says so. */
     data object ForwardSourceHidden : PinnedPageEffect
 
+    /** Open the link [url] of a poll's text, as the conversation does; a snackbar if no app can. */
+    data class OpenUrl(
+        val url: String,
+    ) : PinnedPageEffect {
+        override fun toString() = "OpenUrl(…)"
+    }
+
+    /** Telegram took the answer to a quiz, [correct] or not: the conversation's haptic. */
+    data class QuizAnswered(
+        val correct: Boolean,
+    ) : PinnedPageEffect
+
+    /** What was tapped is no longer possible for that message: a snackbar says so. */
+    data object ActionUnavailable : PinnedPageEffect
+
     /** A voice message's or song's file could not be played: a snackbar says so. */
     data object PlaybackFailed : PinnedPageEffect
 
@@ -53,3 +69,20 @@ sealed interface PinnedPageEffect {
         val error: DomainError,
     ) : PinnedPageEffect
 }
+
+/**
+ * What the conversation's helpers the page shares (mentions, forwards, polls) send, as the page's own effect; null for
+ * what the page does not do.
+ */
+internal fun ChatEffect.toPinnedEffect(): PinnedPageEffect? =
+    when (this) {
+        is ChatEffect.OpenProfile -> PinnedPageEffect.OpenProfile(userId)
+        is ChatEffect.OpenChat -> PinnedPageEffect.OpenChat(chatId)
+        is ChatEffect.OpenMessage -> PinnedPageEffect.OpenMessage(chatId, messageId)
+        is ChatEffect.OpenUrl -> PinnedPageEffect.OpenUrl(url)
+        is PollEffect.QuizAnswered -> PinnedPageEffect.QuizAnswered(correct)
+        ChatEffect.ForwardSourceHidden -> PinnedPageEffect.ForwardSourceHidden
+        ChatEffect.ActionUnavailable -> PinnedPageEffect.ActionUnavailable
+        is ChatEffect.ShowError -> PinnedPageEffect.ShowError(error)
+        else -> null
+    }

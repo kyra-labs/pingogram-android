@@ -20,6 +20,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItemRow
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.MessageShortcuts
+import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.collect
 import dev.kyralabs.pingogram.feature.chat.ui.contentType
 import dev.kyralabs.pingogram.feature.chat.ui.entry
@@ -78,8 +79,8 @@ internal fun PinnedPageList(
 /**
  * The bubbles' events as the page takes them: tapped media opens in the viewer, tapped spoilers show, a reply's quote
  * jumps to the replied message in the conversation, documents download, stop and open, voice messages, songs and
- * round videos play, names open (senders, mentions, chats, where forwards come from), and a screen reader's "Copy"
- * copies. A long press jumps to the message, until the page has the conversation's message menu.
+ * round videos play, names open (senders, mentions, chats, where forwards come from), polls take votes, and a screen
+ * reader's "Copy" copies. A long press jumps to the message, until the page has the conversation's message menu.
  */
 private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
     when (this) {
@@ -95,6 +96,7 @@ private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
         is ChatEvent.OpenChat -> PinnedPageEvent.OpenChat(chatId)
         is ChatEvent.OpenMention -> PinnedPageEvent.OpenMention(target)
         is ChatEvent.OpenForwardSource -> PinnedPageEvent.OpenForwardSource(source)
+        is PollEvent -> PinnedPageEvent.Poll(this)
         is ChatEvent.OpenReply -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.ShowMessageActions -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.Copy -> PinnedPageEvent.Copy(messageId)
