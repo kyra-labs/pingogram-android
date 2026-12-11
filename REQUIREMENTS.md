@@ -242,7 +242,14 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   when built), with pause, resume, remove and a jump to the message; a folder of the user's choice for "Save to
   Downloads" through the system folder picker (Storage Access Framework); and, for that folder only, a switch that
   keeps its pictures and videos out of the gallery (a `.nomedia` file). TDLib's own files stay private to the app, so
-  they need no such switch.
+  they need no such switch. Owner additions (2026-12-11; `docs/DESIGN_SYSTEM.md` §6 "Downloads"): the page has
+  "Downloading" and "Downloaded" filters; a selection (long press, tap, "Select all") to pause, resume, remove from
+  the list or delete from the phone, the confirmation saying which and the total size; "Clear downloaded" with the
+  same choice; pause all and resume all; a row to Data and storage → Automatic download. The Chats tab's header shows
+  a Downloads button while a download the user started runs, its ring the total progress. In a chat, a selection with
+  files offers "Save to Downloads" and, with photos or videos, "Save to gallery", one snackbar with the count; files
+  not downloaded yet download first; protected content is never offered. Every download or save the user starts shows
+  in the transfers notification, whose tap opens the page.
 
 ### 5.10 Beyond the official app [after v2.3.0]
 

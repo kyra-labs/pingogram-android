@@ -312,7 +312,6 @@ private fun Protection(
                         { Text(stringResource(twoStepVerificationText(on))) }
                     },
                 onClick = { onOpen(PasskeysLink.TwoStepVerification) },
-                opensPage = true,
             )
         }
         item(key = SESSIONS) { shapes ->
@@ -335,7 +334,6 @@ private fun Protection(
                     shapes = shapes,
                     icon = R.drawable.ic_devices_filled,
                     onClick = { onOpen(PasskeysLink.ActiveSessions) },
-                    opensPage = true,
                 )
             }
         }

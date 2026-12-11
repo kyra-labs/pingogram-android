@@ -37,7 +37,6 @@ internal fun AccountGroup(
                     shapes = shapes,
                     supportingContent = { Text(loginEmailPattern, style = LocalTextStyle.current.numericContent) },
                     onClick = { onOpen(PrivacySecurityPage.LoginEmail) },
-                    opensPage = true,
                 )
             }
         }

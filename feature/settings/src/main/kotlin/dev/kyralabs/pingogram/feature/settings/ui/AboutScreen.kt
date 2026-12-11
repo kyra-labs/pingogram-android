@@ -146,7 +146,6 @@ internal fun AboutScreen(
                     shapes = shapes,
                     supportingContent = { Text(stringResource(R.string.settings_about_licenses_summary)) },
                     onClick = onOpenLicenses,
-                    opensPage = true,
                 )
             }
             if (onOpenLinkSettings != null) openTelegramLinksItem(onOpenLinkSettings)
@@ -199,7 +198,6 @@ private fun SettingsGroupScope.sendFeedbackItem(onClick: () -> Unit) =
             shapes = shapes,
             supportingContent = { Text(stringResource(R.string.settings_about_feedback_summary)) },
             onClick = onClick,
-            opensPage = true,
         )
     }
 

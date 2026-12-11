@@ -10,8 +10,6 @@ import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.createChildTransition
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -167,9 +165,9 @@ class SharedMediaShapes {
  * The conversation's side of the container transform ([containerTransform]) of a photo, video or GIF between the
  * conversation and the media viewer (`docs/DESIGN_SYSTEM.md` §5): while the viewer, an overlay destination above the
  * conversation (`OverlayNavigator`), comes and goes, this content and the viewer's content of the same message
- * [messageId] share their bounds, which grow or shrink on the motion
- * scheme's default spatial spring, the two crossfading on its default effects spring. Both are measured to the moving
- * bounds, so a photo cropped in its bubble uncrops as it grows. While they move they are drawn above both screens,
+ * [messageId] share their bounds, which grow or shrink on the motion scheme's default spatial spring, the bubble's
+ * media fading out above the viewer's and back in. Both are measured to the moving bounds, so a photo cropped in its
+ * bubble uncrops as it grows. While they move they are drawn above both screens,
  * each clipped to a shape that morphs between [shape], the media's clip in its bubble (the bubble's corners, square
  * where a header or a caption joins the media), and the viewer's square corners, on the same spatial spring. The
  * viewer's side morphs between the same two ([sharedMediaViewerBounds]): [shape] is published for it in
@@ -202,9 +200,10 @@ fun Modifier.sharedMediaBounds(
         // media goes with the viewer, not with the conversation's own destination.
         val viewer = rememberViewerVisibility(shapes, messageId)
         // The bubble's side is scaled to the moving bounds, cropped as the bubble crops it, rather than measured anew
-        // in every frame, and crossfades on the fast effects spring, so it leaves the compositing early on the way in
-        // and is back early on the way out; the viewer's side, measured to the bounds, is what uncrops the photo
-        // (docs/audit/performance-review-2026-11.md, M1).
+        // in every frame. It is drawn above the viewer's side, which never fades, and fades itself in the draw phase
+        // on the fast effects spring, so it leaves the compositing early on the way in and is back early on the way
+        // out; the viewer's side, measured to the bounds, is what uncrops the photo
+        // (docs/audit/performance-review-2026-11.md, M1; m3-expressive-full-audit-2026-12.md, MV-01).
         containerTransformOf(
             SharedMediaKey(messageId),
             shape,
@@ -212,7 +211,7 @@ fun Modifier.sharedMediaBounds(
             enabled = true,
             visibilityScope = viewer,
             resizeMode = BubbleResizeMode,
-            fastFade = true,
+            fade = SharedFade.Above,
             // At the bubble while this side shows.
             viewport = ViewportClipping(shapes.viewports, atBubbleWhenShown = true),
         ).then(PublishedMediaShapeElement(shapes, messageId, shape))
@@ -253,6 +252,7 @@ fun Modifier.sharedMediaViewerBounds(
             FullBleedShape,
             counterpart,
             enabled && !comingIn,
+            fade = SharedFade.Opaque,
             // At the bubble while this side, the viewer's, does not show.
             viewport = shapes?.let { ViewportClipping(it.viewports, atBubbleWhenShown = false) },
         )
@@ -343,7 +343,7 @@ private fun Modifier.containerTransformOf(
     fixedLayout: Boolean = false,
     visibilityScope: AnimatedVisibilityScope? = LocalNavAnimatedVisibilityScope.current,
     resizeMode: SharedTransitionScope.ResizeMode = RemeasureToBounds,
-    fastFade: Boolean = false,
+    fade: SharedFade = SharedFade.Crossfade,
     screenGrowth: Boolean = false,
     isScreen: Boolean = false,
     viewport: ViewportClipping? = null,
@@ -372,19 +372,25 @@ private fun Modifier.containerTransformOf(
             BoundsTransform { initial, target -> if (target.area() > initial.area()) growingBounds else boundsSpec }
         }
     val target = remember { TargetConstraints() }
+    val effects = motionScheme.defaultEffectsSpec<Float>()
     val shared =
         with(transitionScope) {
             this@containerTransformOf.sharedBounds(
                 sharedContentState = rememberSharedContentState(key),
                 animatedVisibilityScope = visibilityScope,
-                enter = fadeIn(if (fastFade) motionScheme.fastEffectsSpec() else motionScheme.defaultEffectsSpec()),
-                exit = fadeOut(if (fastFade) motionScheme.fastEffectsSpec() else motionScheme.defaultEffectsSpec()),
+                enter = fade.enter(effects),
+                exit = fade.exit(effects),
                 boundsTransform = boundsTransform,
                 resizeMode = resizeMode,
+                zIndexInOverlay = fade.zIndexInOverlay,
                 clipInOverlayDuringTransition = clip,
             )
         }
-    return if (fixedLayout) shared.measuredAtTarget(target) else shared
+    return when {
+        fixedLayout -> shared.measuredAtTarget(target)
+        fade == SharedFade.Above -> shared.fadedInDraw(visibilityScope)
+        else -> shared
+    }
 }
 
 private fun Rect.area(): Float = width * height
