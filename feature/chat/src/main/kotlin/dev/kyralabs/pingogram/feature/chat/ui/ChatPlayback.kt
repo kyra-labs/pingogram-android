@@ -13,11 +13,11 @@ import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
-import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackAccount
 import dev.kyralabs.pingogram.feature.chat.ui.player.PlayerModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,9 +34,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The voice messages, round video messages and songs of the chats as they play (`REQUIREMENTS.md` FR-C4): one at a
- * time in the whole app, which has one of these ([PlayerModule]), on an [AudioPlayer], from files [files] downloads
- * (the account's active as each message starts: the app outlives an account). [state] is the message in the player
- * and its chat. Screens play through a [ScreenPlayback] of their own, which sees its chat's message only; the screen
+ * time in the whole app, which has one of these ([PlayerModule]), on an [AudioPlayer], from files the [account]
+ * downloads. [state] is the message in the player and its chat. Screens play through a [ScreenPlayback] of their own, which sees its chat's message only; the screen
  * that last played, paused or moved a message owns it, and finds it, the next voice message and where failures go.
  *
  * - **Play and pause** ([playPause]) toggle the message in the player; another message stops it and plays instead.
@@ -45,7 +44,7 @@ import kotlinx.coroutines.launch
  * - **Seek** ([seek]) moves the message in the player to a fraction of its length, shown at once; another message
  *   starts playing from there.
  * - **Next**: a voice message that ends plays the next newer voice message of its chat (or topic), as Telegram does,
- *   which TDLib's search finds ([media]), loaded or not, so it needs no screen. Songs stop at their end.
+ *   which TDLib's search finds, loaded or not, so it needs no screen. Songs stop at their end.
  * - **Progress**: while playing, the position goes into snapshot state every [TICK_MILLIS], which [Playback.progress]
  *   reads. Only the playing message's waveform or progress bar reads it, in the draw phase, so a tick neither changes
  *   [state] nor recomposes anything. Nothing ticks while paused: this is a UI ticker during playback, not polling.
@@ -53,7 +52,8 @@ import kotlinx.coroutines.launch
  *   for the app ([PlaybackSettingsRepository.playbackSpeed]), read as each one starts; changing it changes what plays
  *   at once and is saved for whatever plays next. Songs play at 1×.
  * - What its owner plays pauses when the owner's screen stops ([pause]), as nothing plays in the background, and stops
- *   when the owner is gone ([release]), which frees the player while nothing else plays.
+ *   when the owner is gone ([release]), which frees the player while nothing else plays. Nothing plays on once the
+ *   account logs out or another one becomes active ([PlaybackAccount.ends]).
  *
  * Main thread only, like the player. A failed download or speed not saved goes to the owner's
  * [ScreenPlayback.onError]; a file the player cannot play to its [ScreenPlayback.onPlaybackFailed], and to [log]
@@ -62,9 +62,8 @@ import kotlinx.coroutines.launch
  */
 class ChatPlayback internal constructor(
     private val player: AudioPlayer,
-    private val files: () -> FileRepository,
+    private val account: PlaybackAccount,
     private val settings: PlaybackSettingsRepository,
-    private val media: () -> SharedMediaRepository,
     private val log: ChatLog,
 ) {
     /** Outlives every screen; on the main thread, like the player, once something plays. */
@@ -77,6 +76,9 @@ class ChatPlayback internal constructor(
 
     private var session: Session? = null
     private var ticker: Job? = null
+
+    /** Ends what plays once its account does; from the first message after the player was freed. */
+    private var accountWatch: Job? = null
 
     /** The speed speech plays at: the remembered one, once something played; the player has it too. */
     private var speed = PlaybackSpeed.Normal
@@ -107,7 +109,8 @@ class ChatPlayback internal constructor(
                     scope.launch {
                         val owner = ended.owner
                         val next =
-                            media()
+                            account
+                                .media()
                                 .nextTo(owner.chatId, SharedMediaKind.Voice, ended.messageId, newer = true, owner.topic)
                                 .getOrNull()
                         // Unless the user played something else meanwhile.
@@ -205,7 +208,7 @@ class ChatPlayback internal constructor(
     internal fun release(owner: ScreenPlayback) =
         TeardownTrace.section("chat.playback.release") {
             if (session?.owner === owner) stop()
-            if (session == null) player.release()
+            if (session == null) freePlayer()
         }
 
     /**
@@ -224,12 +227,13 @@ class ChatPlayback internal constructor(
         val session = Session(owner, messageId, startFraction)
         this.session = session
         publish()
+        if (accountWatch == null) accountWatch = scope.launch { account.ends().first().also { onAccountEnded() } }
         session.preparing =
             scope.launch {
                 savingSpeed?.join()
                 settings.playbackSpeed.first().let { if (it != speed) speed = it }
                 val media = (found ?: owner.history().messages.findById(messageId))?.content?.playable
-                val file = media?.let { files().downloaded(it.fileId, owner::onError) }
+                val file = media?.let { account.files().downloaded(it.fileId, owner::onError) }
                 if (media == null || file == null) {
                     if (this@ChatPlayback.session === session) stop()
                     return@launch
@@ -239,6 +243,19 @@ class ChatPlayback internal constructor(
                 player.play(file.path, media.kind, (session.progress.floatValue * media.durationMillis).toLong())
                 startTicker(session)
             }
+    }
+
+    /** Nothing plays any more, and nothing will until a screen asks: frees the player. */
+    private fun freePlayer() {
+        accountWatch?.cancel()
+        accountWatch = null
+        player.release()
+    }
+
+    /** The account logged out, or another one became active: nothing of it plays on. */
+    private fun onAccountEnded() {
+        stop()
+        freePlayer()
     }
 
     /** Ends the session: stops waiting for its file, the ticker, and the player. */

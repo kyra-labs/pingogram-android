@@ -5,6 +5,8 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.kyralabs.pingogram.core.domain.repository.AuthRepository
+import dev.kyralabs.pingogram.core.domain.repository.DeviceAccountsRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
@@ -15,7 +17,8 @@ import javax.inject.Singleton
 
 /**
  * The app has one player, so one voice message or song plays at a time in all of it: [ChatPlayback] on an
- * [ExoAudioPlayer], with [RaiseToListen]. Screens play through it, each with a `ScreenPlayback` of its own.
+ * [ExoAudioPlayer], with [RaiseToListen]. Screens play through it, each with a `ScreenPlayback` of its own. The
+ * account's repositories are the active account's when each message starts.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -31,12 +34,19 @@ internal interface PlayerModule {
 
     companion object {
         @Provides
+        fun playbackAccount(
+            files: Provider<FileRepository>,
+            media: Provider<SharedMediaRepository>,
+            auth: Provider<AuthRepository>,
+            accounts: DeviceAccountsRepository,
+        ): PlaybackAccount = PlaybackAccount(files::get, media::get) { accountEnds(auth.get().authStep, accounts.accounts) }
+
+        @Provides
         @Singleton
         fun chatPlayback(
             player: AudioPlayer,
-            files: Provider<FileRepository>,
+            account: PlaybackAccount,
             settings: PlaybackSettingsRepository,
-            media: Provider<SharedMediaRepository>,
-        ): ChatPlayback = ChatPlayback(player, files::get, settings, media::get, AndroidChatLog)
+        ): ChatPlayback = ChatPlayback(player, account, settings, AndroidChatLog)
     }
 }
