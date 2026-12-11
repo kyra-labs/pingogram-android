@@ -28,7 +28,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The note about a contact (`docs/DESIGN_SYSTEM.md` §6 "Contact note", the owner's board 15a): its text (user content),
- * or "Add a note" in `onSurfaceVariant` without one, over "Note" in `primary` and the emphasized weight, a lock and
+ * or "Add a note" in `onSurfaceVariant` without one, over "Note" in `primary` and the label weight, a lock and
  * "Only you see this"; at the end the edit symbol in a `secondaryContainer` circle, decorative, as the whole row edits.
  * The row's container takes an 8% tint of `primary`, so the private note stands apart from what the contact shares.
  * Screen readers hear it as one row whose click edits the note.
@@ -60,7 +60,7 @@ internal fun NoteRow(
     }
 }
 
-/** "Note · (lock) Only you see this", "Note" in `primary` and the emphasized weight. */
+/** "Note · (lock) Only you see this", "Note" in `primary` and the label weight. */
 @Composable
 private fun NotePrivacyLine() {
     Row(
@@ -70,7 +70,7 @@ private fun NotePrivacyLine() {
         Text(
             stringResource(R.string.profile_note),
             color = MaterialTheme.colorScheme.primary,
-            fontWeight = MaterialTheme.typography.labelLargeEmphasized.fontWeight,
+            fontWeight = MaterialTheme.typography.labelLarge.fontWeight,
         )
         Text(stringResource(R.string.profile_note_separator))
         Icon(

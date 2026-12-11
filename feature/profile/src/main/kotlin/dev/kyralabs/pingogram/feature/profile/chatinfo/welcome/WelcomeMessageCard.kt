@@ -170,14 +170,14 @@ private fun KindPill(kind: String) {
                 .padding(horizontal = MaterialTheme.spacing.small, vertical = MaterialTheme.spacing.extraSmall),
         color = colors.onSurfaceVariant,
         maxLines = 1,
-        style = MaterialTheme.typography.labelMediumEmphasized,
+        style = MaterialTheme.typography.labelMedium,
     )
 }
 
 /**
  * What new members see: "What new members see" over the messages as incoming bubbles (`surfaceContainerHigh`,
  * `extraLarge` corners) on a `surfaceContainer` panel with `extraLarge` corners, under "Welcome message · only they
- * see this" in `labelMediumEmphasized` `primary`. Each bubble shows its photo (`sizes.avatarSmall`) and three lines of
+ * see this" in `labelMedium` `primary`. Each bubble shows its photo (`sizes.avatarSmall`) and three lines of
  * its text. Screen readers hear the panel as one item.
  */
 @Composable
@@ -209,7 +209,7 @@ internal fun WelcomePreview(
                 Text(
                     text = labelText,
                     color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelMediumEmphasized,
+                    style = MaterialTheme.typography.labelMedium,
                 )
                 shown.forEach { PreviewBubble(it.text, it.photo) }
             }
