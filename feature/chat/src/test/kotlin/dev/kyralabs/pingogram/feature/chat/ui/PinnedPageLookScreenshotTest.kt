@@ -151,7 +151,6 @@ class PinnedPageLookScreenshotTest(
                     total = items.count { it is ChatItem.Bubble },
                     content = PinnedPageContent.Content(items),
                     canUnpin = true,
-                    groupMemberCount = CHAT.groupMemberCount,
                 )
             }
 

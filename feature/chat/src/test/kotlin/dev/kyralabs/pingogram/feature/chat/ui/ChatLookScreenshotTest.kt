@@ -134,7 +134,6 @@ class ChatLookScreenshotTest(
                             members = members,
                         ),
                     unreadMentionCount = 2,
-                    groupMemberCount = SMALL_GROUP,
                     content = (state.content as ChatContent.Content).withHues(),
                     typing =
                         TypingBubble(
@@ -148,7 +147,7 @@ class ChatLookScreenshotTest(
             }
 
         /** The group in tinted bubbles, names inside in their hue's ink. */
-        private val groupTinted = group.copy(groupMemberCount = LARGE_GROUP, typing = null)
+        private val groupTinted = group.copy(typing = null)
 
         /** Each group state's "Group bubbles": the group's own, Tinted and Default (as in private chats). */
         private val GROUP_BUBBLES =
@@ -192,9 +191,6 @@ class ChatLookScreenshotTest(
                         }.toImmutableList(),
             )
         }
-
-        private const val SMALL_GROUP = 12
-        private const val LARGE_GROUP = 1_248
 
         private val channel =
             ChatPreviewData.channel.let { state ->
