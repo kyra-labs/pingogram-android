@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.data.repository
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.domain.model.SharedMediaPage
 import dev.kyralabs.pingogram.core.tdlib.TdError
@@ -12,14 +13,19 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.message
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageDocument
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messagePhoto
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageText
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageVoiceNote
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** [TdlibSharedMediaRepository] on a [FakeTdlibClient]: each kind's filter, paging and what a page leaves out. */
+/**
+ * [TdlibSharedMediaRepository] on a [FakeTdlibClient]: each kind's filter, paging, what a page leaves out, and a
+ * message's neighbours.
+ */
 class TdlibSharedMediaRepositoryTest {
     private val client = FakeTdlibClient()
     private val repository = TdlibSharedMediaRepository(client)
@@ -149,5 +155,53 @@ class TdlibSharedMediaRepositoryTest {
 
             assertInstanceOf(Outcome.Failure::class.java, failure)
             assertEquals(DomainError.FloodWait(3), (failure as Outcome.Failure).error)
+        }
+
+    // Neighbours
+
+    private fun voice(id: Long) = message(id = id, content = messageVoiceNote())
+
+    @Test
+    fun `the newer neighbour is the oldest voice message after the one given, in its topic`() =
+        runTest {
+            answer(voice(12), voice(10), voice(9))
+
+            val next =
+                repository.nextTo(
+                    chatId = 100,
+                    kind = SharedMediaKind.Voice,
+                    messageId = 9,
+                    newer = true,
+                    topic = MessageTopic.Forum(topicId = 4),
+                )
+
+            assertEquals(10L, (next as Outcome.Success).value?.id)
+            val request = client.sentOf<TdApi.SearchChatMessages>().single()
+            assertEquals(9L, request.fromMessageId)
+            assertTrue(request.offset < 0 && request.limit > -request.offset)
+            assertEquals(4, (request.topicId as TdApi.MessageTopicForum).forumTopicId)
+            assertInstanceOf(TdApi.SearchMessagesFilterVoiceNote::class.java, request.filter)
+        }
+
+    @Test
+    fun `the older neighbour is the newest voice message before the one given`() =
+        runTest {
+            answer(voice(9), voice(7), voice(3))
+
+            val previous = repository.nextTo(chatId = 100, kind = SharedMediaKind.Voice, messageId = 9, newer = false)
+
+            assertEquals(7L, (previous as Outcome.Success).value?.id)
+            assertEquals(0, client.sentOf<TdApi.SearchChatMessages>().single().offset)
+        }
+
+    @Test
+    fun `the last voice message has no newer neighbour`() =
+        runTest {
+            answer(voice(9), voice(7))
+
+            assertEquals(
+                Outcome.Success(null),
+                repository.nextTo(chatId = 100, kind = SharedMediaKind.Voice, messageId = 9, newer = true),
+            )
         }
 }

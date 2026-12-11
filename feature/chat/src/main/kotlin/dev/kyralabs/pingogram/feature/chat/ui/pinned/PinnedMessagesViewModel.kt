@@ -31,11 +31,9 @@ import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.ActionContext
-import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFiles
-import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatLookup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
@@ -140,7 +138,6 @@ class PinnedMessagesViewModel internal constructor(
     timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
     locale: () -> Locale,
-    log: ChatLog,
 ) : ViewModel() {
     @Inject
     constructor(
@@ -180,7 +177,6 @@ class PinnedMessagesViewModel internal constructor(
         timePatterns,
         dispatcher,
         Locale::getDefault,
-        AndroidChatLog,
     )
 
     private val effectChannel = Channel<PinnedPageEffect>(Channel.BUFFERED)
@@ -241,10 +237,10 @@ class PinnedMessagesViewModel internal constructor(
         ScreenPlayback(
             playback = chatPlayback,
             chatId = chatId,
+            topic = topic,
             loaded = { pins.first().loaded.let { ChatHistory(it.toImmutableList(), reachedStart = true) } },
             showError = { effectChannel.trySend(PinnedPageEffect.ShowError(it)) },
             showPlaybackFailed = { effectChannel.trySend(PinnedPageEffect.PlaybackFailed) },
-            log = log,
         )
 
     /** Where the round video message playing shows its picture: the surface its bubble draws; null when it has none. */

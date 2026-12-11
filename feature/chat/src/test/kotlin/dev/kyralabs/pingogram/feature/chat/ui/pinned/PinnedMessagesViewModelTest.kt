@@ -56,6 +56,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageThreadRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePollRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeSearchRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakeSharedMediaRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeTimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.FakeUserRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeWallClock
@@ -103,7 +104,8 @@ class PinnedMessagesViewModelTest {
     private val messages = FakeMessageRepository()
     private val files = FakeFileRepository()
     private val player = FakeAudioPlayer()
-    private val chatPlayback = ChatPlayback(player, { files }, FakePlaybackSettingsRepository())
+    private val chatPlayback =
+        ChatPlayback(player, { files }, FakePlaybackSettingsRepository(), { FakeSharedMediaRepository(messages) }, {})
     private val search = FakeSearchRepository()
     private val polls = FakePollRepository()
     private val threads = FakeMessageThreadRepository()
@@ -149,7 +151,6 @@ class PinnedMessagesViewModelTest {
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
                 locale = { Locale.US },
-                log = {},
             )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.transfers.fileStates.collect {} }

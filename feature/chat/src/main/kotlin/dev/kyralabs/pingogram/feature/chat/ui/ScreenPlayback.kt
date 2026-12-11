@@ -3,7 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import android.view.Surface
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
-import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -11,19 +11,19 @@ import kotlinx.coroutines.flow.map
 /**
  * A screen's side of the app's [ChatPlayback] (the conversation's, the pinned messages page's): plays the messages of
  * chat [chatId] that [loaded] holds, and shows the one in the player if it is of that chat ([state]), whichever
- * screen played it.
+ * screen played it. The voice message after one of the chat's [topic] (all of it if null) is of that topic too.
  *
  * The screen owns what it played, paused or moved last: [pause] (the screen stopped) and [release] (it is gone) act on
  * that only, and failures of what it owns come to it: a failed download or speed not saved to [showError], a file the
- * player cannot play to [showPlaybackFailed], logged without user data.
+ * player cannot play to [showPlaybackFailed].
  */
 internal class ScreenPlayback(
     private val playback: ChatPlayback,
     val chatId: Long,
+    val topic: MessageTopic?,
     private val loaded: suspend () -> ChatHistory,
     private val showError: (DomainError) -> Unit,
     private val showPlaybackFailed: () -> Unit,
-    private val log: ChatLog,
 ) {
     /** The message of the chat in the player, playing or paused, or on its way there; null when none is. */
     val state: Flow<MessagePlayback?> =
@@ -34,10 +34,7 @@ internal class ScreenPlayback(
 
     fun onError(error: DomainError) = showError(error)
 
-    fun onPlaybackFailed(kind: AudioKind?) {
-        log.warn("Playback failed: $kind")
-        showPlaybackFailed()
-    }
+    fun onPlaybackFailed() = showPlaybackFailed()
 
     /** Plays or pauses message [messageId]; another message in the player stops. */
     fun playPause(messageId: Long) = playback.playPause(this, messageId)
