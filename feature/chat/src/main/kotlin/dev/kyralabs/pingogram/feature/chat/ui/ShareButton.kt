@@ -48,11 +48,11 @@ internal fun ShareButtonStyle.eventFor(bubble: ChatItem.Bubble): ChatEvent =
  */
 internal fun shareAction(
     bubble: ChatItem.Bubble,
-    style: ShareButtonStyle?,
+    style: ShareButtonStyle,
     shortcuts: MessageShortcuts,
 ): ContentAction? =
     when {
-        style?.jumps == true -> ContentAction(R.string.pinned_jump, style.eventFor(bubble))
+        style.jumps -> ContentAction(R.string.pinned_jump, style.eventFor(bubble))
         bubble.showsShareButton(shortcuts) -> ContentAction(R.string.message_share, ChatEvent.Forward(bubble.id))
         else -> null
     }

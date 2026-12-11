@@ -196,11 +196,9 @@ internal fun MessageBubbleRow(
                                 bubble = bubble,
                                 fileState = fileState,
                                 isPlaying = playback.isPlaying,
-                                shortcuts = resources.shortcuts,
+                                style = resources,
                                 uploads = uploads,
                                 onEvent = onEvent,
-                                canTranscribe = resources.canTranscribe,
-                                share = resources.share,
                             ) + reminderActions(strings, bubble, reminder, resources.shortcuts, onEvent)
                     }
                 },
@@ -314,11 +312,9 @@ private fun bubbleActions(
     bubble: ChatItem.Bubble,
     fileState: FileState?,
     isPlaying: Boolean,
-    shortcuts: MessageShortcuts,
+    style: BubbleResources,
     uploads: ImmutableMap<Long, MessageUpload>,
     onEvent: (ChatEvent) -> Unit,
-    canTranscribe: Boolean = false,
-    share: ShareButtonStyle? = null,
 ): List<CustomAccessibilityAction> {
     fun action(
         label: String,
@@ -334,17 +330,20 @@ private fun bubbleActions(
             profileAction(bubble),
             forwardSourceAction(bubble),
             threadAction(bubble),
-            shareAction(bubble, share, shortcuts),
+            shareAction(bubble, style.share, style.shortcuts),
         ) +
             contentActions(bubble, fileState, isPlaying) + suggestedPostActions(bubble.suggestedPost) +
-            messageShortcuts(bubble, shortcuts)
+            messageShortcuts(bubble, style.shortcuts)
     val original = listOfNotNull(originalTextAction(resources, bubble)?.let { (label, event) -> action(label, event) })
     val buttons =
         bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty().map { (label, event) ->
             action(label, event)
         }
     val poll = pollActions(resources, bubble).map { (label, event) -> action(label, event) }
-    val transcript = transcriptActions(resources, bubble, canTranscribe).map { (label, event) -> action(label, event) }
+    val transcript =
+        transcriptActions(resources, bubble, style.canTranscribe).map { (label, event) ->
+            action(label, event)
+        }
     val checklist = checklistActions(resources, bubble).map { (label, event) -> action(label, event) }
     val giveaway = giveawayActions(resources, bubble).map { (label, event) -> action(label, event) }
     val rich =
