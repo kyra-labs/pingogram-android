@@ -52,10 +52,10 @@ internal class ScreenPlayback(
     fun pause() = playback.pause(this)
 
     /** The screen shows again. */
-    fun onStarted() = playback.onScreenStarted(this)
+    fun onStarted() = playback.onScreenShown(this, shown = true)
 
     /** The screen stopped: a voice message or song plays on in the background, a round video message pauses. */
-    fun onStopped() = playback.onScreenStopped(this)
+    fun onStopped() = playback.onScreenShown(this, shown = false)
 
     /** Where the picture of the round video message in the player shows; null for none. */
     var videoSurface: Surface? by playback::videoSurface

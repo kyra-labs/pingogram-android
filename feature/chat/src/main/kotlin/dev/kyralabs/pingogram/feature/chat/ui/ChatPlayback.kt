@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
  *   for the app ([PlaybackSettingsRepository.playbackSpeed]), read as each one starts; changing it changes what plays
  *   at once and is saved for whatever plays next. Songs play at 1×.
  * - **In the background** (NA-01, `docs/audit/m3-expressive-full-audit-2026-12.md`): a voice message or song plays
- *   on when its owner's screen stops ([onScreenStopped]) or goes ([release]), until it ends or the user stops it; only
+ *   on when its owner's screen stops ([onScreenShown]) or goes ([release]), until it ends or the user stops it; only
  *   a round video message, whose picture is on the screen, pauses, and what is paused when its screen goes stops.
  *   Nothing plays on once the account logs out or another one becomes active ([PlaybackAccount.ends]). The player and
  *   the controls are freed once nothing is in the player and its screen is gone.
@@ -108,9 +108,9 @@ class ChatPlayback internal constructor(
 
             override fun onEnded() {
                 val ended = session?.takeIf { it.media != null } ?: return
-                if (ended.media?.kind != AudioKind.Speech) return end()
+                if (ended.media?.kind != AudioKind.Speech) return stop(forGood = true)
                 // Still playing while the next one is looked for, so the media session keeps the app running.
-                stopTicker(ended)
+                ended.stopTicker(player)
                 ended.preparing =
                     scope.launch {
                         val owner = ended.owner
@@ -124,7 +124,7 @@ class ChatPlayback internal constructor(
                         if (next != null && ended.isPlaying) {
                             start(owner, next.id, startFraction = 0f, found = next)
                         } else {
-                            end()
+                            stop(forGood = true)
                         }
                     }
             }
@@ -133,7 +133,7 @@ class ChatPlayback internal constructor(
                 val failed = session ?: return
                 log.warn("Playback failed: ${failed.media?.kind}")
                 failed.owner.onPlaybackFailed()
-                end()
+                stop(forGood = true)
             }
         }
 
@@ -243,19 +243,18 @@ class ChatPlayback internal constructor(
         }
     }
 
-    /** [owner]'s screen shows again: the phone held to the ear plays a voice message at the earpiece. */
-    internal fun onScreenStarted(owner: ScreenPlayback) {
-        if (session?.owner === owner) player.onScreen = true
-    }
-
     /**
-     * [owner]'s screen stopped (the app is in the background, or another screen covers it): a voice message or song it
-     * plays plays on, without raise to listen; a round video message pauses.
+     * [owner]'s screen shows again, or stopped ([shown] false: the app is in the background, or another screen covers
+     * it). While it shows, the phone held to the ear plays a voice message at the earpiece; once it stops, a voice
+     * message or song it plays plays on, without raise to listen, and a round video message pauses.
      */
-    internal fun onScreenStopped(owner: ScreenPlayback) {
+    internal fun onScreenShown(
+        owner: ScreenPlayback,
+        shown: Boolean,
+    ) {
         val current = session?.takeIf { it.owner === owner } ?: return
-        player.onScreen = false
-        if (current.isVideo) pause(owner)
+        player.onScreen = shown
+        if (!shown && current.isVideo) pause(owner)
     }
 
     /** Where the picture of the round video message in the player shows; null for none. */
@@ -306,7 +305,7 @@ class ChatPlayback internal constructor(
                 publish()
                 val file = media?.let { account.files().downloaded(it.fileId, owner::onError) }
                 if (media == null || file == null) {
-                    if (this@ChatPlayback.session === session) end()
+                    if (this@ChatPlayback.session === session) stop(forGood = true)
                     return@launch
                 }
                 session.preparing = null
@@ -317,13 +316,6 @@ class ChatPlayback internal constructor(
             }
     }
 
-    /** What plays has ended for good: the player and the controls are freed too once its screen is gone. */
-    private fun end() {
-        val owner = session?.owner ?: return
-        stop()
-        if (owner.isReleased) freePlayer()
-    }
-
     /** Nothing plays any more, and nothing will until a screen asks: frees the player and the controls. */
     private fun freePlayer() {
         accountWatch?.cancel()
@@ -332,14 +324,21 @@ class ChatPlayback internal constructor(
         controls.release()
     }
 
-    /** Ends the session: stops waiting for its file, the ticker, and the player. */
-    private fun stop(publish: Boolean = true) {
+    /**
+     * Ends the session: stops waiting for its file, the ticker, and the player. [forGood] when it ended or failed: the
+     * player and the controls are freed too once its screen is gone.
+     */
+    private fun stop(
+        publish: Boolean = true,
+        forGood: Boolean = false,
+    ) {
         val current = session ?: return
         session = null
         current.preparing?.cancel()
         current.ticker?.cancel()
         if (current.media != null) player.stop()
         if (publish) publish()
+        if (forGood && current.owner.isReleased) freePlayer()
     }
 
     private fun publish() {
