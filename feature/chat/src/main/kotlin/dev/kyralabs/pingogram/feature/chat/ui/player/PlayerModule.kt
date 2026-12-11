@@ -39,7 +39,8 @@ internal interface PlayerModule {
             media: Provider<SharedMediaRepository>,
             auth: Provider<AuthRepository>,
             accounts: DeviceAccountsRepository,
-        ): PlaybackAccount = PlaybackAccount(files::get, media::get) { accountEnds(auth.get().authStep, accounts.accounts) }
+        ): PlaybackAccount =
+            PlaybackAccount(files::get, media::get) { accountEnds(auth.get().authStep, accounts.accounts) }
 
         @Provides
         @Singleton
