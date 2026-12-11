@@ -156,6 +156,8 @@ class OverlayNavigatorTest {
         composeRule.mainClock.autoAdvance = false
 
         composeRule.runOnUiThread { navController.popBackStack() }
+        // Lays the screen below out again: placed, it counts.
+        tick++
         composeRule.mainClock.advanceTimeByFrame()
         assertTrue("placed", belowPlaced > covered)
         assertEquals("still shown in full", EnterExitState.Visible, overlayTransition?.targetState)
