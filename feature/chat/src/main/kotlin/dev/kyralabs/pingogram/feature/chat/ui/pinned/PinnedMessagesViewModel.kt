@@ -20,6 +20,7 @@ import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
 import dev.kyralabs.pingogram.core.domain.model.isViewableImage
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
+import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageThreadRepository
@@ -36,6 +37,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFiles
 import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
+import dev.kyralabs.pingogram.feature.chat.ui.ChatLookup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
@@ -46,6 +48,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.MessageActionsSheet
 import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
+import dev.kyralabs.pingogram.feature.chat.ui.groupOf
+import dev.kyralabs.pingogram.feature.chat.ui.isGroup
 import dev.kyralabs.pingogram.feature.chat.ui.openLocation
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
@@ -132,6 +136,7 @@ class PinnedMessagesViewModel internal constructor(
     searchRepository: SearchRepository,
     threadRepository: MessageThreadRepository,
     pollRepository: PollRepository,
+    groupRepository: GroupRepository,
     private val actions: MessageActionRepository,
     private val jumps: PinnedJumps,
     clock: WallClock,
@@ -153,6 +158,7 @@ class PinnedMessagesViewModel internal constructor(
         searchRepository: SearchRepository,
         threadRepository: MessageThreadRepository,
         pollRepository: PollRepository,
+        groupRepository: GroupRepository,
         actions: MessageActionRepository,
         jumps: PinnedJumps,
         clock: WallClock,
@@ -172,6 +178,7 @@ class PinnedMessagesViewModel internal constructor(
         searchRepository,
         threadRepository,
         pollRepository,
+        groupRepository,
         actions,
         jumps,
         clock,
@@ -346,6 +353,15 @@ class PinnedMessagesViewModel internal constructor(
             PinnedPageStates::Search,
         )
 
+    /** The group's size, which picks vivid or tinted bubbles as in the conversation (§13.6); null for other chats. */
+    private val groupMemberCount: Flow<Int?> =
+        chatRepository.chat(chatId).filterNotNull().let { chat ->
+            groupRepository
+                .groupOf(chat.map(ChatLookup::Found), flowOf(null))
+                .combine(chat) { group, found -> group.memberCount.takeIf { found.isGroup } }
+                .distinctUntilChanged()
+        }
+
     val uiState: StateFlow<PinnedPageUiState> =
         combine(
             combine(
@@ -365,6 +381,7 @@ class PinnedMessagesViewModel internal constructor(
         }.flowOn(dispatcher)
             // After the mapping, so the player's changes do not map the pins again.
             .combine(playback.state) { state, playback -> state.copy(playback = playback) }
+            .combine(groupMemberCount) { state, count -> state.copy(groupMemberCount = count) }
             .combine(polls.choices) { state, choices -> state.withPollChoices(choices, pollCopies) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PinnedPageUiState())
 
