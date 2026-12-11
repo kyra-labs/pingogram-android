@@ -141,7 +141,7 @@ class ChatPlayback internal constructor(
     private val remote =
         object : PlaybackControls.Listener {
             override fun onPlay() {
-                session?.takeUnless { it.isPlaying }?.let(::resume)
+                session?.takeUnless { it.isPlaying }?.let { if (it.resume(scope, player)) publish() }
             }
 
             override fun onPause() {
@@ -183,18 +183,9 @@ class ChatPlayback internal constructor(
             }
 
             else -> {
-                resume(current)
+                if (current.resume(scope, player)) publish()
             }
         }
-    }
-
-    /** Plays [current] on from where it paused, once it is in the player. */
-    private fun resume(current: Session) {
-        if (current.media == null) return
-        player.resume()
-        current.isPlaying = true
-        current.startTicker(scope, player)
-        publish()
     }
 
     /**
@@ -388,6 +379,18 @@ private class Session(
 
     /** Puts the position into [progress] while it plays. */
     var ticker: Job? = null
+
+    /** Plays on from where it paused, once it is in the [player]; false while it is on its way there. */
+    fun resume(
+        scope: CoroutineScope,
+        player: AudioPlayer,
+    ): Boolean {
+        if (media == null) return false
+        player.resume()
+        isPlaying = true
+        startTicker(scope, player)
+        return true
+    }
 
     fun startTicker(
         scope: CoroutineScope,
