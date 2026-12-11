@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
+import android.view.Surface
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,12 +24,16 @@ import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
+import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
+import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFiles
+import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
+import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
@@ -36,6 +41,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.MessageState
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyState
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
+import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.referencedChatIds
 import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
 import kotlinx.collections.immutable.PersistentSet
@@ -85,6 +91,8 @@ import javax.inject.Inject
  * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]); tapped spoilers show.
  * - **Documents** download and stop as the conversation's do ([ChatFiles], their states in [transfers]); a downloaded
  *   one opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
+ * - **Voice messages, songs and round videos** play on a player of the page's own ([ChatPlayback]), as in the
+ *   conversation, into [PinnedPageUiState.playback]; they pause when the page stops ([PinnedPageEvent.Stopped]).
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
  * "Unpin
  *   all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's `unpinAllChatMessages`
@@ -104,12 +112,15 @@ class PinnedMessagesViewModel internal constructor(
     userRepository: UserRepository,
     messageRepository: MessageRepository,
     fileRepository: FileRepository,
+    audioPlayer: AudioPlayer,
+    playbackSettings: PlaybackSettingsRepository,
     private val actions: MessageActionRepository,
     private val jumps: PinnedJumps,
     private val clock: WallClock,
     private val timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
     private val locale: () -> Locale,
+    log: ChatLog,
 ) : ViewModel() {
     @Inject
     constructor(
@@ -119,6 +130,8 @@ class PinnedMessagesViewModel internal constructor(
         userRepository: UserRepository,
         messageRepository: MessageRepository,
         fileRepository: FileRepository,
+        audioPlayer: AudioPlayer,
+        playbackSettings: PlaybackSettingsRepository,
         actions: MessageActionRepository,
         jumps: PinnedJumps,
         clock: WallClock,
@@ -133,12 +146,15 @@ class PinnedMessagesViewModel internal constructor(
         userRepository,
         messageRepository,
         fileRepository,
+        audioPlayer,
+        playbackSettings,
         actions,
         jumps,
         clock,
         timePatterns,
         dispatcher,
         Locale::getDefault,
+        AndroidChatLog,
     )
 
     private val effectChannel = Channel<PinnedPageEffect>(Channel.BUFFERED)
@@ -191,6 +207,25 @@ class PinnedMessagesViewModel internal constructor(
             uploads = ChatTransfers.None.uploads,
         )
 
+    private val playback =
+        ChatPlayback(
+            player = audioPlayer,
+            files = fileRepository,
+            settings = playbackSettings,
+            scope = viewModelScope,
+            history = { pins.first().loaded.let { ChatHistory(it.toImmutableList(), reachedStart = true) } },
+            onError = { effectChannel.trySend(PinnedPageEffect.ShowError(it)) },
+            onPlaybackFailed = { effectChannel.trySend(PinnedPageEffect.PlaybackFailed) },
+            log = log,
+        )
+
+    /** Where the round video message playing shows its picture: the surface its bubble draws; null when it has none. */
+    var videoNoteSurface: Surface? by playback::videoSurface
+
+    init {
+        addCloseable { playback.release() }
+    }
+
     /** Whether the user may unpin the chat's messages, asked of TDLib for the newest pin. */
     private val canUnpin: Flow<Boolean> =
         pins
@@ -242,6 +277,8 @@ class PinnedMessagesViewModel internal constructor(
         ) { sources, search, canUnpin, confirm, now ->
             state(sources, search, canUnpin, confirm, now)
         }.flowOn(dispatcher)
+            // After the mapping, so the player's changes do not map the pins again.
+            .combine(playback.state) { state, playback -> state.copy(playback = playback) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PinnedPageUiState())
 
     fun onEvent(event: PinnedPageEvent) {
@@ -255,6 +292,10 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.DownloadFile -> files.download(event.fileId)
             is PinnedPageEvent.CancelDownload -> files.cancelDownload(event.fileId)
             is PinnedPageEvent.OpenFile -> openFile(event.messageId, event.fileId)
+            is PinnedPageEvent.PlayPause -> playback.playPause(event.messageId)
+            is PinnedPageEvent.Seek -> playback.seek(event.messageId, event.fraction)
+            PinnedPageEvent.ChangePlaybackSpeed -> playback.changeSpeed()
+            PinnedPageEvent.Stopped -> playback.pause()
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true

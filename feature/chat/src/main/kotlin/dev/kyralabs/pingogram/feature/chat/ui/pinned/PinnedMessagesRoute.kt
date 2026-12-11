@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import android.content.Context
+import android.view.Surface
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -9,6 +10,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -19,6 +21,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.file.viewTdlibFile
@@ -26,6 +29,7 @@ import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.content.LocalVideoNoteSurface
 import dev.kyralabs.pingogram.feature.chat.ui.copiedNotice
 import dev.kyralabs.pingogram.feature.chat.ui.copyPlainText
 import dev.kyralabs.pingogram.feature.chat.ui.openedFileNotice
@@ -38,7 +42,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * [PinnedMessagesViewModel], asks before unpinning them all, and turns its effects into snackbars and copies; a jump
  * leaves through [onBack], back to the conversation, which shows the message, and [onOpenMedia] opens a tapped photo,
  * video or GIF in the media viewer; a downloaded document opens in another app through [openFile], or a snackbar says
- * that no app can.
+ * that no app can. What plays pauses when the page stops, and a round video message draws on the page's player.
  */
 @Composable
 internal fun PinnedMessagesRoute(
@@ -51,6 +55,41 @@ internal fun PinnedMessagesRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    PinnedEffects(viewModel, snackbarHostState, onBack, onOpenMedia, openFile)
+    // What plays pauses while another screen covers the page or the app is in the background.
+    LifecycleStartEffect(viewModel) { onStopOrDispose { viewModel.onEvent(PinnedPageEvent.Stopped) } }
+    val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
+    CompositionLocalProvider(LocalVideoNoteSurface provides videoNoteSurface) {
+        PinnedMessagesScreen(
+            state = state,
+            onEvent = viewModel::onEvent,
+            onBack = onBack,
+            modifier = modifier,
+            transfers = viewModel.transfers,
+            snackbarHostState = snackbarHostState,
+        )
+    }
+    if (state.confirmUnpinAll) {
+        UnpinAllAlert(
+            onConfirm = { viewModel.onEvent(PinnedPageEvent.ConfirmUnpinAll) },
+            onDismiss = { viewModel.onEvent(PinnedPageEvent.DismissUnpinAll) },
+        )
+    }
+}
+
+/**
+ * Turns [viewModel]'s effects into what the page does: leaving through [onBack], the media viewer through
+ * [onOpenMedia], another app through [openFile], the clipboard, and snackbars on [snackbarHostState], the newest
+ * replacing the one shown.
+ */
+@Composable
+private fun PinnedEffects(
+    viewModel: PinnedMessagesViewModel,
+    snackbarHostState: SnackbarHostState,
+    onBack: () -> Unit,
+    onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
+    openFile: Context.(path: String, mimeType: String?, chooserTitle: String) -> ExternalFileResult,
+) {
     val currentOnBack by rememberUpdatedState(onBack)
     val currentOnOpenMedia by rememberUpdatedState(onOpenMedia)
     val context = LocalContext.current
@@ -82,6 +121,10 @@ internal fun PinnedMessagesRoute(
                         copiedNotice(resources)
                     }
 
+                    PinnedPageEffect.PlaybackFailed -> {
+                        resources.getString(R.string.content_playback_failed)
+                    }
+
                     PinnedPageEffect.UnpinnedAll -> {
                         resources.getString(R.string.pinned_unpinned_all)
                     }
@@ -95,20 +138,6 @@ internal fun PinnedMessagesRoute(
                 snackbar = launch { snackbarHostState.showSnackbar(message) }
             }
         }
-    }
-    PinnedMessagesScreen(
-        state = state,
-        onEvent = viewModel::onEvent,
-        onBack = onBack,
-        modifier = modifier,
-        transfers = viewModel.transfers,
-        snackbarHostState = snackbarHostState,
-    )
-    if (state.confirmUnpinAll) {
-        UnpinAllAlert(
-            onConfirm = { viewModel.onEvent(PinnedPageEvent.ConfirmUnpinAll) },
-            onDismiss = { viewModel.onEvent(PinnedPageEvent.DismissUnpinAll) },
-        )
     }
 }
 

@@ -70,15 +70,16 @@ internal fun PinnedPageList(
         states?.invoke(this)
         items(items, key = { it.key }, contentType = { it.contentType }) { item ->
             val itemModifier = Modifier.entry(this, motionScheme, item.topSpacing(spacing.small, spacing.extraSmall))
-            ChatItemRow(item, transferStates, playback = null, resources, onBubbleEvent, itemModifier)
+            ChatItemRow(item, transferStates, state.playback, resources, onBubbleEvent, itemModifier)
         }
     }
 }
 
 /**
  * The bubbles' events as the page takes them: tapped media opens in the viewer, tapped spoilers show, a reply's quote
- * jumps to the replied message in the conversation, documents download, stop and open, and a screen reader's "Copy"
- * copies. A long press jumps to the message, until the page has the conversation's message menu.
+ * jumps to the replied message in the conversation, documents download, stop and open, voice messages, songs and
+ * round videos play, and a screen reader's "Copy" copies. A long press jumps to the message, until the page has the
+ * conversation's message menu.
  */
 private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
     when (this) {
@@ -87,6 +88,9 @@ private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
         is ChatEvent.DownloadFile -> PinnedPageEvent.DownloadFile(fileId)
         is ChatEvent.CancelDownload -> PinnedPageEvent.CancelDownload(fileId)
         is ChatEvent.OpenFile -> PinnedPageEvent.OpenFile(messageId, fileId)
+        is ChatEvent.PlayPause -> PinnedPageEvent.PlayPause(messageId)
+        is ChatEvent.Seek -> PinnedPageEvent.Seek(messageId, fraction)
+        ChatEvent.ChangePlaybackSpeed -> PinnedPageEvent.ChangePlaybackSpeed
         is ChatEvent.OpenReply -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.ShowMessageActions -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.Copy -> PinnedPageEvent.Copy(messageId)
