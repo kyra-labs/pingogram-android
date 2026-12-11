@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkInteractionListener
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.ui.text.FormattedTextStyles
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
 import dev.kyralabs.pingogram.core.ui.text.dateTimeOf
@@ -84,11 +85,11 @@ internal class HueStyle(
 )
 
 /**
- * The bubbles' theme, with the sender hues' styles, vivid where [vividHues] (the group's size and "Group bubbles" in
- * Appearance decide, `GroupBubbles.isVivid`).
+ * The bubbles' theme, with the sender hues' styles as Appearance's "Group bubbles" ([groupBubbles]) says: none for
+ * [GroupBubbles.Default], tinted or filled with the hues otherwise.
  */
 @Composable
-internal fun rememberBubbleTheme(vividHues: Boolean = true): BubbleTheme {
+internal fun rememberBubbleTheme(groupBubbles: GroupBubbles = GroupBubbles.Vibrant): BubbleTheme {
     val hueColors = MaterialTheme.pingogramColors.senderHues
     val bubbles = MaterialTheme.pingogramColors
     val incoming = bubbles.incomingBubble
@@ -102,7 +103,12 @@ internal fun rememberBubbleTheme(vividHues: Boolean = true): BubbleTheme {
         rememberFormattedTextStyles(codeBackground = selected.block, spoilerColor = selected.spoiler)
     // The bubbles' shapes with the corners chosen in Chat appearance (docs/DESIGN_SYSTEM.md §4).
     val shapes = MaterialTheme.chatStyle.bubbleShapes
-    val hues = remember(hueColors, incomingText) { hueStyles(hueColors, incomingText) }
+    val hasHues = groupBubbles.hasHues
+    val hues =
+        remember(hueColors, incomingText, hasHues) {
+            if (hasHues) hueStyles(hueColors, incomingText) else emptyList()
+        }
+    val vividHues = groupBubbles.isVibrant
     // Channel posts on a warm container (docs/DESIGN_SYSTEM.md §13.7).
     val postColors = MaterialTheme.pingogramColors.channelPostBubble
     val channelPost = remember(postColors, incomingText) { bubbleStyleOf(postColors, incomingText) }
@@ -210,7 +216,7 @@ internal fun rememberBubbleResources(
     shortcuts: MessageShortcuts,
     mediaDownloads: MediaDownloads = MediaDownloads(),
     lift: MessageLiftState = remember { MessageLiftState() },
-    vividHues: Boolean = true,
+    groupBubbles: GroupBubbles = GroupBubbles.Vibrant,
     showsUpdateLink: Boolean = false,
     canTranscribe: Boolean = false,
     dragOut: MessageDragOut? = null,
@@ -219,7 +225,7 @@ internal fun rememberBubbleResources(
     share: ShareButtonStyle = rememberShareButtonStyle(),
     onMention: (MentionTarget) -> Unit = {},
 ): BubbleResources {
-    val theme = rememberBubbleTheme(vividHues)
+    val theme = rememberBubbleTheme(groupBubbles)
     val texts = remember { AnnotatedTextCache() }
     val onLinkClick = rememberLinkOpener()
     val onMentionClick = rememberMentionOpener(onMention, onDateTime)

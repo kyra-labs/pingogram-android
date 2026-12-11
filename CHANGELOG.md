@@ -36,6 +36,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   leave with the same motion as the rest of the app.
 - Settings pages show icons only beside actions (such as "Add" or "Back up now") and items (such as a folder or a
   sticker set), so each page's rows line up; Privacy and security shows none. Settings itself keeps its icons.
+- Appearance: "Group bubbles" offers Default, Tinted and Vibrant. Default, now the default, shows a group's
+  bubbles as a private chat's, with each sender's name in color; Automatic is gone, and those who had it get Default.
 - Pinned messages: the page no longer has filter chips; search finds pinned messages by their words, as before.
 - Pinned messages: the page's top bar is the chat's, with "Pinned messages" over how many there are, above the
   messages' rounded sheet. Search moved to "More options", beside "Unpin all".
@@ -60,6 +62,14 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: a long press on a pinned message opens the chat's message menu over the page. Reacting, copying,
   seeing who reacted, unpinning and deleting happen on the page; replying, editing, forwarding and the other actions
   that need the chat open it at that message with the action started.
+- Opening a photo, video or GIF from a chat and closing it again is smoother. Stickers, GIFs and typing dots in the
+  chat hold still meanwhile, and the photo stays solid as it shrinks back into its bubble.
+- Chat appearance: message text can be as small as 75%, down from 85% (#1010).
+
+### Removed
+
+- The Feed: the Feed tab, its page and Settings → Chat folders → "Show Feed tab". Catch-up and Mentions & replies
+  stay.
 
 ### Fixed
 
@@ -76,14 +86,6 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: the page's back and "More options" buttons are the chat's filled round buttons, and its search
   bar fades in and out as the chat's does.
 - Pinned messages: in a group, the page's bubbles follow Chat appearance's group bubble colors, as the chat's do.
-
-### Removed
-
-- The Feed: the Feed tab, its page and Settings → Chat folders → "Show Feed tab". Catch-up and Mentions & replies
-  stay.
-
-### Fixed
-
 - A new message at the bottom of a chat fades in as the messages above it move up, instead of appearing at once.
 - In a channel or topic you can only read, the last message no longer sits under the navigation bar.
 - A chat's messages, its empty state and an error fade into one another instead of switching at once.

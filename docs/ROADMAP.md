@@ -389,8 +389,8 @@ Ripples stay the platform's own, as overscroll does: One UI draws its own effect
 Settings and features:
 - [x] The Feed removed, with its code; CO-01, DV-01 and the Feed's other findings go with it (2026-12-09)
 - [x] A Chats setting to show or hide Catch-up, on by default (2026-12-09)
-- [ ] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
-  removed
+- [x] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
+  removed (2026-12-11)
 - [x] Shouts: a setting with a one-line explanation and a small preview, on by default
 - [ ] Voice messages and music keep playing in the background, with a media session and its controls (NA-01). It adds a
   foreground-service permission, which the owner approved; the owner merges that PR
@@ -422,7 +422,7 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
   indicator in the Chats header while a proxy is on, opening the list, if the owner approves its design (#1393, #1397)
 - [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
 - [ ] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010)
-- [ ] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010)
+- [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
 
 ## Later
 
