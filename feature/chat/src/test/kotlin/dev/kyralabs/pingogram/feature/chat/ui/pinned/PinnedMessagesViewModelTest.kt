@@ -302,7 +302,7 @@ class PinnedMessagesViewModelTest {
             send(viewModel, PinnedPageEvent.Jump(2))
 
             assertEquals(listOf(PinnedPageEffect.Leave), effects)
-            assertEquals(2L, jumps.take(PRIVATE_CHAT, topic))
+            assertEquals(2L, jumps.take(PRIVATE_CHAT, topic)?.messageId)
         }
 
     @Test
@@ -442,7 +442,7 @@ class PinnedMessagesViewModelTest {
                 ),
                 effects,
             )
-            assertEquals(2L, jumps.take(PRIVATE_CHAT, null))
+            assertEquals(2L, jumps.take(PRIVATE_CHAT, null)?.messageId)
         }
 
     @Test
