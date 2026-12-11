@@ -395,8 +395,7 @@ internal fun ChatUiState.withPollChoices(
     copies: OverlayCopies = OverlayCopies(),
 ): ChatUiState {
     val content = content as? ChatContent.Content ?: return this
-    val items = content.items.withPollChoices(choices, copies) ?: return this
-    return copy(content = content.copy(items = items))
+    return content.items.withPollChoices(choices, copies)?.let { copy(content = content.copy(items = it)) } ?: this
 }
 
 /**

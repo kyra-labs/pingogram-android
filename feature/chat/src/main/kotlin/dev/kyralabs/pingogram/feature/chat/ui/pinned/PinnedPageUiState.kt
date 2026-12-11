@@ -60,6 +60,5 @@ internal fun PinnedPageUiState.withPollChoices(
     copies: OverlayCopies,
 ): PinnedPageUiState {
     val content = content as? PinnedPageContent.Content ?: return this
-    val items = content.items.withPollChoices(choices, copies) ?: return this
-    return copy(content = PinnedPageContent.Content(items))
+    return content.items.withPollChoices(choices, copies)?.let { copy(content = PinnedPageContent.Content(it)) } ?: this
 }
