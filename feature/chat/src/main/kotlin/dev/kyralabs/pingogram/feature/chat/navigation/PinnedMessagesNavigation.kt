@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.navigation
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageNavigation
 import dev.kyralabs.pingogram.core.navigation.ChatRoute as ChatDestination
@@ -31,7 +32,9 @@ fun NavGraphBuilder.pinnedMessagesScreen(
             onOpenMessage = { chatId, messageId -> onOpenChat(ChatDestination(chatId, messageId = messageId)) },
             onOpenThread = { chatId, topic -> onOpenChat(destinationOf(chatId, topic)) },
         )
-    composable<PinnedMessagesRoute> { PinnedMessagesScreenRoute(navigation) }
+    composable<PinnedMessagesRoute> { entry ->
+        PinnedMessagesScreenRoute(entry.toRoute<PinnedMessagesRoute>().chatId, navigation)
+    }
 }
 
 /** Pushes the page [route] of a conversation's pinned messages, unless it is shown already. */
