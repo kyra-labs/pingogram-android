@@ -11,7 +11,6 @@ import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.time.WallClock
-import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
@@ -38,13 +37,10 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
-import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel.Companion.LATEST_RELEASE_URL
-import dev.kyralabs.pingogram.feature.chat.ui.MessageState
 import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
-import dev.kyralabs.pingogram.feature.chat.ui.ReplyState
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
 import dev.kyralabs.pingogram.feature.chat.ui.openLocation
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
@@ -80,7 +76,6 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.util.Locale
 import javax.inject.Inject
 
@@ -108,11 +103,10 @@ import javax.inject.Inject
  * - **Polls** take votes, keep the answers checked in a poll with several answers until they are sent, and show who
  *   voted ([votersSheet]), as in the conversation ([ChatPolls]).
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
- * "Unpin
- *   all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's `unpinAllChatMessages`
- *   is. Refusals are snackbars ([PinnedPageEffect.ShowError]).
+ *   "Unpin all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's
+ *   `unpinAllChatMessages` is. Refusals are snackbars ([PinnedPageEffect.ShowError]).
  *
- * Mapped on [dispatcher], while the screen collects and 5 s after.
+ * Mapped on [dispatcher] by [PinnedPageStates], while the screen collects and 5 s after.
  */
 @Suppress("LongParameterList") // The chat and where its pins come from and go, and the clock and formats tests replace.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -133,10 +127,10 @@ class PinnedMessagesViewModel internal constructor(
     pollRepository: PollRepository,
     private val actions: MessageActionRepository,
     private val jumps: PinnedJumps,
-    private val clock: WallClock,
-    private val timePatterns: TimePatterns,
+    clock: WallClock,
+    timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
-    private val locale: () -> Locale,
+    locale: () -> Locale,
     log: ChatLog,
 ) : ViewModel() {
     @Inject
@@ -190,9 +184,7 @@ class PinnedMessagesViewModel internal constructor(
 
     private val confirmUnpinAll = MutableStateFlow(false)
 
-    private var timeFormatter: ChatTimeFormatter? = null
-
-    private val mapper = PinnedItemMapper()
+    private val states = PinnedPageStates(clock, timePatterns, locale)
 
     /** The messages the pins reply to, fetched where they are not pins themselves. */
     private val replies = RepliedMessages(chatId, messageRepository, viewModelScope)
@@ -308,8 +300,12 @@ class PinnedMessagesViewModel internal constructor(
             referencedChats,
         ) { users, myUserId, chats -> ChatPeople(users, myUserId, chats) }
 
-    private val search: Flow<Search> =
-        combine(savedState.getStateFlow(KEY_SEARCHING, false), savedState.getStateFlow(KEY_QUERY, ""), ::Search)
+    private val search: Flow<PinnedPageStates.Search> =
+        combine(
+            savedState.getStateFlow(KEY_SEARCHING, false),
+            savedState.getStateFlow(KEY_QUERY, ""),
+            PinnedPageStates::Search,
+        )
 
     val uiState: StateFlow<PinnedPageUiState> =
         combine(
@@ -319,14 +315,14 @@ class PinnedMessagesViewModel internal constructor(
                 people,
                 replies.state,
                 revealedSpoilers,
-                ::Sources,
+                PinnedPageStates::Sources,
             ),
             search,
             canUnpin,
             confirmUnpinAll,
             clock.minutes,
         ) { sources, search, canUnpin, confirm, now ->
-            state(sources, search, canUnpin, confirm, now)
+            states.state(sources, search, canUnpin, confirm, now)
         }.flowOn(dispatcher)
             // After the mapping, so the player's changes do not map the pins again.
             .combine(playback.state) { state, playback -> state.copy(playback = playback) }
@@ -421,80 +417,6 @@ class PinnedMessagesViewModel internal constructor(
             }
         }
     }
-
-    /** Runs on the dispatcher: the count and the bubbles. */
-    private fun state(
-        sources: Sources,
-        search: Search,
-        canUnpin: Boolean,
-        confirm: Boolean,
-        now: Instant,
-    ): PinnedPageUiState {
-        val loaded = sources.pins?.getOrNull()
-        val query = search.query.takeIf { search.searching }.orEmpty()
-        val content =
-            when (val pins = sources.pins) {
-                null -> {
-                    PinnedPageContent.Loading
-                }
-
-                is Outcome.Failure -> {
-                    PinnedPageContent.Error(pins.error)
-                }
-
-                is Outcome.Success -> {
-                    val shown = pins.value.messages.filter { it.matches(query) }
-                    if (shown.isEmpty()) {
-                        PinnedPageContent.Empty(filtered = pins.value.messages.isNotEmpty())
-                    } else {
-                        PinnedPageContent.Content(mapper.map(sources.itemSources(shown, now)))
-                    }
-                }
-            }
-        return PinnedPageUiState(
-            chatTitle = sources.chat.title,
-            total = loaded?.totalCount ?: 0,
-            reachedOldest = loaded?.reachedOldest ?: true,
-            searching = search.searching,
-            query = search.query,
-            content = content,
-            canUnpin = canUnpin,
-            confirmUnpinAll = confirm,
-            canCopy = !sources.chat.hasProtectedContent,
-        )
-    }
-
-    private fun Sources.itemSources(
-        shown: List<Message>,
-        now: Instant,
-    ): PinnedSources {
-        val history = ChatHistory(shown.toImmutableList(), reachedStart = true)
-        return PinnedSources(chat, MessageState(history, this.replies, this.revealedSpoilers), people, now, formatter())
-    }
-
-    /** The formatter for the current time zone, language and clock setting, which can change while the app runs. */
-    private fun formatter(): ChatTimeFormatter {
-        val zone = clock.zone()
-        val locale = locale()
-        val is24HourClock = timePatterns.is24HourClock()
-        return timeFormatter?.takeIf { it.isFor(zone, locale, is24HourClock) }
-            ?: ChatTimeFormatter(zone, locale, is24HourClock, timePatterns).also { timeFormatter = it }
-    }
-
-    /** The pins, what they name and reply to, and their spoilers shown. */
-    private class Sources(
-        val pins: Outcome<PinnedMessages>?,
-        val chat: Chat,
-        val people: ChatPeople,
-        val replies: Map<Long, ReplyState>,
-        val revealedSpoilers: Set<Long>,
-    )
-
-    /** Whether the search is open, and its words. */
-    private data class Search(
-        val searching: Boolean,
-        val query: String,
-    )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
