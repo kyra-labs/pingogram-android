@@ -44,12 +44,23 @@ import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
+import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.BarAction
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
+import dev.kyralabs.pingogram.feature.chat.ui.LiftedBubble
+import dev.kyralabs.pingogram.feature.chat.ui.LiftedMessageMenu
+import dev.kyralabs.pingogram.feature.chat.ui.MessageActionsBottomSheet
+import dev.kyralabs.pingogram.feature.chat.ui.MessageActionsSheet
+import dev.kyralabs.pingogram.feature.chat.ui.MessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.MoreMenu
+import dev.kyralabs.pingogram.feature.chat.ui.PausedUnderMenu
 import dev.kyralabs.pingogram.feature.chat.ui.TonalBarButton
+import dev.kyralabs.pingogram.feature.chat.ui.blurBehindMenu
+import dev.kyralabs.pingogram.feature.chat.ui.liftedBubble
+import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.search.SearchTopBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.titleHeight
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationBackdropBox
@@ -63,7 +74,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * conversation's compact top bar ("Pinned messages" over Telegram's count, back, and "More options" with the search and
  * "Unpin all" where the user may unpin), which the search bar replaces while searching; below it, on the
  * conversation's sheet with its rounded corners, [PinnedPageList] from the bottom up, opening at the newest pin, or a
- * loading indicator once loading takes a moment, the empty state, or an error with "Try again".
+ * loading indicator once loading takes a moment, the empty state, or an error with "Try again". The conversation's
+ * message menu ([actions]) floats over the blurred page with the pin a long press lifted ([lift]), or opens in its
+ * sheet for screen readers and short windows, as in the conversation.
  */
 @Composable
 internal fun PinnedMessagesScreen(
@@ -74,24 +87,39 @@ internal fun PinnedMessagesScreen(
     transfers: ChatTransfers = ChatTransfers.None,
     listState: LazyListState = rememberScrollingListState(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    actions: MessageActionsSheet? = null,
+    lift: MessageLiftState = rememberMessageLiftState(),
 ) {
     val query = rememberTextFieldState(state.query)
     LaunchedEffect(query) { snapshotFlow { query.text.toString() }.collect { onEvent(PinnedPageEvent.Search(it)) } }
+    val resources = rememberPinnedBubbleResources(state.canCopy, state.groupMemberCount, lift)
+    val items = (state.content as? PinnedPageContent.Content)?.items ?: persistentListOf()
+    val lifted = liftedBubble(actions, items, lift)
+    val onMenuEvent: (ChatEvent) -> Unit = remember(onEvent) { { event -> onEvent(PinnedPageEvent.Menu(event)) } }
     // Over a Telegram wallpaper the wallpaper fills the window, blurred behind the top bar, as in the conversation.
     ConversationBackdropBox(modifier) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = { ConversationBarSlot { barColor -> PinnedTopBar(state, query, onEvent, onBack, barColor) } },
-            // The sheet paints the bar's container around itself (ContentSheet), as the conversation's does.
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-        ) { innerPadding ->
-            ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
-                PinnedBody(state, onEvent, transfers, listState, padding)
+        PausedUnderMenu(lift) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize().blurBehindMenu(lift, MaterialTheme.sizes.messageMenuBlur),
+                topBar = { ConversationBarSlot { barColor -> PinnedTopBar(state, query, onEvent, onBack, barColor) } },
+                // The sheet paints the bar's container around itself (ContentSheet), as the conversation's does.
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+            ) { innerPadding ->
+                ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
+                    val states = pinnedStates(state.content, onEvent)
+                    PinnedPageList(state, items, listState, padding, onEvent, transfers, states, resources)
+                }
+            }
+        }
+        if (lifted != null) {
+            LiftedMessageMenu(actions, lifted, lift, onMenuEvent) { privacy ->
+                LiftedBubble(lifted, transfers, state.playback, resources, privacy)
             }
         }
     }
+    if (lifted == null) actions?.let { MessageActionsBottomSheet(it, onMenuEvent) }
 }
 
 /**
@@ -171,29 +199,20 @@ private fun PinnedMoreMenu(
     MoreMenu(items = search, destructive = unpinAll)
 }
 
-/** The list with the content's pins, or with its state in their place. */
-@Composable
-private fun PinnedBody(
-    state: PinnedPageUiState,
+/** The list's loading, empty or error state in the place of the pins; null while there are pins. */
+private fun pinnedStates(
+    content: PinnedPageContent,
     onEvent: (PinnedPageEvent) -> Unit,
-    transfers: ChatTransfers,
-    listState: LazyListState,
-    contentPadding: PaddingValues,
-) {
-    val content = state.content
-    val items = (content as? PinnedPageContent.Content)?.items ?: persistentListOf()
-    val states: (LazyListScope.() -> Unit)? =
-        when (content) {
-            is PinnedPageContent.Content -> {
-                null
-            }
-
-            else -> {
-                { item(key = "state", contentType = "state") { PinnedState(content, onEvent) } }
-            }
+): (LazyListScope.() -> Unit)? =
+    when (content) {
+        is PinnedPageContent.Content -> {
+            null
         }
-    PinnedPageList(state, items, listState, contentPadding, onEvent, transfers, states)
-}
+
+        else -> {
+            { item(key = "state", contentType = "state") { PinnedState(content, onEvent) } }
+        }
+    }
 
 /** Loading after a moment, the empty states, or the error with "Try again", in the rest of the viewport. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

@@ -109,14 +109,6 @@ sealed interface PinnedPageEvent {
         val event: ChatEvent,
     ) : PinnedPageEvent
 
-    data class Copy(
-        val messageId: Long,
-    ) : PinnedPageEvent
-
-    data class Unpin(
-        val messageId: Long,
-    ) : PinnedPageEvent
-
     /** "Unpin all" in the top bar's menu: asks first. */
     data object UnpinAll : PinnedPageEvent
 

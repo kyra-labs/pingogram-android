@@ -34,15 +34,23 @@ import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.core.ui.wallpaper.PhotoSeedEffect
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
+import dev.kyralabs.pingogram.feature.chat.ui.DeleteMessagesAlert
+import dev.kyralabs.pingogram.feature.chat.ui.OnDemand
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.content.LocalVideoNoteSurface
 import dev.kyralabs.pingogram.feature.chat.ui.copiedNotice
 import dev.kyralabs.pingogram.feature.chat.ui.copyPlainText
+import dev.kyralabs.pingogram.feature.chat.ui.interactions.MessageInteractionsOnDemand
+import dev.kyralabs.pingogram.feature.chat.ui.interactions.MessageInteractionsRequest
 import dev.kyralabs.pingogram.feature.chat.ui.openMap
 import dev.kyralabs.pingogram.feature.chat.ui.openedFileNotice
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersBottomSheet
+import dev.kyralabs.pingogram.feature.chat.ui.poll.StopPollAlert
 import dev.kyralabs.pingogram.feature.chat.ui.quizAnswered
+import dev.kyralabs.pingogram.feature.chat.ui.rememberOnDemand
 import dev.kyralabs.pingogram.feature.chat.ui.rememberUriOpener
+import dev.kyralabs.pingogram.feature.chat.ui.replyNotice
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ChatWallpaperViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
 import kotlinx.coroutines.Job
@@ -57,7 +65,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * downloaded document in another app through [openFile], or a snackbar says that no app can. What plays pauses when
  * the page stops, and a round video message draws on the page's player. Polls show their voters' sheet, open their
  * links and answer a quiz with the conversation's haptic. All of it shows in chat [chatId]'s wallpaper and its colors,
- * as the conversation does ([PinnedPageWallpaper]).
+ * as the conversation does ([PinnedPageWallpaper]). The conversation's message menu shows over the page, with its
+ * questions before a pin is deleted or a poll stopped, and who saw or reacted to a pin ([PinnedMenuOverlays]).
  */
 @Composable
 internal fun PinnedMessagesRoute(
@@ -74,11 +83,13 @@ internal fun PinnedMessagesRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    PinnedEffects(viewModel, snackbarHostState, navigation, openFile)
+    val interactions = rememberOnDemand<MessageInteractionsRequest>()
+    PinnedEffects(viewModel, snackbarHostState, navigation, openFile, interactions::send)
     // What plays pauses while another screen covers the page or the app is in the background.
     LifecycleStartEffect(viewModel) { onStopOrDispose { viewModel.onEvent(PinnedPageEvent.Stopped) } }
     val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
     val votersSheet by viewModel.votersSheet.collectAsStateWithLifecycle()
+    val actions by viewModel.messageActions.collectAsStateWithLifecycle()
     PinnedPageWallpaper(wallpaperViewModel) {
         CompositionLocalProvider(LocalVideoNoteSurface provides videoNoteSurface) {
             PinnedMessagesScreen(
@@ -88,8 +99,10 @@ internal fun PinnedMessagesRoute(
                 modifier = modifier,
                 transfers = viewModel.transfers,
                 snackbarHostState = snackbarHostState,
+                actions = actions,
             )
         }
+        PinnedMenuOverlays(viewModel, interactions, "pinned-$chatId", navigation)
         votersSheet?.let { sheet ->
             PollVotersBottomSheet(sheet) { event ->
                 if (event is PollEvent) viewModel.onEvent(PinnedPageEvent.Poll(event))
@@ -123,8 +136,36 @@ private fun PinnedPageWallpaper(
 }
 
 /**
+ * What the page's message menu shows over it: the question before a pin is deleted, the one before a poll is stopped,
+ * and who saw or reacted to a pin ([interactions], its view model keyed by [key], made at the first request).
+ */
+@Composable
+private fun PinnedMenuOverlays(
+    viewModel: PinnedMessagesViewModel,
+    interactions: OnDemand<MessageInteractionsRequest>,
+    key: String,
+    navigation: PinnedPageNavigation,
+) {
+    val deleteDialog by viewModel.deleteDialog.collectAsStateWithLifecycle()
+    val stopPollDialog by viewModel.stopPollDialog.collectAsStateWithLifecycle()
+    val onMenuEvent: (ChatEvent) -> Unit = { event -> viewModel.onEvent(PinnedPageEvent.Menu(event)) }
+    deleteDialog?.let { dialog ->
+        DeleteMessagesAlert(
+            dialog = dialog,
+            onConfirm = { onMenuEvent(ChatEvent.ConfirmDelete(it)) },
+            onDismiss = { onMenuEvent(ChatEvent.DismissDelete) },
+        )
+    }
+    if (stopPollDialog != null) {
+        StopPollAlert { event -> if (event is PollEvent) viewModel.onEvent(PinnedPageEvent.Poll(event)) }
+    }
+    MessageInteractionsOnDemand(interactions, key, navigation.onOpenProfile, navigation.onOpenChat)
+}
+
+/**
  * Turns [viewModel]'s effects into what the page does: going where [navigation] says, another app through [openFile],
- * links, haptics, the clipboard, and snackbars on [snackbarHostState], the newest replacing the one shown.
+ * links, haptics, the clipboard, who saw or reacted to a pin ([onOpenInteractions]), and snackbars on
+ * [snackbarHostState], the newest replacing the one shown.
  */
 @Composable
 private fun PinnedEffects(
@@ -132,6 +173,7 @@ private fun PinnedEffects(
     snackbarHostState: SnackbarHostState,
     navigation: PinnedPageNavigation,
     openFile: Context.(path: String, mimeType: String?, chooserTitle: String) -> ExternalFileResult,
+    onOpenInteractions: (MessageInteractionsRequest) -> Unit,
 ) {
     val currentNavigation by rememberUpdatedState(navigation)
     val context = LocalContext.current
@@ -155,6 +197,16 @@ private fun PinnedEffects(
                     effect is PinnedPageEffect.CopyText -> {
                         context.copyPlainText(effect.text)
                         copiedNotice(resources)
+                    }
+
+                    // Edits, the only effects that pick a replacement, go to the conversation.
+                    effect is PinnedPageEffect.Reply -> {
+                        context.replyNotice(effect.effect, resources, Context::copyPlainText) { false }
+                    }
+
+                    effect is PinnedPageEffect.OpenInteractions -> {
+                        onOpenInteractions(effect.request)
+                        ""
                     }
 
                     effect is PinnedPageEffect.OpenUrl -> {
