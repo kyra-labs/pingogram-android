@@ -3,8 +3,10 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -80,6 +82,24 @@ class PinnedPageListTest {
         composeRule.waitForIdle()
 
         assertEquals(1, asked())
+    }
+
+    @Test
+    fun `every pin has a jump button in the share button's place, which jumps to it`() {
+        val events = mutableListOf<PinnedPageEvent>()
+        val bubbles = PinnedPagePreviewData.items.filterIsInstance<ChatItem.Bubble>()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(state = PinnedPagePreviewData.content, onEvent = events::add, onBack = {})
+            }
+        }
+
+        val buttons = composeRule.onAllNodesWithContentDescription("Jump to message", useUnmergedTree = true)
+        buttons.assertCountEquals(bubbles.size)
+        buttons[0].performClick()
+
+        assertEquals(listOf(PinnedPageEvent.Jump(bubbles.first().id)), events.filterIsInstance<PinnedPageEvent.Jump>())
+        composeRule.onAllNodesWithContentDescription("Share", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

@@ -200,6 +200,7 @@ internal fun MessageBubbleRow(
                                 uploads = uploads,
                                 onEvent = onEvent,
                                 canTranscribe = resources.canTranscribe,
+                                share = resources.share,
                             ) + reminderActions(strings, bubble, reminder, resources.shortcuts, onEvent)
                     }
                 },
@@ -216,7 +217,7 @@ internal fun MessageBubbleRow(
             isSelected = isSelected,
             modifier = Modifier.weight(1f).then(if (swipe != null) Modifier.swipeOffset(swipe) else Modifier),
             focus = focus,
-            showsShare = selection == null && bubble.showsShareButton(resources.shortcuts),
+            showsShare = selection == null && bubble.showsSideButton(resources.share, resources.shortcuts),
             privacy = privacy,
         )
     }
@@ -289,7 +290,7 @@ internal fun BubbleRowContent(
             WithShareButton(
                 isOutgoing = bubble.isOutgoing,
                 style = resources.share,
-                onShare = { onEvent(ChatEvent.Forward(bubble.id)) },
+                onShare = { onEvent(resources.share.eventFor(bubble)) },
                 modifier = aligned,
                 bubble = { messageBubble(Modifier) },
             )
@@ -317,6 +318,7 @@ private fun bubbleActions(
     uploads: ImmutableMap<Long, MessageUpload>,
     onEvent: (ChatEvent) -> Unit,
     canTranscribe: Boolean = false,
+    share: ShareButtonStyle? = null,
 ): List<CustomAccessibilityAction> {
     fun action(
         label: String,
@@ -332,7 +334,7 @@ private fun bubbleActions(
             profileAction(bubble),
             forwardSourceAction(bubble),
             threadAction(bubble),
-            shareAction(bubble, shortcuts),
+            shareAction(bubble, share, shortcuts),
         ) +
             contentActions(bubble, fileState, isPlaying) + suggestedPostActions(bubble.suggestedPost) +
             messageShortcuts(bubble, shortcuts)

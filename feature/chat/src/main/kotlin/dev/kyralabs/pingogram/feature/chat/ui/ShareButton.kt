@@ -1,5 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonColors
@@ -27,13 +29,32 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 internal fun ChatItem.Bubble.showsShareButton(shortcuts: MessageShortcuts): Boolean =
     hasShareButton && shortcuts.canForward && status != OutgoingStatus.Pending && status != OutgoingStatus.Failed
 
-/** The screen reader's "Share" action, which forwards [bubble] where its share button shows ([showsShareButton]). */
+/**
+ * Whether the button beside [ChatItem.Bubble] shows in the [style] the list gives it: the share button where
+ * [showsShareButton]; the pinned page's jump button beside every message, as all of them were sent.
+ */
+internal fun ChatItem.Bubble.showsSideButton(
+    style: ShareButtonStyle,
+    shortcuts: MessageShortcuts,
+): Boolean = if (style.jumps) true else showsShareButton(shortcuts)
+
+/** What the button beside [bubble] sends: a jump to it on the pinned page, else its forward ([ChatEvent.Forward]). */
+internal fun ShareButtonStyle.eventFor(bubble: ChatItem.Bubble): ChatEvent =
+    if (jumps) ChatEvent.JumpToMessage(bubble.id) else ChatEvent.Forward(bubble.id)
+
+/**
+ * The screen reader's action for the button beside [bubble] where it shows ([showsSideButton]): "Share", which
+ * forwards it, or on the pinned page, whose [style] jumps, "Jump to message".
+ */
 internal fun shareAction(
     bubble: ChatItem.Bubble,
+    style: ShareButtonStyle?,
     shortcuts: MessageShortcuts,
 ): ContentAction? =
-    ContentAction(R.string.message_share, ChatEvent.Forward(bubble.id)).takeIf {
-        bubble.showsShareButton(shortcuts)
+    when {
+        style?.jumps == true -> ContentAction(R.string.pinned_jump, style.eventFor(bubble))
+        bubble.showsShareButton(shortcuts) -> ContentAction(R.string.message_share, ChatEvent.Forward(bubble.id))
+        else -> null
     }
 
 /**
@@ -88,26 +109,44 @@ internal fun WithShareButton(
 /**
  * What every share button of the list shares: its colors, its icon and its label. One painter for all of them, as the
  * swipe-to-reply circle has ([SwipeReplyStyle]): a painter per button cost every channel post's composition its own.
+ * Where it [jumps], it is the pinned page's jump button in its place (`docs/DESIGN_SYSTEM.md` §13.5).
  */
 @Immutable
 internal class ShareButtonStyle(
     val colors: IconButtonColors,
     val icon: Painter,
     val label: String,
+    val jumps: Boolean = false,
 )
 
 /** The [ShareButtonStyle] of the conversation's bubbles. */
 @Composable
-internal fun rememberShareButtonStyle(): ShareButtonStyle {
+internal fun rememberShareButtonStyle(): ShareButtonStyle =
+    rememberSideButtonStyle(UiR.drawable.ic_forward, R.string.message_share, jumps = false)
+
+/**
+ * The pinned page's jump button in the share button's place (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"):
+ * the same button with Material Symbols "arrow_forward" and "Jump to message".
+ */
+@Composable
+internal fun rememberJumpButtonStyle(): ShareButtonStyle =
+    rememberSideButtonStyle(UiR.drawable.ic_arrow_forward, R.string.pinned_jump, jumps = true)
+
+@Composable
+private fun rememberSideButtonStyle(
+    @DrawableRes iconId: Int,
+    @StringRes labelId: Int,
+    jumps: Boolean,
+): ShareButtonStyle {
     val scheme = MaterialTheme.colorScheme
     val colors =
         IconButtonDefaults.filledIconButtonColors(
             containerColor = scheme.surfaceContainerHighest,
             contentColor = scheme.onSurfaceVariant,
         )
-    val icon = painterResource(UiR.drawable.ic_forward)
-    val label = stringResource(R.string.message_share)
+    val icon = painterResource(iconId)
+    val label = stringResource(labelId)
     // Not keyed on the icon: painterResource hands out a new painter of the same vector as the screen recomposes,
     // which would recompose every bubble; the first one draws the same.
-    return remember(colors, label) { ShareButtonStyle(colors, icon, label) }
+    return remember(colors, label, jumps) { ShareButtonStyle(colors, icon, label, jumps) }
 }

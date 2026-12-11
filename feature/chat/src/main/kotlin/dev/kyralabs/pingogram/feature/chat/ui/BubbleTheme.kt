@@ -201,7 +201,8 @@ internal fun BubbleResources.textOf(
 /**
  * What every bubble of the list shares ([BubbleResources]), kept while the theme, the jump state, the [shortcuts]
  * and the [lift] stay. The [mediaDownloads] go into one [BubbleDownloads] for the list's life, so a download asked for
- * keeps them too, and recomposes only the photos that show a download button.
+ * keeps them too, and recomposes only the photos that show a download button. [share] is the button beside the
+ * bubbles: the share button, or the pinned page's jump button in its place.
  */
 @Composable
 internal fun rememberBubbleResources(
@@ -215,6 +216,7 @@ internal fun rememberBubbleResources(
     dragOut: MessageDragOut? = null,
     onDateTime: (unixTime: Long) -> Unit = {},
     onCustomEmojiClick: LinkInteractionListener? = null,
+    share: ShareButtonStyle = rememberShareButtonStyle(),
     onMention: (MentionTarget) -> Unit = {},
 ): BubbleResources {
     val theme = rememberBubbleTheme(vividHues)
@@ -223,7 +225,6 @@ internal fun rememberBubbleResources(
     val onMentionClick = rememberMentionOpener(onMention, onDateTime)
     val reactions = rememberReactionToggleState()
     val swipe = rememberSwipeReplyStyle()
-    val share = rememberShareButtonStyle()
     // Taken in composition, as rememberUpdatedState does: the bubbles that read it are composed after it.
     val downloads = remember { BubbleDownloads(mediaDownloads) }.apply { update(mediaDownloads) }
     return remember(
