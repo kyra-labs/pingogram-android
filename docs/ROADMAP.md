@@ -339,7 +339,12 @@ the misses for v2.7.0):
 - [ ] Chat list scroll back under budget: P90 9.7 ms against 8 and 4 frames over 32 ms against 0 with the profile
   (v2.5.0: 7.5 ms and 1); frames past their deadline rose from 49% to 74%, while stutter stayed at 0.25%. First a
   run of v2.5.0's build and the new one side by side on the same account, to tell the code from the account and the
-  phone's temperature
+  phone's temperature. Ruled out (2026-12-11, A/B/A on the S24 Ultra): v2.5.0's cache window in place of
+  `AheadPrefetchStrategy` was within 5% of main on every percentile, inside the phone's own 10% drift; P90 10.3 ms
+  with the profile, late frames 73%, stutter 0.7%, at most 1 frame over 32 ms. Its traces put the slow frames on the
+  RenderThread: about 3.6 ms waiting for a display buffer and 3 ms flushing to the GPU, the main thread 3–4 ms; garbage
+  collection, images, disk and heat play no part. Next: GPU time per frame after the bottom fade is gone, and an audit
+  of what the chat list draws (overdraw, layers)
 - [ ] `CallsAndStoriesBenchmark.recentCalls` measures frames: its trace had none in either mode
 - [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
   Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
