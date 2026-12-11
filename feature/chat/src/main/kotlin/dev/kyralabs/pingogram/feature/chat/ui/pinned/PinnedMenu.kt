@@ -125,7 +125,7 @@ internal class PinnedMenu(
         handOver(messageId, event)
     }
 
-    /** Where the menu's snackbars and other effects go ([onEffect]), and its actions for the conversation ([handOver]). */
+    /** Where the menu's snackbars and other effects go ([onEffect]), and what it hands on ([handOver]). */
     class Output(
         val handOver: (messageId: Long, event: ChatEvent) -> Unit,
         val onEffect: (ChatEffect) -> Unit,
