@@ -35,8 +35,9 @@ import kotlinx.coroutines.launch
 /**
  * The voice messages, round video messages and songs of the chats as they play (`REQUIREMENTS.md` FR-C4): one at a
  * time in the whole app, which has one of these ([PlayerModule]), on an [AudioPlayer], from files the [account]
- * downloads. [state] is the message in the player and its chat. Screens play through a [ScreenPlayback] of their own, which sees its chat's message only; the screen
- * that last played, paused or moved a message owns it, and finds it, the next voice message and where failures go.
+ * downloads. [state] is the message in the player and its chat. Screens play through a [ScreenPlayback] of their
+ * own, which sees its chat's message only; the screen that last played, paused or moved a message owns it, and finds
+ * it, the next voice message and where failures go.
  *
  * - **Play and pause** ([playPause]) toggle the message in the player; another message stops it and plays instead.
  *   A file that is not on the device downloads at visible priority first and plays once it is there; the message
@@ -57,8 +58,7 @@ import kotlinx.coroutines.launch
  *
  * Main thread only, like the player. A failed download or speed not saved goes to the owner's
  * [ScreenPlayback.onError]; a file the player cannot play to its [ScreenPlayback.onPlaybackFailed], and to [log]
- * without user data. Public only
- * because the view models' injected constructors take it.
+ * without user data. Public only because the view models' injected constructors take it.
  */
 class ChatPlayback internal constructor(
     private val player: AudioPlayer,
@@ -227,7 +227,15 @@ class ChatPlayback internal constructor(
         val session = Session(owner, messageId, startFraction)
         this.session = session
         publish()
-        if (accountWatch == null) accountWatch = scope.launch { account.ends().first().also { onAccountEnded() } }
+        if (accountWatch == null) {
+            accountWatch =
+                scope.launch {
+                    // The account logged out, or another one became active: nothing of it plays on.
+                    account.ends().first()
+                    stop()
+                    freePlayer()
+                }
+        }
         session.preparing =
             scope.launch {
                 savingSpeed?.join()
@@ -250,12 +258,6 @@ class ChatPlayback internal constructor(
         accountWatch?.cancel()
         accountWatch = null
         player.release()
-    }
-
-    /** The account logged out, or another one became active: nothing of it plays on. */
-    private fun onAccountEnded() {
-        stop()
-        freePlayer()
     }
 
     /** Ends the session: stops waiting for its file, the ticker, and the player. */
