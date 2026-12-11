@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.feature.chat.ui.pinned
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.FileRef
+import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
@@ -12,6 +14,7 @@ import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.CHANNEL_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ME
@@ -24,6 +27,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.replyTo
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.FakeChatRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakeFileRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
@@ -31,6 +35,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeTimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.FakeUserRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeWallClock
 import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
+import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,6 +68,7 @@ class PinnedMessagesViewModelTest {
     private val users = FakeUserRepository().apply { myUserId.value = ME }
     private val pinned = FakePinnedMessageRepository()
     private val messages = FakeMessageRepository()
+    private val files = FakeFileRepository()
     private val actions = FakeMessageActionRepository()
     private val jumps = PinnedJumps()
     private val clock = FakeWallClock(NOW)
@@ -92,6 +98,7 @@ class PinnedMessagesViewModelTest {
                 chatRepository = chats,
                 userRepository = users,
                 messageRepository = messages,
+                fileRepository = files,
                 actions = actions,
                 jumps = jumps,
                 clock = clock,
@@ -100,6 +107,7 @@ class PinnedMessagesViewModelTest {
                 locale = { Locale.US },
             )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.transfers.fileStates.collect {} }
         runCurrent()
         return viewModel
     }
@@ -279,6 +287,52 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
+    fun `a pinned document downloads and stops, and a failed request says why`() =
+        runTest {
+            val document = ContentPreviewData.document("report", "application/pdf")
+            val fileId = document.document.file.id
+            pinned.setPinned(PRIVATE_CHAT, message(1, date = NOW, content = document))
+            files.onCancel = { Outcome.Failure(DomainError.NotFound) }
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.DownloadFile(fileId))
+            send(viewModel, PinnedPageEvent.CancelDownload(fileId))
+
+            assertEquals(listOf("download:$fileId:Requested", "cancel:$fileId"), files.calls)
+            assertEquals(listOf(PinnedPageEffect.ShowError(DomainError.NotFound)), effects)
+        }
+
+    @Test
+    fun `a downloaded pinned document opens in another app, a picture sent as a file in the media viewer`() =
+        runTest {
+            val document = ContentPreviewData.document("report", "application/pdf").withFile(FILE_REPORT)
+            val picture = ContentPreviewData.imageDocument.withFile(FILE_PICTURE)
+            val notDownloaded = ContentPreviewData.document("notes", "").withFile(FILE_NOTES)
+            pinned.setPinned(
+                PRIVATE_CHAT,
+                message(3, date = NOW, content = document),
+                message(2, date = NOW, content = picture),
+                message(1, date = NOW, content = notDownloaded),
+            )
+            files.setFile(document.document.file.id, FileState.Downloaded(path = "/files/documents/report", size = 4))
+            files.setFile(picture.document.file.id, FileState.Downloaded(path = "/files/documents/IMG.jpg", size = 4))
+            files.setFile(notDownloaded.document.file.id, FileState.NotDownloaded(size = 4, canBeDownloaded = true))
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.OpenFile(messageId = 3, fileId = document.document.file.id))
+            send(viewModel, PinnedPageEvent.OpenFile(messageId = 2, fileId = picture.document.file.id))
+            send(viewModel, PinnedPageEvent.OpenFile(messageId = 1, fileId = notDownloaded.document.file.id))
+
+            val opened = ChatEffect.OpenFile("/files/documents/report", "application/pdf")
+            assertEquals(
+                listOf(PinnedPageEffect.OpenFile(opened), PinnedPageEffect.OpenMedia(PRIVATE_CHAT, 2)),
+                effects,
+            )
+        }
+
+    @Test
     fun `copy sends the message's text to the clipboard`() =
         runTest {
             pinThree()
@@ -339,6 +393,10 @@ class PinnedMessagesViewModelTest {
         )
     }
 
+    /** The document with a file of its own, [fileId], so that several can be pinned at once. */
+    private fun MessageContent.Document.withFile(fileId: Int): MessageContent.Document =
+        copy(document = document.copy(file = FileRef(fileId, size = 4)))
+
     private fun text(
         id: Long,
         text: String,
@@ -362,5 +420,11 @@ class PinnedMessagesViewModelTest {
             date = date,
             content = MessageContent.Text(FormattedText(text, persistentListOf(entity)), linkPreview = null),
         )
+    }
+
+    private companion object {
+        const val FILE_REPORT = 701
+        const val FILE_PICTURE = 702
+        const val FILE_NOTES = 703
     }
 }

@@ -46,6 +46,7 @@ internal fun PinnedPageList(
     listState: LazyListState,
     contentPadding: PaddingValues,
     onEvent: (PinnedPageEvent) -> Unit,
+    transfers: ChatTransfers = ChatTransfers.None,
     states: (LazyListScope.() -> Unit)? = null,
 ) {
     val spacing = MaterialTheme.spacing
@@ -55,7 +56,7 @@ internal fun PinnedPageList(
     val canCopy = state.canCopy
     val resources =
         rememberBubbleResources(rememberMessageJumpState(), remember(canCopy) { MessageShortcuts(canCopy = canCopy) })
-    val transfers = ChatTransfers.None.collect()
+    val transferStates = transfers.collect()
     val listPadding =
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
     if (!state.reachedOldest && items.isNotEmpty()) LoadOlderNearTop(listState, onEvent)
@@ -69,20 +70,23 @@ internal fun PinnedPageList(
         states?.invoke(this)
         items(items, key = { it.key }, contentType = { it.contentType }) { item ->
             val itemModifier = Modifier.entry(this, motionScheme, item.topSpacing(spacing.small, spacing.extraSmall))
-            ChatItemRow(item, transfers, playback = null, resources, onBubbleEvent, itemModifier)
+            ChatItemRow(item, transferStates, playback = null, resources, onBubbleEvent, itemModifier)
         }
     }
 }
 
 /**
  * The bubbles' events as the page takes them: tapped media opens in the viewer, tapped spoilers show, a reply's quote
- * jumps to the replied message in the conversation, and a screen reader's "Copy" copies. A long press jumps to the
- * message, until the page has the conversation's message menu.
+ * jumps to the replied message in the conversation, documents download, stop and open, and a screen reader's "Copy"
+ * copies. A long press jumps to the message, until the page has the conversation's message menu.
  */
 private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
     when (this) {
         is ChatEvent.OpenMedia -> PinnedPageEvent.OpenMedia(messageId)
         is ChatEvent.RevealSpoilers -> PinnedPageEvent.RevealSpoilers(messageId)
+        is ChatEvent.DownloadFile -> PinnedPageEvent.DownloadFile(fileId)
+        is ChatEvent.CancelDownload -> PinnedPageEvent.CancelDownload(fileId)
+        is ChatEvent.OpenFile -> PinnedPageEvent.OpenFile(messageId, fileId)
         is ChatEvent.OpenReply -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.ShowMessageActions -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.Copy -> PinnedPageEvent.Copy(messageId)

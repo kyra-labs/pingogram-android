@@ -13,19 +13,26 @@ import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
+import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
+import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
+import dev.kyralabs.pingogram.core.domain.model.isViewableImage
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
+import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFiles
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
+import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.MessageState
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyState
@@ -33,6 +40,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.chatRef
 import dev.kyralabs.pingogram.feature.chat.ui.referencedChatIds
 import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
 import kotlinx.collections.immutable.PersistentSet
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
@@ -76,6 +84,8 @@ import javax.inject.Inject
  * ([PinnedPageEffect.Leave]).
  * - **Copy** sends the message's text to the clipboard ([PinnedPageEffect.CopyText]).
  * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]); tapped spoilers show.
+ * - **Documents** download and stop as the conversation's do ([ChatFiles], their states in [transfers]); a downloaded
+ *   one opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
  * "Unpin
  *   all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's `unpinAllChatMessages`
@@ -94,6 +104,7 @@ class PinnedMessagesViewModel internal constructor(
     chatRepository: ChatRepository,
     userRepository: UserRepository,
     messageRepository: MessageRepository,
+    fileRepository: FileRepository,
     private val actions: MessageActionRepository,
     private val jumps: PinnedJumps,
     private val clock: WallClock,
@@ -108,6 +119,7 @@ class PinnedMessagesViewModel internal constructor(
         chatRepository: ChatRepository,
         userRepository: UserRepository,
         messageRepository: MessageRepository,
+        fileRepository: FileRepository,
         actions: MessageActionRepository,
         jumps: PinnedJumps,
         clock: WallClock,
@@ -121,6 +133,7 @@ class PinnedMessagesViewModel internal constructor(
         chatRepository,
         userRepository,
         messageRepository,
+        fileRepository,
         actions,
         jumps,
         clock,
@@ -131,7 +144,7 @@ class PinnedMessagesViewModel internal constructor(
 
     private val effectChannel = Channel<PinnedPageEffect>(Channel.BUFFERED)
 
-    /** One-off effects for the screen: leaving, the clipboard, snackbars. */
+    /** One-off effects for the screen: leaving, the media viewer, another app, the clipboard, snackbars. */
     val effects: Flow<PinnedPageEffect> = effectChannel.receiveAsFlow()
 
     /** Each retry loads the pins again. */
@@ -161,6 +174,23 @@ class PinnedMessagesViewModel internal constructor(
                     .onStart { emit(null) }
             }.onEach { pins -> pins?.getOrNull()?.let { replies.fetchMissing(it.history) } }
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
+
+    private val files =
+        ChatFiles(fileRepository, viewModelScope) { effectChannel.trySend(PinnedPageEffect.ShowError(it)) }
+
+    /**
+     * How far the pins' files are downloaded, apart from [uiState] so that their ticks recompose only the bubbles they
+     * belong to (`docs/PERFORMANCE.md`); pins are sent messages, so none uploads. Followed while the screen reads them.
+     */
+    internal val transfers =
+        ChatTransfers(
+            fileStates =
+                files
+                    .statesOf(pins.map { ChatHistory(it.loaded.toImmutableList(), reachedStart = true) })
+                    .flowOn(dispatcher)
+                    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), persistentMapOf()),
+            uploads = ChatTransfers.None.uploads,
+        )
 
     /** Whether the user may unpin the chat's messages, asked of TDLib for the newest pin. */
     private val canUnpin: Flow<Boolean> =
@@ -223,6 +253,9 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.Jump -> jump(event.messageId)
             is PinnedPageEvent.OpenMedia -> effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, event.messageId))
             is PinnedPageEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
+            is PinnedPageEvent.DownloadFile -> files.download(event.fileId)
+            is PinnedPageEvent.CancelDownload -> files.cancelDownload(event.fileId)
+            is PinnedPageEvent.OpenFile -> openFile(event.messageId, event.fileId)
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
@@ -247,6 +280,28 @@ class PinnedMessagesViewModel internal constructor(
         viewModelScope.launch {
             val message = pins.first().loaded.firstOrNull { it.id == messageId } ?: return@launch
             effectChannel.trySend(PinnedPageEffect.CopyText(message.content.textOrCaption.text))
+        }
+    }
+
+    /**
+     * Opens the downloaded document [fileId] of pin [messageId] in another app, a picture sent as a file in the media
+     * viewer; nothing while it is not on the device. Protected chats' documents open too, as in the conversation.
+     */
+    private fun openFile(
+        messageId: Long,
+        fileId: Int,
+    ) {
+        viewModelScope.launch {
+            val message = pins.first().loaded.firstOrNull { it.id == messageId } ?: return@launch
+            val document = (message.content as? MessageContent.Document)?.document?.takeIf { it.file.id == fileId }
+            val path = (transfers.fileStates.value[fileId] as? FileState.Downloaded)?.path
+            val effect =
+                when {
+                    document == null || path == null -> null
+                    document.isViewableImage -> PinnedPageEffect.OpenMedia(chatId, messageId)
+                    else -> PinnedPageEffect.OpenFile(ChatEffect.OpenFile(path, document.mimeType.ifBlank { null }))
+                }
+            effect?.let(effectChannel::trySend)
         }
     }
 
@@ -391,6 +446,22 @@ sealed interface PinnedPageEvent {
         val messageId: Long,
     ) : PinnedPageEvent
 
+    /** Download the file [fileId] of a pinned document. */
+    data class DownloadFile(
+        val fileId: Int,
+    ) : PinnedPageEvent
+
+    /** Stop downloading the file [fileId]; what was downloaded stays. */
+    data class CancelDownload(
+        val fileId: Int,
+    ) : PinnedPageEvent
+
+    /** The downloaded document [fileId] of pin [messageId] was tapped, to open it. */
+    data class OpenFile(
+        val messageId: Long,
+        val fileId: Int,
+    ) : PinnedPageEvent
+
     data class Copy(
         val messageId: Long,
     ) : PinnedPageEvent
@@ -427,6 +498,11 @@ sealed interface PinnedPageEffect {
     data class OpenMedia(
         val chatId: Long,
         val messageId: Long,
+    ) : PinnedPageEffect
+
+    /** Open a downloaded document in another app ([open]); a snackbar if no app takes it. */
+    data class OpenFile(
+        val open: ChatEffect.OpenFile,
     ) : PinnedPageEffect
 
     data object UnpinnedAll : PinnedPageEffect
