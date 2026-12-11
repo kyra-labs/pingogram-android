@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
@@ -93,6 +94,9 @@ import javax.inject.Inject
  *   one opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
  * - **Voice messages, songs and round videos** play on a player of the page's own ([ChatPlayback]), as in the
  *   conversation, into [PinnedPageUiState.playback]; they pause when the page stops ([PinnedPageEvent.Stopped]).
+ * - **Names** open as in the conversation ([PinnedNames]): a sender's profile, a chat a message names, a mention and
+ *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
+ *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message.
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
  * "Unpin
  *   all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's `unpinAllChatMessages`
@@ -114,6 +118,7 @@ class PinnedMessagesViewModel internal constructor(
     fileRepository: FileRepository,
     audioPlayer: AudioPlayer,
     playbackSettings: PlaybackSettingsRepository,
+    searchRepository: SearchRepository,
     private val actions: MessageActionRepository,
     private val jumps: PinnedJumps,
     private val clock: WallClock,
@@ -132,6 +137,7 @@ class PinnedMessagesViewModel internal constructor(
         fileRepository: FileRepository,
         audioPlayer: AudioPlayer,
         playbackSettings: PlaybackSettingsRepository,
+        searchRepository: SearchRepository,
         actions: MessageActionRepository,
         jumps: PinnedJumps,
         clock: WallClock,
@@ -148,6 +154,7 @@ class PinnedMessagesViewModel internal constructor(
         fileRepository,
         audioPlayer,
         playbackSettings,
+        searchRepository,
         actions,
         jumps,
         clock,
@@ -226,6 +233,8 @@ class PinnedMessagesViewModel internal constructor(
         addCloseable { playback.release() }
     }
 
+    private val names = PinnedNames(chatId, searchRepository, viewModelScope, ::jump) { effectChannel.trySend(it) }
+
     /** Whether the user may unpin the chat's messages, asked of TDLib for the newest pin. */
     private val canUnpin: Flow<Boolean> =
         pins
@@ -296,6 +305,10 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.Seek -> playback.seek(event.messageId, event.fraction)
             PinnedPageEvent.ChangePlaybackSpeed -> playback.changeSpeed()
             PinnedPageEvent.Stopped -> playback.pause()
+            is PinnedPageEvent.OpenProfile -> names.openProfile(event.userId)
+            is PinnedPageEvent.OpenChat -> names.openChat(event.chatId)
+            is PinnedPageEvent.OpenMention -> names.openMention(event.target)
+            is PinnedPageEvent.OpenForwardSource -> names.openForwardSource(event.source)
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true

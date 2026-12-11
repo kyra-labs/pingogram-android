@@ -46,6 +46,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   downloaded, as in the chat.
 - Pinned messages: pinned voice messages, songs and round videos play on the page, as in the chat, and pause when
   you leave it.
+- Pinned messages: a sender's name or avatar, a mention, a chat a message names and "Forwarded from" open from the
+  page, as in the chat.
 
 ### Fixed
 

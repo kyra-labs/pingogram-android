@@ -1,5 +1,8 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
+import dev.kyralabs.pingogram.core.ui.text.MentionTarget
+import dev.kyralabs.pingogram.feature.chat.ui.ForwardSource
+
 /** What the user does on the pinned messages page. */
 sealed interface PinnedPageEvent {
     data object OpenSearch : PinnedPageEvent
@@ -57,6 +60,26 @@ sealed interface PinnedPageEvent {
 
     /** The page stopped (another screen above it, or the app in the background): what plays pauses. */
     data object Stopped : PinnedPageEvent
+
+    /** A sender's avatar or name was tapped: their profile opens. */
+    data class OpenProfile(
+        val userId: Long,
+    ) : PinnedPageEvent
+
+    /** A chat a message names was tapped: it opens. */
+    data class OpenChat(
+        val chatId: Long,
+    ) : PinnedPageEvent
+
+    /** A mention was tapped: the profile, group or channel it names opens. */
+    data class OpenMention(
+        val target: MentionTarget,
+    ) : PinnedPageEvent
+
+    /** A forward's "Forwarded from …" was tapped: where it comes from opens. */
+    data class OpenForwardSource(
+        val source: ForwardSource,
+    ) : PinnedPageEvent
 
     data class Copy(
         val messageId: Long,

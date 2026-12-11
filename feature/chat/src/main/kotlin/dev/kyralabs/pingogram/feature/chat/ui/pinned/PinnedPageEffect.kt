@@ -25,6 +25,25 @@ sealed interface PinnedPageEffect {
         val open: ChatEffect.OpenFile,
     ) : PinnedPageEffect
 
+    /** Open the profile of user [userId], above the page. */
+    data class OpenProfile(
+        val userId: Long,
+    ) : PinnedPageEffect
+
+    /** Open chat [chatId], above the page. */
+    data class OpenChat(
+        val chatId: Long,
+    ) : PinnedPageEffect
+
+    /** Open chat [chatId] at message [messageId], above the page: where a forward comes from. */
+    data class OpenMessage(
+        val chatId: Long,
+        val messageId: Long,
+    ) : PinnedPageEffect
+
+    /** The forward's sender hides their account: a snackbar says so. */
+    data object ForwardSourceHidden : PinnedPageEffect
+
     /** A voice message's or song's file could not be played: a snackbar says so. */
     data object PlaybackFailed : PinnedPageEffect
 
