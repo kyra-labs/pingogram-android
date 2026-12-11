@@ -21,6 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import androidx.navigation.NavigatorState
 import androidx.navigation.compose.LocalOwnersProvider
 import androidx.navigation.get
 import dev.kyralabs.pingogram.core.ui.trace.OverlayTrace
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -153,7 +155,9 @@ fun rememberOverlayNavigator(navController: NavHostController): OverlayNavigator
  * back stack. While one shows, what is below takes no touches, no keyboard focus and is hidden from screen readers, as
  * below a dialog; it stays composed and drawn, unless the top overlay settled and covers it completely
  * ([CoverBelow]): then it stays composed and measured but is not placed, so it draws nothing and no animation of it
- * plays under the overlay (`docs/PERFORMANCE.md`, "Overdraw").
+ * plays under the overlay (`docs/PERFORMANCE.md`, "Overdraw"). Its endless animations stand still
+ * ([LocalAnimationsPaused]) from an overlay's first frame to the last of its way out, so what moves below does not
+ * record its layer again in every frame of the transform.
  *
  * While an overlay is drawn, until its way out ended, the host carries [OVERLAY_TEST_TAG]: an overlay's own content
  * leaves the semantics in the first frame of its way out, so the benchmarks wait for this tag to know it is gone.
@@ -183,13 +187,16 @@ fun OverlayHost(
     // What each overlay says of the screen below; the top one's decides whether it is placed.
     val covers = remember { OverlayCovers() }
     val topCover = backStack.lastOrNull()?.let(covers::of)
+    val outer = LocalAnimationsPaused.current
+    val overlaid = rememberUpdatedState(shown.isNotEmpty())
+    val paused = remember(outer) { { overlaid.value || outer() } }
     Box(if (shown.isEmpty()) modifier else modifier.testTag(OVERLAY_TEST_TAG)) {
         Box(
             Modifier
                 .fillMaxSize()
                 .then(if (backStack.isEmpty()) Modifier else Covered)
                 .placedUnless { topCover?.hidesBelow == true },
-        ) { below() }
+        ) { CompositionLocalProvider(LocalAnimationsPaused provides paused, content = below) }
         shown.forEach { entry ->
             key(entry.id) {
                 CompositionLocalProvider(LocalOverlayCover provides covers.of(entry)) {
@@ -209,7 +216,8 @@ fun OverlayHost(
 
 /**
  * One overlay, [visible] while on the back stack, fading in (at once when [restored] with the back stack) and out on
- * the default effects spring; Navigation hears when it came in or went out.
+ * the default effects spring; Navigation hears when it came in or went out. Leaving while it hides the screen below,
+ * it goes out a frame later, after that screen is placed again ([rememberExitReleased]).
  *
  * Its content is composed hidden first (the transition at [EnterExitState.PreEnter]), and comes in once it is ready: as
  * soon as nothing in it holds the way in back ([PostponeOverlayEnter]), a frame after it first composed, or after
@@ -227,14 +235,9 @@ private fun OverlayEntry(
     val destination = entry.destination as OverlayNavigator.Destination
     val gate = remember { OverlayEnterGate() }
     val started = rememberEnterStarted(gate, restored)
-    val target =
-        when {
-            !visible -> EnterExitState.PostExit
-            started -> EnterExitState.Visible
-            else -> EnterExitState.PreEnter
-        }
+    val exitReleased = rememberExitReleased(visible)
     val state = remember { MutableTransitionState(if (restored) EnterExitState.Visible else EnterExitState.PreEnter) }
-    state.targetState = target
+    state.targetState = overlayTarget(visible, exitReleased, started)
     val transition = rememberTransition(state, label = "overlay")
     val motionScheme = MaterialTheme.motionScheme
     // In on the default effects spring, out on the fast one, as every fade (docs/DESIGN_SYSTEM.md §5.1, Q-02).
@@ -256,7 +259,7 @@ private fun OverlayEntry(
         // The overlay's fade multiplies each of its draws' alpha (ModulateAlpha) instead of rendering the whole window
         // into an offscreen buffer first in every frame of the fade, as a plain alpha layer does: its content is a
         // scrim and what is over it, and the media a container transform shares is drawn in the transform's own overlay
-        // with its own crossfade (docs/audit/performance-review-2026-11.md, M1).
+        // with its own fade (docs/audit/performance-review-2026-11.md, M1).
         Box(
             Modifier
                 .fillMaxSize()
@@ -270,7 +273,8 @@ private fun OverlayEntry(
             }
         }
     }
-    val settled = state.isIdle && (state.currentState == EnterExitState.Visible || gone)
+    // Not while its way out is held at Visible: it has not gone yet.
+    val settled = if (visible) state.isIdle && state.currentState == EnterExitState.Visible else gone
     ShownInFullEffect(visible, state)
     if (settled) {
         LaunchedEffect(visible) { completeTransition(navigator, entry, visible, saveableStateHolder) }
@@ -287,6 +291,22 @@ private fun OverlayEntry(
         }
     }
 }
+
+/**
+ * Where an overlay's transition goes: out once it left the back stack (not [visible]) and its way out may start
+ * ([exitReleased]), still shown in full meanwhile, while the screen it hid is placed again; in once its way in
+ * [started], and hidden until then.
+ */
+private fun overlayTarget(
+    visible: Boolean,
+    exitReleased: Boolean,
+    started: Boolean,
+): EnterExitState =
+    when {
+        !visible && exitReleased -> EnterExitState.PostExit
+        !visible || started -> EnterExitState.Visible
+        else -> EnterExitState.PreEnter
+    }
 
 /**
  * Tells Navigation that [entry]'s transition ended. Once it is gone (not [visible]), its content left the composition

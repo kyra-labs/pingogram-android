@@ -51,7 +51,7 @@ interface AudioPlayer {
     /** Stops and empties the player; it can [play] again. */
     fun stop()
 
-    /** Frees the player for good. */
+    /** Frees the player while nothing plays; [play] builds it again. */
     fun release()
 
     /** What the player does by itself. */

@@ -210,7 +210,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   the parent and the page with one pane, and with two shows the parent in the detail pane and has its `NavHost` push the
   page once (the page waiting in saved state meanwhile).
 - **Chat appearance** (FR-S1, Chat settings): `AppearanceSettings.chat` (`ChatAppearance`, `core:domain`: message text
-  scale 0.85–1.3 in 5% steps, `BubbleCorners` from the shape scale, `ChatWallpaper` from the theme's roles) lives with
+  scale 0.75–1.3 in 5% steps, `BubbleCorners` from the shape scale, `ChatWallpaper` from the theme's roles) lives with
   the theme settings in DataStore (`appearance.chat.*`), so `PingogramTheme` gets it with the rest and hands
   conversations a `ChatStyle` (`MaterialTheme.chatStyle`, `core:ui`): the scaled message text with its optical size
   re-derived, the bubble shapes with the chosen corners, and the wallpaper as a `Brush` (null for none), rebuilt as

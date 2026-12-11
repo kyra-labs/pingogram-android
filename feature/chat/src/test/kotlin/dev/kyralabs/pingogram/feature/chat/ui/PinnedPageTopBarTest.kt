@@ -61,7 +61,7 @@ class PinnedPageTopBarTest {
     fun `more options opens the search, and unpins them all where the user may`() {
         show(PinnedPagePreviewData.content)
 
-        composeRule.onNodeWithContentDescription(string(R.string.pinned_more)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more_options)).performClick()
         composeRule.onNodeWithText(string(R.string.pinned_unpin_all)).assertIsDisplayed()
         composeRule.assertAccessible()
         composeRule.onNodeWithText(string(R.string.pinned_search)).performClick()
@@ -73,7 +73,7 @@ class PinnedPageTopBarTest {
     fun `without the right to unpin, more options only searches`() {
         show(PinnedPagePreviewData.content.copy(canUnpin = false))
 
-        composeRule.onNodeWithContentDescription(string(R.string.pinned_more)).performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more_options)).performClick()
 
         composeRule.onNodeWithText(string(R.string.pinned_search)).assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodes(hasText(string(R.string.pinned_unpin_all))).fetchSemanticsNodes().size)
