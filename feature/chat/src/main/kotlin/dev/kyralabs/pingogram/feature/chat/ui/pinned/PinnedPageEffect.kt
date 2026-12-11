@@ -4,6 +4,8 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.PollEffect
+import dev.kyralabs.pingogram.feature.chat.ui.ReplyEffect
+import dev.kyralabs.pingogram.feature.chat.ui.interactions.MessageInteractionsRequest
 
 /** One-off effects of the pinned messages page. */
 sealed interface PinnedPageEffect {
@@ -72,6 +74,16 @@ sealed interface PinnedPageEffect {
     /** What was tapped is no longer possible for that message: a snackbar says so. */
     data object ActionUnavailable : PinnedPageEffect
 
+    /** A message's link copied, a found date or address opened, or a quote refused, as in the conversation. */
+    data class Reply(
+        val effect: ReplyEffect,
+    ) : PinnedPageEffect
+
+    /** Open who saw a pinned message or reacted to it ([request]), as in the conversation. */
+    data class OpenInteractions(
+        val request: MessageInteractionsRequest,
+    ) : PinnedPageEffect
+
     /** A voice message's or song's file could not be played: a snackbar says so. */
     data object PlaybackFailed : PinnedPageEffect
 
@@ -83,8 +95,8 @@ sealed interface PinnedPageEffect {
 }
 
 /**
- * What the conversation's helpers the page shares (mentions, forwards, polls) send, as the page's own effect; null for
- * what the page does not do.
+ * What the conversation's helpers the page shares (mentions, forwards, polls, the message menu) send, as the page's own
+ * effect; null for what the page does not do.
  */
 internal fun ChatEffect.toPinnedEffect(): PinnedPageEffect? =
     when (this) {
@@ -93,6 +105,9 @@ internal fun ChatEffect.toPinnedEffect(): PinnedPageEffect? =
         is ChatEffect.OpenMessage -> PinnedPageEffect.OpenMessage(chatId, messageId)
         is ChatEffect.OpenUrl -> PinnedPageEffect.OpenUrl(url)
         is PollEffect.QuizAnswered -> PinnedPageEffect.QuizAnswered(correct)
+        is ChatEffect.CopyText -> PinnedPageEffect.CopyText(text)
+        is ReplyEffect -> PinnedPageEffect.Reply(this)
+        is ChatEffect.OpenInteractions -> PinnedPageEffect.OpenInteractions(request)
         ChatEffect.ForwardSourceHidden -> PinnedPageEffect.ForwardSourceHidden
         ChatEffect.ActionUnavailable -> PinnedPageEffect.ActionUnavailable
         is ChatEffect.ShowError -> PinnedPageEffect.ShowError(error)

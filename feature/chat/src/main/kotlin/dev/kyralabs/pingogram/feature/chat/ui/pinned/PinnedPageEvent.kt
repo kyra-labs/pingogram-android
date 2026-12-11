@@ -1,9 +1,9 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ForwardSource
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
-import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
 
 /** What the user does on the pinned messages page. */
 sealed interface PinnedPageEvent {
@@ -101,10 +101,12 @@ sealed interface PinnedPageEvent {
         val event: PollEvent,
     ) : PinnedPageEvent
 
-    /** A reaction badge of pin [messageId] was tapped: the user's reaction [label] goes on it, or comes off. */
-    data class ToggleReaction(
-        val messageId: Long,
-        val label: ReactionLabel,
+    /**
+     * The conversation's message menu ([PinnedMenu]): a long press, a reaction badge, the menu's actions, or a screen
+     * reader's actions for a pin.
+     */
+    data class Menu(
+        val event: ChatEvent,
     ) : PinnedPageEvent
 
     data class Copy(

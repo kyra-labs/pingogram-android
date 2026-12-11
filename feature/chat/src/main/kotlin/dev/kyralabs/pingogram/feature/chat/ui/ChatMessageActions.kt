@@ -23,7 +23,6 @@ import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.feature.chat.R
-import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.composer.editTarget
 import dev.kyralabs.pingogram.feature.chat.ui.composer.replaceMedia
 import dev.kyralabs.pingogram.feature.chat.ui.composer.textOrCaption
@@ -85,7 +84,7 @@ import kotlinx.coroutines.launch
 internal class ChatMessageActions(
     private val chatId: Long,
     private val repository: MessageActionRepository,
-    private val composer: ChatComposer,
+    private val composer: MessageDrafts,
     private val scope: CoroutineScope,
     private val current: suspend () -> ActionContext?,
     private val onEffect: (ChatEffect) -> Unit,

@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.CHANNEL_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ME
@@ -53,8 +54,10 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeUserRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeWallClock
 import dev.kyralabs.pingogram.feature.chat.ui.ForwardSource
 import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
+import dev.kyralabs.pingogram.feature.chat.ui.MessageAction
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
+import dev.kyralabs.pingogram.feature.chat.ui.ReplyEvent
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -71,6 +74,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -171,9 +175,9 @@ class PinnedMessagesViewModelTest {
     private fun pinThree() {
         pinned.setPinned(
             PRIVATE_CHAT,
-            text(3, "Release notes for 2.2.0", NOW),
-            link(2, "Testing guide https://github.com", NOW.minus(Duration.ofDays(2))),
-            text(1, "Welcome to the beta", NOW.minus(Duration.ofDays(40))),
+            text(3, "Release notes for 2.2.0", NOW).copy(isPinned = true),
+            link(2, "Testing guide https://github.com", NOW.minus(Duration.ofDays(2))).copy(isPinned = true),
+            text(1, "Welcome to the beta", NOW.minus(Duration.ofDays(40))).copy(isPinned = true),
         )
     }
 
@@ -554,10 +558,10 @@ class PinnedMessagesViewModelTest {
             val viewModel = viewModel()
             val effects = effectsOf(viewModel)
 
-            send(viewModel, PinnedPageEvent.ToggleReaction(1, ReactionLabel.Emoji("👍")))
-            send(viewModel, PinnedPageEvent.ToggleReaction(1, ReactionLabel.Emoji("🎉")))
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ToggleReaction(1, ReactionLabel.Emoji("👍"))))
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ToggleReaction(1, ReactionLabel.Emoji("🎉"))))
             actions.onAction = { Outcome.Failure(DomainError.Network) }
-            send(viewModel, PinnedPageEvent.ToggleReaction(1, ReactionLabel.Emoji("👍")))
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ToggleReaction(1, ReactionLabel.Emoji("👍"))))
 
             assertEquals(
                 listOf(
@@ -568,6 +572,63 @@ class PinnedMessagesViewModelTest {
                 actions.calls,
             )
             assertEquals(listOf(PinnedPageEffect.ShowError(DomainError.Network)), effects)
+        }
+
+    @Test
+    fun `a long press opens the conversation's menu on a pin, with Unpin, and its Copy copies`() =
+        runTest {
+            pinThree()
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ShowMessageActions(3)))
+            val sheet = checkNotNull(viewModel.messageActions.value)
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.Copy(3)))
+
+            assertEquals(3L, sheet.messageId)
+            assertTrue(MessageAction.Unpin in sheet.actions)
+            assertTrue(MessageAction.Pin !in sheet.actions)
+            assertNull(viewModel.messageActions.value)
+            assertEquals(listOf(PinnedPageEffect.CopyText("Release notes for 2.2.0")), effects)
+        }
+
+    @Test
+    fun `replying, forwarding and quoting go to the conversation with the pin, and the page leaves`() =
+        runTest {
+            pinThree()
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+            val quote = ReplyEvent.Quote(3, listOf("Release notes"))
+            val askedBefore = actions.propertyRequests.size
+
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.Reply(2)))
+            val reply = jumps.take(PRIVATE_CHAT, null)
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.Forward(1)))
+            val forward = jumps.take(PRIVATE_CHAT, null)
+            send(viewModel, PinnedPageEvent.Menu(quote))
+            val quoted = jumps.take(PRIVATE_CHAT, null)
+
+            assertEquals(PinnedJumps.Jump(2, ChatEvent.Reply(2)), reply)
+            assertEquals(PinnedJumps.Jump(1, ChatEvent.Forward(1)), forward)
+            assertEquals(PinnedJumps.Jump(3, quote), quoted)
+            assertEquals(List(3) { PinnedPageEffect.Leave }, effects)
+            // Replying and forwarding are checked on the page first; the conversation checks the quote.
+            assertEquals(listOf(2L, 1L), actions.propertyRequests.drop(askedBefore))
+        }
+
+    @Test
+    fun `deleting a pin from the menu asks first, then deletes it`() =
+        runTest {
+            pinThree()
+            val viewModel = viewModel()
+
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.Delete(2)))
+            val asked = viewModel.deleteDialog.value
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ConfirmDelete(forEveryone = true)))
+
+            assertNotNull(asked)
+            assertEquals(listOf("delete:$PRIVATE_CHAT:[2]:true"), actions.calls)
+            assertNull(viewModel.deleteDialog.value)
         }
 
     @Test
