@@ -12,8 +12,10 @@ import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
+import dev.kyralabs.pingogram.core.domain.model.UsernameOwner
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
+import dev.kyralabs.pingogram.core.ui.text.MentionTarget
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
@@ -33,9 +35,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeFileRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakeSearchRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeTimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.FakeUserRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeWallClock
+import dev.kyralabs.pingogram.feature.chat.ui.ForwardSource
 import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import kotlinx.collections.immutable.persistentListOf
@@ -72,6 +76,7 @@ class PinnedMessagesViewModelTest {
     private val messages = FakeMessageRepository()
     private val files = FakeFileRepository()
     private val player = FakeAudioPlayer()
+    private val search = FakeSearchRepository()
     private val actions = FakeMessageActionRepository()
     private val jumps = PinnedJumps()
     private val clock = FakeWallClock(NOW)
@@ -104,6 +109,7 @@ class PinnedMessagesViewModelTest {
                 fileRepository = files,
                 audioPlayer = player,
                 playbackSettings = FakePlaybackSettingsRepository(),
+                searchRepository = search,
                 actions = actions,
                 jumps = jumps,
                 clock = clock,
@@ -371,6 +377,52 @@ class PinnedMessagesViewModelTest {
                     ?.playback
                     ?.isPlaying == true,
             )
+        }
+
+    @Test
+    fun `senders, chats and mentions a pin names open above the page`() =
+        runTest {
+            pinThree()
+            search.onPublicChat = { Outcome.Success(UsernameOwner.Chat(CHANNEL_CHAT)) }
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.OpenProfile(ADA))
+            send(viewModel, PinnedPageEvent.OpenChat(CHANNEL_CHAT))
+            send(viewModel, PinnedPageEvent.OpenMention(MentionTarget.User(ADA)))
+            send(viewModel, PinnedPageEvent.OpenMention(MentionTarget.Username("pingogram_beta")))
+
+            assertEquals(
+                listOf(
+                    PinnedPageEffect.OpenProfile(ADA),
+                    PinnedPageEffect.OpenChat(CHANNEL_CHAT),
+                    PinnedPageEffect.OpenProfile(ADA),
+                    PinnedPageEffect.OpenChat(CHANNEL_CHAT),
+                ),
+                effects,
+            )
+        }
+
+    @Test
+    fun `a forward opens its source, another chat at its message, this chat as a jump, a hidden sender a snackbar`() =
+        runTest {
+            pinThree()
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.OpenForwardSource(ForwardSource.Chat(CHANNEL_CHAT, messageId = 9)))
+            send(viewModel, PinnedPageEvent.OpenForwardSource(ForwardSource.Hidden))
+            send(viewModel, PinnedPageEvent.OpenForwardSource(ForwardSource.Chat(PRIVATE_CHAT, messageId = 2)))
+
+            assertEquals(
+                listOf(
+                    PinnedPageEffect.OpenMessage(CHANNEL_CHAT, 9),
+                    PinnedPageEffect.ForwardSourceHidden,
+                    PinnedPageEffect.Leave,
+                ),
+                effects,
+            )
+            assertEquals(2L, jumps.take(PRIVATE_CHAT, null))
         }
 
     @Test

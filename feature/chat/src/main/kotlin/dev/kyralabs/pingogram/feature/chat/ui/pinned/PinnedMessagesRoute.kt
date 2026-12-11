@@ -39,15 +39,15 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The pinned messages page of the route's conversation (`docs/DESIGN_SYSTEM.md` §6 "Pinned messages bar"): hoists
- * [PinnedMessagesViewModel], asks before unpinning them all, and turns its effects into snackbars and copies; a jump
- * leaves through [onBack], back to the conversation, which shows the message, and [onOpenMedia] opens a tapped photo,
- * video or GIF in the media viewer; a downloaded document opens in another app through [openFile], or a snackbar says
- * that no app can. What plays pauses when the page stops, and a round video message draws on the page's player.
+ * [PinnedMessagesViewModel], asks before unpinning them all, and turns its effects into snackbars and copies; it goes
+ * where [navigation] says: back to the conversation after a jump, which shows the message, the media viewer for a
+ * tapped photo, video or GIF, and the profiles and chats messages name. A downloaded document opens in another app
+ * through [openFile], or a snackbar says that no app can. What plays pauses when the page stops, and a round video
+ * message draws on the page's player.
  */
 @Composable
 internal fun PinnedMessagesRoute(
-    onBack: () -> Unit,
-    onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
+    navigation: PinnedPageNavigation,
     modifier: Modifier = Modifier,
     viewModel: PinnedMessagesViewModel = hiltViewModel(),
     openFile: Context.(path: String, mimeType: String?, chooserTitle: String) -> ExternalFileResult =
@@ -55,7 +55,7 @@ internal fun PinnedMessagesRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    PinnedEffects(viewModel, snackbarHostState, onBack, onOpenMedia, openFile)
+    PinnedEffects(viewModel, snackbarHostState, navigation, openFile)
     // What plays pauses while another screen covers the page or the app is in the background.
     LifecycleStartEffect(viewModel) { onStopOrDispose { viewModel.onEvent(PinnedPageEvent.Stopped) } }
     val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
@@ -63,7 +63,7 @@ internal fun PinnedMessagesRoute(
         PinnedMessagesScreen(
             state = state,
             onEvent = viewModel::onEvent,
-            onBack = onBack,
+            onBack = navigation.onBack,
             modifier = modifier,
             transfers = viewModel.transfers,
             snackbarHostState = snackbarHostState,
@@ -78,20 +78,17 @@ internal fun PinnedMessagesRoute(
 }
 
 /**
- * Turns [viewModel]'s effects into what the page does: leaving through [onBack], the media viewer through
- * [onOpenMedia], another app through [openFile], the clipboard, and snackbars on [snackbarHostState], the newest
- * replacing the one shown.
+ * Turns [viewModel]'s effects into what the page does: going where [navigation] says, another app through [openFile],
+ * the clipboard, and snackbars on [snackbarHostState], the newest replacing the one shown.
  */
 @Composable
 private fun PinnedEffects(
     viewModel: PinnedMessagesViewModel,
     snackbarHostState: SnackbarHostState,
-    onBack: () -> Unit,
-    onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
+    navigation: PinnedPageNavigation,
     openFile: Context.(path: String, mimeType: String?, chooserTitle: String) -> ExternalFileResult,
 ) {
-    val currentOnBack by rememberUpdatedState(onBack)
-    val currentOnOpenMedia by rememberUpdatedState(onOpenMedia)
+    val currentNavigation by rememberUpdatedState(navigation)
     val context = LocalContext.current
     val resources = LocalResources.current
     val showDetails = isDebuggable()
@@ -101,15 +98,34 @@ private fun PinnedEffects(
             val message =
                 when (effect) {
                     PinnedPageEffect.Leave -> {
-                        currentOnBack()
+                        currentNavigation.onBack()
                         ""
                     }
 
                     is PinnedPageEffect.OpenMedia -> {
                         // The viewer ends the section once it has drawn the media's page (docs/PERFORMANCE.md §9).
                         MediaViewerTrace.beginOpen()
-                        currentOnOpenMedia(effect.chatId, effect.messageId)
+                        currentNavigation.onOpenMedia(effect.chatId, effect.messageId)
                         ""
+                    }
+
+                    is PinnedPageEffect.OpenProfile -> {
+                        currentNavigation.onOpenProfile(effect.userId)
+                        ""
+                    }
+
+                    is PinnedPageEffect.OpenChat -> {
+                        currentNavigation.onOpenChat(effect.chatId)
+                        ""
+                    }
+
+                    is PinnedPageEffect.OpenMessage -> {
+                        currentNavigation.onOpenMessage(effect.chatId, effect.messageId)
+                        ""
+                    }
+
+                    PinnedPageEffect.ForwardSourceHidden -> {
+                        resources.getString(R.string.chat_forward_source_hidden)
                     }
 
                     is PinnedPageEffect.OpenFile -> {
