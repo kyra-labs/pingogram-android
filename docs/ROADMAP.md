@@ -371,7 +371,9 @@ Fixes, in this order:
   a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07) (2026-12-10)
 - [x] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
   (2026-12-10)
-- [ ] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02
+- [x] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02 (2026-12-11; #1469,
+  #1473, #1475, #1477). Not yet measured on the phone: it waits on "Bookmarks and opening a photo measured again"
+  above
 - [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
   AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
 
@@ -413,7 +415,8 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
      Android 10 and later), bundled as a subset of common characters or downloaded on first use (in `foss` from the
      GitHub release assets), with measured sizes; it raises the 53 MB arm64 APK budget if bundled and changes
      `CLAUDE.md` rule 4b and `docs/DESIGN_SYSTEM.md` §3, so the owner decides and merges it
-- [ ] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+- [x] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+  (2026-12-11)
 - [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
   once the reporters say when and where it happens (Reddit, #1392)
 - [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
