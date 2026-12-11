@@ -413,7 +413,8 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
      Android 10 and later), bundled as a subset of common characters or downloaded on first use (in `foss` from the
      GitHub release assets), with measured sizes; it raises the 53 MB arm64 APK budget if bundled and changes
      `CLAUDE.md` rule 4b and `docs/DESIGN_SYSTEM.md` §3, so the owner decides and merges it
-- [ ] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+- [x] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+  (2026-12-11)
 - [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
   once the reporters say when and where it happens (Reddit, #1392)
 - [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing

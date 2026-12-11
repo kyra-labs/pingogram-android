@@ -71,6 +71,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- A chat no longer jumps when a reaction is added to a message on screen or its reactions go away: the messages
+  above it stay where they are, and the newer ones below make room.
 - A small group's info page shows its members by name, not as "Deleted account".
 - Data and storage: "used on this device" now sits on the same line as the size before it.
 - In dark mode, the blue of notifications (the small icon's circle and, on some phones, the action buttons) is

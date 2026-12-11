@@ -602,6 +602,7 @@ private fun MessageList(
         reachedEnd = content.reachedEnd,
         listState = listState,
     )
+    KeepPlaceOnReactions(content.items, listState)
     ReportVisibleMessages(content.items, listState, onEvent)
     ReportListDrags(listState, onEvent)
     ReportSponsoredViews(content.items, listState, onEvent)
