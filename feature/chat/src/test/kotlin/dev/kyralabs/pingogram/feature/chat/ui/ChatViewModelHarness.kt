@@ -105,6 +105,10 @@ abstract class ChatViewModelHarness {
     /** The app's scope the view models get, where clearing one finishes its work; none unless a test sets it. */
     protected var appScope: CoroutineScope? = null
     internal val player = FakeAudioPlayer()
+    internal val sharedMedia = FakeSharedMediaRepository(messages)
+
+    /** The app's one playback, which every view model of a test shares, as in the app. */
+    internal val chatPlayback = ChatPlayback(player, { files }, playbackSettings, { sharedMedia }, { logged += it })
     internal val recorder = FakeVoiceRecorder()
     internal val camera = FakeVideoNoteRecorder()
     protected val autoDownloads = FakeAutoDownloadPolicy()
@@ -206,7 +210,7 @@ abstract class ChatViewModelHarness {
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
                 locale = { Locale.US },
-                audioPlayer = player,
+                chatPlayback = chatPlayback,
                 voiceRecorder = recorder,
                 voiceNoteRepository = voiceNotes,
                 videoNotes = VideoNoteRecording(camera, videoNotes, composerSettings),
@@ -240,7 +244,6 @@ abstract class ChatViewModelHarness {
                 transcriptionRepositories = transcription,
                 places = chatPlaces,
                 textFinder = textFinder,
-                playbackSettings = playbackSettings,
             )
         opened(viewModel)
         return viewModel

@@ -92,7 +92,7 @@ internal fun PinnedMessagesScreen(
 ) {
     val query = rememberTextFieldState(state.query)
     LaunchedEffect(query) { snapshotFlow { query.text.toString() }.collect { onEvent(PinnedPageEvent.Search(it)) } }
-    val resources = rememberPinnedBubbleResources(state.canCopy, state.groupMemberCount, lift)
+    val resources = rememberPinnedBubbleResources(state.canCopy, lift)
     val items = (state.content as? PinnedPageContent.Content)?.items ?: persistentListOf()
     val lifted = liftedBubble(actions, items, lift)
     val onMenuEvent: (ChatEvent) -> Unit = remember(onEvent) { { event -> onEvent(PinnedPageEvent.Menu(event)) } }

@@ -20,6 +20,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Tab and page titles ("Chats", "Contacts", "Privacy and security") are set at the font's normal width,
+  as round and bold as before, so long titles and translations keep their line.
+- Unread chat names, filled buttons and other emphasized titles and labels are bold, so they stand apart from read
+  chats and plain buttons at a glance.
 - Bold type is kept for titles, section headers, unread and selected items and a screen's main button; other
   buttons, card titles and labels use the regular weight, so what matters stands out.
 - Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
@@ -36,6 +40,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   leave with the same motion as the rest of the app.
 - Settings pages show icons only beside actions (such as "Add" or "Back up now") and items (such as a folder or a
   sticker set), so each page's rows line up; Privacy and security shows none. Settings itself keeps its icons.
+- Appearance: "Group bubbles" offers Default, Tinted and Vibrant. Default, now the default, shows a group's
+  bubbles as a private chat's, with each sender's name in color; Automatic is gone, and those who had it get Default.
 - Pinned messages: the page no longer has filter chips; search finds pinned messages by their words, as before.
 - Pinned messages: the page's top bar is the chat's, with "Pinned messages" over how many there are, above the
   messages' rounded sheet. Search moved to "More options", beside "Unpin all".
@@ -60,6 +66,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: a long press on a pinned message opens the chat's message menu over the page. Reacting, copying,
   seeing who reacted, unpinning and deleting happen on the page; replying, editing, forwarding and the other actions
   that need the chat open it at that message with the action started.
+- Opening a photo, video or GIF from a chat and closing it again is smoother. Stickers, GIFs and typing dots in the
+  chat hold still meanwhile, and the photo stays solid as it shrinks back into its bubble.
+- Chat appearance: message text can be as small as 75%, down from 85% (#1010).
+- Voice messages: after one ends, the next newer one plays even when it is far up the chat, and in a forum topic it
+  is the topic's next one.
 
 ### Removed
 
@@ -68,6 +79,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- A chat no longer jumps when a reaction is added to a message on screen or its reactions go away: the messages
+  above it stay where they are, and the newer ones below make room.
 - A small group's info page shows its members by name, not as "Deleted account".
 - Data and storage: "used on this device" now sits on the same line as the size before it.
 - In dark mode, the blue of notifications (the small icon's circle and, on some phones, the action buttons) is

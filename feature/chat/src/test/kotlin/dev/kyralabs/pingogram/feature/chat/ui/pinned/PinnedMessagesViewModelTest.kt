@@ -42,6 +42,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.replyTo
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.supergroup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPollsTest.Companion.poll
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPollsTest.Companion.publicResults
 import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel
@@ -55,6 +56,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageThreadRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePollRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeSearchRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakeSharedMediaRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeTimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.FakeUserRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeWallClock
@@ -102,6 +104,8 @@ class PinnedMessagesViewModelTest {
     private val messages = FakeMessageRepository()
     private val files = FakeFileRepository()
     private val player = FakeAudioPlayer()
+    private val chatPlayback =
+        ChatPlayback(player, { files }, FakePlaybackSettingsRepository(), { FakeSharedMediaRepository(messages) }, {})
     private val search = FakeSearchRepository()
     private val polls = FakePollRepository()
     private val threads = FakeMessageThreadRepository()
@@ -136,8 +140,7 @@ class PinnedMessagesViewModelTest {
                 userRepository = users,
                 messageRepository = messages,
                 fileRepository = files,
-                audioPlayer = player,
-                playbackSettings = FakePlaybackSettingsRepository(),
+                chatPlayback = chatPlayback,
                 searchRepository = search,
                 threadRepository = threads,
                 pollRepository = polls,
@@ -148,7 +151,6 @@ class PinnedMessagesViewModelTest {
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
                 locale = { Locale.US },
-                log = {},
             )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.transfers.fileStates.collect {} }

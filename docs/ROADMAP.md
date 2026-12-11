@@ -339,7 +339,12 @@ the misses for v2.7.0):
 - [ ] Chat list scroll back under budget: P90 9.7 ms against 8 and 4 frames over 32 ms against 0 with the profile
   (v2.5.0: 7.5 ms and 1); frames past their deadline rose from 49% to 74%, while stutter stayed at 0.25%. First a
   run of v2.5.0's build and the new one side by side on the same account, to tell the code from the account and the
-  phone's temperature
+  phone's temperature. Ruled out (2026-12-11, A/B/A on the S24 Ultra): v2.5.0's cache window in place of
+  `AheadPrefetchStrategy` was within 5% of main on every percentile, inside the phone's own 10% drift; P90 10.3 ms
+  with the profile, late frames 73%, stutter 0.7%, at most 1 frame over 32 ms. Its traces put the slow frames on the
+  RenderThread: about 3.6 ms waiting for a display buffer and 3 ms flushing to the GPU, the main thread 3–4 ms; garbage
+  collection, images, disk and heat play no part. Next: GPU time per frame after the bottom fade is gone, and an audit
+  of what the chat list draws (overdraw, layers)
 - [ ] `CallsAndStoriesBenchmark.recentCalls` measures frames: its trace had none in either mode
 - [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
   Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
@@ -371,12 +376,14 @@ Fixes, in this order:
   a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07) (2026-12-10)
 - [x] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
   (2026-12-10)
-- [ ] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02
+- [x] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02 (2026-12-11; #1469,
+  #1473, #1475, #1477). Not yet measured on the phone: it waits on "Bookmarks and opening a photo measured again"
+  above
 - [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
   AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
 
 Design changes, each shown in before and after screenshots first:
-- [ ] Page and tab titles at normal width (`wdth` 100), keeping their roundness and weight (TY-07)
+- [x] Page and tab titles at normal width (`wdth` 100), keeping their roundness and weight (TY-07)
 - [ ] Colored icon circles only on the main Settings page; inner pages show plain icons in the text color
   (`docs/DESIGN_SYSTEM.md` §13.10 changes with it)
 - [ ] No trailing chevrons on settings rows
@@ -389,8 +396,8 @@ Ripples stay the platform's own, as overscroll does: One UI draws its own effect
 Settings and features:
 - [x] The Feed removed, with its code; CO-01, DV-01 and the Feed's other findings go with it (2026-12-09)
 - [x] A Chats setting to show or hide Catch-up, on by default (2026-12-09)
-- [ ] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
-  removed
+- [x] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
+  removed (2026-12-11)
 - [x] Shouts: a setting with a one-line explanation and a small preview, on by default
 - [ ] Voice messages and music keep playing in the background, with a media session and its controls (NA-01). It adds a
   foreground-service permission, which the owner approved; the owner merges that PR
@@ -413,7 +420,8 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
      Android 10 and later), bundled as a subset of common characters or downloaded on first use (in `foss` from the
      GitHub release assets), with measured sizes; it raises the 53 MB arm64 APK budget if bundled and changes
      `CLAUDE.md` rule 4b and `docs/DESIGN_SYSTEM.md` §3, so the owner decides and merges it
-- [ ] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+- [x] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+  (2026-12-11)
 - [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
   once the reporters say when and where it happens (Reddit, #1392)
 - [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
@@ -422,7 +430,7 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
   indicator in the Chats header while a proxy is on, opening the list, if the owner approves its design (#1393, #1397)
 - [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
 - [ ] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010)
-- [ ] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010)
+- [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
 
 ## Later
 
