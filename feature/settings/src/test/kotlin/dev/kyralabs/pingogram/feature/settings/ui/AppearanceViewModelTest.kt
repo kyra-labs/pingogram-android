@@ -91,12 +91,12 @@ class AppearanceViewModelTest {
             val viewModel = viewModel()
 
             send(viewModel, AppearanceEvent.SetColorTheme(ColorThemeOption.Palette(ThemePalette.Teal)))
-            send(viewModel, AppearanceEvent.SetGroupBubbles(GroupBubbles.Vivid))
+            send(viewModel, AppearanceEvent.SetGroupBubbles(GroupBubbles.Vibrant))
 
             val settings = (viewModel.state as AppearanceUiState.Content).settings
             assertEquals(ThemePalette.Teal, settings.palette)
             assertEquals(false, settings.dynamicColor)
-            assertEquals(ChatAppearance(groupBubbles = GroupBubbles.Vivid), settings.chat)
+            assertEquals(ChatAppearance(groupBubbles = GroupBubbles.Vibrant), settings.chat)
         }
 
     @Test

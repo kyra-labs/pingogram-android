@@ -56,8 +56,6 @@
     <string name="settings_wallpaper_colors_on">Los colores del fondo están activados</string>
     <string name="settings_wallpaper_colors_off">Los colores del fondo están desactivados</string>
     <string name="settings_color_theme_all">Todos los temas</string>
-    <string name="settings_group_bubbles_automatic">Automático</string>
-    <string name="settings_group_bubbles_automatic_summary">En color en grupos de hasta 50 miembros, con un ligero tinte en los más grandes</string>
     <string name="settings_group_bubbles_vivid">Vivo</string>
     <string name="settings_group_bubbles_vivid_summary">Las burbujas de cada persona en su color, con su nombre encima</string>
     <string name="settings_group_bubbles_tinted">Con tinte</string>
