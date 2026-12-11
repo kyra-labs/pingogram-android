@@ -33,7 +33,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFiles
 import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
-import dev.kyralabs.pingogram.feature.chat.ui.ChatMentions
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
@@ -43,7 +42,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.MessageState
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyState
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
-import dev.kyralabs.pingogram.feature.chat.ui.open
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.referencedChatIds
 import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
@@ -96,7 +94,7 @@ import javax.inject.Inject
  *   one opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
  * - **Voice messages, songs and round videos** play on a player of the page's own ([ChatPlayback]), as in the
  *   conversation, into [PinnedPageUiState.playback]; they pause when the page stops ([PinnedPageEvent.Stopped]).
- * - **Names** open as in the conversation: a sender's profile, a chat a message names, a mention ([ChatMentions]) and
+ * - **Names** open as in the conversation ([PinnedNames]): a sender's profile, a chat a message names, a mention and
  *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
  *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message.
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
@@ -235,7 +233,7 @@ class PinnedMessagesViewModel internal constructor(
         addCloseable { playback.release() }
     }
 
-    private val mentions = ChatMentions(searchRepository, viewModelScope, ::sendNamed)
+    private val names = PinnedNames(chatId, searchRepository, viewModelScope, ::jump) { effectChannel.trySend(it) }
 
     /** Whether the user may unpin the chat's messages, asked of TDLib for the newest pin. */
     private val canUnpin: Flow<Boolean> =
@@ -307,10 +305,10 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.Seek -> playback.seek(event.messageId, event.fraction)
             PinnedPageEvent.ChangePlaybackSpeed -> playback.changeSpeed()
             PinnedPageEvent.Stopped -> playback.pause()
-            is PinnedPageEvent.OpenProfile -> effectChannel.trySend(PinnedPageEffect.OpenProfile(event.userId))
-            is PinnedPageEvent.OpenChat -> effectChannel.trySend(PinnedPageEffect.OpenChat(event.chatId))
-            is PinnedPageEvent.OpenMention -> mentions.open(event.target)
-            is PinnedPageEvent.OpenForwardSource -> event.source.open(chatId, ::jump, ::sendNamed)
+            is PinnedPageEvent.OpenProfile -> names.openProfile(event.userId)
+            is PinnedPageEvent.OpenChat -> names.openChat(event.chatId)
+            is PinnedPageEvent.OpenMention -> names.openMention(event.target)
+            is PinnedPageEvent.OpenForwardSource -> names.openForwardSource(event.source)
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
@@ -329,20 +327,6 @@ class PinnedMessagesViewModel internal constructor(
     private fun jump(messageId: Long) {
         jumps.request(chatId, topic, messageId)
         effectChannel.trySend(PinnedPageEffect.Leave)
-    }
-
-    /** Sends what the conversation's helpers open ([ChatMentions], [open]) as the page's own effect. */
-    private fun sendNamed(effect: ChatEffect) {
-        val pinned =
-            when (effect) {
-                is ChatEffect.OpenProfile -> PinnedPageEffect.OpenProfile(effect.userId)
-                is ChatEffect.OpenChat -> PinnedPageEffect.OpenChat(effect.chatId)
-                is ChatEffect.OpenMessage -> PinnedPageEffect.OpenMessage(effect.chatId, effect.messageId)
-                ChatEffect.ForwardSourceHidden -> PinnedPageEffect.ForwardSourceHidden
-                is ChatEffect.ShowError -> PinnedPageEffect.ShowError(effect.error)
-                else -> null
-            }
-        pinned?.let(effectChannel::trySend)
     }
 
     private fun copy(messageId: Long) {
