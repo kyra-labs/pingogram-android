@@ -10,7 +10,6 @@ import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
-import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FileState
@@ -31,8 +30,10 @@ import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
+import dev.kyralabs.pingogram.feature.chat.ui.ActionContext
 import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFiles
 import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
@@ -40,18 +41,18 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel.Companion.LATEST_RELEASE_URL
+import dev.kyralabs.pingogram.feature.chat.ui.DeleteMessagesDialog
+import dev.kyralabs.pingogram.feature.chat.ui.MessageActionsSheet
 import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
-import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
 import dev.kyralabs.pingogram.feature.chat.ui.openLocation
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersSheet
-import dev.kyralabs.pingogram.feature.chat.ui.reactionType
+import dev.kyralabs.pingogram.feature.chat.ui.poll.StopPollDialog
 import dev.kyralabs.pingogram.feature.chat.ui.referencedChatIds
 import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
-import dev.kyralabs.pingogram.feature.chat.ui.toggleReaction
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -104,7 +105,8 @@ import javax.inject.Inject
  *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
  *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message. So do a message's thread of
  *   comments or replies ([PinnedPageEffect.OpenThread]), a location in a maps app and "Update Pingogram".
- * - **Reactions**: a tapped badge adds the user's reaction or takes it back, as in the conversation.
+ * - **Reactions** and the **message menu** ([PinnedMenu], [messageActions]) as in the conversation; what needs its
+ *   composer or its sheets goes to it with the message ([PinnedJumps]), and the page leaves.
  * - **Polls** take votes, keep the answers checked in a poll with several answers until they are sent, and show who
  *   voted ([votersSheet]), as in the conversation ([ChatPolls]).
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
@@ -271,6 +273,38 @@ class PinnedMessagesViewModel internal constructor(
     /** Who voted for each answer of a public poll; null while the sheet is closed. Kept out of [uiState]. */
     val votersSheet: StateFlow<PollVotersSheet?> get() = polls.votersSheet
 
+    /** The question before a poll is stopped; null while none is asked. */
+    val stopPollDialog: StateFlow<StopPollDialog?> get() = polls.stopDialog
+
+    /** The chat, the pins and the user, for the message menu; null while the chat is not known. */
+    private val actionContext: suspend () -> ActionContext? = {
+        chatRepository.chat(chatId).first()?.let { chat ->
+            ActionContext(
+                chat = chat,
+                history = ChatHistory(loadedPins.toImmutableList(), reachedStart = true),
+                myUserId = userRepository.myUserId.value,
+                canWrite = true,
+                users = userRepository.users.first(),
+            )
+        }
+    }
+
+    private val menu =
+        PinnedMenu(
+            chatId = chatId,
+            actions = actions,
+            polls = polls,
+            scope = viewModelScope,
+            current = actionContext,
+            output = PinnedMenu.Output(::jump) { effect -> effect.toPinnedEffect()?.let(effectChannel::trySend) },
+        )
+
+    /** The conversation's message menu, open on a pin; null while none is. Kept out of [uiState]. */
+    val messageActions: StateFlow<MessageActionsSheet?> get() = menu.sheet
+
+    /** The question before a pin is deleted; null while none is asked. */
+    val deleteDialog: StateFlow<DeleteMessagesDialog?> get() = menu.deleteDialog
+
     /** The polls' choices copied into their bubbles, kept from one state to the next. */
     private val pollCopies = OverlayCopies()
 
@@ -357,7 +391,7 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.OpenLocation -> loadedPins.locationOf(event.messageId)?.let(effectChannel::trySend)
             PinnedPageEvent.OpenUpdatePage -> effectChannel.trySend(PinnedPageEffect.OpenUrl(LATEST_RELEASE_URL))
             is PinnedPageEvent.Poll -> polls.onEvent(event.event)
-            is PinnedPageEvent.ToggleReaction -> toggleReaction(event.messageId, event.label)
+            is PinnedPageEvent.Menu -> menu.onEvent(event.event)
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
@@ -373,8 +407,12 @@ class PinnedMessagesViewModel internal constructor(
         savedState[KEY_QUERY] = ""
     }
 
-    private fun jump(messageId: Long) {
-        jumps.request(chatId, topic, messageId)
+    /** Shows message [messageId] in the conversation, which then takes [then], if not null, and leaves. */
+    private fun jump(
+        messageId: Long,
+        then: ChatEvent? = null,
+    ) {
+        jumps.request(chatId, topic, messageId, then)
         effectChannel.trySend(PinnedPageEffect.Leave)
     }
 
@@ -404,18 +442,6 @@ class PinnedMessagesViewModel internal constructor(
                     else -> PinnedPageEffect.OpenFile(ChatEffect.OpenFile(path, document.mimeType.ifBlank { null }))
                 }
             effect?.let(effectChannel::trySend)
-        }
-    }
-
-    private fun toggleReaction(
-        messageId: Long,
-        label: ReactionLabel,
-    ) {
-        val type = label.reactionType ?: return
-        val message = loadedPins.firstOrNull { it.id == messageId } ?: return
-        viewModelScope.launch {
-            val toggled = actions.toggleReaction(chatId, message, type)
-            toggled.onFailure { effectChannel.trySend(PinnedPageEffect.ShowError(it)) }
         }
     }
 

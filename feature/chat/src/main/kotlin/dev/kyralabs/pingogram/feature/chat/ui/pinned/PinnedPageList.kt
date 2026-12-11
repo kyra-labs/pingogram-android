@@ -107,7 +107,7 @@ private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
         is ChatEvent.OpenLocation -> PinnedPageEvent.OpenLocation(messageId)
         ChatEvent.OpenUpdatePage -> PinnedPageEvent.OpenUpdatePage
         is PollEvent -> PinnedPageEvent.Poll(this)
-        is ChatEvent.ToggleReaction -> PinnedPageEvent.ToggleReaction(messageId, label)
+        is ChatEvent.ToggleReaction -> PinnedPageEvent.Menu(this)
         is ChatEvent.OpenReply -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.JumpToMessage -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.ShowMessageActions -> PinnedPageEvent.Jump(messageId)
