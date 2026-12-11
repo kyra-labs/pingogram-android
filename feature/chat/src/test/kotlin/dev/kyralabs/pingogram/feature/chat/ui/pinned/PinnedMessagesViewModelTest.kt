@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.InteractionInfo
 import dev.kyralabs.pingogram.core.domain.model.Location
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
@@ -14,6 +15,8 @@ import dev.kyralabs.pingogram.core.domain.model.MessageThread
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.PollVoter
 import dev.kyralabs.pingogram.core.domain.model.PollVoters
+import dev.kyralabs.pingogram.core.domain.model.Reaction
+import dev.kyralabs.pingogram.core.domain.model.ReactionType
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.domain.model.UsernameOwner
@@ -51,6 +54,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeWallClock
 import dev.kyralabs.pingogram.feature.chat.ui.ForwardSource
 import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
+import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -538,6 +542,32 @@ class PinnedMessagesViewModelTest {
             )
             assertNull(viewModel.votersSheet.value)
             assertEquals(listOf(PinnedPageEffect.OpenProfile(ADA)), effects)
+        }
+
+    @Test
+    fun `a tapped reaction goes on a pin, the user's own comes off, and a refusal is a snackbar`() =
+        runTest {
+            val theirs = Reaction(ReactionType.Emoji("👍"), totalCount = 1, isChosen = false)
+            val mine = Reaction(ReactionType.Emoji("🎉"), totalCount = 2, isChosen = true)
+            val reactions = InteractionInfo(0, 0, null, persistentListOf(theirs, mine))
+            pinned.setPinned(PRIVATE_CHAT, text(1, "Welcome to the beta", NOW).copy(interactionInfo = reactions))
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.ToggleReaction(1, ReactionLabel.Emoji("👍")))
+            send(viewModel, PinnedPageEvent.ToggleReaction(1, ReactionLabel.Emoji("🎉")))
+            actions.onAction = { Outcome.Failure(DomainError.Network) }
+            send(viewModel, PinnedPageEvent.ToggleReaction(1, ReactionLabel.Emoji("👍")))
+
+            assertEquals(
+                listOf(
+                    "addReaction:$PRIVATE_CHAT:1:Emoji(emoji=👍)",
+                    "removeReaction:$PRIVATE_CHAT:1:Emoji(emoji=🎉)",
+                    "addReaction:$PRIVATE_CHAT:1:Emoji(emoji=👍)",
+                ),
+                actions.calls,
+            )
+            assertEquals(listOf(PinnedPageEffect.ShowError(DomainError.Network)), effects)
         }
 
     @Test

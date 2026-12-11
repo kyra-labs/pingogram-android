@@ -428,18 +428,7 @@ internal class ChatMessageActions(
         val type = label.reactionType ?: return
         scope.launch {
             val message = current()?.history?.messages?.findById(messageId) ?: return@launch
-            val chosen =
-                message.interactionInfo
-                    ?.reactions
-                    .orEmpty()
-                    .any { it.type == type && it.isChosen }
-            val result =
-                if (chosen) {
-                    repository.removeReaction(chatId, messageId, type)
-                } else {
-                    repository.addReaction(chatId, messageId, type)
-                }
-            result.onFailure { onEffect(ChatEffect.ShowError(it)) }
+            repository.toggleReaction(chatId, message, type).onFailure { onEffect(ChatEffect.ShowError(it)) }
         }
     }
 

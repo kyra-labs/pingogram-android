@@ -85,9 +85,9 @@ internal fun PinnedPageList(
  * The bubbles' events as the page takes them: tapped media opens in the viewer, tapped spoilers show, a reply's quote
  * jumps to the replied message in the conversation, documents download, stop and open, voice messages, songs and
  * round videos play, names open (senders, mentions, chats, where forwards come from), as do threads, locations and
- * "Update Pingogram", polls take votes, and a screen reader's "Copy" copies. A long press jumps to the message, until
- * the page has the conversation's message menu. A tap that would show a bubble's time does nothing: each pin is a
- * group of its own and shows its time.
+ * "Update Pingogram", polls take votes, reaction badges add or take back the user's reaction, and a screen reader's
+ * "Copy" copies. A long press jumps to the message, until the page has the conversation's message menu. A tap that
+ * would show a bubble's time does nothing: each pin is a group of its own and shows its time.
  */
 private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
     when (this) {
@@ -107,6 +107,7 @@ private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
         is ChatEvent.OpenLocation -> PinnedPageEvent.OpenLocation(messageId)
         ChatEvent.OpenUpdatePage -> PinnedPageEvent.OpenUpdatePage
         is PollEvent -> PinnedPageEvent.Poll(this)
+        is ChatEvent.ToggleReaction -> PinnedPageEvent.ToggleReaction(messageId, label)
         is ChatEvent.OpenReply -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.JumpToMessage -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.ShowMessageActions -> PinnedPageEvent.Jump(messageId)

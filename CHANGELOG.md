@@ -54,6 +54,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: the page shows the chat's wallpaper and the colors it gives the chat, as the chat does.
 - Pinned messages: a "Jump to message" button beside each pinned message, where a channel post's share button
   sits, shows it in the chat.
+- Pinned messages: tapping a reaction under a pinned message adds yours or takes it back, as in the chat.
 
 ### Fixed
 
