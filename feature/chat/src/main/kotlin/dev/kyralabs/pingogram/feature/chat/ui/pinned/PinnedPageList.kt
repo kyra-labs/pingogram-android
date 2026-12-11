@@ -26,6 +26,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.contentType
 import dev.kyralabs.pingogram.feature.chat.ui.entry
 import dev.kyralabs.pingogram.feature.chat.ui.inset
 import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
+import dev.kyralabs.pingogram.feature.chat.ui.rememberJumpButtonStyle
 import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageJumpState
 import dev.kyralabs.pingogram.feature.chat.ui.topSpacing
 import kotlinx.collections.immutable.ImmutableList
@@ -56,7 +57,11 @@ internal fun PinnedPageList(
     val onBubbleEvent: (ChatEvent) -> Unit = remember { { event -> event.toPinnedEvent()?.let(currentOnEvent) } }
     val canCopy = state.canCopy
     val resources =
-        rememberBubbleResources(rememberMessageJumpState(), remember(canCopy) { MessageShortcuts(canCopy = canCopy) })
+        rememberBubbleResources(
+            rememberMessageJumpState(),
+            remember(canCopy) { MessageShortcuts(canCopy = canCopy) },
+            share = rememberJumpButtonStyle(),
+        )
     val transferStates = transfers.collect()
     val listPadding =
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
@@ -103,6 +108,7 @@ private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
         ChatEvent.OpenUpdatePage -> PinnedPageEvent.OpenUpdatePage
         is PollEvent -> PinnedPageEvent.Poll(this)
         is ChatEvent.OpenReply -> PinnedPageEvent.Jump(messageId)
+        is ChatEvent.JumpToMessage -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.ShowMessageActions -> PinnedPageEvent.Jump(messageId)
         is ChatEvent.Copy -> PinnedPageEvent.Copy(messageId)
         else -> null
