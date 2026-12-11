@@ -384,7 +384,7 @@ Fixes, in this order:
 
 Design changes, each shown in before and after screenshots first:
 - [x] Page and tab titles at normal width (`wdth` 100), keeping their roundness and weight (TY-07)
-- [ ] Colored icon circles only on the main Settings page; inner pages show plain icons in the text color
+- [x] Colored icon circles only on the main Settings page; inner pages show plain icons in the text color
   (`docs/DESIGN_SYSTEM.md` §13.10 changes with it)
 - [ ] No trailing chevrons on settings rows
 - [ ] No blur or gradient behind the floating navigation bar
