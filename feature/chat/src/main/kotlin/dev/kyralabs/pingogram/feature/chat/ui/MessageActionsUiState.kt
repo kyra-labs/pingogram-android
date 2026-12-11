@@ -193,6 +193,12 @@ enum class MessageAction {
     /** Copy its file (an album's every file) into the public Downloads collection. */
     SaveToDownloads,
 
+    /**
+     * Copy the photos and videos among the selected messages into the gallery: the selection toolbar's, behind the
+     * same Save button as [SaveToDownloads] (`docs/DESIGN_SYSTEM.md` §6 "Selection mode").
+     */
+    SaveToGallery,
+
     /** Select it, which starts selection mode ([MessageSelection]). */
     Select,
 

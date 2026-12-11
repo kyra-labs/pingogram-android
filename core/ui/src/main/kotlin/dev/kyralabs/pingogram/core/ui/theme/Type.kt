@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap
  *   adjusted weight: Compose then picks the font with the style's own `wght`, and the text gets bolder by
  *   the adjustment once. Fonts registered at their plain weights would make it pick the heavier
  *   emphasized font and add the adjustment on top: `bodyLarge` at 800 instead of 700, and `titleMedium`
- *   at 900, as heavy as `titleMediumEmphasized`.
+ *   at 1000, as heavy as `titleMediumEmphasized`.
  * @param contrast the contrast level in effect (the system's on Android 14+). [Contrast.High] sets every style at
  *   `GRAD` [HIGH_CONTRAST_GRADE] (`docs/DESIGN_SYSTEM.md` §3.1, §10): the strokes thicken without the glyphs growing
  *   wider, so nothing reflows. Medium and standard contrast keep grade 0, as Material changes only colors there.
@@ -80,9 +80,8 @@ private val MessageTexts = ConcurrentHashMap<MessageTextKey, TextStyle>()
  * big letters and numerals, each with `opsz` equal to its size. Built once per adjustment and grade like
  * [pingogramTypography], and only read by the experimental look (`MaterialTheme.experimentalTypography`).
  *
- * @property displaySmallWide the tabs' large titles ("Chats", "Contacts", "Settings").
+ * @property displaySmallWide big headings that are not a page's title ("All caught up", About's "Pingogram").
  * @property headlineSmallWide the account card's name on Settings home.
- * @property titleLargeWide the tabs' titles once their header collapsed.
  * @property titleMediumWide a conversation's title in its top bar.
  * @property headlineLargeCondensed the Contacts tab's section letters.
  * @property displaySmallCondensed big numerals, and a channel post's headline (§13.7).
@@ -93,7 +92,6 @@ private val MessageTexts = ConcurrentHashMap<MessageTextKey, TextStyle>()
 class ExperimentalTypography internal constructor(
     val displaySmallWide: TextStyle,
     val headlineSmallWide: TextStyle,
-    val titleLargeWide: TextStyle,
     val titleMediumWide: TextStyle,
     val headlineLargeCondensed: TextStyle,
     val displaySmallCondensed: TextStyle,
@@ -114,7 +112,6 @@ fun pingogramExperimentalTypography(
         ExperimentalTypography(
             displaySmallWide = tokens.displaySmall.at(WIDE_WIDTH),
             headlineSmallWide = tokens.headlineSmall.at(WIDE_WIDTH),
-            titleLargeWide = tokens.titleLarge.at(WIDE_WIDTH),
             titleMediumWide = tokens.titleMedium.at(WIDE_WIDTH),
             headlineLargeCondensed = tokens.headlineLarge.at(CONDENSED_WIDTH),
             displaySmallCondensed = tokens.displaySmall.at(CONDENSED_WIDTH),
@@ -160,9 +157,14 @@ private val SmallTracking = 0.1.sp
 // Timestamps, badges and counters (§3.3) use labelSmall: tabular figures, so digits do not shift as they change.
 private const val TABULAR_FIGURES = "tnum"
 
-// Emphasized styles are one step heavier and rounded, as the emphasized variable font families of Android's font
-// customization.
+// Emphasized styles are heavier and rounded. Those Material sets at Medium take Bold, its emphasized token weight, from
+// 14 sp up (titleMedium, titleSmall, labelLarge), so unread against read and a filled button against a tonal one
+// differ clearly; below that size, where heavy strokes close up small letters, they and all other styles are one step
+// heavier, as the emphasized variable font families of Android's font customization.
 private const val EMPHASIS_WEIGHT = 100
+private const val MEDIUM_WEIGHT = 500
+private const val BOLD_WEIGHT = 700
+private const val BOLD_EMPHASIS_MIN_SIZE = 14f
 private const val EMPHASIS_ROUND = 100f
 
 // Grade 0 in both themes (§3.1), as Android's SystemUI type scale: the bundled file's GRAD axis is 0..100, so a
@@ -229,7 +231,7 @@ private fun buildTypography(
     )
 }
 
-/** This token style in Google Sans Flex: its weight, or one step heavier and rounded if [emphasized]. */
+/** This token style in Google Sans Flex: its weight, or heavier ([emphasizedWeight]) and rounded if [emphasized]. */
 private fun TextStyle.withGoogleSansFlex(
     tracking: TextUnit,
     features: String?,
@@ -239,7 +241,7 @@ private fun TextStyle.withGoogleSansFlex(
     width: Float = NORMAL_WIDTH,
 ): TextStyle {
     val baseWeight = checkNotNull(fontWeight) { "Material 3 tokens set every weight" }.weight
-    val emphasizedWeight = baseWeight + EMPHASIS_WEIGHT
+    val emphasizedWeight = emphasizedWeight(baseWeight, fontSize)
     val weight = if (emphasized) emphasizedWeight else baseWeight
     val instance =
         FontInstance(
@@ -269,6 +271,17 @@ private fun TextStyle.withGoogleSansFlex(
         platformStyle = PlatformTextStyle(includeFontPadding = false),
     )
 }
+
+/** The weight of the emphasized variant of a token style at [baseWeight] and [fontSize] (§3.2). */
+private fun emphasizedWeight(
+    baseWeight: Int,
+    fontSize: TextUnit,
+): Int =
+    if (baseWeight == MEDIUM_WEIGHT && fontSize.value >= BOLD_EMPHASIS_MIN_SIZE) {
+        BOLD_WEIGHT
+    } else {
+        baseWeight + EMPHASIS_WEIGHT
+    }
 
 /**
  * Variation settings shared by every font of one style's family. Each distinct setting becomes its

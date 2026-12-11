@@ -2,23 +2,36 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 
 /**
- * The floating menu of [state]'s open actions over the conversation ([MessageActionsMenu]), with the [lifted] copy of
- * their message where a long press left it ([MessageLiftState.anchor]), drawn with the list's [resources].
+ * The floating menu of the open [actions] ([MessageActionsMenu]), with the [lifted] copy of their message ([message],
+ * given whether the privacy screen hides it) where a long press left it ([MessageLiftState.anchor]).
  */
 @Composable
 internal fun LiftedMessageMenu(
+    actions: MessageActionsSheet?,
+    lifted: ChatItem.Bubble,
+    lift: MessageLiftState,
+    onEvent: (ChatEvent) -> Unit,
+    message: @Composable (PrivacyHiding) -> Unit,
+) {
+    val anchor = lift.anchor ?: return
+    if (actions == null) return
+    MessageActionsMenu(actions, anchor, lifted.isOutgoing, lift, onEvent) { message(anchor.privacy()) }
+}
+
+/** The conversation's [LiftedMessageMenu]: [lifted] drawn with the list's [resources], files and playback ([state]). */
+@Composable
+internal fun ConversationMessageMenu(
     state: ChatUiState,
     lifted: ChatItem.Bubble,
     lift: MessageLiftState,
     resources: BubbleResources,
     onEvent: (ChatEvent) -> Unit,
 ) {
-    val actions = state.messageActions ?: return
-    val anchor = lift.anchor ?: return
-    MessageActionsMenu(actions, anchor, lifted.isOutgoing, lift, onEvent) {
-        LiftedBubble(lifted, state, resources, anchor.privacy())
+    LiftedMessageMenu(state.messageActions, lifted, lift, onEvent) { privacy ->
+        LiftedBubble(lifted, state.transfers, state.playback, resources, privacy)
     }
 }
 

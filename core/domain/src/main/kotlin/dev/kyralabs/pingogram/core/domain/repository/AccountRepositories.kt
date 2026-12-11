@@ -192,6 +192,8 @@ interface AccountRepositories {
 
     fun callHistoryRepository(): CallHistoryRepository
 
+    fun downloadsRepository(): DownloadsRepository
+
     fun groupCallRepository(): GroupCallRepository
 
     fun conferenceCallRepository(): ConferenceCallRepository

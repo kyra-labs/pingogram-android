@@ -7,6 +7,9 @@
     <string name="message_action_report">Report</string>
     <!-- Message actions: copy the message's file into the phone's Downloads folder. -->
     <string name="message_action_save_to_downloads">Save to Downloads</string>
+    <string name="message_action_save_to_gallery">Save to gallery</string>
+    <!-- The selection toolbar's button that opens "Save to Downloads" and "Save to gallery". -->
+    <string name="selection_action_save">Save</string>
     <!-- The selection toolbar's copy button: the texts of the selected messages. -->
     <string name="selection_action_copy">Copy text</string>
 
@@ -48,6 +51,22 @@
     <!-- The action of the snackbar after one file was saved. -->
     <string name="save_open">Open</string>
     <string name="save_failed">Couldn\'t save to Downloads</string>
+    <!-- Some of the files could not be saved: %1$d were saved, of %2$d. -->
+    <plurals name="save_done_partial">
+        <item quantity="one">%1$d of %2$d file saved to Downloads</item>
+        <item quantity="other">%1$d of %2$d files saved to Downloads</item>
+    </plurals>
+    <!-- Photos and videos of the selected messages were saved to the gallery: %d is how many. -->
+    <plurals name="save_gallery_done">
+        <item quantity="one">%d photo or video saved to the gallery</item>
+        <item quantity="other">%d photos and videos saved to the gallery</item>
+    </plurals>
+    <!-- Some of them could not be saved: %1$d were saved, of %2$d. -->
+    <plurals name="save_gallery_partial">
+        <item quantity="one">%1$d of %2$d photo or video saved to the gallery</item>
+        <item quantity="other">%1$d of %2$d photos and videos saved to the gallery</item>
+    </plurals>
+    <string name="save_gallery_failed">Couldn\'t save to the gallery</string>
     <!-- Android 8 and 9 only: why saving needs the storage permission, before the system asks for it. -->
     <string name="save_storage_rationale">To save files to Downloads, Pingogram needs access to your storage</string>
     <string name="save_storage_continue">Continue</string>

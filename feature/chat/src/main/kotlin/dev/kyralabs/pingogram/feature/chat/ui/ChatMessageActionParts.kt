@@ -6,10 +6,13 @@ import dev.kyralabs.pingogram.core.domain.model.TextFindings
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
+import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatForwarding
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * The parts of a conversation that act on messages: the actions sheet and what it does, selection mode, reports,
@@ -120,3 +123,25 @@ internal class MessageActionFeatures(
     val onRetractVote: (messageId: Long) -> Unit,
     val onStopPoll: (messageId: Long) -> Unit,
 )
+
+/**
+ * What the message actions act in, asked as they need it: the [chat] (none while it is not known), its [history], the
+ * user and the users known ([users]), and whether the composer shows ([canWrite]).
+ */
+internal fun actionContextOf(
+    chat: Flow<ChatLookup>,
+    history: suspend () -> ChatHistory,
+    users: UserRepository,
+    canWrite: () -> Boolean,
+): suspend () -> ActionContext? =
+    {
+        (chat.first() as? ChatLookup.Found)?.chat?.let { found ->
+            ActionContext(
+                chat = found,
+                history = history(),
+                myUserId = users.myUserId.first(),
+                canWrite = canWrite(),
+                users = users.users.first(),
+            )
+        }
+    }
