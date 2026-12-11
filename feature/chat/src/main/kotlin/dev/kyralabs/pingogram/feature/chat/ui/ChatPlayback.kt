@@ -304,6 +304,9 @@ private class Session(
     val readProgress: () -> Float = { progress.floatValue }
     var isPlaying = true
 
+    var media: Playable? = null
+    var preparing: Job? = null
+
     /** Puts the position into [progress] while it plays. */
     var ticker: Job? = null
 
@@ -326,8 +329,6 @@ private class Session(
         ticker = null
         progress.floatValue = player.playedFraction(this)
     }
-    var media: Playable? = null
-    var preparing: Job? = null
 }
 
 /** What the player needs of a voice message or song: its file, what kind of audio it is, and its length. */
