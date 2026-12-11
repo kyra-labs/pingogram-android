@@ -106,6 +106,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotUiState
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineLocationSheet
 import dev.kyralabs.pingogram.feature.chat.ui.keyword.KeywordShown
 import dev.kyralabs.pingogram.feature.chat.ui.keyword.withKeywordMatch
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedFollowUp
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersSheet
@@ -766,17 +767,8 @@ class ChatViewModel internal constructor(
     val secretChatSheet: StateFlow<SecretChatSheet?> get() = secret.sheet
 
     /** The latest chat, history, user and composer, for the message actions; null while the chat is not known. */
-    private val actionContext: suspend () -> ActionContext? = {
-        (chat.first() as? ChatLookup.Found)?.chat?.let { chat ->
-            ActionContext(
-                chat = chat,
-                history = currentHistory(),
-                myUserId = userRepository.myUserId.first(),
-                canWrite = uiState.value.composer is ComposerUiState.Available,
-                users = userRepository.users.first(),
-            )
-        }
-    }
+    private val actionContext =
+        actionContextOf(chat, ::currentHistory, userRepository) { uiState.value.composer is ComposerUiState.Available }
 
     /** The message actions, selection, reports, saving and forwarding ([ChatMessageActionParts]). */
     private val actionParts =
@@ -983,6 +975,7 @@ class ChatViewModel internal constructor(
             chat = foundChat,
             people = people,
             onShow = window::showMessage,
+            followUp = PinnedFollowUp(history, ::onEvent),
         )
 
     private val scheduled =
