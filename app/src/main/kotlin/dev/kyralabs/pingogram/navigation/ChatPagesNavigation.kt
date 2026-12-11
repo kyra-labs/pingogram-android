@@ -49,9 +49,7 @@ internal fun NavGraphBuilder.chatScreens(
         onBack = { navController.popBackStack() },
         onOpenMedia = openMedia,
         onOpenProfile = navController::navigateToProfile,
-        onOpenChat = { chatId -> navController.navigate(ChatRoute(chatId)) },
-        onOpenMessage = { chatId, messageId -> navController.navigate(ChatRoute(chatId, messageId = messageId)) },
-        onOpenThread = { route -> navController.navigate(route) },
+        onOpenChat = { route -> navController.navigate(route) },
     )
     // The bookmarks kept on this phone, from Settings › On this phone and Saved Messages (LocalBookmarksLauncher).
     bookmarksScreen(
