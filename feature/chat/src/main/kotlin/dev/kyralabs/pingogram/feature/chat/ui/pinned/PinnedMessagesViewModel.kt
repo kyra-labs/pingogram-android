@@ -99,7 +99,6 @@ import javax.inject.Inject
  *   follow every pin and unpin; a failed load is the page's error, which [PinnedPageEvent.Retry] loads again.
  * - **Jump to message** hands the message to the conversation below ([PinnedJumps]) and leaves
  * ([PinnedPageEffect.Leave]).
- * - **Copy** sends the message's text to the clipboard ([PinnedPageEffect.CopyText]).
  * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]); tapped spoilers show.
  * - **Documents** download and stop as the conversation's do ([ChatFiles], their states in [transfers]); a downloaded
  *   one opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
@@ -113,8 +112,8 @@ import javax.inject.Inject
  *   composer or its sheets goes to it with the message ([PinnedJumps]), and the page leaves.
  * - **Polls** take votes, keep the answers checked in a poll with several answers until they are sent, and show who
  *   voted ([votersSheet]), as in the conversation ([ChatPolls]).
- * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
- *   "Unpin all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's
+ * - **Unpin all** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties])
+ *   asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's
  *   `unpinAllChatMessages` is. Refusals are snackbars ([PinnedPageEffect.ShowError]).
  *
  * Mapped on [dispatcher] by [PinnedPageStates], while the screen collects and 5 s after.
@@ -409,8 +408,6 @@ class PinnedMessagesViewModel internal constructor(
             PinnedPageEvent.OpenUpdatePage -> effectChannel.trySend(PinnedPageEffect.OpenUrl(LATEST_RELEASE_URL))
             is PinnedPageEvent.Poll -> polls.onEvent(event.event)
             is PinnedPageEvent.Menu -> menu.onEvent(event.event)
-            is PinnedPageEvent.Copy -> copy(event.messageId)
-            is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
             PinnedPageEvent.DismissUnpinAll -> confirmUnpinAll.value = false
             PinnedPageEvent.ConfirmUnpinAll -> unpinAll()
@@ -433,13 +430,6 @@ class PinnedMessagesViewModel internal constructor(
         effectChannel.trySend(PinnedPageEffect.Leave)
     }
 
-    private fun copy(messageId: Long) {
-        viewModelScope.launch {
-            val message = pins.first().loaded.firstOrNull { it.id == messageId } ?: return@launch
-            effectChannel.trySend(PinnedPageEffect.CopyText(message.content.textOrCaption.text))
-        }
-    }
-
     /**
      * Opens the downloaded document [fileId] of pin [messageId] in another app, a picture sent as a file in the media
      * viewer; nothing while it is not on the device. Protected chats' documents open too, as in the conversation.
@@ -459,13 +449,6 @@ class PinnedMessagesViewModel internal constructor(
                     else -> PinnedPageEffect.OpenFile(ChatEffect.OpenFile(path, document.mimeType.ifBlank { null }))
                 }
             effect?.let(effectChannel::trySend)
-        }
-    }
-
-    private fun unpin(messageId: Long) {
-        viewModelScope.launch {
-            val unpinned = actions.unpin(chatId, messageId)
-            if (unpinned is Outcome.Failure) effectChannel.trySend(PinnedPageEffect.ShowError(unpinned.error))
         }
     }
 

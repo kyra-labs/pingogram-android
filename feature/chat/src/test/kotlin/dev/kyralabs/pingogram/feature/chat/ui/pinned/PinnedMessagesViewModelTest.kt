@@ -476,30 +476,18 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
-    fun `copy sends the message's text to the clipboard`() =
-        runTest {
-            pinThree()
-            val viewModel = viewModel()
-            val effects = effectsOf(viewModel)
-
-            send(viewModel, PinnedPageEvent.Copy(3))
-
-            assertEquals(listOf(PinnedPageEffect.CopyText("Release notes for 2.2.0")), effects)
-        }
-
-    @Test
-    fun `unpins a message where the user may, and says why it failed`() =
+    fun `the menu unpins a message where the user may, and says why it failed`() =
         runTest {
             pinThree()
             val viewModel = viewModel()
             val effects = effectsOf(viewModel)
             assertTrue(viewModel.uiState.value.canUnpin)
 
-            send(viewModel, PinnedPageEvent.Unpin(2))
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.Unpin(2)))
             assertEquals(listOf("unpin:$PRIVATE_CHAT:2"), actions.calls)
 
             actions.onAction = { Outcome.Failure(DomainError.Network) }
-            send(viewModel, PinnedPageEvent.Unpin(1))
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.Unpin(1)))
             assertEquals(listOf(PinnedPageEffect.ShowError(DomainError.Network)), effects)
         }
 

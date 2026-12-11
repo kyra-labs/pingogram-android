@@ -55,6 +55,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: a "Jump to message" button beside each pinned message, where a channel post's share button
   sits, shows it in the chat.
 - Pinned messages: tapping a reaction under a pinned message adds yours or takes it back, as in the chat.
+- Pinned messages: a long press on a pinned message opens the chat's message menu over the page. Reacting, copying,
+  seeing who reacted, unpinning and deleting happen on the page; replying, editing, forwarding and the other actions
+  that need the chat open it at that message with the action started.
 
 ### Fixed
 

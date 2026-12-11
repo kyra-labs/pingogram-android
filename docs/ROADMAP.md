@@ -359,8 +359,10 @@ Fixes, in this order:
 - [x] Settings pages: the expanded title starts lower and further in, as in Android's Settings; the storage page's
   "used on this device" on the baseline of the size; the colored switch row's start padding and height as Android's;
   on each page, icons on every group or on none (SP-19)
-- [ ] Pinned messages: the collapsing title stays below the back arrow and the content below the status bar; "jump to
-  message" lands on that message; pinned media shown in full and usable (photos, videos and files open and play)
+- [x] Pinned messages: the page is the conversation itself showing only its pinned messages (owner decision
+  2026-12-10): the chat's top bar, bubbles, wallpaper and message menu, opening at the newest; everything in a message
+  works as in the chat (media, files, playback, polls, reactions, names); a "Jump to message" button beside each pin
+  lands on that message (2026-12-11)
 - [x] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
   the navigation pill; the body, a sent message's status and the composer area change with motion (MM-01 to MM-03); a
   cancelled back gesture animates back (PB-02)
