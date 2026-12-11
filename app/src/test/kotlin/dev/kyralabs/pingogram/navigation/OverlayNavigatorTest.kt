@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.navigation
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,6 +80,9 @@ class OverlayNavigatorTest {
     private var tick by mutableIntStateOf(0)
     private var belowPlaced = 0
 
+    /** The overlay's way in and out, as its content has it. */
+    private var overlayTransition: Transition<EnterExitState>? = null
+
     /** Whether the endless animations of the screen below stand still ([LocalAnimationsPaused]). */
     private var belowPaused: () -> Boolean = { false }
 
@@ -103,6 +108,7 @@ class OverlayNavigatorTest {
                         )
                     }
                     overlay<Picture> { entry ->
+                        overlayTransition = transition
                         PostponeOverlayEnter(ready)
                         CoverBelow { opaque }
                         // Takes every touch, as the media viewer's pager and zoom do.
@@ -138,6 +144,43 @@ class OverlayNavigatorTest {
         tick++
         composeRule.waitForIdle()
         assertTrue("uncovered", belowPlaced > covered)
+    }
+
+    @Test
+    fun `back from an overlay that hides the screen below places that screen a frame before the way out starts`() {
+        opaque = true
+        setContent()
+        composeRule.runOnUiThread { navController.navigate(Picture(chatId = 1, messageId = 7)) }
+        composeRule.waitForIdle()
+        val covered = belowPlaced
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnUiThread { navController.popBackStack() }
+        // Lays the screen below out again: placed, it counts.
+        tick++
+        composeRule.mainClock.advanceTimeByFrame()
+        assertTrue("placed", belowPlaced > covered)
+        assertEquals("still shown in full", EnterExitState.Visible, overlayTransition?.targetState)
+
+        repeat(2) { composeRule.mainClock.advanceTimeByFrame() }
+        assertEquals(EnterExitState.PostExit, overlayTransition?.targetState)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("$PICTURE 7").assertDoesNotExist()
+        composeRule.onNodeWithText(SCREEN).assertIsDisplayed()
+    }
+
+    @Test
+    fun `back from an overlay that lets the screen below through starts the way out at once`() {
+        setContent()
+        composeRule.runOnUiThread { navController.navigate(Picture(chatId = 1, messageId = 7)) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnUiThread { navController.popBackStack() }
+        composeRule.mainClock.advanceTimeByFrame()
+
+        assertEquals(EnterExitState.PostExit, overlayTransition?.targetState)
     }
 
     @Test

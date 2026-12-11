@@ -60,6 +60,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: a long press on a pinned message opens the chat's message menu over the page. Reacting, copying,
   seeing who reacted, unpinning and deleting happen on the page; replying, editing, forwarding and the other actions
   that need the chat open it at that message with the action started.
+- Opening a photo, video or GIF from a chat and closing it again is smoother. Stickers, GIFs and typing dots in the
+  chat hold still meanwhile, and the photo stays solid as it shrinks back into its bubble.
 - Chat appearance: message text can be as small as 75%, down from 85% (#1010).
 
 ### Removed
