@@ -51,6 +51,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: you can vote in a pinned poll or quiz from the page and see who voted, as in the chat.
 - Pinned messages: a pinned message's comments or replies, a location and "Update Pingogram" open from the page,
   as in the chat.
+- Pinned messages: the page shows the chat's wallpaper and the colors it gives the chat, as the chat does.
 
 ### Fixed
 

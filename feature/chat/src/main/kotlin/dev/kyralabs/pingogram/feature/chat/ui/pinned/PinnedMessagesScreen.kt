@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -58,6 +59,7 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.search.ChatSearchTopBar
 import dev.kyralabs.pingogram.feature.chat.ui.titleHeight
+import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationBackdropBox
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationSheet
 import kotlinx.collections.immutable.persistentListOf
@@ -82,16 +84,19 @@ internal fun PinnedMessagesScreen(
 ) {
     val query = rememberTextFieldState(state.query)
     LaunchedEffect(query) { snapshotFlow { query.text.toString() }.collect { onEvent(PinnedPageEvent.Search(it)) } }
-    Scaffold(
-        modifier = modifier,
-        topBar = { ConversationBarSlot { barColor -> PinnedTopBar(state, query, onEvent, onBack, barColor) } },
-        // The sheet paints the bar's container around itself (ContentSheet), as the conversation's does.
-        containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
-        ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
-            PinnedBody(state, onEvent, transfers, listState, padding)
+    // Over a Telegram wallpaper the wallpaper fills the window, blurred behind the top bar, as in the conversation.
+    ConversationBackdropBox(modifier) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = { ConversationBarSlot { barColor -> PinnedTopBar(state, query, onEvent, onBack, barColor) } },
+            // The sheet paints the bar's container around itself (ContentSheet), as the conversation's does.
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { innerPadding ->
+            ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
+                PinnedBody(state, onEvent, transfers, listState, padding)
+            }
         }
     }
 }

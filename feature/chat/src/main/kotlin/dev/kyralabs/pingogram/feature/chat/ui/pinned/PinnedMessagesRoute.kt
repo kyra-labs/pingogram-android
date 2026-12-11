@@ -29,7 +29,10 @@ import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.file.viewTdlibFile
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
+import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
+import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
+import dev.kyralabs.pingogram.core.ui.wallpaper.PhotoSeedEffect
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.content.LocalVideoNoteSurface
@@ -40,6 +43,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.openedFileNotice
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersBottomSheet
 import dev.kyralabs.pingogram.feature.chat.ui.quizAnswered
 import dev.kyralabs.pingogram.feature.chat.ui.rememberUriOpener
+import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ChatWallpaperViewModel
+import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -51,13 +56,19 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * tapped photo, video or GIF, and the profiles, chats and threads messages name. A location opens in a maps app; a
  * downloaded document in another app through [openFile], or a snackbar says that no app can. What plays pauses when
  * the page stops, and a round video message draws on the page's player. Polls show their voters' sheet, open their
- * links and answer a quiz with the conversation's haptic.
+ * links and answer a quiz with the conversation's haptic. All of it shows in chat [chatId]'s wallpaper and its colors,
+ * as the conversation does ([PinnedPageWallpaper]).
  */
 @Composable
 internal fun PinnedMessagesRoute(
+    chatId: Long,
     navigation: PinnedPageNavigation,
     modifier: Modifier = Modifier,
     viewModel: PinnedMessagesViewModel = hiltViewModel(),
+    wallpaperViewModel: ChatWallpaperViewModel =
+        hiltViewModel<ChatWallpaperViewModel, ChatWallpaperViewModel.Factory>(key = "wallpaper-$chatId") {
+            it.create(chatId)
+        },
     openFile: Context.(path: String, mimeType: String?, chooserTitle: String) -> ExternalFileResult =
         Context::viewTdlibFile,
 ) {
@@ -67,27 +78,47 @@ internal fun PinnedMessagesRoute(
     // What plays pauses while another screen covers the page or the app is in the background.
     LifecycleStartEffect(viewModel) { onStopOrDispose { viewModel.onEvent(PinnedPageEvent.Stopped) } }
     val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
-    CompositionLocalProvider(LocalVideoNoteSurface provides videoNoteSurface) {
-        PinnedMessagesScreen(
-            state = state,
-            onEvent = viewModel::onEvent,
-            onBack = navigation.onBack,
-            modifier = modifier,
-            transfers = viewModel.transfers,
-            snackbarHostState = snackbarHostState,
-        )
-    }
     val votersSheet by viewModel.votersSheet.collectAsStateWithLifecycle()
-    votersSheet?.let { sheet ->
-        PollVotersBottomSheet(sheet) { event ->
-            if (event is PollEvent) viewModel.onEvent(PinnedPageEvent.Poll(event))
+    PinnedPageWallpaper(wallpaperViewModel) {
+        CompositionLocalProvider(LocalVideoNoteSurface provides videoNoteSurface) {
+            PinnedMessagesScreen(
+                state = state,
+                onEvent = viewModel::onEvent,
+                onBack = navigation.onBack,
+                modifier = modifier,
+                transfers = viewModel.transfers,
+                snackbarHostState = snackbarHostState,
+            )
+        }
+        votersSheet?.let { sheet ->
+            PollVotersBottomSheet(sheet) { event ->
+                if (event is PollEvent) viewModel.onEvent(PinnedPageEvent.Poll(event))
+            }
+        }
+        if (state.confirmUnpinAll) {
+            UnpinAllAlert(
+                onConfirm = { viewModel.onEvent(PinnedPageEvent.ConfirmUnpinAll) },
+                onDismiss = { viewModel.onEvent(PinnedPageEvent.DismissUnpinAll) },
+            )
         }
     }
-    if (state.confirmUnpinAll) {
-        UnpinAllAlert(
-            onConfirm = { viewModel.onEvent(PinnedPageEvent.ConfirmUnpinAll) },
-            onDismiss = { viewModel.onEvent(PinnedPageEvent.DismissUnpinAll) },
-        )
+}
+
+/**
+ * [content] in the conversation's wallpaper ([ChatWallpaperViewModel]: the chat's own, else the account's) and in its
+ * colors (`docs/adr/0041-chat-colors-from-the-wallpaper.md`), as `ChatRoute` shows the conversation; a photo's seed
+ * color is found and kept the first time, as there.
+ */
+@Composable
+private fun PinnedPageWallpaper(
+    viewModel: ChatWallpaperViewModel,
+    content: @Composable () -> Unit,
+) {
+    val wallpaper by viewModel.wallpaper.collectAsStateWithLifecycle()
+    val shown = wallpaper.forTheme(isDarkTheme())
+    PhotoSeedEffect(shown.wallpaper, seedKnown = shown.seed != null, viewModel::keepSeed)
+    CompositionLocalProvider(LocalConversationWallpaper provides wallpaper) {
+        WallpaperColorsTheme(shown.seed, content = content)
     }
 }
 
