@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
 import dev.kyralabs.pingogram.feature.chat.ui.ForwardSource
+import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 
 /** What the user does on the pinned messages page. */
 sealed interface PinnedPageEvent {
@@ -79,6 +80,11 @@ sealed interface PinnedPageEvent {
     /** A forward's "Forwarded from …" was tapped: where it comes from opens. */
     data class OpenForwardSource(
         val source: ForwardSource,
+    ) : PinnedPageEvent
+
+    /** A poll's answer, its "Vote" or its voters were tapped, or its voters' sheet asked for more or closed. */
+    data class Poll(
+        val event: PollEvent,
     ) : PinnedPageEvent
 
     data class Copy(

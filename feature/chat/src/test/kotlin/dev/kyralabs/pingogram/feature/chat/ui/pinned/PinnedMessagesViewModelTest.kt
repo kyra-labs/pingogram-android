@@ -10,6 +10,8 @@ import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.core.domain.model.PollVoter
+import dev.kyralabs.pingogram.core.domain.model.PollVoters
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.domain.model.UsernameOwner
@@ -29,20 +31,25 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.replyTo
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.ChatPollsTest.Companion.poll
+import dev.kyralabs.pingogram.feature.chat.ui.ChatPollsTest.Companion.publicResults
 import dev.kyralabs.pingogram.feature.chat.ui.FakeAudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.FakeChatRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeFileRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakePollRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeSearchRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeTimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.FakeUserRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeWallClock
 import dev.kyralabs.pingogram.feature.chat.ui.ForwardSource
 import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
+import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -56,6 +63,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -77,6 +85,7 @@ class PinnedMessagesViewModelTest {
     private val files = FakeFileRepository()
     private val player = FakeAudioPlayer()
     private val search = FakeSearchRepository()
+    private val polls = FakePollRepository()
     private val actions = FakeMessageActionRepository()
     private val jumps = PinnedJumps()
     private val clock = FakeWallClock(NOW)
@@ -110,6 +119,7 @@ class PinnedMessagesViewModelTest {
                 audioPlayer = player,
                 playbackSettings = FakePlaybackSettingsRepository(),
                 searchRepository = search,
+                pollRepository = polls,
                 actions = actions,
                 jumps = jumps,
                 clock = clock,
@@ -469,6 +479,59 @@ class PinnedMessagesViewModelTest {
             assertFalse(viewModel.uiState.value.confirmUnpinAll)
             assertEquals(listOf(PRIVATE_CHAT), pinned.unpinnedAll)
             assertEquals(listOf(PinnedPageEffect.UnpinnedAll), effects)
+        }
+
+    @Test
+    fun `answers checked in a pinned poll show in its bubble, then go out with Vote, and a single answer at once`() =
+        runTest {
+            pinned.setPinned(
+                PRIVATE_CHAT,
+                message(2, date = NOW, content = MessageContent.Poll(poll(multiple = true), FormattedText.Empty)),
+                message(1, date = NOW, content = MessageContent.Poll(poll(), FormattedText.Empty)),
+            )
+            val viewModel = viewModel()
+
+            send(viewModel, PinnedPageEvent.Poll(PollEvent.Toggle(2, 3)))
+            send(viewModel, PinnedPageEvent.Poll(PollEvent.Toggle(2, 0)))
+            val checked = viewModel.bubbles.first { it.id == 2L }.pollChoices
+            send(viewModel, PinnedPageEvent.Poll(PollEvent.SubmitVotes(2)))
+            send(viewModel, PinnedPageEvent.Poll(PollEvent.Vote(1, 2)))
+
+            assertEquals(persistentSetOf(3, 0), checked)
+            assertEquals(listOf(2L to listOf(0, 3), 1L to listOf(2)), polls.votes)
+            assertNull(viewModel.bubbles.first { it.id == 2L }.pollChoices)
+        }
+
+    @Test
+    fun `a pinned poll's voters show in the sheet, and a tapped voter's profile opens above the page`() =
+        runTest {
+            pinned.setPinned(
+                PRIVATE_CHAT,
+                message(
+                    1,
+                    date = NOW,
+                    content = MessageContent.Poll(publicResults(summer = 1, autumn = 0), FormattedText.Empty),
+                ),
+            )
+            polls.onVoters = { _, _ ->
+                Outcome.Success(
+                    PollVoters(1, persistentListOf(PollVoter(MessageSender.User(ADA), date = 1_700_000_000))),
+                )
+            }
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.votersSheet.collect {} }
+
+            send(viewModel, PinnedPageEvent.Poll(PollEvent.OpenVoters(1)))
+            val sheet = viewModel.votersSheet.value
+            send(viewModel, PinnedPageEvent.Poll(PollEvent.OpenVoter(MessageSender.User(ADA))))
+
+            assertEquals(
+                listOf(listOf(UiText.Plain("Ada Lovelace"))),
+                sheet?.sections?.map { section -> section.voters.map { it.name } },
+            )
+            assertNull(viewModel.votersSheet.value)
+            assertEquals(listOf(PinnedPageEffect.OpenProfile(ADA)), effects)
         }
 
     @Test

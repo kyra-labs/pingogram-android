@@ -4,7 +4,11 @@ import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.MessagePlayback
+import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
+import dev.kyralabs.pingogram.feature.chat.ui.poll.withPollChoices
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.PersistentSet
 
 /**
  * The pinned messages page (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the chat's title ([chatTitle], null
@@ -48,4 +52,14 @@ sealed interface PinnedPageContent {
     data class Content(
         val items: ImmutableList<ChatItem>,
     ) : PinnedPageContent
+}
+
+/** The state with the answers checked in polls in their bubbles ([withPollChoices]); as it is while none is checked. */
+internal fun PinnedPageUiState.withPollChoices(
+    choices: PersistentMap<Long, PersistentSet<Int>>,
+    copies: OverlayCopies,
+): PinnedPageUiState {
+    val content = content as? PinnedPageContent.Content ?: return this
+    val items = content.items.withPollChoices(choices, copies) ?: return this
+    return copy(content = PinnedPageContent.Content(items))
 }

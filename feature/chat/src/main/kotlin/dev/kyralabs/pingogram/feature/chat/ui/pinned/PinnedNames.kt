@@ -30,17 +30,7 @@ internal class PinnedNames(
 
     fun openForwardSource(source: ForwardSource) = source.open(chatId, jump, ::send)
 
-    /** Sends what the conversation's helpers open as the page's own effect. */
     private fun send(effect: ChatEffect) {
-        val pinned =
-            when (effect) {
-                is ChatEffect.OpenProfile -> PinnedPageEffect.OpenProfile(effect.userId)
-                is ChatEffect.OpenChat -> PinnedPageEffect.OpenChat(effect.chatId)
-                is ChatEffect.OpenMessage -> PinnedPageEffect.OpenMessage(effect.chatId, effect.messageId)
-                ChatEffect.ForwardSourceHidden -> PinnedPageEffect.ForwardSourceHidden
-                is ChatEffect.ShowError -> PinnedPageEffect.ShowError(effect.error)
-                else -> null
-            }
-        pinned?.let(onEffect)
+        effect.toPinnedEffect()?.let(onEffect)
     }
 }

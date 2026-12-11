@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import android.content.Context
 import android.view.Surface
+import androidx.annotation.StringRes
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -17,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,10 +31,14 @@ import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.content.LocalVideoNoteSurface
 import dev.kyralabs.pingogram.feature.chat.ui.copiedNotice
 import dev.kyralabs.pingogram.feature.chat.ui.copyPlainText
 import dev.kyralabs.pingogram.feature.chat.ui.openedFileNotice
+import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersBottomSheet
+import dev.kyralabs.pingogram.feature.chat.ui.quizAnswered
+import dev.kyralabs.pingogram.feature.chat.ui.rememberUriOpener
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -43,7 +49,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * where [navigation] says: back to the conversation after a jump, which shows the message, the media viewer for a
  * tapped photo, video or GIF, and the profiles and chats messages name. A downloaded document opens in another app
  * through [openFile], or a snackbar says that no app can. What plays pauses when the page stops, and a round video
- * message draws on the page's player.
+ * message draws on the page's player. Polls show their voters' sheet, open their links and answer a quiz with the
+ * conversation's haptic.
  */
 @Composable
 internal fun PinnedMessagesRoute(
@@ -69,6 +76,12 @@ internal fun PinnedMessagesRoute(
             snackbarHostState = snackbarHostState,
         )
     }
+    val votersSheet by viewModel.votersSheet.collectAsStateWithLifecycle()
+    votersSheet?.let { sheet ->
+        PollVotersBottomSheet(sheet) { event ->
+            if (event is PollEvent) viewModel.onEvent(PinnedPageEvent.Poll(event))
+        }
+    }
     if (state.confirmUnpinAll) {
         UnpinAllAlert(
             onConfirm = { viewModel.onEvent(PinnedPageEvent.ConfirmUnpinAll) },
@@ -79,7 +92,7 @@ internal fun PinnedMessagesRoute(
 
 /**
  * Turns [viewModel]'s effects into what the page does: going where [navigation] says, another app through [openFile],
- * the clipboard, and snackbars on [snackbarHostState], the newest replacing the one shown.
+ * links, haptics, the clipboard, and snackbars on [snackbarHostState], the newest replacing the one shown.
  */
 @Composable
 private fun PinnedEffects(
@@ -91,62 +104,41 @@ private fun PinnedEffects(
     val currentNavigation by rememberUpdatedState(navigation)
     val context = LocalContext.current
     val resources = LocalResources.current
+    val haptics = LocalHapticFeedback.current
+    val openUri = rememberUriOpener()
     val showDetails = isDebuggable()
     LaunchedEffect(viewModel) {
         var snackbar: Job? = null
         viewModel.effects.collect { effect ->
             val message =
-                when (effect) {
-                    PinnedPageEffect.Leave -> {
-                        currentNavigation.onBack()
+                when {
+                    currentNavigation.follow(effect) -> {
                         ""
                     }
 
-                    is PinnedPageEffect.OpenMedia -> {
-                        // The viewer ends the section once it has drawn the media's page (docs/PERFORMANCE.md §9).
-                        MediaViewerTrace.beginOpen()
-                        currentNavigation.onOpenMedia(effect.chatId, effect.messageId)
-                        ""
-                    }
-
-                    is PinnedPageEffect.OpenProfile -> {
-                        currentNavigation.onOpenProfile(effect.userId)
-                        ""
-                    }
-
-                    is PinnedPageEffect.OpenChat -> {
-                        currentNavigation.onOpenChat(effect.chatId)
-                        ""
-                    }
-
-                    is PinnedPageEffect.OpenMessage -> {
-                        currentNavigation.onOpenMessage(effect.chatId, effect.messageId)
-                        ""
-                    }
-
-                    PinnedPageEffect.ForwardSourceHidden -> {
-                        resources.getString(R.string.chat_forward_source_hidden)
-                    }
-
-                    is PinnedPageEffect.OpenFile -> {
+                    effect is PinnedPageEffect.OpenFile -> {
                         context.openedFileNotice(effect.open, resources, openFile)
                     }
 
-                    is PinnedPageEffect.CopyText -> {
+                    effect is PinnedPageEffect.CopyText -> {
                         context.copyPlainText(effect.text)
                         copiedNotice(resources)
                     }
 
-                    PinnedPageEffect.PlaybackFailed -> {
-                        resources.getString(R.string.content_playback_failed)
+                    effect is PinnedPageEffect.OpenUrl -> {
+                        if (openUri(effect.url)) "" else resources.getString(UiR.string.sponsored_no_app)
                     }
 
-                    PinnedPageEffect.UnpinnedAll -> {
-                        resources.getString(R.string.pinned_unpinned_all)
+                    effect is PinnedPageEffect.QuizAnswered -> {
+                        haptics.quizAnswered(effect.correct)
                     }
 
-                    is PinnedPageEffect.ShowError -> {
+                    effect is PinnedPageEffect.ShowError -> {
                         errorMessage(resources, effect.error, showDetails)
+                    }
+
+                    else -> {
+                        effect.notice()?.let(resources::getString).orEmpty()
                     }
                 }
             if (message.isNotEmpty()) {
@@ -156,6 +148,49 @@ private fun PinnedEffects(
         }
     }
 }
+
+/** Goes where [effect] says, if it says to go somewhere: whether it did. */
+private fun PinnedPageNavigation.follow(effect: PinnedPageEffect): Boolean {
+    when (effect) {
+        PinnedPageEffect.Leave -> {
+            onBack()
+        }
+
+        is PinnedPageEffect.OpenMedia -> {
+            // The viewer ends the section once it has drawn the media's page (docs/PERFORMANCE.md §9).
+            MediaViewerTrace.beginOpen()
+            onOpenMedia(effect.chatId, effect.messageId)
+        }
+
+        is PinnedPageEffect.OpenProfile -> {
+            onOpenProfile(effect.userId)
+        }
+
+        is PinnedPageEffect.OpenChat -> {
+            onOpenChat(effect.chatId)
+        }
+
+        is PinnedPageEffect.OpenMessage -> {
+            onOpenMessage(effect.chatId, effect.messageId)
+        }
+
+        else -> {
+            return false
+        }
+    }
+    return true
+}
+
+/** The snackbar of an effect that only says something; null for the others. */
+@StringRes
+private fun PinnedPageEffect.notice(): Int? =
+    when (this) {
+        PinnedPageEffect.ForwardSourceHidden -> R.string.chat_forward_source_hidden
+        PinnedPageEffect.ActionUnavailable -> R.string.message_action_unavailable
+        PinnedPageEffect.PlaybackFailed -> R.string.content_playback_failed
+        PinnedPageEffect.UnpinnedAll -> R.string.pinned_unpinned_all
+        else -> null
+    }
 
 /** The destructive question before every message of the conversation is unpinned for everyone. */
 @Composable
