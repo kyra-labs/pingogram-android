@@ -24,8 +24,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * [PlaybackControls] as a Media3 media session, which Android shows in the media notification and on the lock screen
  * and sends headphones' and Bluetooth devices' buttons to, hosted by [PlaybackService], which keeps the app running
- * while something plays. The session's player is not the ExoPlayer (that lives on a thread of its own): it shows what the
- * app's playback publishes ([show]) and hands what the user does to [listener], all on the main thread.
+ * while something plays. The session's player is not the ExoPlayer (that lives on a thread of its own): it shows what
+ * the app's playback publishes ([show]) and hands what the user does to [listener], all on the main thread.
  *
  * The session is built, and the service started, when something first plays after [release]: the user tapped it, so
  * the app is in the foreground. Media3 then runs the service in the foreground while it plays, and lets it go when it

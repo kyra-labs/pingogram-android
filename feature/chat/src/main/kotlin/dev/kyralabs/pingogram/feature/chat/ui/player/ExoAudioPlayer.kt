@@ -91,8 +91,11 @@ internal class ExoAudioPlayer
         override var onScreen = true
             set(onScreen) {
                 field = onScreen
-                if (onScreen && playingKind == AudioKind.Speech) raiseToListen.start() else raiseToListen.stop()
+                raiseToListen.follow(listensRaised)
             }
+
+        /** Whether the phone held to the ear plays at the earpiece: a voice message plays, its chat on screen. */
+        private val listensRaised get() = onScreen && playingKind == AudioKind.Speech
 
         override val positionMillis: Long get() = clock.positionAt(SystemClock.elapsedRealtime())
 
@@ -170,12 +173,8 @@ internal class ExoAudioPlayer
             val generation = ++generation
             clock = PlaybackClock.startingAt(positionMillis, SystemClock.elapsedRealtime())
             playingKind = kind
-            if (kind == AudioKind.Speech) {
-                if (onScreen) raiseToListen.start()
-                skipSilence.follow(onSkipSilenceChanged)
-            } else {
-                raiseToListen.stop()
-            }
+            raiseToListen.follow(listensRaised)
+            if (kind == AudioKind.Speech) skipSilence.follow(onSkipSilenceChanged)
             val handler =
                 playerHandler
                     ?: Handler(HandlerThread(THREAD_NAME).apply { start() }.looper).also { playerHandler = it }
@@ -354,3 +353,6 @@ private val AudioKind.attributes: AudioAttributes
                     AudioKind.Music -> C.AUDIO_CONTENT_TYPE_MUSIC
                 },
             ).build()
+
+/** Watches the phone held to the ear while [listens], else lets go. */
+private fun RaiseToListen.follow(listens: Boolean) = if (listens) start() else stop()
