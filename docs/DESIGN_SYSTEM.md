@@ -172,7 +172,7 @@ fun PingogramTheme(
 
 | Axis | Tag | Use in Pingogram |
 |---|---|---|
-| Weight | `wght` | the Material 3 token weights (400, 500); emphasized styles +100 |
+| Weight | `wght` | the Material 3 token weights (400, 500); emphasized styles 700 for `titleMedium`, `titleSmall` and `labelLarge`, else +100 (§3.2) |
 | Width | `wdth` | 100 for every style |
 | Optical size | `opsz` | **always set equal to the style's font size in sp** (auto-opsz is not applied by Android) |
 | Grade | `GRAD` | 0 in both themes (the bundled file's range is 0–100; Android's SystemUI type scale uses 0); 25 with high contrast (§10) |
@@ -235,9 +235,11 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   from the `Typography` constructor parameters, with `GRAD` 0 (25 with high contrast, §3.1).
 - Mapping (weight / opsz / ROND): display, headline, `titleLarge` and body 400 · `titleMedium`,
   `titleSmall` and label 500 (the Material 3 token weights), each with `opsz` = size and ROND 0.
-  Emphasized: weight +100 and ROND 100, as the emphasized variable font families of Android's font customization.
-  (Compose's emphasized tokens, still marked provisional in material3, put `titleMedium`, `titleSmall` and the
-  labels at 700; those families use 600.)
+  Emphasized: ROND 100, and `titleMedium`, `titleSmall` and `labelLarge` (14 sp and up) at 700, Material's
+  emphasized token weight, so an unread chat against a read one and a filled button against a tonal one differ
+  clearly (owner decision 2026-12-11, TY-03). Every other emphasized style is +100, as the emphasized variable font
+  families of Android's font customization: `labelMedium` and `labelSmall` stay at 600, as heavy strokes close up
+  letters at 11–12 sp.
 - Sizes and line heights: the M3 token values. Letter spacing: Google's for Google Sans Flex (the
   SystemUI type scale): 0, and 0.1 sp for `bodySmall`, `labelMedium` and `labelSmall`. The M3 tokens'
   tracking (up to 0.5 sp) is Roboto's: the font's optical size axis already spaces small sizes

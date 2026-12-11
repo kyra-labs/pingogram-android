@@ -20,6 +20,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Unread chat names, filled buttons and other emphasized titles and labels are bold, so they stand apart from read
+  chats and plain buttons at a glance.
 - Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
   grow out of their buttons and shrink back into them, as Search does.
 - Chats: a row's unread count rolls to its new number, its badges and a sent message's status pop in and out,
