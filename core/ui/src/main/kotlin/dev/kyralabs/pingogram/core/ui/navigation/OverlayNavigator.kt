@@ -216,7 +216,8 @@ fun OverlayHost(
 
 /**
  * One overlay, [visible] while on the back stack, fading in (at once when [restored] with the back stack) and out on
- * the default effects spring; Navigation hears when it came in or went out.
+ * the default effects spring; Navigation hears when it came in or went out. Leaving while it hides the screen below,
+ * it goes out a frame later, after that screen is placed again ([rememberExitReleased]).
  *
  * Its content is composed hidden first (the transition at [EnterExitState.PreEnter]), and comes in once it is ready: as
  * soon as nothing in it holds the way in back ([PostponeOverlayEnter]), a frame after it first composed, or after
@@ -234,9 +235,12 @@ private fun OverlayEntry(
     val destination = entry.destination as OverlayNavigator.Destination
     val gate = remember { OverlayEnterGate() }
     val started = rememberEnterStarted(gate, restored)
+    val exitReleased = rememberExitReleased(visible)
     val target =
         when {
-            !visible -> EnterExitState.PostExit
+            !visible && exitReleased -> EnterExitState.PostExit
+            // Shown in full a frame longer, while the screen it hid is placed again.
+            !visible -> EnterExitState.Visible
             started -> EnterExitState.Visible
             else -> EnterExitState.PreEnter
         }
@@ -277,7 +281,8 @@ private fun OverlayEntry(
             }
         }
     }
-    val settled = state.isIdle && (state.currentState == EnterExitState.Visible || gone)
+    // Not while its way out is held at Visible: it has not gone yet.
+    val settled = if (visible) state.isIdle && state.currentState == EnterExitState.Visible else gone
     ShownInFullEffect(visible, state)
     if (settled) {
         LaunchedEffect(visible) { completeTransition(navigator, entry, visible, saveableStateHolder) }
