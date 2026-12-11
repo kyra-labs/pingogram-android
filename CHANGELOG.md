@@ -20,6 +20,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Tab and page titles ("Chats", "Contacts", "Privacy and security") are set at the font's normal width,
+  as round and bold as before, so long titles and translations keep their line.
 - Unread chat names, filled buttons and other emphasized titles and labels are bold, so they stand apart from read
   chats and plain buttons at a glance.
 - Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
