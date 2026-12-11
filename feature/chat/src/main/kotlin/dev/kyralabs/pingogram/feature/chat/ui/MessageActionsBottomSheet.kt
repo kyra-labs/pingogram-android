@@ -275,6 +275,7 @@ internal val MessageAction.label: Int
             MessageAction.StopPoll -> R.string.message_action_stop_poll
             MessageAction.PollStatistics -> R.string.message_action_poll_statistics
             MessageAction.SaveToDownloads -> R.string.message_action_save_to_downloads
+            MessageAction.SaveToGallery -> R.string.message_action_save_to_gallery
             MessageAction.Select -> R.string.message_action_select
             MessageAction.Report -> R.string.message_action_report
             MessageAction.Delete -> R.string.message_action_delete
@@ -307,6 +308,7 @@ internal val MessageAction.icon: Int
             MessageAction.StopPoll -> R.drawable.ic_block
             MessageAction.PollStatistics -> UiR.drawable.ic_bar_chart
             MessageAction.SaveToDownloads -> UiR.drawable.ic_download
+            MessageAction.SaveToGallery -> UiR.drawable.ic_photo_library_filled
             MessageAction.Select -> UiR.drawable.ic_check_circle
             MessageAction.Report -> UiR.drawable.ic_error
             MessageAction.Delete -> UiR.drawable.ic_delete
@@ -345,6 +347,7 @@ internal fun MessageAction.eventFor(sheet: MessageActionsSheet): ChatEvent =
         MessageAction.StopPoll -> PollEvent.StopPoll(sheet.messageId)
         MessageAction.PollStatistics -> PollEvent.OpenStatistics(sheet.messageId)
         MessageAction.SaveToDownloads -> SelectionEvent.SaveToDownloads(sheet.messageId)
+        MessageAction.SaveToGallery -> SelectionEvent.Act(this)
         MessageAction.Select -> SelectionEvent.Select(sheet.messageId)
         MessageAction.Report -> SelectionEvent.Report(sheet.messageId)
         MessageAction.Delete -> ChatEvent.Delete(sheet.messageId)

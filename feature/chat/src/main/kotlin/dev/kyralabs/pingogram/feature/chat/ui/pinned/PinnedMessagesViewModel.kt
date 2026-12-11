@@ -11,7 +11,6 @@ import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.time.WallClock
-import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
@@ -21,28 +20,38 @@ import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
 import dev.kyralabs.pingogram.core.domain.model.isViewableImage
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
+import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
+import dev.kyralabs.pingogram.core.domain.repository.MessageThreadRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
-import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.PollRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
-import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
+import dev.kyralabs.pingogram.feature.chat.ui.ActionContext
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFiles
-import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
+import dev.kyralabs.pingogram.feature.chat.ui.ChatLookup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
-import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
-import dev.kyralabs.pingogram.feature.chat.ui.MessageState
+import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel.Companion.LATEST_RELEASE_URL
+import dev.kyralabs.pingogram.feature.chat.ui.DeleteMessagesDialog
+import dev.kyralabs.pingogram.feature.chat.ui.MessageActionsSheet
+import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
-import dev.kyralabs.pingogram.feature.chat.ui.ReplyState
+import dev.kyralabs.pingogram.feature.chat.ui.ScreenPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
-import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.groupOf
+import dev.kyralabs.pingogram.feature.chat.ui.isGroup
+import dev.kyralabs.pingogram.feature.chat.ui.openLocation
+import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
+import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersSheet
+import dev.kyralabs.pingogram.feature.chat.ui.poll.StopPollDialog
 import dev.kyralabs.pingogram.feature.chat.ui.referencedChatIds
 import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
 import kotlinx.collections.immutable.PersistentSet
@@ -73,7 +82,6 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.util.Locale
 import javax.inject.Inject
 
@@ -88,21 +96,24 @@ import javax.inject.Inject
  *   follow every pin and unpin; a failed load is the page's error, which [PinnedPageEvent.Retry] loads again.
  * - **Jump to message** hands the message to the conversation below ([PinnedJumps]) and leaves
  * ([PinnedPageEffect.Leave]).
- * - **Copy** sends the message's text to the clipboard ([PinnedPageEffect.CopyText]).
  * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]); tapped spoilers show.
  * - **Documents** download and stop as the conversation's do ([ChatFiles], their states in [transfers]); a downloaded
  *   one opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
- * - **Voice messages, songs and round videos** play on a player of the page's own ([ChatPlayback]), as in the
- *   conversation, into [PinnedPageUiState.playback]; they pause when the page stops ([PinnedPageEvent.Stopped]).
+ * - **Voice messages, songs and round videos** play as in the conversation ([ScreenPlayback]), one at a time in the
+ *   app, into [PinnedPageUiState.playback]; what the page played pauses when it stops ([PinnedPageEvent.Stopped]).
  * - **Names** open as in the conversation ([PinnedNames]): a sender's profile, a chat a message names, a mention and
  *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
- *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message.
- * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
- * "Unpin
- *   all" asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's `unpinAllChatMessages`
- *   is. Refusals are snackbars ([PinnedPageEffect.ShowError]).
+ *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message. So do a message's thread of
+ *   comments or replies ([PinnedPageEffect.OpenThread]), a location in a maps app and "Update Pingogram".
+ * - **Reactions** and the **message menu** ([PinnedMenu], [messageActions]) as in the conversation; what needs its
+ *   composer or its sheets goes to it with the message ([PinnedJumps]), and the page leaves.
+ * - **Polls** take votes, keep the answers checked in a poll with several answers until they are sent, and show who
+ *   voted ([votersSheet]), as in the conversation ([ChatPolls]).
+ * - **Unpin all** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties])
+ *   asks first ([PinnedPageUiState.confirmUnpinAll]), for a whole chat only, as td_api.tl's
+ *   `unpinAllChatMessages` is. Refusals are snackbars ([PinnedPageEffect.ShowError]).
  *
- * Mapped on [dispatcher], while the screen collects and 5 s after.
+ * Mapped on [dispatcher] by [PinnedPageStates], while the screen collects and 5 s after.
  */
 @Suppress("LongParameterList") // The chat and where its pins come from and go, and the clock and formats tests replace.
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -116,16 +127,17 @@ class PinnedMessagesViewModel internal constructor(
     userRepository: UserRepository,
     messageRepository: MessageRepository,
     fileRepository: FileRepository,
-    audioPlayer: AudioPlayer,
-    playbackSettings: PlaybackSettingsRepository,
+    chatPlayback: ChatPlayback,
     searchRepository: SearchRepository,
+    threadRepository: MessageThreadRepository,
+    pollRepository: PollRepository,
+    groupRepository: GroupRepository,
     private val actions: MessageActionRepository,
     private val jumps: PinnedJumps,
-    private val clock: WallClock,
-    private val timePatterns: TimePatterns,
+    clock: WallClock,
+    timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
-    private val locale: () -> Locale,
-    log: ChatLog,
+    locale: () -> Locale,
 ) : ViewModel() {
     @Inject
     constructor(
@@ -135,9 +147,11 @@ class PinnedMessagesViewModel internal constructor(
         userRepository: UserRepository,
         messageRepository: MessageRepository,
         fileRepository: FileRepository,
-        audioPlayer: AudioPlayer,
-        playbackSettings: PlaybackSettingsRepository,
+        chatPlayback: ChatPlayback,
         searchRepository: SearchRepository,
+        threadRepository: MessageThreadRepository,
+        pollRepository: PollRepository,
+        groupRepository: GroupRepository,
         actions: MessageActionRepository,
         jumps: PinnedJumps,
         clock: WallClock,
@@ -152,16 +166,17 @@ class PinnedMessagesViewModel internal constructor(
         userRepository,
         messageRepository,
         fileRepository,
-        audioPlayer,
-        playbackSettings,
+        chatPlayback,
         searchRepository,
+        threadRepository,
+        pollRepository,
+        groupRepository,
         actions,
         jumps,
         clock,
         timePatterns,
         dispatcher,
         Locale::getDefault,
-        AndroidChatLog,
     )
 
     private val effectChannel = Channel<PinnedPageEffect>(Channel.BUFFERED)
@@ -174,9 +189,7 @@ class PinnedMessagesViewModel internal constructor(
 
     private val confirmUnpinAll = MutableStateFlow(false)
 
-    private var timeFormatter: ChatTimeFormatter? = null
-
-    private val mapper = PinnedItemMapper()
+    private val states = PinnedPageStates(clock, timePatterns, locale)
 
     /** The messages the pins reply to, fetched where they are not pins themselves. */
     private val replies = RepliedMessages(chatId, messageRepository, viewModelScope)
@@ -186,6 +199,10 @@ class PinnedMessagesViewModel internal constructor(
     /** The list's requests for the next older page. */
     private val olderRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    /** The pins loaded last, newest first, for what looks a pin up by its id at once (a poll's vote). */
+    @Volatile
+    private var loadedPins: List<Message> = emptyList()
+
     /** The pins loaded, newest first, or why they could not be loaded; null while they load. */
     private val pins: Flow<Outcome<PinnedMessages>?> =
         attempts
@@ -194,8 +211,10 @@ class PinnedMessagesViewModel internal constructor(
                     .pinnedPages(chatId, topic, olderRequests)
                     .map<_, Outcome<PinnedMessages>?> { it }
                     .onStart { emit(null) }
-            }.onEach { pins -> pins?.getOrNull()?.let { replies.fetchMissing(it.history) } }
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
+            }.onEach { pins ->
+                loadedPins = pins.loaded
+                pins?.getOrNull()?.let { replies.fetchMissing(it.history) }
+            }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
 
     private val files =
         ChatFiles(fileRepository, viewModelScope) { effectChannel.trySend(PinnedPageEffect.ShowError(it)) }
@@ -215,15 +234,13 @@ class PinnedMessagesViewModel internal constructor(
         )
 
     private val playback =
-        ChatPlayback(
-            player = audioPlayer,
-            files = fileRepository,
-            settings = playbackSettings,
-            scope = viewModelScope,
-            history = { pins.first().loaded.let { ChatHistory(it.toImmutableList(), reachedStart = true) } },
-            onError = { effectChannel.trySend(PinnedPageEffect.ShowError(it)) },
-            onPlaybackFailed = { effectChannel.trySend(PinnedPageEffect.PlaybackFailed) },
-            log = log,
+        ScreenPlayback(
+            playback = chatPlayback,
+            chatId = chatId,
+            topic = topic,
+            loaded = { pins.first().loaded.let { ChatHistory(it.toImmutableList(), reachedStart = true) } },
+            showError = { effectChannel.trySend(PinnedPageEffect.ShowError(it)) },
+            showPlaybackFailed = { effectChannel.trySend(PinnedPageEffect.PlaybackFailed) },
         )
 
     /** Where the round video message playing shows its picture: the surface its bubble draws; null when it has none. */
@@ -233,7 +250,59 @@ class PinnedMessagesViewModel internal constructor(
         addCloseable { playback.release() }
     }
 
-    private val names = PinnedNames(chatId, searchRepository, viewModelScope, ::jump) { effectChannel.trySend(it) }
+    private val names =
+        PinnedNames(chatId, searchRepository, threadRepository, viewModelScope, ::jump) { effectChannel.trySend(it) }
+
+    private val polls =
+        ChatPolls(
+            chatId = chatId,
+            repository = pollRepository,
+            users = userRepository,
+            chats = chatRepository,
+            history = pins.map { ChatHistory(it.loaded.toImmutableList(), reachedStart = true) },
+            messageOf = { id -> loadedPins.firstOrNull { it.id == id } },
+            savedState = savedState,
+            scope = viewModelScope,
+            onEffect = { effect -> effect.toPinnedEffect()?.let(effectChannel::trySend) },
+        )
+
+    /** Who voted for each answer of a public poll; null while the sheet is closed. Kept out of [uiState]. */
+    val votersSheet: StateFlow<PollVotersSheet?> get() = polls.votersSheet
+
+    /** The question before a poll is stopped; null while none is asked. */
+    val stopPollDialog: StateFlow<StopPollDialog?> get() = polls.stopDialog
+
+    /** The chat, the pins and the user, for the message menu; null while the chat is not known. */
+    private val actionContext: suspend () -> ActionContext? = {
+        chatRepository.chat(chatId).first()?.let { chat ->
+            ActionContext(
+                chat = chat,
+                history = ChatHistory(loadedPins.toImmutableList(), reachedStart = true),
+                myUserId = userRepository.myUserId.value,
+                canWrite = true,
+                users = userRepository.users.first(),
+            )
+        }
+    }
+
+    private val menu =
+        PinnedMenu(
+            chatId = chatId,
+            actions = actions,
+            polls = polls,
+            scope = viewModelScope,
+            current = actionContext,
+            output = PinnedMenu.Output(::jump) { effect -> effect.toPinnedEffect()?.let(effectChannel::trySend) },
+        )
+
+    /** The conversation's message menu, open on a pin; null while none is. Kept out of [uiState]. */
+    val messageActions: StateFlow<MessageActionsSheet?> get() = menu.sheet
+
+    /** The question before a pin is deleted; null while none is asked. */
+    val deleteDialog: StateFlow<DeleteMessagesDialog?> get() = menu.deleteDialog
+
+    /** The polls' choices copied into their bubbles, kept from one state to the next. */
+    private val pollCopies = OverlayCopies()
 
     /** Whether the user may unpin the chat's messages, asked of TDLib for the newest pin. */
     private val canUnpin: Flow<Boolean> =
@@ -266,8 +335,21 @@ class PinnedMessagesViewModel internal constructor(
             referencedChats,
         ) { users, myUserId, chats -> ChatPeople(users, myUserId, chats) }
 
-    private val search: Flow<Search> =
-        combine(savedState.getStateFlow(KEY_SEARCHING, false), savedState.getStateFlow(KEY_QUERY, ""), ::Search)
+    private val search: Flow<PinnedPageStates.Search> =
+        combine(
+            savedState.getStateFlow(KEY_SEARCHING, false),
+            savedState.getStateFlow(KEY_QUERY, ""),
+            PinnedPageStates::Search,
+        )
+
+    /** The group's size, which picks vivid or tinted bubbles as in the conversation (§13.6); null for other chats. */
+    private val groupMemberCount: Flow<Int?> =
+        chatRepository.chat(chatId).filterNotNull().let { chat ->
+            groupRepository
+                .groupOf(chat.map(ChatLookup::Found), flowOf(null))
+                .combine(chat) { group, found -> group.memberCount.takeIf { found.isGroup } }
+                .distinctUntilChanged()
+        }
 
     val uiState: StateFlow<PinnedPageUiState> =
         combine(
@@ -277,17 +359,19 @@ class PinnedMessagesViewModel internal constructor(
                 people,
                 replies.state,
                 revealedSpoilers,
-                ::Sources,
+                PinnedPageStates::Sources,
             ),
             search,
             canUnpin,
             confirmUnpinAll,
             clock.minutes,
         ) { sources, search, canUnpin, confirm, now ->
-            state(sources, search, canUnpin, confirm, now)
+            states.state(sources, search, canUnpin, confirm, now)
         }.flowOn(dispatcher)
             // After the mapping, so the player's changes do not map the pins again.
             .combine(playback.state) { state, playback -> state.copy(playback = playback) }
+            .combine(groupMemberCount) { state, count -> state.copy(groupMemberCount = count) }
+            .combine(polls.choices) { state, choices -> state.withPollChoices(choices, pollCopies) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PinnedPageUiState())
 
     fun onEvent(event: PinnedPageEvent) {
@@ -309,8 +393,11 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.OpenChat -> names.openChat(event.chatId)
             is PinnedPageEvent.OpenMention -> names.openMention(event.target)
             is PinnedPageEvent.OpenForwardSource -> names.openForwardSource(event.source)
-            is PinnedPageEvent.Copy -> copy(event.messageId)
-            is PinnedPageEvent.Unpin -> unpin(event.messageId)
+            is PinnedPageEvent.OpenThread -> names.openThread(event.messageId)
+            is PinnedPageEvent.OpenLocation -> loadedPins.locationOf(event.messageId)?.let(effectChannel::trySend)
+            PinnedPageEvent.OpenUpdatePage -> effectChannel.trySend(PinnedPageEffect.OpenUrl(LATEST_RELEASE_URL))
+            is PinnedPageEvent.Poll -> polls.onEvent(event.event)
+            is PinnedPageEvent.Menu -> menu.onEvent(event.event)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
             PinnedPageEvent.DismissUnpinAll -> confirmUnpinAll.value = false
             PinnedPageEvent.ConfirmUnpinAll -> unpinAll()
@@ -324,16 +411,13 @@ class PinnedMessagesViewModel internal constructor(
         savedState[KEY_QUERY] = ""
     }
 
-    private fun jump(messageId: Long) {
-        jumps.request(chatId, topic, messageId)
+    /** Shows message [messageId] in the conversation, which then takes [then], if not null, and leaves. */
+    private fun jump(
+        messageId: Long,
+        then: ChatEvent? = null,
+    ) {
+        jumps.request(chatId, topic, messageId, then)
         effectChannel.trySend(PinnedPageEffect.Leave)
-    }
-
-    private fun copy(messageId: Long) {
-        viewModelScope.launch {
-            val message = pins.first().loaded.firstOrNull { it.id == messageId } ?: return@launch
-            effectChannel.trySend(PinnedPageEffect.CopyText(message.content.textOrCaption.text))
-        }
     }
 
     /**
@@ -358,13 +442,6 @@ class PinnedMessagesViewModel internal constructor(
         }
     }
 
-    private fun unpin(messageId: Long) {
-        viewModelScope.launch {
-            val unpinned = actions.unpin(chatId, messageId)
-            if (unpinned is Outcome.Failure) effectChannel.trySend(PinnedPageEffect.ShowError(unpinned.error))
-        }
-    }
-
     private fun unpinAll() {
         confirmUnpinAll.value = false
         viewModelScope.launch {
@@ -375,80 +452,6 @@ class PinnedMessagesViewModel internal constructor(
         }
     }
 
-    /** Runs on the dispatcher: the count and the bubbles. */
-    private fun state(
-        sources: Sources,
-        search: Search,
-        canUnpin: Boolean,
-        confirm: Boolean,
-        now: Instant,
-    ): PinnedPageUiState {
-        val loaded = sources.pins?.getOrNull()
-        val query = search.query.takeIf { search.searching }.orEmpty()
-        val content =
-            when (val pins = sources.pins) {
-                null -> {
-                    PinnedPageContent.Loading
-                }
-
-                is Outcome.Failure -> {
-                    PinnedPageContent.Error(pins.error)
-                }
-
-                is Outcome.Success -> {
-                    val shown = pins.value.messages.filter { it.matches(query) }
-                    if (shown.isEmpty()) {
-                        PinnedPageContent.Empty(filtered = pins.value.messages.isNotEmpty())
-                    } else {
-                        PinnedPageContent.Content(mapper.map(sources.itemSources(shown, now)))
-                    }
-                }
-            }
-        return PinnedPageUiState(
-            chatTitle = sources.chat.title,
-            total = loaded?.totalCount ?: 0,
-            reachedOldest = loaded?.reachedOldest ?: true,
-            searching = search.searching,
-            query = search.query,
-            content = content,
-            canUnpin = canUnpin,
-            confirmUnpinAll = confirm,
-            canCopy = !sources.chat.hasProtectedContent,
-        )
-    }
-
-    private fun Sources.itemSources(
-        shown: List<Message>,
-        now: Instant,
-    ): PinnedSources {
-        val history = ChatHistory(shown.toImmutableList(), reachedStart = true)
-        return PinnedSources(chat, MessageState(history, this.replies, this.revealedSpoilers), people, now, formatter())
-    }
-
-    /** The formatter for the current time zone, language and clock setting, which can change while the app runs. */
-    private fun formatter(): ChatTimeFormatter {
-        val zone = clock.zone()
-        val locale = locale()
-        val is24HourClock = timePatterns.is24HourClock()
-        return timeFormatter?.takeIf { it.isFor(zone, locale, is24HourClock) }
-            ?: ChatTimeFormatter(zone, locale, is24HourClock, timePatterns).also { timeFormatter = it }
-    }
-
-    /** The pins, what they name and reply to, and their spoilers shown. */
-    private class Sources(
-        val pins: Outcome<PinnedMessages>?,
-        val chat: Chat,
-        val people: ChatPeople,
-        val replies: Map<Long, ReplyState>,
-        val revealedSpoilers: Set<Long>,
-    )
-
-    /** Whether the search is open, and its words. */
-    private data class Search(
-        val searching: Boolean,
-        val query: String,
-    )
-
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val KEY_SEARCHING = "pinned.searching"
@@ -456,23 +459,9 @@ class PinnedMessagesViewModel internal constructor(
     }
 }
 
-/** The forum topic or message thread a [PinnedMessagesRoute] names; null for the whole chat. */
-internal val PinnedMessagesRoute.topic: MessageTopic?
-    get() =
-        topicId?.let(MessageTopic::Forum)
-            ?: threadId?.let(MessageTopic::Thread)
-            ?: savedTopicId?.let(MessageTopic::SavedMessages)
-            ?: directTopicId?.let(MessageTopic::DirectMessages)
-
-/** The page of the pinned messages of chat [chatId]'s conversation of this topic (the whole chat for none). */
-internal fun MessageTopic?.pinnedMessagesRoute(chatId: Long): PinnedMessagesRoute =
-    PinnedMessagesRoute(
-        chatId = chatId,
-        topicId = (this as? MessageTopic.Forum)?.topicId,
-        threadId = (this as? MessageTopic.Thread)?.threadId,
-        savedTopicId = (this as? MessageTopic.SavedMessages)?.topicId,
-        directTopicId = (this as? MessageTopic.DirectMessages)?.topicId,
-    )
+/** What opens pin [messageId]'s location or venue in a maps app; null for other pins. */
+private fun List<Message>.locationOf(messageId: Long): PinnedPageEffect.OpenLocation? =
+    firstOrNull { it.id == messageId }?.content?.openLocation()?.let(PinnedPageEffect::OpenLocation)
 
 /** The pins loaded, newest first; none while they load or after a failure. */
 private val Outcome<PinnedMessages>?.loaded: List<Message>

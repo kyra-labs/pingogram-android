@@ -190,7 +190,6 @@ internal fun ChatListBehaviorGroup(
                 shapes = shapes,
                 supportingContent = { Text(swipeActionsSummary(chatList)) },
                 onClick = pages.onOpenSwipeActions,
-                opensPage = true,
             )
         }
         item { shapes ->
@@ -255,7 +254,7 @@ private fun SettingsGroupScope.catchUpItem(
     }
 }
 
-/** A row that opens another page: its title over its summary, ending in a chevron. */
+/** A row that opens another page: its title over its summary. */
 @Composable
 private fun PageRow(
     title: Int,
@@ -268,7 +267,6 @@ private fun PageRow(
         shapes = shapes,
         supportingContent = { Text(stringResource(summary)) },
         onClick = onClick,
-        opensPage = true,
     )
 }
 

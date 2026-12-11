@@ -109,7 +109,7 @@ class TopicManagementScreenshotTest(
         variant: ScreenshotVariant,
         content: @Composable () -> Unit,
     ) {
-        composeRule.setContent { ScreenshotTheme(variant, content) }
+        composeRule.setContent { ScreenshotTheme(variant, content = content) }
         composeRule.waitForIdle()
     }
 

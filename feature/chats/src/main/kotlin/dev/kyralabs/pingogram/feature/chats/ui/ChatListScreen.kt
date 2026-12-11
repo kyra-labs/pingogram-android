@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
-import dev.kyralabs.pingogram.core.ui.component.BottomFade
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.DeleteChatDialog
@@ -127,8 +126,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Back to the top** (Chats tab only): tapping the Chats tab while it is selected scrolls the list back to its top
  *   ([ScrollToTopOnReselect]).
  * - **New chat**: the app shell's button beside the floating navigation bar or in the rail's header
- *   (`newChatButtonTransform`); "No chats yet" has a button for the same screen. Behind the floating bar the list's end
- *   fades into the sheet ([BottomFade]).
+ *   (`newChatButtonTransform`); "No chats yet" has a button for the same screen. Nothing is drawn behind the
+ *   floating bar: the list scrolls under it as it is.
  * - **Snackbars** show above the floating bar or toolbar; the delete confirmation is a dialog ([DeleteChatDialog]).
  * - **Open chat**: beside the conversation of [openChatId] (the list pane on expanded windows), that chat's row looks
  *   and reads as selected ([ChatListItem]); not in selection mode, whose own selection the toolbar acts on.
@@ -316,8 +315,6 @@ private fun ChatListBody(
                 }
             }
         }
-        // Behind the floating navigation bar on compact windows: no room there on rail windows and in the archive.
-        if (state.kind == ChatListKind.Chats) BottomFade(Modifier.align(Alignment.BottomCenter))
     }
 }
 

@@ -216,44 +216,44 @@ private fun LiftedText(
 private data object QuoteMenuKey
 
 /**
- * The bubble of [state]'s open actions where a long press lifted it for the floating menu ([MessageLiftState.anchor]),
- * decided once as they open: not when they open at the reactions picker (a bubble's "+N"), nor for a message no longer
- * in the list, whose actions then show in their sheet.
+ * The bubble of the open [actions] in [items] where a long press lifted it for the floating menu
+ * ([MessageLiftState.anchor]), decided once as they open: not when they open at the reactions picker (a bubble's
+ * "+N"), nor for a message no longer in the list, whose actions then show in their sheet.
  */
 @Composable
 internal fun liftedBubble(
-    state: ChatUiState,
+    actions: MessageActionsSheet?,
+    items: List<ChatItem>?,
     lift: MessageLiftState,
 ): ChatItem.Bubble? {
-    val actions = state.messageActions
     val id = actions?.messageId
     val lifted = remember(id) { actions != null && !actions.showsPicker && lift.anchor?.messageId == id }
-    val items = (state.content as? ChatContent.Content)?.items.takeIf { lifted }
-    return items?.firstOrNull { it is ChatItem.Bubble && it.id == id } as? ChatItem.Bubble
+    return items.takeIf { lifted }?.firstOrNull { it is ChatItem.Bubble && it.id == id } as? ChatItem.Bubble
 }
 
 /**
- * The lifted copy of [bubble], as the list shows it (its file, playback and uploads from [state]); nothing in it acts
- * but the text selection around it, and, while the privacy screen hides it ([privacy], FR-X25), the tap that shows it,
- * as on its row.
+ * The lifted copy of [bubble], as the list shows it (its file and uploads from [transfers], its [playback]); nothing
+ * in it acts but the text selection around it, and, while the privacy screen hides it ([privacy], FR-X25), the tap
+ * that shows it, as on its row.
  */
 @Composable
 internal fun LiftedBubble(
     bubble: ChatItem.Bubble,
-    state: ChatUiState,
+    transfers: ChatTransfers,
+    playback: MessagePlayback?,
     resources: BubbleResources,
     privacy: PrivacyHiding = PrivacyHiding.None,
 ) {
-    val transfers = state.transfers.collect()
-    val fileState = transfers.fileState(bubble.content.downloadableFileId)
-    val playback = state.playback?.takeIf { it.messageId == bubble.id }?.playback ?: Playback.Stopped
+    val transferStates = transfers.collect()
+    val fileState = transferStates.fileState(bubble.content.downloadableFileId)
+    val bubblePlayback = playback?.takeIf { it.messageId == bubble.id }?.playback ?: Playback.Stopped
     BubbleRowContent(
         bubble = bubble,
         fileState = fileState,
-        playback = playback,
+        playback = bubblePlayback,
         resources = resources,
         onEvent = {},
-        uploads = transfers.uploadsOf(bubble),
+        uploads = transferStates.uploadsOf(bubble),
         isSelected = false,
         modifier = Modifier.fillMaxWidth(),
         privacy = privacy,

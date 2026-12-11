@@ -222,6 +222,54 @@ internal fun FollowNewestMessage(
     }
 }
 
+/**
+ * Keeps the messages on screen in place when only reactions change (ROADMAP v2.8.0, reported on Reddit). A message's
+ * reaction row appearing or going away changes its height, and the list, laid out from the newest message up, keeps
+ * its bottom entry in place: the reacted message and every message above it would jump by the row's height. Away from
+ * the newest message, the entry at the top of the screen keeps its place instead, so the row pushes the newer
+ * messages below it down. At the newest message the list keeps showing it, and a scroll in progress is left alone.
+ *
+ * Asked for after the composition that brings the change and before the list measures it ([SideEffect]), as
+ * [FollowNewestMessage] is, so no frame shows the messages moved.
+ */
+@Composable
+internal fun KeepPlaceOnReactions(
+    items: ImmutableList<ChatItem>,
+    listState: LazyListState,
+) {
+    val shown = remember { ShownItems(items) }
+    SideEffect {
+        val previous = shown.items
+        shown.items = items
+        val keepsPlace = listState.canScrollBackward && !listState.isScrollInProgress
+        if (!keepsPlace || !previous.onlyReactionsChanged(items)) return@SideEffect
+        // Reverse layout: the last visible entry is the top one. A negative offset keeps it that far from the start.
+        val top = listState.layoutInfo.visibleItemsInfo.lastOrNull() ?: return@SideEffect
+        listState.requestScrollToItem(top.index, -top.offset)
+    }
+}
+
+/** The entries [KeepPlaceOnReactions] last saw. */
+private class ShownItems(
+    var items: ImmutableList<ChatItem>,
+)
+
+/** Whether [next] has the same entries in the same order and some messages' reactions are all that changed. */
+private fun List<ChatItem>.onlyReactionsChanged(next: List<ChatItem>): Boolean =
+    size == next.size &&
+        indices.any { this[it] !== next[it] } &&
+        indices.all { index ->
+            val old = this[index]
+            val new = next[index]
+            old === new ||
+                (
+                    old is ChatItem.Bubble &&
+                        new is ChatItem.Bubble &&
+                        old.reactions != new.reactions &&
+                        old.copy(reactions = new.reactions) == new
+                )
+        }
+
 /** The newest entries [FollowNewestMessage] last saw, and whether the history then reached the chat's end. */
 private class ShownNewest(
     var key: Any?,

@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.core.domain.repository
 
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.Message
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.domain.model.SharedMediaPage
 
@@ -23,6 +25,19 @@ interface SharedMediaRepository {
         fromMessageId: Long = 0,
         limit: Int = PAGE_SIZE,
     ): Outcome<SharedMediaPage>
+
+    /**
+     * The message of [kind] next to message [messageId] in chat [chatId] (in its [topic], if not null): the oldest of
+     * those newer than it if [newer], else the newest of those older; null when there is none. What plays after a
+     * voice message or song, or before it.
+     */
+    suspend fun nextTo(
+        chatId: Long,
+        kind: SharedMediaKind,
+        messageId: Long,
+        newer: Boolean,
+        topic: MessageTopic? = null,
+    ): Outcome<Message?>
 
     companion object {
         /** Messages per page: a few screens of the photo grid. */

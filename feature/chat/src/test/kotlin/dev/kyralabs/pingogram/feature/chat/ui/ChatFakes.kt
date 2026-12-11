@@ -52,11 +52,13 @@ import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
+import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackAccount
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
@@ -64,6 +66,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -655,10 +658,14 @@ class FakeSharedStorageRepository : SharedStorageRepository {
     var needsPermission = false
     var onSave: suspend (SharedFile) -> Boolean = { true }
     val savedToDownloads = mutableListOf<SharedFile>()
+    val savedToGallery = mutableListOf<SharedFile>()
 
     override fun needsStoragePermission(): Boolean = needsPermission
 
-    override suspend fun saveToGallery(file: SharedFile): Boolean = throw UnsupportedOperationException("Not used")
+    override suspend fun saveToGallery(file: SharedFile): Boolean {
+        savedToGallery += file
+        return onSave(file)
+    }
 
     override suspend fun saveToDownloads(file: SharedFile): Boolean {
         savedToDownloads += file
@@ -1006,6 +1013,21 @@ internal class FakeAudioPlayer : AudioPlayer {
     fun pauseBySystem() = listener?.onPlayingChanged(false)
 
     fun fail() = listener?.onError()
+}
+
+/** An account that ends when a test says so ([end]). */
+internal class FakePlaybackAccount(
+    files: FileRepository,
+    media: SharedMediaRepository,
+) {
+    private val ends = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    val account = PlaybackAccount({ files }, { media }, { ends })
+
+    /** The account logs out, or another one becomes active. */
+    fun end() {
+        ends.tryEmit(Unit)
+    }
 }
 
 private fun unused(): Nothing = throw UnsupportedOperationException("Not used by the conversation")

@@ -206,7 +206,7 @@ private val ChatDestination.topic: MessageTopic?
             ?: directMessagesTopicId?.let(MessageTopic::DirectMessages)
 
 /** The destination of [topic] of chat [chatId]. */
-private fun destinationOf(
+internal fun destinationOf(
     chatId: Long,
     topic: MessageTopic,
 ) = when (topic) {

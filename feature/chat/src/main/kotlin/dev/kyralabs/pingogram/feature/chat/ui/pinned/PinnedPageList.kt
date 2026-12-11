@@ -14,17 +14,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.feature.chat.ui.BubbleResources
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItemRow
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
+import dev.kyralabs.pingogram.feature.chat.ui.MessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.MessageShortcuts
+import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.collect
 import dev.kyralabs.pingogram.feature.chat.ui.contentType
 import dev.kyralabs.pingogram.feature.chat.ui.entry
 import dev.kyralabs.pingogram.feature.chat.ui.inset
 import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
+import dev.kyralabs.pingogram.feature.chat.ui.rememberJumpButtonStyle
 import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageJumpState
 import dev.kyralabs.pingogram.feature.chat.ui.topSpacing
 import kotlinx.collections.immutable.ImmutableList
@@ -37,7 +42,7 @@ import kotlinx.coroutines.flow.filter
  * drawn by the conversation's entry row ([ChatItemRow]) with its spacing and motion, from the bottom up: it opens at
  * the newest pin, and the oldest is at the top. Nearing the oldest pin loaded asks for older ones
  * ([PinnedPageEvent.LoadOlder]) until [PinnedPageUiState.reachedOldest]. The bubbles' events reach the page as its own
- * ([toPinnedEvent]).
+ * ([toPinnedEvent]); they are drawn with [resources], whose lift a long press sets for the message menu.
  */
 @Composable
 internal fun PinnedPageList(
@@ -48,14 +53,12 @@ internal fun PinnedPageList(
     onEvent: (PinnedPageEvent) -> Unit,
     transfers: ChatTransfers = ChatTransfers.None,
     states: (LazyListScope.() -> Unit)? = null,
+    resources: BubbleResources = rememberPinnedBubbleResources(state.canCopy),
 ) {
     val spacing = MaterialTheme.spacing
     val motionScheme = MaterialTheme.motionScheme
     val currentOnEvent by rememberUpdatedState(onEvent)
-    val onBubbleEvent: (ChatEvent) -> Unit = remember { { event -> event.toPinnedEvent()?.let(currentOnEvent) } }
-    val canCopy = state.canCopy
-    val resources =
-        rememberBubbleResources(rememberMessageJumpState(), remember(canCopy) { MessageShortcuts(canCopy = canCopy) })
+    val onBubbleEvent: (ChatEvent) -> Unit = remember { { event -> currentOnEvent(event.toPinnedEvent()) } }
     val transferStates = transfers.collect()
     val listPadding =
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
@@ -76,12 +79,33 @@ internal fun PinnedPageList(
 }
 
 /**
+ * The conversation's bubble resources as the page draws its pins: "Copy" where the chat allows it ([canCopy]), group
+ * bubbles as Appearance's "Group bubbles" says, as in the chat, the jump button in the share button's place, and the
+ * long press lifting its message for the menu ([lift]).
+ */
+@Composable
+internal fun rememberPinnedBubbleResources(
+    canCopy: Boolean,
+    lift: MessageLiftState = remember { MessageLiftState() },
+): BubbleResources =
+    rememberBubbleResources(
+        rememberMessageJumpState(),
+        remember(canCopy) { MessageShortcuts(canCopy = canCopy) },
+        lift = lift,
+        groupBubbles = MaterialTheme.chatStyle.groupBubbles,
+        share = rememberJumpButtonStyle(),
+    )
+
+/**
  * The bubbles' events as the page takes them: tapped media opens in the viewer, tapped spoilers show, a reply's quote
  * jumps to the replied message in the conversation, documents download, stop and open, voice messages, songs and
- * round videos play, names open (senders, mentions, chats, where forwards come from), and a screen reader's "Copy"
- * copies. A long press jumps to the message, until the page has the conversation's message menu.
+ * round videos play, names open (senders, mentions, chats, where forwards come from), as do threads, locations and
+ * "Update Pingogram", and polls take votes. The rest go to the conversation's message menu ([PinnedPageEvent.Menu]): a
+ * long press opens it, reaction badges add or take back the user's reaction, a screen reader's actions act as its
+ * items do, and it leaves what it does not take, such as the tap that would show a bubble's time: each pin is a group
+ * of its own and shows its time.
  */
-private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
+private fun ChatEvent.toPinnedEvent(): PinnedPageEvent =
     when (this) {
         is ChatEvent.OpenMedia -> PinnedPageEvent.OpenMedia(messageId)
         is ChatEvent.RevealSpoilers -> PinnedPageEvent.RevealSpoilers(messageId)
@@ -95,10 +119,14 @@ private fun ChatEvent.toPinnedEvent(): PinnedPageEvent? =
         is ChatEvent.OpenChat -> PinnedPageEvent.OpenChat(chatId)
         is ChatEvent.OpenMention -> PinnedPageEvent.OpenMention(target)
         is ChatEvent.OpenForwardSource -> PinnedPageEvent.OpenForwardSource(source)
+        is ChatEvent.OpenThread -> PinnedPageEvent.OpenThread(messageId)
+        is ChatEvent.OpenLocation -> PinnedPageEvent.OpenLocation(messageId)
+        ChatEvent.OpenUpdatePage -> PinnedPageEvent.OpenUpdatePage
+        is PollEvent.RetractVote, is PollEvent.StopPoll, is PollEvent.OpenStatistics -> PinnedPageEvent.Menu(this)
+        is PollEvent -> PinnedPageEvent.Poll(this)
         is ChatEvent.OpenReply -> PinnedPageEvent.Jump(messageId)
-        is ChatEvent.ShowMessageActions -> PinnedPageEvent.Jump(messageId)
-        is ChatEvent.Copy -> PinnedPageEvent.Copy(messageId)
-        else -> null
+        is ChatEvent.JumpToMessage -> PinnedPageEvent.Jump(messageId)
+        else -> PinnedPageEvent.Menu(this)
     }
 
 /**

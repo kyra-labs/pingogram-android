@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -24,11 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +62,6 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * label for screen readers and in a [PlainTooltip] on a long press or hover. Icons do not grow with the font scale, so
  * the four fit the narrowest phones.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MessageSelectionToolbar(
     actions: ImmutableList<MessageAction>,
@@ -80,24 +73,17 @@ internal fun MessageSelectionToolbar(
         modifier = modifier,
         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
     ) {
+        val savesToGallery = MessageAction.SaveToGallery in actions
         actions.forEach { action ->
-            val label =
-                stringResource(
-                    if (action ==
-                        MessageAction.Copy
-                    ) {
-                        R.string.selection_action_copy
-                    } else {
-                        action.label
-                    },
-                )
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(label) } },
-                state = rememberTooltipState(),
-            ) {
-                IconButton(onClick = { onAction(action) }) {
-                    Icon(painter = painterResource(action.icon), contentDescription = label)
+            if (action == MessageAction.SaveToDownloads && savesToGallery) {
+                SaveMenuButton(onAction)
+            } else if (action != MessageAction.SaveToGallery) {
+                val label =
+                    stringResource(if (action == MessageAction.Copy) R.string.selection_action_copy else action.label)
+                ToolbarTooltip(label) {
+                    IconButton(onClick = { onAction(action) }) {
+                        Icon(painter = painterResource(action.icon), contentDescription = label)
+                    }
                 }
             }
         }
@@ -272,6 +258,23 @@ private fun MessageSelectionToolbarPreview() {
                     MessageAction.Copy,
                     MessageAction.Forward,
                     MessageAction.Report,
+                    MessageAction.Delete,
+                ),
+            onAction = {},
+        )
+    }
+}
+
+@PingogramPreviews
+@Composable
+private fun MessageSelectionToolbarSavePreview() {
+    PingogramPreview {
+        MessageSelectionToolbar(
+            actions =
+                persistentListOf(
+                    MessageAction.Forward,
+                    MessageAction.SaveToDownloads,
+                    MessageAction.SaveToGallery,
                     MessageAction.Delete,
                 ),
             onAction = {},

@@ -4,8 +4,10 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
 import dev.kyralabs.pingogram.core.data.mapper.toMessage
+import dev.kyralabs.pingogram.core.data.mapper.toTdMessageTopic
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.domain.model.SharedMediaPage
 import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
@@ -18,8 +20,8 @@ import javax.inject.Inject
  * [SharedMediaRepository] on TDLib's `searchChatMessages` with the search filter of each [SharedMediaKind]
  * (`searchMessagesFilterPhotoAndVideo`, `…Document`, `…Url`, `…VoiceNote`, `…Audio`, `…Animation`). TDLib answers from
  * its message database where that holds the chat's messages of the kind (always in secret chats, which the server
- * cannot search), else from the server; it pages by `next_from_message_id`, which is 0 after the last page. Nothing is
- * cached, so it is no `TdlibUpdateCache`.
+ * cannot search), else from the server; it pages by `next_from_message_id`, which is 0 after the last page, and finds
+ * a message's newer neighbours with a negative offset. Nothing is cached, so it is no `TdlibUpdateCache`.
  *
  * Self-destructing media is left out, as TDLib does; so is anything TDLib might mix in that is not of the kind, which
  * the tabs could not show.
@@ -51,6 +53,43 @@ class TdlibSharedMediaRepository
                         totalCount = found.totalCount.takeIf { it >= 0 },
                     )
                 }
+
+        /**
+         * Asks for the message itself and its neighbour on the side wanted, and takes the neighbour by id, whether
+         * TDLib counts the message it starts from or not.
+         */
+        override suspend fun nextTo(
+            chatId: Long,
+            kind: SharedMediaKind,
+            messageId: Long,
+            newer: Boolean,
+            topic: MessageTopic?,
+        ): Outcome<Message?> =
+            client
+                .request(
+                    TdApi.SearchChatMessages(
+                        chatId,
+                        topic?.toTdMessageTopic(),
+                        "",
+                        null,
+                        messageId,
+                        if (newer) -NEIGHBOURS else 0,
+                        NEIGHBOURS + 1,
+                        kind.filter(),
+                    ),
+                ).map { found ->
+                    val neighbours =
+                        found.messages
+                            .filterNotNull()
+                            .map { it.toMessage() }
+                            .filter { it.isOf(kind) && it.id != messageId && (it.id > messageId) == newer }
+                    if (newer) neighbours.minByOrNull { it.id } else neighbours.maxByOrNull { it.id }
+                }
+
+        private companion object {
+            /** How many messages on the side wanted one search asks for: a few, so a left-out one is passed over. */
+            const val NEIGHBOURS = 3
+        }
     }
 
 private fun SharedMediaKind.filter(): TdApi.SearchMessagesFilter =

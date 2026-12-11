@@ -1,7 +1,9 @@
 package dev.kyralabs.pingogram.feature.chat.ui.pinned
 
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ForwardSource
+import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 
 /** What the user does on the pinned messages page. */
 sealed interface PinnedPageEvent {
@@ -22,6 +24,19 @@ sealed interface PinnedPageEvent {
     data class OpenMedia(
         val messageId: Long,
     ) : PinnedPageEvent
+
+    /** The "12 comments" or "3 replies" of message [messageId] was tapped: its thread opens above the page. */
+    data class OpenThread(
+        val messageId: Long,
+    ) : PinnedPageEvent
+
+    /** The location or venue of message [messageId] was tapped: it opens in a maps app. */
+    data class OpenLocation(
+        val messageId: Long,
+    ) : PinnedPageEvent
+
+    /** "Update Pingogram" on a pinned message this version cannot show: the latest release's page opens. */
+    data object OpenUpdatePage : PinnedPageEvent
 
     /** A hidden spoiler of message [messageId] was tapped: every spoiler of its text shows. */
     data class RevealSpoilers(
@@ -81,12 +96,17 @@ sealed interface PinnedPageEvent {
         val source: ForwardSource,
     ) : PinnedPageEvent
 
-    data class Copy(
-        val messageId: Long,
+    /** A poll's answer, its "Vote" or its voters were tapped, or its voters' sheet asked for more or closed. */
+    data class Poll(
+        val event: PollEvent,
     ) : PinnedPageEvent
 
-    data class Unpin(
-        val messageId: Long,
+    /**
+     * The conversation's message menu ([PinnedMenu]): a long press, a reaction badge, the menu's actions, or a screen
+     * reader's actions for a pin.
+     */
+    data class Menu(
+        val event: ChatEvent,
     ) : PinnedPageEvent
 
     /** "Unpin all" in the top bar's menu: asks first. */

@@ -6,6 +6,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
@@ -27,7 +28,8 @@ import org.robolectric.annotation.Config
  * The conversation's look (`docs/DESIGN_SYSTEM.md` §13.5): a group's centred top bar with its cluster
  * of the people who wrote last and its online members, the pill-shaped pinned bar, "Jump to mention" and the composer
  * with its attach and camera buttons; a channel's mute toggle and menu; a private chat's call button. Every state in
- * light and dark, the group in the audit's other looks and at 200% font.
+ * light and dark, the group in the audit's other looks and at 200% font, and the group in each of Appearance's "Group
+ * bubbles" (Vibrant, Tinted, Default) in AMOLED black too.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -47,7 +49,10 @@ class ChatLookScreenshotTest(
     fun dark() = capture(ScreenshotVariant.Dark)
 
     @Test
-    fun amoled() = captureAudit(ScreenshotVariant.Amoled)
+    fun amoled() {
+        assumeTrue(stateName in GROUP_BUBBLES)
+        capture(ScreenshotVariant.Amoled)
+    }
 
     @Test
     fun highContrast() = captureAudit(ScreenshotVariant.HighContrast)
@@ -91,7 +96,7 @@ class ChatLookScreenshotTest(
     ) {
         val state = STATES.getValue(stateName)
         composeRule.setContent {
-            ScreenshotTheme(variant) {
+            ScreenshotTheme(variant, GROUP_BUBBLES[stateName] ?: GroupBubbles.Vibrant) {
                 ChatScreen(state = state, onEvent = {}, onBack = {}, connection = connection)
             }
         }
@@ -142,8 +147,16 @@ class ChatLookScreenshotTest(
                 )
             }
 
-        /** The group in a larger group's tinted bubbles, names inside in their hue's ink. */
+        /** The group in tinted bubbles, names inside in their hue's ink. */
         private val groupTinted = group.copy(groupMemberCount = LARGE_GROUP, typing = null)
+
+        /** Each group state's "Group bubbles": the group's own, Tinted and Default (as in private chats). */
+        private val GROUP_BUBBLES =
+            mapOf(
+                "group" to GroupBubbles.Vibrant,
+                "groupTinted" to GroupBubbles.Tinted,
+                "groupDefault" to GroupBubbles.Default,
+            )
 
         /** Incoming bubbles in their senders' hues, the first with a role, one mentioning the user. */
         private fun ChatContent.Content.withHues(): ChatContent.Content {
@@ -309,6 +322,7 @@ class ChatLookScreenshotTest(
             mapOf(
                 "group" to group,
                 "groupTinted" to groupTinted,
+                "groupDefault" to group,
                 "channel" to channel,
                 "channelPosts" to channelPosts,
                 "groupShouts" to groupShouts,

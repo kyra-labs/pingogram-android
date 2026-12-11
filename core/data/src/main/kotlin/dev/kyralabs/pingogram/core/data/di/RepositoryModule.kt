@@ -64,6 +64,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibCountryRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibCustomEmojiRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibDataOptionsRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibDirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibDownloadsRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileStreamRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibForumTopicRepository
@@ -182,6 +183,7 @@ import dev.kyralabs.pingogram.core.domain.repository.DeviceContactsRepository
 import dev.kyralabs.pingogram.core.domain.repository.DeviceLanguageDetector
 import dev.kyralabs.pingogram.core.domain.repository.DeviceLocationRepository
 import dev.kyralabs.pingogram.core.domain.repository.DirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.domain.repository.DownloadsRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiCatalogRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileStreamRepository
@@ -545,6 +547,9 @@ interface RepositoryModule {
 
     @Binds
     fun callHistoryRepository(repository: TdlibCallHistoryRepository): CallHistoryRepository
+
+    @Binds
+    fun downloadsRepository(repository: TdlibDownloadsRepository): DownloadsRepository
 
     @Binds
     fun groupCallRepository(repository: TdlibGroupCallRepository): GroupCallRepository

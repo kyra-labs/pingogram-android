@@ -13,7 +13,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 internal class ChatMessageEvents(
     private val messageActions: ChatMessageActions,
     private val nextChannels: ChatNextChannel,
-    private val playback: ChatPlayback,
+    private val playback: ScreenPlayback,
     private val forwarding: ChatForwarding,
     private val attachEvents: ChatAttachEvents,
 ) {

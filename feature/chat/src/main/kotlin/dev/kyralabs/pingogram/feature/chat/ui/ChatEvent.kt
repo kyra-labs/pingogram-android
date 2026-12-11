@@ -382,6 +382,11 @@ sealed interface ChatEvent {
     /** The delete confirmation was dismissed: nothing is deleted. */
     data object DismissDelete : ChatEvent
 
+    /** The pinned page's jump button beside message [messageId]: the conversation shows it (never sent there). */
+    data class JumpToMessage(
+        val messageId: Long,
+    ) : ChatEvent
+
     /**
      * Forward message [messageId], an album's every item: the forward sheet opens with the chats it can go to
      * ([ChatViewModel.forwardSheet]).
