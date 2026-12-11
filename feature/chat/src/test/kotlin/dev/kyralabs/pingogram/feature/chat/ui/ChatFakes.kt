@@ -58,7 +58,9 @@ import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.player.NowPlaying
 import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackAccount
+import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackControls
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
@@ -1009,6 +1011,26 @@ internal class FakeAudioPlayer : AudioPlayer {
     fun pauseBySystem() = listener?.onPlayingChanged(false)
 
     fun fail() = listener?.onError()
+}
+
+/**
+ * Controls outside the app that show what the playback publishes ([shown], the last in [playing]) and whose buttons
+ * tests press through [listener]; [released] counts their release.
+ */
+internal class FakePlaybackControls : PlaybackControls {
+    override var listener: PlaybackControls.Listener? = null
+
+    val shown = mutableListOf<NowPlaying?>()
+    val playing: NowPlaying? get() = shown.lastOrNull()
+    var released = 0
+
+    override fun show(playing: NowPlaying?) {
+        shown += playing
+    }
+
+    override fun release() {
+        released++
+    }
 }
 
 /** An account that ends when a test says so ([end]). */

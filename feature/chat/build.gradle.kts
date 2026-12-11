@@ -12,6 +12,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.savedstate)
     // Plays voice messages and music from TDLib's local files (ui/player); see the catalog entry.
     implementation(libs.media3.exoplayer)
+    // Their media session and notification while they play on in the background (NA-01); see the catalog entry.
+    implementation(libs.media3.session)
     // Records round video messages (ui/videonote, docs/adr/0032-round-video-messages.md): CameraX's VideoCapture and
     // Recorder, its preview in camera-compose's CameraXViewfinder. The same CameraX as feature:scanner's.
     implementation(libs.camerax.camera2)
