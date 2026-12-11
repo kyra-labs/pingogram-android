@@ -21,6 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import androidx.navigation.NavigatorState
 import androidx.navigation.compose.LocalOwnersProvider
 import androidx.navigation.get
 import dev.kyralabs.pingogram.core.ui.trace.OverlayTrace
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -153,7 +155,9 @@ fun rememberOverlayNavigator(navController: NavHostController): OverlayNavigator
  * back stack. While one shows, what is below takes no touches, no keyboard focus and is hidden from screen readers, as
  * below a dialog; it stays composed and drawn, unless the top overlay settled and covers it completely
  * ([CoverBelow]): then it stays composed and measured but is not placed, so it draws nothing and no animation of it
- * plays under the overlay (`docs/PERFORMANCE.md`, "Overdraw").
+ * plays under the overlay (`docs/PERFORMANCE.md`, "Overdraw"). Its endless animations stand still
+ * ([LocalAnimationsPaused]) from an overlay's first frame to the last of its way out, so what moves below does not
+ * record its layer again in every frame of the transform.
  *
  * While an overlay is drawn, until its way out ended, the host carries [OVERLAY_TEST_TAG]: an overlay's own content
  * leaves the semantics in the first frame of its way out, so the benchmarks wait for this tag to know it is gone.
@@ -183,13 +187,16 @@ fun OverlayHost(
     // What each overlay says of the screen below; the top one's decides whether it is placed.
     val covers = remember { OverlayCovers() }
     val topCover = backStack.lastOrNull()?.let(covers::of)
+    val outer = LocalAnimationsPaused.current
+    val overlaid = rememberUpdatedState(shown.isNotEmpty())
+    val paused = remember(outer) { { overlaid.value || outer() } }
     Box(if (shown.isEmpty()) modifier else modifier.testTag(OVERLAY_TEST_TAG)) {
         Box(
             Modifier
                 .fillMaxSize()
                 .then(if (backStack.isEmpty()) Modifier else Covered)
                 .placedUnless { topCover?.hidesBelow == true },
-        ) { below() }
+        ) { CompositionLocalProvider(LocalAnimationsPaused provides paused, content = below) }
         shown.forEach { entry ->
             key(entry.id) {
                 CompositionLocalProvider(LocalOverlayCover provides covers.of(entry)) {

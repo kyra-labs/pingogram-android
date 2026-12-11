@@ -32,8 +32,10 @@ import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.PostponeOverlayEnter
 import dev.kyralabs.pingogram.core.ui.navigation.overlay
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.ui.ActivityRegistration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +78,9 @@ class OverlayNavigatorTest {
     private var tick by mutableIntStateOf(0)
     private var belowPlaced = 0
 
+    /** Whether the endless animations of the screen below stand still ([LocalAnimationsPaused]). */
+    private var belowPaused: () -> Boolean = { false }
+
     private fun setContent() {
         composeRule.setContent {
             val controller = rememberNavController().also { navController = it }
@@ -84,6 +89,7 @@ class OverlayNavigatorTest {
                 NavHost(controller, startDestination = Screen) {
                     composable<Screen> {
                         remember { screensCreated++ }
+                        belowPaused = LocalAnimationsPaused.current
                         Text(SCREEN, Modifier.clickable { taps++ })
                         Box(
                             Modifier.fillMaxSize().layout { measurable, constraints ->
@@ -186,6 +192,25 @@ class OverlayNavigatorTest {
         composeRule.mainClock.advanceTimeByFrame()
 
         assertEquals(1, taps)
+    }
+
+    @Test
+    fun `what animates below an overlay stands still while it is drawn, until its way out ended`() {
+        setContent()
+        assertFalse("before", belowPaused())
+
+        composeRule.runOnUiThread { navController.navigate(Picture(chatId = 1, messageId = 7)) }
+        composeRule.waitForIdle()
+        assertTrue("shown", belowPaused())
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnUiThread { navController.popBackStack() }
+        composeRule.mainClock.advanceTimeByFrame()
+        assertTrue("going out", belowPaused())
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertFalse("gone", belowPaused())
     }
 
     @Test
