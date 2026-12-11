@@ -6,9 +6,11 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.Location
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
+import dev.kyralabs.pingogram.core.domain.model.MessageThread
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.PollVoter
 import dev.kyralabs.pingogram.core.domain.model.PollVoters
@@ -33,11 +35,13 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPollsTest.Companion.poll
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPollsTest.Companion.publicResults
+import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.FakeAudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.FakeChatRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeFileRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageThreadRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePollRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeSearchRepository
@@ -86,6 +90,7 @@ class PinnedMessagesViewModelTest {
     private val player = FakeAudioPlayer()
     private val search = FakeSearchRepository()
     private val polls = FakePollRepository()
+    private val threads = FakeMessageThreadRepository()
     private val actions = FakeMessageActionRepository()
     private val jumps = PinnedJumps()
     private val clock = FakeWallClock(NOW)
@@ -119,6 +124,7 @@ class PinnedMessagesViewModelTest {
                 audioPlayer = player,
                 playbackSettings = FakePlaybackSettingsRepository(),
                 searchRepository = search,
+                threadRepository = threads,
                 pollRepository = polls,
                 actions = actions,
                 jumps = jumps,
@@ -532,6 +538,44 @@ class PinnedMessagesViewModelTest {
             )
             assertNull(viewModel.votersSheet.value)
             assertEquals(listOf(PinnedPageEffect.OpenProfile(ADA)), effects)
+        }
+
+    @Test
+    fun `a pin's thread opens above the page, its location in a maps app, Update Pingogram the release page`() =
+        runTest {
+            val location = MessageContent.Location(Location(52.5, 13.4), livePeriod = 0)
+            pinned.setPinned(
+                PRIVATE_CHAT,
+                message(3, date = NOW, content = location),
+                message(2, date = NOW, content = ContentPreviewData.venue),
+                text(1, "Comments are open", NOW),
+            )
+            threads.threads[PRIVATE_CHAT to 1L] =
+                MessageThread(PRIVATE_CHAT + 1, threadId = 40, persistentListOf(), 3, 0, 0, 0)
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, PinnedPageEvent.OpenThread(1))
+            threads.threads.clear()
+            send(viewModel, PinnedPageEvent.OpenThread(1))
+            send(viewModel, PinnedPageEvent.OpenLocation(3))
+            send(viewModel, PinnedPageEvent.OpenLocation(2))
+            send(viewModel, PinnedPageEvent.OpenLocation(1))
+            send(viewModel, PinnedPageEvent.OpenUpdatePage)
+
+            val venue = ContentPreviewData.venue.venue.location
+            assertEquals(
+                listOf(
+                    PinnedPageEffect.OpenThread(PRIVATE_CHAT + 1, MessageTopic.Thread(40)),
+                    PinnedPageEffect.ShowError(DomainError.NotFound),
+                    PinnedPageEffect.OpenLocation(ChatEffect.OpenLocation(52.5, 13.4, label = null)),
+                    PinnedPageEffect.OpenLocation(
+                        ChatEffect.OpenLocation(venue.latitude, venue.longitude, "Brandenburger Tor"),
+                    ),
+                    PinnedPageEffect.OpenUrl(ChatViewModel.LATEST_RELEASE_URL),
+                ),
+                effects,
+            )
         }
 
     @Test

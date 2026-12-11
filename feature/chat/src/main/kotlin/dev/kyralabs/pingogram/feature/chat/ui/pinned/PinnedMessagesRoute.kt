@@ -35,6 +35,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.content.LocalVideoNoteSurface
 import dev.kyralabs.pingogram.feature.chat.ui.copiedNotice
 import dev.kyralabs.pingogram.feature.chat.ui.copyPlainText
+import dev.kyralabs.pingogram.feature.chat.ui.openMap
 import dev.kyralabs.pingogram.feature.chat.ui.openedFileNotice
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersBottomSheet
 import dev.kyralabs.pingogram.feature.chat.ui.quizAnswered
@@ -47,10 +48,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * The pinned messages page of the route's conversation (`docs/DESIGN_SYSTEM.md` §6 "Pinned messages bar"): hoists
  * [PinnedMessagesViewModel], asks before unpinning them all, and turns its effects into snackbars and copies; it goes
  * where [navigation] says: back to the conversation after a jump, which shows the message, the media viewer for a
- * tapped photo, video or GIF, and the profiles and chats messages name. A downloaded document opens in another app
- * through [openFile], or a snackbar says that no app can. What plays pauses when the page stops, and a round video
- * message draws on the page's player. Polls show their voters' sheet, open their links and answer a quiz with the
- * conversation's haptic.
+ * tapped photo, video or GIF, and the profiles, chats and threads messages name. A location opens in a maps app; a
+ * downloaded document in another app through [openFile], or a snackbar says that no app can. What plays pauses when
+ * the page stops, and a round video message draws on the page's player. Polls show their voters' sheet, open their
+ * links and answer a quiz with the conversation's haptic.
  */
 @Composable
 internal fun PinnedMessagesRoute(
@@ -129,6 +130,10 @@ private fun PinnedEffects(
                         if (openUri(effect.url)) "" else resources.getString(UiR.string.sponsored_no_app)
                     }
 
+                    effect is PinnedPageEffect.OpenLocation -> {
+                        context.openMap(effect.open, resources)
+                    }
+
                     effect is PinnedPageEffect.QuizAnswered -> {
                         haptics.quizAnswered(effect.correct)
                     }
@@ -172,6 +177,10 @@ private fun PinnedPageNavigation.follow(effect: PinnedPageEffect): Boolean {
 
         is PinnedPageEffect.OpenMessage -> {
             onOpenMessage(effect.chatId, effect.messageId)
+        }
+
+        is PinnedPageEffect.OpenThread -> {
+            onOpenThread(effect.chatId, effect.topic)
         }
 
         else -> {

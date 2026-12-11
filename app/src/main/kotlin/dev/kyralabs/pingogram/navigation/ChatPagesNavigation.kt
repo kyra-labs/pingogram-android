@@ -22,7 +22,7 @@ import dev.kyralabs.pingogram.feature.settings.navigation.navigateToChatWallpape
  * unread channel takes the read one's place, and the next unread forum topic the read topic's
  * ([navigateToChatInPlace]). "Export chat" opens from a profile or an info page
  * (`docs/adr/0021-chat-export.md`). [openMedia] opens a photo, video or GIF of the conversation, or of its pinned
- * messages' page, in the media viewer; profiles and chats that pinned messages name open above their page.
+ * messages' page, in the media viewer; profiles, chats and threads that pinned messages name open above their page.
  */
 internal fun NavGraphBuilder.chatScreens(
     navController: NavHostController,
@@ -51,6 +51,7 @@ internal fun NavGraphBuilder.chatScreens(
         onOpenProfile = navController::navigateToProfile,
         onOpenChat = { chatId -> navController.navigate(ChatRoute(chatId)) },
         onOpenMessage = { chatId, messageId -> navController.navigate(ChatRoute(chatId, messageId = messageId)) },
+        onOpenThread = { route -> navController.navigate(route) },
     )
     // The bookmarks kept on this phone, from Settings › On this phone and Saved Messages (LocalBookmarksLauncher).
     bookmarksScreen(

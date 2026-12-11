@@ -1372,20 +1372,7 @@ private fun ChatUiState.locationOf(messageId: Long): ChatEffect.OpenLocation? {
         (content as? ChatContent.Content)
             ?.items
             ?.firstOrNull { it is ChatItem.Bubble && it.id == messageId } as? ChatItem.Bubble
-    return when (val message = bubble?.content) {
-        is MessageContent.Location -> {
-            ChatEffect.OpenLocation(message.location.latitude, message.location.longitude, label = null)
-        }
-
-        is MessageContent.Venue -> {
-            val venue = message.venue
-            ChatEffect.OpenLocation(venue.location.latitude, venue.location.longitude, venue.title.ifBlank { null })
-        }
-
-        else -> {
-            null
-        }
-    }
+    return bubble?.content?.openLocation()
 }
 
 /**

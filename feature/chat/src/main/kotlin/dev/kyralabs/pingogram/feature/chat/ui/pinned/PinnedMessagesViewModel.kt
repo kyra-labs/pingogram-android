@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
+import dev.kyralabs.pingogram.core.domain.repository.MessageThreadRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PollRepository
@@ -39,11 +40,13 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
+import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel.Companion.LATEST_RELEASE_URL
 import dev.kyralabs.pingogram.feature.chat.ui.MessageState
 import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyState
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
+import dev.kyralabs.pingogram.feature.chat.ui.openLocation
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersSheet
@@ -100,7 +103,8 @@ import javax.inject.Inject
  *   conversation, into [PinnedPageUiState.playback]; they pause when the page stops ([PinnedPageEvent.Stopped]).
  * - **Names** open as in the conversation ([PinnedNames]): a sender's profile, a chat a message names, a mention and
  *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
- *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message.
+ *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message. So do a message's thread of
+ *   comments or replies ([PinnedPageEffect.OpenThread]), a location in a maps app and "Update Pingogram".
  * - **Polls** take votes, keep the answers checked in a poll with several answers until they are sent, and show who
  *   voted ([votersSheet]), as in the conversation ([ChatPolls]).
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
@@ -125,6 +129,7 @@ class PinnedMessagesViewModel internal constructor(
     audioPlayer: AudioPlayer,
     playbackSettings: PlaybackSettingsRepository,
     searchRepository: SearchRepository,
+    threadRepository: MessageThreadRepository,
     pollRepository: PollRepository,
     private val actions: MessageActionRepository,
     private val jumps: PinnedJumps,
@@ -145,6 +150,7 @@ class PinnedMessagesViewModel internal constructor(
         audioPlayer: AudioPlayer,
         playbackSettings: PlaybackSettingsRepository,
         searchRepository: SearchRepository,
+        threadRepository: MessageThreadRepository,
         pollRepository: PollRepository,
         actions: MessageActionRepository,
         jumps: PinnedJumps,
@@ -163,6 +169,7 @@ class PinnedMessagesViewModel internal constructor(
         audioPlayer,
         playbackSettings,
         searchRepository,
+        threadRepository,
         pollRepository,
         actions,
         jumps,
@@ -248,7 +255,8 @@ class PinnedMessagesViewModel internal constructor(
         addCloseable { playback.release() }
     }
 
-    private val names = PinnedNames(chatId, searchRepository, viewModelScope, ::jump) { effectChannel.trySend(it) }
+    private val names =
+        PinnedNames(chatId, searchRepository, threadRepository, viewModelScope, ::jump) { effectChannel.trySend(it) }
 
     private val polls =
         ChatPolls(
@@ -327,31 +335,118 @@ class PinnedMessagesViewModel internal constructor(
 
     fun onEvent(event: PinnedPageEvent) {
         when (event) {
-            PinnedPageEvent.OpenSearch -> savedState[KEY_SEARCHING] = true
-            PinnedPageEvent.CloseSearch -> closeSearch()
-            is PinnedPageEvent.Search -> savedState[KEY_QUERY] = event.query
-            is PinnedPageEvent.Jump -> jump(event.messageId)
-            is PinnedPageEvent.OpenMedia -> effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, event.messageId))
-            is PinnedPageEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
-            is PinnedPageEvent.DownloadFile -> files.download(event.fileId)
-            is PinnedPageEvent.CancelDownload -> files.cancelDownload(event.fileId)
-            is PinnedPageEvent.OpenFile -> openFile(event.messageId, event.fileId)
-            is PinnedPageEvent.PlayPause -> playback.playPause(event.messageId)
-            is PinnedPageEvent.Seek -> playback.seek(event.messageId, event.fraction)
-            PinnedPageEvent.ChangePlaybackSpeed -> playback.changeSpeed()
-            PinnedPageEvent.Stopped -> playback.pause()
-            is PinnedPageEvent.OpenProfile -> names.openProfile(event.userId)
-            is PinnedPageEvent.OpenChat -> names.openChat(event.chatId)
-            is PinnedPageEvent.OpenMention -> names.openMention(event.target)
-            is PinnedPageEvent.OpenForwardSource -> names.openForwardSource(event.source)
-            is PinnedPageEvent.Poll -> polls.onEvent(event.event)
-            is PinnedPageEvent.Copy -> copy(event.messageId)
-            is PinnedPageEvent.Unpin -> unpin(event.messageId)
-            PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
-            PinnedPageEvent.DismissUnpinAll -> confirmUnpinAll.value = false
-            PinnedPageEvent.ConfirmUnpinAll -> unpinAll()
-            PinnedPageEvent.LoadOlder -> olderRequests.tryEmit(Unit)
-            PinnedPageEvent.Retry -> attempts.value++
+            PinnedPageEvent.OpenSearch -> {
+                savedState[KEY_SEARCHING] = true
+            }
+
+            PinnedPageEvent.CloseSearch -> {
+                closeSearch()
+            }
+
+            is PinnedPageEvent.Search -> {
+                savedState[KEY_QUERY] = event.query
+            }
+
+            is PinnedPageEvent.Jump -> {
+                jump(event.messageId)
+            }
+
+            is PinnedPageEvent.OpenMedia -> {
+                effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, event.messageId))
+            }
+
+            is PinnedPageEvent.RevealSpoilers -> {
+                revealedSpoilers.update { it.adding(event.messageId) }
+            }
+
+            is PinnedPageEvent.DownloadFile -> {
+                files.download(event.fileId)
+            }
+
+            is PinnedPageEvent.CancelDownload -> {
+                files.cancelDownload(event.fileId)
+            }
+
+            is PinnedPageEvent.OpenFile -> {
+                openFile(event.messageId, event.fileId)
+            }
+
+            is PinnedPageEvent.PlayPause -> {
+                playback.playPause(event.messageId)
+            }
+
+            is PinnedPageEvent.Seek -> {
+                playback.seek(event.messageId, event.fraction)
+            }
+
+            PinnedPageEvent.ChangePlaybackSpeed -> {
+                playback.changeSpeed()
+            }
+
+            PinnedPageEvent.Stopped -> {
+                playback.pause()
+            }
+
+            is PinnedPageEvent.OpenProfile -> {
+                names.openProfile(event.userId)
+            }
+
+            is PinnedPageEvent.OpenChat -> {
+                names.openChat(event.chatId)
+            }
+
+            is PinnedPageEvent.OpenMention -> {
+                names.openMention(event.target)
+            }
+
+            is PinnedPageEvent.OpenForwardSource -> {
+                names.openForwardSource(event.source)
+            }
+
+            is PinnedPageEvent.OpenThread -> {
+                names.openThread(event.messageId)
+            }
+
+            is PinnedPageEvent.OpenLocation -> {
+                val pin = loadedPins.firstOrNull { it.id == event.messageId }
+                pin?.content?.openLocation()?.let { effectChannel.trySend(PinnedPageEffect.OpenLocation(it)) }
+            }
+
+            PinnedPageEvent.OpenUpdatePage -> {
+                effectChannel.trySend(PinnedPageEffect.OpenUrl(LATEST_RELEASE_URL))
+            }
+
+            is PinnedPageEvent.Poll -> {
+                polls.onEvent(event.event)
+            }
+
+            is PinnedPageEvent.Copy -> {
+                copy(event.messageId)
+            }
+
+            is PinnedPageEvent.Unpin -> {
+                unpin(event.messageId)
+            }
+
+            PinnedPageEvent.UnpinAll -> {
+                confirmUnpinAll.value = true
+            }
+
+            PinnedPageEvent.DismissUnpinAll -> {
+                confirmUnpinAll.value = false
+            }
+
+            PinnedPageEvent.ConfirmUnpinAll -> {
+                unpinAll()
+            }
+
+            PinnedPageEvent.LoadOlder -> {
+                olderRequests.tryEmit(Unit)
+            }
+
+            PinnedPageEvent.Retry -> {
+                attempts.value++
+            }
         }
     }
 

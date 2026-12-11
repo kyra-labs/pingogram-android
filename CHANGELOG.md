@@ -49,6 +49,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pinned messages: a sender's name or avatar, a mention, a chat a message names and "Forwarded from" open from the
   page, as in the chat.
 - Pinned messages: you can vote in a pinned poll or quiz from the page and see who voted, as in the chat.
+- Pinned messages: a pinned message's comments or replies, a location and "Update Pingogram" open from the page,
+  as in the chat.
 
 ### Fixed
 

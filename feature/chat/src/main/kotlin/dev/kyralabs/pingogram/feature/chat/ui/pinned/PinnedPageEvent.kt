@@ -24,6 +24,19 @@ sealed interface PinnedPageEvent {
         val messageId: Long,
     ) : PinnedPageEvent
 
+    /** The "12 comments" or "3 replies" of message [messageId] was tapped: its thread opens above the page. */
+    data class OpenThread(
+        val messageId: Long,
+    ) : PinnedPageEvent
+
+    /** The location or venue of message [messageId] was tapped: it opens in a maps app. */
+    data class OpenLocation(
+        val messageId: Long,
+    ) : PinnedPageEvent
+
+    /** "Update Pingogram" on a pinned message this version cannot show: the latest release's page opens. */
+    data object OpenUpdatePage : PinnedPageEvent
+
     /** A hidden spoiler of message [messageId] was tapped: every spoiler of its text shows. */
     data class RevealSpoilers(
         val messageId: Long,
