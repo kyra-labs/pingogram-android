@@ -74,6 +74,7 @@ import dev.kyralabs.pingogram.link.linkOf
 import dev.kyralabs.pingogram.share.isOwnContent
 import dev.kyralabs.pingogram.share.shareOf
 import dev.kyralabs.pingogram.startup.AwaitSettingsTrace
+import dev.kyralabs.pingogram.startup.FirstFrameInputs
 import dev.kyralabs.pingogram.startup.FirstFrameSettings
 import dev.kyralabs.pingogram.startup.StartupTrace
 import dev.kyralabs.pingogram.startup.doOnFirstDraw
@@ -259,6 +260,11 @@ class MainActivity : ComponentActivity() {
                     start(intent.takeIf { savedInstanceState == null })
                 }
             languageApplied = followAppLanguage()
+            // Ends main.awaitSettings once the first frame's settings, the lock and the language are known: now,
+            // where the process already read them, as on a warm start; else when the last of them is read. Not at the
+            // first composition, which would count creating and resuming the activity as waiting for the settings.
+            FirstFrameInputs(viewModel.appearance, firstFrameSettings.screenPrivacy, viewModel.lock, languageApplied)
+                .whenKnown(lifecycleScope, awaitSettingsTrace::end)
             // None draws while the splash screen holds the frames back.
             window.decorView.doOnFirstDraw(firstFrame::open)
             setContent {
@@ -273,7 +279,6 @@ class MainActivity : ComponentActivity() {
                 val privacy = screenPrivacySetting
                 val lockAndLanguageKnown = lock != LockState.Unknown && inAppLanguage
                 if (settings != null && privacy != null && lockAndLanguageKnown) {
-                    SideEffect(awaitSettingsTrace::end)
                     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                     val hideContent by viewModel.hideContent.collectAsStateWithLifecycle()
                     val locked = lock == LockState.Locked
