@@ -55,6 +55,41 @@ internal fun PinnedMessagesRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    PinnedEffects(viewModel, snackbarHostState, onBack, onOpenMedia, openFile)
+    // What plays pauses while another screen covers the page or the app is in the background.
+    LifecycleStartEffect(viewModel) { onStopOrDispose { viewModel.onEvent(PinnedPageEvent.Stopped) } }
+    val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
+    CompositionLocalProvider(LocalVideoNoteSurface provides videoNoteSurface) {
+        PinnedMessagesScreen(
+            state = state,
+            onEvent = viewModel::onEvent,
+            onBack = onBack,
+            modifier = modifier,
+            transfers = viewModel.transfers,
+            snackbarHostState = snackbarHostState,
+        )
+    }
+    if (state.confirmUnpinAll) {
+        UnpinAllAlert(
+            onConfirm = { viewModel.onEvent(PinnedPageEvent.ConfirmUnpinAll) },
+            onDismiss = { viewModel.onEvent(PinnedPageEvent.DismissUnpinAll) },
+        )
+    }
+}
+
+/**
+ * Turns [viewModel]'s effects into what the page does: leaving through [onBack], the media viewer through
+ * [onOpenMedia], another app through [openFile], the clipboard, and snackbars on [snackbarHostState], the newest
+ * replacing the one shown.
+ */
+@Composable
+private fun PinnedEffects(
+    viewModel: PinnedMessagesViewModel,
+    snackbarHostState: SnackbarHostState,
+    onBack: () -> Unit,
+    onOpenMedia: (chatId: Long, messageId: Long) -> Unit,
+    openFile: Context.(path: String, mimeType: String?, chooserTitle: String) -> ExternalFileResult,
+) {
     val currentOnBack by rememberUpdatedState(onBack)
     val currentOnOpenMedia by rememberUpdatedState(onOpenMedia)
     val context = LocalContext.current
@@ -103,25 +138,6 @@ internal fun PinnedMessagesRoute(
                 snackbar = launch { snackbarHostState.showSnackbar(message) }
             }
         }
-    }
-    // What plays pauses while another screen covers the page or the app is in the background.
-    LifecycleStartEffect(viewModel) { onStopOrDispose { viewModel.onEvent(PinnedPageEvent.Stopped) } }
-    val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
-    CompositionLocalProvider(LocalVideoNoteSurface provides videoNoteSurface) {
-        PinnedMessagesScreen(
-            state = state,
-            onEvent = viewModel::onEvent,
-            onBack = onBack,
-            modifier = modifier,
-            transfers = viewModel.transfers,
-            snackbarHostState = snackbarHostState,
-        )
-    }
-    if (state.confirmUnpinAll) {
-        UnpinAllAlert(
-            onConfirm = { viewModel.onEvent(PinnedPageEvent.ConfirmUnpinAll) },
-            onDismiss = { viewModel.onEvent(PinnedPageEvent.DismissUnpinAll) },
-        )
     }
 }
 
