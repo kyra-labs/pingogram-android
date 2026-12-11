@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
+import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FileState
@@ -40,14 +41,17 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel.Companion.LATEST_RELEASE_URL
 import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
+import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
 import dev.kyralabs.pingogram.feature.chat.ui.openLocation
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersSheet
+import dev.kyralabs.pingogram.feature.chat.ui.reactionType
 import dev.kyralabs.pingogram.feature.chat.ui.referencedChatIds
 import dev.kyralabs.pingogram.feature.chat.ui.textOrCaption
+import dev.kyralabs.pingogram.feature.chat.ui.toggleReaction
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -100,6 +104,7 @@ import javax.inject.Inject
  *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
  *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message. So do a message's thread of
  *   comments or replies ([PinnedPageEffect.OpenThread]), a location in a maps app and "Update Pingogram".
+ * - **Reactions**: a tapped badge adds the user's reaction or takes it back, as in the conversation.
  * - **Polls** take votes, keep the answers checked in a poll with several answers until they are sent, and show who
  *   voted ([votersSheet]), as in the conversation ([ChatPolls]).
  * - **Unpin** where the user may (TDLib's `can_be_pinned` of the newest pin, [MessageActionRepository.properties]);
@@ -352,6 +357,7 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.OpenLocation -> loadedPins.locationOf(event.messageId)?.let(effectChannel::trySend)
             PinnedPageEvent.OpenUpdatePage -> effectChannel.trySend(PinnedPageEffect.OpenUrl(LATEST_RELEASE_URL))
             is PinnedPageEvent.Poll -> polls.onEvent(event.event)
+            is PinnedPageEvent.ToggleReaction -> toggleReaction(event.messageId, event.label)
             is PinnedPageEvent.Copy -> copy(event.messageId)
             is PinnedPageEvent.Unpin -> unpin(event.messageId)
             PinnedPageEvent.UnpinAll -> confirmUnpinAll.value = true
@@ -398,6 +404,18 @@ class PinnedMessagesViewModel internal constructor(
                     else -> PinnedPageEffect.OpenFile(ChatEffect.OpenFile(path, document.mimeType.ifBlank { null }))
                 }
             effect?.let(effectChannel::trySend)
+        }
+    }
+
+    private fun toggleReaction(
+        messageId: Long,
+        label: ReactionLabel,
+    ) {
+        val type = label.reactionType ?: return
+        val message = loadedPins.firstOrNull { it.id == messageId } ?: return
+        viewModelScope.launch {
+            val toggled = actions.toggleReaction(chatId, message, type)
+            toggled.onFailure { effectChannel.trySend(PinnedPageEffect.ShowError(it)) }
         }
     }
 
