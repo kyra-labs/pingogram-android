@@ -75,7 +75,6 @@ class ChatPlayback internal constructor(
     internal val state: StateFlow<ChatMessagePlayback?> = mutableState.asStateFlow()
 
     private var session: Session? = null
-    private var ticker: Job? = null
 
     /** Ends what plays once its account does; from the first message after the player was freed. */
     private var accountWatch: Job? = null
@@ -97,7 +96,7 @@ class ChatPlayback internal constructor(
             override fun onPlayingChanged(isPlaying: Boolean) {
                 val current = session?.takeIf { it.media != null && it.isPlaying != isPlaying } ?: return
                 current.isPlaying = isPlaying
-                if (isPlaying) startTicker(current) else stopTicker(current)
+                if (isPlaying) current.startTicker(scope, player) else current.stopTicker(player)
                 publish()
             }
 
@@ -150,7 +149,7 @@ class ChatPlayback internal constructor(
             current.media != null -> {
                 player.resume()
                 current.isPlaying = true
-                startTicker(current)
+                current.startTicker(scope, player)
                 publish()
             }
         }
@@ -196,7 +195,7 @@ class ChatPlayback internal constructor(
         } else if (current.isPlaying) {
             player.pause()
             current.isPlaying = false
-            stopTicker(current)
+            current.stopTicker(player)
             publish()
         }
     }
@@ -249,7 +248,7 @@ class ChatPlayback internal constructor(
                 session.preparing = null
                 session.media = media
                 player.play(file.path, media.kind, (session.progress.floatValue * media.durationMillis).toLong())
-                startTicker(session)
+                session.startTicker(scope, player)
             }
     }
 
@@ -265,27 +264,9 @@ class ChatPlayback internal constructor(
         val current = session ?: return
         session = null
         current.preparing?.cancel()
-        ticker?.cancel()
-        ticker = null
+        current.ticker?.cancel()
         if (current.media != null) player.stop()
         if (publish) publish()
-    }
-
-    private fun startTicker(session: Session) {
-        ticker?.cancel()
-        ticker =
-            scope.launch {
-                while (true) {
-                    session.progress.floatValue = player.playedFraction(session)
-                    delay(TICK_MILLIS)
-                }
-            }
-    }
-
-    private fun stopTicker(session: Session) {
-        ticker?.cancel()
-        ticker = null
-        session.progress.floatValue = player.playedFraction(session)
     }
 
     private fun publish() {
@@ -294,11 +275,6 @@ class ChatPlayback internal constructor(
                 val playback = Playback(it.isPlaying, it.readProgress, speed = speed)
                 ChatMessagePlayback(it.owner.chatId, MessagePlayback(it.messageId, playback))
             }
-    }
-
-    private companion object {
-        /** How often the position goes into the progress while playing: about every second frame at 60 Hz. */
-        const val TICK_MILLIS = 32L
     }
 }
 
@@ -327,6 +303,29 @@ private class Session(
     val progress = mutableFloatStateOf(startFraction)
     val readProgress: () -> Float = { progress.floatValue }
     var isPlaying = true
+
+    /** Puts the position into [progress] while it plays. */
+    var ticker: Job? = null
+
+    fun startTicker(
+        scope: CoroutineScope,
+        player: AudioPlayer,
+    ) {
+        ticker?.cancel()
+        ticker =
+            scope.launch {
+                while (true) {
+                    progress.floatValue = player.playedFraction(this@Session)
+                    delay(TICK_MILLIS)
+                }
+            }
+    }
+
+    fun stopTicker(player: AudioPlayer) {
+        ticker?.cancel()
+        ticker = null
+        progress.floatValue = player.playedFraction(this)
+    }
     var media: Playable? = null
     var preparing: Job? = null
 }
@@ -386,3 +385,6 @@ private suspend fun FileRepository.downloaded(
 }
 
 private const val MILLIS = 1000L
+
+/** How often the position goes into the progress while playing: about every second frame at 60 Hz. */
+private const val TICK_MILLIS = 32L
