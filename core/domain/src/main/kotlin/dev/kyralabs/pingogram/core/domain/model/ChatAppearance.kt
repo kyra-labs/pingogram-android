@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
  *   steps of [TEXT_SCALE_STEP]; on top of the system's font scale.
  * @property bubbleCorners the shape scale's step for a bubble's round corners.
  * @property wallpaper what the conversation's messages sit on.
- * @property groupBubbles how the experimental look colors the bubbles of a group's people.
+ * @property groupBubbles how the bubbles of a group's people are colored.
  * @property wallpaperDimming how much the account's photo or fill wallpaper is dimmed in dark theme, 0–100 percent
  *   ([MAX_WALLPAPER_DIMMING]), [DEFAULT_WALLPAPER_DIMMING] until the user changes it. Kept on the device: TDLib keeps
  *   a dimming only for a chat's own wallpaper (owner decision 2026-11-20, `docs/TDLIB.md` "Backgrounds").
@@ -23,7 +23,7 @@ data class ChatAppearance(
     val textScale: Float = DEFAULT_TEXT_SCALE,
     val bubbleCorners: BubbleCorners = BubbleCorners.ExtraLarge,
     val wallpaper: ChatWallpaper = ChatWallpaper.None,
-    val groupBubbles: GroupBubbles = GroupBubbles.Automatic,
+    val groupBubbles: GroupBubbles = GroupBubbles.Default,
     val wallpaperDimming: Int = DEFAULT_WALLPAPER_DIMMING,
     val headerStyle: ChatHeaderStyle = ChatHeaderStyle.Compact,
     val shouts: Boolean = true,
@@ -55,29 +55,22 @@ data class ChatAppearance(
 }
 
 /**
- * How the experimental look (`docs/DESIGN_SYSTEM.md` §13.6) colors the incoming bubbles of a group, each in its
- * sender's hue: [Vivid] fills them with it and puts the name above them; [Tinted] tints them toward it and writes the
- * name inside in the hue's ink; [Automatic], the default, is vivid in groups of up to 50 members and tinted in larger
- * ones, where many people write near each other.
+ * How a group's incoming bubbles are colored (`docs/DESIGN_SYSTEM.md` §13.6): [Default], for new users, as in private
+ * chats, every bubble on the incoming color with the sender's name in it; [Tinted] each tinted toward its sender's hue,
+ * the name inside in the hue's ink; [Vibrant] each filled with the hue, the name above it. Owner decision (2026-12-11):
+ * the three options, replacing Automatic, which was vivid in groups of up to 50 members and tinted in larger ones.
  */
 enum class GroupBubbles {
-    Automatic,
-    Vivid,
+    Default,
     Tinted,
+    Vibrant,
     ;
 
-    /** Whether bubbles are vivid in a group of [memberCount] members (null while unknown, read as a small group). */
-    fun isVivid(memberCount: Int?): Boolean =
-        when (this) {
-            Automatic -> (memberCount ?: 0) <= SMALL_GROUP_MEMBERS
-            Vivid -> true
-            Tinted -> false
-        }
+    /** Whether bubbles take their sender's hue at all. */
+    val hasHues: Boolean get() = this != Default
 
-    companion object {
-        /** The most members of a group whose bubbles [Automatic] fills. */
-        const val SMALL_GROUP_MEMBERS = 50
-    }
+    /** Whether a hued bubble is filled with its hue (else tinted toward it). */
+    val isVibrant: Boolean get() = this == Vibrant
 }
 
 /**

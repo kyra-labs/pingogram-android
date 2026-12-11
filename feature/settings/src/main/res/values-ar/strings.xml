@@ -56,8 +56,6 @@
     <string name="settings_wallpaper_colors_on">ألوان الخلفية مفعّلة</string>
     <string name="settings_wallpaper_colors_off">ألوان الخلفية متوقفة</string>
     <string name="settings_color_theme_all">جميع السمات</string>
-    <string name="settings_group_bubbles_automatic">تلقائي</string>
-    <string name="settings_group_bubbles_automatic_summary">ملوّنة في المجموعات حتى 50 عضوًا، وبلون خفيف في المجموعات الأكبر</string>
     <string name="settings_group_bubbles_vivid">زاهٍ</string>
     <string name="settings_group_bubbles_vivid_summary">فقاعات كل شخص بلونه، واسمه فوقها</string>
     <string name="settings_group_bubbles_tinted">بلون خفيف</string>

@@ -585,6 +585,7 @@ internal fun BubbleHeader(
     val hueTheme = LocalHueTheme.current
     // A vivid bubble's name is above it (SenderNameAbove).
     if (bubble.showsSenderName && !hueTheme.isVivid(colors)) {
+        val nameColor = hueNameColor(bubble.senderHue, bubble.senderId, colors)
         Row(
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
             verticalAlignment = Alignment.CenterVertically,
@@ -594,14 +595,13 @@ internal fun BubbleHeader(
                 // Its touch target reaches past the line, without moving what is around it; in the list, the bubble's
                 // own semantics offer the profile to screen readers.
                 modifier = Modifier.openProfileTarget(bubble.senderUserId, MaterialTheme.shapes.extraSmall, onEvent),
-                color = hueNameColor(bubble.senderHue, bubble.senderId, colors),
+                color = nameColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge.userContent,
             )
-            val ink = hueTheme?.inkOf(bubble.senderHue)
-            val role = bubble.senderRole
-            if (ink != null && role != null) RolePill(role, ink, colors.container)
+            // Without hues (Default group bubbles) the role's pill takes the name's color.
+            bubble.senderRole?.let { RolePill(it, hueTheme?.inkOf(bubble.senderHue) ?: nameColor, colors.container) }
         }
     }
     bubble.forwardedFrom?.let { forwarded ->
