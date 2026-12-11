@@ -422,7 +422,7 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
   indicator in the Chats header while a proxy is on, opening the list, if the owner approves its design (#1393, #1397)
 - [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
 - [ ] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010)
-- [ ] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010)
+- [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
 
 ## Later
 
