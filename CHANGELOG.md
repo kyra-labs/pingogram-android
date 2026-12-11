@@ -43,6 +43,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   itself keeps its icons in colored circles.
 - Appearance: "Group bubbles" offers Default, Tinted and Vibrant. Default, now the default, shows a group's
   bubbles as a private chat's, with each sender's name in color; Automatic is gone, and those who had it get Default.
+- Settings rows no longer end in an arrow. A setting with a page of its own, such as Raise to listen, keeps the line
+  between its text, which opens the page, and its switch.
 - Pinned messages: the page no longer has filter chips; search finds pinned messages by their words, as before.
 - Pinned messages: the page's top bar is the chat's, with "Pinned messages" over how many there are, above the
   messages' rounded sheet. Search moved to "More options", beside "Unpin all".

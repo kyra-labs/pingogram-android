@@ -134,7 +134,6 @@ internal fun FocusScreen(
                         shapes = shapes,
                         icon = UiR.drawable.ic_add,
                         onClick = { onOpenProfile(0, FocusTemplate.Blank) },
-                        opensPage = true,
                     )
                 }
             }
@@ -149,7 +148,7 @@ internal fun FocusScreen(
 /**
  * A profile's row: its symbol in the text color (`onPrimaryContainer` on the profile on now), its name,
  * "On now" while it is on, how it runs and what it lets through; a tap opens the editor, the switch at its end turns it
- * on or off by hand, after a chevron and a divider as a split row's ([SplitEnd], owner decision 2026-11-19). On
+ * on or off by hand, after a divider as a split row's ([SplitEnd], owner decision 2026-11-19). On
  * `primaryContainer` while it is on. Screen readers hear the row as one item, with the switch apart.
  */
 @Composable
@@ -263,7 +262,6 @@ private fun FocusTemplatesGroup(onOpenProfile: (id: Long, template: FocusTemplat
                     icon = template.icon()?.symbol() ?: UiR.drawable.ic_add,
                     supportingContent = { Text(stringResource(template.summary())) },
                     onClick = { onOpenProfile(0, template) },
-                    opensPage = true,
                 )
             }
         }

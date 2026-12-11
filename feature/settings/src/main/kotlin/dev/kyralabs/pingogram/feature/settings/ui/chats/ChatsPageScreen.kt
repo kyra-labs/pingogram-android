@@ -55,7 +55,7 @@ internal fun ChatsPageRoute(
  * Settings → Chats (`REQUIREMENTS.md` FR-S2, `docs/DESIGN_SYSTEM.md` §13.10, owner decision 2026-11-19): how chats
  * behave, while Appearance keeps how they look. "Messages" (Double-tap to react, Snippets, which Enter sends),
  * "Voice messages" (transcription, raise to listen, skipping silences) and "Chat list" (Swipe actions, Chats shown
- * first); rows that open a page ([pages]) end in a chevron.
+ * first).
  */
 @Composable
 internal fun ChatsPageScreen(

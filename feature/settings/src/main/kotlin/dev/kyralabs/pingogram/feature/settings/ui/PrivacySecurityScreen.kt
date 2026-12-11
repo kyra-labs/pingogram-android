@@ -270,7 +270,6 @@ private fun PrivacySection(
                         )
                     },
                     onClick = { onOpen(PrivacySecurityPage.NewChats) },
-                    opensPage = true,
                 )
             }
         }
@@ -303,7 +302,6 @@ private fun PrivacySettingItem(
         shapes = shapes,
         supportingContent = { Text(privacySummary(rules)) },
         onClick = onClick,
-        opensPage = true,
     )
 }
 
@@ -389,7 +387,6 @@ private fun TwoStepVerificationItem(
             }
         },
         onClick = onClick,
-        opensPage = true,
     )
 }
 
