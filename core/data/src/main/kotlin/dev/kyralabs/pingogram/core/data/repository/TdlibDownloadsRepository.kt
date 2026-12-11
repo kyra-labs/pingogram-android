@@ -30,12 +30,16 @@ import javax.inject.Inject
  * `removeFileFromDownloads`, `removeAllFilesFromDownloads`, and the updates that change it:
  * `updateFileAddedToDownloads`, `updateFileDownload` and `updateFileRemovedFromDownloads`. Nothing is cached, so it
  * is no `TdlibUpdateCache`. Nothing about a file or its message is logged.
+ *
+ * A file added or resumed is one of the user's downloads in [TdlibTransferRepository] (the transfers notification,
+ * `docs/DESIGN_SYSTEM.md` §6 "Notifications") until it ends; one paused or removed ends there with its download.
  */
 @AccountScoped
 class TdlibDownloadsRepository
     @Inject
     constructor(
         private val client: TdlibClient,
+        private val transfers: TdlibTransferRepository,
         @ApplicationScope private val scope: CoroutineScope,
     ) : DownloadsRepository {
         override suspend fun page(
@@ -87,32 +91,66 @@ class TdlibDownloadsRepository
             chatId: Long,
             messageId: Long,
         ): Outcome<Unit> =
-            client
-                .request(TdApi.AddFileToDownloads(fileId, chatId, messageId, DownloadPriority.Requested.tdlibPriority))
-                .map { }
+            transfers.follow(fileId) {
+                val priority = DownloadPriority.Requested.tdlibPriority
+                client.request(TdApi.AddFileToDownloads(fileId, chatId, messageId, priority))
+            }
 
         override suspend fun setPaused(
             fileIds: Collection<Int>,
             paused: Boolean,
-        ): Outcome<Unit> = all(fileIds.map { TdApi.ToggleDownloadIsPaused(it, paused) })
+        ): Outcome<Unit> =
+            all(fileIds) { fileId ->
+                val toggle = suspend { client.request(TdApi.ToggleDownloadIsPaused(fileId, paused)).map { } }
+                if (paused) toggle() else transfers.resuming(listOf(fileId), toggle)
+            }
 
-        override suspend fun setAllPaused(paused: Boolean): Outcome<Unit> =
-            client.request(TdApi.ToggleAllDownloadsArePaused(paused)).map { }
+        override suspend fun setAllPaused(paused: Boolean): Outcome<Unit> {
+            val toggle = suspend { client.request(TdApi.ToggleAllDownloadsArePaused(paused)).map { } }
+            if (paused) return toggle()
+            // The paused files are found first, so each is followed from before TDLib resumes it.
+            return when (val found = pausedFiles()) {
+                is Outcome.Success -> transfers.resuming(found.value, toggle)
+                is Outcome.Failure -> found
+            }
+        }
 
         override suspend fun remove(
             fileIds: Collection<Int>,
             deleteFromPhone: Boolean,
-        ): Outcome<Unit> = all(fileIds.map { TdApi.RemoveFileFromDownloads(it, deleteFromPhone) })
+        ): Outcome<Unit> = all(fileIds) { client.request(TdApi.RemoveFileFromDownloads(it, deleteFromPhone)).map { } }
 
         override suspend fun clearDownloaded(deleteFromPhone: Boolean): Outcome<Unit> =
             client.request(TdApi.RemoveAllFilesFromDownloads(false, true, deleteFromPhone)).map { }
 
-        /** Sends every one of [requests] at once, so one refused leaves none untried; the first refusal, if any. */
-        private suspend fun all(requests: List<TdApi.Function<TdApi.Ok>>): Outcome<Unit> {
-            val results = coroutineScope { requests.map { async { client.request(it) } }.awaitAll() }
-            return results.firstOrNull { it is Outcome.Failure }?.map { } ?: Outcome.Success(Unit)
+        /** Runs [request] for every one of [fileIds] at once, so one refused leaves none untried; the first refusal. */
+        private suspend fun all(
+            fileIds: Collection<Int>,
+            request: suspend (fileId: Int) -> Outcome<Unit>,
+        ): Outcome<Unit> {
+            val results = coroutineScope { fileIds.map { async { request(it) } }.awaitAll() }
+            return results.firstOrNull { it is Outcome.Failure } ?: Outcome.Success(Unit)
+        }
+
+        /** The files of the list's paused downloads, every page of them. */
+        private suspend fun pausedFiles(): Outcome<List<Int>> {
+            val paused = mutableListOf<Int>()
+            var offset = ""
+            do {
+                val found =
+                    when (val page = client.request(TdApi.SearchFileDownloads("", true, false, offset, PAUSED_PAGE))) {
+                        is Outcome.Success -> page.value
+                        is Outcome.Failure -> return page
+                    }
+                found.files.filter { it.isPaused }.mapTo(paused) { it.fileId }
+                offset = found.nextOffset.orEmpty()
+            } while (offset.isNotEmpty())
+            return Outcome.Success(paused)
         }
     }
+
+/** How many of the list's downloads one search for the paused ones reads. */
+private const val PAUSED_PAGE = 100
 
 /** The updates [TdlibDownloadsRepository.changes] reads. */
 private val DOWNLOADS_UPDATES =

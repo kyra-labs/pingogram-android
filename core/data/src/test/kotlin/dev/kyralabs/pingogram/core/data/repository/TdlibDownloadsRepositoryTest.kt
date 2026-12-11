@@ -21,21 +21,36 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messagePhoto
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageText
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageVideo
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageVoiceNote
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateFile
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 /** [TdlibDownloadsRepository] on a [FakeTdlibClient]: the search, each kind of file, the updates and every write. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TdlibDownloadsRepositoryTest {
     private val client = FakeTdlibClient()
 
     /** The repository under test: one per test, made in the test's scope. */
     private var made: TdlibDownloadsRepository? = null
 
-    private fun TestScope.repository() = made ?: TdlibDownloadsRepository(client, backgroundScope).also { made = it }
+    /** The user's transfers the repository adds to: one per test, following TDLib's updates once the test runs. */
+    private var transfers: TdlibTransferRepository? = null
+
+    private fun TestScope.transfers() =
+        transfers ?: TdlibTransferRepository(client, backgroundScope).also {
+            transfers = it
+            runCurrent()
+        }
+
+    private fun TestScope.repository() =
+        made ?: TdlibDownloadsRepository(client, transfers(), backgroundScope).also { made = it }
 
     private val counts = TdApi.DownloadedFileCounts(2, 1, 14)
 
@@ -196,6 +211,7 @@ class TdlibDownloadsRepositoryTest {
             client.on(TdApi.RemoveFileFromDownloads::class, ok())
             client.on(TdApi.RemoveAllFilesFromDownloads::class, ok())
             client.on(TdApi.ToggleAllDownloadsArePaused::class, ok())
+            answer()
 
             repository().remove(listOf(1), deleteFromPhone = false)
             repository().remove(listOf(2), deleteFromPhone = true)
@@ -210,5 +226,54 @@ class TdlibDownloadsRepositoryTest {
             assertEquals(false to true, clear.onlyActive to clear.onlyCompleted)
             assertEquals(true, clear.deleteFromCache)
             assertEquals(false, client.sentOf<TdApi.ToggleAllDownloadsArePaused>().single().arePaused)
+        }
+
+    @Test
+    fun `a file added or resumed is one of the user's transfers until its download stops, a paused one is not`() =
+        runTest {
+            client.on(TdApi.AddFileToDownloads::class) { request ->
+                TdResult.Success(file(id = request.fileId, isDownloadingActive = true))
+            }
+            client.on(TdApi.ToggleDownloadIsPaused::class, ok())
+            val transfers = transfers()
+
+            repository().add(fileId = 40, chatId = 42, messageId = 9)
+            repository().setPaused(listOf(41), paused = false)
+            repository().setPaused(listOf(43), paused = true)
+            runCurrent()
+            assertEquals(2, transfers.transfers.value.downloads)
+
+            client.emit(updateFile(file(id = 40, isDownloadingActive = false)))
+            runCurrent()
+            assertEquals(listOf(41), listOf(40, 41, 43).filter(transfers::isDownloading))
+        }
+
+    @Test
+    fun `resuming all follows the paused files of every page from before TDLib resumes them, a refusal none`() =
+        runTest {
+            client.on(TdApi.SearchFileDownloads::class) { request ->
+                val first = request.offset.isEmpty()
+                val files =
+                    if (first) {
+                        arrayOf(download(1, messagePhoto(), isPaused = true), download(2, messageVideo()))
+                    } else {
+                        arrayOf(download(3, messageVideo(), isPaused = true))
+                    }
+                TdResult.Success(TdApi.FoundFileDownloads(counts, files, if (first) "next" else ""))
+            }
+            val transfers = transfers()
+            var followedWhenResumed = emptyList<Int>()
+            client.on(TdApi.ToggleAllDownloadsArePaused::class) {
+                followedWhenResumed = listOf(1, 2, 3).filter(transfers::isDownloading)
+                ok()
+            }
+
+            assertEquals(Outcome.Success(Unit), repository().setAllPaused(paused = false))
+            assertEquals(listOf(1, 3), followedWhenResumed)
+            assertEquals(listOf(true), client.sentOf<TdApi.SearchFileDownloads>().map { it.onlyActive }.distinct())
+
+            client.on(TdApi.ToggleDownloadIsPaused::class, TdResult.Failure(TdError(400, "FILE_NOT_FOUND")))
+            repository().setPaused(listOf(5), paused = false)
+            assertFalse(transfers.isDownloading(5))
         }
 }
