@@ -20,6 +20,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Bold type is kept for titles, section headers, unread and selected items and a screen's main button; other
+  buttons, card titles and labels use the regular weight, so what matters stands out.
 - Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
   grow out of their buttons and shrink back into them, as Search does.
 - Chats: a row's unread count rolls to its new number, its badges and a sent message's status pop in and out,
