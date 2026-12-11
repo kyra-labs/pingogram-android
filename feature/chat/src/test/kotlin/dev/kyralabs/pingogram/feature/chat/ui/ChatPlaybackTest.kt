@@ -26,8 +26,8 @@ import org.junit.jupiter.api.Test
 
 /**
  * Voice messages and songs playing in [ChatViewModel] ([ChatPlayback]) on a fake player: one at a time, downloading
- * first, the next voice message after one ends, the progress ticking without re-emitting the state, the speed, and the
- * player following the screen's lifecycle; one player in the app, which every screen shares.
+ * first, the next voice message after one ends, the progress ticking without re-emitting the state, the speed, playing
+ * on in the background with the media controls; one player in the app, which every screen shares.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatPlaybackTest : ChatViewModelHarness() {
@@ -355,20 +355,25 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             assertEquals(listOf("Playback failed: Speech"), logged)
         }
 
+    // In the background (NA-01)
+
     @Test
-    fun `stopping the screen pauses`() =
+    fun `stopping the screen keeps a voice message playing, at the speaker until the screen shows again`() =
         runViewModelTest {
             val viewModel = chatWithAudio()
             send(viewModel, ChatEvent.Started, play(1))
 
             send(viewModel, ChatEvent.Stopped)
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0"), player.calls)
+            assertTrue(viewModel.playback!!.playback.isPlaying)
+            assertFalse(player.onScreen)
 
-            assertEquals("pause", player.calls.last())
-            assertFalse(viewModel.playback!!.playback.isPlaying)
+            send(viewModel, ChatEvent.Started)
+            assertTrue(player.onScreen)
         }
 
     @Test
-    fun `stopping the screen while the file downloads plays nothing once it is there`() =
+    fun `stopping the screen while the file downloads plays it once it is there`() =
         runViewModelTest {
             files.setFile(VOICE_1, FileState.NotDownloaded(size = 4, canBeDownloaded = true))
             val viewModel = showing(chat(), history(message(1, content = voice(VOICE_1))))
@@ -378,22 +383,38 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             downloaded(VOICE_1)
             runCurrent()
 
-            assertTrue(player.calls.isEmpty())
-            assertNull(viewModel.playback)
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0"), player.calls)
         }
 
     @Test
-    fun `the player is released with the view model`() =
+    fun `a voice message plays on when its chat is left, and frees the player at its end`() =
         runViewModelTest {
             val viewModel = chatWithAudio()
-            send(viewModel, play(1))
+            send(viewModel, play(3))
+
+            clear(viewModel)
+            assertEquals(listOf("play:/f$VOICE_3:Speech:0"), player.calls)
+            assertEquals(0, controls.released)
+
+            player.end()
+            runCurrent()
+
+            assertEquals(listOf("play:/f$VOICE_3:Speech:0", "stop", "release"), player.calls)
+            assertEquals(1, controls.released)
+            assertNull(controls.playing)
+        }
+
+    @Test
+    fun `what is paused when its chat is left stops, and frees the player`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+            send(viewModel, play(1), play(1))
 
             clear(viewModel)
 
-            assertEquals(listOf("play:/f$VOICE_1:Speech:0", "stop", "release"), player.calls)
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0", "pause", "stop", "release"), player.calls)
+            assertEquals(1, controls.released)
         }
-
-    // Controls outside the conversation
 
     @Test
     fun `the controls show what plays, and play, pause, seek and stop it`() =
@@ -450,6 +471,7 @@ class ChatPlaybackTest : ChatViewModelHarness() {
 
             assertEquals(listOf("play:/f$VOICE_1:Speech:0", "stop", "release"), player.calls)
             assertNull(viewModel.playback)
+            assertEquals(1, controls.released)
         }
 
     // One player in the app
@@ -534,6 +556,19 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             assertEquals(2L, viewModel.playback?.messageId)
             assertFalse(viewModel.playback!!.playback.isPlaying)
             assertTrue(viewModel.playback!!.playback.inPlayer)
+        }
+
+    @Test
+    fun `stopping the screen pauses a round video message, whose picture is on it`() =
+        runViewModelTest {
+            val viewModel = chatWithRoundVideo()
+            send(viewModel, ChatEvent.Started, play(2))
+
+            send(viewModel, ChatEvent.Stopped)
+
+            assertEquals("pause", player.calls.last())
+            assertFalse(viewModel.playback!!.playback.isPlaying)
+            assertEquals(NowPlaying.Kind.RoundVideo, controls.playing?.kind)
         }
 
     @Test

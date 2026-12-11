@@ -36,9 +36,9 @@ import javax.inject.Inject
  *
  * It holds audio focus while it plays: music ExoPlayer's own, a voice message a transient one ([SpeechFocus]), so the
  * music of another app pauses for it and plays on after it; speech pauses when another app talks over it or a call
- * starts, music only gets quieter. It pauses when headphones are unplugged. It plays only while the conversation is
- * started: playing on in the background would need a media session in a foreground service. Voice messages play at the
- * earpiece while the phone is held to the ear ([RaiseToListen]), and skip their silences where the user chose so
+ * starts, music only gets quieter. It pauses when headphones are unplugged. It plays on in the background, where the
+ * media session keeps the app running (`PlaybackService`). Voice messages play at the earpiece while the phone is held
+ * to the ear and the conversation is [onScreen] ([RaiseToListen]), and skip their silences where the user chose so
  * (Media3's own silence skipping, `REQUIREMENTS.md` FR-X4, [SkipSilence]; never for music), which is Media3's
  * [UnstableApi], hence the opt-in. They play at the [speed] the conversation sets; music at 1×.
  */
@@ -83,6 +83,15 @@ internal class ExoAudioPlayer
             set(speed) {
                 field = speed
                 onPlayer { if (kind == AudioKind.Speech) it.setPlaybackSpeed(speed) }
+            }
+
+        /** The kind of what is in the player, for raise to listen; null while nothing is. */
+        private var playingKind: AudioKind? = null
+
+        override var onScreen = true
+            set(onScreen) {
+                field = onScreen
+                if (onScreen && playingKind == AudioKind.Speech) raiseToListen.start() else raiseToListen.stop()
             }
 
         override val positionMillis: Long get() = clock.positionAt(SystemClock.elapsedRealtime())
@@ -160,8 +169,9 @@ internal class ExoAudioPlayer
         ) {
             val generation = ++generation
             clock = PlaybackClock.startingAt(positionMillis, SystemClock.elapsedRealtime())
+            playingKind = kind
             if (kind == AudioKind.Speech) {
-                raiseToListen.start()
+                if (onScreen) raiseToListen.start()
                 skipSilence.follow(onSkipSilenceChanged)
             } else {
                 raiseToListen.stop()
@@ -210,6 +220,7 @@ internal class ExoAudioPlayer
         override fun stop() {
             val generation = ++generation
             clock = PlaybackClock.Empty
+            playingKind = null
             raiseToListen.stop()
             onPlayer {
                 playerGeneration = generation
@@ -220,6 +231,7 @@ internal class ExoAudioPlayer
         }
 
         override fun release() {
+            playingKind = null
             raiseToListen.release()
             skipSilence.release()
             generation++

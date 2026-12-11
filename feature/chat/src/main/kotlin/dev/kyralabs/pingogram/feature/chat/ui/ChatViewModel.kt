@@ -1210,9 +1210,9 @@ class ChatViewModel internal constructor(
     /**
      * Opens or closes the chat in TDLib when that changes. Undispatched, so the request is sent before this returns:
      * a close as the screen leaves, right before the view model's scope is cancelled, still reaches TDLib. A failure
-     * changes nothing: TDLib then just does not prioritize the chat. Stopping also pauses what plays: nothing plays in
-     * the background; locks and pauses a voice recording, as the microphone is not the app's in the background; and it
-     * saves the composer's draft at once, also before the scope is cancelled.
+     * changes nothing: TDLib then just does not prioritize the chat. Stopping also pauses a round video message (a
+     * voice message or song plays on in the background); locks and pauses a voice recording, as the microphone is not
+     * the app's in the background; and it saves the composer's draft at once, also before the scope is cancelled.
      */
     private fun setOpen(open: Boolean) {
         if (open == onScreen.value) return
@@ -1220,7 +1220,7 @@ class ChatViewModel internal constructor(
         if (!open) {
             chatActions.pause()
             composer.flush()
-            playback.pause()
+            playback.onStopped()
             recorder.onStopped()
             views.setOpen(false)
         }
@@ -1230,6 +1230,7 @@ class ChatViewModel internal constructor(
         // Once openChat is sent: TDLib reads the messages viewed in an open chat only.
         if (open) {
             chatActions.resume()
+            playback.onStarted()
             views.setOpen(true)
             sponsored.onStarted()
         }

@@ -73,7 +73,7 @@ sealed interface PinnedPageEvent {
     /** The speed chip of what plays was tapped: speech plays at the next speed, now and from now on. */
     data object ChangePlaybackSpeed : PinnedPageEvent
 
-    /** The page stopped (another screen above it, or the app in the background): what plays pauses. */
+    /** The page stopped (another screen above it, or the app in the background): a round video pauses. */
     data object Stopped : PinnedPageEvent
 
     /** A sender's avatar or name was tapped: their profile opens. */

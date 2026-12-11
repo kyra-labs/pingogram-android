@@ -378,6 +378,8 @@
     <string name="transcription_no_settings">This phone has no page for speech languages</string>
     <!-- Snackbar before the system asks for the microphone, with an action that asks. -->
     <string name="voice_permission_rationale">Voice messages need access to your microphone</string>
+    <!-- The notification channel of what plays on in the background (NA-01), in Android's settings -->
+    <string name="playback_channel">Voice messages and music</string>
     <string name="voice_permission_allow">Allow</string>
     <!-- Snackbar after the microphone permission was refused, with an action that opens the app's settings. -->
     <string name="voice_permission_denied">Allow the microphone in Settings to record voice messages</string>

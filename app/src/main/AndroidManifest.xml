@@ -125,6 +125,11 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Voice messages, round video messages and songs play on when the user leaves their chat or the app (NA-01 of
+         docs/audit/m3-expressive-full-audit-2026-12.md, approved by the owner on 2026-12-11): their media session's
+         service runs in the foreground, of type mediaPlayback, while one plays, with the media notification that pauses
+         and stops it (FOREGROUND_SERVICE_MEDIA_PLAYBACK). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Installing an app file (APK) the user tapped in a chat (approved by the owner on 2026-11-08, both flavors): the
          file is handed to Android's package installer through the app's FileProvider, as any downloaded file is
          opened. Without it, Android 8 and later refuse the install. Nothing installs by itself: the installer asks the
