@@ -658,10 +658,14 @@ class FakeSharedStorageRepository : SharedStorageRepository {
     var needsPermission = false
     var onSave: suspend (SharedFile) -> Boolean = { true }
     val savedToDownloads = mutableListOf<SharedFile>()
+    val savedToGallery = mutableListOf<SharedFile>()
 
     override fun needsStoragePermission(): Boolean = needsPermission
 
-    override suspend fun saveToGallery(file: SharedFile): Boolean = throw UnsupportedOperationException("Not used")
+    override suspend fun saveToGallery(file: SharedFile): Boolean {
+        savedToGallery += file
+        return onSave(file)
+    }
 
     override suspend fun saveToDownloads(file: SharedFile): Boolean {
         savedToDownloads += file
