@@ -75,15 +75,20 @@ internal fun viewportClip(
  * viewport's edge is straight there.
  */
 internal fun RoundRect.cutTo(cut: Rect?): RoundRect? {
-    if (cut == null) return this
     val bounds = boundingRect
-    if (cut.contains(bounds)) return this
-    if (!cut.overlaps(bounds)) return null
-    val kept = bounds.intersect(cut)
-    val top = kept.top > bounds.top
-    val bottom = kept.bottom < bounds.bottom
-    val left = kept.left > bounds.left
-    val right = kept.right < bounds.right
+    return when {
+        cut == null || cut.contains(bounds) -> this
+        !cut.overlaps(bounds) -> null
+        else -> trimmedTo(bounds.intersect(cut))
+    }
+}
+
+/** This rounded rectangle on [kept], within its bounds: square at the corners of the edges [kept] moved in. */
+private fun RoundRect.trimmedTo(kept: Rect): RoundRect {
+    val top = kept.top > this.top
+    val bottom = kept.bottom < this.bottom
+    val left = kept.left > this.left
+    val right = kept.right < this.right
     return RoundRect(
         rect = kept,
         topLeft = if (top || left) CornerRadius.Zero else topLeftCornerRadius,
