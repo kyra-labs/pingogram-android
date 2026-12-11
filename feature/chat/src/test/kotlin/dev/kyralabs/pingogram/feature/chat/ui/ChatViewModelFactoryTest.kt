@@ -10,7 +10,6 @@ import dev.kyralabs.pingogram.core.testing.FakeDeviceLocationRepository
 import dev.kyralabs.pingogram.core.testing.FakeDeviceTextFinder
 import dev.kyralabs.pingogram.core.testing.FakeDirectMessagesTopicRepository
 import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
-import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeSavedMessagesTopicRepository
 import dev.kyralabs.pingogram.core.testing.FakeShownChatListRepository
 import dev.kyralabs.pingogram.core.testing.FakeSnippetRepository
@@ -104,7 +103,7 @@ class ChatViewModelFactoryTest : ChatViewModelHarness() {
                 clock = clock,
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
-                audioPlayer = player,
+                chatPlayback = chatPlayback,
                 voiceRecorder = FakeVoiceRecorder(),
                 voiceNoteRepository = FakeVoiceNoteRepository(),
                 videoNotes =
@@ -135,7 +134,6 @@ class ChatViewModelFactoryTest : ChatViewModelHarness() {
                 transcriptionRepositories = transcriptionRepositories(),
                 places = ChatPlaces(),
                 textFinder = FakeDeviceTextFinder(),
-                playbackSettings = FakePlaybackSettingsRepository(),
                 typingStatus = FakeTypingStatusRepository(),
                 applicationScope = backgroundScope,
             )

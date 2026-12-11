@@ -107,7 +107,7 @@ private fun LookParts() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.small),
             ) {
-                Text("Chats", Modifier.weight(1f), style = type.displaySmallWide)
+                Text("Chats", Modifier.weight(1f), style = pageTitleStyle(expanded = true))
                 HeaderAction(R.drawable.ic_search)
                 HeaderAction(R.drawable.ic_edit)
             }

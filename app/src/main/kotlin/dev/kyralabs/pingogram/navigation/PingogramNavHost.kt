@@ -76,8 +76,8 @@ import dev.kyralabs.pingogram.widget.widgetReply
  *   `OverlayHost`): the screen below stays composed under it, so a photo grows out of its bubble and shrinks back
  *   into it while nothing below composes anew.
  *
- * A predictive back gesture shrinks and dissolves any other screen it leaves over the one it goes back to
- * ([predictiveBackPopExit]), full-screen ones included; the viewers follow the gesture themselves.
+ * A predictive back gesture shrinks any other screen it leaves, opaque, over the one it goes back to, and fades it at
+ * the end ([predictiveBackPopExit]), full-screen ones included; the viewers follow the gesture themselves.
  *
  * The `NavHost` sits in the app shell's `SharedTransitionLayout`, whose scope comes through
  * `LocalSharedTransitionScope` (`PingogramApp`, [ProvideSharedTransitionScope]), and each destination that shares

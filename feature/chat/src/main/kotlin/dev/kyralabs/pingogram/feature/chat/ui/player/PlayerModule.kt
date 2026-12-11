@@ -2,12 +2,26 @@ package dev.kyralabs.pingogram.feature.chat.ui.player
 
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.components.ViewModelComponent
+import dagger.hilt.components.SingletonComponent
+import dev.kyralabs.pingogram.core.domain.repository.AuthRepository
+import dev.kyralabs.pingogram.core.domain.repository.DeviceAccountsRepository
+import dev.kyralabs.pingogram.core.domain.repository.FileRepository
+import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
+import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
+import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
+import javax.inject.Provider
+import javax.inject.Singleton
 
-/** Each conversation's view model gets a player of its own, released with it ([ExoAudioPlayer], [RaiseToListen]). */
+/**
+ * The app has one player, so one voice message or song plays at a time in all of it: [ChatPlayback] on an
+ * [ExoAudioPlayer], with [RaiseToListen]. Screens play through it, each with a `ScreenPlayback` of its own. The
+ * account's repositories are the active account's when each message starts.
+ */
 @Module
-@InstallIn(ViewModelComponent::class)
+@InstallIn(SingletonComponent::class)
 internal interface PlayerModule {
     @Binds
     fun audioPlayer(player: ExoAudioPlayer): AudioPlayer
@@ -17,4 +31,23 @@ internal interface PlayerModule {
 
     @Binds
     fun earpieceRoute(route: AndroidEarpieceRoute): EarpieceRoute
+
+    companion object {
+        @Provides
+        fun playbackAccount(
+            files: Provider<FileRepository>,
+            media: Provider<SharedMediaRepository>,
+            auth: Provider<AuthRepository>,
+            accounts: DeviceAccountsRepository,
+        ): PlaybackAccount =
+            PlaybackAccount(files::get, media::get) { accountEnds(auth.get().authStep, accounts.accounts) }
+
+        @Provides
+        @Singleton
+        fun chatPlayback(
+            player: AudioPlayer,
+            account: PlaybackAccount,
+            settings: PlaybackSettingsRepository,
+        ): ChatPlayback = ChatPlayback(player, account, settings, AndroidChatLog)
+    }
 }

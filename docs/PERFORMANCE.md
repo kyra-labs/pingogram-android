@@ -222,6 +222,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   too large to send: `summarize.py` runs `startup.sql` on it with Perfetto's Python package (`pip install perfetto`)
   into `summary.txt`, a few KB of numbers, which the scripts write themselves where the package is installed.
   `StartupBenchmark` reports `app.inject`, `main.onCreate` and `main.awaitSettings` beside the start times.
+  `main.awaitSettings` runs from the activity's `onCreate` until the first frame's settings, the lock and the language
+  are known (`FirstFrameInputs`, 2026-12-11): it ends in `onCreate` where the process has already read them, as on a
+  warm start since v2.7.0 keeps them per process (`FirstFrameSettings`). It used to end at the first composition, so
+  it also counted creating the activity and setting its content, on top of the read that v2.3.0's 38 ms and v2.5.0's
+  56 ms warm starts still made; runs from before and after the change do not compare on it.
 
 ## 3. TDLib usage patterns
 

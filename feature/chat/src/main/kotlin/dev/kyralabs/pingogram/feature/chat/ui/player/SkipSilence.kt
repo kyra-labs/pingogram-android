@@ -43,7 +43,7 @@ internal class SkipSilence
                 }
         }
 
-        /** Stops following the setting; the player is gone for good. */
+        /** Stops following the setting, until [follow]: the player is freed. */
         fun release() {
             job?.cancel()
             job = null
