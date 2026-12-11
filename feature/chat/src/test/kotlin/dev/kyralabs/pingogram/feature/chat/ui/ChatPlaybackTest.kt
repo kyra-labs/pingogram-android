@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test
 /**
  * Voice messages and songs playing in [ChatViewModel] ([ChatPlayback]) on a fake player: one at a time, downloading
  * first, the next voice message after one ends, the progress ticking without re-emitting the state, the speed, and the
- * player following the screen's lifecycle.
+ * player following the screen's lifecycle; one player in the app, which every screen shares.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatPlaybackTest : ChatViewModelHarness() {
@@ -374,7 +374,59 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             clear(viewModel)
 
             assertEquals(listOf("play:/f$VOICE_1:Speech:0", "stop", "release"), player.calls)
-            assertNull(player.listener)
+        }
+
+    // One player in the app
+
+    /** A second chat, a group, with voice message 7 (file 507), downloaded, shown by a view model of its own. */
+    private fun TestScope.groupWithVoice(): ChatViewModel {
+        downloaded(GROUP_VOICE)
+        chats.setChats(ChatFixtures.groupChat)
+        messages.setHistory(ChatFixtures.GROUP_CHAT, history(message(7, content = voice(GROUP_VOICE))))
+        return viewModel(ChatFixtures.GROUP_CHAT)
+    }
+
+    @Test
+    fun `another chat's voice message stops the one playing, and each chat shows its own only`() =
+        runViewModelTest {
+            val conversation = chatWithAudio()
+            val group = groupWithVoice()
+            send(conversation, play(1))
+
+            send(group, play(7))
+
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0", "stop", "play:/f$GROUP_VOICE:Speech:0"), player.calls)
+            assertNull(conversation.playback)
+            assertEquals(7L, group.playback?.messageId)
+        }
+
+    @Test
+    fun `a chat that stops or is left keeps what another chat plays`() =
+        runViewModelTest {
+            val conversation = chatWithAudio()
+            val group = groupWithVoice()
+            send(conversation, ChatEvent.Started, play(1))
+            send(group, play(7))
+
+            send(conversation, ChatEvent.Stopped)
+            clear(conversation)
+
+            assertEquals("play:/f$GROUP_VOICE:Speech:0", player.calls.last())
+            assertTrue(group.playback!!.playback.isPlaying)
+        }
+
+    @Test
+    fun `two screens of one chat show the same message playing, and either pauses it`() =
+        runViewModelTest {
+            val conversation = chatWithAudio()
+            val second = viewModel(ChatFixtures.PRIVATE_CHAT)
+            send(conversation, play(1))
+            assertEquals(1L, second.playback?.messageId)
+
+            send(second, play(1))
+
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0", "pause"), player.calls)
+            assertFalse(conversation.playback!!.playback.isPlaying)
         }
 
     // Round video messages
@@ -508,6 +560,7 @@ class ChatPlaybackTest : ChatViewModelHarness() {
         const val ROUND_VIDEO = 602
         const val VOICE_1 = 501
         const val VOICE_3 = 503
+        const val GROUP_VOICE = 507
         const val TICK = 32L
         const val SECOND = 1000
     }

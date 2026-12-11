@@ -359,8 +359,10 @@ Fixes, in this order:
 - [x] Settings pages: the expanded title starts lower and further in, as in Android's Settings; the storage page's
   "used on this device" on the baseline of the size; the colored switch row's start padding and height as Android's;
   on each page, icons on every group or on none (SP-19)
-- [ ] Pinned messages: the collapsing title stays below the back arrow and the content below the status bar; "jump to
-  message" lands on that message; pinned media shown in full and usable (photos, videos and files open and play)
+- [x] Pinned messages: the page is the conversation itself showing only its pinned messages (owner decision
+  2026-12-10): the chat's top bar, bubbles, wallpaper and message menu, opening at the newest; everything in a message
+  works as in the chat (media, files, playback, polls, reactions, names); a "Jump to message" button beside each pin
+  lands on that message (2026-12-11)
 - [x] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
   the navigation pill; the body, a sent message's status and the composer area change with motion (MM-01 to MM-03); a
   cancelled back gesture animates back (PB-02)
@@ -369,7 +371,9 @@ Fixes, in this order:
   a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07) (2026-12-10)
 - [x] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
   (2026-12-10)
-- [ ] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02
+- [x] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02 (2026-12-11; #1469,
+  #1473, #1475, #1477). Not yet measured on the phone: it waits on "Bookmarks and opening a photo measured again"
+  above
 - [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
   AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
 
@@ -387,8 +391,8 @@ Ripples stay the platform's own, as overscroll does: One UI draws its own effect
 Settings and features:
 - [x] The Feed removed, with its code; CO-01, DV-01 and the Feed's other findings go with it (2026-12-09)
 - [x] A Chats setting to show or hide Catch-up, on by default (2026-12-09)
-- [ ] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
-  removed
+- [x] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
+  removed (2026-12-11)
 - [x] Shouts: a setting with a one-line explanation and a small preview, on by default
 - [ ] Voice messages and music keep playing in the background, with a media session and its controls (NA-01). It adds a
   foreground-service permission, which the owner approved; the owner merges that PR
@@ -411,7 +415,8 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
      Android 10 and later), bundled as a subset of common characters or downloaded on first use (in `foss` from the
      GitHub release assets), with measured sizes; it raises the 53 MB arm64 APK budget if bundled and changes
      `CLAUDE.md` rule 4b and `docs/DESIGN_SYSTEM.md` §3, so the owner decides and merges it
-- [ ] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+- [x] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+  (2026-12-11)
 - [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
   once the reporters say when and where it happens (Reddit, #1392)
 - [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
@@ -420,7 +425,7 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
   indicator in the Chats header while a proxy is on, opening the list, if the owner approves its design (#1393, #1397)
 - [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
 - [ ] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010)
-- [ ] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010)
+- [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
 
 ## Later
 

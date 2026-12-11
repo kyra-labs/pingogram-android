@@ -56,8 +56,6 @@
     <string name="settings_wallpaper_colors_on">வால்பேப்பர் நிறங்கள் ஆன்</string>
     <string name="settings_wallpaper_colors_off">வால்பேப்பர் நிறங்கள் ஆஃப்</string>
     <string name="settings_color_theme_all">அனைத்து தீம்கள்</string>
-    <string name="settings_group_bubbles_automatic">தானியங்கு</string>
-    <string name="settings_group_bubbles_automatic_summary">50 உறுப்பினர்கள் வரையுள்ள குழுக்களில் வண்ணமயமாக, பெரிய குழுக்களில் லேசான நிறத்துடன்</string>
     <string name="settings_group_bubbles_vivid">துடிப்பான</string>
     <string name="settings_group_bubbles_vivid_summary">ஒவ்வொருவரின் குமிழ்களும் அவரவர் நிறத்தில், அவர்களின் பெயர் மேலே</string>
     <string name="settings_group_bubbles_tinted">லேசான நிறம்</string>

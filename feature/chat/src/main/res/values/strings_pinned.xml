@@ -29,15 +29,9 @@
     <!-- The page's back button, for screen readers. -->
     <string name="pinned_back">Back to chat</string>
     <string name="pinned_search">Search pinned messages</string>
-    <string name="pinned_more">More options</string>
     <string name="pinned_unpin_all">Unpin all</string>
-    <!-- A card's pin badge, counted from the oldest pin: "#23". -->
-    <string name="pinned_number">#%1$d</string>
-    <!-- A pinned file's size and kind: "4.2 MB · APK". -->
-    <string name="pinned_file_size_kind">%1$s · %2$s</string>
-    <!-- A card's actions. -->
+    <!-- The button beside each message on the page, for screen readers: it goes to the message in the chat. -->
     <string name="pinned_jump">Jump to message</string>
-    <string name="pinned_copy">Copy text</string>
     <!-- The states. -->
     <string name="pinned_empty_title">No pinned messages</string>
     <string name="pinned_empty_body">Messages pinned in this chat show up here.</string>

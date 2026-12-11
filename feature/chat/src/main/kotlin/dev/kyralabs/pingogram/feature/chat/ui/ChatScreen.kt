@@ -228,7 +228,7 @@ internal fun ChatScreen(
     var attachMenuOpen by rememberSaveable { mutableStateOf(false) }
     val scrollToSent = rememberScrollingToSent(state.content, scrollToNewest)
     val bubbleResources = rememberChatBubbleResources(state, jumpState, lift, onEvent)
-    val lifted = liftedBubble(state, lift)
+    val lifted = liftedBubble(state.messageActions, (state.content as? ChatContent.Content)?.items, lift)
     Box(modifier.conversationKeys(state, searching = search != null, onEvent)) {
         PausedUnderMenu(lift) {
             ChatScaffold(
@@ -276,7 +276,7 @@ internal fun ChatScreen(
                 overlay = { RoundVideoPreview(recording, videoNotePreview) },
             )
         }
-        if (lifted != null) LiftedMessageMenu(state, lifted, lift, bubbleResources, onEvent)
+        if (lifted != null) ConversationMessageMenu(state, lifted, lift, bubbleResources, onEvent)
     }
     ChatSheets(state, onEvent, reportComment, actionsInSheet = lifted == null)
     recordMode.rationale?.let { VideoNotePermissionSheet(it, onEvent) }
@@ -602,6 +602,7 @@ private fun MessageList(
         reachedEnd = content.reachedEnd,
         listState = listState,
     )
+    KeepPlaceOnReactions(content.items, listState)
     ReportVisibleMessages(content.items, listState, onEvent)
     ReportListDrags(listState, onEvent)
     ReportSponsoredViews(content.items, listState, onEvent)

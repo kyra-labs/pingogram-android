@@ -16,8 +16,11 @@ import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.player.PlayerModule
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,44 +31,44 @@ import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 
 /**
- * The voice messages, round video messages and songs of a conversation as they play, for [ChatViewModel]
- * (`REQUIREMENTS.md` FR-C4): one at a time, on an [AudioPlayer], from files [files] downloads. [state] is the message
- * in the player.
+ * The voice messages, round video messages and songs of the chats as they play (`REQUIREMENTS.md` FR-C4): one at a
+ * time in the whole app, which has one of these ([PlayerModule]), on an [AudioPlayer], from files [files] downloads
+ * (the account's active as each message starts: the app outlives an account). [state] is the message in the player
+ * and its chat. Screens play through a [ScreenPlayback] of their own, which sees its chat's message only; the screen
+ * that last played, paused or moved a message owns it, and finds it, the next voice message and where failures go.
  *
  * - **Play and pause** ([playPause]) toggle the message in the player; another message stops it and plays instead.
  *   A file that is not on the device downloads at visible priority first and plays once it is there; the message
  *   shows as playing meanwhile, and pausing it stops the waiting, not the download.
  * - **Seek** ([seek]) moves the message in the player to a fraction of its length, shown at once; another message
  *   starts playing from there.
- * - **Next**: a voice message that ends plays the next newer voice message of the loaded [history], as Telegram does.
- *   Songs stop at their end.
+ * - **Next**: a voice message that ends plays the next newer voice message of its owner's loaded history, as
+ *   Telegram does. Songs stop at their end.
  * - **Progress**: while playing, the position goes into snapshot state every [TICK_MILLIS], which [Playback.progress]
  *   reads. Only the playing message's waveform or progress bar reads it, in the draw phase, so a tick neither changes
  *   [state] nor recomposes anything. Nothing ticks while paused: this is a UI ticker during playback, not polling.
  * - **Speed** ([changeSpeed], `REQUIREMENTS.md` FR-X4): voice and round video messages play at the speed remembered
  *   for the app ([PlaybackSettingsRepository.playbackSpeed]), read as each one starts; changing it changes what plays
  *   at once and is saved for whatever plays next. Songs play at 1×.
- * - [pause] when the screen stops, as nothing plays in the background; [release] when the view model is cleared.
+ * - What its owner plays pauses when the owner's screen stops ([pause]), as nothing plays in the background, and stops
+ *   when the owner is gone ([release]), which frees the player while nothing else plays.
  *
- * Main thread only, like the player. A failed download or speed not saved goes to [onError]; a file the player cannot
- * play to
- * [onPlaybackFailed], logged without user data.
+ * Main thread only, like the player. A failed download or speed not saved goes to the owner's
+ * [ScreenPlayback.onError]; a file the player cannot play to its [ScreenPlayback.onPlaybackFailed]. Public only
+ * because the view models' injected constructors take it.
  */
-@Suppress("LongParameterList") // The player, where files, messages and the speed come from, and where failures go.
-internal class ChatPlayback(
+class ChatPlayback internal constructor(
     private val player: AudioPlayer,
-    private val files: FileRepository,
+    private val files: () -> FileRepository,
     private val settings: PlaybackSettingsRepository,
-    private val scope: CoroutineScope,
-    private val history: suspend () -> ChatHistory,
-    private val onError: (DomainError) -> Unit,
-    private val onPlaybackFailed: () -> Unit,
-    private val log: ChatLog,
 ) {
-    private val mutableState = MutableStateFlow<MessagePlayback?>(null)
+    /** Outlives every screen; on the main thread, like the player, once something plays. */
+    private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+
+    private val mutableState = MutableStateFlow<ChatMessagePlayback?>(null)
 
     /** The message in the player, playing or paused, or on its way there; null when none is. */
-    val state: StateFlow<MessagePlayback?> = mutableState.asStateFlow()
+    internal val state: StateFlow<ChatMessagePlayback?> = mutableState.asStateFlow()
 
     private var session: Session? = null
     private var ticker: Job? = null
@@ -97,17 +100,17 @@ internal class ChatPlayback(
                 stop()
                 if (isVoiceNote) {
                     scope.launch {
-                        val next = history().nextVoiceNoteAfter(ended.messageId)
+                        val next = ended.owner.history().nextVoiceNoteAfter(ended.messageId)
                         // Unless the user played something else meanwhile.
-                        if (next != null && session == null) start(next.id, startFraction = 0f)
+                        if (next != null && session == null) start(ended.owner, next.id, startFraction = 0f)
                     }
                 }
             }
 
             override fun onError() {
-                log.warn("Playback failed: ${session?.media?.kind}")
+                val failed = session ?: return
                 stop()
-                onPlaybackFailed()
+                failed.owner.onPlaybackFailed(failed.media?.kind)
             }
         }
 
@@ -115,16 +118,20 @@ internal class ChatPlayback(
         player.listener = listener
     }
 
-    /** Plays or pauses message [messageId]; another message in the player stops. */
-    fun playPause(messageId: Long) {
-        val current = session
+    /** Plays or pauses message [messageId] of [owner]'s chat; another message in the player stops. */
+    internal fun playPause(
+        owner: ScreenPlayback,
+        messageId: Long,
+    ) {
+        val current = session?.takeIf { it.isOf(owner, messageId) }
+        current?.owner = owner
         when {
-            current == null || current.messageId != messageId -> {
-                start(messageId, startFraction = 0f)
+            current == null -> {
+                start(owner, messageId, startFraction = 0f)
             }
 
             current.isPlaying -> {
-                pause()
+                pause(owner)
             }
 
             current.media != null -> {
@@ -136,36 +143,41 @@ internal class ChatPlayback(
         }
     }
 
-    /** Plays speech at the next speed (1×, 1.5×, 2×, then 1× again), now and from now on, saved for the app. */
-    fun changeSpeed() {
+    /**
+     * Plays speech at the next speed (1×, 1.5×, 2×, then 1× again), now and from now on, saved for the app; [owner]
+     * hears of a failure to save it.
+     */
+    internal fun changeSpeed(owner: ScreenPlayback) {
         val next = speed.next
         speed = next
-        savingSpeed = scope.launch { settings.setPlaybackSpeed(next).onFailure(onError) }
+        savingSpeed = scope.launch { settings.setPlaybackSpeed(next).onFailure(owner::onError) }
     }
 
     /**
-     * Plays message [messageId] from [fraction] (0–1) of its length: moves there at once if it is in the player, else
-     * starts it there.
+     * Plays message [messageId] of [owner]'s chat from [fraction] (0–1) of its length: moves there at once if it is in
+     * the player, else starts it there.
      */
-    fun seek(
+    internal fun seek(
+        owner: ScreenPlayback,
         messageId: Long,
         fraction: Float,
     ) {
         val target = fraction.coerceIn(0f, 1f)
-        val current = session
-        if (current == null || current.messageId != messageId) {
-            start(messageId, target)
+        val current = session?.takeIf { it.isOf(owner, messageId) }
+        if (current == null) {
+            start(owner, messageId, target)
             return
         }
+        current.owner = owner
         current.progress.floatValue = target
         // On its way to the player, it starts from there.
         val media = current.media ?: return
         player.seekTo((target * player.lengthOf(media)).toLong())
     }
 
-    /** Pauses what plays, and stops waiting for a file to play. */
-    fun pause() {
-        val current = session ?: return
+    /** Pauses what [owner] plays, and stops waiting for a file to play. */
+    internal fun pause(owner: ScreenPlayback) {
+        val current = session?.takeIf { it.owner === owner } ?: return
         if (current.media == null) {
             stop()
         } else if (current.isPlaying) {
@@ -179,25 +191,25 @@ internal class ChatPlayback(
     /** Where the picture of the round video message in the player shows; null for none. */
     var videoSurface: Surface? by player::videoSurface
 
-    /** Stops and frees the player for good. */
-    fun release() =
+    /** Stops what [owner] plays, and frees the player unless something else is in it; it plays again when asked. */
+    internal fun release(owner: ScreenPlayback) =
         TeardownTrace.section("chat.playback.release") {
-            stop()
-            player.listener = null
-            player.release()
+            if (session?.owner === owner) stop()
+            if (session == null) player.release()
         }
 
     /**
-     * Stops what was in the player and brings message [messageId] there: once its file is on the device, it plays
-     * from [startFraction] of its length, unless it was paused or replaced meanwhile. Nothing plays for a message that
-     * is not loaded or not a voice message or song, or whose download fails.
+     * Stops what was in the player and brings message [messageId] of [owner]'s chat there: once its file is on the
+     * device, it plays from [startFraction] of its length, unless it was paused or replaced meanwhile. Nothing plays
+     * for a message that is not in [owner]'s loaded history or not a voice message or song, or whose download fails.
      */
     private fun start(
+        owner: ScreenPlayback,
         messageId: Long,
         startFraction: Float,
     ) {
         stop(publish = false)
-        val session = Session(messageId, startFraction)
+        val session = Session(owner, messageId, startFraction)
         this.session = session
         publish()
         session.preparing =
@@ -205,12 +217,13 @@ internal class ChatPlayback(
                 savingSpeed?.join()
                 settings.playbackSpeed.first().let { if (it != speed) speed = it }
                 val media =
-                    history()
+                    owner
+                        .history()
                         .messages
                         .findById(messageId)
                         ?.content
                         ?.playable
-                val file = media?.let { files.downloaded(it.fileId, onError) }
+                val file = media?.let { files().downloaded(it.fileId, owner::onError) }
                 if (media == null || file == null) {
                     if (this@ChatPlayback.session === session) stop()
                     return@launch
@@ -252,7 +265,10 @@ internal class ChatPlayback(
 
     private fun publish() {
         mutableState.value =
-            session?.let { MessagePlayback(it.messageId, Playback(it.isPlaying, it.readProgress, speed = speed)) }
+            session?.let {
+                val playback = Playback(it.isPlaying, it.readProgress, speed = speed)
+                ChatMessagePlayback(it.owner.chatId, MessagePlayback(it.messageId, playback))
+            }
     }
 
     private companion object {
@@ -261,14 +277,28 @@ internal class ChatPlayback(
     }
 }
 
+/** Message [playback] of chat [chatId] in the app's player ([ChatPlayback.state]). */
+internal data class ChatMessagePlayback(
+    val chatId: Long,
+    val playback: MessagePlayback,
+)
+
 /**
- * Message [messageId] in the player, or on its way there while [media] is null: playing (or about to) while
- * [isPlaying], and how far, in snapshot state of its own, so a message that leaves the player keeps no reader.
+ * Message [messageId] of [owner]'s chat in the player, or on its way there while [media] is null: playing (or about
+ * to) while [isPlaying], and how far, in snapshot state of its own, so a message that leaves the player keeps no
+ * reader.
  */
 private class Session(
+    var owner: ScreenPlayback,
     val messageId: Long,
     startFraction: Float,
 ) {
+    /** Whether this is message [messageId] of [screen]'s chat. */
+    fun isOf(
+        screen: ScreenPlayback,
+        messageId: Long,
+    ) = this.messageId == messageId && owner.chatId == screen.chatId
+
     val progress = mutableFloatStateOf(startFraction)
     val readProgress: () -> Float = { progress.floatValue }
     var isPlaying = true

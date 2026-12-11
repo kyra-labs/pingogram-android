@@ -237,6 +237,44 @@ class DataStoreAppearanceRepositoryTest {
         }
 
     @Test
+    fun `group bubbles are the default for new users and for those who had automatic`() =
+        runTest {
+            val dataStore = dataStore()
+            val repository = repository(dataStore)
+            assertEquals(
+                GroupBubbles.Default,
+                repository
+                    .appearance
+                    .first()
+                    .chat.groupBubbles,
+            )
+            dataStore.edit { it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Automatic" }
+
+            assertEquals(
+                GroupBubbles.Default,
+                repository
+                    .appearance
+                    .first()
+                    .chat.groupBubbles,
+            )
+        }
+
+    @Test
+    fun `group bubbles saved as vivid read as vibrant`() =
+        runTest {
+            val dataStore = dataStore()
+            dataStore.edit { it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Vivid" }
+
+            assertEquals(
+                GroupBubbles.Vibrant,
+                repository(dataStore)
+                    .appearance
+                    .first()
+                    .chat.groupBubbles,
+            )
+        }
+
+    @Test
     fun `shouts show until the user turns them off, also for settings saved before them`() =
         runTest {
             val dataStore = dataStore()

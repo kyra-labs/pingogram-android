@@ -47,7 +47,6 @@ import dev.kyralabs.pingogram.core.domain.repository.GiveawayRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
-import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PollRepository
 import dev.kyralabs.pingogram.core.domain.repository.ScheduledMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
@@ -106,7 +105,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotUiState
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineLocationSheet
 import dev.kyralabs.pingogram.feature.chat.ui.keyword.KeywordShown
 import dev.kyralabs.pingogram.feature.chat.ui.keyword.withKeywordMatch
-import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedFollowUp
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersSheet
 import dev.kyralabs.pingogram.feature.chat.ui.poll.StopPollDialog
@@ -224,9 +223,9 @@ import java.util.concurrent.TimeUnit.SECONDS
  *   bubbles or wait for a tap on their download button ([ChatUiState.mediaDownloads]).
  * - **Custom emoji** ([ChatCustomEmoji]): those of the messages on screen and of the composer's text are loaded, for
  *   the bubbles, reactions and composer to draw ([customEmoji], kept out of [uiState] like the forward sheet).
- * - **Playback** ([ChatPlayback]): voice messages and songs play one at a time on the [AudioPlayer], downloading their
- *   file first if needed, into [ChatUiState.playback]; the position moves in snapshot state, so it re-emits nothing.
- *   Stopping the screen pauses, and the player is released with the view model.
+ * - **Playback** ([ScreenPlayback]): voice messages and songs play one at a time in the app ([ChatPlayback]),
+ *   downloading their file first if needed, into [ChatUiState.playback]; the position moves in snapshot state, so it
+ *   re-emits nothing. Stopping the screen pauses what it played, and leaving it stops that.
  * - **Composer** ([ChatComposer]): shown where the user can write ([composerState], from the chat's permissions and the
  *   user's membership), it sends the text ([ChatEvent.Send]) and keeps the chat's draft in step with it: filled from
  *   the draft, saved a second after typing stops and when the screen stops, kept across process death. It replies and
@@ -346,7 +345,7 @@ class ChatViewModel internal constructor(
     timePatterns: TimePatterns,
     private val dispatcher: CoroutineDispatcher,
     private val locale: () -> Locale,
-    audioPlayer: AudioPlayer,
+    chatPlayback: ChatPlayback,
     voiceRecorder: VoiceRecorder,
     voiceNoteRepository: VoiceNoteRepository,
     videoNotes: VideoNoteRecording,
@@ -380,7 +379,6 @@ class ChatViewModel internal constructor(
     transcriptionRepositories: TranscriptionRepositories? = null,
     places: ChatPlaces = ChatPlaces(),
     private val textFinder: DeviceTextFinder? = null,
-    playbackSettings: PlaybackSettingsRepository,
 ) : ViewModel() {
     @AssistedInject
     constructor(
@@ -401,7 +399,7 @@ class ChatViewModel internal constructor(
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
-        audioPlayer: AudioPlayer,
+        chatPlayback: ChatPlayback,
         voiceRecorder: VoiceRecorder,
         voiceNoteRepository: VoiceNoteRepository,
         videoNotes: VideoNoteRecording,
@@ -427,7 +425,6 @@ class ChatViewModel internal constructor(
         transcriptionRepositories: TranscriptionRepositories,
         places: ChatPlaces,
         textFinder: DeviceTextFinder,
-        playbackSettings: PlaybackSettingsRepository,
         typingStatus: TypingStatusRepository,
         @ApplicationScope applicationScope: CoroutineScope,
         @Assisted("messageId") messageId: Long? = null,
@@ -450,7 +447,7 @@ class ChatViewModel internal constructor(
         timePatterns,
         dispatcher,
         Locale::getDefault,
-        audioPlayer,
+        chatPlayback,
         voiceRecorder,
         voiceNoteRepository,
         videoNotes,
@@ -483,7 +480,6 @@ class ChatViewModel internal constructor(
         transcriptionRepositories = transcriptionRepositories,
         places = places,
         textFinder = textFinder,
-        playbackSettings = playbackSettings,
     )
 
     /**
@@ -624,14 +620,12 @@ class ChatViewModel internal constructor(
         )
 
     private val playback =
-        ChatPlayback(
-            player = audioPlayer,
-            files = fileRepository,
-            settings = playbackSettings,
-            scope = viewModelScope,
-            history = ::currentHistory,
-            onError = { effectChannel.trySend(ChatEffect.ShowError(it)) },
-            onPlaybackFailed = { effectChannel.trySend(ChatEffect.PlaybackFailed) },
+        ScreenPlayback(
+            playback = chatPlayback,
+            chatId = chatId,
+            loaded = ::currentHistory,
+            showError = { effectChannel.trySend(ChatEffect.ShowError(it)) },
+            showPlaybackFailed = { effectChannel.trySend(ChatEffect.PlaybackFailed) },
             log = log,
         )
 
@@ -766,17 +760,8 @@ class ChatViewModel internal constructor(
     val secretChatSheet: StateFlow<SecretChatSheet?> get() = secret.sheet
 
     /** The latest chat, history, user and composer, for the message actions; null while the chat is not known. */
-    private val actionContext: suspend () -> ActionContext? = {
-        (chat.first() as? ChatLookup.Found)?.chat?.let { chat ->
-            ActionContext(
-                chat = chat,
-                history = currentHistory(),
-                myUserId = userRepository.myUserId.first(),
-                canWrite = uiState.value.composer is ComposerUiState.Available,
-                users = userRepository.users.first(),
-            )
-        }
-    }
+    private val actionContext =
+        actionContextOf(chat, ::currentHistory, userRepository) { uiState.value.composer is ComposerUiState.Available }
 
     /** The message actions, selection, reports, saving and forwarding ([ChatMessageActionParts]). */
     private val actionParts =
@@ -983,6 +968,7 @@ class ChatViewModel internal constructor(
             chat = foundChat,
             people = people,
             onShow = window::showMessage,
+            followUp = PinnedFollowUp(history, ::onEvent),
         )
 
     private val scheduled =
@@ -1372,20 +1358,7 @@ private fun ChatUiState.locationOf(messageId: Long): ChatEffect.OpenLocation? {
         (content as? ChatContent.Content)
             ?.items
             ?.firstOrNull { it is ChatItem.Bubble && it.id == messageId } as? ChatItem.Bubble
-    return when (val message = bubble?.content) {
-        is MessageContent.Location -> {
-            ChatEffect.OpenLocation(message.location.latitude, message.location.longitude, label = null)
-        }
-
-        is MessageContent.Venue -> {
-            val venue = message.venue
-            ChatEffect.OpenLocation(venue.location.latitude, venue.location.longitude, venue.title.ifBlank { null })
-        }
-
-        else -> {
-            null
-        }
-    }
+    return bubble?.content?.openLocation()
 }
 
 /**
