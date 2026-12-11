@@ -81,7 +81,6 @@ import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.floatingToolbarInsets
 import dev.kyralabs.pingogram.core.ui.component.listRowInset
 import dev.kyralabs.pingogram.core.ui.component.plusSides
-import dev.kyralabs.pingogram.core.ui.component.rememberScrollingListState
 import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
 import dev.kyralabs.pingogram.core.ui.component.screenContentWindowInsets
 import dev.kyralabs.pingogram.core.ui.component.sidesOnly
@@ -150,7 +149,7 @@ internal fun ChatListScreen(
     onEvent: (ChatListEvent) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    listState: LazyListState = rememberScrollingListState(),
+    listState: LazyListState = rememberChatListState(),
     listStates: FolderListStates = rememberFolderListStates(listState, state.selectedFolderId),
     onBack: () -> Unit = {},
     openChatId: Long? = null,

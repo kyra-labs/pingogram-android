@@ -21,7 +21,6 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import dev.kyralabs.pingogram.core.ui.component.scrollingListState
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.sign
@@ -205,7 +204,7 @@ internal fun rememberFolderListStates(
 /**
  * Each folder's list state (`null` for "All chats"), kept while the screen is: the folder shown first takes [first],
  * the screen's own; another starts where [FolderPositions] says it was left (its top the first time), with the
- * scrolling lists' cache window ([scrollingListState]). A folder's list keeps its state across switches, so it shows
+ * chat list's cache window ([chatListState]). A folder's list keeps its state across switches, so it shows
  * where the user left it, and a list that moves between the shown place and the companion's keeps scrolling as it was.
  */
 @Stable
@@ -223,7 +222,7 @@ internal class FolderListStates(
     ): LazyListState =
         states.getOrPut(state.selectedFolderId) {
             val (index, offset) = positions.scrollOf(state, hasStories)
-            scrollingListState(index, offset)
+            chatListState(index, offset)
         }
 
     /** The list state of folder [folderId] if it has one yet. */
