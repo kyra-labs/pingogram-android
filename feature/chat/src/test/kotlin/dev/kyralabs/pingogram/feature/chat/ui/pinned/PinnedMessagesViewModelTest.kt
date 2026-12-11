@@ -42,6 +42,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.replyTo
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.supergroup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPollsTest.Companion.poll
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPollsTest.Companion.publicResults
 import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel
@@ -102,6 +103,7 @@ class PinnedMessagesViewModelTest {
     private val messages = FakeMessageRepository()
     private val files = FakeFileRepository()
     private val player = FakeAudioPlayer()
+    private val chatPlayback = ChatPlayback(player, { files }, FakePlaybackSettingsRepository())
     private val search = FakeSearchRepository()
     private val polls = FakePollRepository()
     private val threads = FakeMessageThreadRepository()
@@ -136,8 +138,7 @@ class PinnedMessagesViewModelTest {
                 userRepository = users,
                 messageRepository = messages,
                 fileRepository = files,
-                audioPlayer = player,
-                playbackSettings = FakePlaybackSettingsRepository(),
+                chatPlayback = chatPlayback,
                 searchRepository = search,
                 threadRepository = threads,
                 pollRepository = polls,

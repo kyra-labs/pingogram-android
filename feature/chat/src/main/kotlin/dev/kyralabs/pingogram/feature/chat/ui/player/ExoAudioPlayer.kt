@@ -22,11 +22,11 @@ import javax.inject.Inject
 /**
  * [AudioPlayer] on Media3's [ExoPlayer], playing files TDLib has downloaded (no network module).
  *
- * The player lives on a thread of its own, started and built there on the first [play], so a conversation nobody
- * plays anything in costs nothing. Every call from the main thread is posted to it and returns at once, [release]
+ * The player lives on a thread of its own, started and built there on the first [play] after [release], so the app
+ * costs nothing while nothing plays. Every call from the main thread is posted to it and returns at once, [release]
  * above all: ExoPlayer's release waits, on the thread that calls it, until its playback thread has released the codec
  * and the audio track, for up to half a second, which on the main thread held up the frames after leaving a
- * conversation; its looper quits once the release's last events are handled ([releaseAndQuitLooper]). What the player
+ * conversation (which releases it); its looper quits once the release's last events are handled ([releaseAndQuitLooper]). What the player
  * does by itself comes back to the main thread for [listener], unless the main thread has put another file in the
  * player, emptied or released it since ([generation]).
  *
@@ -220,7 +220,6 @@ internal class ExoAudioPlayer
         }
 
         override fun release() {
-            listener = null
             raiseToListen.release()
             skipSilence.release()
             generation++
