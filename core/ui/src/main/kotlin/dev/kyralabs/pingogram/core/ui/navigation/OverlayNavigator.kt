@@ -236,16 +236,8 @@ private fun OverlayEntry(
     val gate = remember { OverlayEnterGate() }
     val started = rememberEnterStarted(gate, restored)
     val exitReleased = rememberExitReleased(visible)
-    val target =
-        when {
-            !visible && exitReleased -> EnterExitState.PostExit
-            // Shown in full a frame longer, while the screen it hid is placed again.
-            !visible -> EnterExitState.Visible
-            started -> EnterExitState.Visible
-            else -> EnterExitState.PreEnter
-        }
     val state = remember { MutableTransitionState(if (restored) EnterExitState.Visible else EnterExitState.PreEnter) }
-    state.targetState = target
+    state.targetState = overlayTarget(visible, exitReleased, started)
     val transition = rememberTransition(state, label = "overlay")
     val motionScheme = MaterialTheme.motionScheme
     // In on the default effects spring, out on the fast one, as every fade (docs/DESIGN_SYSTEM.md §5.1, Q-02).
@@ -267,7 +259,7 @@ private fun OverlayEntry(
         // The overlay's fade multiplies each of its draws' alpha (ModulateAlpha) instead of rendering the whole window
         // into an offscreen buffer first in every frame of the fade, as a plain alpha layer does: its content is a
         // scrim and what is over it, and the media a container transform shares is drawn in the transform's own overlay
-        // with its own crossfade (docs/audit/performance-review-2026-11.md, M1).
+        // with its own fade (docs/audit/performance-review-2026-11.md, M1).
         Box(
             Modifier
                 .fillMaxSize()
@@ -299,6 +291,22 @@ private fun OverlayEntry(
         }
     }
 }
+
+/**
+ * Where an overlay's transition goes: out once it left the back stack (not [visible]) and its way out may start
+ * ([exitReleased]), still shown in full meanwhile, while the screen it hid is placed again; in once its way in
+ * [started], and hidden until then.
+ */
+private fun overlayTarget(
+    visible: Boolean,
+    exitReleased: Boolean,
+    started: Boolean,
+): EnterExitState =
+    when {
+        !visible && exitReleased -> EnterExitState.PostExit
+        !visible || started -> EnterExitState.Visible
+        else -> EnterExitState.PreEnter
+    }
 
 /**
  * Tells Navigation that [entry]'s transition ended. Once it is gone (not [visible]), its content left the composition
