@@ -92,7 +92,7 @@ enum class BirthdaySuggestionStatus {
  * suggestions", the owner's board 16b): a card on `surfaceContainerHigh` with `extraLarge` corners, at most
  * `sizes.mediaMaxWidth` wide. Its header on `tertiaryContainer` / `onTertiaryContainer` (the board's gold): the gift
  * (`ic_redeem`) on a [MaterialShapes.Cookie9Sided] badge (`sizes.headlineBadge`) in `tertiary`, "Ada suggested your
- * birthday" in `titleSmallEmphasized` and the date ("Dec 10", the language's short form) in
+ * birthday" in `titleSmall` and the date ("Dec 10", the language's short form) in
  * `experimentalTypography.displaySmallCondensed`, one heading for screen readers. Below it, in `bodyMedium`
  * `onSurfaceVariant`, what accepting does and which privacy setting applies. Then, while it waits for the user,
  * "Decline" (`FilledTonalButton`) and "Accept" (a default `Button`, a `LoadingIndicator` in its place while Telegram
@@ -167,7 +167,7 @@ private fun SuggestionHeader(suggestion: BirthdaySuggestion) {
             text = title,
             color = colors.onTertiaryContainer,
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleSmallEmphasized,
+            style = MaterialTheme.typography.titleSmall,
         )
         Text(
             text = shortBirthdateText(suggestion.birthdate),

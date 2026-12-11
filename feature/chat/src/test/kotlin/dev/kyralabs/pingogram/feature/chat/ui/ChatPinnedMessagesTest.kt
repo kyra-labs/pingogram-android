@@ -17,6 +17,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
+import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository.Companion.ALL_ALLOWED
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerBar
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -47,6 +50,8 @@ class ChatPinnedMessagesTest : ChatViewModelHarness() {
     }
 
     private val ChatViewModel.bar get() = state.pinnedBar
+
+    private val ChatViewModel.composerBar get() = (state.composer as? ComposerUiState.Available)?.bar
 
     private fun TestScope.visible(
         viewModel: ChatViewModel,
@@ -224,6 +229,25 @@ class ChatPinnedMessagesTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a reply the page's menu hands over starts once its message shows, and an edit not allowed says so`() =
+        runViewModelTest {
+            val viewModel = pinning(1, 2, 4)
+            messageActions.onProperties = { id -> Outcome.Success(ALL_ALLOWED.copy(canBeEdited = id != 2L)) }
+
+            viewModel.effects.test {
+                pinnedJumps.request(PRIVATE_CHAT, null, 1, then = ChatEvent.Reply(1))
+                runCurrent()
+                assertEquals(ChatEffect.FocusComposer, awaitItem())
+                assertEquals(1L, (viewModel.composerBar as? ComposerBar.Reply)?.messageId)
+
+                pinnedJumps.request(PRIVATE_CHAT, null, 2, then = ChatEvent.Edit(2))
+                runCurrent()
+                assertEquals(ChatEffect.ActionUnavailable, awaitItem())
+            }
+            assertEquals(AnchorTarget.Message(2), viewModel.anchor.target)
+        }
+
+    @Test
     fun `a jump waiting as the conversation opens again lands on its message, not where the user left`() =
         runViewModelTest {
             val first = pinning(1, 2, 4)
@@ -265,7 +289,7 @@ class ChatPinnedMessagesTest : ChatViewModelHarness() {
             runCurrent()
 
             assertEquals(4L, viewModel.bar?.messageId)
-            assertEquals(1L, pinnedJumps.take(PRIVATE_CHAT, MessageTopic.Thread(9)))
+            assertEquals(1L, pinnedJumps.take(PRIVATE_CHAT, MessageTopic.Thread(9))?.messageId)
         }
 
     @Test

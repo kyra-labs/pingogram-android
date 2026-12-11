@@ -10,6 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewWrapper
 import androidx.compose.ui.tooling.preview.PreviewWrapperProvider
+import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 
@@ -76,11 +77,12 @@ class HighContrastPreviewWrapper : PreviewWrapperProvider {
 /**
  * [PingogramTheme] on the theme's background for previews. Brand colors by default so previews do
  * not depend on the preview wallpaper; the light or dark theme follows the preview's `uiMode`, AMOLED black and the
- * high contrast scheme the variants of [PingogramVariantPreviews].
+ * high contrast scheme the variants of [PingogramVariantPreviews]. [chat] is the conversations' appearance.
  */
 @Composable
 fun PingogramPreview(
     dynamicColor: Boolean = false,
+    chat: ChatAppearance = ChatAppearance(),
     content: @Composable () -> Unit,
 ) {
     val variant = LocalPreviewThemeVariant.current
@@ -88,6 +90,7 @@ fun PingogramPreview(
         dynamicColor = dynamicColor,
         contrast = if (variant == PreviewThemeVariant.HighContrast) Contrast.High else Contrast.Standard,
         amoled = variant == PreviewThemeVariant.Amoled,
+        chat = chat,
     ) {
         Surface(color = MaterialTheme.colorScheme.background, content = content)
     }

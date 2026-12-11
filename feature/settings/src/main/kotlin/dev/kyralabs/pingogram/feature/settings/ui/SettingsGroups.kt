@@ -8,33 +8,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import dev.kyralabs.pingogram.core.ui.component.CategoryIconBadge
-import dev.kyralabs.pingogram.core.ui.theme.CategoryColors
-import dev.kyralabs.pingogram.core.ui.theme.CategoryHue
 import dev.kyralabs.pingogram.core.ui.theme.growInVertically
 import dev.kyralabs.pingogram.core.ui.theme.isAmoledBlack
-import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.shrinkOutVertically
 
 // The groups of rows on every settings screen (docs/DESIGN_SYSTEM.md §6, "Settings rows"): Material 3 Expressive
 // segmented lists, each row its own container on `surface` (`surfaceContainer` with AMOLED black, settingsRowColors),
 // its corners from its place in the group (ListItemDefaults.segmentedShapes), ListItemDefaults.SegmentedGap from its
-// neighbours, its leading icon in a circle of the group's category color (SettingsItemIcon).
+// neighbours, its leading icon on its own in the row's text color (SettingsItemIcon).
 
 /**
  * The rows of a [SettingsGroup], collected in order by its builder like a lazy list's items: each [item] is composed
@@ -62,9 +58,7 @@ internal class SettingsGroupItem(
  * any, as a heading ([SettingsSectionHeader]), then the [items], each in a container of its own,
  * `ListItemDefaults.SegmentedGap` apart, with large outer corners at the ends of the group and small ones between rows
  * (`ListItemDefaults.segmentedShapes`), and a [footer] note below them ([SettingsFooter]). [rowsModifier] applies to
- * the rows alone, e.g. `Modifier.selectableGroup()` for radio rows. The rows' leading icons sit in circles of one
- * category color for the whole group (`docs/DESIGN_SYSTEM.md` §13.10): [category] where the group has its own (Settings
- * home's), else the page's next one down the page ([settingsGroupCategory]), so neighbouring groups differ.
+ * the rows alone, e.g. `Modifier.selectableGroup()` for radio rows.
  */
 @Composable
 internal fun SettingsGroup(
@@ -72,7 +66,6 @@ internal fun SettingsGroup(
     title: String? = null,
     footer: String? = null,
     rowsModifier: Modifier = Modifier,
-    category: CategoryHue? = null,
     items: SettingsGroupScope.() -> Unit,
 ) {
     val rows = SettingsGroupScope().apply(items).items
@@ -81,20 +74,16 @@ internal fun SettingsGroup(
     val motion = MaterialTheme.motionScheme
     val enter = remember(motion) { growInVertically(motion) }
     val exit = remember(motion) { shrinkOutVertically(motion) }
-    val categories = MaterialTheme.pingogramColors.categories
-    val colors = category?.let { categories[it] } ?: categories[settingsGroupCategory(title)]
     Column(modifier) {
         if (title != null) SettingsSectionHeader(title)
-        CompositionLocalProvider(LocalSettingsIconColors provides colors) {
-            Column(rowsModifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                entries.forEach { entry ->
-                    key(entry.key) {
-                        if (entry.key is RowIndex) {
+        Column(rowsModifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            entries.forEach { entry ->
+                key(entry.key) {
+                    if (entry.key is RowIndex) {
+                        entry.item.content(ListItemDefaults.segmentedShapes(entry.index, entry.count))
+                    } else {
+                        AnimatedVisibility(visibleState = entry.visibility, enter = enter, exit = exit) {
                             entry.item.content(ListItemDefaults.segmentedShapes(entry.index, entry.count))
-                        } else {
-                            AnimatedVisibility(visibleState = entry.visibility, enter = enter, exit = exit) {
-                                entry.item.content(ListItemDefaults.segmentedShapes(entry.index, entry.count))
-                            }
                         }
                     }
                 }
@@ -188,8 +177,8 @@ internal fun SettingsSegment(
 }
 
 /**
- * A row of a [SettingsGroup]: a [SegmentedListItem] with an outlined [icon] (a Material Symbols drawable) in a circle
- * ([SettingsItemIcon]; [iconTone] for this row alone, the group's category color otherwise), [title] in the list item's
+ * A row of a [SettingsGroup]: a [SegmentedListItem] with an [icon] (a Material Symbols drawable, [SettingsItemIcon];
+ * [iconTone] in the error role for a destructive row), [title] in the list item's
  * `bodyLarge`, [supportingContent] and [trailingContent]. With [onClick] it is clickable, and its shape morphs to the
  * list item's pressed shape on the motion scheme's fast spatial spring (the list item's own); without, it only shows.
  * Either way screen readers read it as one item. With [selected] as well (a page row of Settings home beside the open
@@ -214,7 +203,7 @@ internal fun SettingsRow(
 ) {
     val leadingContent: (@Composable () -> Unit)? =
         icon?.let {
-            { SettingsItemIcon(it, iconTone ?: SettingsIconTone.Category, enabled, selected = selected == true) }
+            { SettingsItemIcon(it, iconTone ?: SettingsIconTone.Default, enabled, selected = selected == true) }
         } ?: leading
     if (onClick != null && selected != null) {
         SettingsListItem(
@@ -315,41 +304,26 @@ internal fun settingsRowColors(
 internal fun settingsRowContainerColor(): Color =
     if (isAmoledBlack()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
 
-/**
- * The colors of a row's icon circle (`docs/DESIGN_SYSTEM.md` §13.10): its group's [Category] color, or [Error]'s
- * `errorContainer` for a destructive row.
- */
-internal enum class SettingsIconTone { Category, Error }
-
-/** The category color of the group being composed, which [SettingsGroup] provides. */
-private val LocalSettingsIconColors = staticCompositionLocalOf<CategoryColors?> { null }
+/** A row icon's color (`docs/DESIGN_SYSTEM.md` §13.10): the row's text color, or `error` for a destructive row. */
+internal enum class SettingsIconTone { Default, Error }
 
 /**
- * A row's leading icon, a Material Symbols drawable, in a circle ([CategoryIconBadge]) of its group's category color,
- * or `errorContainer` for an [SettingsIconTone.Error] row, as wide as a list item's leading avatar, so rows keep their
- * heights; the row's text names it for screen readers. A disabled row's icon fades like its text. On a [selected] row,
- * whose container is `secondaryContainer`, the circle is `primary` and the icon `onPrimary` whatever the group's color,
- * so it stays visible (`docs/DESIGN_SYSTEM.md` §2.2).
+ * A row's leading icon, a Material Symbols drawable, on its own in the row's text color, `error` for an
+ * [SettingsIconTone.Error] row (`docs/DESIGN_SYSTEM.md` §13.10: circles are Settings home's alone); the row's text
+ * names it for screen readers. A disabled or [selected] row's icon takes the list item's leading color for that state.
  */
 @Composable
 internal fun SettingsItemIcon(
     @DrawableRes icon: Int,
-    tone: SettingsIconTone = SettingsIconTone.Category,
+    tone: SettingsIconTone = SettingsIconTone.Default,
     enabled: Boolean = true,
     selected: Boolean = false,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val badge =
+    val tint =
         when {
-            selected -> CategoryColors(colors.primary, colors.onPrimary)
-            tone == SettingsIconTone.Error -> CategoryColors(colors.errorContainer, colors.onErrorContainer)
-            else -> settingsGroupIconColors()
+            !enabled || selected -> LocalContentColor.current
+            tone == SettingsIconTone.Error -> MaterialTheme.colorScheme.error
+            else -> MaterialTheme.colorScheme.onSurface
         }
-    CategoryIconBadge(icon = painterResource(icon), colors = badge, enabled = enabled)
+    Icon(painter = painterResource(icon), contentDescription = null, tint = tint)
 }
-
-/** The category color of the group being composed, for a row that draws its own circle (a Focus profile's). */
-@Composable
-@ReadOnlyComposable
-internal fun settingsGroupIconColors(): CategoryColors =
-    LocalSettingsIconColors.current ?: MaterialTheme.pingogramColors.categories[0]

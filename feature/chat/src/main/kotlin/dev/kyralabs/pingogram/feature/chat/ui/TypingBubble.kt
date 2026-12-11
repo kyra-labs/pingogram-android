@@ -51,9 +51,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 // The typing bubble (`docs/DESIGN_SYSTEM.md` §13.6).
 
 /**
- * The typing bubble (§13.6), over the bottom of the messages: the typer's avatar, a small bubble in
- * their hue with the typing dots, and what the top bar says beside it ("Fadi is typing"), which screen readers hear
- * there; this is decorative. It grows in and shrinks away on the default spatial spring.
+ * The typing bubble (§13.6), over the bottom of the messages: the typer's avatar, a small bubble on their hue's vivid
+ * fill (the incoming bubbles' color with Default group bubbles) with the typing dots, and what the top bar says beside
+ * it ("Fadi is typing"), which screen readers hear there; this is decorative. It grows in and shrinks away on the
+ * default spatial spring.
  */
 @Composable
 internal fun TypingBubbleRow(
@@ -71,7 +72,12 @@ internal fun TypingBubbleRow(
         val last = remember { arrayOfNulls<TypingBubble>(1) }
         if (typing != null) last[0] = typing
         val current = last[0] ?: return@AnimatedVisibility
-        val hue = MaterialTheme.pingogramColors.senderHues[current.hue]
+        val fill =
+            if (MaterialTheme.chatStyle.groupBubbles.hasHues) {
+                MaterialTheme.pingogramColors.senderHues[current.hue].vivid
+            } else {
+                MaterialTheme.pingogramColors.incomingBubble
+            }
         val spacing = MaterialTheme.spacing
         Row(
             modifier = Modifier.clearAndSetSemantics {}.padding(horizontal = spacing.medium, vertical = spacing.small),
@@ -87,10 +93,10 @@ internal fun TypingBubbleRow(
             Box(
                 modifier =
                     Modifier
-                        .background(hue.vivid.container, MaterialTheme.shapes.large)
+                        .background(fill.container, MaterialTheme.shapes.large)
                         .padding(horizontal = spacing.medium, vertical = spacing.small),
             ) {
-                TypingDots(color = hue.vivid.content, style = MaterialTheme.typography.bodyMedium)
+                TypingDots(color = fill.content, style = MaterialTheme.typography.bodyMedium)
             }
             Text(
                 text = current.text.resolve(),

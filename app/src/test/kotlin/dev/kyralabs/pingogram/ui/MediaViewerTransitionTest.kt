@@ -179,8 +179,9 @@ class MediaViewerTransitionTest {
         assertTrue("too few frames of the transform in: ${transformIn.size}", transformIn.size >= TRANSFORM_FRAMES)
         assertEquals("composed in the frames of the transform in", emptyList<String>(), transformIn.composed())
         // Closing composes the overlay's host, the entry and the shared media's own composables in its first frames,
-        // then nothing until the viewer is gone, when the overlay leaves the composition.
-        val transformOut = closing.transformFrames(from = SETTLE_FRAMES)
+        // then nothing until the viewer is gone, when the overlay leaves the composition. Its way out starts a frame
+        // later than the way in, after the frame that places the conversation again (HELD_FRAMES).
+        val transformOut = closing.transformFrames(from = SETTLE_FRAMES + HELD_FRAMES)
         assertTrue("too few frames of the transform out: ${transformOut.size}", transformOut.size >= TRANSFORM_FRAMES)
         assertEquals("composed in the frames of the transform out", emptyList<String>(), transformOut.composed())
         // No bubble row composes either way: only the shared media's own content, in the photo's bubble, and never the
@@ -397,6 +398,9 @@ class MediaViewerTransitionTest {
 
         /** Frames after the viewer's or the overlay's composition in which the sides of the transform still compose. */
         const val SETTLE_FRAMES = 4
+
+        /** The frame back waits in while the conversation the viewer hid is placed again (`rememberExitReleased`). */
+        const val HELD_FRAMES = 1
 
         /** A system property with how many times to open and close; 1 unless a profiling run sets it. */
         const val REPEATS_PROPERTY = "pingogram.mediaTransitionRepeats"

@@ -3,7 +3,10 @@ package dev.kyralabs.pingogram.core.ui.transition
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.boundingRect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
@@ -65,6 +68,38 @@ internal fun viewportClip(
         )
     return lerp(all, viewport, fraction)
 }
+
+/**
+ * This rounded rectangle cut to [cut] ([viewportClip]), as one rounded rectangle: itself where [cut] is null or holds
+ * it, none where they do not meet; otherwise their intersection, square at the corners of the edges [cut] trims, as the
+ * viewport's edge is straight there.
+ */
+internal fun RoundRect.cutTo(cut: Rect?): RoundRect? {
+    val bounds = boundingRect
+    return when {
+        cut == null || cut.contains(bounds) -> this
+        !cut.overlaps(bounds) -> null
+        else -> trimmedTo(bounds.intersect(cut))
+    }
+}
+
+/** This rounded rectangle on [kept], within its bounds: square at the corners of the edges [kept] moved in. */
+private fun RoundRect.trimmedTo(kept: Rect): RoundRect {
+    val top = kept.top > this.top
+    val bottom = kept.bottom < this.bottom
+    val left = kept.left > this.left
+    val right = kept.right < this.right
+    return RoundRect(
+        rect = kept,
+        topLeft = if (top || left) CornerRadius.Zero else topLeftCornerRadius,
+        topRight = if (top || right) CornerRadius.Zero else topRightCornerRadius,
+        bottomRight = if (bottom || right) CornerRadius.Zero else bottomRightCornerRadius,
+        bottomLeft = if (bottom || left) CornerRadius.Zero else bottomLeftCornerRadius,
+    )
+}
+
+private fun Rect.contains(other: Rect): Boolean =
+    left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom
 
 private data class SharedMediaViewportElement(
     val padding: PaddingValues,

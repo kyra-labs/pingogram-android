@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +42,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.FocusIcon
-import dev.kyralabs.pingogram.core.ui.component.CategoryIconBadge
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.FocusBadge
 import dev.kyralabs.pingogram.core.ui.component.performToggle
@@ -50,7 +50,6 @@ import dev.kyralabs.pingogram.core.ui.illustration.Illustration
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
-import dev.kyralabs.pingogram.core.ui.theme.CategoryColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
@@ -60,7 +59,6 @@ import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsRow
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSegment
 import dev.kyralabs.pingogram.feature.settings.ui.SplitEnd
-import dev.kyralabs.pingogram.feature.settings.ui.settingsGroupIconColors
 import dev.kyralabs.pingogram.feature.settings.ui.settingsRowColors
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -90,8 +88,8 @@ internal fun FocusRoute(
 }
 
 /**
- * Settings → Focus (`docs/DESIGN_SYSTEM.md` §13.13, board 31): the profiles as a connected list, each its symbol in a
- * circle, its name, how it runs and what it lets through, and a switch that turns it on or off by hand; the profile on
+ * Settings → Focus (`docs/DESIGN_SYSTEM.md` §13.13, board 31): the profiles as a connected list, each its symbol, its
+ * name, how it runs and what it lets through, and a switch that turns it on or off by hand; the profile on
  * now on `primaryContainer` with "On now". Then "New profile". Without profiles, three shapes, "No Focus profiles yet"
  * and the templates, each opening the editor filled in. Last, "While Focus is on": whether the chat list's header shows
  * the profile on now, and a disabled row: Telegram has no status that tells people the user is focusing. Nothing shows
@@ -148,7 +146,7 @@ internal fun FocusScreen(
 }
 
 /**
- * A profile's row: its symbol in a circle (the group's category color; inverted on the profile on now), its name,
+ * A profile's row: its symbol in the text color (`onPrimaryContainer` on the profile on now), its name,
  * "On now" while it is on, how it runs and what it lets through; a tap opens the editor, the switch at its end turns it
  * on or off by hand, after a divider as a split row's ([SplitEnd], owner decision 2026-11-19). On
  * `primaryContainer` while it is on. Screen readers hear the row as one item, with the switch apart.
@@ -180,14 +178,10 @@ private fun FocusProfileRow(
         colors = rowColors,
         modifier = Modifier.cardSemantics(item.isOn) { toggle(haptics, !item.isOn, onToggle) },
         leadingContent = {
-            CategoryIconBadge(
-                icon = painterResource(item.icon.symbol()),
-                colors =
-                    if (item.isOn) {
-                        CategoryColors(colors.onPrimaryContainer, colors.primaryContainer)
-                    } else {
-                        settingsGroupIconColors()
-                    },
+            Icon(
+                painter = painterResource(item.icon.symbol()),
+                contentDescription = null,
+                tint = if (item.isOn) colors.onPrimaryContainer else colors.onSurface,
             )
         },
         supportingContent = {
@@ -264,7 +258,7 @@ private fun FocusTemplatesGroup(onOpenProfile: (id: Long, template: FocusTemplat
                 SettingsRow(
                     title = stringResource(template.title()),
                     shapes = shapes,
-                    // Each template's symbol, as its profile shows it (board 31f), in the group's circle.
+                    // Each template's symbol, as its profile shows it (board 31f).
                     icon = template.icon()?.symbol() ?: UiR.drawable.ic_add,
                     supportingContent = { Text(stringResource(template.summary())) },
                     onClick = { onOpenProfile(0, template) },

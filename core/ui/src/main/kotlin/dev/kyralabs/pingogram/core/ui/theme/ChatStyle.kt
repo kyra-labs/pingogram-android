@@ -27,7 +27,7 @@ import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
  * @property bubbleShapes the bubbles' shapes with the chosen round corners in place of `extraLarge`
  *   (`docs/DESIGN_SYSTEM.md` §4); the joined corners stay `extraSmall`.
  * @property wallpaper the conversation's background, or null for none (the sheet's `surface`).
- * @property groupBubbles how the experimental look colors groups' bubbles (`docs/DESIGN_SYSTEM.md` §13.6).
+ * @property groupBubbles how groups' bubbles are colored (`docs/DESIGN_SYSTEM.md` §13.6).
  * @property headerStyle how much the conversation's top bar shows (`docs/DESIGN_SYSTEM.md` §13.5).
  * @property shouts whether a group's shouted words show large, without a bubble (`docs/DESIGN_SYSTEM.md` §13.6).
  */
@@ -36,7 +36,7 @@ class ChatStyle(
     val messageText: TextStyle,
     val bubbleShapes: MessageBubbleShapes,
     val wallpaper: Brush?,
-    val groupBubbles: GroupBubbles = GroupBubbles.Automatic,
+    val groupBubbles: GroupBubbles = GroupBubbles.Default,
     val headerStyle: ChatHeaderStyle = ChatHeaderStyle.Compact,
     val shouts: Boolean = true,
 ) {

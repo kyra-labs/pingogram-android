@@ -3,14 +3,29 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedMessagesScreen
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageContent
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageEvent
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPagePreviewData
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -23,7 +38,8 @@ import org.robolectric.annotation.Config
 /**
  * The pinned messages page's list is laid out as the conversation's (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages
  * page"): it opens at the newest pin, at the bottom, with older ones above, and scrolling up to the oldest loaded asks
- * for the next older page, once for each page.
+ * for the next older page, once for each page; a pinned document's download button reaches the page, and a long press
+ * opens the conversation's message menu, lifting the pin, or in its sheet where nothing is lifted.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -76,6 +92,121 @@ class PinnedPageListTest {
 
         assertEquals(1, asked())
     }
+
+    @Test
+    fun `every pin has a jump button in the share button's place, which jumps to it`() {
+        val events = mutableListOf<PinnedPageEvent>()
+        val bubbles = PinnedPagePreviewData.items.filterIsInstance<ChatItem.Bubble>()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(state = PinnedPagePreviewData.content, onEvent = events::add, onBack = {})
+            }
+        }
+
+        val buttons = composeRule.onAllNodesWithContentDescription("Jump to message", useUnmergedTree = true)
+        buttons.assertCountEquals(bubbles.size)
+        buttons[0].performClick()
+
+        assertEquals(listOf(PinnedPageEvent.Jump(bubbles.first().id)), events.filterIsInstance<PinnedPageEvent.Jump>())
+        composeRule.onAllNodesWithContentDescription("Share", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a pinned document's download button asks the page to download its file`() {
+        val events = mutableListOf<PinnedPageEvent>()
+        val document =
+            PinnedPagePreviewData.items
+                .filterIsInstance<ChatItem.Bubble>()
+                .firstNotNullOf { it.content as? MessageContent.Document }
+        val fileId = document.document.file.id
+        val transfers = ChatTransfers.of(persistentMapOf(fileId to FileState.NotDownloaded(4, canBeDownloaded = true)))
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(
+                    state = PinnedPagePreviewData.content,
+                    onEvent = events::add,
+                    onBack = {},
+                    transfers = transfers,
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Download", useUnmergedTree = true).performClick()
+
+        assertEquals(
+            listOf(PinnedPageEvent.DownloadFile(fileId)),
+            events.filterIsInstance<PinnedPageEvent.DownloadFile>(),
+        )
+    }
+
+    @Test
+    fun `a long press lifts a pin with the conversation's menu, whose items reach the page's menu`() {
+        val events = mutableListOf<PinnedPageEvent>()
+        val newest = PinnedPagePreviewData.items.filterIsInstance<ChatItem.Bubble>().first()
+        composeRule.setContent {
+            var actions by remember { mutableStateOf<MessageActionsSheet?>(null) }
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(
+                    state = PinnedPagePreviewData.content,
+                    onEvent = { event ->
+                        events += event
+                        val shown = (event as? PinnedPageEvent.Menu)?.event as? ChatEvent.ShowMessageActions
+                        if (shown != null) actions = menuOf(shown.messageId)
+                    },
+                    onBack = {},
+                    actions = actions,
+                )
+            }
+        }
+
+        composeRule
+            .onNodeWithText("Release notes", substring = true, useUnmergedTree = true)
+            .performTouchInput { longClick() }
+        composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertExists()
+        composeRule.onNodeWithText("Unpin").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            listOf(
+                PinnedPageEvent.Menu(ChatEvent.ShowMessageActions(newest.id)),
+                PinnedPageEvent.Menu(ChatEvent.Unpin(newest.id)),
+            ),
+            events.filterIsInstance<PinnedPageEvent.Menu>(),
+        )
+        assertTrue(events.none { it is PinnedPageEvent.Jump })
+    }
+
+    @Test
+    fun `without a lifted pin the menu opens in its sheet, whose items reach the page's menu`() {
+        val events = mutableListOf<PinnedPageEvent>()
+        val newest = PinnedPagePreviewData.items.filterIsInstance<ChatItem.Bubble>().first()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(
+                    state = PinnedPagePreviewData.content,
+                    onEvent = events::add,
+                    onBack = {},
+                    actions = menuOf(newest.id),
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Copy text").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            listOf(PinnedPageEvent.Menu(ChatEvent.Copy(newest.id))),
+            events.filterIsInstance<PinnedPageEvent.Menu>(),
+        )
+    }
+
+    private fun menuOf(messageId: Long) =
+        MessageActionsSheet(
+            messageId = messageId,
+            reactionsMessageId = messageId,
+            reactions = persistentListOf(),
+            actions = persistentListOf(MessageAction.Copy, MessageAction.Unpin),
+        )
 
     private companion object {
         /** A page of pins, many more than the viewport holds. */

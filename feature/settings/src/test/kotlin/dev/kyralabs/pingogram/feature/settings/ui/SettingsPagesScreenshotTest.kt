@@ -238,7 +238,7 @@ private fun Appearance(settings: AppearanceSettings = AppearanceSettings()) {
                 settings.copy(
                     colorSource = ColorSource.Basic,
                     palette = ThemePalette.Teal,
-                    chat = ChatAppearance(groupBubbles = GroupBubbles.Vivid),
+                    chat = ChatAppearance(groupBubbles = GroupBubbles.Vibrant),
                 ),
             ),
         onEvent = {},
