@@ -912,7 +912,7 @@ class FakeFileRepository : FileRepository {
     /** The ids every [observeUpload] call asked for, in order. */
     val observedUploads = mutableListOf<Int>()
 
-    /** `download:<id>:<priority>` and `cancel:<id>`, in order. */
+    /** `download:<id>:<priority>`, `downloadFromMessage:<id>:<message id>` and `cancel:<id>`, in order. */
     val calls = mutableListOf<String>()
 
     /** The ids every [observe] call asked for, in order. */
@@ -943,6 +943,15 @@ class FakeFileRepository : FileRepository {
         priority: DownloadPriority,
     ): Outcome<Unit> {
         calls += "download:$fileId:$priority"
+        return onDownload(fileId)
+    }
+
+    override suspend fun downloadFromMessage(
+        fileId: Int,
+        chatId: Long,
+        messageId: Long,
+    ): Outcome<Unit> {
+        calls += "downloadFromMessage:$fileId:$messageId"
         return onDownload(fileId)
     }
 
