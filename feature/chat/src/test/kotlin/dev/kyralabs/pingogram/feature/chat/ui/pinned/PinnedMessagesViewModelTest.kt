@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.InteractionInfo
 import dev.kyralabs.pingogram.core.domain.model.Location
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
@@ -14,6 +15,8 @@ import dev.kyralabs.pingogram.core.domain.model.MessageThread
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.PollVoter
 import dev.kyralabs.pingogram.core.domain.model.PollVoters
+import dev.kyralabs.pingogram.core.domain.model.Reaction
+import dev.kyralabs.pingogram.core.domain.model.ReactionType
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.domain.model.UsernameOwner
@@ -51,6 +54,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeWallClock
 import dev.kyralabs.pingogram.feature.chat.ui.ForwardSource
 import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
+import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -73,10 +77,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.util.Locale
-import dev.kyralabs.pingogram.core.domain.model.InteractionInfo
-import dev.kyralabs.pingogram.core.domain.model.Reaction
-import dev.kyralabs.pingogram.core.domain.model.ReactionType
-import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
 
 /**
  * The pinned messages page of [PinnedMessagesViewModel] (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"): the

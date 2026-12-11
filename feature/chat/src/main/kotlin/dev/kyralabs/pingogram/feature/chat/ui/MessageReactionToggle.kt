@@ -14,6 +14,10 @@ internal suspend fun MessageActionRepository.toggleReaction(
     message: Message,
     type: ReactionType,
 ): Outcome<Unit> {
-    val chosen = message.interactionInfo?.reactions.orEmpty().any { it.type == type && it.isChosen }
+    val chosen =
+        message.interactionInfo
+            ?.reactions
+            .orEmpty()
+            .any { it.type == type && it.isChosen }
     return if (chosen) removeReaction(chatId, message.id, type) else addReaction(chatId, message.id, type)
 }
