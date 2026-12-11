@@ -20,6 +20,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Chats, Contacts and Settings no longer fade out behind the floating navigation bar: the list scrolls under the bar
+  as it is, all the way to the screen's edge.
 - Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
   grow out of their buttons and shrink back into them, as Search does.
 - Chats: a row's unread count rolls to its new number, its badges and a sent message's status pop in and out,

@@ -753,13 +753,8 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
 - **New chat**: on the Chats tab the round "New chat" button sits `spacing.small` beside the pill (§6 "New chat"); the
   pill sits in the same place whether it shows or not: centred, or as far toward the start as leaves the button its
   room.
-- **Fade**: on every tab the content's end fades into what it sits on behind the bar (owner decisions 2026-11-06 and
-  2026-11-07; Contacts and Settings home added at the owner's request, 2026-11-07): the Chats and Contacts tabs' lists
-  into their sheet's `surface`, Settings home into its page's color (`settingsPageColor()`). A gradient from
-  transparent to that color that reaches it at 70% of its height, as tall as the bar's room
-  (`LocalNavigationBarInsets`) and the bar's height again (`sizes.floatingNavigationBar`), so the rows fade out above
-  the bar rather than under it; with AMOLED it fades to black. Drawn with `drawWithCache` over the content
-  (`BottomFade`, `core:ui`), never a blur; it takes no touches, and without the bar (rail windows) it takes no height.
+- **Behind it**: nothing (owner decision 2026-12-10): no blur, gradient or scrim between the bar and the content,
+  which scrolls under it as it is; the bar's `surfaceContainerHigh` container and its elevation set it apart.
 - **Layout**: the bar floats over the top-level screens, which draw behind it. Their `Scaffold` uses
   `screenContentWindowInsets()` (`core:ui`), which adds `LocalNavigationBarInsets` (the bar, its
   margin below and the same margin above), so lists end clear of the bar. The insets depend on the
@@ -1021,7 +1016,6 @@ content types, semantics and haptics stay those of §1–§12 unless a line belo
 | Display type | `MaterialTheme.experimentalTypography` (`ExperimentalTypography`): emphasized Material styles in Google Sans Flex at `wdth` 115 for big titles (`displaySmallWide` the tabs' titles, `titleLargeWide` collapsed, `headlineSmallWide` the account card's name, `titleMediumWide` a conversation's title) and `wdth` 80 for big letters and numerals (`headlineLargeCondensed` the Contacts tab's section letters, `displaySmallCondensed`), each with `opsz` equal to its size and the grade of §3.1. Owner decision (2026-11-07, confirmed 2026-11-16): §3 sets `wdth` 100 for every style |
 | Floating navigation bar | As §6.1 (owner decision 2026-11-13): `sizes.floatingNavigationBar` (56 dp) tall, `spacing.small` around the tabs (40 dp indicators), the floating toolbar's shape, `surfaceContainerHigh` (owner decision 2026-11-18) and level-3 shadow; every tab shows its label, the selected one its filled icon and label (`labelLargeEmphasized`), the others their label (`labelLarge`) in the toolbar's content color; where the labels do not fit (narrow phones, large font scales, measured with the button's room kept, never cut) the tabs not selected show their outlined icon instead, named by their labels for screen readers. Colors (owner decision 2026-11-18, matching Google Photos' bar): the bar `surfaceContainerHigh`; the selected tab's indicator a tinted full pill in `secondaryContainer` with `onSecondaryContainer` content, the other tabs `onSurfaceVariant`. The insets of the screens follow its height (`floatingNavigationBarHeight`) |
 | New chat | As §6 "New chat" and §6.1 (owner decision 2026-11-13): beside the bar, a round `FloatingActionButton` (`FloatingToolbarDefaults.StandardFloatingActionButton`, `CircleShape`), a full circle as tall as the bar (`sizes.floatingNavigationBar`), `spacing.small` from the pill, the filled edit symbol, in the bar's `surfaceContainerHigh` with an `onSurfaceVariant` icon (owner decision 2026-11-18, matching Google Photos' bar); the container transform into New chat starts from the circle (`newChatButtonTransform`). The rail's buttons are as §6 |
-| Bottom fade | `BottomFade` (now in `core:ui`, for every tab): `sizes.experimentalBottomFade` (132 dp, the design's) above the system navigation bar, full sheet color at 70%, over the list and under the bar |
 | Tab header | `TabHeader`'s title in `displaySmallWide` (the size of `displaySmall`, the design's 40 sp class at its wide width), collapsing to `titleLargeWide` at the dense height as in the standard look; the status line `bodyMedium`; the actions 48 dp tonal circles (`sizes.headerAction`, `tabHeaderActionModifier`), `spacing.small` apart |
 
 ### 13.3 Chat list (the owner's board "Pingogram v2")
