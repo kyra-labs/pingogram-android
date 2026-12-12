@@ -20,6 +20,7 @@ internal fun TdApi.FileDownload.toDownloadEntry(): DownloadEntry? {
         name = file.name,
         mimeType = file.mimeType,
         size = file.file.toFileRef().size,
+        onPhone = file.file.local?.downloadedSize ?: 0L,
         thumbnail = file.thumbnail?.toFileRef(),
         minithumbnail = file.minithumbnail?.toMinithumbnail(),
         addedAt = addDate.toLong(),

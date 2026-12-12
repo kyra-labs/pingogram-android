@@ -7,16 +7,20 @@ import dev.kyralabs.pingogram.core.domain.model.DownloadEntry
 import dev.kyralabs.pingogram.core.domain.model.DownloadsFilter
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 
 /**
  * The Downloads page (`REQUIREMENTS.md` "Downloads", `docs/DESIGN_SYSTEM.md` §6 "Downloads"): the part of TDLib's
- * downloads list chosen with the filter chips ([filter]), the list's [counts] and that part's [list].
+ * downloads list chosen with the filter chips ([filter]), the list's [counts], that part's [list] and, in selection
+ * mode, the [selection], and the dialog asking before files are removed ([confirm]).
  */
 @Immutable
 data class DownloadsUiState(
     val filter: DownloadsFilter = DownloadsFilter.Downloading,
     val counts: DownloadCounts = DownloadCounts(),
     val list: DownloadsList = DownloadsList.Loading,
+    val selection: DownloadsSelectionState? = null,
+    val confirm: DownloadsConfirm? = null,
 ) {
     /** "Pause all" while anything downloads, "Resume all" once everything left is paused, else neither. */
     val bulkAction: BulkAction?
@@ -26,6 +30,44 @@ data class DownloadsUiState(
                 counts.paused > 0 -> BulkAction.ResumeAll
                 else -> null
             }
+}
+
+/**
+ * Selection mode: the selected files ([fileIds], loaded or not), and whether the selection bar offers Pause
+ * ([canPause]) and Resume ([canResume]): while some selected file still downloads, or is paused.
+ */
+@Immutable
+data class DownloadsSelectionState(
+    val fileIds: ImmutableSet<Int>,
+    val canPause: Boolean,
+    val canResume: Boolean,
+) {
+    val count: Int get() = fileIds.size
+}
+
+/**
+ * The dialog asking before files leave the list: [count] files with [bytes] of them on the phone, taken off the list
+ * or, with [deleteFromPhone], deleted from the phone too.
+ */
+@Immutable
+sealed interface DownloadsConfirm {
+    val count: Int
+    val bytes: Long
+    val deleteFromPhone: Boolean
+
+    /** "Remove from downloads" or "Delete from phone" of the selected files. */
+    data class Selected(
+        override val count: Int,
+        override val bytes: Long,
+        override val deleteFromPhone: Boolean,
+    ) : DownloadsConfirm
+
+    /** "Clear downloaded", with the choice in the dialog: Remove at first. */
+    data class ClearDownloaded(
+        override val count: Int,
+        override val bytes: Long,
+        override val deleteFromPhone: Boolean = false,
+    ) : DownloadsConfirm
 }
 
 /** The top bar's action on every download of the list. */
@@ -99,6 +141,41 @@ sealed interface DownloadsEvent {
 
     /** The "Automatic download" row. */
     data object OpenAutomaticDownload : DownloadsEvent
+
+    /** A long press on a row, or a tap in selection mode: the row's file is selected, or no longer. */
+    data class ToggleSelected(
+        val row: DownloadRow,
+    ) : DownloadsEvent
+
+    /** "Select all": every file of the part shown, those not loaded too. */
+    data object SelectAll : DownloadsEvent
+
+    /** Close, or back: selection mode ends. */
+    data object CloseSelection : DownloadsEvent
+
+    /** The selection bar's Pause ([paused]) or Resume, for the selected files that allow it. */
+    data class SetSelectedPaused(
+        val paused: Boolean,
+    ) : DownloadsEvent
+
+    /** The selection bar's "Remove from downloads", or "Delete from phone" ([deleteFromPhone]): it asks first. */
+    data class RemoveSelected(
+        val deleteFromPhone: Boolean,
+    ) : DownloadsEvent
+
+    /** The overflow menu's "Clear downloaded": it asks first. */
+    data object ClearDownloaded : DownloadsEvent
+
+    /** "Clear downloaded"'s choice in its dialog. */
+    data class ChooseDeleteFromPhone(
+        val deleteFromPhone: Boolean,
+    ) : DownloadsEvent
+
+    /** The dialog's confirm button. */
+    data object ConfirmRemoval : DownloadsEvent
+
+    /** The dialog was dismissed. */
+    data object DismissRemoval : DownloadsEvent
 }
 
 /** One-off effects of `DownloadsViewModel`, handled by the page once each. */
@@ -111,6 +188,12 @@ sealed interface DownloadsEffect {
 
     /** Opens Data and storage → Automatic download. */
     data object OpenAutomaticDownload : DownloadsEffect
+
+    /** Files left the list: [count] of them, and [freedBytes] freed where they were deleted from the phone too. */
+    data class Removed(
+        val count: Int,
+        val freedBytes: Long?,
+    ) : DownloadsEffect
 
     /** An action failed: [error] is why, for a snackbar. */
     data class Failed(

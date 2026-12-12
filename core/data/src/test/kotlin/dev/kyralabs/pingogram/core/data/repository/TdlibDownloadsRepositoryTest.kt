@@ -94,9 +94,10 @@ class TdlibDownloadsRepositoryTest {
         }
 
     @Test
-    fun `a page holds each file with its message, name, size and dates, the counts and the next offset`() =
+    fun `a page holds each file with its message, name, sizes and dates, the counts and the next offset`() =
         runTest {
-            val pdf = document(fileName = "Report.pdf", file = file(id = 40, size = 4_500_000))
+            val pdf =
+                document(fileName = "Report.pdf", file = file(id = 40, size = 4_500_000, downloadedSize = 4_500_000))
             answer(download(40, messageDocument(pdf), completeDate = 1_700_000_200), next = "next")
 
             val page = repository().page(DownloadsFilter.Downloaded).page()
@@ -110,6 +111,7 @@ class TdlibDownloadsRepositoryTest {
                     name = "Report.pdf",
                     mimeType = "application/pdf",
                     size = 4_500_000,
+                    onPhone = 4_500_000,
                     thumbnail = null,
                     minithumbnail = null,
                     addedAt = 1_700_000_100,

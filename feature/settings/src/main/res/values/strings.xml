@@ -1270,6 +1270,23 @@
     <string name="settings_proxy_use">Use proxy</string>
     <string name="settings_proxy_use_summary">Connect to Telegram through a proxy server</string>
     <string name="settings_proxy_add">Add proxy</string>
+    <string name="settings_proxy_paste">Paste proxies</string>
+    <!-- Under "Paste proxies": the clipboard is read only when the row is tapped. -->
+    <string name="settings_proxy_paste_summary">Add every proxy link you copied</string>
+    <!-- Snackbar: the clipboard holds no tg://proxy, t.me/proxy or t.me/socks link. -->
+    <string name="settings_proxy_paste_none">No proxy links in the clipboard</string>
+    <!-- Snackbar after "Paste proxies". -->
+    <plurals name="settings_proxy_pasted">
+        <item quantity="one">Added %1$d proxy</item>
+        <item quantity="other">Added %1$d proxies</item>
+    </plurals>
+    <!-- Snackbar after "Paste proxies": links to proxies the list has already. -->
+    <plurals name="settings_proxy_pasted_known">
+        <item quantity="one">%1$d was already in your list</item>
+        <item quantity="other">%1$d were already in your list</item>
+    </plurals>
+    <!-- Snackbar after "Paste proxies": "Added 2 proxies · 1 was already in your list". -->
+    <string name="settings_proxy_pasted_both">%1$s · %2$s</string>
     <string name="settings_proxy_section">Your proxies</string>
     <string name="settings_proxy_footer">Pingogram connects to Telegram through the proxy you pick. The proxy’s owner can see that you use Telegram, and from which address, but not your messages.</string>
     <!-- A proxy's address and port, e.g. "proxy.example.org:1080". -->

@@ -135,7 +135,7 @@ internal fun RestorePromptCard(
             TextButton(onClick = { onEvent(RestorePromptEvent.NotNow) }, shapes = ButtonDefaults.shapes()) {
                 Text(
                     stringResource(R.string.restore_prompt_not_now),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
             val fromFolder = state is RestorePromptUiState.FromFolder

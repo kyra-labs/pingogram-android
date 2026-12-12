@@ -120,7 +120,7 @@ internal fun CardHeader(card: CatchUpCard) {
                 text = card.title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMediumEmphasized.userContent,
+                style = MaterialTheme.typography.titleMedium.userContent,
             )
             Text(
                 text = cardMeta(card, resources),
@@ -199,7 +199,7 @@ private fun CardMessages(
 }
 
 /**
- * "Meera" on its own line in their hue's ink (§13.6, `labelLargeEmphasized`), then the text and the time in
+ * "Meera" on its own line in their hue's ink (§13.6, `labelLarge`), then the text and the time in
  * `labelSmall`; one item for screen readers.
  */
 @Composable
@@ -220,7 +220,7 @@ private fun CardMessage(message: CatchUpMessage) {
                 color = MaterialTheme.pingogramColors.senderHues[message.senderHue].ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelLargeEmphasized.userContent,
+                style = MaterialTheme.typography.labelLarge.userContent,
             )
         }
         Row(
