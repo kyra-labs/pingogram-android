@@ -18,6 +18,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   or after the one playing (for a song, the chat's song before or after it).
 - The notification of a voice message playing says who sent it and in which chat (a song: its title and performer),
   and tapping it opens that chat at the message.
+- A player pill under a conversation's top bar shows the voice message or song playing from another chat, or from
+  this one while its message is off the screen: play or pause, its speed, the next one, stop, and its two lines go to
+  the message. Phones in portrait leave Previous to the notification; wider windows show it too.
 - Settings → Data and storage → Proxy → "Paste proxies" adds every proxy link you copied (`tg://proxy`, `t.me/proxy`,
   `t.me/socks`) that isn't in your list yet. The clipboard is read only when you tap it, and none of them is turned on.
 - Settings → Chats → Chat list → "Catch up", on by default: off, the top of Chats no longer offers Catch-up.

@@ -596,6 +596,11 @@ class ChatViewModel internal constructor(
      */
     val customEmoji: StateFlow<ImmutableMap<Long, CustomEmoji>> get() = customEmojis.customEmoji
 
+    private val shownMessages = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** The messages the list shows now ([ChatEvent.MessagesVisible]): the player pill gives way to its own message. */
+    val visibleMessageIds: StateFlow<Set<Long>> = shownMessages.asStateFlow()
+
     private val nextChannels =
         ChatNextChannel(chatId, topic, threadRepositories, viewModelScope) { effectChannel.trySend(it) }
 
@@ -1244,6 +1249,7 @@ class ChatViewModel internal constructor(
      * ([ChatPlaces.Place.shown]).
      */
     private fun onMessagesVisible(messageIds: Set<Long>) {
+        shownMessages.value = messageIds
         views.setVisible(messageIds)
         pinned.setVisible(messageIds)
         translation.setVisible(messageIds)
