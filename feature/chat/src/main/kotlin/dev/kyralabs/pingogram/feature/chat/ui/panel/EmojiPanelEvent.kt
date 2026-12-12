@@ -22,9 +22,15 @@ sealed interface EmojiPanelEvent {
         val setIds: List<Long>,
     ) : EmojiPanelEvent
 
-    /** The composer's text is now [text]: one emoji alone suggests its stickers ([EmojiPanelUiState.suggestions]). */
+    /**
+     * The composer's text is now [text], the cursor at [cursor], typed in [languages] (IETF tags, the preferred first):
+     * one emoji alone suggests its stickers ([EmojiPanelUiState.suggestions]), a ":" word before the cursor emoji
+     * ([EmojiPanelUiState.emojiSuggestions]).
+     */
     data class TextChanged(
         val text: String,
+        val cursor: Int = text.length,
+        val languages: List<String> = emptyList(),
     ) : EmojiPanelEvent
 
     /** "Try again" after the stickers could not be loaded. */
