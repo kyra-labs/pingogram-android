@@ -14,7 +14,7 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 
 /**
- * "3 of 120" on a full pill of `onMediaOverlay` at a sixth of its strength, `labelLargeEmphasized` with tabular
+ * "3 of 120" on a full pill of `onMediaOverlay` at a sixth of its strength, `labelLarge` with tabular
  * figures, a chip's height (`FilterChipDefaults.Height`), so it reads as a counter over any photo.
  */
 @Composable
@@ -31,7 +31,7 @@ internal fun PositionChip(text: String) {
                 .padding(horizontal = MaterialTheme.spacing.medium),
         color = onOverlay,
         maxLines = 1,
-        style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
     )
 }
 

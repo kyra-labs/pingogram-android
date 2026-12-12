@@ -243,7 +243,7 @@ private fun PickableStory(
         )
         Text(
             text = story.date,
-            style = MaterialTheme.typography.labelSmallEmphasized,
+            style = MaterialTheme.typography.labelSmall,
             color = overlay.onMediaOverlay,
             maxLines = 1,
             modifier =

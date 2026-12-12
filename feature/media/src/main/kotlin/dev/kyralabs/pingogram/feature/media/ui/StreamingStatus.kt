@@ -126,7 +126,7 @@ private fun StatusText(
         Text(
             title,
             color = colors.onMediaOverlay,
-            style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
             textAlign = TextAlign.Center,
         )
         if (detail != null) {
