@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.domain.repository
 
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.EmojiGroup
+import dev.kyralabs.pingogram.core.domain.model.EmojiKeyword
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -30,3 +31,19 @@ interface RecentEmojiRepository {
 
 /** How many recent emoji the panel keeps: about four rows of a phone's panel. */
 const val MAX_RECENT_EMOJI = 32
+
+/**
+ * Emoji by keyword, for the composer's suggestions after a ":" (`REQUIREMENTS.md` FR-C5), from the keyword lists
+ * Telegram keeps for each language, which TDLib downloads once and then reads from its database.
+ */
+interface EmojiSearchRepository {
+    /**
+     * The emoji with a keyword that begins with [text] in the user's [languages] (IETF tags, the preferred first; may
+     * be empty): those whose keyword is [text] itself first, then by the keyword's length, each emoji once. Fails as
+     * TDLib's request does (no network the first time a language's list is needed).
+     */
+    suspend fun searchEmojis(
+        text: String,
+        languages: List<String>,
+    ): Outcome<List<EmojiKeyword>>
+}

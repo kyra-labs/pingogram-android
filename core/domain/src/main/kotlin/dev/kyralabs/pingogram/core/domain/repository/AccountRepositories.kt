@@ -206,6 +206,8 @@ interface AccountRepositories {
 
     fun stickerRepository(): StickerRepository
 
+    fun emojiSearchRepository(): EmojiSearchRepository
+
     fun savedGifRepository(): SavedGifRepository
 
     fun savedMessagesTagRepository(): SavedMessagesTagRepository
