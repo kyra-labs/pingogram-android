@@ -25,18 +25,15 @@ import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageThreadRepository
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
-import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PollRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.ActionContext
-import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFiles
-import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.ChatLookup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
@@ -47,11 +44,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.DeleteMessagesDialog
 import dev.kyralabs.pingogram.feature.chat.ui.MessageActionsSheet
 import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
+import dev.kyralabs.pingogram.feature.chat.ui.ScreenPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
 import dev.kyralabs.pingogram.feature.chat.ui.groupOf
 import dev.kyralabs.pingogram.feature.chat.ui.isGroup
 import dev.kyralabs.pingogram.feature.chat.ui.openLocation
-import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersSheet
 import dev.kyralabs.pingogram.feature.chat.ui.poll.StopPollDialog
@@ -102,8 +99,8 @@ import javax.inject.Inject
  * - **A photo, video or GIF** tapped opens in the media viewer ([PinnedPageEffect.OpenMedia]); tapped spoilers show.
  * - **Documents** download and stop as the conversation's do ([ChatFiles], their states in [transfers]); a downloaded
  *   one opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
- * - **Voice messages, songs and round videos** play on a player of the page's own ([ChatPlayback]), as in the
- *   conversation, into [PinnedPageUiState.playback]; they pause when the page stops ([PinnedPageEvent.Stopped]).
+ * - **Voice messages, songs and round videos** play as in the conversation ([ScreenPlayback]), one at a time in the
+ *   app, into [PinnedPageUiState.playback]; what the page played pauses when it stops ([PinnedPageEvent.Stopped]).
  * - **Names** open as in the conversation ([PinnedNames]): a sender's profile, a chat a message names, a mention and
  *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
  *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message. So do a message's thread of
@@ -130,8 +127,7 @@ class PinnedMessagesViewModel internal constructor(
     userRepository: UserRepository,
     messageRepository: MessageRepository,
     fileRepository: FileRepository,
-    audioPlayer: AudioPlayer,
-    playbackSettings: PlaybackSettingsRepository,
+    chatPlayback: ChatPlayback,
     searchRepository: SearchRepository,
     threadRepository: MessageThreadRepository,
     pollRepository: PollRepository,
@@ -142,7 +138,6 @@ class PinnedMessagesViewModel internal constructor(
     timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
     locale: () -> Locale,
-    log: ChatLog,
 ) : ViewModel() {
     @Inject
     constructor(
@@ -152,8 +147,7 @@ class PinnedMessagesViewModel internal constructor(
         userRepository: UserRepository,
         messageRepository: MessageRepository,
         fileRepository: FileRepository,
-        audioPlayer: AudioPlayer,
-        playbackSettings: PlaybackSettingsRepository,
+        chatPlayback: ChatPlayback,
         searchRepository: SearchRepository,
         threadRepository: MessageThreadRepository,
         pollRepository: PollRepository,
@@ -172,8 +166,7 @@ class PinnedMessagesViewModel internal constructor(
         userRepository,
         messageRepository,
         fileRepository,
-        audioPlayer,
-        playbackSettings,
+        chatPlayback,
         searchRepository,
         threadRepository,
         pollRepository,
@@ -184,7 +177,6 @@ class PinnedMessagesViewModel internal constructor(
         timePatterns,
         dispatcher,
         Locale::getDefault,
-        AndroidChatLog,
     )
 
     private val effectChannel = Channel<PinnedPageEffect>(Channel.BUFFERED)
@@ -242,15 +234,13 @@ class PinnedMessagesViewModel internal constructor(
         )
 
     private val playback =
-        ChatPlayback(
-            player = audioPlayer,
-            files = fileRepository,
-            settings = playbackSettings,
-            scope = viewModelScope,
-            history = { pins.first().loaded.let { ChatHistory(it.toImmutableList(), reachedStart = true) } },
-            onError = { effectChannel.trySend(PinnedPageEffect.ShowError(it)) },
-            onPlaybackFailed = { effectChannel.trySend(PinnedPageEffect.PlaybackFailed) },
-            log = log,
+        ScreenPlayback(
+            playback = chatPlayback,
+            chatId = chatId,
+            topic = topic,
+            loaded = { pins.first().loaded.let { ChatHistory(it.toImmutableList(), reachedStart = true) } },
+            showError = { effectChannel.trySend(PinnedPageEffect.ShowError(it)) },
+            showPlaybackFailed = { effectChannel.trySend(PinnedPageEffect.PlaybackFailed) },
         )
 
     /** Where the round video message playing shows its picture: the surface its bubble draws; null when it has none. */

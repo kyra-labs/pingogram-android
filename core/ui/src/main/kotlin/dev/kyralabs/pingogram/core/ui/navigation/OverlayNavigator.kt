@@ -216,7 +216,8 @@ fun OverlayHost(
 
 /**
  * One overlay, [visible] while on the back stack, fading in (at once when [restored] with the back stack) and out on
- * the default effects spring; Navigation hears when it came in or went out.
+ * the default effects spring; Navigation hears when it came in or went out. Leaving while it hides the screen below,
+ * it goes out a frame later, after that screen is placed again ([rememberExitReleased]).
  *
  * Its content is composed hidden first (the transition at [EnterExitState.PreEnter]), and comes in once it is ready: as
  * soon as nothing in it holds the way in back ([PostponeOverlayEnter]), a frame after it first composed, or after
@@ -234,14 +235,9 @@ private fun OverlayEntry(
     val destination = entry.destination as OverlayNavigator.Destination
     val gate = remember { OverlayEnterGate() }
     val started = rememberEnterStarted(gate, restored)
-    val target =
-        when {
-            !visible -> EnterExitState.PostExit
-            started -> EnterExitState.Visible
-            else -> EnterExitState.PreEnter
-        }
+    val exitReleased = rememberExitReleased(visible)
     val state = remember { MutableTransitionState(if (restored) EnterExitState.Visible else EnterExitState.PreEnter) }
-    state.targetState = target
+    state.targetState = overlayTarget(visible, exitReleased, started)
     val transition = rememberTransition(state, label = "overlay")
     val motionScheme = MaterialTheme.motionScheme
     // In on the default effects spring, out on the fast one, as every fade (docs/DESIGN_SYSTEM.md §5.1, Q-02).
@@ -263,7 +259,7 @@ private fun OverlayEntry(
         // The overlay's fade multiplies each of its draws' alpha (ModulateAlpha) instead of rendering the whole window
         // into an offscreen buffer first in every frame of the fade, as a plain alpha layer does: its content is a
         // scrim and what is over it, and the media a container transform shares is drawn in the transform's own overlay
-        // with its own crossfade (docs/audit/performance-review-2026-11.md, M1).
+        // with its own fade (docs/audit/performance-review-2026-11.md, M1).
         Box(
             Modifier
                 .fillMaxSize()
@@ -277,7 +273,8 @@ private fun OverlayEntry(
             }
         }
     }
-    val settled = state.isIdle && (state.currentState == EnterExitState.Visible || gone)
+    // Not while its way out is held at Visible: it has not gone yet.
+    val settled = if (visible) state.isIdle && state.currentState == EnterExitState.Visible else gone
     ShownInFullEffect(visible, state)
     if (settled) {
         LaunchedEffect(visible) { completeTransition(navigator, entry, visible, saveableStateHolder) }
@@ -294,6 +291,22 @@ private fun OverlayEntry(
         }
     }
 }
+
+/**
+ * Where an overlay's transition goes: out once it left the back stack (not [visible]) and its way out may start
+ * ([exitReleased]), still shown in full meanwhile, while the screen it hid is placed again; in once its way in
+ * [started], and hidden until then.
+ */
+private fun overlayTarget(
+    visible: Boolean,
+    exitReleased: Boolean,
+    started: Boolean,
+): EnterExitState =
+    when {
+        !visible && exitReleased -> EnterExitState.PostExit
+        !visible || started -> EnterExitState.Visible
+        else -> EnterExitState.PreEnter
+    }
 
 /**
  * Tells Navigation that [entry]'s transition ended. Once it is gone (not [visible]), its content left the composition

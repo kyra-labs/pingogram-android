@@ -170,7 +170,7 @@ private fun ParticipantTile(
             Spacer(Modifier.height(MaterialTheme.spacing.extraSmall))
             Text(
                 name,
-                style = MaterialTheme.typography.labelLargeEmphasized.userContent,
+                style = MaterialTheme.typography.labelLarge.userContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,

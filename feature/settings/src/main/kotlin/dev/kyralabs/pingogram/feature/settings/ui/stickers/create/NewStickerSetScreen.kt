@@ -254,7 +254,7 @@ private fun StatusLine(
                 tint = color,
             )
         }
-        Text(text, color = color, style = MaterialTheme.typography.labelLargeEmphasized)
+        Text(text, color = color, style = MaterialTheme.typography.labelLarge)
     }
 }
 

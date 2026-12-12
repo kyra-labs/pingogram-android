@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Settings pages (`docs/DESIGN_SYSTEM.md` §13.10): the wide title, the rows' vivid badges in
- * turn, the chevrons of rows that open a page and the tinted destructive rows, as every page draws them through the
+ * turn and the tinted destructive rows, as every page draws them through the
  * shared parts. Light, dark, AMOLED black, high contrast, right to left and at the largest font scale. The standard
  * look's goldens of each page are unchanged.
  */
