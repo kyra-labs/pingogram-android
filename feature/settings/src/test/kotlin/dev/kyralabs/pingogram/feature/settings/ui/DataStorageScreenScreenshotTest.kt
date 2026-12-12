@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.settings.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.kyralabs.pingogram.core.domain.model.DownloadCounts
 import dev.kyralabs.pingogram.core.domain.model.DownloadsFolder
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.repository.CallDataSaving
@@ -111,10 +112,19 @@ class DataStorageScreenScreenshotTest {
     @Config(qualifiers = TALL)
     fun proxyOffDark() = capture("proxyOffDark", ThemeMode.Dark, withProxy(on = false))
 
-    /** "Downloads" above Automatic download: files go to Download/Pingogram, so the gallery switch is disabled. */
+    /**
+     * "Downloads" above Automatic download: the Downloads page's row, "3 downloading · 14 downloaded"; files go to
+     * Download/Pingogram, so the gallery switch is disabled.
+     */
     @Test
     @Config(qualifiers = TALL)
-    fun downloadsLight() = capture("downloadsLight", ThemeMode.Light, downloadsFolder = DownloadsFolder.Default)
+    fun downloadsLight() =
+        capture(
+            "downloadsLight",
+            ThemeMode.Light,
+            downloadsFolder = DownloadsFolder.Default,
+            downloadCounts = DownloadCounts(active = 2, paused = 1, completed = 14),
+        )
 
     /** A folder of the user's, kept out of the gallery, with "Use Download/Pingogram" below it. */
     @Test
@@ -165,6 +175,7 @@ class DataStorageScreenScreenshotTest {
         state: DataStorageUiState = SettingsPreviewData.storage,
         callDataSaving: CallDataSaving? = null,
         downloadsFolder: DownloadsFolder? = null,
+        downloadCounts: DownloadCounts? = null,
     ) = composeRule.captureScreen(javaClass, name, themeMode) {
         DataStorageScreen(
             state = state,
@@ -175,6 +186,8 @@ class DataStorageScreenScreenshotTest {
             onBack = {},
             callDataSaving = callDataSaving,
             downloadsFolder = downloadsFolder,
+            downloadCounts = downloadCounts,
+            onOpenDownloads = downloadCounts?.let { {} },
         )
     }
 }

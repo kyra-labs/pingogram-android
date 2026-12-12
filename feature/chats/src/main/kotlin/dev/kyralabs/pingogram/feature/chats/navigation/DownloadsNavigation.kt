@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chats.navigation
 
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import dev.kyralabs.pingogram.feature.chats.ui.downloads.DownloadsRoute
@@ -22,4 +23,9 @@ fun NavGraphBuilder.downloadsScreen(
             onOpenAutomaticDownload = onOpenAutomaticDownload,
         )
     }
+}
+
+/** Pushes Downloads above what shows, once. */
+fun NavController.navigateToDownloads() {
+    navigate(DownloadsDestination) { launchSingleTop = true }
 }
