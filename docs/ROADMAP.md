@@ -413,7 +413,7 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 - [ ] Play listing: Ads answered "No", as `docs/PLAY_STORE.md` says, with the sponsored-messages note for the reviewer
   (the owner, in Play Console)
 - [ ] CJK text as bold as the text beside it (#1403; owner decision 2026-12-10), in this order:
-  1. The phone's own CJK fallback font gets each style's weight (no font bundled)
+  1. The phone's own CJK fallback font gets each style's weight (no font bundled); done 2026-12-12
   2. Measured on a Pixel (Noto Sans CJK) and a Samsung (its own CJK font): CJK bold beside Latin bold, in chat names,
      titles and message text, with screenshots
   3. Only if it still looks thin: an ADR for Noto Sans CJK as the app's own fallback (`Typeface.CustomFallbackBuilder`,

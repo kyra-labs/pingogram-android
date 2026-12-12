@@ -22,6 +22,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Chinese, Japanese and Korean text in bold titles, unread chat names and buttons is as bold as the Latin beside it
+  on Android 10 and later, in the phone's own font, where it used to stay regular.
 - Tab and page titles ("Chats", "Contacts", "Privacy and security") are set at the font's normal width,
   as round and bold as before, so long titles and translations keep their line.
 - Unread chat names, filled buttons and other emphasized titles and labels are bold, so they stand apart from read
