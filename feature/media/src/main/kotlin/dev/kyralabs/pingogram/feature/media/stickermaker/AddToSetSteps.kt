@@ -364,7 +364,7 @@ private fun NameCheck(draft: NewSetDraft) {
         text = text,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = color,
-        style = MaterialTheme.typography.labelLargeEmphasized,
+        style = MaterialTheme.typography.labelLarge,
     )
 }
 
