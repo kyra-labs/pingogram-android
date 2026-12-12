@@ -20,7 +20,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -79,6 +81,27 @@ class DocumentDownloadsFolderRepository
                 if (done) Outcome.Success(Unit) else Outcome.Failure(DomainError.FileUnavailable)
             }
 
+        /**
+         * Copies [source] into the chosen folder as [name] of [mimeType], the provider numbering a name that is taken:
+         * [FolderSave.Saved]; [FolderSave.NoFolder] while Download/Pingogram is used; [FolderSave.Unreachable] when the
+         * folder cannot be written, a file half written deleted.
+         */
+        internal suspend fun save(
+            source: File,
+            name: String,
+            mimeType: String,
+        ): FolderSave =
+            withContext(io) {
+                val treeUri = settings.folder.first()?.treeUri ?: return@withContext FolderSave.NoFolder
+                val document = guardedOrNull { documents.create(treeUri, name, mimeType) }
+                val written =
+                    document?.let { created ->
+                        guardedOrNull { documents.openOutput(created).use { output -> source.copyInto(output) } }
+                    }
+                if (document != null && written == null) guardedOrNull { documents.delete(document) }
+                if (written != null) FolderSave.Saved else FolderSave.Unreachable
+            }
+
         /** Gives back the grant to folder [treeUri]. */
         private fun release(treeUri: String) {
             guardedOrNull { documents.releaseGrant(treeUri) }
@@ -113,6 +136,12 @@ class DocumentDownloadsFolderRepository
             const val NO_MEDIA = ".nomedia"
         }
     }
+
+/** What came of saving a file into the chosen folder ([DocumentDownloadsFolderRepository.save]). */
+internal enum class FolderSave { Saved, NoFolder, Unreachable }
+
+/** Copies this file into [output], answering how many bytes. */
+private fun File.copyInto(output: OutputStream): Long = inputStream().use { it.copyTo(output) }
 
 /** Folder [treeUri]'s name; null when it is gone or cannot be read. */
 private fun BackupDocuments.folderNameOrNull(treeUri: String): String? = guardedOrNull { folderName(treeUri) }
