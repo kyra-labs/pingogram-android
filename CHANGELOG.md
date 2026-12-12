@@ -41,6 +41,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- The chat list no longer stutters a moment after it stops scrolling, and a forum's topics no longer load again
+  each time another forum comes into view.
 - Forwarding: "Hide sender's name" and "Hide captions" now sit under the sheet's title as chips, before you pick a
   chat, instead of below the chat list after it.
 - Libraries updated: Material 3 to the stable `1.5.0`, so Pingogram no longer uses a pre-release of it.
