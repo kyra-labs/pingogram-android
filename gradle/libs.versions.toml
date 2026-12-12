@@ -45,7 +45,7 @@ camerax = "1.6.2"
 # Coil 3 image loading, without any coil-network-* artifact: images come only from TDLib's local files
 # (core:ui TdlibFileFetcher), so Coil makes no network calls of its own (REQUIREMENTS.md §6.2).
 coil = "3.6.3"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 # LeakCanary in debug builds only (docs/PERFORMANCE.md §9; approved by the owner 2026-10-27: about 1 MB, no network):
 # it watches destroyed activities, fragments, view models and services, dumps the heap and shows the leaks it finds on
 # the device. :app's debugImplementation; check<Variant>NoDebugTools keeps it out of every other build type.
