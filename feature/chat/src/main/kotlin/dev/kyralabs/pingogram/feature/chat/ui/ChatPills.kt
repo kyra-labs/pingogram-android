@@ -47,7 +47,7 @@ internal fun DatePill(
     modifier: Modifier = Modifier,
     floating: Boolean = false,
 ) {
-    // The floating pill: surfaceContainerHigh, its text onSurface and emphasized (§13.5).
+    // The floating pill: surfaceContainerHigh, its text onSurface (§13.5).
     val colors = MaterialTheme.colorScheme
     Text(
         text = text,
@@ -59,7 +59,7 @@ internal fun DatePill(
                 ).padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.extraSmall),
         color = if (floating) colors.onSurface else colors.onSurfaceVariant,
         maxLines = 1,
-        style = MaterialTheme.typography.run { if (floating) labelLargeEmphasized else labelLarge },
+        style = MaterialTheme.typography.labelLarge,
     )
 }
 

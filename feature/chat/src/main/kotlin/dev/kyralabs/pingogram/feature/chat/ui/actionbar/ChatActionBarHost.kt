@@ -115,12 +115,12 @@ internal fun BlockAlert(
                 shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) {
-                Text(stringResource(R.string.action_bar_block), style = MaterialTheme.typography.labelLargeEmphasized)
+                Text(stringResource(R.string.action_bar_block), style = MaterialTheme.typography.labelLarge)
             }
         },
         dismissButton = {
             TextButton(onClick = { onEvent(ActionBarEvent.DismissBlock) }, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.action_bar_cancel), style = MaterialTheme.typography.labelLargeEmphasized)
+                Text(stringResource(R.string.action_bar_cancel), style = MaterialTheme.typography.labelLarge)
             }
         },
         icon = { Icon(painter = painterResource(R.drawable.ic_block), contentDescription = null) },

@@ -78,7 +78,7 @@ internal fun DeleteMessagesAlert(
             ) {
                 Text(
                     stringResource(R.string.message_delete_confirm),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },
@@ -86,7 +86,7 @@ internal fun DeleteMessagesAlert(
             TextButton(onClick = onDismiss) {
                 Text(
                     stringResource(R.string.message_delete_cancel),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },

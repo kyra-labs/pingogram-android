@@ -54,7 +54,7 @@ internal fun PagesState(
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.chat_retry), style = MaterialTheme.typography.labelLargeEmphasized)
+                Text(stringResource(R.string.chat_retry), style = MaterialTheme.typography.labelLarge)
             }
         } else {
             DelayedLoadingIndicator()

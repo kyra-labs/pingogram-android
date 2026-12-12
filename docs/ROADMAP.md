@@ -389,7 +389,7 @@ Design changes, each shown in before and after screenshots first:
 - [x] No trailing chevrons on settings rows
 - [x] No blur or gradient behind the floating navigation bar
 - [x] The predictive back preview keeps the leaving screen opaque and only scales it (PB-01, the audit's small option)
-- [ ] Emphasized type only for unread, selected and primary items (TY-03, TY-04)
+- [x] Emphasized type only for unread, selected and primary items (TY-03, TY-04)
 
 Ripples stay the platform's own, as overscroll does: One UI draws its own effect.
 

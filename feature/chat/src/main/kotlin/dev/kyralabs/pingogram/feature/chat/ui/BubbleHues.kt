@@ -128,7 +128,7 @@ internal fun RolePill(
                 .padding(horizontal = spacing.small),
         color = content,
         maxLines = 1,
-        style = MaterialTheme.typography.labelSmallEmphasized,
+        style = MaterialTheme.typography.labelSmall,
     )
 }
 
