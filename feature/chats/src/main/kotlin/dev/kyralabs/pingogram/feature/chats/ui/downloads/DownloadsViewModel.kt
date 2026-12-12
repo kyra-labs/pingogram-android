@@ -137,6 +137,7 @@ class DownloadsViewModel internal constructor(
             DownloadsEvent.CloseSelection -> selection.clear()
             is DownloadsEvent.SetSelectedPaused -> selection.setPaused(event.paused)
             is DownloadsEvent.RemoveSelected -> removal.askRemoveSelected(event.deleteFromPhone, loadedStates())
+            is DownloadsEvent.RemoveFile -> removal.askRemove(event.row, event.deleteFromPhone)
             DownloadsEvent.ClearDownloaded -> removal.askClearDownloaded()
             is DownloadsEvent.ChooseDeleteFromPhone -> removal.choose(event.deleteFromPhone)
             DownloadsEvent.ConfirmRemoval -> removal.confirm()

@@ -132,6 +132,7 @@ class CallService : Service() {
         foreground = true
         try {
             ServiceCompat.startForeground(this, CallNotifications.ID, notification, types())
+            CallServiceForeground.running.value = true
             // types() includes mediaProjection from Android 10 on: before, there are no types to wait for.
             ScreenCaptureForeground.running.value = screen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         } catch (
@@ -181,12 +182,14 @@ class CallService : Service() {
     private fun stop() {
         // Started for the foreground, it must have entered it before it stops.
         if (!foreground) runInForeground(notifications.immediate())
+        CallServiceForeground.running.value = false
         setProximity(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        CallServiceForeground.running.value = false
         ScreenCaptureForeground.running.value = false
         setProximity(false)
         scope.cancel()
@@ -238,6 +241,15 @@ class CallService : Service() {
                 return reached && withTimeoutOrNull(SCREEN_TIMEOUT) { running.first { it == on } } != null
             }
         }
+}
+
+/**
+ * Whether the call service runs in the foreground now: from the moment it gets there (starting it takes a moment, and
+ * from the background Android may refuse it) until it stops. Only then may [CallNotifications] post a call-style
+ * notification without a full-screen intent; Android refuses one otherwise.
+ */
+internal object CallServiceForeground {
+    val running = MutableStateFlow(false)
 }
 
 /** Whether the call service runs as `mediaProjection` now, which a screen's capture waits for. */

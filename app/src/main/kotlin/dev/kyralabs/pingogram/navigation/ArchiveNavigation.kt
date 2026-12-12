@@ -6,18 +6,20 @@ import dev.kyralabs.pingogram.core.navigation.ArchiveSettingsRoute
 import dev.kyralabs.pingogram.core.navigation.ChatFolderEditRoute
 import dev.kyralabs.pingogram.core.navigation.ChatFoldersRoute
 import dev.kyralabs.pingogram.core.navigation.ChatRoute
+import dev.kyralabs.pingogram.core.navigation.DataStorageRoute
 import dev.kyralabs.pingogram.core.navigation.ForwardRoute
 import dev.kyralabs.pingogram.feature.chats.navigation.archiveScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.archiveSettingsScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.catchUpScreen
+import dev.kyralabs.pingogram.feature.chats.navigation.downloadsScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.draftsScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.mentionsScreen
 import dev.kyralabs.pingogram.feature.chats.navigation.unansweredScreen
 
 /**
  * The archived chats, pushed above the Chats tab as a conversation is, and their settings, pushed above them, and
- * Catch-up, Mentions & replies, Drafts and Unanswered; a chat opens with [openChat], a topic a forum's row names
- * pushed as its chat would be, and a mention or reply pushes its chat at the message.
+ * Catch-up, Mentions & replies, Drafts, Unanswered and Downloads; a chat opens with [openChat], a topic a forum's row
+ * names pushed as its chat would be, and a mention, a reply or a download pushes its chat at the message.
  */
 internal fun NavGraphBuilder.archive(
     navController: NavHostController,
@@ -47,6 +49,14 @@ internal fun NavGraphBuilder.archive(
         onReply = { chatId ->
             navController.navigate(ChatRoute(chatId, focusComposer = true)) { launchSingleTop = true }
         },
+    )
+    // Downloads: a file's message pushes its chat at it, "Automatic download" Data and storage above the page.
+    downloadsScreen(
+        onBack = { navController.popBackStack() },
+        onOpenMessage = { chatId, messageId ->
+            navController.navigate(ChatRoute(chatId, messageId)) { launchSingleTop = true }
+        },
+        onOpenAutomaticDownload = { navController.navigate(DataStorageRoute) { launchSingleTop = true } },
     )
 }
 

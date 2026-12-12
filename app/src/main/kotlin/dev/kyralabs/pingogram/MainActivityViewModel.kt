@@ -257,6 +257,9 @@ sealed interface PageToOpen {
     /** Catch-up, from the Daily digest's notification (`REQUIREMENTS.md` FR-X23). */
     data object CatchUp : PageToOpen
 
+    /** The Downloads page, from the transfers notification while files download. */
+    data object Downloads : PageToOpen
+
     /** The Chats tab with its Focus switcher, from the Focus tile's long press. */
     data object FocusSwitcher : PageToOpen
 

@@ -74,8 +74,6 @@ data class ChatUiState(
     val unreadCount: Int = 0,
     /** Unread messages that mention the user, for the "Jump to mention" (§13.5). */
     val unreadMentionCount: Int = 0,
-    /** The group's member count, which decides the automatic group bubbles (§13.6); null else. */
-    val groupMemberCount: Int? = null,
     /** Who is typing in a group, for the typing bubble (§13.6); null while nobody is. */
     val typing: TypingBubble? = null,
     val transfers: ChatTransfers = ChatTransfers.None,

@@ -82,7 +82,6 @@ internal class ChatStateMapper(
             unreadCount = chat.unreadCount,
             unreadMentionCount = chat.unreadMentionCount,
             showsUpdateLink = !appInfo.isFromAppStore,
-            groupMemberCount = group.memberCount.takeIf { chat.isGroup },
             typing = if (chat.isGroup) typingBubble(chatSources.actions, people, header) else null,
             composer = if (canWrite) composer.withBar(bar, options, premium) else composer,
             // A message deleted meanwhile takes its sheet with it.

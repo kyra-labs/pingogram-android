@@ -3,7 +3,6 @@ package dev.kyralabs.pingogram.feature.chat.ui.pinned
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
-import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -28,18 +27,14 @@ import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
-import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.BASIC_GROUP_ID
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.CHANNEL_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ME
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.NOW
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
-import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.SUPERGROUP_ID
-import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.basicGroup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.channelChat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.replyTo
-import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.supergroup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
@@ -49,7 +44,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.FakeAudioPlayer
 import dev.kyralabs.pingogram.feature.chat.ui.FakeChatRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeFileRepository
-import dev.kyralabs.pingogram.feature.chat.ui.FakeGroupRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageThreadRepository
@@ -118,7 +112,6 @@ class PinnedMessagesViewModelTest {
     private val polls = FakePollRepository()
     private val threads = FakeMessageThreadRepository()
     private val actions = FakeMessageActionRepository()
-    private val groups = FakeGroupRepository()
     private val jumps = PinnedJumps()
     private val clock = FakeWallClock(NOW)
 
@@ -152,7 +145,6 @@ class PinnedMessagesViewModelTest {
                 searchRepository = search,
                 threadRepository = threads,
                 pollRepository = polls,
-                groupRepository = groups,
                 actions = actions,
                 jumps = jumps,
                 clock = clock,
@@ -198,24 +190,6 @@ class PinnedMessagesViewModelTest {
             text(1, "Welcome to the beta", NOW.minus(Duration.ofDays(40))).copy(isPinned = true),
         )
     }
-
-    @Test
-    fun `a group's size picks its bubbles' colors as in the conversation, and a channel has none`() =
-        runTest {
-            chats.setChats(chat(PRIVATE_CHAT, type = ChatType.BasicGroup(BASIC_GROUP_ID)))
-            groups.basicGroupMap.value = mapOf(BASIC_GROUP_ID to basicGroup(memberCount = 3))
-            val viewModel = viewModel()
-            assertEquals(3, viewModel.uiState.value.groupMemberCount)
-
-            groups.basicGroupMap.value = mapOf(BASIC_GROUP_ID to basicGroup(memberCount = 120))
-            runCurrent()
-            assertEquals(120, viewModel.uiState.value.groupMemberCount)
-
-            groups.supergroupMap.value = mapOf(SUPERGROUP_ID to supergroup(memberCount = 900, isChannel = true))
-            chats.setChats(chat(PRIVATE_CHAT, type = ChatType.Supergroup(SUPERGROUP_ID, isChannel = true)))
-            runCurrent()
-            assertNull(viewModel.uiState.value.groupMemberCount)
-        }
 
     @Test
     fun `a pin another chat sent, as a linked channel's post, is named by that chat's title`() =

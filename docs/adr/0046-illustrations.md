@@ -76,7 +76,7 @@ The artwork has no text: titles stay in the app, translated.
    |---|---|
    | 01 | Chats tab, no chats (`chat_list_empty_title`) |
    | 02 | A conversation without messages (`chat_empty_title`); the chats' empty detail pane; a channel's direct messages with nobody writing (`direct_empty_title`) |
-   | 03 | No search results, a filter that leaves nothing, a search hint; the settings' empty detail pane; a chat that is not found (`chat_not_found_title`); no pinned messages (`pinned_empty_title`); a profile's shared media tab with nothing of its kind (`profile_media_empty_*`) |
+   | 03 | No search results, a filter that leaves nothing, a search hint; the settings' empty detail pane; a chat that is not found (`chat_not_found_title`); no pinned messages (`pinned_empty_title`); a profile's shared media tab with nothing of its kind (`profile_media_empty_*`); the Downloads page's parts without files (`downloads_empty_*`) |
    | 04 | Contacts tab, no contacts (`contacts_empty_title`); a group without members to show (`chat_info_members_empty`) |
    | 05 | Waiting for network, where a screen shows it as its state |
    | 06 | Every error state ("Something went wrong", with "Try again"): the dart against a soft `Cookie4Sided`; media that is no longer available (`media_unavailable_title`); a Mini App page that failed or is not secure (`miniapp_failed_title`, `miniapp_insecure_title`) |
