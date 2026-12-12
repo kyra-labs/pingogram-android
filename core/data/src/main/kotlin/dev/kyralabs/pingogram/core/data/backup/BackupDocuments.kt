@@ -36,10 +36,14 @@ interface BackupDocuments {
     /** File [document], in a folder or picked by the user; null when it is gone. */
     fun file(document: String): BackupDocument?
 
-    /** A new, empty file named [name] in folder [treeUri]; the provider may number the name if it is taken. */
+    /**
+     * A new, empty file named [name] of [mimeType] (a backup's, unless given) in folder [treeUri]; the provider may
+     * number the name if it is taken.
+     */
     fun create(
         treeUri: String,
         name: String,
+        mimeType: String = BACKUP_MIME_TYPE,
     ): String
 
     fun openInput(document: String): InputStream
@@ -49,6 +53,9 @@ interface BackupDocuments {
     /** Deletes [document]; false if it could not be. */
     fun delete(document: String): Boolean
 }
+
+/** A backup is no type Android knows: any app may hold it, and the picker shows it. */
+internal const val BACKUP_MIME_TYPE = "application/octet-stream"
 
 /** Folder [treeUri] as a document. */
 private fun folderOf(treeUri: String): Uri {
@@ -107,8 +114,9 @@ class AndroidBackupDocuments
         override fun create(
             treeUri: String,
             name: String,
+            mimeType: String,
         ): String =
-            DocumentsContract.createDocument(resolver, folderOf(treeUri), MIME_TYPE, name)?.toString()
+            DocumentsContract.createDocument(resolver, folderOf(treeUri), mimeType, name)?.toString()
                 ?: throw FileNotFoundException("The provider created no document")
 
         override fun openInput(document: String): InputStream =
@@ -173,8 +181,5 @@ class AndroidBackupDocuments
 
         private companion object {
             const val GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-
-            /** A backup is no type Android knows: any app may hold it, and the picker shows it. */
-            const val MIME_TYPE = "application/octet-stream"
         }
     }

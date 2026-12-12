@@ -158,10 +158,15 @@ class DocumentBackupFolderRepositoryTest {
 
         override fun file(document: String): BackupDocument? = files[document]
 
+        /** Fails, as a folder that is gone does, outside [folders]. */
         override fun create(
             treeUri: String,
             name: String,
-        ): String = add(treeUri, name, modified = NOW_MILLIS)
+            mimeType: String,
+        ): String {
+            if (treeUri !in folders) throw FileNotFoundException(treeUri)
+            return add(treeUri, name, modified = NOW_MILLIS)
+        }
 
         override fun openInput(document: String): InputStream =
             ByteArrayInputStream(contents[document] ?: throw FileNotFoundException(document))
