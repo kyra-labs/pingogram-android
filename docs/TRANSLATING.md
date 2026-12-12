@@ -27,6 +27,7 @@ together; strings it lacks show in English. The build decides it from the files 
 - The languages that ship are generated into `xml/locales_config.xml` (Android 13+'s app languages and Settings →
   Language on every version) and into the resource filters, so a language below 80% is not packaged at all.
 - Android Lint's `MissingTranslation` is informational: a shipped language may lack up to a fifth of the strings.
+  So is `UnusedTranslation`: a language below 80% has strings but is left out of `locales_config.xml` on purpose.
   `ExtraTranslation` (a string Pingogram no longer has) stays an error, so stale strings are removed.
 
 ## For developers
