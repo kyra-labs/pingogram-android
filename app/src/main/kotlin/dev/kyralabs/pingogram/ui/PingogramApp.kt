@@ -69,6 +69,8 @@ import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.NavigationBarVisibility
 import dev.kyralabs.pingogram.core.ui.component.TabReselection
 import dev.kyralabs.pingogram.core.ui.component.floatingNavigationBarInsets
+import dev.kyralabs.pingogram.core.ui.component.isCompactWindow
+import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
@@ -79,7 +81,6 @@ import dev.kyralabs.pingogram.feature.auth.ui.AuthProgressScreen
 import dev.kyralabs.pingogram.feature.calls.navigation.navigateToRecentCalls
 import dev.kyralabs.pingogram.feature.chat.navigation.navigateToBookmarks
 import dev.kyralabs.pingogram.feature.chat.navigation.navigateToPinnedMessages
-import dev.kyralabs.pingogram.feature.chat.ui.nowplaying.NowPlayingTabsPill
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.LocalPinnedMessagesLauncher
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
@@ -169,6 +170,7 @@ fun PingogramApp(
     shareToOpen: IncomingShare? = null,
     onShareOpened: () -> Unit = {},
     accounts: AccountMenuSource? = null,
+    nowPlayingPill: TabsPill = NowPlayingPill,
 ) {
     val currentEntry = navController.screenEntryAsState()
     val accountMenu = rememberAccountMenu(accounts)
@@ -218,7 +220,8 @@ fun PingogramApp(
         remember(navController) {
             { chatId: Long, messageId: Long -> navController.navigate(ChatRoute(chatId, messageId = messageId)) }
         }
-    val pillInsets = remember { BottomInsets() }
+    // What plays (NA-01): its pill on the tabs, above the floating bar or at the bottom of a pane beside the rail.
+    val nowPlaying = rememberTabsNowPlaying(nowPlayingPill, openMessage)
     // Before the NavHost sets its graph, whose media viewer is an overlay destination.
     val overlays = rememberOverlayNavigator(navController)
     SharedTransitionLayout(modifier) {
@@ -241,12 +244,8 @@ fun PingogramApp(
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         CompositionLocalProvider(
-                            LocalNavigationBarInsets provides
-                                if (floatingBarSpace) {
-                                    floatingNavigationBarInsets().add(pillInsets)
-                                } else {
-                                    WindowInsets(0, 0, 0, 0)
-                                },
+                            LocalNavigationBarInsets provides nowPlaying.insets(floatingBarSpace, inMainGraph),
+                            LocalRailPill provides nowPlaying.panePill.takeUnless { floatingBar },
                             LocalNavigationBarVisibility provides navigationBarVisibility,
                             LocalTabReselection provides tabReselection,
                             LocalFeedbackLauncher provides openFeedback,
@@ -282,15 +281,7 @@ fun PingogramApp(
                         if (floatingBar) {
                             val barVisible = showNavigation && currentTab != null && !navigationBarVisibility.isHidden
                             // What plays (NA-01), above the bar while it shows; the tabs' content clears it.
-                            NowPlayingTabsPill(
-                                visible = barVisible,
-                                onOpen = openMessage,
-                                onHeight = pillInsets::height::set,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .windowInsetsPadding(floatingNavigationBarInsets()),
-                            )
+                            nowPlaying.AboveBar(barVisible, Modifier.align(Alignment.BottomCenter))
                             FloatingNavigationBar(
                                 visible = barVisible,
                                 selected = barTab,
@@ -305,6 +296,12 @@ fun PingogramApp(
                                         .align(Alignment.BottomCenter)
                                         .windowInsetsPadding(WindowInsets.navigationBars)
                                         .padding(bottom = FloatingToolbarDefaults.ScreenOffset),
+                            )
+                        } else {
+                            // Beside the rail, at the bottom of the tabs but Chats, which has it in its list pane.
+                            nowPlaying.BesideRail(
+                                tab = currentTab.takeIf { showNavigation },
+                                modifier = Modifier.align(Alignment.BottomCenter),
                             )
                         }
                         LinkHandling(
@@ -400,30 +397,6 @@ private fun NavController.selectTab(
     } else {
         navigateToTopLevelDestination(destination)
     }
-}
-
-/**
- * Insets of [height] pixels at the bottom: the player pill's, which the tabs' content clears with the floating bar's.
- * The same instance through every change, so the bar's insets stay equal and recompose nothing; their users read the
- * height as they measure, so a change only measures them again.
- */
-@Stable
-private class BottomInsets : WindowInsets {
-    var height by mutableIntStateOf(0)
-
-    override fun getLeft(
-        density: Density,
-        layoutDirection: LayoutDirection,
-    ) = 0
-
-    override fun getTop(density: Density) = 0
-
-    override fun getRight(
-        density: Density,
-        layoutDirection: LayoutDirection,
-    ) = 0
-
-    override fun getBottom(density: Density) = height
 }
 
 /** The last tab the user was on, which the floating bar keeps showing while a pushed screen hides it. */
