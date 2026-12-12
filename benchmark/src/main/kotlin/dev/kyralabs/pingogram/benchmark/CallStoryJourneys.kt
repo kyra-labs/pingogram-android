@@ -33,6 +33,13 @@ internal fun MacrobenchmarkScope.openRecentCalls(): UiObject2? {
     return list
 }
 
+/**
+ * Whether the open Recent calls list scrolls, waiting up to [TIMEOUT_MS] while its next pages load. A list that fits
+ * the screen takes no fling and, as it cannot scroll, shows no overscroll either: flinging it draws no frame at all.
+ */
+internal fun MacrobenchmarkScope.recentCallsScroll(): Boolean =
+    device.wait(Until.hasObject(By.res(RECENT_CALLS_LIST).scrollable(true)), TIMEOUT_MS)
+
 /** Flings the open Recent calls list down and back up, touching no row. */
 internal fun MacrobenchmarkScope.scrollRecentCalls() {
     fling(Direction.DOWN) { recentCallsList() }
