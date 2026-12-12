@@ -28,6 +28,7 @@ class NowPlayingLinesTest {
         durationMillis = 0,
         speed = 1f,
         positionMillis = { 0 },
+        progress = { 0f },
     )
 
     @Test
