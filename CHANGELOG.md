@@ -32,7 +32,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   resume one or all of them, remove them from the list or also delete them from the phone, clear the downloaded ones,
   and tap a file to go to its message. A row at the top leads to Automatic download. Tapping the notification of the
   files on their way opens it, and so does Settings → Data and storage → Downloads, which says how many files are
-  downloading and how many are downloaded.
+  downloading and how many are downloaded, and a Downloads button in the Chats header, which shows while files
+  download, with their progress in a ring, and a check for a few seconds once they are done.
 
 ### Changed
 

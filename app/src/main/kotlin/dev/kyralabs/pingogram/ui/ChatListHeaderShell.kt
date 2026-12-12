@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.navigation.NavController
 import dev.kyralabs.pingogram.core.navigation.BackupRoute
 import dev.kyralabs.pingogram.core.navigation.CatchUpRoute
+import dev.kyralabs.pingogram.core.navigation.DownloadsRoute
 import dev.kyralabs.pingogram.core.navigation.DraftsRoute
 import dev.kyralabs.pingogram.core.navigation.FocusRoute
 import dev.kyralabs.pingogram.core.navigation.MentionsRoute
@@ -21,8 +22,8 @@ import dev.kyralabs.pingogram.navigation.navigateToTopLevelDestination
  * What the Chats tab's header gets from the shell (`docs/DESIGN_SYSTEM.md` §6 "Chat list top bar"; owner decision
  * 2026-11-06): its search button opens global search ([openSearch]) and grows into it, away while [searchOpen]; the
  * signed-in user's avatar opens the Settings tab, and a long press on it the [accountMenu] where there is one, as on
- * the Settings tab ([AccountMenuAnchor]); the Catch-up chip pushes Catch-up. The Focus switcher's "Manage"
- * pushes Settings → Focus above the tab.
+ * the Settings tab ([AccountMenuAnchor]); the Catch-up chip pushes Catch-up, and the Downloads button the Downloads
+ * page. The Focus switcher's "Manage" pushes Settings → Focus above the tab.
  */
 @Composable
 internal fun rememberChatListHeaderActions(
@@ -52,6 +53,7 @@ internal fun rememberChatListHeaderActions(
             openMentions = { navController.navigate(MentionsRoute) { launchSingleTop = true } },
             openDrafts = { navController.navigate(DraftsRoute) { launchSingleTop = true } },
             openUnanswered = { navController.navigate(UnansweredRoute) { launchSingleTop = true } },
+            openDownloads = { navController.navigate(DownloadsRoute) { launchSingleTop = true } },
             openFocus = { navController.navigate(FocusRoute) { launchSingleTop = true } },
             openBackup = { navController.navigate(BackupRoute(restore = it)) { launchSingleTop = true } },
         )
