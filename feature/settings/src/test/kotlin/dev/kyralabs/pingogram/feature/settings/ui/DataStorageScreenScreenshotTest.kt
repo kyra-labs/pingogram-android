@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.settings.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.kyralabs.pingogram.core.domain.model.DownloadsFolder
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.repository.CallDataSaving
 import dev.kyralabs.pingogram.feature.settings.ui.network.DataOptionsUiState
@@ -110,6 +111,31 @@ class DataStorageScreenScreenshotTest {
     @Config(qualifiers = TALL)
     fun proxyOffDark() = capture("proxyOffDark", ThemeMode.Dark, withProxy(on = false))
 
+    /** "Downloads" above Automatic download: files go to Download/Pingogram, so the gallery switch is disabled. */
+    @Test
+    @Config(qualifiers = TALL)
+    fun downloadsLight() = capture("downloadsLight", ThemeMode.Light, downloadsFolder = DownloadsFolder.Default)
+
+    /** A folder of the user's, kept out of the gallery, with "Use Download/Pingogram" below it. */
+    @Test
+    @Config(qualifiers = TALL)
+    fun downloadsChosenDark() =
+        capture(
+            "downloadsChosenDark",
+            ThemeMode.Dark,
+            downloadsFolder = DownloadsFolder.Chosen("Holiday", isReachable = true, keepsOutOfGallery = true),
+        )
+
+    /** A chosen folder that is gone: "Can't reach this folder", the switch disabled. */
+    @Test
+    @Config(qualifiers = TALL)
+    fun downloadsUnreachableLight() =
+        capture(
+            "downloadsUnreachableLight",
+            ThemeMode.Light,
+            downloadsFolder = DownloadsFolder.Chosen("Holiday", isReachable = false, keepsOutOfGallery = false),
+        )
+
     @Test
     fun deleteDraftsDialogLight() =
         composeRule.captureScreen(javaClass, "deleteDraftsDialogLight", ThemeMode.Light) {
@@ -136,8 +162,9 @@ class DataStorageScreenScreenshotTest {
     private fun capture(
         name: String,
         themeMode: ThemeMode,
-        state: DataStorageUiState,
+        state: DataStorageUiState = SettingsPreviewData.storage,
         callDataSaving: CallDataSaving? = null,
+        downloadsFolder: DownloadsFolder? = null,
     ) = composeRule.captureScreen(javaClass, name, themeMode) {
         DataStorageScreen(
             state = state,
@@ -147,6 +174,7 @@ class DataStorageScreenScreenshotTest {
             onOpenNetworkUsage = {},
             onBack = {},
             callDataSaving = callDataSaving,
+            downloadsFolder = downloadsFolder,
         )
     }
 }

@@ -22,6 +22,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   privacy settings, are named, with the invite link to send them.
 - Chats: selected messages with photos or videos among them can be saved to the gallery too: Save opens "Save to
   Downloads" and "Save to gallery", and one snackbar says how many were saved, and of how many.
+- Settings → Data and storage → Downloads: "Save to Downloads" can save into a folder you choose, in the system's
+  folder picker, with no storage permission, instead of Download/Pingogram; "Keep out of the gallery" keeps that
+  folder's pictures and videos out of gallery apps. A folder that can no longer be reached falls back to
+  Download/Pingogram.
 
 ### Changed
 
