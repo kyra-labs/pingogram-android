@@ -84,6 +84,11 @@ class ChatPlayback internal constructor(
     /** The message in the player, playing or paused, or on its way there; null when none is. */
     internal val state: StateFlow<ChatMessagePlayback?> = mutableState.asStateFlow()
 
+    private val mutableNowPlaying = MutableStateFlow<NowPlaying?>(null)
+
+    /** What the [controls] show, for the player pill too, which acts on it through [remote]; null while nothing is. */
+    internal val nowPlaying: StateFlow<NowPlaying?> = mutableNowPlaying.asStateFlow()
+
     private var session: Session? = null
 
     /** Ends what plays once its account does; from the first message after the player was freed. */
@@ -137,8 +142,8 @@ class ChatPlayback internal constructor(
             }
         }
 
-    /** What the user does with the [controls]. */
-    private val remote =
+    /** What the user does with the [controls] and the player pill. */
+    internal val remote: PlaybackControls.Listener =
         object : PlaybackControls.Listener {
             override fun onPlay() {
                 session?.takeUnless { it.isPlaying }?.let { if (it.resume(scope, player)) publish() }
@@ -167,6 +172,10 @@ class ChatPlayback internal constructor(
             override fun onPrevious() {
                 val current = session ?: return
                 current.previous?.let { start(current.owner, it.id, startFraction = 0f, found = it) }
+            }
+
+            override fun onChangeSpeed() {
+                session?.let { changeSpeed(it.owner) }
             }
         }
 
@@ -358,7 +367,9 @@ class ChatPlayback internal constructor(
                 val playback = Playback(it.isPlaying, it.readProgress, speed = speed)
                 ChatMessagePlayback(it.owner.chatId, MessagePlayback(it.messageId, playback))
             }
-        controls.show(session?.let { it.nowPlaying(player, speed) { this.session === it } })
+        val shown = session?.let { it.nowPlaying(player, speed) { this.session === it } }
+        mutableNowPlaying.value = shown
+        controls.show(shown)
     }
 }
 
@@ -507,6 +518,7 @@ private fun Session.nowPlaying(
         hasPrevious = previous != null,
         hasNext = next != null,
         origin = origin,
+        progress = readProgress,
         durationMillis = media?.let(player::lengthOf) ?: length,
         speed = if (found?.kind == AudioKind.Music) 1f else speed.factor,
         positionMillis = {

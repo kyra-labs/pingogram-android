@@ -34,13 +34,17 @@ internal interface PlaybackControls {
 
         /** Plays the chat's previous voice message or song ([NowPlaying.hasPrevious]). */
         fun onPrevious()
+
+        /** Plays speech at the next speed, now and from now on (the player pill's speed chip). */
+        fun onChangeSpeed()
     }
 }
 
 /**
  * Message [messageId] of chat [chatId] in the player ([isLoaded]) or on its way there: a voice message, a round video
  * message or a song ([kind]) with its [title] and [performer]; [durationMillis] long, played at [speed], at
- * [positionMillis] (read whenever the controls need it). The chat has another one of its kind before it if
+ * [positionMillis] (read whenever the controls need it), [progress] of its length (0–1, in snapshot state, for
+ * the draw phase). The chat has another one of its kind before it if
  * [hasPrevious], after it if [hasNext]. Its [origin] says who sent it and where, once known.
  */
 internal data class NowPlaying(
@@ -57,6 +61,7 @@ internal data class NowPlaying(
     val durationMillis: Long,
     val speed: Float,
     val positionMillis: () -> Long,
+    val progress: () -> Float,
 ) {
     enum class Kind {
         Voice,
