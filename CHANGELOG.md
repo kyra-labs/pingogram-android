@@ -35,7 +35,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A Downloads page lists the files you download, from every chat, under "Downloading" and "Downloaded": pause or
   resume one or all of them, remove them from the list or also delete them from the phone, clear the downloaded ones,
   and tap a file to go to its message. A row at the top leads to Automatic download. Tapping the notification of the
-  files on their way opens it.
+  files on their way opens it, and so does Settings → Data and storage → Downloads, which says how many files are
+  downloading and how many are downloaded.
 
 ### Changed
 
