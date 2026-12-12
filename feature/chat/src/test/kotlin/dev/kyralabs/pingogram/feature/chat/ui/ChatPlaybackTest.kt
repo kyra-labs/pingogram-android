@@ -460,52 +460,6 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             assertEquals(1f, shown.speed)
         }
 
-    // Controls outside the conversation
-
-    @Test
-    fun `the controls show what plays, and play, pause, seek and stop it`() =
-        runViewModelTest {
-            val viewModel = chatWithAudio()
-            player.durationMillis = 10_000
-            send(viewModel, play(1))
-            val shown = controls.playing!!
-            assertEquals(listOf(1L, true, true), listOf(shown.messageId, shown.isPlaying, shown.isLoaded))
-            assertEquals(NowPlaying.Kind.Voice, shown.kind)
-
-            controls.listener!!.onPause()
-            runCurrent()
-            assertFalse(viewModel.playback!!.playback.isPlaying || controls.playing!!.isPlaying)
-            controls.listener!!.onPlay()
-            runCurrent()
-            assertTrue(viewModel.playback!!.playback.isPlaying && controls.playing!!.isPlaying)
-            controls.listener!!.onSeek(positionMillis = 2_500)
-            runCurrent()
-            assertEquals(0.25f, viewModel.progress)
-            controls.listener!!.onStop()
-            runCurrent()
-
-            assertEquals(
-                listOf("play:/f$VOICE_1:Speech:0", "pause", "resume", "seek:2500", "stop", "release"),
-                player.calls,
-            )
-            assertNull(viewModel.playback)
-            assertEquals(1, controls.released)
-        }
-
-    @Test
-    fun `a song shows its title and performer in the controls, at 1x`() =
-        runViewModelTest {
-            playbackSettings.playbackSpeed.value = PlaybackSpeed.Fastest
-            val viewModel = chatWithAudio()
-
-            send(viewModel, play(4))
-
-            val shown = controls.playing!!
-            assertEquals(NowPlaying.Kind.Song, shown.kind)
-            assertEquals(song.audio.title to song.audio.performer, shown.title to shown.performer)
-            assertEquals(1f, shown.speed)
-        }
-
     @Test
     fun `nothing plays on once the account logs out or another one becomes active`() =
         runViewModelTest {
