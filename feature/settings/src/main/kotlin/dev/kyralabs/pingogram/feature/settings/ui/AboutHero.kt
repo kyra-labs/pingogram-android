@@ -76,7 +76,7 @@ internal fun AboutHero(
                         Modifier
                             .background(colors.surfaceContainerHighest, CircleShape)
                             .padding(horizontal = spacing.medium, vertical = spacing.extraSmall),
-                    style = MaterialTheme.typography.labelMediumEmphasized.numericContent,
+                    style = MaterialTheme.typography.labelMedium.numericContent,
                 )
             }
             // Side by side while both fit, else one under the other: neither label wraps, so they keep one height.

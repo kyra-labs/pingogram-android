@@ -30,6 +30,17 @@ interface FileRepository {
         priority: DownloadPriority,
     ): Outcome<Unit>
 
+    /**
+     * Downloads [fileId], of message [messageId] in chat [chatId], because the user asked for it: as [download] with
+     * [DownloadPriority.Requested], and on the downloads list with its message (`REQUIREMENTS.md` "Downloads",
+     * `DownloadsRepository`), where the Downloads page shows it and opens the message.
+     */
+    suspend fun downloadFromMessage(
+        fileId: Int,
+        chatId: Long,
+        messageId: Long,
+    ): Outcome<Unit> = download(fileId, DownloadPriority.Requested)
+
     /** Stops downloading [fileId]. What was downloaded stays, and [download] continues from there. */
     suspend fun cancelDownload(fileId: Int): Outcome<Unit>
 

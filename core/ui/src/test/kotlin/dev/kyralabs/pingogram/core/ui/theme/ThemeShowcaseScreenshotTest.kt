@@ -79,6 +79,16 @@ class ThemeShowcaseScreenshotTest {
     @Test
     fun typeScaleDark() = capture(ThemeMode.Dark) { TypeScaleShowcase() }
 
+    // Chinese beside Latin at each emphasized style: the system's CJK fallback at the style's weight. A taller screen,
+    // as the fifteen styles do not fit a phone's.
+    @Test
+    @Config(qualifiers = "+h1100dp")
+    fun cjkFallbackLight() = capture(ThemeMode.Light) { CjkFallbackShowcase() }
+
+    @Test
+    @Config(qualifiers = "+h1100dp")
+    fun cjkFallbackDark() = capture(ThemeMode.Dark) { CjkFallbackShowcase() }
+
     @Test
     fun shapesLight() = capture(ThemeMode.Light) { ShapesShowcase() }
 

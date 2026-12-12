@@ -41,6 +41,8 @@ class CallsAndStoriesBenchmark {
             setupBlock = {
                 coldStart()
                 openRecentCalls() ?: error("No Recent calls list. Use a phone, and an account with calls.")
+                // Where the list cannot scroll, a fling draws no frame to measure.
+                if (!recentCallsScroll()) screenMissing("Recent calls fits on one screen. Use more calls.")
             },
         ) {
             scrollRecentCalls()

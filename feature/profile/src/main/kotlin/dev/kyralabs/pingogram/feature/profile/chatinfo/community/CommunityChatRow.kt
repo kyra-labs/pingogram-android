@@ -198,7 +198,7 @@ private fun HiddenLabel(text: String) {
             text = text,
             color = colors.onSurfaceVariant,
             maxLines = 1,
-            style = MaterialTheme.typography.labelMediumEmphasized,
+            style = MaterialTheme.typography.labelMedium,
         )
     }
 }

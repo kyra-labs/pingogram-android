@@ -38,7 +38,8 @@ import kotlinx.coroutines.launch
  *   keeps a bounded window of messages while the user scrolls on, stays selected as it was last loaded ([held]), so
  *   the toolbar's actions take every selected message; after process death, only loaded ones are.
  * - **Toolbar** ([actionsFor]): copying where every message may be saved and one has a text, forwarding, saving
- *   their files to Downloads where every one may be saved and has a file, unpinning where every one is pinned,
+ *   their files to Downloads where every one may be saved and has a file (and its photos and videos to the gallery
+ *   where there are some), unpinning where every one is pinned,
  *   reporting and deleting where TDLib allows it for every one of them (`getMessageProperties`, asked for all at
  *   once, from memory; `REQUIREMENTS.md` FR-X14). While TDLib answers for a changed selection, the toolbar keeps
  *   what it offered.
@@ -216,6 +217,7 @@ internal class ChatSelection(
                 if (properties.all { it.canBeForwarded }) add(MessageAction.Forward)
                 if (properties.all { it.canBeSaved } && messages.all { it.downloadsFile != null }) {
                     add(MessageAction.SaveToDownloads)
+                    if (messages.any { it.galleryFile != null }) add(MessageAction.SaveToGallery)
                 }
                 if (messages.all { it.isPinned } && properties.all { it.canBePinned }) add(MessageAction.Unpin)
                 if (properties.all { it.canBeReported }) add(MessageAction.Report)

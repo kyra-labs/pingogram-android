@@ -117,7 +117,6 @@ import androidx.compose.ui.unit.dp
  *   starts: half its 4 dp handle and the 6 dp gap beside it, where the media viewer's seek bar draws what is buffered.
  * @property chartHeight the plot of a statistics chart, without its labels.
  * @property chartLine the width of a statistics chart's lines.
- * @property experimentalBottomFade the experimental look's fade at the end of a tab's list, under the bar.
  * @property headerAction the experimental look's tonal circular action buttons in a tab's large header.
  * @property experimentalAccountAvatar the account's avatar on the experimental look's account card in Settings.
  * @property rowChipMaxWidth the widest a chip at the end of a chat list row gets (a keyword alert's word), so the
@@ -198,7 +197,6 @@ data class PingogramSizes(
     val sliderInactiveTrackInset: Dp = 8.dp,
     val chartHeight: Dp = 192.dp,
     val chartLine: Dp = 2.dp,
-    val experimentalBottomFade: Dp = 132.dp,
     val experimentalAccountAvatar: Dp = 76.dp,
     val headerAction: Dp = 48.dp,
     val rowChipMaxWidth: Dp = 96.dp,

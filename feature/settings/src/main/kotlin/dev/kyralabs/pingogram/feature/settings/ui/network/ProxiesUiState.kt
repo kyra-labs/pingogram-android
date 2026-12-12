@@ -79,6 +79,14 @@ sealed interface ProxiesEvent {
 
     data object DismissDelete : ProxiesEvent
 
+    /**
+     * "Paste proxies": adds every proxy link in [text], the clipboard's text read on the tap, that is not in the list
+     * yet, without connecting through any of them.
+     */
+    data class PasteProxies(
+        val text: String,
+    ) : ProxiesEvent
+
     /** "Test all": ping every proxy again, then list them by speed. */
     data object CheckAgain : ProxiesEvent
 
@@ -94,4 +102,13 @@ sealed interface ProxiesEffect {
 
     /** The switch was turned on without a proxy to use: the page to add one opens. */
     data object AddProxy : ProxiesEffect
+
+    /** "Paste proxies" added [added] proxies; [known] of the pasted ones were in the list already. */
+    data class Pasted(
+        val added: Int,
+        val known: Int,
+    ) : ProxiesEffect
+
+    /** "Paste proxies" found no proxy link in the clipboard. */
+    data object NoProxyLinks : ProxiesEffect
 }

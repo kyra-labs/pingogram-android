@@ -2,7 +2,6 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.Outcome
-import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
@@ -17,9 +16,10 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 /**
- * "Save to Downloads" of a conversation's documents, music, videos, GIFs and photos (`REQUIREMENTS.md` FR-C6), for
- * `ChatViewModel`: the files of the messages it is given ([save], which the message actions checked TDLib allows: the
- * chat lets their content be saved) go into the public Downloads collection through the [storage].
+ * "Save to Downloads" of a conversation's documents, music, videos, GIFs and photos (`REQUIREMENTS.md` FR-C6), and
+ * "Save to gallery" of its photos and videos (`docs/DESIGN_SYSTEM.md` §6 "Selection mode"), for `ChatViewModel`: the
+ * files of the messages it is given ([save], which the message actions checked TDLib allows: the chat lets their
+ * content be saved) go into the public Downloads collection or the gallery ([SaveTarget]) through the [storage].
  *
  * - **The file** is the message's own, a photo's largest size. One that is not on the device downloads first
  *   ([FileRepository.download], at visible priority, so its bubble shows the progress where it has one), with a
@@ -28,8 +28,9 @@ import kotlinx.coroutines.launch
  *   ([SelectionEffect.RequestStoragePermission]), the messages waiting meanwhile in the [savedState], so a grant still
  *   saves them after process death ([onPermissionResult], which finds them again through `messagesOf`); a refusal is a
  *   snackbar.
- * - **Then** a snackbar says how many files were saved, with an action that opens the file when it is one
- *   ([SelectionEffect.Saved]), or that none could be ([SelectionEffect.SaveFailed]).
+ * - **Then** one snackbar says how many files were saved, of how many, with an action that opens the file when one
+ *   was saved to Downloads ([SelectionEffect.Saved], [SelectionEffect.SavedToGallery]), or that none could be
+ *   ([SelectionEffect.SaveFailed], [SelectionEffect.GallerySaveFailed]).
  *
  * One save at a time; another meanwhile is ignored. Runs in [scope], the view model's, on the main thread.
  */
@@ -42,15 +43,19 @@ internal class ChatSaving(
 ) {
     private var saving: Job? = null
 
-    /** Saves the files of [messages] to Downloads, after the storage permission where it is needed. */
-    fun save(messages: List<Message>) {
-        val toSave = messages.filter { it.downloadsFile != null }
+    /** Saves the files of [messages] to [target], after the storage permission where it is needed. */
+    fun save(
+        messages: List<Message>,
+        target: SaveTarget = SaveTarget.Downloads,
+    ) {
+        val toSave = messages.filter { it.fileFor(target) != null }
         if (toSave.isEmpty() || saving?.isActive == true) return
         if (storage.needsStoragePermission()) {
             savedState[KEY_SAVE_AFTER_PERMISSION] = toSave.map { it.id }.toLongArray()
+            savedState[KEY_SAVE_TARGET] = target.name
             onEffect(SelectionEffect.RequestStoragePermission)
         } else {
-            run(toSave)
+            run(toSave, target)
         }
     }
 
@@ -63,44 +68,65 @@ internal class ChatSaving(
         messagesOf: suspend (List<Long>) -> List<Message>,
     ) {
         val ids = savedState.remove<LongArray>(KEY_SAVE_AFTER_PERMISSION) ?: return
+        val target = savedState.remove<String>(KEY_SAVE_TARGET)?.let(SaveTarget::valueOf) ?: SaveTarget.Downloads
         if (!granted) {
             onEffect(SelectionEffect.StoragePermissionDenied)
             return
         }
-        scope.launch { save(messagesOf(ids.toList())) }
+        scope.launch { save(messagesOf(ids.toList()), target) }
     }
 
-    private fun run(messages: List<Message>) {
+    private fun run(
+        messages: List<Message>,
+        target: SaveTarget,
+    ) {
         saving =
             scope.launch {
-                val toSave = messages.mapNotNull { message -> message.downloadsFile?.let { message.id to it } }
+                val toSave = messages.mapNotNull { message -> message.fileFor(target)?.let { message to it } }
                 var announced = false
                 val saved =
-                    toSave.mapNotNull { (_, file) ->
+                    toSave.mapNotNull { (message, file) ->
                         val path =
-                            downloadedPath(file.fileId) {
+                            downloadedPath(message, file.fileId) {
                                 if (!announced) onEffect(SelectionEffect.Saving)
                                 announced = true
                             }
-                        path?.takeIf { storage.saveToDownloads(SharedFile(it, file.mimeType, file.baseName)) }?.let {
+                        path?.takeIf { storage.save(SharedFile(it, file.mimeType, file.baseName), target) }?.let {
                             ChatEffect.OpenFile(it, file.mimeType)
                         }
                     }
-                onEffect(
-                    if (saved.isEmpty()) {
-                        SelectionEffect.SaveFailed
-                    } else {
-                        SelectionEffect.Saved(saved.size, open = saved.singleOrNull()?.takeIf { toSave.size == 1 })
-                    },
-                )
+                onEffect(savedEffect(target, saved, toSave.size))
             }
     }
 
+    private suspend fun SharedStorageRepository.save(
+        file: SharedFile,
+        target: SaveTarget,
+    ): Boolean =
+        when (target) {
+            SaveTarget.Downloads -> saveToDownloads(file)
+            SaveTarget.Gallery -> saveToGallery(file)
+        }
+
+    /** The snackbar once [saved] of [total] files went to [target]; one file in Downloads can be opened from it. */
+    private fun savedEffect(
+        target: SaveTarget,
+        saved: List<ChatEffect.OpenFile>,
+        total: Int,
+    ): SelectionEffect =
+        when {
+            saved.isEmpty() && target == SaveTarget.Gallery -> SelectionEffect.GallerySaveFailed
+            saved.isEmpty() -> SelectionEffect.SaveFailed
+            target == SaveTarget.Gallery -> SelectionEffect.SavedToGallery(saved.size, of = total)
+            else -> SelectionEffect.Saved(saved.size, open = saved.singleOrNull()?.takeIf { total == 1 }, of = total)
+        }
+
     /**
-     * The path of file [fileId] once it is on the device, downloading it first if needed ([onDownload] is told then);
-     * null for a file TDLib cannot download, or whose download fails or stops.
+     * The path of file [fileId], [message]'s, once it is on the device, downloading it first if needed ([onDownload] is
+     * told then); null for a file TDLib cannot download, or whose download fails or stops.
      */
     private suspend fun downloadedPath(
+        message: Message,
         fileId: Int,
         onDownload: () -> Unit,
     ): String? {
@@ -116,14 +142,20 @@ internal class ChatSaving(
 
             else -> {
                 onDownload()
-                download(fileId)
+                download(message, fileId)
             }
         }
     }
 
-    /** Downloads file [fileId]: its path once it is on the device; null if the download fails or stops. */
-    private suspend fun download(fileId: Int): String? {
-        if (files.download(fileId, DownloadPriority.Requested) is Outcome.Failure) return null
+    /**
+     * Downloads file [fileId], on the downloads list with [message]: its path once it is on the device; null if the
+     * download fails or stops.
+     */
+    private suspend fun download(
+        message: Message,
+        fileId: Int,
+    ): String? {
+        if (files.downloadFromMessage(fileId, message.chatId, message.id) is Outcome.Failure) return null
         var wasActive = false
         return files
             .observe(fileId)
@@ -154,8 +186,14 @@ internal class ChatSaving(
     internal companion object {
         /** The messages whose files wait for the storage permission, which survives process death. */
         const val KEY_SAVE_AFTER_PERMISSION = "chat.saveAfterPermission"
+
+        /** Where those files go, a [SaveTarget]'s name. */
+        const val KEY_SAVE_TARGET = "chat.saveTarget"
     }
 }
+
+/** Where [ChatSaving] saves: the public Downloads collection, or the gallery (photos and videos only). */
+internal enum class SaveTarget { Downloads, Gallery }
 
 /**
  * The file [fileId] of a message as it is saved to Downloads, of type [mimeType] if its extension names none, named
@@ -215,6 +253,17 @@ internal val Message.downloadsFile: DownloadsFile?
                 null
             }
         }
+    }
+
+/** The file "Save to gallery" saves: a photo's (its largest size) or a video's, as [downloadsFile] names it. */
+internal val Message.galleryFile: DownloadsFile?
+    get() = downloadsFile?.takeIf { content is MessageContent.Photo || content is MessageContent.Video }
+
+/** The file of this message that saving to [target] saves; null where it has none for it. */
+private fun Message.fileFor(target: SaveTarget): DownloadsFile? =
+    when (target) {
+        SaveTarget.Downloads -> downloadsFile
+        SaveTarget.Gallery -> galleryFile
     }
 
 /** [fileName] without its extension, which the saved file takes from the file itself; [fallback] if it is blank. */

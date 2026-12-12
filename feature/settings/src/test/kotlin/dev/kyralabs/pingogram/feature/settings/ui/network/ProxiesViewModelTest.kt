@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.settings.ui.network
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.data.repository.TdlibLinkRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibProxyRepository
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
@@ -43,7 +44,8 @@ class ProxiesViewModelTest {
     // Through the real TDLib repository on FakeTdlibClient, as the app wires it.
     private val autoSwitch = FakeProxyAutoSwitchRepository()
 
-    private fun TestScope.viewModel() = ProxiesViewModel(TdlibProxyRepository(client), autoSwitch).also { runCurrent() }
+    private fun TestScope.viewModel() =
+        ProxiesViewModel(TdlibProxyRepository(client), autoSwitch, TdlibLinkRepository(client)).also { runCurrent() }
 
     private val ProxiesViewModel.content get() = uiState.value as ProxiesUiState.Content
 
@@ -208,5 +210,92 @@ class ProxiesViewModelTest {
             runCurrent()
 
             assertTrue(viewModel.content.proxies.isEmpty())
+        }
+
+    @Test
+    fun `pasting adds every proxy link not in the list, connecting through none`() =
+        runTest {
+            proxies.add("a.example", enabled = true)
+            readsProxyLinks()
+            val viewModel = viewModel()
+
+            viewModel.onEvent(
+                ProxiesEvent.PasteProxies(
+                    "Try tg://proxy?server=a.example&port=1080, https://t.me/socks?server=b.example&port=1080\n" +
+                        "and t.me/proxy?server=c.example&port=443&secret=dd00.",
+                ),
+            )
+            runCurrent()
+
+            assertEquals(ProxiesEffect.Pasted(added = 2, known = 1), viewModel.effects.first())
+            assertEquals(listOf("a.example", "b.example", "c.example"), viewModel.content.proxies.map { it.server })
+            assertEquals(listOf(true, false, false), viewModel.content.proxies.map { it.proxy.isEnabled })
+            assertFalse(viewModel.content.busy)
+        }
+
+    @Test
+    fun `pasting text without proxy links says so and asks TDLib nothing`() =
+        runTest {
+            proxies.add("a.example")
+            val viewModel = viewModel()
+
+            viewModel.onEvent(ProxiesEvent.PasteProxies("see https://t.me/pingogram and tg://resolve?domain=x"))
+
+            assertEquals(ProxiesEffect.NoProxyLinks, viewModel.effects.first())
+            assertTrue(client.sentOf<TdApi.GetInternalLinkType>().isEmpty())
+            assertTrue(client.sentOf<TdApi.AddProxy>().isEmpty())
+        }
+
+    @Test
+    fun `pasted proxies all in the list add nothing and say so`() =
+        runTest {
+            proxies.add("a.example")
+            readsProxyLinks()
+            val viewModel = viewModel()
+
+            viewModel.onEvent(ProxiesEvent.PasteProxies("tg://socks?server=a.example&port=1080"))
+            runCurrent()
+
+            assertEquals(ProxiesEffect.Pasted(added = 0, known = 1), viewModel.effects.first())
+            assertTrue(client.sentOf<TdApi.AddProxy>().isEmpty())
+        }
+
+    @Test
+    fun `a pasted proxy Telegram refuses shows its error, and the others are added`() =
+        runTest {
+            readsProxyLinks()
+            client.on(TdApi.AddProxy::class) { request ->
+                if (request.proxy.server == "bad.example") {
+                    TdResult.Failure(TdError(400, "PROXY_SECRET_INVALID"))
+                } else {
+                    proxies.saved += TdApi.AddedProxy(9, 0, false, "", request.proxy)
+                    TdResult.Success(proxies.saved.last())
+                }
+            }
+            val viewModel = viewModel()
+
+            val links = "tg://proxy?server=bad.example&port=443 tg://proxy?server=ok.example&port=443"
+            viewModel.onEvent(ProxiesEvent.PasteProxies(links))
+            runCurrent()
+
+            assertEquals(ProxiesEffect.Pasted(added = 1, known = 0), viewModel.effects.first())
+            assertTrue(viewModel.effects.first() is ProxiesEffect.ShowError)
+            assertEquals(listOf("ok.example"), viewModel.content.proxies.map { it.server })
+        }
+
+    private val ProxyItem.server get() = proxy.proxy.server
+
+    /** TDLib reads a proxy link as the proxy its server and port name: SOCKS5, or MTProto with a secret. */
+    private fun readsProxyLinks() =
+        client.on(TdApi.GetInternalLinkType::class) { request ->
+            val query =
+                request.link
+                    .substringAfter('?')
+                    .split('&')
+                    .associate { it.substringBefore('=') to it.substringAfter('=') }
+            val secret = query["secret"]
+            val type = if (secret != null) TdApi.ProxyTypeMtproto(secret) else TdApi.ProxyTypeSocks5("", "")
+            val proxy = TdApi.Proxy(query.getValue("server"), query.getValue("port").toInt(), type)
+            TdResult.Success(TdApi.InternalLinkTypeProxy(proxy))
         }
 }

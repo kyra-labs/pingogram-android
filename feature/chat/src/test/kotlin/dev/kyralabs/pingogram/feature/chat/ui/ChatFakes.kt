@@ -660,10 +660,14 @@ class FakeSharedStorageRepository : SharedStorageRepository {
     var needsPermission = false
     var onSave: suspend (SharedFile) -> Boolean = { true }
     val savedToDownloads = mutableListOf<SharedFile>()
+    val savedToGallery = mutableListOf<SharedFile>()
 
     override fun needsStoragePermission(): Boolean = needsPermission
 
-    override suspend fun saveToGallery(file: SharedFile): Boolean = throw UnsupportedOperationException("Not used")
+    override suspend fun saveToGallery(file: SharedFile): Boolean {
+        savedToGallery += file
+        return onSave(file)
+    }
 
     override suspend fun saveToDownloads(file: SharedFile): Boolean {
         savedToDownloads += file
@@ -910,7 +914,7 @@ class FakeFileRepository : FileRepository {
     /** The ids every [observeUpload] call asked for, in order. */
     val observedUploads = mutableListOf<Int>()
 
-    /** `download:<id>:<priority>` and `cancel:<id>`, in order. */
+    /** `download:<id>:<priority>`, `downloadFromMessage:<id>:<message id>` and `cancel:<id>`, in order. */
     val calls = mutableListOf<String>()
 
     /** The ids every [observe] call asked for, in order. */
@@ -941,6 +945,15 @@ class FakeFileRepository : FileRepository {
         priority: DownloadPriority,
     ): Outcome<Unit> {
         calls += "download:$fileId:$priority"
+        return onDownload(fileId)
+    }
+
+    override suspend fun downloadFromMessage(
+        fileId: Int,
+        chatId: Long,
+        messageId: Long,
+    ): Outcome<Unit> {
+        calls += "downloadFromMessage:$fileId:$messageId"
         return onDownload(fileId)
     }
 

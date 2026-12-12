@@ -1759,6 +1759,14 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   in the "Transfers" channel (`TransferNotificationBuilder`, `ProgressStyle` on Android 16) with "Cancel"
   (`TransferCancelReceiver` → `cancelAll`: `cancelDownloadFile`, `deleteMessages` of the messages being sent,
   `StoryPostRepository.cancel` of the stories), and ends 2 s after the last one. Android 15's daily `dataSync` limit reaches it through WorkManager's `onTimeout`.
+- Downloads (`REQUIREMENTS.md` "Downloads", issue #1010): `core:domain`'s `DownloadsRepository`
+  (`TdlibDownloadsRepository`, `core:data`, no cache) is TDLib's own downloads list, which TDLib keeps across
+  restarts: pages of it newest first (`searchFileDownloads`, Downloading with `only_active`, which counts the paused
+  files, Downloaded with `only_completed`), its changes (`updateFileAddedToDownloads`, `updateFileDownload`,
+  `updateFileRemovedFromDownloads`, each with the counts after it), and `addFileToDownloads` (a file with its chat and
+  message, at the user's priority), `toggleDownloadIsPaused`, `toggleAllDownloadsArePaused`, `removeFileFromDownloads`
+  and `removeAllFilesFromDownloads` (with `delete_from_cache` for "Delete from phone"). Only what the user downloads
+  with a tap goes on it. An entry's progress is `FileRepository.observe` of its file.
 - Send-as (FR-C5): the chat's `Chat.messageSender` (`updateChatMessageSender`, kept by `TdlibChatRepository`) is who new
   messages go out as; `SendAsRepository` (`TdlibSendAsRepository`, `core:data`, no cache) lists who the user can send as
   (`getChatAvailableMessageSenders`) and changes it (`setChatMessageSender`). `feature:chat`'s `ChatSendAs` (a part of

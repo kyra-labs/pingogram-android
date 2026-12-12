@@ -12,21 +12,32 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Added
 
 - Headphones' and Bluetooth devices' buttons play and pause voice messages and music.
+- Settings → Data and storage → Proxy → "Paste proxies" adds every proxy link you copied (`tg://proxy`, `t.me/proxy`,
+  `t.me/socks`) that isn't in your list yet. The clipboard is read only when you tap it, and none of them is turned on.
 - Settings → Chats → Chat list → "Catch up", on by default: off, the top of Chats no longer offers Catch-up.
 - Settings → Appearance → "Shouts", on by default, with a small preview: off, a short word in capitals in a group
   ("YES", "SHIP!") sits in its bubble instead of showing large.
 - People can be added to a group or channel after it was created: "Add members" ("Add subscribers") first under its
   members, and a button on the members page, for those allowed to add people. Whom Telegram can't add, for their
   privacy settings, are named, with the invite link to send them.
+- Chats: selected messages with photos or videos among them can be saved to the gallery too: Save opens "Save to
+  Downloads" and "Save to gallery", and one snackbar says how many were saved, and of how many.
 
 ### Changed
 
+- Chinese, Japanese, Korean, Hebrew and other text the app's font has no letters for is as bold as the text beside it
+  in bold titles, unread chat names and buttons, on Android 10 and later, in the phone's own font, where it used to
+  stay regular.
 - Tab and page titles ("Chats", "Contacts", "Privacy and security") are set at the font's normal width,
   as round and bold as before, so long titles and translations keep their line.
 - Unread chat names, filled buttons and other emphasized titles and labels are bold, so they stand apart from read
   chats and plain buttons at a glance.
 - Bold type is kept for titles, section headers, unread and selected items and a screen's main button; other
   buttons, card titles and labels use the regular weight, so what matters stands out.
+- Chats, Contacts and Settings no longer fade out behind the floating navigation bar: the list scrolls under the bar
+  as it is, all the way to the screen's edge.
+- The back gesture's preview keeps the page you're leaving solid as it shrinks, so the page behind shows around it
+  instead of through it; the page fades only at the very end.
 - Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
   grow out of their buttons and shrink back into them, as Search does.
 - Chats: a row's unread count rolls to its new number, its badges and a sent message's status pop in and out,
@@ -44,6 +55,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   itself keeps its icons in colored circles.
 - Appearance: "Group bubbles" offers Default, Tinted and Vibrant. Default, now the default, shows a group's
   bubbles as a private chat's, with each sender's name in color; Automatic is gone, and those who had it get Default.
+- Settings rows no longer end in an arrow. A setting with a page of its own, such as Raise to listen, keeps the line
+  between its text, which opens the page, and its switch.
 - Pinned messages: the page no longer has filter chips; search finds pinned messages by their words, as before.
 - Pinned messages: the page's top bar is the chat's, with "Pinned messages" over how many there are, above the
   messages' rounded sheet. Search moved to "More options", beside "Unpin all".
