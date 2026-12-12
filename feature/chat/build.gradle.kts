@@ -29,6 +29,9 @@ dependencies {
         exclude(group = "org.checkerframework", module = "checker-qual")
     }
 
+    // Tapping what plays in its notification opens its chat at the message, as a message's notification does.
+    implementation(projects.core.notifications)
+
     // ChatViewModel is tested against fakes of the domain repositories and a fake clock; core:testing's fakes of the
     // app's language and the device's language detection among them, and assertAccessible for the export page.
     testImplementation(projects.core.testing)

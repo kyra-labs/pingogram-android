@@ -13,11 +13,11 @@ import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
-import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.player.MessageOrigin
 import dev.kyralabs.pingogram.feature.chat.ui.player.NowPlaying
 import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackAccount
 import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackControls
@@ -301,13 +301,14 @@ class ChatPlayback internal constructor(
             scope.launch {
                 savingSpeed?.join()
                 settings.playbackSpeed.first().let { if (it != speed) speed = it }
-                val media = (found ?: owner.history().messages.findById(messageId))?.content?.playable
+                val message = found ?: owner.history().messages.findById(messageId)
+                val media = message?.content?.playable
                 session.playable = media
                 publish()
-                if (media != null) {
+                if (message != null && media != null) {
                     session.lookingAround =
                         scope.launch {
-                            session.lookAround(account.media(), media.neighbours)
+                            session.lookAround(account, message, media.neighbours)
                             if (this@ChatPlayback.session === session) publish()
                         }
                 }
@@ -392,9 +393,10 @@ private class Session(
     var media: Playable? = null
     var preparing: Job? = null
 
-    /** The message of its kind before and after it in its chat, once found ([lookingAround]). */
+    /** The messages of its kind before and after it in its chat, and where it is from, once known ([lookingAround]). */
     var previous: Message? = null
     var next: Message? = null
+    var origin: MessageOrigin? = null
     var lookingAround: Job? = null
 
     /** A round video message, whose picture is on its screen. */
@@ -504,6 +506,7 @@ private fun Session.nowPlaying(
         isLoaded = media != null,
         hasPrevious = previous != null,
         hasNext = next != null,
+        origin = origin,
         durationMillis = media?.let(player::lengthOf) ?: length,
         speed = if (found?.kind == AudioKind.Music) 1f else speed.factor,
         positionMillis = {
@@ -517,19 +520,23 @@ private fun Session.nowPlaying(
 }
 
 /**
- * Finds the message of [kind] before and after this session's in its chat (or topic) with TDLib's search; none where a
- * search fails.
+ * Finds the message of [kind] before and after this session's [message] in its chat (or topic) with TDLib's search,
+ * none where a search fails, and where [message] comes from, in [account].
  */
 private suspend fun Session.lookAround(
-    media: SharedMediaRepository,
+    account: PlaybackAccount,
+    message: Message,
     kind: SharedMediaKind,
 ) = coroutineScope {
+    val media = account.media()
     val chatId = owner.chatId
     val topic = owner.topic
+    val from = async { account.origin(message) }
     val older = async { media.nextTo(chatId, kind, messageId, newer = false, topic).getOrNull() }
     val newer = async { media.nextTo(chatId, kind, messageId, newer = true, topic).getOrNull() }
     previous = older.await()
     next = newer.await()
+    origin = from.await()
 }
 
 /** The player's length of [media], or the message's until the player knows it. */

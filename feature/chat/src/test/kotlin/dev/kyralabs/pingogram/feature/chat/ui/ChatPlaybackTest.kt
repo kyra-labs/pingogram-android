@@ -7,10 +7,12 @@ import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.player.MessageOrigin
 import dev.kyralabs.pingogram.feature.chat.ui.player.NowPlaying
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -490,6 +492,17 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             assertEquals(false to false, controls.playing!!.let { it.hasPrevious to it.hasNext })
             val chat = ChatFixtures.PRIVATE_CHAT
             assertEquals(listOf("$chat:Music:4:older:null", "$chat:Music:4:newer:null"), sharedMedia.searches)
+        }
+
+    @Test
+    fun `the controls say who sent what plays and where, once the search found it`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+
+            send(viewModel, play(1))
+
+            val origin = MessageOrigin(0, UiText.Plain("User ${ChatFixtures.ADA}"), "Chat ${ChatFixtures.PRIVATE_CHAT}")
+            assertEquals(origin, controls.playing?.origin)
         }
 
     @Test

@@ -1,5 +1,8 @@
 package dev.kyralabs.pingogram.feature.chat.ui.player
 
+import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.core.ui.R as UiR
+
 /**
  * What plays, shown and controlled outside the conversation: the media notification, the lock screen, headphones' and
  * Bluetooth devices' buttons ([SessionControls] in the app, whose media session also keeps the app running while
@@ -38,7 +41,7 @@ internal interface PlaybackControls {
  * Message [messageId] of chat [chatId] in the player ([isLoaded]) or on its way there: a voice message, a round video
  * message or a song ([kind]) with its [title] and [performer]; [durationMillis] long, played at [speed], at
  * [positionMillis] (read whenever the controls need it). The chat has another one of its kind before it if
- * [hasPrevious], after it if [hasNext].
+ * [hasPrevious], after it if [hasNext]. Its [origin] says who sent it and where, once known.
  */
 internal data class NowPlaying(
     val chatId: Long,
@@ -50,6 +53,7 @@ internal data class NowPlaying(
     val isLoaded: Boolean,
     val hasPrevious: Boolean,
     val hasNext: Boolean,
+    val origin: MessageOrigin?,
     val durationMillis: Long,
     val speed: Float,
     val positionMillis: () -> Long,
@@ -60,3 +64,49 @@ internal data class NowPlaying(
         Song,
     }
 }
+
+/** The two lines that say what plays: [title] over [subtitle], none where there is nothing to say. */
+internal data class NowPlayingLines(
+    val title: UiText,
+    val subtitle: UiText?,
+)
+
+/**
+ * What [this] shows outside the conversation: a song's title over its performer (its chat without one); a voice or
+ * round video message's sender over its chat, or over what it is where the chat is the sender's (a private chat, a
+ * channel). What it is stands in for what is not known.
+ */
+internal fun NowPlaying.lines(): NowPlayingLines {
+    val what = UiText.resource(kind.label)
+    val chat = origin?.chat?.takeIf(String::isNotBlank)?.let(UiText::Plain)
+    val sender = origin?.sender
+    return when {
+        kind == NowPlaying.Kind.Song -> {
+            NowPlayingLines(
+                title = title?.takeIf(String::isNotBlank)?.let(UiText::Plain) ?: what,
+                subtitle = performer?.takeIf(String::isNotBlank)?.let(UiText::Plain) ?: chat,
+            )
+        }
+
+        sender == null -> {
+            NowPlayingLines(what, chat)
+        }
+
+        chat == null || chat == sender -> {
+            NowPlayingLines(sender, what)
+        }
+
+        else -> {
+            NowPlayingLines(sender, chat)
+        }
+    }
+}
+
+/** What a message of this kind is: "Voice message", "Video message", "Audio". */
+private val NowPlaying.Kind.label: Int
+    get() =
+        when (this) {
+            NowPlaying.Kind.Voice -> UiR.string.preview_voice_message
+            NowPlaying.Kind.RoundVideo -> UiR.string.preview_video_message
+            NowPlaying.Kind.Song -> UiR.string.preview_audio
+        }

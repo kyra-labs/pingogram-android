@@ -40,10 +40,16 @@ internal interface PlayerModule {
         fun playbackAccount(
             files: Provider<FileRepository>,
             media: Provider<SharedMediaRepository>,
+            origins: MessageOrigins,
             auth: Provider<AuthRepository>,
             accounts: DeviceAccountsRepository,
         ): PlaybackAccount =
-            PlaybackAccount(files::get, media::get) { accountEnds(auth.get().authStep, accounts.accounts) }
+            PlaybackAccount(
+                files = files::get,
+                media = media::get,
+                origin = origins::of,
+                ends = { accountEnds(auth.get().authStep, accounts.accounts) },
+            )
 
         @Provides
         @Singleton
