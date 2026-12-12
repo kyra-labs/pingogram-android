@@ -350,6 +350,12 @@
     <string name="downloads_show_in_chat">Show in chat</string>
     <string name="downloads_pause">Pause</string>
     <string name="downloads_resume">Resume</string>
+    <!-- Snackbars once files left the list; %1$s: how much space their deletion freed, e.g. "12.4 MB" -->
+    <plurals name="downloads_removed">
+        <item quantity="one">%d file removed</item>
+        <item quantity="other">%d files removed</item>
+    </plurals>
+    <string name="downloads_freed">%1$s freed</string>
     <string name="new_chat">New chat</string>
     <string name="new_chat_back">Back</string>
     <string name="new_chat_group">New group</string>
