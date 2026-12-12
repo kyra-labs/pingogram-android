@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.nowplaying
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyralabs.pingogram.core.ui.component.floatingNavigationBarInsets
+import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.chat.ui.ScreenshotTheme
@@ -61,7 +63,8 @@ class NowPlayingTabsPillTest {
                         modifier =
                             Modifier
                                 .align(Alignment.BottomCenter)
-                                .windowInsetsPadding(floatingNavigationBarInsets()),
+                                .windowInsetsPadding(floatingNavigationBarInsets())
+                                .padding(horizontal = windowMargin()),
                     )
                 }
             }

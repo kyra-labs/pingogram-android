@@ -46,7 +46,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * Pause leads on a tonal icon button that morphs as it is pressed, ringed by how far it played, which reads [progress]
  * (0–1) in the draw phase only, so playing recomposes nothing; then [NowPlayingPill.title] in `labelLarge` over
  * [NowPlayingPill.subtitle] in `bodySmall`, which open the chat at the message; the speed chip of speech; Previous
- * (from medium width on: compact windows keep it in the media controls only), Next and Stop as icon buttons, Previous
+ * if [previous] (from medium width on: compact windows and panes as narrow keep it in the media controls only), Next
+ * and Stop as icon buttons, Previous
  * and Next disabled where the chat has none, left to right in every language. From 150% font size on, the
  * controls after the titles take a row of their own, so that the titles keep the width. Screen readers hear a pane,
  * "Now playing", with its labelled buttons.
@@ -57,11 +58,11 @@ internal fun NowPlayingBar(
     progress: () -> Float,
     onEvent: (NowPlayingEvent) -> Unit,
     modifier: Modifier = Modifier,
+    // Phones in portrait leave the titles too little width for Previous, which the media controls keep.
+    previous: Boolean = !isCompactWindow(),
 ) {
     val pane = stringResource(R.string.now_playing_pane)
     val stacked = LocalDensity.current.fontScale >= STACKED_FONT_SCALE
-    // Phones in portrait leave the titles too little width for Previous, which the media controls keep.
-    val previous = !isCompactWindow()
     Column(
         modifier
             .fillMaxWidth()
