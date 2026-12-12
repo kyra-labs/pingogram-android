@@ -311,6 +311,22 @@
     <!-- The button at the end of a chat on the Unanswered page; %1$s: the chat's name, read by screen readers -->
     <string name="unanswered_dismiss">Dismiss %1$s</string>
     <!-- The Downloads page (REQUIREMENTS.md "Downloads"): the files the user downloaded with a tap, across chats. -->
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_back">Back</string>
+    <string name="downloads_loading">Loading downloads</string>
+    <string name="downloads_pause_all">Pause all</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <string name="downloads_automatic">Automatic download</string>
+    <string name="downloads_automatic_body">What downloads by itself on mobile data, Wi-Fi and roaming</string>
+    <!-- The filter chips; %1$d: how many files each part has -->
+    <string name="downloads_filter_downloading">Downloading %1$d</string>
+    <string name="downloads_filter_downloaded">Downloaded %1$d</string>
+    <string name="downloads_empty_downloading_title">Nothing downloading</string>
+    <string name="downloads_empty_downloading_body">Files you download from chats show here while they download.</string>
+    <string name="downloads_empty_downloaded_title">No downloads yet</string>
+    <string name="downloads_empty_downloaded_body">Files you download from chats show here. Files that download by themselves don\'t.</string>
+    <string name="downloads_error_title">Couldn\'t load downloads</string>
+    <string name="downloads_retry">Try again</string>
     <!-- A file's name where it has none -->
     <string name="downloads_kind_photo">Photo</string>
     <string name="downloads_kind_video">Video</string>
@@ -334,6 +350,43 @@
     <string name="downloads_show_in_chat">Show in chat</string>
     <string name="downloads_pause">Pause</string>
     <string name="downloads_resume">Resume</string>
+    <!-- Snackbars once files left the list; %1$s: how much space their deletion freed, e.g. "12.4 MB" -->
+    <plurals name="downloads_removed">
+        <item quantity="one">%d file removed</item>
+        <item quantity="other">%d files removed</item>
+    </plurals>
+    <string name="downloads_freed">%1$s freed</string>
+    <!-- The top bar's overflow menu, and a row's actions for screen readers -->
+    <string name="downloads_more">More options</string>
+    <string name="downloads_clear_downloaded">Clear downloaded</string>
+    <string name="downloads_remove_from_downloads">Remove from downloads</string>
+    <string name="downloads_delete_from_phone">Delete from phone</string>
+    <!-- The dialogs asking before files leave the list; %d: how many files, %1$s: their size, e.g. "12.4 MB" -->
+    <plurals name="downloads_remove_title">
+        <item quantity="one">Remove %d file from downloads?</item>
+        <item quantity="other">Remove %d files from downloads?</item>
+    </plurals>
+    <plurals name="downloads_remove_body">
+        <item quantity="one">It stays on this phone (%1$s) and in its chat.</item>
+        <item quantity="other">They stay on this phone (%1$s) and in their chats.</item>
+    </plurals>
+    <plurals name="downloads_delete_title">
+        <item quantity="one">Delete %d file from this phone?</item>
+        <item quantity="other">Delete %d files from this phone?</item>
+    </plurals>
+    <plurals name="downloads_delete_body">
+        <item quantity="one">Frees %1$s. It stays in its chat and can be downloaded again.</item>
+        <item quantity="other">Frees %1$s. They stay in their chats and can be downloaded again.</item>
+    </plurals>
+    <plurals name="downloads_clear_title">
+        <item quantity="one">Clear %d downloaded file?</item>
+        <item quantity="other">Clear %d downloaded files?</item>
+    </plurals>
+    <string name="downloads_clear_keep">Keep the files on this phone</string>
+    <string name="downloads_clear_frees">Frees %1$s</string>
+    <string name="downloads_remove">Remove</string>
+    <string name="downloads_delete">Delete</string>
+    <string name="downloads_cancel">Cancel</string>
     <string name="new_chat">New chat</string>
     <string name="new_chat_back">Back</string>
     <string name="new_chat_group">New group</string>

@@ -20,7 +20,8 @@ import kotlin.math.roundToInt
 /**
  * The notification of the transfers the user started (`REQUIREMENTS.md` FR-N4), shown by [TransfersWorker] while
  * they run: how many files are on their way, how much of them, and "Cancel" ([TransferCancelReceiver]). Silent, in
- * the low-importance [PingogramChannel.Transfers]; tapping it opens the app.
+ * the low-importance [PingogramChannel.Transfers]. Tapping it opens the Downloads page while files download
+ * ([DownloadsIntents]), else the app, as files being sent show in their chats.
  *
  * - Android 16+: [NotificationCompat.ProgressStyle], which asks to be promoted to a Live Update with the percentage as
  *   its status bar text. Android promotes it for apps that hold `POST_PROMOTED_NOTIFICATIONS` (`:app`'s manifest),
@@ -44,7 +45,7 @@ class TransferNotificationBuilder
                     .setColor(ContextCompat.getColor(context, R.color.notification_accent))
                     .setContentTitle(title(transfers))
                     .setContentText(sizes(transfers))
-                    .setContentIntent(NotificationIntents.openAppPendingIntent(context))
+                    .setContentIntent(contentIntent(transfers))
                     .addAction(0, context.getString(R.string.transfer_cancel), cancelIntent())
                     .setOngoing(true)
                     .setSilent(true)
@@ -103,6 +104,14 @@ class TransferNotificationBuilder
 
         private fun percent(progress: Float): String =
             context.getString(R.string.transfer_percent, (progress * PERCENT).toInt())
+
+        /** The Downloads page while files download, else the app. */
+        private fun contentIntent(transfers: Transfers): PendingIntent? =
+            if (transfers.downloads > 0) {
+                DownloadsIntents.openDownloadsPendingIntent(context)
+            } else {
+                NotificationIntents.openAppPendingIntent(context)
+            }
 
         private fun cancelIntent(): PendingIntent =
             PendingIntent.getBroadcast(

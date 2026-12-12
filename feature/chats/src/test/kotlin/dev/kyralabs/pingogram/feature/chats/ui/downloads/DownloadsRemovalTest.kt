@@ -128,6 +128,28 @@ class DownloadsRemovalTest {
             assertEquals(emptyList<DownloadsEffect.Removed>(), done)
         }
 
+    @Test
+    fun `a row's file is asked about and deleted on its own, the selection staying`() =
+        runTest {
+            downloads.files = listOf(entry(1, onPhone = 100), entry(2, onPhone = 300))
+            val page = page()
+            page.selection.toggle(downloads.files[1])
+            val row = DownloadRow(downloads.files[0], chatTitle = "", state = downloading(2_500), finished = "")
+
+            page.removal.askRemove(row, deleteFromPhone = true)
+            assertEquals(DownloadsConfirm.Selected(1, 2_500, deleteFromPhone = true), page.removal.confirm.value)
+            page.removal.confirm()
+            runCurrent()
+
+            assertEquals(listOf(1), downloads.deleted)
+            assertEquals(listOf(DownloadsEffect.Removed(1, freedBytes = 2_500)), done)
+            assertEquals(
+                setOf(2),
+                page.selection.selected.value
+                    ?.keys,
+            )
+        }
+
     private fun downloading(downloadedSize: Long) = FileState.Downloading(downloadedSize, 4_000, isActive = true)
 
     private fun entry(
