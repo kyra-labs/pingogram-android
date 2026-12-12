@@ -21,6 +21,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A player pill under a conversation's top bar shows the voice message or song playing from another chat, or from
   this one while its message is off the screen: play or pause, its speed, the next one, stop, and its two lines go to
   the message. Phones in portrait leave Previous to the notification; wider windows show it too.
+- On a phone, the player pill also sits above the tabs' navigation bar while something plays, and the lists end above
+  it.
 - Settings → Data and storage → Proxy → "Paste proxies" adds every proxy link you copied (`tg://proxy`, `t.me/proxy`,
   `t.me/socks`) that isn't in your list yet. The clipboard is read only when you tap it, and none of them is turned on.
 - Settings → Chats → Chat list → "Catch up", on by default: off, the top of Chats no longer offers Catch-up.
