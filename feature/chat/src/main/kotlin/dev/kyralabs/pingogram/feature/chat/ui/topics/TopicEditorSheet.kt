@@ -330,7 +330,7 @@ internal fun DeleteTopicDialog(
             ) {
                 Text(
                     stringResource(R.string.topic_delete_confirm),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },
@@ -338,7 +338,7 @@ internal fun DeleteTopicDialog(
             TextButton(onClick = { onEvent(TopicEvent.DismissDelete) }) {
                 Text(
                     stringResource(R.string.topic_editor_cancel),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },

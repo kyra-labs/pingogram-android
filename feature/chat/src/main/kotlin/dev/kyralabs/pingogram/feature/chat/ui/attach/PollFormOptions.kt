@@ -110,7 +110,7 @@ internal fun LazyListScope.pollOptionItems(
                 Text(
                     text = stringResource(R.string.poll_add_option),
                     modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }

@@ -35,7 +35,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * Saved Messages' Bookmarks card (`docs/DESIGN_SYSTEM.md` §6 "Bookmarks", the owner's board 34c), shown on "All" only
  * once a message is bookmarked: a row on `primaryContainer` with `extraLarge` corners, at most `contentMaxWidth`, the
- * filled bookmark, "Bookmarks · 3" in `titleSmallEmphasized` over "From all your chats, kept on this phone" in
+ * filled bookmark, "Bookmarks · 3" in `titleSmall` over "From all your chats, kept on this phone" in
  * `bodySmall`, and a chevron; one button for screen readers, which opens the Bookmarks page.
  */
 @Composable
@@ -70,7 +70,7 @@ internal fun SavedBookmarksCard(
                     text = label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     text = stringResource(R.string.saved_bookmarks_on_this_phone),
