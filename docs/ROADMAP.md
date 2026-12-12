@@ -426,8 +426,9 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
   once the reporters say when and where it happens (Reddit, #1392)
 - [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
 - [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
-- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap; a proxy
-  indicator in the Chats header while a proxy is on, opening the list, if the owner approves its design (#1393, #1397)
+- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap (done
+  2026-12-12); a proxy indicator in the Chats header while a proxy is on, opening the list, if the owner approves its
+  design (#1393, #1397)
 - [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
 - [ ] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010)
 - [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)

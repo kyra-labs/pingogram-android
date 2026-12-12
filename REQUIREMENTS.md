@@ -392,9 +392,11 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   uses the same proxies: the first sync adds to each account what it lacks and removes nothing, then each add, edit,
   use, removal and "no proxy" reaches every account, and a new account starts with the list and the proxy in use;
   proxies are the same when their server, port, protocol and its secret or login are. Scanning a proxy's QR code opens
-  its sheet. "Test all" pings every proxy and sorts them by speed. "Switch to a working proxy", off by default: after
-  about 15 seconds of connecting through the proxy in use, Pingogram pings the others and uses the quickest that
-  answers, on every account, and says which; it never turns the proxy off by itself. The setting goes into backups.
+  its sheet. "Paste proxies" adds every proxy link in the clipboard that is not in the list, reading the clipboard
+  only when tapped and connecting through none of them. "Test all" pings every proxy and sorts them by speed. "Switch
+  to a working proxy", off by default: after about 15 seconds of connecting through the proxy in use, Pingogram pings
+  the others and uses the quickest that answers, on every account, and says which; it never turns the proxy off by
+  itself. The setting goes into backups.
 - FR-X28 Should: **Theme and wallpaper as one look** (owner decisions 2026-11-29,
   `docs/adr/0045-theme-and-wallpaper-as-one-look.md`). Settings → Appearance → Theme offers "Chat wallpaper colors"
   beside "Phone wallpaper colors" (Android 12+) and the basic colors; the three exclude each other, and chat wallpaper
