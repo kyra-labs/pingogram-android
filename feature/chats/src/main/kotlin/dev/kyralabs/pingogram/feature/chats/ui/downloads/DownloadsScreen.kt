@@ -75,10 +75,11 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The Downloads page (`REQUIREMENTS.md` "Downloads", `docs/DESIGN_SYSTEM.md` §6 "Downloads"): a small [TopAppBar]
- * with back ([onBack]), the title and "Pause all" or "Resume all" on `surfaceContainer`; below it on a rounded
+ * with back ([onBack]), the title, "Pause all" or "Resume all" and More on `surfaceContainer`; below it on a rounded
  * `surface` sheet ([ContentSheet]), at most `contentMaxWidth` wide, the "Automatic download" row, the filter chips
  * and the chosen part's files as one segmented group ([DownloadFileRow]), more loading as its end comes near. Loading
  * is the delayed loading indicator, a part without files an empty state, a failure the error scene with "Try again".
+ * Removing asks first in a [RemovalDialog].
  */
 @Composable
 internal fun DownloadsScreen(
@@ -93,7 +94,7 @@ internal fun DownloadsScreen(
         // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it.
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        topBar = { DownloadsTopBar(state.bulkAction, onEvent, onBack) },
+        topBar = { DownloadsTopBar(state, onEvent, onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         ContentSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { contentPadding ->
@@ -119,12 +120,16 @@ internal fun DownloadsScreen(
             }
         }
     }
+    state.confirm?.let { RemovalDialog(it, onEvent) }
 }
 
-/** The small top bar: back, "Downloads" in `titleLargeEmphasized`, and "Pause all" or "Resume all" while offered. */
+/**
+ * The small top bar: back, "Downloads" in `titleLargeEmphasized`, "Pause all" or "Resume all" while offered, and More
+ * with "Clear downloaded" while anything is downloaded.
+ */
 @Composable
 private fun DownloadsTopBar(
-    bulkAction: BulkAction?,
+    state: DownloadsUiState,
     onEvent: (DownloadsEvent) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -145,7 +150,10 @@ private fun DownloadsTopBar(
                 )
             }
         },
-        actions = { if (bulkAction != null) BulkActionButton(bulkAction, onEvent) },
+        actions = {
+            state.bulkAction?.let { BulkActionButton(it, onEvent) }
+            if (state.counts.completed > 0) MoreMenu(onEvent)
+        },
         colors =
             TopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent,

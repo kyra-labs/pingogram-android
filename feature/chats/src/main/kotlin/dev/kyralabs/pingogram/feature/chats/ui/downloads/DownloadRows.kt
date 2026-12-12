@@ -42,7 +42,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * A file of the Downloads page (`docs/DESIGN_SYSTEM.md` §6 "Downloads"): its picture's blurred minithumbnail or its
  * kind's symbol, its name, its chat with its progress or, once downloaded, its size and when it finished, and while
  * it downloads pause or resume inside a ring at its progress. A tap shows it in its chat; screen readers hear it as
- * one item with pause or resume as its custom action.
+ * one item with pause or resume, "Remove from downloads" and "Delete from phone" as its custom actions.
  */
 @Composable
 internal fun DownloadFileRow(
@@ -60,6 +60,7 @@ internal fun DownloadFileRow(
     val toggle = stringResource(if (row.entry.isPaused) R.string.downloads_resume else R.string.downloads_pause)
     val open = { onEvent(DownloadsEvent.Open(row)) }
     val setPaused = { onEvent(DownloadsEvent.SetPaused(row.fileId, !row.entry.isPaused)) }
+    val actions = rowActions(row, toggle, onEvent)
     SegmentedListItem(
         onClick = open,
         shapes = shapes,
@@ -70,15 +71,7 @@ internal fun DownloadFileRow(
                     open()
                     true
                 }
-                if (!row.entry.isCompleted) {
-                    customActions =
-                        listOf(
-                            CustomAccessibilityAction(toggle) {
-                                setPaused()
-                                true
-                            },
-                        )
-                }
+                customActions = actions
             },
         leadingContent = { DownloadPreview(row) },
         supportingContent = {
@@ -134,6 +127,32 @@ private fun DownloadRow.description(
         entry.isPaused -> stringResource(R.string.downloads_a11y_paused, name, chatTitle, amount)
         else -> stringResource(R.string.downloads_a11y_downloading, name, chatTitle, amount)
     }
+
+/**
+ * What screen readers offer on a row besides showing it in its chat: pause or resume ([toggle]) while it downloads,
+ * then "Remove from downloads" and "Delete from phone", each asking first.
+ */
+@Composable
+private fun rowActions(
+    row: DownloadRow,
+    toggle: String,
+    onEvent: (DownloadsEvent) -> Unit,
+): List<CustomAccessibilityAction> {
+    fun action(
+        label: String,
+        event: DownloadsEvent,
+    ) = CustomAccessibilityAction(label) {
+        onEvent(event)
+        true
+    }
+    val remove = stringResource(R.string.downloads_remove_from_downloads)
+    val delete = stringResource(R.string.downloads_delete_from_phone)
+    return listOfNotNull(
+        action(toggle, DownloadsEvent.SetPaused(row.fileId, !row.entry.isPaused)).takeUnless { row.entry.isCompleted },
+        action(remove, DownloadsEvent.RemoveFile(row, deleteFromPhone = false)),
+        action(delete, DownloadsEvent.RemoveFile(row, deleteFromPhone = true)),
+    )
+}
 
 /**
  * The row's start, `avatarMedium` wide: a picture's blurred minithumbnail with `medium` corners, or the kind's symbol

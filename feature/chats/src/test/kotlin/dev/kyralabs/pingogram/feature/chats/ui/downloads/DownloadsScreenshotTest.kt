@@ -64,6 +64,12 @@ class DownloadsScreenshotTest {
             DownloadsUiState(list = DownloadsList.Failed(DomainError.Network)),
         )
 
+    @Test
+    fun deleteDialogLight() = capture("deleteDialogLight", ScreenshotVariant.Light, deleting)
+
+    @Test
+    fun clearDialogDark() = capture("clearDialogDark", ScreenshotVariant.Dark, clearing)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         name: String,
@@ -79,6 +85,16 @@ class DownloadsScreenshotTest {
         composeRule.waitForIdle()
         captureScreenRoboImage(goldenPath(javaClass, name))
     }
+
+    private val deleting =
+        DownloadsPreviewStates.downloaded.copy(
+            confirm = DownloadsConfirm.Selected(2, 2_580_000, deleteFromPhone = true),
+        )
+
+    private val clearing =
+        DownloadsPreviewStates.downloaded.copy(
+            confirm = DownloadsConfirm.ClearDownloaded(3, 3_440_000),
+        )
 
     private companion object {
         const val FONT_SCALE_200 = 2f

@@ -91,6 +91,20 @@ class DownloadRowsTest {
         composeRule.onNodeWithContentDescription("Pause").assertDoesNotExist()
     }
 
+    @Test
+    fun `screen readers remove a file or delete it from the phone`() {
+        val report = setRows(DownloadsPreviewStates.downloaded).last()
+
+        val row = composeRule.onNodeWithContentDescription("Report.pdf", substring = true)
+        row.performCustomAction("Remove from downloads")
+        row.performCustomAction("Delete from phone")
+
+        assertEquals(
+            listOf(DownloadsEvent.RemoveFile(report, deleteFromPhone = false), DownloadsEvent.RemoveFile(report, true)),
+            events,
+        )
+    }
+
     private fun SemanticsNodeInteraction.performCustomAction(label: String) {
         val action = fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == label }
         composeRule.runOnIdle { action.action() }
