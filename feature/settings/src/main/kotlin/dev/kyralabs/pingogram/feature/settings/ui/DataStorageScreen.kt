@@ -26,10 +26,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.AutoDownloadNetwork
 import dev.kyralabs.pingogram.core.domain.model.AutoDownloadSettings
+import dev.kyralabs.pingogram.core.domain.model.DownloadCounts
 import dev.kyralabs.pingogram.core.domain.model.DownloadsFolder
 import dev.kyralabs.pingogram.core.domain.model.StorageUsage
 import dev.kyralabs.pingogram.core.domain.repository.CallDataSaving
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
+import dev.kyralabs.pingogram.core.ui.component.LocalDownloadsLauncher
 import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -68,7 +70,6 @@ internal fun DataStorageRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val downloadsFolder by folderViewModel.folder.collectAsStateWithLifecycle()
-    val pickFolder = rememberDownloadsFolderPicker(folderViewModel::onEvent)
     val options by optionsViewModel.uiState.collectAsStateWithLifecycle()
     val callDataSaving by callsViewModel.dataSaving.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -122,16 +123,19 @@ internal fun DataStorageRoute(
         options = options,
         onOptionsEvent = optionsViewModel::onEvent,
         downloadsFolder = downloadsFolder,
-        onPickDownloadsFolder = pickFolder,
+        onPickDownloadsFolder = rememberDownloadsFolderPicker(folderViewModel::onEvent),
         onDownloadsEvent = folderViewModel::onEvent,
+        downloadCounts = folderViewModel.counts.collectAsStateWithLifecycle().value,
+        onOpenDownloads = LocalDownloadsLauncher.current,
     )
 }
 
 /**
  * Data and storage (`REQUIREMENTS.md` FR-S1), in the owner's order of 2026-11-19: the storage card, how much space
  * Pingogram's downloaded files and databases take as TDLib reports it, whose "Clear cache" deletes the downloaded files
- * after a destructive confirmation ([ClearCacheDialog]); "Downloads", where "Save to Downloads" saves
- * ([downloadsFolder], [DownloadsGroup], owner decision 2026-12-11); what downloads by itself on mobile data, Wi-Fi and
+ * after a destructive confirmation ([ClearCacheDialog]); "Downloads", the Downloads page's row with its counts
+ * ([onOpenDownloads], [downloadCounts]) and where "Save to Downloads" saves ([downloadsFolder], [DownloadsGroup], owner
+ * decision 2026-12-11); what downloads by itself on mobile data, Wi-Fi and
  * roaming, each a row that opens its page ([onOpenAutoDownload]), with a note while Data Saver is on; sending; when
  * calls use less data ([callDataSaving], [CallsGroup]); the proxy in use, a row that opens the proxies
  * ([onOpenProxies]), with network usage ([onOpenNetworkUsage]) and "Prefer IPv6" ([options]) below it; and "Cache"
@@ -155,6 +159,8 @@ internal fun DataStorageScreen(
     downloadsFolder: DownloadsFolder? = null,
     onPickDownloadsFolder: () -> Unit = {},
     onDownloadsEvent: (DownloadsFolderEvent) -> Unit = {},
+    downloadCounts: DownloadCounts? = null,
+    onOpenDownloads: (() -> Unit)? = null,
 ) {
     SettingsPageScaffold(
         title = stringResource(R.string.settings_data_storage),
@@ -171,7 +177,9 @@ internal fun DataStorageScreen(
         val firstGroups =
             listOfNotNull(
                 downloadsFolder?.let { folder ->
-                    @Composable { DownloadsGroup(folder, onPickDownloadsFolder, onDownloadsEvent) }
+                    @Composable {
+                        DownloadsGroup(folder, onPickDownloadsFolder, onDownloadsEvent, downloadCounts, onOpenDownloads)
+                    }
                 },
                 state.autoDownload?.let { autoDownload ->
                     @Composable {
@@ -295,6 +303,8 @@ private fun DataStorageScreenDownloadsPreview() {
             onOpenNetworkUsage = {},
             onBack = {},
             downloadsFolder = DownloadsFolder.Chosen("Holiday", isReachable = true, keepsOutOfGallery = true),
+            downloadCounts = DownloadCounts(active = 2, paused = 1, completed = 14),
+            onOpenDownloads = {},
         )
     }
 }

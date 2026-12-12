@@ -23,9 +23,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
 import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
+import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
@@ -34,6 +36,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
+import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.theme.systemContrastOrNull
@@ -100,6 +103,25 @@ internal fun ChatAppearanceItem(
                 ),
             )
         },
+        onClick = onClick,
+    )
+}
+
+/**
+ * The row that opens the account's wallpaper page (ADR 0041), so it is found without going through Chat appearance:
+ * "Chat wallpaper" over what conversations show in the theme the page is in, as Chat appearance's "Wallpaper" row.
+ */
+@Composable
+internal fun ChatWallpaperItem(
+    themeColor: ChatWallpaper,
+    wallpapers: AccountWallpapers,
+    shapes: ListItemShapes,
+    onClick: () -> Unit,
+) {
+    SettingsRow(
+        title = stringResource(R.string.settings_chat_wallpaper_row),
+        shapes = shapes,
+        supportingContent = { Text(wallpaperSummary(themeColor, wallpapers.forTheme(isDarkTheme()))) },
         onClick = onClick,
     )
 }

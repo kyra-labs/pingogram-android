@@ -70,6 +70,8 @@
     <string name="settings_chat_appearance">Chat appearance</string>
     <string name="settings_section_chats">Chats</string>
     <string name="settings_chat_appearance_summary">%1$s text · %2$s · %3$s</string>
+    <!-- Settings → Appearance → Chats: the row that opens the account's wallpaper page, its summary what conversations show. -->
+    <string name="settings_chat_wallpaper_row">Chat wallpaper</string>
     <string name="settings_chat_section_messages">Messages</string>
     <!-- Experimental UI only (docs/DESIGN_SYSTEM.md §13.6): how the bubbles of a group's people are colored. -->
     <string name="settings_group_bubbles">Group bubbles</string>
@@ -208,6 +210,19 @@
     <!-- Data and storage -->
     <!-- Data and storage's "Downloads" group: where "Save to Downloads" saves files (docs/DESIGN_SYSTEM.md §6) -->
     <string name="settings_section_downloads">Downloads</string>
+    <!-- The group's first row, which opens the Downloads page; its summary counts the files on that page's list -->
+    <string name="settings_downloads_page">Downloads</string>
+    <!-- Joins the counts of the Downloads row's summary: "3 downloading · 14 downloaded" -->
+    <string name="settings_downloads_counts">%1$s · %2$s</string>
+    <plurals name="settings_downloads_downloading">
+        <item quantity="one">%d downloading</item>
+        <item quantity="other">%d downloading</item>
+    </plurals>
+    <plurals name="settings_downloads_downloaded">
+        <item quantity="one">%d downloaded</item>
+        <item quantity="other">%d downloaded</item>
+    </plurals>
+    <string name="settings_downloads_none">No downloads yet</string>
     <string name="settings_downloads_folder">Save to Downloads folder</string>
     <!-- The folder files are saved into until the user chooses one; a folder name, not translated -->
     <string name="settings_downloads_default_folder" translatable="false">Download/Pingogram</string>

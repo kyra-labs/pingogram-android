@@ -1,7 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui.forward
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
@@ -31,12 +32,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.Avatar
-import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -109,46 +110,33 @@ internal fun ForwardTargetRow(
     }
 }
 
-/** The forward options, then the comment field and the send button. */
+/** Once a chat is picked: the comment field and the send button. */
 @Composable
 internal fun ForwardOptions(
     sheet: ForwardSheet,
     comment: ComposerText,
-    onEvent: (ChatEvent) -> Unit,
     onSend: () -> Unit,
     onLink: (TextRange) -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
-    Column(Modifier.fillMaxWidth().padding(top = spacing.small)) {
-        if (sheet.canHideSenderName) {
-            SwitchRow(
-                title = stringResource(R.string.forward_hide_sender),
-                checked = sheet.hideSenderName,
-                onCheckedChange = { onEvent(ForwardEvent.SetHideSenderName(it)) },
-            )
-            if (sheet.hasCaptions) {
-                SwitchRow(
-                    title = stringResource(R.string.forward_hide_captions),
-                    checked = sheet.hideCaptions,
-                    onCheckedChange = { onEvent(ForwardEvent.SetHideCaptions(it)) },
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.medium, vertical = spacing.small),
-            horizontalArrangement = Arrangement.spacedBy(spacing.small),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            ComposerField(
-                text = comment,
-                onSend = onSend,
-                onLink = onLink,
-                onFocusChanged = {},
-                modifier = Modifier.weight(1f),
-                placeholder = stringResource(R.string.forward_comment),
-            )
-            SendButton(count = sheet.selectedIds.size, onClick = onSend)
-        }
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = spacing.small)
+                .padding(horizontal = spacing.medium, vertical = spacing.small),
+        horizontalArrangement = Arrangement.spacedBy(spacing.small),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        ComposerField(
+            text = comment,
+            onSend = onSend,
+            onLink = onLink,
+            onFocusChanged = {},
+            modifier = Modifier.weight(1f),
+            placeholder = stringResource(R.string.forward_comment),
+        )
+        SendButton(count = sheet.selectedIds.size, onClick = onSend)
     }
 }
 
@@ -172,27 +160,59 @@ private fun SendButton(
 }
 
 /**
- * A forward option as a list item with a switch ([CheckSwitch]), the whole row toggling it with a toggle haptic, on the
- * sheet's color.
+ * "Hide sender's name", and "Hide captions" where the messages have any, as filter chips under the sheet's title, so
+ * they show before a chat is picked and without scrolling; each a check box for screen readers, toggled with a toggle
+ * haptic, a check leading the label while on. Nothing where the messages cannot go as copies.
  */
 @Composable
-private fun SwitchRow(
-    title: String,
+internal fun ForwardCopyOptions(
+    sheet: ForwardSheet,
+    onEvent: (ChatEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!sheet.canHideSenderName) return
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+        OptionChip(stringResource(R.string.forward_hide_sender), sheet.hideSenderName) {
+            onEvent(ForwardEvent.SetHideSenderName(it))
+        }
+        if (sheet.hasCaptions) {
+            OptionChip(stringResource(R.string.forward_hide_captions), sheet.hideCaptions) {
+                onEvent(ForwardEvent.SetHideCaptions(it))
+            }
+        }
+    }
+}
+
+/** One forward option as a `FilterChip` with its press morph, [checked] showing a check before [label]. */
+@Composable
+private fun OptionChip(
+    label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    ListItem(
-        modifier =
-            Modifier.toggleable(value = checked, role = Role.Switch) {
-                haptics.performToggle(it)
-                onCheckedChange(it)
+    FilterChip(
+        selected = checked,
+        onClick = {
+            haptics.performToggle(!checked)
+            onCheckedChange(!checked)
+        },
+        label = { Text(label) },
+        modifier = Modifier.semantics { role = Role.Checkbox },
+        leadingIcon =
+            if (checked) {
+                {
+                    Icon(
+                        painter = painterResource(UiR.drawable.ic_check),
+                        contentDescription = null,
+                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                    )
+                }
+            } else {
+                null
             },
-        trailingContent = { CheckSwitch(checked = checked) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    ) {
-        Text(title)
-    }
+        shapes = FilterChipDefaults.shapes(),
+    )
 }
 
 /** The list item's colors on the sheet's color, or its selected colors for a picked chat. */

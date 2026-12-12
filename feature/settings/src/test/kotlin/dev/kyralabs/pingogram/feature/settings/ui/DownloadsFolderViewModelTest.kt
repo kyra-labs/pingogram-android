@@ -2,8 +2,13 @@ package dev.kyralabs.pingogram.feature.settings.ui
 
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.domain.model.DownloadCounts
+import dev.kyralabs.pingogram.core.domain.model.DownloadEntry
+import dev.kyralabs.pingogram.core.domain.model.DownloadKind
+import dev.kyralabs.pingogram.core.domain.model.DownloadsChange
 import dev.kyralabs.pingogram.core.domain.model.DownloadsFolder
 import dev.kyralabs.pingogram.core.testing.FakeDownloadsFolderRepository
+import dev.kyralabs.pingogram.core.testing.FakeDownloadsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -22,6 +27,7 @@ import org.junit.jupiter.api.Test
 class DownloadsFolderViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeDownloadsFolderRepository()
+    private val downloads = FakeDownloadsRepository()
 
     @BeforeEach
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -32,7 +38,7 @@ class DownloadsFolderViewModelTest {
     @Test
     fun `nothing until read, then the folder, which a picked one replaces and the default puts back`() =
         runTest(dispatcher) {
-            val viewModel = DownloadsFolderViewModel(repository)
+            val viewModel = DownloadsFolderViewModel(repository, downloads)
             assertEquals(null, viewModel.folder.value)
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.folder.collect {} }
             runCurrent()
@@ -55,7 +61,7 @@ class DownloadsFolderViewModelTest {
     @Test
     fun `a change that cannot be made is an error`() =
         runTest(dispatcher) {
-            val viewModel = DownloadsFolderViewModel(repository)
+            val viewModel = DownloadsFolderViewModel(repository, downloads)
             repository.failure = DomainError.FileUnavailable
 
             viewModel.errors.test {
@@ -66,4 +72,52 @@ class DownloadsFolderViewModelTest {
             }
             assertEquals(DownloadsFolder.Default, repository.folder.value)
         }
+
+    @Test
+    fun `the page's counts are none until read, then the list's, then each change's`() =
+        runTest(dispatcher) {
+            downloads.files = listOf(entry(1, completedAt = 0), entry(2, completedAt = 0, isPaused = true), entry(3))
+            val viewModel = DownloadsFolderViewModel(repository, downloads)
+            assertEquals(null, viewModel.counts.value)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.counts.collect {} }
+            runCurrent()
+            assertEquals(DownloadCounts(active = 1, paused = 1, completed = 1), viewModel.counts.value)
+
+            downloads.emit(DownloadsChange.Removed(3, DownloadCounts(active = 1, paused = 1)))
+            runCurrent()
+            assertEquals(DownloadCounts(active = 1, paused = 1), viewModel.counts.value)
+        }
+
+    @Test
+    fun `a list that cannot be read counts nothing until it changes`() =
+        runTest(dispatcher) {
+            downloads.pageFailure = DomainError.Network
+            val viewModel = DownloadsFolderViewModel(repository, downloads)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.counts.collect {} }
+            runCurrent()
+            assertEquals(null, viewModel.counts.value)
+
+            downloads.emit(DownloadsChange.Removed(3, DownloadCounts(completed = 2)))
+            runCurrent()
+            assertEquals(DownloadCounts(completed = 2), viewModel.counts.value)
+        }
+
+    private fun entry(
+        fileId: Int,
+        completedAt: Long = 1,
+        isPaused: Boolean = false,
+    ) = DownloadEntry(
+        fileId = fileId,
+        chatId = 1,
+        messageId = 1,
+        kind = DownloadKind.Document,
+        name = "File $fileId.pdf",
+        mimeType = "application/pdf",
+        size = 1_024,
+        thumbnail = null,
+        minithumbnail = null,
+        addedAt = fileId.toLong(),
+        completedAt = completedAt,
+        isPaused = isPaused,
+    )
 }
