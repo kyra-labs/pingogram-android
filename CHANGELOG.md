@@ -11,6 +11,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- Settings → Appearance → Chats → "Chat wallpaper" opens your wallpaper page directly, and settings search finds it
+  as "Chat wallpaper".
 - Voice messages and music play on when you leave the chat or the app, with their controls in the notification and on
   the lock screen (play, pause, move along, stop) and on headphones. A round video message still pauses, as its
   picture is in the chat. Logging out, or switching to another account, stops what plays.
@@ -35,6 +37,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Forwarding: "Hide sender's name" and "Hide captions" now sit under the sheet's title as chips, before you pick a
+  chat, instead of below the chat list after it.
 - Libraries updated: Material 3 to the stable `1.5.0`, so Pingogram no longer uses a pre-release of it.
 - Chinese, Japanese, Korean, Hebrew and other text the app's font has no letters for is as bold as the text beside it
   in bold titles, unread chat names and buttons, on Android 10 and later, in the phone's own font, where it used to

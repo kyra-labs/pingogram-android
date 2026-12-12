@@ -430,7 +430,8 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
   (2026-12-11)
 - [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
   once the reporters say when and where it happens (Reddit, #1392)
-- [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
+- [x] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
+  (2026-12-12)
 - [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
 - [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap (done
   2026-12-12); a proxy indicator in the Chats header while a proxy is on, opening the list, if the owner approves its
