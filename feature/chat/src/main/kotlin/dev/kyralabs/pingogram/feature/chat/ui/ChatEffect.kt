@@ -155,6 +155,11 @@ sealed interface ChatEffect {
         val route: PinnedMessagesRoute,
     ) : ChatEffect
 
+    /** Open the sheet of sticker set [setId] (`emoji.EmojiPackViewModel.openStickerSet`). */
+    data class OpenStickerSet(
+        val setId: Long,
+    ) : ChatEffect
+
     /** Open the statistics of the poll of message [messageId] in chat [chatId] (`LocalPollStatisticsLauncher`). */
     data class OpenPollStatistics(
         val chatId: Long,

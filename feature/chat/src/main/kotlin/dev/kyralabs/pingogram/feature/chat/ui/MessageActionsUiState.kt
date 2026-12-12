@@ -137,6 +137,9 @@ enum class MessageAction {
     /** Open its poll's statistics, where Telegram gives them to the chat's administrators. */
     PollStatistics,
 
+    /** Open the sheet of its sticker's set, to add, share, copy the link of or remove it; a sticker in a set only. */
+    StickerSet,
+
     /** Copy its text or caption, as plain text. */
     Copy,
 

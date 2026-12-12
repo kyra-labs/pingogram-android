@@ -78,6 +78,7 @@ class MessageActionsScreenshotTest(
             mapOf(
                 "ownSheet" to (ChatPreviewData.ownActionsSheet to FormattedText.Empty),
                 "incomingSheet" to (ChatPreviewData.incomingActionsSheet to FormattedText.Empty),
+                "stickerSheet" to (ChatPreviewData.stickerActionsSheet to FormattedText.Empty),
                 "reactionPicker" to (ChatPreviewData.reactionPickerSheet to FormattedText.Empty),
                 "deleteDialog" to (ChatPreviewData.deleteConfirmation to FormattedText.Empty),
                 "replyBar" to (ChatPreviewData.replying to FormattedText.Empty),

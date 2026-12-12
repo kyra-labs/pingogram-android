@@ -227,6 +227,12 @@ internal class ChatMessageActions(
             onEffect(ChatEffect.CopyText(message.textOrCaption.text))
         }
 
+    /** Opens the sheet of the set of message [messageId]'s sticker. */
+    fun showStickerSet(messageId: Long) =
+        act(messageId, MessageAction.StickerSet) { _, message, _ ->
+            onEffect(ChatEffect.OpenStickerSet(message.stickerSetId))
+        }
+
     /**
      * Replies to message [messageId] quoting what of its text the user [selected] in its lifted bubble (an album's
      * item that holds the caption), where the user may reply to it; says so where the selection is not its text.
@@ -607,6 +613,7 @@ internal fun ActionContext.actionsOf(
         if (properties.canBeForwarded) add(MessageAction.Forward)
         if (properties.canBeEdited && canWrite && message.editTarget != null) add(MessageAction.Edit)
         addAll(pollActions(message, properties))
+        if (message.stickerSetId != 0L) add(MessageAction.StickerSet)
         if (properties.canBePinned) addAll(pinActions(message))
         addAll(laterActions(message, properties))
     }
@@ -753,3 +760,7 @@ private val TextFindings.actions: List<MessageAction>
             MessageAction.AddToCalendar.takeIf { event != null },
             MessageAction.OpenInMaps.takeIf { address != null },
         )
+
+/** The set of [this] message's sticker; 0 for a sticker outside any set, or another message. */
+private val Message.stickerSetId: Long
+    get() = (content as? MessageContent.Sticker)?.sticker?.setId ?: 0L

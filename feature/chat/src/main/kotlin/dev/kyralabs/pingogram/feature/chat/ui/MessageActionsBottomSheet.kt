@@ -274,6 +274,7 @@ internal val MessageAction.label: Int
             MessageAction.RetractVote -> R.string.message_action_retract_vote
             MessageAction.StopPoll -> R.string.message_action_stop_poll
             MessageAction.PollStatistics -> R.string.message_action_poll_statistics
+            MessageAction.StickerSet -> R.string.message_action_sticker_set
             MessageAction.SaveToDownloads -> R.string.message_action_save_to_downloads
             MessageAction.SaveToGallery -> R.string.message_action_save_to_gallery
             MessageAction.Select -> R.string.message_action_select
@@ -307,6 +308,7 @@ internal val MessageAction.icon: Int
             MessageAction.RetractVote -> UiR.drawable.ic_undo
             MessageAction.StopPoll -> R.drawable.ic_block
             MessageAction.PollStatistics -> UiR.drawable.ic_bar_chart
+            MessageAction.StickerSet -> UiR.drawable.ic_mood
             MessageAction.SaveToDownloads -> UiR.drawable.ic_download
             MessageAction.SaveToGallery -> UiR.drawable.ic_photo_library_filled
             MessageAction.Select -> UiR.drawable.ic_check_circle
@@ -346,6 +348,7 @@ internal fun MessageAction.eventFor(sheet: MessageActionsSheet): ChatEvent =
         MessageAction.RetractVote -> PollEvent.RetractVote(sheet.messageId)
         MessageAction.StopPoll -> PollEvent.StopPoll(sheet.messageId)
         MessageAction.PollStatistics -> PollEvent.OpenStatistics(sheet.messageId)
+        MessageAction.StickerSet -> ChatEvent.ShowStickerSet(sheet.messageId)
         MessageAction.SaveToDownloads -> SelectionEvent.SaveToDownloads(sheet.messageId)
         MessageAction.SaveToGallery -> SelectionEvent.Act(this)
         MessageAction.Select -> SelectionEvent.Select(sheet.messageId)

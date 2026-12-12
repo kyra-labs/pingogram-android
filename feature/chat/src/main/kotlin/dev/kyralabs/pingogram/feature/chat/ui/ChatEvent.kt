@@ -351,6 +351,11 @@ sealed interface ChatEvent {
         val messageId: Long,
     ) : ChatEvent
 
+    /** "View sticker set" on message [messageId]: the sheet of its sticker's set opens. */
+    data class ShowStickerSet(
+        val messageId: Long,
+    ) : ChatEvent
+
     /** Edit message [messageId]: its text or caption fills the composer, which sends the edit instead of a message. */
     data class Edit(
         val messageId: Long,
