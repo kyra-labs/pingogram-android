@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
@@ -16,6 +17,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
+import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageActionRepository.Companion.ALL_ALLOWED
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerBar
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -46,6 +50,8 @@ class ChatPinnedMessagesTest : ChatViewModelHarness() {
     }
 
     private val ChatViewModel.bar get() = state.pinnedBar
+
+    private val ChatViewModel.composerBar get() = (state.composer as? ComposerUiState.Available)?.bar
 
     private fun TestScope.visible(
         viewModel: ChatViewModel,
@@ -223,6 +229,58 @@ class ChatPinnedMessagesTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a reply the page's menu hands over starts once its message shows, and an edit not allowed says so`() =
+        runViewModelTest {
+            val viewModel = pinning(1, 2, 4)
+            messageActions.onProperties = { id -> Outcome.Success(ALL_ALLOWED.copy(canBeEdited = id != 2L)) }
+
+            viewModel.effects.test {
+                pinnedJumps.request(PRIVATE_CHAT, null, 1, then = ChatEvent.Reply(1))
+                runCurrent()
+                assertEquals(ChatEffect.FocusComposer, awaitItem())
+                assertEquals(1L, (viewModel.composerBar as? ComposerBar.Reply)?.messageId)
+
+                pinnedJumps.request(PRIVATE_CHAT, null, 2, then = ChatEvent.Edit(2))
+                runCurrent()
+                assertEquals(ChatEffect.ActionUnavailable, awaitItem())
+            }
+            assertEquals(AnchorTarget.Message(2), viewModel.anchor.target)
+        }
+
+    @Test
+    fun `a jump waiting as the conversation opens again lands on its message, not where the user left`() =
+        runViewModelTest {
+            val first = pinning(1, 2, 4)
+            visible(first, 3, 4, 5)
+            clear(first)
+            // The page jumped while the conversation was away (its view models cleared, as in the Chats tab).
+            pinnedJumps.request(PRIVATE_CHAT, null, 1)
+
+            val again = viewModel(handle = SavedStateHandle())
+            runCurrent()
+
+            assertEquals(AnchorTarget.Message(1), again.anchor.target)
+            assertEquals(1L, again.bar?.messageId)
+        }
+
+    @Test
+    fun `a waiting jump that fails to load leaves the conversation opening where the user left`() =
+        runViewModelTest {
+            val first = pinning(1, 2, 4)
+            visible(first, 3, 4, 5)
+            clear(first)
+            messages.onLoadAround = { _, id ->
+                if (id == GONE) Outcome.Failure(DomainError.Network) else Outcome.Success(Unit)
+            }
+            pinnedJumps.request(PRIVATE_CHAT, null, GONE)
+
+            val again = viewModel(handle = SavedStateHandle())
+            runCurrent()
+
+            assertEquals(AnchorTarget.Message(5, highlight = false, atBottom = true), again.anchor.target)
+        }
+
+    @Test
     fun `a jump for another chat or topic is left for its conversation`() =
         runViewModelTest {
             val viewModel = pinning(1, 2, 4)
@@ -231,7 +289,7 @@ class ChatPinnedMessagesTest : ChatViewModelHarness() {
             runCurrent()
 
             assertEquals(4L, viewModel.bar?.messageId)
-            assertEquals(1L, pinnedJumps.take(PRIVATE_CHAT, MessageTopic.Thread(9)))
+            assertEquals(1L, pinnedJumps.take(PRIVATE_CHAT, MessageTopic.Thread(9))?.messageId)
         }
 
     @Test
@@ -245,4 +303,9 @@ class ChatPinnedMessagesTest : ChatViewModelHarness() {
             assertNull(viewModel.bar?.sender)
             assertEquals(7L, viewModel.bar?.messageId)
         }
+
+    private companion object {
+        /** A pinned message no longer there to load. */
+        const val GONE = 99L
+    }
 }

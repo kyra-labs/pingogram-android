@@ -58,6 +58,10 @@ internal class DemoGroups : DemoArea {
                 addMembers(world, function.chatId, function.userIds.toList())
             }
 
+            is TdApi.AddChatMember -> {
+                addMembers(world, function.chatId, listOf(function.userId))
+            }
+
             is TdApi.SetChatTitle -> {
                 setTitle(world, function.chatId, function.title)
             }

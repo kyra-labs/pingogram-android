@@ -108,8 +108,7 @@ import androidx.compose.ui.unit.dp
  *   the size of Material's leading avatar in a list item, so rows keep their heights.
  * @property keyImageOutline the outline around a secret chat's key image, which sets its square off from its frame
  *   whatever the colors of its edge pixels.
- * @property selectedCardOutline the `primary` outline of the card whose content shows in the pane beside its list, e.g.
- *   the Channel feed's post whose channel is open beside it (`docs/DESIGN_SYSTEM.md` §6 "Channel feed").
+ * @property selectedCardOutline the `primary` outline of the selected card in a grid, e.g. the chosen wallpaper.
  * @property pinnedIndicator the width of the pinned messages bar's segments, one per pinned message, that show which
  *   one the bar shows.
  * @property pollBar the thickness of the bar under a poll's answer that shows its share of the votes, as Material's
@@ -118,13 +117,14 @@ import androidx.compose.ui.unit.dp
  *   starts: half its 4 dp handle and the 6 dp gap beside it, where the media viewer's seek bar draws what is buffered.
  * @property chartHeight the plot of a statistics chart, without its labels.
  * @property chartLine the width of a statistics chart's lines.
- * @property experimentalBottomFade the experimental look's fade at the end of a tab's list, under the bar.
  * @property headerAction the experimental look's tonal circular action buttons in a tab's large header.
  * @property experimentalAccountAvatar the account's avatar on the experimental look's account card in Settings.
  * @property rowChipMaxWidth the widest a chip at the end of a chat list row gets (a keyword alert's word), so the
  *   title keeps its line.
  * @property sideTapZone the edge of a viewer's page, at each side, where a tap turns the page (board 25), at most a
  *   third of the page's width.
+ * @property masterSwitchMinHeight the least height of a settings page's master switch card, as tall as Android's
+ *   Settings draws its own (`docs/DESIGN_SYSTEM.md` §13.10, "Master switch").
  */
 @Immutable
 data class PingogramSizes(
@@ -197,11 +197,11 @@ data class PingogramSizes(
     val sliderInactiveTrackInset: Dp = 8.dp,
     val chartHeight: Dp = 192.dp,
     val chartLine: Dp = 2.dp,
-    val experimentalBottomFade: Dp = 132.dp,
     val experimentalAccountAvatar: Dp = 76.dp,
     val headerAction: Dp = 48.dp,
     val rowChipMaxWidth: Dp = 96.dp,
     val sideTapZone: Dp = 96.dp,
+    val masterSwitchMinHeight: Dp = 72.dp,
 )
 
 val LocalPingogramSizes = staticCompositionLocalOf { PingogramSizes() }

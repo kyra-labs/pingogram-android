@@ -46,7 +46,6 @@ internal fun FolderBar(
     state: FolderBarState,
     onEvent: (ChatListEvent) -> Unit,
     onEditFolder: ((folderId: Int?) -> Unit)?,
-    onOpenFeed: () -> Unit,
     space: FolderBarSpace,
     modifier: Modifier = Modifier,
 ) {
@@ -81,8 +80,6 @@ internal fun FolderBar(
                 enabled = !state.isSelecting,
                 onMarkAllAsRead = { onEvent(ChatListEvent.MarkAllAsRead(it)) },
                 onEditFolder = onEditFolder,
-                feedTab = state.feedTab,
-                onOpenFeed = onOpenFeed,
             )
         }
     }

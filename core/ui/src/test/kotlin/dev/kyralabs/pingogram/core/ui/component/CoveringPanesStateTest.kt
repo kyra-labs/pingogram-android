@@ -44,10 +44,29 @@ class CoveringPanesStateTest {
         state.startBack()
         state.seekBack(2f)
         val seeked = state.backProgress
-        state.cancelBack()
+        animate { cancelBack(snap()) }
 
         assertNull(beforeStart)
         assertEquals(1f, seeked)
+        assertTrue(state.coversFully)
+    }
+
+    @Test
+    fun `a cancelled gesture returns the cover to in on the spring, not in one frame`() {
+        animate { cover(snap()) }
+        state.startBack()
+        state.seekBack(RELEASED)
+        val returning = mutableListOf<Float?>()
+
+        runTest {
+            val clock = FramesAt120Hz { returning += state.backProgress }
+            withContext(clock) { state.cancelBack(ExpressiveMotionScheme.defaultSpatialSpec()) }
+        }
+
+        assertTrue(returning.size > MIN_RETURN_FRAMES, "returned in ${returning.size} frames: $returning")
+        assertTrue(returning.first()!! > RELEASED / 2, "jumped from $RELEASED: $returning")
+        assertTrue(returning.all { it != null && it in 0f..RELEASED }, "left the way back: $returning")
+        assertNull(state.backProgress)
         assertTrue(state.coversFully)
     }
 
@@ -110,14 +129,14 @@ class CoveringPanesStateTest {
     }
 
     @Test
-    fun `a back gesture keeps the cover's fade, and the list below stays in place`() {
+    fun `a back gesture keeps the cover opaque, and the list below stays in place`() {
         animate { cover(snap()) }
         state.startBack()
         state.seekBack(0.4f)
         val seeking = state.coverAlpha()
         val belowWhileSeeking = state.belowShift()
 
-        assertEquals(0.8f, seeking, 0.0001f)
+        assertEquals(1f, seeking)
         assertEquals(0f, belowWhileSeeking)
     }
 
@@ -216,6 +235,12 @@ class CoveringPanesStateTest {
     private companion object {
         /** The way in the chat list's tap uses: the default spatial spring. */
         val ENTER = ExpressiveMotionScheme.defaultSpatialSpec<Float>()
+
+        /** Where a cancelled gesture let go. */
+        const val RELEASED = 0.4f
+
+        /** Fewer than a spring's way back takes at 120 Hz: a return in fewer is a jump. */
+        const val MIN_RETURN_FRAMES = 10
     }
 
     /** Runs every animation frame at once: snapped animations need a frame clock, not real frames. */

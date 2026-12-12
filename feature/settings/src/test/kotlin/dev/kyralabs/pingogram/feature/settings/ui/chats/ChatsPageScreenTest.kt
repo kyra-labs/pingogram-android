@@ -281,6 +281,19 @@ class ChatsPageScreenTest {
     }
 
     @Test
+    fun `the catch-up row is a switch, on at first, whose tap turns it off`() {
+        setScreen()
+
+        switchRow(R.string.settings_catch_up)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.On))
+            .assert(hasText(string(R.string.settings_catch_up_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetShowCatchUp(false)), events)
+    }
+
+    @Test
     fun `the unanswered button row is a switch, on at first, and its days choose when a chat counts`() {
         setScreen()
 

@@ -1,6 +1,10 @@
 package dev.kyralabs.pingogram.feature.chat.ui.composer
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -66,6 +73,7 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.stateCrossfade
 import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
@@ -167,97 +175,136 @@ internal fun ChatBottomBar(
     bots: BotInput = BotInput(),
     inline: InlineBotInput = InlineBotInput(),
 ) {
-    // Nothing in a channel the user only reads, or while the chat is not known.
-    if (composer == ComposerUiState.Hidden) return
-    val drag = rememberRecordDrag()
-    val suggestionsState = remember { CommandSuggestionsState() }
-    val inlineState = remember { InlineResultsState() }
-    // The composer floats over the messages (docs/DESIGN_SYSTEM.md §6): no bar behind it in any state, the bars above
-    // the pill on a card of their own, an open panel on the surface.
-    Surface(modifier = modifier, color = Color.Transparent) {
-        when (composer) {
-            is ComposerUiState.Unavailable -> {
-                UnavailableLabel(composer.reason)
+    val motionScheme = MaterialTheme.motionScheme
+    val kindCrossfade = remember(motionScheme) { stateCrossfade<ComposerUiState>(motionScheme) }
+    val opening = remember { OpeningBar() }
+    SideEffect { if (composer != ComposerUiState.Hidden) opening.hasShownComposer = true }
+    // Join, Start, Unavailable, the composer and nothing replace one another with a crossfade as the bar's height, and
+    // so the messages' inset, changes on the default spatial spring; a change within one (a reply, an edit) does not.
+    // The opening frame's nothing gives way at once, so a chat opens on its composer rather than on it growing in.
+    AnimatedContent(
+        targetState = composer,
+        modifier = modifier,
+        transitionSpec = {
+            if (opening.hasShownComposer) {
+                kindCrossfade()
+            } else {
+                ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
             }
-
-            is ComposerUiState.Join -> {
-                JoinButton(composer, onJoin)
-            }
-
-            is ComposerUiState.BotStart -> {
-                BotStartButton(composer, bots.onStart)
-            }
-
-            is ComposerUiState.MessageChannel -> {
-                MessageChannelButton(composer) { onOpenChat(composer.chatId) }
-            }
-
-            is ComposerUiState.Available -> {
-                ComposerPanelEffects(panelState, enabled = recording == null)
-                if (panelState.shows(PanelContent.Emoji)) LaunchedEffect(Unit) { onPanelEvent(EmojiPanelEvent.Opened) }
-                // Not while editing: a button would send a new message; nor while an inline query shows its results.
-                val usable = composer.bar !is ComposerBar.Edit && inline.state == null
-                val botKeyboard = composerBotKeyboard(panelState, bots.reply, usable, enabled = recording == null)
-                Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-                    // As wide as a bubble can be, centred, so the field never stretches across a wide window.
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .wrapContentWidth()
-                            .widthIn(max = MaterialTheme.sizes.bubbleMaxWidth),
-                    ) {
-                        Column(Modifier.composerBars()) {
-                            CommandSuggestionsArea(bots, suggestionsState, enabled = recording == null)
-                            InlineResultsArea(inline, inlineState, enabled = recording == null, now = now)
-                            StickerSuggestionsInput(
-                                text,
-                                panel,
-                                onPanelEvent,
-                                onSendSticker,
-                                recording == null && usable,
-                            )
-                            BarArea(composer.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
-                        }
-                        Composer(
-                            composer,
-                            text,
-                            onSend,
-                            onFocusChanged,
-                            focus,
-                            onAttach,
-                            VoiceInput(recording, onVoiceEvent, drag, recordMode, onVideoNoteEvent),
-                            panelState,
-                            now,
-                            onSendAs,
-                            bots,
-                            // The commands' keys first, then the inline results'; the two never show together.
-                            onFieldKey = { suggestionsState.keysFor(bots)(it) || inlineState.keysFor(inline)(it) },
-                            fieldHint = inline.state?.takeIf { it.showsPlaceholder }?.placeholder,
-                            botKeyboard = botKeyboard,
-                        )
+        },
+        contentAlignment = Alignment.BottomCenter,
+        contentKey = { it::class },
+        label = "ChatBottomBar",
+    ) { shown ->
+        if (shown == ComposerUiState.Hidden) {
+            // Nothing in a channel the user only reads, or while the chat is not known: only the room the navigation
+            // bar takes. A Scaffold pads its content by its bottom bar's height, not by the insets, so the newest
+            // message stays above it.
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
+        } else {
+            // The composer floats over the messages (docs/DESIGN_SYSTEM.md §6): no bar behind it in any state, the bars
+            // above the pill on a card of their own, an open panel on the surface.
+            Surface(color = Color.Transparent) {
+                when (shown) {
+                    is ComposerUiState.Unavailable -> {
+                        UnavailableLabel(shown.reason)
                     }
-                    // A GIF from the panel takes the field's text as its caption, where the GIF tab's bar says.
-                    val gifCaption = rememberGifCaptionChoice()
-                    val gifCaptionBar = remember(gifCaption, text) { GifCaption(gifCaption) { !text.isEmpty } }
-                    PanelPlace(panelState, botKeyboard, bots.onKeyboardPress) {
-                        // Not while editing: a sticker would be a new message.
-                        val stickers = composer.attachOptions.isNotEmpty()
-                        val sends =
-                            PanelSends(
-                                onSendSticker,
-                                { onSendAnimation(it, gifCaption.above) },
-                                gifCaptionBar,
-                            )
-                        tracedDisposal("chat.emojiPanel.dispose") {
-                            ComposerEmojiPanel(panelState, panel, text, onPanelEvent, sends, stickers)
+
+                    is ComposerUiState.Join -> {
+                        JoinButton(shown, onJoin)
+                    }
+
+                    is ComposerUiState.BotStart -> {
+                        BotStartButton(shown, bots.onStart)
+                    }
+
+                    is ComposerUiState.MessageChannel -> {
+                        MessageChannelButton(shown) { onOpenChat(shown.chatId) }
+                    }
+
+                    is ComposerUiState.Available -> {
+                        val drag = rememberRecordDrag()
+                        val suggestionsState = remember { CommandSuggestionsState() }
+                        val inlineState = remember { InlineResultsState() }
+                        ComposerPanelEffects(panelState, enabled = recording == null)
+                        val emojiOpen = panelState.shows(PanelContent.Emoji)
+                        if (emojiOpen) LaunchedEffect(Unit) { onPanelEvent(EmojiPanelEvent.Opened) }
+                        // Not while editing: a button would send a new message; nor while an inline query shows its
+                        // results.
+                        val usable = shown.bar !is ComposerBar.Edit && inline.state == null
+                        val notRecording = recording == null
+                        val botKeyboard = composerBotKeyboard(panelState, bots.reply, usable, enabled = notRecording)
+                        Column(
+                            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        ) {
+                            // As wide as a bubble can be, centred, so the field never stretches across a wide window.
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentWidth()
+                                    .widthIn(max = MaterialTheme.sizes.bubbleMaxWidth),
+                            ) {
+                                Column(Modifier.composerBars()) {
+                                    CommandSuggestionsArea(bots, suggestionsState, enabled = notRecording)
+                                    InlineResultsArea(inline, inlineState, enabled = notRecording, now = now)
+                                    StickerSuggestionsInput(
+                                        text,
+                                        panel,
+                                        onPanelEvent,
+                                        onSendSticker,
+                                        notRecording && usable,
+                                    )
+                                    BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
+                                }
+                                Composer(
+                                    shown,
+                                    text,
+                                    onSend,
+                                    onFocusChanged,
+                                    focus,
+                                    onAttach,
+                                    VoiceInput(recording, onVoiceEvent, drag, recordMode, onVideoNoteEvent),
+                                    panelState,
+                                    now,
+                                    onSendAs,
+                                    bots,
+                                    // The commands' keys first, then the inline results'; the two never show together.
+                                    onFieldKey = { key ->
+                                        suggestionsState.keysFor(bots)(key) || inlineState.keysFor(inline)(key)
+                                    },
+                                    fieldHint = inline.state?.takeIf { it.showsPlaceholder }?.placeholder,
+                                    botKeyboard = botKeyboard,
+                                )
+                            }
+                            // A GIF from the panel takes the field's text as its caption, where the GIF tab's bar says.
+                            val gifCaption = rememberGifCaptionChoice()
+                            val gifCaptionBar = remember(gifCaption, text) { GifCaption(gifCaption) { !text.isEmpty } }
+                            PanelPlace(panelState, botKeyboard, bots.onKeyboardPress) {
+                                // Not while editing: a sticker would be a new message.
+                                val stickers = shown.attachOptions.isNotEmpty()
+                                val sends =
+                                    PanelSends(
+                                        onSendSticker,
+                                        { onSendAnimation(it, gifCaption.above) },
+                                        gifCaptionBar,
+                                    )
+                                tracedDisposal("chat.emojiPanel.dispose") {
+                                    ComposerEmojiPanel(panelState, panel, text, onPanelEvent, sends, stickers)
+                                }
+                            }
                         }
                     }
+
+                    ComposerUiState.Hidden -> {}
                 }
             }
-
-            ComposerUiState.Hidden -> {}
         }
     }
+}
+
+/** Whether a [ChatBottomBar] has shown a composer yet: until then, its first change is the opening frame's. */
+private class OpeningBar {
+    var hasShownComposer = false
 }
 
 /**

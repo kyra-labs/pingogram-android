@@ -42,4 +42,6 @@ internal class DataStoreChatAppearanceRepository(
 
     override suspend fun setChatHeaderStyle(style: ChatHeaderStyle) =
         dataStore.saveAppearance { it[CHAT_HEADER_STYLE] = style.name }
+
+    override suspend fun setShouts(show: Boolean) = dataStore.saveAppearance { it[SHOUTS] = show }
 }

@@ -196,10 +196,9 @@ internal fun MessageBubbleRow(
                                 bubble = bubble,
                                 fileState = fileState,
                                 isPlaying = playback.isPlaying,
-                                shortcuts = resources.shortcuts,
+                                style = resources,
                                 uploads = uploads,
                                 onEvent = onEvent,
-                                canTranscribe = resources.canTranscribe,
                             ) + reminderActions(strings, bubble, reminder, resources.shortcuts, onEvent)
                     }
                 },
@@ -216,7 +215,7 @@ internal fun MessageBubbleRow(
             isSelected = isSelected,
             modifier = Modifier.weight(1f).then(if (swipe != null) Modifier.swipeOffset(swipe) else Modifier),
             focus = focus,
-            showsShare = selection == null && bubble.showsShareButton(resources.shortcuts),
+            showsShare = selection == null && bubble.showsSideButton(resources.share, resources.shortcuts),
             privacy = privacy,
         )
     }
@@ -278,23 +277,30 @@ internal fun BubbleRowContent(
             )
         }
         val aligned = Modifier.alignBy { it.bubbleBottom() }
-        if (resources.theme.namesAbove(bubble) && !showsShare) {
-            // Vivid bubbles have their sender's name above them (docs/DESIGN_SYSTEM.md §13.6).
-            WithNameAbove(
-                modifier = aligned,
-                name = { SenderNameAbove(bubble, resources.theme, onEvent) },
-                bubble = { messageBubble(Modifier) },
-            )
-        } else if (showsShare) {
+        // Vivid bubbles have their sender's name above them (docs/DESIGN_SYSTEM.md §13.6), with the button beside
+        // them too where there is one, as on the pinned page.
+        val named: @Composable (Modifier) -> Unit =
+            if (resources.theme.namesAbove(bubble)) {
+                { namedModifier ->
+                    WithNameAbove(
+                        modifier = namedModifier,
+                        name = { SenderNameAbove(bubble, resources.theme, onEvent) },
+                        bubble = { messageBubble(Modifier) },
+                    )
+                }
+            } else {
+                messageBubble
+            }
+        if (showsShare) {
             WithShareButton(
                 isOutgoing = bubble.isOutgoing,
                 style = resources.share,
-                onShare = { onEvent(ChatEvent.Forward(bubble.id)) },
+                onShare = { onEvent(resources.share.eventFor(bubble)) },
                 modifier = aligned,
-                bubble = { messageBubble(Modifier) },
+                bubble = { named(Modifier) },
             )
         } else {
-            messageBubble(aligned)
+            named(aligned)
         }
     }
 }
@@ -313,10 +319,9 @@ private fun bubbleActions(
     bubble: ChatItem.Bubble,
     fileState: FileState?,
     isPlaying: Boolean,
-    shortcuts: MessageShortcuts,
+    style: BubbleResources,
     uploads: ImmutableMap<Long, MessageUpload>,
     onEvent: (ChatEvent) -> Unit,
-    canTranscribe: Boolean = false,
 ): List<CustomAccessibilityAction> {
     fun action(
         label: String,
@@ -332,17 +337,20 @@ private fun bubbleActions(
             profileAction(bubble),
             forwardSourceAction(bubble),
             threadAction(bubble),
-            shareAction(bubble, shortcuts),
+            shareAction(bubble, style.share, style.shortcuts),
         ) +
             contentActions(bubble, fileState, isPlaying) + suggestedPostActions(bubble.suggestedPost) +
-            messageShortcuts(bubble, shortcuts)
+            messageShortcuts(bubble, style.shortcuts)
     val original = listOfNotNull(originalTextAction(resources, bubble)?.let { (label, event) -> action(label, event) })
     val buttons =
         bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty().map { (label, event) ->
             action(label, event)
         }
     val poll = pollActions(resources, bubble).map { (label, event) -> action(label, event) }
-    val transcript = transcriptActions(resources, bubble, canTranscribe).map { (label, event) -> action(label, event) }
+    val transcript =
+        transcriptActions(resources, bubble, style.canTranscribe).map { (label, event) ->
+            action(label, event)
+        }
     val checklist = checklistActions(resources, bubble).map { (label, event) -> action(label, event) }
     val giveaway = giveawayActions(resources, bubble).map { (label, event) -> action(label, event) }
     val rich =
@@ -392,7 +400,7 @@ private fun MessageBubble(
     val shape = resources.theme.shapes.of(bubble.isOutgoing, position.joinsPrevious, position.joinsNext)
     val sizes = MaterialTheme.sizes
     val bubbleModifier = modifier.maxWidthFraction(sizes.bubbleMaxWidthFraction, sizes.bubbleMaxWidth)
-    val frameKind = frameKindOf(bubble)
+    val frameKind = frameKindOf(bubble, MaterialTheme.chatStyle.shouts)
     val bare = frameKind.isBare
     val bareShape = MaterialTheme.shapes.large
     // A message that mentions the user is ringed in `primary` (docs/DESIGN_SYSTEM.md §13.6), the keyword alert match
@@ -577,6 +585,7 @@ internal fun BubbleHeader(
     val hueTheme = LocalHueTheme.current
     // A vivid bubble's name is above it (SenderNameAbove).
     if (bubble.showsSenderName && !hueTheme.isVivid(colors)) {
+        val nameColor = hueNameColor(bubble.senderHue, bubble.senderId, colors)
         Row(
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
             verticalAlignment = Alignment.CenterVertically,
@@ -586,14 +595,13 @@ internal fun BubbleHeader(
                 // Its touch target reaches past the line, without moving what is around it; in the list, the bubble's
                 // own semantics offer the profile to screen readers.
                 modifier = Modifier.openProfileTarget(bubble.senderUserId, MaterialTheme.shapes.extraSmall, onEvent),
-                color = hueNameColor(bubble.senderHue, bubble.senderId, colors),
+                color = nameColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge.userContent,
             )
-            val ink = hueTheme?.inkOf(bubble.senderHue)
-            val role = bubble.senderRole
-            if (ink != null && role != null) RolePill(role, ink, colors.container)
+            // Without hues (Default group bubbles) the role's pill takes the name's color.
+            bubble.senderRole?.let { RolePill(it, hueTheme?.inkOf(bubble.senderHue) ?: nameColor, colors.container) }
         }
     }
     bubble.forwardedFrom?.let { forwarded ->

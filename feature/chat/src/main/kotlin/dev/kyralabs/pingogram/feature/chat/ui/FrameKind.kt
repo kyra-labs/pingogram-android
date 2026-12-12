@@ -25,13 +25,16 @@ internal enum class FrameKind(
 }
 
 /**
- * How [bubble] is framed: 1 to 3 emoji, a shouted word (docs/DESIGN_SYSTEM.md §13.6), bare content, media, or padded
- * content.
+ * How [bubble] is framed: 1 to 3 emoji, a shouted word (docs/DESIGN_SYSTEM.md §13.6) while [shouts] are on, bare
+ * content, media, or padded content.
  */
-internal fun frameKindOf(bubble: ChatItem.Bubble): FrameKind =
+internal fun frameKindOf(
+    bubble: ChatItem.Bubble,
+    shouts: Boolean,
+): FrameKind =
     when {
         bubble.isEmojiOnly -> FrameKind.Emoji
-        bubble.isShout -> FrameKind.Shout
+        bubble.isShout && shouts -> FrameKind.Shout
         bubble.album == null && bubble.content.isBare -> FrameKind.Bare
         bubble.album != null || bubble.content.isEdgeToEdge -> FrameKind.Media
         else -> FrameKind.Padded

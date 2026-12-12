@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.core.testing.FakeAppearanceRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -90,12 +91,12 @@ class AppearanceViewModelTest {
             val viewModel = viewModel()
 
             send(viewModel, AppearanceEvent.SetColorTheme(ColorThemeOption.Palette(ThemePalette.Teal)))
-            send(viewModel, AppearanceEvent.SetGroupBubbles(GroupBubbles.Vivid))
+            send(viewModel, AppearanceEvent.SetGroupBubbles(GroupBubbles.Vibrant))
 
             val settings = (viewModel.state as AppearanceUiState.Content).settings
             assertEquals(ThemePalette.Teal, settings.palette)
             assertEquals(false, settings.dynamicColor)
-            assertEquals(ChatAppearance(groupBubbles = GroupBubbles.Vivid), settings.chat)
+            assertEquals(ChatAppearance(groupBubbles = GroupBubbles.Vibrant), settings.chat)
         }
 
     @Test
@@ -107,6 +108,23 @@ class AppearanceViewModelTest {
 
             val settings = (viewModel.state as AppearanceUiState.Content).settings
             assertEquals(ChatAppearance(headerStyle = ChatHeaderStyle.Detailed), settings.chat)
+        }
+
+    @Test
+    fun `shouts show at first, and turning them off saves it`() =
+        runTest {
+            repository.save(AppearanceSettings())
+            val viewModel = viewModel()
+            assertTrue((viewModel.state as AppearanceUiState.Content).settings.chat.shouts)
+
+            send(viewModel, AppearanceEvent.SetShouts(false))
+
+            assertFalse((viewModel.state as AppearanceUiState.Content).settings.chat.shouts)
+            assertFalse(
+                repository.appearance
+                    .first()
+                    .chat.shouts,
+            )
         }
 
     @Test
@@ -138,6 +156,7 @@ class AppearanceViewModelTest {
                             groupBubbles = GroupBubbles.Tinted,
                             wallpaperDimming = 30,
                             headerStyle = ChatHeaderStyle.Detailed,
+                            shouts = false,
                         ),
                 )
             repository.save(custom)

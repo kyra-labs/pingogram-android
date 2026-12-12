@@ -67,7 +67,6 @@ import dev.kyralabs.pingogram.feature.chat.navigation.ChatPane
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListPane
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatRowFocus
-import dev.kyralabs.pingogram.feature.chats.navigation.FeedPane
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
 import dev.kyralabs.pingogram.feature.chats.navigation.SearchPane
 import dev.kyralabs.pingogram.navigation.ChatToShow
@@ -160,7 +159,6 @@ internal fun ChatsListDetail(
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
     headerActions: ChatListHeaderActions? = null,
     onOpenTopic: (chatId: Long, topicId: Int) -> Unit = { chatId, _ -> onOpenChat(chatId, null) },
-    onForward: (chatId: Long, messageIds: List<Long>) -> Unit = { _, _ -> },
     prefetch: PrefetchChatHistory? = null,
 ) {
     val navigator = rememberChatsPaneNavigator(chatsPaneScaffoldDirective(currentWindowAdaptiveInfoV2()))
@@ -176,22 +174,14 @@ internal fun ChatsListDetail(
     val listVisible = value[ListDetailPaneScaffoldRole.List] != PaneAdaptedValue.Hidden
     val detailVisible = value[ListDetailPaneScaffoldRole.Detail] != PaneAdaptedValue.Hidden
     val extraVisible = value[ListDetailPaneScaffoldRole.Extra] != PaneAdaptedValue.Hidden
-    // The Channel feed docks in the list pane on two panes, as search does; the Feed tab opens it there.
-    var feedDocked by rememberSaveable { mutableStateOf(false) }
-    val listActions =
-        remember(
-            headerActions,
-            twoPanes,
-        ) { if (twoPanes) headerActions?.withOpenFeed { feedDocked = true } else headerActions }
     val keyboard = rememberPaneKeyboard()
     val rowFocus = remember { ChatRowFocus() }
     val overList =
         rememberChatOverList(twoPanes, chatAsked = chatToShow != null, chatComing) { chatId ->
             keyboard.focusRow(rowFocus, chatId)
         }
-    // The conversation shows alone in the floating navigation bar's window, like a pushed one, and so do search and
-    // the docked feed.
-    HideNavigationBar(hidden = !listVisible || ((search.isDocked || feedDocked) && !twoPanes))
+    // The conversation shows alone in the floating navigation bar's window, like a pushed one, and so does search.
+    HideNavigationBar(hidden = !listVisible || (search.isDocked && !twoPanes))
     val opener =
         rememberPaneOpener(navigator, scope, twoPanes, threePanes = partitions > 2) {
             PaneCallbacks(onOpenChat, onOpenProfile, onOpenChatInfo, onOpenTopic, overList::open)
@@ -248,49 +238,32 @@ internal fun ChatsListDetail(
                             twoPanes = twoPanes,
                             searchBackEnabled = !navigator.canNavigateBack(BACK_BEHAVIOR),
                         ) {
-                            DockedFeedOrList(
-                                docked = feedDocked,
-                                backEnabled = !navigator.canNavigateBack(BACK_BEHAVIOR),
-                                onClose = { feedDocked = false },
-                                feed = {
-                                    FeedPane(
-                                        onBack = { feedDocked = false },
-                                        onOpenPost = { chatId, messageId ->
-                                            keyboard.opening(chatId, twoPanes) { opener.openMessage(chatId, messageId) }
-                                        },
-                                        onForward = onForward,
-                                        openChatId = shownChatId,
-                                        openMessageId = shownChatId?.let(opener.place::messageIn),
-                                    )
+                            ChatListPane(
+                                onOpenArchive = onOpenArchive,
+                                // Only a tap in the list reads the chat's messages ahead (audit F1).
+                                onOpenChat = { keyboard.opening(it, twoPanes) { tapChat(it) } },
+                                onOpenSavedMessages = {
+                                    savedMessagesChat = it
+                                    keyboard.opening(it, twoPanes) { tapChat(it) }
                                 },
-                            ) {
-                                ChatListPane(
-                                    onOpenArchive = onOpenArchive,
-                                    // Only a tap in the list reads the chat's messages ahead (audit F1).
-                                    onOpenChat = { keyboard.opening(it, twoPanes) { tapChat(it) } },
-                                    onOpenSavedMessages = {
-                                        savedMessagesChat = it
-                                        keyboard.opening(it, twoPanes) { tapChat(it) }
-                                    },
-                                    onOpenNewChat = onOpenNewChat,
-                                    onOpenStory = onOpenStory,
-                                    onNewStory = onNewStory,
-                                    openChatId = shownChatId,
-                                    onEditFolder = onEditFolder,
-                                    headerActions = listActions,
-                                    onOpenMessage = { chatId, messageId ->
-                                        keyboard.opening(chatId, twoPanes) {
-                                            opener.open(chatId, messageId, overList = true)
-                                        }
-                                    },
-                                    onOpenTopic = { chatId, topicId ->
-                                        keyboard.opening(chatId, twoPanes) {
-                                            opener.open(chatId, topicId = topicId, overList = true)
-                                        }
-                                    },
-                                    rowFocus = rowFocus,
-                                )
-                            }
+                                onOpenNewChat = onOpenNewChat,
+                                onOpenStory = onOpenStory,
+                                onNewStory = onNewStory,
+                                openChatId = shownChatId,
+                                onEditFolder = onEditFolder,
+                                headerActions = headerActions,
+                                onOpenMessage = { chatId, messageId ->
+                                    keyboard.opening(chatId, twoPanes) {
+                                        opener.open(chatId, messageId, overList = true)
+                                    }
+                                },
+                                onOpenTopic = { chatId, topicId ->
+                                    keyboard.opening(chatId, twoPanes) {
+                                        opener.open(chatId, topicId = topicId, overList = true)
+                                    }
+                                },
+                                rowFocus = rowFocus,
+                            )
                         }
                     }
                 }

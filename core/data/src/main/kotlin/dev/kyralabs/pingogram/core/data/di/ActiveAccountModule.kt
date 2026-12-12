@@ -21,7 +21,6 @@ import dev.kyralabs.pingogram.core.domain.repository.BotButtonRepository
 import dev.kyralabs.pingogram.core.domain.repository.BotInfoRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallHistoryRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallRepository
-import dev.kyralabs.pingogram.core.domain.repository.ChannelFeedRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionBarRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatBoostRepository
@@ -52,6 +51,7 @@ import dev.kyralabs.pingogram.core.domain.repository.CountryRepository
 import dev.kyralabs.pingogram.core.domain.repository.CustomEmojiRepository
 import dev.kyralabs.pingogram.core.domain.repository.DataOptionsRepository
 import dev.kyralabs.pingogram.core.domain.repository.DirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.domain.repository.DownloadsRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileStreamRepository
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
@@ -225,9 +225,6 @@ object ActiveAccountModule {
 
     @Provides
     fun mentionRepository(accounts: Accounts): MentionRepository = accounts.active.mentionRepository()
-
-    @Provides
-    fun channelFeedRepository(accounts: Accounts): ChannelFeedRepository = accounts.active.channelFeedRepository()
 
     @Provides
     fun unreadPostsRepository(accounts: Accounts): UnreadPostsRepository = accounts.active.unreadPostsRepository()
@@ -433,6 +430,9 @@ object ActiveAccountModule {
 
     @Provides
     fun callHistoryRepository(accounts: Accounts): CallHistoryRepository = accounts.active.callHistoryRepository()
+
+    @Provides
+    fun downloadsRepository(accounts: Accounts): DownloadsRepository = accounts.active.downloadsRepository()
 
     @Provides
     fun groupCallRepository(accounts: Accounts): GroupCallRepository = accounts.active.groupCallRepository()

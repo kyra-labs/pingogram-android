@@ -3,9 +3,6 @@ package dev.kyralabs.pingogram.core.ui.component
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +47,7 @@ import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.stateCrossfade
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -94,7 +92,7 @@ enum class BirthdaySuggestionStatus {
  * suggestions", the owner's board 16b): a card on `surfaceContainerHigh` with `extraLarge` corners, at most
  * `sizes.mediaMaxWidth` wide. Its header on `tertiaryContainer` / `onTertiaryContainer` (the board's gold): the gift
  * (`ic_redeem`) on a [MaterialShapes.Cookie9Sided] badge (`sizes.headlineBadge`) in `tertiary`, "Ada suggested your
- * birthday" in `titleSmallEmphasized` and the date ("Dec 10", the language's short form) in
+ * birthday" in `titleSmall` and the date ("Dec 10", the language's short form) in
  * `experimentalTypography.displaySmallCondensed`, one heading for screen readers. Below it, in `bodyMedium`
  * `onSurfaceVariant`, what accepting does and which privacy setting applies. Then, while it waits for the user,
  * "Decline" (`FilledTonalButton`) and "Accept" (a default `Button`, a `LoadingIndicator` in its place while Telegram
@@ -169,7 +167,7 @@ private fun SuggestionHeader(suggestion: BirthdaySuggestion) {
             text = title,
             color = colors.onTertiaryContainer,
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleSmallEmphasized,
+            style = MaterialTheme.typography.titleSmall,
         )
         Text(
             text = shortBirthdateText(suggestion.birthdate),
@@ -193,10 +191,7 @@ private fun SuggestionAnswer(
     val answered = status == BirthdaySuggestionStatus.Accepted || status == BirthdaySuggestionStatus.Declined
     AnimatedContent(
         targetState = answered,
-        transitionSpec = {
-            (fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.defaultEffectsSpec()))
-                .using(SizeTransform(sizeAnimationSpec = { _, _ -> motion.defaultSpatialSpec() }))
-        },
+        transitionSpec = stateCrossfade(motion, clip = true),
         contentAlignment = Alignment.Center,
         label = "birthdaySuggestionAnswer",
     ) { isAnswered ->

@@ -51,17 +51,6 @@ class ChatSwipesViewModelTest {
         }
 
     @Test
-    fun `follows whether the folder row starts with the Feed tab`() =
-        runTest {
-            ChatSwipesViewModel(settings, compact).swipes.test {
-                assertEquals(true, awaitItem().feedTab)
-
-                settings.settings.value = ChatListSettings(showFeedTab = false)
-                assertEquals(ChatSwipes(feedTab = false), awaitItem())
-            }
-        }
-
-    @Test
     fun `follows whether rows are compact`() =
         runTest {
             ChatSwipesViewModel(settings, compact).swipes.test {

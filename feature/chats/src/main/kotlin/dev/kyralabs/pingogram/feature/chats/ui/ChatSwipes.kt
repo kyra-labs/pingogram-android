@@ -22,10 +22,9 @@ import javax.inject.Inject
  * [changesFolder], rows do not swipe: swiping the list shows the folder tab beside the selected one ([folderSwipe]).
  * It carries the chat list's other device settings too, as the same settings hold them: whether the folder tabs end
  * in "Edit folders" ([editFoldersButton], Appearance → Chat list → "Edit folders button", on by default), and whether
- * rows show the kind of chat before its name ([chatTypeIcons], "Chat type icons", on by
- * default), what the folder tabs show ([folderTabStyle], "Folder tabs", their names by default), whether the
- * Channel feed's tab starts them ([feedTab], "Show Feed tab", on by default), and whether they show their unread
- * counts ([folderCounters], "Unread counters", on by default), and whether the header offers Drafts ([draftsButton],
+ * rows show the kind of chat before its name ([chatTypeIcons], "Chat type icons", on by default), what the folder
+ * tabs show ([folderTabStyle], "Folder tabs", their names by default), and whether they show their unread counts
+ * ([folderCounters], "Unread counters", on by default), and whether the header offers Drafts ([draftsButton],
  * Settings → Chats → "Drafts button", on by default), and whether rows are compact ([compact], Settings → Chats →
  * "Compact chat list", off by default, `REQUIREMENTS.md` FR-X19).
  */
@@ -37,7 +36,6 @@ data class ChatSwipes(
     val editFoldersButton: Boolean = true,
     val chatTypeIcons: Boolean = true,
     val folderTabStyle: FolderTabStyle = FolderTabStyle.Text,
-    val feedTab: Boolean = true,
     val folderCounters: Boolean = true,
     val draftsButton: Boolean = true,
     val compact: Boolean = false,
@@ -69,7 +67,6 @@ class ChatSwipesViewModel
                     editFoldersButton = settings.showEditFoldersButton,
                     chatTypeIcons = settings.showChatTypeIcons,
                     folderTabStyle = settings.folderTabStyle,
-                    feedTab = settings.showFeedTab,
                     folderCounters = settings.showFolderTabCounters,
                     draftsButton = settings.showDraftsButton,
                     compact = compact,

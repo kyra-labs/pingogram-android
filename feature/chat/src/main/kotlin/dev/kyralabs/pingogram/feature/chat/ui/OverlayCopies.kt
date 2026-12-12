@@ -4,11 +4,12 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
 /**
- * What one overlay stage of the conversation's state (a translation, the sponsored messages, a search or keyword match)
- * made of the items, kept from one state to the next. The stages run on every state the conversation emits, a typing
- * status's as a new message's: an entry made of the same item, the same object, with an equal overlay is the entry
- * made before, not a new copy; and a list of the same entries as the last one made is that list, so the message list
- * compares it at once. One per stage, run by one coroutine at a time ([OverlayStages]).
+ * What one overlay stage of the conversation's state (a translation, the sponsored messages, a search or keyword match,
+ * a transcript, a poll's or checklist's change, a rich message, a bot button on its way) made of the items, kept from
+ * one state to the next. The stages run on every state the conversation emits, a typing status's as a new message's:
+ * an entry made of the same item, the same object, with an equal overlay is the entry made before, not a new copy; and
+ * a list of the same entries as the last one made is that list, so the message list compares it at once. One per
+ * stage, run by one coroutine at a time ([OverlayStages]).
  */
 internal class OverlayCopies {
     private var made = HashMap<Any, Made>()

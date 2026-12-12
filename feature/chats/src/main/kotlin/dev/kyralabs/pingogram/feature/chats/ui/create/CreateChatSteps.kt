@@ -166,7 +166,7 @@ internal fun NewChannelMembersStep(
  * for an invite link, and snackbars in [snackbarHostState], which queue up without holding later effects back.
  */
 @Composable
-private fun CreateChatEffects(
+internal fun CreateChatEffects(
     effects: Flow<CreateChatEffect>,
     snackbarHostState: SnackbarHostState,
     onNext: () -> Unit,

@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -131,8 +132,14 @@ class CoveringPanesState(
         if (backProgress != null) backProgress = progress.coerceIn(0f, 1f)
     }
 
-    /** The back gesture was cancelled: the cover is in again, and the layer below goes back to costing nothing. */
-    fun cancelBack() {
+    /**
+     * The back gesture was cancelled: the cover returns from where the gesture left it to in, on [spec], and the layer
+     * below goes back to costing nothing once it is there. A new gesture ([startBack]) or [uncover] takes over from
+     * wherever it is, once the caller has cancelled this.
+     */
+    suspend fun cancelBack(spec: AnimationSpec<Float>) {
+        val from = backProgress ?: return
+        animate(from, 0f, animationSpec = spec) { value, _ -> seekBack(value) }
         backProgress = null
     }
 }

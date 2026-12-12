@@ -2,8 +2,10 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -21,6 +23,8 @@ import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.bot.BotIntroArea
+import dev.kyralabs.pingogram.feature.chat.ui.secret.SecretChatIntro
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // The conversation without messages to show (docs/DESIGN_SYSTEM.md §6: empty states), and the state of older pages
@@ -55,6 +59,25 @@ internal fun PagesState(
         } else {
             DelayedLoadingIndicator()
         }
+    }
+}
+
+/** A chat without messages: a secret chat's intro, a bot's, or the empty state. */
+@Composable
+internal fun EmptyChatBody(
+    state: ChatUiState,
+    modifier: Modifier,
+) {
+    val header = state.header
+    val botIntro = state.botIntro
+    if (header?.secret != null) {
+        Box(modifier.padding(MaterialTheme.spacing.medium), contentAlignment = Alignment.Center) {
+            SecretChatIntro(header.title)
+        }
+    } else if (botIntro != null) {
+        BotIntroArea(botIntro, modifier)
+    } else {
+        ChatEmpty(modifier)
     }
 }
 

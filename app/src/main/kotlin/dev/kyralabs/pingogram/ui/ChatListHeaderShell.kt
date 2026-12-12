@@ -9,7 +9,6 @@ import androidx.navigation.NavController
 import dev.kyralabs.pingogram.core.navigation.BackupRoute
 import dev.kyralabs.pingogram.core.navigation.CatchUpRoute
 import dev.kyralabs.pingogram.core.navigation.DraftsRoute
-import dev.kyralabs.pingogram.core.navigation.FeedRoute
 import dev.kyralabs.pingogram.core.navigation.FocusRoute
 import dev.kyralabs.pingogram.core.navigation.MentionsRoute
 import dev.kyralabs.pingogram.core.navigation.UnansweredRoute
@@ -54,7 +53,6 @@ internal fun rememberChatListHeaderActions(
             openDrafts = { navController.navigate(DraftsRoute) { launchSingleTop = true } },
             openUnanswered = { navController.navigate(UnansweredRoute) { launchSingleTop = true } },
             openFocus = { navController.navigate(FocusRoute) { launchSingleTop = true } },
-            openFeed = { navController.navigate(FeedRoute) { launchSingleTop = true } },
             openBackup = { navController.navigate(BackupRoute(restore = it)) { launchSingleTop = true } },
         )
     }

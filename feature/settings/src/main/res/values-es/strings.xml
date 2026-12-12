@@ -56,8 +56,6 @@
     <string name="settings_wallpaper_colors_on">Los colores del fondo están activados</string>
     <string name="settings_wallpaper_colors_off">Los colores del fondo están desactivados</string>
     <string name="settings_color_theme_all">Todos los temas</string>
-    <string name="settings_group_bubbles_automatic">Automático</string>
-    <string name="settings_group_bubbles_automatic_summary">En color en grupos de hasta 50 miembros, con un ligero tinte en los más grandes</string>
     <string name="settings_group_bubbles_vivid">Vivo</string>
     <string name="settings_group_bubbles_vivid_summary">Las burbujas de cada persona en su color, con su nombre encima</string>
     <string name="settings_group_bubbles_tinted">Con tinte</string>
@@ -1216,8 +1214,6 @@
     <string name="settings_show_stories_summary">Círculos de historias sobre tus chats. Si lo desactivas, Pingogram no carga historias ahí</string>
     <string name="settings_edit_folders_button">Botón de editar carpetas</string>
     <string name="settings_edit_folders_button_summary">Muestra un botón al final de las pestañas de carpetas</string>
-    <string name="settings_show_feed_tab">Mostrar la pestaña Feed</string>
-    <string name="settings_show_feed_tab_summary">Pone primero, en las pestañas de carpetas, las publicaciones más recientes de los canales que sigues</string>
     <string name="settings_chat_type_icons">Iconos de tipo de chat</string>
     <string name="settings_chat_type_icons_summary">Muestra un símbolo antes de los nombres de grupos y canales</string>
     <string name="settings_folder_tabs">Pestañas de carpetas</string>

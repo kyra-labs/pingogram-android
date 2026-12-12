@@ -234,7 +234,7 @@ class ChatFoldersViewModelTest {
         }
 
     @Test
-    fun `the folder tabs show names, the Edit folders button, the Feed tab and counters at first`() =
+    fun `the folder tabs show names, the Edit folders button and counters at first`() =
         runTest {
             answerFolders()
             val viewModel = viewModel()
@@ -243,7 +243,6 @@ class ChatFoldersViewModelTest {
             val tabs = requireNotNull(viewModel.tabs.value)
             assertEquals(FolderTabStyle.Text, tabs.folderTabStyle)
             assertTrue(tabs.showEditFoldersButton)
-            assertTrue(tabs.showFeedTab)
             assertTrue(tabs.showFolderTabCounters)
         }
 
@@ -256,14 +255,12 @@ class ChatFoldersViewModelTest {
 
             viewModel.onEvent(ChatFoldersEvent.SetFolderTabStyle(FolderTabStyle.Icon))
             viewModel.onEvent(ChatFoldersEvent.SetShowEditFoldersButton(false))
-            viewModel.onEvent(ChatFoldersEvent.SetShowFeedTab(false))
             viewModel.onEvent(ChatFoldersEvent.SetShowFolderTabCounters(false))
             runCurrent()
 
             val tabs = requireNotNull(viewModel.tabs.value)
             assertEquals(FolderTabStyle.Icon, tabs.folderTabStyle)
             assertFalse(tabs.showEditFoldersButton)
-            assertFalse(tabs.showFeedTab)
             assertFalse(tabs.showFolderTabCounters)
             assertEquals(tabs, chatListSettings.settings.value)
         }

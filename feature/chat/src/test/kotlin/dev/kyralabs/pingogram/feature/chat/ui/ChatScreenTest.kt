@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -301,6 +302,67 @@ class ChatScreenTest {
     }
 
     @Test
+    fun `a new message animates in, the messages above it gliding up to make room`() {
+        var state by mutableStateOf(longChat(unread = 0))
+        setScreen { state }
+        val start = topOf(NEWEST)
+
+        composeRule.mainClock.autoAdvance = false
+        state = longChat(unread = 0, extra = 1)
+        composeRule.onNodeWithContentDescription(ARRIVED).assertDoesNotExist()
+        composeRule.mainClock.advanceTimeByFrame()
+        // In the frame it arrives, the new message is laid out below the others, which have not moved yet.
+        composeRule.onNodeWithContentDescription(ARRIVED).assertExists()
+        assertEquals(start, topOf(NEWEST))
+        composeRule.mainClock.advanceTimeBy(PART_OF_A_GLIDE_MILLIS)
+        val gliding = topOf(NEWEST)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        val end = topOf(NEWEST)
+
+        assertTrue("$end < $gliding < $start", end < gliding && gliding < start)
+        composeRule.onNodeWithContentDescription(ARRIVED).assertIsDisplayed()
+    }
+
+    private fun topOf(description: String) = composeRule.onNodeWithContentDescription(description).getBoundsInRoot().top
+
+    @Test
+    fun `the messages crossfade in over an error when they load`() {
+        var state by mutableStateOf(ChatPreviewData.error)
+        setScreen { state }
+
+        composeRule.mainClock.autoAdvance = false
+        state = longChat(unread = 0)
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        // Both while they crossfade: the error fading out, the messages in.
+        composeRule.onNodeWithText(string(R.string.chat_retry)).assertExists()
+        composeRule.onNodeWithContentDescription(NEWEST).assertExists()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.chat_retry)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(NEWEST).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a new message updates the list in place, without a crossfade`() {
+        var state by mutableStateOf(longChat(unread = 0))
+        setScreen { state }
+
+        composeRule.mainClock.autoAdvance = false
+        state = longChat(unread = 0, extra = 1)
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        // One list: a crossfade would show the messages twice while it runs.
+        composeRule.onAllNodesWithContentDescription(NEWEST).assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription(ARRIVED).assertCountEquals(1)
+    }
+
+    @Test
     fun `the first message of a new day comes into view with its date`() {
         var state by mutableStateOf(longChat(unread = 0))
         setScreen { state }
@@ -587,6 +649,12 @@ class ChatScreenTest {
 
         /** The newest message of [longChat], as screen readers hear it. */
         const val NEWEST = "Ada, 9:41 AM: Message 1"
+
+        /** The message that arrives below [NEWEST] in [longChat] with one extra. */
+        const val ARRIVED = "Ada, 9:41 AM: Message 0"
+
+        /** Long enough for a spatial spring to move an entry, too short for it to settle. */
+        const val PART_OF_A_GLIDE_MILLIS = 100L
 
         /** The replying message of [replyChat], as screen readers hear it, in part. */
         const val REPLY = "Reply to Ada: Message 1"

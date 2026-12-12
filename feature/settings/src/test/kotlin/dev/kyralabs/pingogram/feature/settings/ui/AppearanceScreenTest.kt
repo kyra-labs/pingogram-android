@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -212,6 +213,33 @@ class AppearanceScreenTest {
     }
 
     @Test
+    fun `shouts are on by default, with a preview screen readers skip, and the row turns them off`() {
+        setScreen()
+
+        switchRow(R.string.settings_shouts).performScrollTo().assertIsOn()
+        composeRule.onNodeWithText(string(R.string.settings_shouts_sample)).assertDoesNotExist()
+        composeRule
+            .onNodeWithText(string(R.string.settings_shouts_sample), useUnmergedTree = true)
+            .assertIsDisplayed()
+        switchRow(R.string.settings_shouts).performClick()
+
+        assertEquals(listOf(AppearanceEvent.SetShouts(false)), events)
+        assertEquals(listOf(HapticFeedbackType.ToggleOff), performedHaptics)
+    }
+
+    @Test
+    fun `with shouts off the row is off and its preview shows the word in a bubble`() {
+        setScreen(AppearanceSettings(chat = ChatAppearance(shouts = false)))
+
+        switchRow(R.string.settings_shouts).performScrollTo().assertIsOff().performClick()
+        composeRule
+            .onNodeWithText(string(R.string.settings_shouts_sample), useUnmergedTree = true)
+            .assertIsDisplayed()
+
+        assertEquals(listOf(AppearanceEvent.SetShouts(true)), events)
+    }
+
+    @Test
     fun `the chat header is compact by default and chosen on the page`() {
         setScreen()
 
@@ -313,7 +341,6 @@ class AppearanceScreenTest {
             R.string.shown_first_title,
             R.string.settings_folder_tabs,
             R.string.settings_edit_folders_button,
-            R.string.settings_show_feed_tab,
         )) {
             node(moved).assertDoesNotExist()
         }

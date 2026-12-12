@@ -11,11 +11,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatContent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
+import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.PollAdding
 import dev.kyralabs.pingogram.feature.chat.ui.PollOptionEvent
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,7 +111,10 @@ internal class PollOptionAdding(
  * The state with the polls' inline fields ([PollOptionAdding.adding]) copied into their bubbles only, so no other
  * recomposes; the state as it is while none is open.
  */
-internal fun ChatUiState.withPollAdding(adding: PersistentMap<Long, PollAdding>): ChatUiState {
+internal fun ChatUiState.withPollAdding(
+    adding: PersistentMap<Long, PollAdding>,
+    copies: OverlayCopies = OverlayCopies(),
+): ChatUiState {
     val content = content as? ChatContent.Content
     if (adding.isEmpty() || content == null) return this
     var changed = false
@@ -123,8 +126,8 @@ internal fun ChatUiState.withPollAdding(adding: PersistentMap<Long, PollAdding>)
                 item
             } else {
                 changed = true
-                bubble.copy(pollAdding = state)
+                copies.entry(bubble.key, bubble, state) { bubble.copy(pollAdding = state) }
             }
         }
-    return if (changed) copy(content = content.copy(items = items.toImmutableList())) else this
+    return if (changed) copy(content = content.copy(items = copies.list(items))) else this
 }

@@ -165,8 +165,8 @@ internal fun CoveringPanesState.belowShift(): Float =
     }
 
 /**
- * The cover's part: shared axis X's incoming half, or with a back gesture its scale and fade, following the gesture and
- * then leaving from where it was released.
+ * The cover's part: shared axis X's incoming half, or with a back gesture its scale, opaque while the gesture is held,
+ * following the gesture and then leaving from where it was released.
  */
 private fun Modifier.coverMotion(
     state: CoveringPanesState,
@@ -194,9 +194,13 @@ internal fun CoveringPanesState.coverAlpha(): Float {
     val progress = progress.value
     val back = backProgress
     return when {
-        back != null -> 1f - back * GESTURE_FADE
-        leavesByGesture -> (1f - releasedAt * GESTURE_FADE) * progress
+        // Opaque while the gesture is held, so the list below shows around the cover rather than through it (§5).
+        back != null -> 1f
+
+        leavesByGesture -> progress
+
         isCovering -> progress
+
         else -> minOf(progress, LEAVING_ALPHA)
     }
 }
@@ -213,9 +217,6 @@ private val TakesTouches =
             while (true) awaitPointerEvent()
         }
     }
-
-/** How much of its alpha the cover loses over a whole back gesture; the rest goes as it leaves. */
-private const val GESTURE_FADE = 0.5f
 
 /** Under 1, so the cover has a layer of its own, by less than half of a colour step of 8 bits: nothing shows it. */
 internal const val LEAVING_ALPHA = 1f - 1f / 512

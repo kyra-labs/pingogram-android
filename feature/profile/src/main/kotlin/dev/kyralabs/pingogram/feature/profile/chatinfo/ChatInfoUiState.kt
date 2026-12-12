@@ -86,13 +86,15 @@ data class ChatInfoActions(
 
 /**
  * The first members of a group or channel, and how many it has ([totalCount]); [items] may be fewer than that, and
- * "All members" opens the rest. [isHidden] when the group hides its members from non-administrators.
+ * "All members" opens the rest. [isHidden] when the group hides its members from non-administrators; [canAdd] when
+ * the user may add people, which "Add members" first offers.
  */
 @Immutable
 data class MembersPreview(
     val items: ImmutableList<MemberItem> = persistentListOf(),
     val totalCount: Int = 0,
     val isHidden: Boolean = false,
+    val canAdd: Boolean = false,
 )
 
 /**
@@ -256,6 +258,9 @@ sealed interface ChatInfoEvent {
         val filter: MemberFilter,
     ) : ChatInfoEvent
 
+    /** "Add members" ("Add subscribers"). */
+    data object AddMembers : ChatInfoEvent
+
     /** Open one of the pages the info page leads to. */
     data class Open(
         val page: ChatInfoPage,
@@ -309,6 +314,11 @@ sealed interface ChatInfoEffect {
 
     data class OpenMembers(
         val filter: MemberFilter,
+    ) : ChatInfoEffect
+
+    /** Open the page that adds people to the group or channel ([isChannel]). */
+    data class AddMembers(
+        val isChannel: Boolean,
     ) : ChatInfoEffect
 
     data class Open(

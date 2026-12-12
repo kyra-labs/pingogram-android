@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
-import dev.kyralabs.pingogram.core.ui.component.BottomFade
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.DeleteChatDialog
@@ -77,6 +76,7 @@ import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
 import dev.kyralabs.pingogram.core.ui.component.LoadingIndicatorDelay
 import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarInsets
 import dev.kyralabs.pingogram.core.ui.component.ScrollToTopOnReselect
+import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.floatingToolbarInsets
 import dev.kyralabs.pingogram.core.ui.component.listRowInset
 import dev.kyralabs.pingogram.core.ui.component.plusSides
@@ -126,8 +126,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Back to the top** (Chats tab only): tapping the Chats tab while it is selected scrolls the list back to its top
  *   ([ScrollToTopOnReselect]).
  * - **New chat**: the app shell's button beside the floating navigation bar or in the rail's header
- *   (`newChatButtonTransform`); "No chats yet" has a button for the same screen. Behind the floating bar the list's end
- *   fades into the sheet ([BottomFade]).
+ *   (`newChatButtonTransform`); "No chats yet" has a button for the same screen. Nothing is drawn behind the
+ *   floating bar: the list scrolls under it as it is.
  * - **Snackbars** show above the floating bar or toolbar; the delete confirmation is a dialog ([DeleteChatDialog]).
  * - **Open chat**: beside the conversation of [openChatId] (the list pane on expanded windows), that chat's row looks
  *   and reads as selected ([ChatListItem]); not in selection mode, whose own selection the toolbar acts on.
@@ -197,7 +197,6 @@ internal fun ChatListScreen(
                 header,
                 stories,
                 onEditFolder,
-                onOpenFeed = headerActions?.openFeed ?: {},
             )
         }
         SelectionToolbarHost(
@@ -259,7 +258,6 @@ private fun ChatListBody(
     header: @Composable () -> Unit,
     stories: (@Composable (Modifier) -> Unit)?,
     onEditFolder: ((folderId: Int?) -> Unit)?,
-    onOpenFeed: () -> Unit,
 ) {
     val state = rememberShownList(uiState, listStates, folderSwitch)
     val hasStories = stories != null
@@ -267,8 +265,7 @@ private fun ChatListBody(
     ScrollToTopOnReselect(ChatsRoute, shownListState, enabled = state.kind == ChatListKind.Chats)
     val folderLists = remember { FolderLists() }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val showsFeedTab = uiState.feedTab != null && LocalChatSwipes.current.feedTab
-    val showsTabs = uiState.kind == ChatListKind.Chats && (uiState.folderTabs.isNotEmpty() || showsFeedTab)
+    val showsTabs = uiState.kind == ChatListKind.Chats && uiState.folderTabs.isNotEmpty()
     val folderBar = remember { FolderBarSpace() }
     ContentSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { sheetPadding ->
         // Below the folder bar while it shows, read in the layout phase (FolderBarSpace).
@@ -283,7 +280,7 @@ private fun ChatListBody(
                 if (showsTabs) {
                     // The same modifier while the padding is: the bar then skips when only the rows change.
                     val sides = remember(sheetPadding) { Modifier.padding(sheetPadding.sidesOnly()) }
-                    FolderBar(uiState.folderBar, onEvent, onEditFolder, onOpenFeed, folderBar, sides)
+                    FolderBar(uiState.folderBar, onEvent, onEditFolder, folderBar, sides)
                 }
                 Box(Modifier.fillMaxSize().folderSwipe(uiState, folderSwitch, neighbours, onEvent)) {
                     folderLists.of(state.selectedFolderId)(
@@ -318,8 +315,6 @@ private fun ChatListBody(
                 }
             }
         }
-        // Behind the floating navigation bar on compact windows: no room there on rail windows and in the archive.
-        if (state.kind == ChatListKind.Chats) BottomFade(Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -353,50 +348,53 @@ private fun FolderListContent(args: FolderListArgs) {
     val onEvent = args.onEvent
     val modifier = args.modifier
     val contentPadding = args.contentPadding
-    when (val content = state.content) {
-        ChatListContent.Loading -> {
-            val loading = stringResource(R.string.chat_list_loading)
-            Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) {
-                // Longer than TDLib takes to open at a start, so the screen stays still until the chats come.
-                DelayedLoadingIndicator(
-                    Modifier.semantics { contentDescription = loading },
-                    delay = ChatListLoadingDelay,
+    // Loading, empty, error and the chats crossfade into each other (audit MM-06); new chats in the list do not.
+    StateCrossfade(targetState = state.content, contentKey = { it::class }, label = "chatListContent") { content ->
+        when (content) {
+            ChatListContent.Loading -> {
+                val loading = stringResource(R.string.chat_list_loading)
+                Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) {
+                    // Longer than TDLib takes to open at a start, so the screen stays still until the chats come.
+                    DelayedLoadingIndicator(
+                        Modifier.semantics { contentDescription = loading },
+                        delay = ChatListLoadingDelay,
+                    )
+                }
+            }
+
+            is ChatListContent.Empty -> {
+                ChatListEmptyWithArchive(
+                    archive = state.archive,
+                    kind = state.kind,
+                    isFolder = content.isFolder,
+                    onEvent = onEvent,
+                    modifier = modifier.padding(contentPadding),
+                ) { if (state.hasLockedChats) LockedChatsRow(enabled = true) }
+            }
+
+            is ChatListContent.Error -> {
+                ChatListError(
+                    content = content,
+                    onRetry = { onEvent(ChatListEvent.Retry) },
+                    modifier = modifier.padding(contentPadding),
                 )
             }
-        }
 
-        is ChatListContent.Empty -> {
-            ChatListEmptyWithArchive(
-                archive = state.archive,
-                kind = state.kind,
-                isFolder = content.isFolder,
-                onEvent = onEvent,
-                modifier = modifier.padding(contentPadding),
-            ) { if (state.hasLockedChats) LockedChatsRow(enabled = true) }
-        }
-
-        is ChatListContent.Error -> {
-            ChatListError(
-                content = content,
-                onRetry = { onEvent(ChatListEvent.Retry) },
-                modifier = modifier.padding(contentPadding),
-            )
-        }
-
-        is ChatListContent.Content -> {
-            ChatList(
-                items = content.items,
-                pinnedCount = content.pinnedCount,
-                communities = content.communities,
-                state = state,
-                stories = args.stories,
-                listState = args.listState,
-                contentPadding = contentPadding,
-                openChatId = args.openChatId,
-                active = args.active,
-                onEvent = onEvent,
-                modifier = modifier,
-            )
+            is ChatListContent.Content -> {
+                ChatList(
+                    items = content.items,
+                    pinnedCount = content.pinnedCount,
+                    communities = content.communities,
+                    state = state,
+                    stories = args.stories,
+                    listState = args.listState,
+                    contentPadding = contentPadding,
+                    openChatId = args.openChatId,
+                    active = args.active,
+                    onEvent = onEvent,
+                    modifier = modifier,
+                )
+            }
         }
     }
 }

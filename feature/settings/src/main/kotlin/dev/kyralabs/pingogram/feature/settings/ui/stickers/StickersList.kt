@@ -147,7 +147,6 @@ private fun LazyListScope.lists(
                     } else {
                         stringResource(R.string.settings_stickers_trending_summary)
                     },
-                icon = R.drawable.ic_trending_up,
                 shapes = ListItemDefaults.segmentedShapes(0, rows),
                 onClick = { pages.onOpenList(false) },
             )
@@ -164,7 +163,6 @@ private fun LazyListScope.lists(
                     } else {
                         stringResource(R.string.settings_stickers_archived_summary)
                     },
-                icon = UiR.drawable.ic_archive_filled,
                 shapes = ListItemDefaults.segmentedShapes(1, rows),
                 onClick = { pages.onOpenList(true) },
             )
@@ -196,7 +194,6 @@ private fun LazyListScope.emojiRow(
             PageItem(
                 title = stringResource(R.string.settings_emoji),
                 summary = stringResource(R.string.settings_emoji_summary),
-                icon = UiR.drawable.ic_mood_filled,
                 shapes = ListItemDefaults.segmentedShapes(2, rows),
                 onClick = onOpenEmoji,
             )

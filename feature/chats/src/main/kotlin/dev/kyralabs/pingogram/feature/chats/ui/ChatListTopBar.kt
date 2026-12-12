@@ -73,6 +73,7 @@ import dev.kyralabs.pingogram.core.ui.component.tabHeaderActionSize
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.ui.focus.LocalChatListFocus
@@ -169,6 +170,9 @@ internal fun ChatListTopBar(
         Column(Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth)) {
             TabHeader(
                 scrollBehavior = scrollBehavior,
+                // Room between the status line or the Catch-up chip (expanded), or the actions (collapsed), and the
+                // folder tabs on the list's sheet below.
+                modifier = Modifier.padding(bottom = MaterialTheme.spacing.small),
                 title = { style ->
                     SelectionTitle(
                         title = stringResource(R.string.chat_list_title),
@@ -322,12 +326,10 @@ private fun HiddenArchiveButton(
         },
         badge = {
             if (count > 0) {
-                // The row's muted surfaceVariant would vanish on the button's secondaryContainer: its own secondary
-                // role stays muted beside the unread badges in primary.
-                Badge(
-                    containerColor = MaterialTheme.colorScheme.secondary,
-                    contentColor = MaterialTheme.colorScheme.onSecondary,
-                ) { Text(unreadCountText(count)) }
+                // Muted, as the archive row's badge, on the button's secondaryContainer as on a selected row.
+                val (container, content) =
+                    MaterialTheme.colorScheme.unreadBadgeColors(muted = true, onSelectedRow = true)
+                Badge(containerColor = container, contentColor = content) { Text(unreadCountText(count)) }
             }
         },
     ) { Icon(painterResource(UiR.drawable.ic_archive), contentDescription = null) }

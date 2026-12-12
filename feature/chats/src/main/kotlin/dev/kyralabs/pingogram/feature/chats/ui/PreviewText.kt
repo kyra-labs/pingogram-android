@@ -1,6 +1,10 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
@@ -32,23 +36,26 @@ internal class PreviewText(
 /**
  * The second line of a row: typing in `primary`; "Draft:" in `tertiary` before the draft; the sender in `onSurface`
  * before the message, which is in `error` if it failed to send ([isFailed]); the rest, a secret chat's state too, in
- * the row's `onSurfaceVariant`.
+ * the row's `onSurfaceVariant`. On a [highlighted] (selected or open) row's `secondaryContainer` the accents take
+ * `onSecondaryContainer`, as `primary`, `tertiary` and `error` fall under 3:1 there (§2.2).
  * Built again only when its texts or colors change.
  */
 @Composable
 internal fun previewText(
     preview: ChatPreview,
     isFailed: Boolean,
+    highlighted: Boolean = false,
 ): PreviewText {
     val colors = MaterialTheme.colorScheme
+    val accent = { color: Color -> if (highlighted) colors.onSecondaryContainer else color }
     val parts =
         when (preview) {
             is ChatPreview.Action -> {
-                PreviewParts(text = preview.text.resolve(), textColor = colors.primary)
+                PreviewParts(text = preview.text.resolve(), textColor = accent(colors.primary))
             }
 
             is ChatPreview.Draft -> {
-                PreviewParts(stringResource(R.string.chat_list_draft), colors.tertiary, preview.text.resolve())
+                PreviewParts(stringResource(R.string.chat_list_draft), accent(colors.tertiary), preview.text.resolve())
             }
 
             is ChatPreview.Message -> {
@@ -56,7 +63,7 @@ internal fun previewText(
                     label = preview.sender?.let { stringResource(R.string.chat_list_sender, it.resolve()) },
                     labelColor = colors.onSurface,
                     text = preview.text.resolve(),
-                    textColor = if (isFailed) colors.error else Color.Unspecified,
+                    textColor = if (isFailed) accent(colors.error) else Color.Unspecified,
                 )
             }
 
@@ -141,3 +148,56 @@ internal fun ChatPreviewText(
         }
     }
 }
+
+/**
+ * A row's [ChatPreviewText] for [item] (audit MM-05): when the kind of preview changes (typing, a draft, a message, one
+ * that failed to send), the new line crossfades into the old one's place on the fast effects spring; a new message of
+ * the same kind replaces the text at once. At rest it is the line alone ([AnimatedOnChange]).
+ */
+@Composable
+internal fun RowPreviewText(
+    item: ChatListItemModel,
+    preview: PreviewText,
+) {
+    val shown = ShownPreview(previewKind(item), preview, (item.preview as? ChatPreview.Message)?.contentIcon)
+    AnimatedOnChange(
+        target = shown,
+        key = { it.kind },
+        animated = { transition ->
+            val motion = MaterialTheme.motionScheme
+            transition.AnimatedContent(
+                transitionSpec = { fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+                contentKey = { it.kind },
+            ) { ChatPreviewText(it.preview, it.contentIcon) }
+        },
+    ) { ChatPreviewText(it.preview, it.contentIcon) }
+}
+
+/** The kinds of preview a row crossfades between ([RowPreviewText]). */
+private enum class PreviewKind { Typing, Draft, Message, Failed, Other }
+
+private fun previewKind(item: ChatListItemModel): PreviewKind =
+    when (item.preview) {
+        is ChatPreview.Action -> {
+            PreviewKind.Typing
+        }
+
+        is ChatPreview.Draft -> {
+            PreviewKind.Draft
+        }
+
+        is ChatPreview.Message -> {
+            if (item.outgoingStatus == OutgoingStatus.Failed) PreviewKind.Failed else PreviewKind.Message
+        }
+
+        else -> {
+            PreviewKind.Other
+        }
+    }
+
+/** What [RowPreviewText] shows: its [preview] line, after the kind of message ([contentIcon]). */
+private class ShownPreview(
+    val kind: PreviewKind,
+    val preview: PreviewText,
+    @DrawableRes val contentIcon: Int?,
+)

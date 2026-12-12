@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
@@ -16,11 +17,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -141,7 +151,7 @@ private fun MetaRow(
         } else {
             Text(bubble.time, color = color, maxLines = 1, style = style.userContent)
         }
-        bubble.status?.takeIf { it != OutgoingStatus.Failed }?.let { StatusIcon(it, statusTint(it)) }
+        bubble.status?.takeIf { it != OutgoingStatus.Failed }?.let { StatusIcon(it, statusTint) }
     }
 }
 
@@ -221,25 +231,72 @@ private fun SelfDestructTimer(
 private fun OutgoingStatus.tint(colors: BubbleColors): Color =
     if (this == OutgoingStatus.Read) colors.accent else colors.secondaryContent
 
-/** A clock while sending, an error when it failed, one check once sent, two once read. */
+/**
+ * A clock while sending, an error when it failed, one check once sent, two once read, tinted by [tintOf]. A state
+ * that changes while shown fades into the next on the fast effects spring, the send confirmation's
+ * (`docs/DESIGN_SYSTEM.md` §5), its tint turning with it, all in the draw phase. One shown as it is, as a bubble
+ * scrolling into view, composes no animation, so the list's scroll frames do not pay for it.
+ */
 @Composable
 private fun StatusIcon(
     status: OutgoingStatus,
-    tint: Color,
+    tintOf: @Composable (OutgoingStatus) -> Color,
 ) {
-    val icon =
-        when (status) {
+    val shown = remember { ShownStatus(status) }
+    val change = remember(status) { shown.changeTo(status) }
+    val tint = tintOf(status)
+    val modifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall)
+    // Drawn as any icon unless fading, so a settled state looks exactly as one that never changed.
+    if (change == null || change.isDone) {
+        Icon(painter = painterResource(status.icon), contentDescription = null, modifier = modifier, tint = tint)
+        return
+    }
+    val spec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    LaunchedEffect(change) {
+        change.progress.animateTo(1f, spec)
+        change.isDone = true
+    }
+    val fromTint = tintOf(change.from)
+    val color = remember(change, tint, fromTint) { ColorProducer { lerp(fromTint, tint, change.progress.value) } }
+    val from = painterResource(change.from.icon)
+    Icon(
+        painter = painterResource(status.icon),
+        contentDescription = null,
+        modifier =
+            modifier
+                .drawBehind { with(from) { draw(size, 1f - change.progress.value, ColorFilter.tint(color())) } }
+                .graphicsLayer { alpha = change.progress.value },
+        tint = color,
+    )
+}
+
+private val OutgoingStatus.icon: Int
+    get() =
+        when (this) {
             OutgoingStatus.Pending -> UiR.drawable.ic_schedule
             OutgoingStatus.Failed -> UiR.drawable.ic_error
             OutgoingStatus.Sent -> UiR.drawable.ic_done
             OutgoingStatus.Read -> UiR.drawable.ic_done_all
         }
-    Icon(
-        painter = painterResource(icon),
-        contentDescription = null,
-        modifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall),
-        tint = tint,
-    )
+
+/** The state a [StatusIcon] last composed with, to tell a change while shown from a state shown as it is. */
+private class ShownStatus(
+    private var status: OutgoingStatus,
+) {
+    /** The change to [next], or null where it is the state already shown. */
+    fun changeTo(next: OutgoingStatus): StatusChange? {
+        val change = if (next != status) StatusChange(from = status) else null
+        status = next
+        return change
+    }
+}
+
+/** A state fading out ([from]) as the next fades in, by [progress] from 0 to 1, until [isDone]. */
+private class StatusChange(
+    val from: OutgoingStatus,
+) {
+    val progress = Animatable(0f)
+    var isDone by mutableStateOf(false)
 }
 
 /**

@@ -8,8 +8,8 @@ import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * Privacy and security's "Incognito keyboard" (`REQUIREMENTS.md` FR-X7): a switch row with the keyboard symbol, as the
- * Security group's other rows have theirs, [checked] while text fields ask the keyboard not to learn.
+ * Privacy and security's "Incognito keyboard" (`REQUIREMENTS.md` FR-X7): a switch row without an icon, as the page's
+ * other rows, [checked] while text fields ask the keyboard not to learn.
  */
 internal fun SettingsGroupScope.incognitoKeyboardItem(
     checked: Boolean,
@@ -20,7 +20,6 @@ internal fun SettingsGroupScope.incognitoKeyboardItem(
         summary = stringResource(R.string.settings_incognito_keyboard_summary),
         checked = checked,
         shapes = shapes,
-        icon = UiR.drawable.ic_keyboard,
         onCheckedChange = onCheckedChange,
     )
 }

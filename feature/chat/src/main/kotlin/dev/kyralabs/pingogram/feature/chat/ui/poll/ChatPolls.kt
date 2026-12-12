@@ -22,9 +22,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatContent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
+import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.PollEffect
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.findById
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentMapOf
@@ -388,20 +390,34 @@ private fun choicesOf(saved: List<String>): PersistentMap<Long, PersistentSet<In
  * The state with the answers checked in polls ([ChatPolls.choices]) copied into their bubbles only, so no other
  * recomposes; the state as it is while none is checked.
  */
-internal fun ChatUiState.withPollChoices(choices: PersistentMap<Long, PersistentSet<Int>>): ChatUiState {
-    val content = content as? ChatContent.Content
-    if (choices.isEmpty() || content == null) return this
+internal fun ChatUiState.withPollChoices(
+    choices: PersistentMap<Long, PersistentSet<Int>>,
+    copies: OverlayCopies = OverlayCopies(),
+): ChatUiState {
+    val content = content as? ChatContent.Content ?: return this
+    return content.items.withPollChoices(choices, copies)?.let { copy(content = content.copy(items = it)) } ?: this
+}
+
+/**
+ * These items with the answers checked in polls copied into their bubbles only, as [copies] keeps them from one list
+ * to the next; null while none of them has any checked.
+ */
+internal fun List<ChatItem>.withPollChoices(
+    choices: PersistentMap<Long, PersistentSet<Int>>,
+    copies: OverlayCopies,
+): ImmutableList<ChatItem>? {
+    if (choices.isEmpty()) return null
     var changed = false
     val items =
-        content.items.map { item ->
+        map { item ->
             val bubble = item as? ChatItem.Bubble
             val checked = bubble?.let { choices[it.id] }
             if (bubble == null || checked == null) {
                 item
             } else {
                 changed = true
-                bubble.copy(pollChoices = checked)
+                copies.entry(bubble.key, bubble, checked) { bubble.copy(pollChoices = checked) }
             }
         }
-    return if (changed) copy(content = content.copy(items = items.toImmutableList())) else this
+    return if (changed) copies.list(items) else null
 }

@@ -70,8 +70,8 @@ import kotlin.reflect.KClass
  * [chatList] sorts the chats of the list again whenever a chat changed, on [dispatcher]: a sort of about 1000 chats
  * costs far less than a frame, and keeping a sorted copy of every list (main, archive, each folder) up to date per
  * update would cost more code and memory than it saves. Updates that change no chat (folders, counts) sort nothing.
- * Each list is sorted once per change however many follow it (the chat list's tabs and header, the feed, widgets,
- * share shortcuts): its collectors share one sorted list while any of them collects it (`docs/PERFORMANCE.md` §3).
+ * Each list is sorted once per change however many follow it (the chat list's tabs and header, widgets, share
+ * shortcuts): its collectors share one sorted list while any of them collects it (`docs/PERFORMANCE.md` §3).
  *
  * Actions on chats only send requests: TDLib applies each change locally and reports it in an update before it tells
  * Telegram, so the cache follows without guessing; so do opening and closing a chat. One function per action, as in

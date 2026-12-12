@@ -385,56 +385,6 @@ class ChatListViewModelTest : ChatListViewModelHarness() {
         }
 
     @Test
-    fun `the Feed tab counts the channels' unread posts once there are two channels`() =
-        runTest {
-            fun channel(
-                id: Long,
-                unread: Int,
-            ) = chat(id, ChatType.Supergroup(id, isChannel = true), unreadCount = unread)
-            chats.setChats(ChatListType.Main, channel(1, unread = 5), chat(2, unreadCount = 9))
-            val viewModel = viewModel()
-            assertNull(viewModel.state.feedTab)
-
-            chats.setChats(ChatListType.Main, channel(1, unread = 5), chat(2, unreadCount = 9), channel(3, unread = 3))
-            afterCountPace()
-
-            assertEquals(FeedTab(unreadCount = 8, channelCount = 2), viewModel.state.feedTab)
-        }
-
-    @Test
-    fun `a locked channel counts toward the Feed tab in no way`() =
-        runTest {
-            fun channel(
-                id: Long,
-                unread: Int,
-            ) = chat(id, ChatType.Supergroup(id, isChannel = true), unreadCount = unread)
-            chats.setChats(
-                ChatListType.Main,
-                channel(1, unread = 5),
-                channel(3, unread = 3),
-                channel(4, unread = 7),
-            )
-            chatLock.lock(setOf(4L))
-            val viewModel = viewModel()
-
-            assertEquals(FeedTab(unreadCount = 8, channelCount = 2), viewModel.state.feedTab)
-
-            // With one of two channels locked, there is no Feed tab at all.
-            chatLock.lock(setOf(3L, 4L))
-            afterCountPace()
-            assertNull(viewModel.state.feedTab)
-
-            // Open or not, a locked channel keeps to its own list.
-            chatLock.setUnlocked(true)
-            afterCountPace()
-            assertNull(viewModel.state.feedTab)
-
-            chatLock.lock(emptySet())
-            afterCountPace()
-            assertEquals(FeedTab(unreadCount = 15, channelCount = 3), viewModel.state.feedTab)
-        }
-
-    @Test
     fun `All chats goes last when TDLib puts it beyond the folders`() =
         runTest {
             chats.folderList.value = persistentListOf(folder(1))

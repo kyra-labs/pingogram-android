@@ -61,12 +61,6 @@ class FakeChatListSettingsRepository(
         return Outcome.Success(Unit)
     }
 
-    override suspend fun setShowFeedTab(show: Boolean): Outcome<Unit> {
-        failure?.let { return Outcome.Failure(it) }
-        settings.value = settings.value.copy(showFeedTab = show)
-        return Outcome.Success(Unit)
-    }
-
     override suspend fun setShowFolderTabCounters(show: Boolean): Outcome<Unit> {
         failure?.let { return Outcome.Failure(it) }
         settings.value = settings.value.copy(showFolderTabCounters = show)
@@ -76,6 +70,12 @@ class FakeChatListSettingsRepository(
     override suspend fun setShowDraftsButton(show: Boolean): Outcome<Unit> {
         failure?.let { return Outcome.Failure(it) }
         settings.value = settings.value.copy(showDraftsButton = show)
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun setShowCatchUp(show: Boolean): Outcome<Unit> {
+        failure?.let { return Outcome.Failure(it) }
+        settings.value = settings.value.copy(showCatchUp = show)
         return Outcome.Success(Unit)
     }
 }

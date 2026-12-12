@@ -321,8 +321,8 @@ From the second review of 2026-11-26, what is not fixed before v2.6.0 (owner dec
 What v2.6.0 planned and v2.7.0 did not finish.
 
 The rest of the review of 2026-11-23, in this order:
-- [ ] `ChatViewModel` split into parts, with no change in behaviour, before the features below touch it
-- [ ] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
+- [x] `ChatViewModel` split into parts, with no change in behaviour, before the features below touch it
+- [x] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
   rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
   reporter without work per scroll frame (it reports exactly what it does today)
 - [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
@@ -339,7 +339,12 @@ the misses for v2.7.0):
 - [ ] Chat list scroll back under budget: P90 9.7 ms against 8 and 4 frames over 32 ms against 0 with the profile
   (v2.5.0: 7.5 ms and 1); frames past their deadline rose from 49% to 74%, while stutter stayed at 0.25%. First a
   run of v2.5.0's build and the new one side by side on the same account, to tell the code from the account and the
-  phone's temperature
+  phone's temperature. Ruled out (2026-12-11, A/B/A on the S24 Ultra): v2.5.0's cache window in place of
+  `AheadPrefetchStrategy` was within 5% of main on every percentile, inside the phone's own 10% drift; P90 10.3 ms
+  with the profile, late frames 73%, stutter 0.7%, at most 1 frame over 32 ms. Its traces put the slow frames on the
+  RenderThread: about 3.6 ms waiting for a display buffer and 3 ms flushing to the GPU, the main thread 3–4 ms; garbage
+  collection, images, disk and heat play no part. Next: GPU time per frame after the bottom fade is gone, and an audit
+  of what the chat list draws (overdraw, layers)
 - [ ] `CallsAndStoriesBenchmark.recentCalls` measures frames: its trace had none in either mode
 - [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
   Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
@@ -356,39 +361,44 @@ The Material 3 Expressive audit of 2026-12-08 (`docs/audit/m3-expressive-full-au
 brackets) and the owner's review of the same day, decided by the owner on 2026-12-09.
 
 Fixes, in this order:
-- [ ] Settings pages: the expanded title starts lower and further in, as in Android's Settings; the storage page's
+- [x] Settings pages: the expanded title starts lower and further in, as in Android's Settings; the storage page's
   "used on this device" on the baseline of the size; the colored switch row's start padding and height as Android's;
   on each page, icons on every group or on none (SP-19)
-- [ ] Pinned messages: the collapsing title stays below the back arrow and the content below the status bar; "jump to
-  message" lands on that message; pinned media shown in full and usable (photos, videos and files open and play)
-- [ ] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
+- [x] Pinned messages: the page is the conversation itself showing only its pinned messages (owner decision
+  2026-12-10): the chat's top bar, bubbles, wallpaper and message menu, opening at the newest; everything in a message
+  works as in the chat (media, files, playback, polls, reactions, names); a "Jump to message" button beside each pin
+  lands on that message (2026-12-11)
+- [x] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
   the navigation pill; the body, a sent message's status and the composer area change with motion (MM-01 to MM-03); a
   cancelled back gesture animates back (PB-02)
-- [ ] Chat list: space below the unread and Catch-up counts when the header is expanded, and below its buttons when
+- [x] Chat list: space below the unread and Catch-up counts when the header is expanded, and below its buttons when
   collapsed; Mentions and Replies open and close with Search's motion, with any other mismatch found on the way; badges,
-  a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07)
-- [ ] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
-- [ ] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02
-- [ ] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
+  a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07) (2026-12-10)
+- [x] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
+  (2026-12-10)
+- [x] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02 (2026-12-11; #1469,
+  #1473, #1475, #1477). Not yet measured on the phone: it waits on "Bookmarks and opening a photo measured again"
+  above
+- [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
   AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
 
 Design changes, each shown in before and after screenshots first:
-- [ ] Page and tab titles at normal width (`wdth` 100), keeping their roundness and weight (TY-07)
-- [ ] Colored icon circles only on the main Settings page; inner pages show plain icons in the text color
+- [x] Page and tab titles at normal width (`wdth` 100), keeping their roundness and weight (TY-07)
+- [x] Colored icon circles only on the main Settings page; inner pages show plain icons in the text color
   (`docs/DESIGN_SYSTEM.md` §13.10 changes with it)
-- [ ] No trailing chevrons on settings rows
-- [ ] No blur or gradient behind the floating navigation bar
-- [ ] The predictive back preview keeps the leaving screen opaque and only scales it (PB-01, the audit's small option)
+- [x] No trailing chevrons on settings rows
+- [x] No blur or gradient behind the floating navigation bar
+- [x] The predictive back preview keeps the leaving screen opaque and only scales it (PB-01, the audit's small option)
 - [ ] Emphasized type only for unread, selected and primary items (TY-03, TY-04)
 
 Ripples stay the platform's own, as overscroll does: One UI draws its own effect.
 
 Settings and features:
-- [ ] The Feed removed, with its code; CO-01, DV-01 and the Feed's other findings go with it
-- [ ] A Chats setting to show or hide Catch-up, on by default
-- [ ] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
-  removed
-- [ ] Shouts: a setting with a one-line explanation and a small preview, on by default
+- [x] The Feed removed, with its code; CO-01, DV-01 and the Feed's other findings go with it (2026-12-09)
+- [x] A Chats setting to show or hide Catch-up, on by default (2026-12-09)
+- [x] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
+  removed (2026-12-11)
+- [x] Shouts: a setting with a one-line explanation and a small preview, on by default
 - [ ] Voice messages and music keep playing in the background, with a media session and its controls (NA-01). It adds a
   foreground-service permission, which the owner approved; the owner merges that PR
 - [x] `material3` 1.5.0 stable, once confirmed released (G-01); the owner merges it, as it changes
@@ -399,6 +409,29 @@ Settings and features:
 
 Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a manifest change).
 
+From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and the open GitHub issues):
+- [ ] Play listing: Ads answered "No", as `docs/PLAY_STORE.md` says, with the sponsored-messages note for the reviewer
+  (the owner, in Play Console)
+- [ ] CJK text as bold as the text beside it (#1403; owner decision 2026-12-10), in this order:
+  1. The phone's own CJK fallback font gets each style's weight (no font bundled)
+  2. Measured on a Pixel (Noto Sans CJK) and a Samsung (its own CJK font): CJK bold beside Latin bold, in chat names,
+     titles and message text, with screenshots
+  3. Only if it still looks thin: an ADR for Noto Sans CJK as the app's own fallback (`Typeface.CustomFallbackBuilder`,
+     Android 10 and later), bundled as a subset of common characters or downloaded on first use (in `foss` from the
+     GitHub release assets), with measured sizes; it raises the 53 MB arm64 APK budget if bundled and changes
+     `CLAUDE.md` rule 4b and `docs/DESIGN_SYSTEM.md` §3, so the owner decides and merges it
+- [x] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+  (2026-12-11)
+- [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
+  once the reporters say when and where it happens (Reddit, #1392)
+- [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
+- [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
+- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap; a proxy
+  indicator in the Chats header while a proxy is on, opening the list, if the owner approves its design (#1393, #1397)
+- [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
+- [ ] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010)
+- [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
+
 ## Later
 
 - [ ] Refactors from the review of 2026-11-23, each when a feature next touches its area: `CallManager` and
@@ -406,7 +439,7 @@ Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a m
   recompiling every feature; `ChatListViewModel`'s 20 parameters; the code `ProfileViewModel` and `ChatInfoViewModel`
   duplicate; `StoryViewerViewModel`'s own downloads and ticker; `flowOn` and fewer `SharingStarted.Eagerly` in
   `feature:settings`; per-chat DataStore keys removed with their chat; `ChatViewModel` under detekt's LargeClass
-  limit, its bots', composer's, message actions' and selection's parts moved into holders
+  limit
 - [ ] Tall image documents decoded at the width they show, and in regions when zoomed, rather than whole (the review of
   2026-11-26, moved from v2.7.0)
 - [ ] A native sticker renderer only if a trace shows Lottie's software rendering missing frames after v2.5.0's
@@ -428,5 +461,6 @@ shipped with voice chats (ADR 0024); custom emoji packs, bot reply keyboards and
 
 - [ ] Reaction notifications, once TDLib handles reaction pushes (owner decision 2026-11-19; `docs/TDLIB.md`,
   "Reaction and poll-vote notifications")
+- [ ] A photo editor before sending (crop, rotate, draw), then perhaps video trimming (#1263)
 
 Features other clients have, with verdicts and priorities: `docs/audit/feature-gaps-octogram.md` (2026-10-24).

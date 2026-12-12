@@ -66,8 +66,8 @@ internal fun ChatFoldersRoute(
 /**
  * Chat folders (`REQUIREMENTS.md` FR-L3): "New folder", the user's folders as the chat list's tabs show them, each with
  * its icon, name and what it includes, moved by dragging its handle or after a long press (screen readers: "Move up",
- * "Move down"), opened by a tap; "Folder tabs" with what the tabs show, the Edit folders button and the Feed tab
- * ([tabs], owner decision 2026-11-19); then the folders Telegram suggests, each with "Add".
+ * "Move down"), opened by a tap; "Folder tabs" with what the tabs show, the Edit folders button and the unread
+ * counters ([tabs], owner decision 2026-11-19); then the folders Telegram suggests, each with "Add".
  */
 @Suppress("LongParameterList") // A page's state, its events, its two ways out, and its hoisted states.
 @Composable

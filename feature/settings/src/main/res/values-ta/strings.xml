@@ -56,8 +56,6 @@
     <string name="settings_wallpaper_colors_on">வால்பேப்பர் நிறங்கள் ஆன்</string>
     <string name="settings_wallpaper_colors_off">வால்பேப்பர் நிறங்கள் ஆஃப்</string>
     <string name="settings_color_theme_all">அனைத்து தீம்கள்</string>
-    <string name="settings_group_bubbles_automatic">தானியங்கு</string>
-    <string name="settings_group_bubbles_automatic_summary">50 உறுப்பினர்கள் வரையுள்ள குழுக்களில் வண்ணமயமாக, பெரிய குழுக்களில் லேசான நிறத்துடன்</string>
     <string name="settings_group_bubbles_vivid">துடிப்பான</string>
     <string name="settings_group_bubbles_vivid_summary">ஒவ்வொருவரின் குமிழ்களும் அவரவர் நிறத்தில், அவர்களின் பெயர் மேலே</string>
     <string name="settings_group_bubbles_tinted">லேசான நிறம்</string>
@@ -1184,8 +1182,6 @@
     <string name="settings_show_stories_summary">உங்கள் அரட்டைகளுக்கு மேலே ஸ்டோரி வளையங்கள். ஆஃப் செய்தால், Pingogram அங்கே ஸ்டோரிகளை ஏற்றாது</string>
     <string name="settings_edit_folders_button">கோப்புறைகளைத் திருத்தும் பொத்தான்</string>
     <string name="settings_edit_folders_button_summary">கோப்புறைத் தாவல்களின் முடிவில் ஒரு பொத்தானைக் காட்டும்</string>
-    <string name="settings_show_feed_tab">ஃபீட் தாவலைக் காட்டு</string>
-    <string name="settings_show_feed_tab_summary">நீங்கள் பின்தொடரும் சேனல்களின் புதிய பதிவுகளைக் கோப்புறைத் தாவல்களில் முதலில் வைக்கும்</string>
     <string name="settings_chat_type_icons">அரட்டை வகை ஐகான்கள்</string>
     <string name="settings_chat_type_icons_summary">குழுக்கள் மற்றும் சேனல்களின் பெயர்களுக்கு முன் ஒரு சின்னத்தைக் காட்டும்</string>
     <string name="settings_folder_tabs">கோப்புறைத் தாவல்கள்</string>

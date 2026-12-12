@@ -13,11 +13,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
 import dev.kyralabs.pingogram.feature.chat.ui.ChecklistEvent
+import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -171,7 +171,10 @@ internal data class ChecklistChanges(
  * The state with [changes] copied into the bubbles of the checklists they concern only, so no other recomposes; the
  * state as it is while there are none.
  */
-internal fun ChatUiState.withChecklists(changes: ChecklistChanges): ChatUiState {
+internal fun ChatUiState.withChecklists(
+    changes: ChecklistChanges,
+    copies: OverlayCopies = OverlayCopies(),
+): ChatUiState {
     val content = content as? ChatContent.Content
     if (changes.isEmpty || content == null) return this
     var changed = false
@@ -189,16 +192,13 @@ internal fun ChatUiState.withChecklists(changes: ChecklistChanges): ChatUiState 
                     item
                 } else {
                     changed = true
-                    bubble.copy(
-                        checklist =
-                            ui.copy(
-                                pending = pending ?: persistentSetOf(),
-                                isAddingTask = isAdding,
-                                isSendingTask = isSending,
-                            ),
-                    )
+                    val tasks = pending ?: persistentSetOf()
+                    copies.entry(bubble.key, bubble, Triple(tasks, isAdding, isSending)) {
+                        val shown = ui.copy(pending = tasks, isAddingTask = isAdding, isSendingTask = isSending)
+                        bubble.copy(checklist = shown)
+                    }
                 }
             }
         }
-    return if (changed) copy(content = content.copy(items = items.toImmutableList())) else this
+    return if (changed) copy(content = content.copy(items = copies.list(items))) else this
 }

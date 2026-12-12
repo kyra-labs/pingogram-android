@@ -1,14 +1,14 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlinx.collections.immutable.ImmutableList
@@ -153,17 +153,31 @@ internal fun ReportSponsoredViews(
             }
             if (cards.isEmpty()) return@snapshotFlow emptySet()
             val layout = listState.layoutInfo
-            val viewport = layout.viewport
-            layout.visibleItemsInfo.mapNotNullTo(HashSet()) { info ->
-                val id = cards[info.key] ?: return@mapNotNullTo null
-                val end = info.offset + info.size
-                val whole = info.offset >= 0 && end <= viewport
-                val fills = info.size > viewport && info.offset <= 0 && end >= viewport
-                id.takeIf { whole || fills }
-            }
+            layout.visibleItemsInfo.viewedCards(cards, layout.viewport)
         }.distinctUntilChanged()
             .collect { ids -> ids.forEach { currentOnEvent(SponsoredEvent.Viewed(it)) } }
     }
+}
+
+/**
+ * The ids of [cards] these entries show wholly within [viewport], or filling it; the one empty set while they show
+ * none, so a frame of a scroll past no card makes nothing.
+ */
+internal fun List<LazyListItemInfo>.viewedCards(
+    cards: Map<Any, Long>,
+    viewport: Int,
+): Set<Long> {
+    var viewed: MutableSet<Long>? = null
+    // By index: a frame of a scroll makes no iterator either.
+    for (index in indices) {
+        val info = get(index)
+        val id = cards[info.key] ?: continue
+        val end = info.offset + info.size
+        val whole = info.offset >= 0 && end <= viewport
+        val fills = info.size > viewport && info.offset <= 0 && end >= viewport
+        if (whole || fills) (viewed ?: HashSet<Long>().also { viewed = it }).add(id)
+    }
+    return viewed ?: emptySet()
 }
 
 /** The ids of the sponsored cards among these entries, by their entries' keys. */
@@ -176,6 +190,10 @@ private fun List<ChatItem>.sponsoredCardIds(): Map<Any, Long> =
  * stays where the user scrolled to, and the jump button leads down. Only for what arrives at the chat's end
  * ([reachedEnd], before and after): a newer page coming in below stays below.
  *
+ * Asked for after the composition that brings the entry and before the list measures it ([SideEffect]), so the entry
+ * is laid out in view in the frame it arrives: it fades in and the entries above glide up to make room. Asked for a
+ * frame later, the list would first lay the entry out of view and then jump to it, animating nothing.
+ *
  * [newestKey] is the first entry's, [newestMessageKey] the newest message's ([newestMessageKey]): they differ while a
  * sponsored message is pinned below every message, where a new message arrives above it. The list follows either: a
  * new message, and a sponsored message placed below the newest one.
@@ -187,17 +205,77 @@ internal fun FollowNewestMessage(
     reachedEnd: Boolean,
     listState: LazyListState,
 ) {
-    var shown by remember { mutableStateOf(Triple(newestKey, newestMessageKey, reachedEnd)) }
-    LaunchedEffect(newestKey, newestMessageKey, reachedEnd) {
-        val (previousKey, previousMessageKey, previousReachedEnd) = shown
-        shown = Triple(newestKey, newestMessageKey, reachedEnd)
+    val shown = remember { ShownNewest(newestKey, newestMessageKey, reachedEnd) }
+    SideEffect {
+        val previousKey = shown.key
+        val previousMessageKey = shown.messageKey
+        val previousReachedEnd = shown.reachedEnd
+        shown.key = newestKey
+        shown.messageKey = newestMessageKey
+        shown.reachedEnd = reachedEnd
         val changed = newestKey != previousKey || newestMessageKey != previousMessageKey
-        if (!changed || !previousReachedEnd || !reachedEnd) return@LaunchedEffect
-        // Entries may have come with it (a date separator), so the previous newest ones are looked up by key.
+        if (!changed || !previousReachedEnd || !reachedEnd) return@SideEffect
+        // Entries may have come with it (a date separator), so the previous newest ones are looked up by key, in the
+        // layout the list last measured, the one on screen.
         val visible = listState.layoutInfo.visibleItemsInfo
         if (visible.any { it.key == previousKey || it.key == previousMessageKey }) listState.requestScrollToItem(0)
     }
 }
+
+/**
+ * Keeps the messages on screen in place when only reactions change (ROADMAP v2.8.0, reported on Reddit). A message's
+ * reaction row appearing or going away changes its height, and the list, laid out from the newest message up, keeps
+ * its bottom entry in place: the reacted message and every message above it would jump by the row's height. Away from
+ * the newest message, the entry at the top of the screen keeps its place instead, so the row pushes the newer
+ * messages below it down. At the newest message the list keeps showing it, and a scroll in progress is left alone.
+ *
+ * Asked for after the composition that brings the change and before the list measures it ([SideEffect]), as
+ * [FollowNewestMessage] is, so no frame shows the messages moved.
+ */
+@Composable
+internal fun KeepPlaceOnReactions(
+    items: ImmutableList<ChatItem>,
+    listState: LazyListState,
+) {
+    val shown = remember { ShownItems(items) }
+    SideEffect {
+        val previous = shown.items
+        shown.items = items
+        val keepsPlace = listState.canScrollBackward && !listState.isScrollInProgress
+        if (!keepsPlace || !previous.onlyReactionsChanged(items)) return@SideEffect
+        // Reverse layout: the last visible entry is the top one. A negative offset keeps it that far from the start.
+        val top = listState.layoutInfo.visibleItemsInfo.lastOrNull() ?: return@SideEffect
+        listState.requestScrollToItem(top.index, -top.offset)
+    }
+}
+
+/** The entries [KeepPlaceOnReactions] last saw. */
+private class ShownItems(
+    var items: ImmutableList<ChatItem>,
+)
+
+/** Whether [next] has the same entries in the same order and some messages' reactions are all that changed. */
+private fun List<ChatItem>.onlyReactionsChanged(next: List<ChatItem>): Boolean =
+    size == next.size &&
+        indices.any { this[it] !== next[it] } &&
+        indices.all { index ->
+            val old = this[index]
+            val new = next[index]
+            old === new ||
+                (
+                    old is ChatItem.Bubble &&
+                        new is ChatItem.Bubble &&
+                        old.reactions != new.reactions &&
+                        old.copy(reactions = new.reactions) == new
+                )
+        }
+
+/** The newest entries [FollowNewestMessage] last saw, and whether the history then reached the chat's end. */
+private class ShownNewest(
+    var key: Any?,
+    var messageKey: Any?,
+    var reachedEnd: Boolean,
+)
 
 /** The key of the newest entry that is not a sponsored message; null if there is none. */
 internal fun List<ChatItem>.newestMessageKey(): Any? = firstOrNull { it !is ChatItem.Sponsored }?.key

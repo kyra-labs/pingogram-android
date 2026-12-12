@@ -78,10 +78,10 @@ class SponsoredSheetActions(
 )
 
 /**
- * "About this ad" of a sponsored message (`REQUIREMENTS.md` §2; `docs/DESIGN_SYSTEM.md` §6 "Sponsored message"), shared
- * by the conversation and the Channel feed: a [PingogramBottomSheet] that says what sponsored messages are, who placed
- * this one and what more Telegram tells about it, with "Report ad" where it can be reported. A note says that Telegram
- * Premium subscribers can turn ads off: information only, never an offer or a link.
+ * "About this ad" of a sponsored message (`REQUIREMENTS.md` §2; `docs/DESIGN_SYSTEM.md` §6 "Sponsored message") in the
+ * conversation: a [PingogramBottomSheet] that says what sponsored messages are, who placed this one and what more
+ * Telegram tells about it, with "Report ad" where it can be reported. A note says that Telegram Premium subscribers can
+ * turn ads off: information only, never an offer or a link.
  *
  * - **Report** ([SponsoredSheetActions.onReport]): when Telegram asks why, the sheet shows its reasons
  *   ([SponsoredSheet.report]), crossfading on the motion scheme's default effects spring while the sheet resizes on

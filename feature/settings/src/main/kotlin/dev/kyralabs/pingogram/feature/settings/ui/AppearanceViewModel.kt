@@ -77,6 +77,11 @@ sealed interface AppearanceEvent {
         val style: ChatHeaderStyle,
     ) : AppearanceEvent
 
+    /** "Shouts" turned on or off (`docs/DESIGN_SYSTEM.md` §13.6). */
+    data class SetShouts(
+        val show: Boolean,
+    ) : AppearanceEvent
+
     /** "Reset": the look's settings back to their defaults ([AppearanceSettings]'s). */
     data object Reset : AppearanceEvent
 
@@ -138,6 +143,7 @@ class AppearanceViewModel
                 is AppearanceEvent.SetContrast -> appearanceRepository.setContrast(event.contrast)
                 is AppearanceEvent.SetGroupBubbles -> appearanceRepository.setGroupBubbles(event.bubbles)
                 is AppearanceEvent.SetChatHeaderStyle -> appearanceRepository.setChatHeaderStyle(event.style)
+                is AppearanceEvent.SetShouts -> appearanceRepository.setShouts(event.show)
                 is AppearanceEvent.SetColorTheme -> saveColorTheme(event.option)
                 else -> null
             }
@@ -191,6 +197,7 @@ class AppearanceViewModel
                     { appearanceRepository.setGroupBubbles(target.chat.groupBubbles) },
                     { appearanceRepository.setWallpaperDimming(target.chat.wallpaperDimming) },
                     { appearanceRepository.setChatHeaderStyle(target.chat.headerStyle) },
+                    { appearanceRepository.setShouts(target.chat.shouts) },
                 )
             for (write in writes) {
                 val saved = write()

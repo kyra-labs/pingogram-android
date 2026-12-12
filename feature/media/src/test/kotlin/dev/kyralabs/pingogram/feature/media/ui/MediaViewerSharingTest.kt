@@ -297,6 +297,23 @@ class MediaViewerSharingTest : MediaViewerViewModelHarness() {
             }
 
         @Test
+        fun `saving a file still downloading makes it the user's download, on the downloads list`() =
+            runViewModelTest {
+                downloading(messageId = 50)
+                downloaded(messageId = 51)
+                val viewModel = viewModel(messageId = 50)
+
+                send(viewModel, MediaViewerEvent.Save)
+                downloaded(messageId = 50)
+                send(viewModel, MediaViewerEvent.PageSettled(51), MediaViewerEvent.Save)
+
+                assertEquals(
+                    listOf("downloadFromMessage:${fullFileId(50)}:50"),
+                    files.calls.filter { it.startsWith("downloadFromMessage") },
+                )
+            }
+
+        @Test
         fun `a second tap while one waits does nothing`() =
             runViewModelTest {
                 downloading()

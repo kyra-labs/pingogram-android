@@ -64,8 +64,6 @@ interface AccountRepositories {
 
     fun mentionRepository(): MentionRepository
 
-    fun channelFeedRepository(): ChannelFeedRepository
-
     fun unreadPostsRepository(): UnreadPostsRepository
 
     fun contactRepository(): ContactRepository
@@ -193,6 +191,8 @@ interface AccountRepositories {
     fun callRepository(): CallRepository
 
     fun callHistoryRepository(): CallHistoryRepository
+
+    fun downloadsRepository(): DownloadsRepository
 
     fun groupCallRepository(): GroupCallRepository
 

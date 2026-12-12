@@ -380,16 +380,6 @@ class ChatListViewModel internal constructor(
                 }.sharedIn(viewModelScope, dispatcher)
         }
 
-    /** The Feed tab, while the main list holds 2 or more channels that show (not locked); never in the archive. */
-    private val feedTab: Flow<FeedTab?> =
-        if (kind == ChatListKind.Archive) {
-            flowOf(null)
-        } else {
-            sources.visibleMain
-                .map { chats -> feedTabOf(chats) }
-                .distinctUntilChanged()
-        }
-
     private val archive: Flow<ArchivePlace> =
         if (kind == ChatListKind.Archive) {
             flowOf(ArchivePlace(entry = null, style = ArchiveRowStyle.Full))
@@ -423,13 +413,13 @@ class ChatListViewModel internal constructor(
             listState,
             connectionRepository.connectionStatus.pacedForPill(),
             // The tabs' counts at the counts' pace, the tabs themselves at once; the rows follow every change.
-            combine(folderTabs, feedTab, ::Pair).distinctUntilChanged().atCountPace(shapeOf = ::tabsShape),
+            folderTabs.distinctUntilChanged().atCountPace(shapeOf = ::tabsShape),
             archive,
             overlays,
         ) {
             list,
             connection,
-            (tabs, feed),
+            tabs,
             archive,
             overlays,
             ->
@@ -438,7 +428,6 @@ class ChatListViewModel internal constructor(
                 content = list.content,
                 connection = connection,
                 folderTabs = tabs,
-                feedTab = feed,
                 selectedFolderId = (list.list as? ChatListType.Folder)?.id,
                 archive = archive.row.takeIf { list.list == ChatListType.Main },
                 hasLockedChats = overlays.hasLockedChats && list.list == ChatListType.Main,
@@ -509,7 +498,7 @@ class ChatListViewModel internal constructor(
                 combine(userRepository.myUserId, userRepository.profiles) { id, users ->
                     id?.let(users::get)?.let { HeaderAccount(it.id, it.fullName(), it.profilePhoto) }
                 }.distinctUntilChanged()
-            val catchUp = catchUpChats.count
+            val catchUp = catchUpChats.offeredCount
             // Not offered until known: the header shows without waiting for the dismissals or the notes. Held as
             // state, so that once the header collects again after a pause (the list under a conversation), it starts
             // from the last answer rather than from none, and nothing in it changes for the pause.
@@ -938,25 +927,9 @@ private fun folderTabs(
     return tabs.toImmutableList()
 }
 
-/** The Feed tab for the main list's [chats]: their channels' unread posts, once there are 2 channels or more. */
-private fun feedTabOf(chats: List<Chat>): FeedTab? {
-    val channels = chats.filter { (it.type as? ChatType.Supergroup)?.isChannel == true }
-    return if (channels.size <
-        FEED_TAB_MIN_CHANNELS
-    ) {
-        null
-    } else {
-        FeedTab(channels.sumOf(Chat::unreadCount), channels.size)
-    }
-}
-
 /** Which tabs there are, as they read without their counts: what [ChatListViewModel] shows at once. */
-private fun tabsShape(tabs: Pair<List<FolderTab>, FeedTab?>): Any =
-    tabs.first.map { tab -> if (tab is FolderTab.Folder) Triple(tab.id, tab.title, tab.iconName) else tab.folderId } to
-        (tabs.second != null)
-
-/** The Feed tab shows from this many channels (`docs/DESIGN_SYSTEM.md` §6 "Channel feed"). */
-private const val FEED_TAB_MIN_CHANNELS = 2
+private fun tabsShape(tabs: List<FolderTab>): Any =
+    tabs.map { tab -> if (tab is FolderTab.Folder) Triple(tab.id, tab.title, tab.iconName) else tab.folderId }
 
 /** The word each chat of [list] matched, for its chip: only on the "Keyword alerts" tab. */
 private fun keywordWordsOf(

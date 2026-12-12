@@ -93,9 +93,8 @@ all your chats: what changes is the app around them. No analytics, no ads, no tr
 - Folders as tabs that slide with your finger, pinned chats grouped at the top, unread, mention and reaction badges,
   typing and online status, drafts, the archive, swipe to archive or mark as read, and multi-select with a floating
   toolbar.
-- **Feed:** the newest posts from the channels you follow as one list, unread first, with its own search, filter,
-  reactions and "Open in channel". **Catch-up** steps through your unread chats; **Mentions & replies** collects the
-  messages that mention you or reply to you.
+- **Catch-up** steps through your unread chats; **Mentions & replies** collects the messages that mention you or
+  reply to you.
 - **Unanswered** lists private chats where the other person wrote last and you haven't answered for days; **Cleanup
   suggestions** offers chats you haven't opened for months to mute, archive or leave. Neither acts on its own.
 - Your own names and private notes for groups, channels, bots and people who aren't your contacts, kept on your phone.

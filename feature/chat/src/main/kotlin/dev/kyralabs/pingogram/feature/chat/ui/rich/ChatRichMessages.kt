@@ -14,13 +14,13 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatContent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
+import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.RichMessageEvent
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.CoroutineScope
@@ -145,7 +145,10 @@ private fun sectionsOf(saved: List<String>): PersistentMap<Long, PersistentSet<I
  * The state with how each changed rich message shows ([ChatRichMessages.state]) copied into its bubble only, so no
  * other recomposes; the state as it is while none changed.
  */
-internal fun ChatUiState.withRichMessages(states: PersistentMap<Long, RichMessageUi>): ChatUiState {
+internal fun ChatUiState.withRichMessages(
+    states: PersistentMap<Long, RichMessageUi>,
+    copies: OverlayCopies = OverlayCopies(),
+): ChatUiState {
     val content = content as? ChatContent.Content
     if (states.isEmpty() || content == null) return this
     var changed = false
@@ -157,10 +160,10 @@ internal fun ChatUiState.withRichMessages(states: PersistentMap<Long, RichMessag
                 item
             } else {
                 changed = true
-                bubble.copy(rich = rich)
+                copies.entry(bubble.key, bubble, rich) { bubble.copy(rich = rich) }
             }
         }
-    return if (changed) copy(content = content.copy(items = items.toImmutableList())) else this
+    return if (changed) copy(content = content.copy(items = copies.list(items))) else this
 }
 
 /**

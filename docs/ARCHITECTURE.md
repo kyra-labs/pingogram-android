@@ -210,7 +210,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   the parent and the page with one pane, and with two shows the parent in the detail pane and has its `NavHost` push the
   page once (the page waiting in saved state meanwhile).
 - **Chat appearance** (FR-S1, Chat settings): `AppearanceSettings.chat` (`ChatAppearance`, `core:domain`: message text
-  scale 0.85–1.3 in 5% steps, `BubbleCorners` from the shape scale, `ChatWallpaper` from the theme's roles) lives with
+  scale 0.75–1.3 in 5% steps, `BubbleCorners` from the shape scale, `ChatWallpaper` from the theme's roles) lives with
   the theme settings in DataStore (`appearance.chat.*`), so `PingogramTheme` gets it with the rest and hands
   conversations a `ChatStyle` (`MaterialTheme.chatStyle`, `core:ui`): the scaled message text with its optical size
   re-derived, the bubble shapes with the chosen corners, and the wallpaper as a `Brush` (null for none), rebuilt as
@@ -741,8 +741,12 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   hides. "All pinned messages" opens the page of every pin, `PinnedMessagesRoute` of `core:navigation`
   (`ChatEffect.OpenPinnedMessages`, which the route hands to `feature:chat`'s `LocalPinnedMessagesLauncher`, provided by
   `:app`): `PinnedMessagesViewModel` (`PinnedMessageRepository.pinnedMessagesOrError`, so a failed load shows; the
-  filter and the search in its saved state) maps the cards (`PinnedCards.kt`), and "Jump to message" goes back through
-  `PinnedJumps` (a singleton, in memory, like `ShareInbox`), which the conversation of that chat and topic takes.
+  search in its saved state) maps
+  the pins with the conversation's own mapping into its bubbles (`MessageBubbleRow`, as the scheduled messages are),
+  oldest first, loading older pins page by page as the list nears the oldest, and takes the bubbles' events with the
+  conversation's parts (`ChatFiles`, `ChatPlayback`, the message menu and reactions); a message's jump button, and
+  the menu's Reply and Edit, go back through `PinnedJumps` (a singleton, in memory, like `ShareInbox`), which the
+  conversation of that chat and topic takes.
 - **Seen by and reactions** (FR-C6): `core:domain`'s `MessageInteractionRepository` (`TdlibMessageInteractionRepository`,
   `core:data`, no cache) lists who saw a group message (`getMessageViewers`, all at once, the latest view first) and who
   added its reactions (`getMessageAddedReactions`, every kind or one, paged by `next_offset`); `MSG_TOO_OLD` and
@@ -881,19 +885,6 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   archive (as `getChats` lists them) whose `unread_mention_count` is not 0, and with `searchMessagesFilterMention`, one
   short page each, in the most recent groups of the main list, at most four searches at once. They are merged, unread
   first, then newest first, as `FoundMessage`s, with their chats; a chat that cannot be searched is left out.
-- **Channel feed** (FR-X5): `core:domain`'s `ChannelFeedRepository` (`TdlibChannelFeedRepository`, `core:data`, no
-  storage) is the followed channels' newest posts as one timeline. td_api.tl's `openChat` says channels get their
-  updates only while open, so the feed does not wait for `updateNewMessage`: `load` first shows what TDLib keeps on
-  the phone of each channel not read yet (`getChatHistory` with `only_local`, no request to the server,
-  `docs/PERFORMANCE.md` §3), then reads each main-list channel's newest 10 posts with `getChatHistory` (asking once
-  more from the oldest where TDLib's first answer is short), which replace them, at most four channels at once, and the feed follows each channel's last post, which the chat list keeps current
-  (`updateChatLastMessage`), reading the posts since whenever it is newer than the newest read. A post is unread while
-  newer than its channel's `last_read_inbox_message_id`; `view` marks posts read with `viewMessages`
-  (`messageSourceOther`, `force_read`), which also reports a channel's sponsored message seen, as td_api.tl has no
-  `viewSponsoredMessage`. The channels are never opened, so the posts held (`ChannelFeedPosts`) take whatever updates
-  TDLib sends for them anyway (`updateMessageInteractionInfo`, `updateMessageContent`, `updateMessageEdited`, and a
-  permanent `updateDeleteMessages`), and `refresh` reads given posts again with one `getMessages` per channel,
-  dropping those TDLib no longer returns; the feed asks for it, never a timer.
 - **Replies and links** (FR-C5, FR-C6): what a message being sent or a draft replies to is `core:domain`'s
   `ReplyTarget` (a message of the chat, or of another chat, with the `TextQuote` it quotes), which every send of
   `MessageRepository`, `AttachmentRepository`, `VoiceNoteRepository` and `InlineBotRepository`, `ChatDraft` and the
@@ -1768,6 +1759,14 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   in the "Transfers" channel (`TransferNotificationBuilder`, `ProgressStyle` on Android 16) with "Cancel"
   (`TransferCancelReceiver` → `cancelAll`: `cancelDownloadFile`, `deleteMessages` of the messages being sent,
   `StoryPostRepository.cancel` of the stories), and ends 2 s after the last one. Android 15's daily `dataSync` limit reaches it through WorkManager's `onTimeout`.
+- Downloads (`REQUIREMENTS.md` "Downloads", issue #1010): `core:domain`'s `DownloadsRepository`
+  (`TdlibDownloadsRepository`, `core:data`, no cache) is TDLib's own downloads list, which TDLib keeps across
+  restarts: pages of it newest first (`searchFileDownloads`, Downloading with `only_active`, which counts the paused
+  files, Downloaded with `only_completed`), its changes (`updateFileAddedToDownloads`, `updateFileDownload`,
+  `updateFileRemovedFromDownloads`, each with the counts after it), and `addFileToDownloads` (a file with its chat and
+  message, at the user's priority), `toggleDownloadIsPaused`, `toggleAllDownloadsArePaused`, `removeFileFromDownloads`
+  and `removeAllFilesFromDownloads` (with `delete_from_cache` for "Delete from phone"). Only what the user downloads
+  with a tap goes on it. An entry's progress is `FileRepository.observe` of its file.
 - Send-as (FR-C5): the chat's `Chat.messageSender` (`updateChatMessageSender`, kept by `TdlibChatRepository`) is who new
   messages go out as; `SendAsRepository` (`TdlibSendAsRepository`, `core:data`, no cache) lists who the user can send as
   (`getChatAvailableMessageSenders`) and changes it (`setChatMessageSender`). `feature:chat`'s `ChatSendAs` (a part of

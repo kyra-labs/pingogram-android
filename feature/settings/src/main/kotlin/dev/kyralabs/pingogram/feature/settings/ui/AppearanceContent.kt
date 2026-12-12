@@ -120,6 +120,7 @@ internal fun AppearanceContent(
         item { shapes ->
             GroupBubblesSegment(settings.chat.groupBubbles, shapes) { onEvent(AppearanceEvent.SetGroupBubbles(it)) }
         }
+        item { shapes -> ShoutsItem(settings.chat.shouts, shapes) { onEvent(AppearanceEvent.SetShouts(it)) } }
         item { shapes ->
             ChatHeaderSegment(settings.chat.headerStyle, shapes) { onEvent(AppearanceEvent.SetChatHeaderStyle(it)) }
         }
@@ -224,7 +225,7 @@ private fun ColorThemeCaption(
 }
 
 /**
- * "Group bubbles" (§13.6) in one segment: its name over what the chosen option does, then Automatic, Vivid and Tinted
+ * "Group bubbles" (§13.6) in one segment: its name over what the chosen option does, then Default, Tinted and Vibrant
  * as a connected button group ([ChoiceRow]).
  */
 @Composable
@@ -256,18 +257,21 @@ private fun GroupBubblesSegment(
     }
 }
 
-private val GroupBubbleOptions = persistentListOf(GroupBubbles.Automatic, GroupBubbles.Vivid, GroupBubbles.Tinted)
+private val GroupBubbleOptions = persistentListOf(GroupBubbles.Default, GroupBubbles.Tinted, GroupBubbles.Vibrant)
 
 private fun GroupBubbles.labelRes(): Int =
     when (this) {
-        GroupBubbles.Automatic -> R.string.settings_group_bubbles_automatic
-        GroupBubbles.Vivid -> R.string.settings_group_bubbles_vivid
+        GroupBubbles.Default -> R.string.settings_group_bubbles_default
         GroupBubbles.Tinted -> R.string.settings_group_bubbles_tinted
+        GroupBubbles.Vibrant -> R.string.settings_group_bubbles_vivid
     }
 
 private fun GroupBubbles.summaryRes(): Int =
     when (this) {
-        GroupBubbles.Automatic -> R.string.settings_group_bubbles_automatic_summary
-        GroupBubbles.Vivid -> R.string.settings_group_bubbles_vivid_summary
+        GroupBubbles.Default -> R.string.settings_group_bubbles_default_summary
+
         GroupBubbles.Tinted -> R.string.settings_group_bubbles_tinted_summary
+
+        // Kept under the old key, so the translations of "Vivid" stay.
+        GroupBubbles.Vibrant -> R.string.settings_group_bubbles_vivid_summary
     }

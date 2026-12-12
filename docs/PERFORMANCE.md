@@ -222,6 +222,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   too large to send: `summarize.py` runs `startup.sql` on it with Perfetto's Python package (`pip install perfetto`)
   into `summary.txt`, a few KB of numbers, which the scripts write themselves where the package is installed.
   `StartupBenchmark` reports `app.inject`, `main.onCreate` and `main.awaitSettings` beside the start times.
+  `main.awaitSettings` runs from the activity's `onCreate` until the first frame's settings, the lock and the language
+  are known (`FirstFrameInputs`, 2026-12-11): it ends in `onCreate` where the process has already read them, as on a
+  warm start since v2.7.0 keeps them per process (`FirstFrameSettings`). It used to end at the first composition, so
+  it also counted creating the activity and setting its content, on top of the read that v2.3.0's 38 ms and v2.5.0's
+  56 ms warm starts still made; runs from before and after the change do not compare on it.
 
 ## 3. TDLib usage patterns
 
@@ -231,7 +236,7 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   to 60 s (`total_timeout_limit`) before answering, and giving up earlier makes a retry worsen the flood.
 - `openChat` on enter / `closeChat` on leave so TDLib can prioritize; `viewMessages` batched
   (max once per 300 ms) with `forceRead=false`.
-- History paging (the channel feed's first read too): `getChatHistory(limit=50, onlyLocal=true)` first, then network
+- History paging: `getChatHistory(limit=50, onlyLocal=true)` first, then network
   fill; prefetch the next page when the user is 20 items from the end, in both directions. A chat with unread
   messages opens around the first unread one (`from_message_id = last_read_inbox_message_id`,
   `offset = -30`), a jump to a message far back loads the page around it, never every page up to
@@ -294,9 +299,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   account's whole graph on `FakeTdlibClient`, then collects every flow its repositories offer, and fails if anything but
   the router subscribes to `updates`.
 - Chat lists: `ChatRepository.chatList(list)` is one shared flow per list (`shareIn`, while anyone collects it), so
-  the main list is sorted once per change however many follow it: the selected tab, the Feed tab's count, the header's
-  mention count, the channel feed, widgets and share shortcuts. Before, each sorted its own copy; the Feed tab's count
-  (#696) added a second sort of the main list on every chat change.
+  the main list is sorted once per change however many follow it: the selected tab, the header's mention count,
+  widgets and share shortcuts. Before, each sorted its own copy; the Feed tab's count (#696, removed in v2.8.0) had
+  added a second sort of the main list on every chat change.
 - Always on in the background (audited 2026-11-20): the update caches and what is derived from them with
   `SharingStarted.Eagerly` (the user's id, transfers, custom emoji, the quick reaction, a frozen account, the chat
   lock: each a small map of one cache's state), keyword alerts, the upload cleaner, the network reporter, the share

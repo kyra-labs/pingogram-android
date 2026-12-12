@@ -73,6 +73,12 @@
     <string name="settings_chat_section_messages">Messages</string>
     <!-- Experimental UI only (docs/DESIGN_SYSTEM.md §13.6): how the bubbles of a group's people are colored. -->
     <string name="settings_group_bubbles">Group bubbles</string>
+    <!-- Whether a group message of one short word in capitals ("YES", "SHIP!") shows large, without a bubble
+         (docs/DESIGN_SYSTEM.md §13.6). -->
+    <string name="settings_shouts">Shouts</string>
+    <string name="settings_shouts_summary">A short word in capitals in a group shows large, without a bubble</string>
+    <!-- The sample shout in the setting's preview: one word of at most six characters, in capitals. -->
+    <string name="settings_shouts_sample">YES!</string>
     <!-- Experimental UI's Appearance page (docs/DESIGN_SYSTEM.md §13.10): the top bar's button that puts the look's settings back to their defaults -->
     <string name="settings_appearance_reset">Reset</string>
     <string name="settings_appearance_reset_done">Appearance reset</string>
@@ -83,9 +89,9 @@
     <string name="settings_wallpaper_colors_off">Wallpaper colors are off</string>
     <!-- Opens the Theme page, with every theme and its preview -->
     <string name="settings_color_theme_all">All themes</string>
-    <string name="settings_group_bubbles_automatic">Automatic</string>
-    <string name="settings_group_bubbles_automatic_summary">Colorful in groups of up to 50 members, tinted in bigger ones</string>
-    <string name="settings_group_bubbles_vivid">Vivid</string>
+    <string name="settings_group_bubbles_default">Default</string>
+    <string name="settings_group_bubbles_default_summary">The same bubbles as in private chats, names in color</string>
+    <string name="settings_group_bubbles_vivid">Vibrant</string>
     <string name="settings_group_bubbles_vivid_summary">Each person\'s bubbles in their color, their name above them</string>
     <string name="settings_group_bubbles_tinted">Tinted</string>
     <string name="settings_group_bubbles_tinted_summary">Bubbles barely tinted, names in each person\'s color</string>
@@ -1514,6 +1520,9 @@
     <string name="settings_section_chat_list">Chat list</string>
     <string name="settings_drafts_button">Drafts button</string>
     <string name="settings_drafts_button_summary">Shows a button for your unsent messages at the top of Chats</string>
+    <!-- Whether the top of Chats offers Catch-up, its "Catch up · 12 chats" chip (feature:chats catch_up_chip). -->
+    <string name="settings_catch_up">Catch up</string>
+    <string name="settings_catch_up_summary">Offers to go through your unread chats one at a time, at the top of Chats</string>
     <string name="settings_unanswered_button">Unanswered button</string>
     <!-- Settings → Chats → Cleanup suggestions (FR-X24). -->
     <string name="settings_cleanup">Cleanup suggestions</string>
@@ -1571,8 +1580,6 @@
     <string name="settings_show_stories_summary">Story rings above your chats. Turned off, Pingogram loads no stories there</string>
     <string name="settings_edit_folders_button">Edit folders button</string>
     <string name="settings_edit_folders_button_summary">Shows a button at the end of the folder tabs</string>
-    <string name="settings_show_feed_tab">Show Feed tab</string>
-    <string name="settings_show_feed_tab_summary">Puts the newest posts from the channels you follow first in the folder tabs</string>
     <string name="settings_folder_tab_counters">Unread counters</string>
     <string name="settings_folder_tab_counters_summary">Shows how many chats are unread on each folder tab</string>
     <string name="settings_chat_type_icons">Chat type icons</string>
