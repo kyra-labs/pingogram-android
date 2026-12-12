@@ -573,25 +573,6 @@ internal object ChatPreviewData {
     val deleteAlbumForEveryone =
         DeleteMessagesDialog(messageIds = (50L..53L).toList().toImmutableList(), scope = DeleteScope.ForEveryone)
 
-    /** [mediaFiles] with the actions sheet of Ada's sticker 62, which is in a set: "View sticker set". */
-    val stickerActionsSheet =
-        mediaFiles.copy(
-            messageActions =
-                MessageActionsSheet(
-                    messageId = 62,
-                    reactionsMessageId = 62,
-                    reactions = ReactionPreviewData.reactionOptions(ReactionPreviewData.topReactions),
-                    actions =
-                        persistentListOf(
-                            MessageAction.Reply,
-                            MessageAction.Forward,
-                            MessageAction.StickerSet,
-                            MessageAction.Select,
-                            MessageAction.Report,
-                        ),
-                ),
-        )
-
     /** [privateChat] with the actions sheet of the user's own message. */
     val ownActionsSheet = privateChat.copy(messageActions = ownMessageActions)
 
