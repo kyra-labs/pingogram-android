@@ -87,6 +87,37 @@ class CallNotificationBuilder
         }
 
         /**
+         * The incoming call where Android takes no call style from the app (no foreground service, no full-screen
+         * intent): a plain heads-up notification with the caller, [decline] and [answer] (`feature:calls` labels them),
+         * ringing like [incoming], or silent while Focus holds the caller back.
+         */
+        suspend fun incomingHeadsUp(
+            userId: Long,
+            content: PendingIntent,
+            answer: NotificationCompat.Action,
+            decline: NotificationCompat.Action,
+            slot: Int? = null,
+        ): Notification {
+            val user = user(userId, slot)
+            val caller = person(user, userId, slot)
+            val rings = focus.allowsCall(isContact = user?.isContact == true)
+            val text = if (rings) R.string.call_notification_incoming else R.string.call_notification_incoming_focus
+            val notification =
+                base(PingogramChannel.Calls, content)
+                    .setContentTitle(caller.name)
+                    .setContentText(context.getString(text))
+                    .apply { caller.icon?.let { setLargeIcon(it.toIcon(context)) } }
+                    .addPerson(caller)
+                    .addAction(decline)
+                    .addAction(answer)
+                    .apply { if (!rings) setSilent(true) }
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .build()
+            if (rings) notification.flags = notification.flags or Notification.FLAG_INSISTENT
+            return notification
+        }
+
+        /**
          * The call the user is in: [status] says where it is ("Ringing…", "Connecting…"); [connectedAtWallMillis], once
          * connected, starts the timer. With [stopSharing], while the user shares the screen, "Stop sharing" beside
          * "Hang up" (`docs/adr/0026-screen-sharing.md`).

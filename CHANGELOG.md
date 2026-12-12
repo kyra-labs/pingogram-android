@@ -101,6 +101,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Making or ending a call no longer closes the app on some phones.
 - A chat no longer jumps when a reaction is added to a message on screen or its reactions go away: the messages
   above it stay where they are, and the newer ones below make room.
 - A small group's info page shows its members by name, not as "Deleted account".
