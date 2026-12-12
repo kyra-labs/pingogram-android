@@ -343,6 +343,7 @@ internal fun ConversationRoute(
         onOpenInteractions = interactions::send,
         onLaunchCamera = launchers::takePhoto,
         onPickReplacement = launchers::replace,
+        onOpenStickerSet = emojiPackViewModel::openStickerSet,
     )
     // Their view model is made by the first birthday card to show, not here: most conversations have none.
     val birthdays = rememberBirthdaySuggestions(chatId, snackbarHostState)
@@ -509,6 +510,7 @@ internal fun ChatEffects(
     onShareLocation: () -> Unit = {},
     onPickReplacement: (ReplaceMedia) -> Boolean = { false },
     onOpenInteractions: (MessageInteractionsRequest) -> Unit = {},
+    onOpenStickerSet: (setId: Long) -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -516,6 +518,7 @@ internal fun ChatEffects(
     val noticeActions = rememberNoticeActions(onOpenChat, NoticeFiles(openFile, copyText), showErrorDetails, onEvent)
     val haptics = LocalHapticFeedback.current
     val openPollStatistics by rememberUpdatedState(LocalPollStatisticsLauncher.current)
+    val currentOnOpenStickerSet by rememberUpdatedState(onOpenStickerSet)
     val openPinnedMessages by rememberUpdatedState(LocalPinnedMessagesLauncher.current)
     val openMiniApp by rememberUpdatedState(onOpenMiniApp)
     val openMiniAppSettings by rememberUpdatedState(LocalMiniAppSettingsLauncher.current)
@@ -568,6 +571,11 @@ internal fun ChatEffects(
 
                     is ChatEffect.OpenPollStatistics -> {
                         openPollStatistics?.invoke(effect.chatId, effect.messageId)
+                        ""
+                    }
+
+                    is ChatEffect.OpenStickerSet -> {
+                        currentOnOpenStickerSet(effect.setId)
                         ""
                     }
 
