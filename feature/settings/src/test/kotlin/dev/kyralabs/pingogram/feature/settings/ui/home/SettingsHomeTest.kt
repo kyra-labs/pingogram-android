@@ -276,6 +276,14 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds the wallpaper page by its own name`() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val found = searchEntries(SearchEntries, "wallpaper", resources, Locale.US).map { it.destination }
+
+        assertTrue(HomeDestination.SubPage(SettingsSubPage.ChatWallpaper) in found)
+    }
+
+    @Test
     fun `search that finds nothing says so`() {
         show()
         search("zebra")
@@ -511,6 +519,7 @@ class SettingsHomeTest {
             SettingsSubPage.SwipeActions to chats,
             SettingsSubPage.ChatsShownFirst to chats,
             SettingsSubPage.ChatAppearance to appearance,
+            SettingsSubPage.ChatWallpaper to appearance,
             SettingsSubPage.ColorTheme to appearance,
         )) {
             val entry = SearchEntries.single { it.destination == HomeDestination.SubPage(subPage) }

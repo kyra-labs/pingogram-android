@@ -36,7 +36,7 @@ internal fun WallpaperGroup(
 
 /** What the conversation shows: a photo, a pattern or colors from Telegram, else the theme-color wallpaper's name. */
 @Composable
-private fun wallpaperSummary(
+internal fun wallpaperSummary(
     themeColor: ChatWallpaper,
     set: Wallpaper?,
 ): String =

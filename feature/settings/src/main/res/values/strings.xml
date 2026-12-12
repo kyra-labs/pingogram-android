@@ -70,6 +70,8 @@
     <string name="settings_chat_appearance">Chat appearance</string>
     <string name="settings_section_chats">Chats</string>
     <string name="settings_chat_appearance_summary">%1$s text · %2$s · %3$s</string>
+    <!-- Settings → Appearance → Chats: the row that opens the account's wallpaper page, its summary what conversations show. -->
+    <string name="settings_chat_wallpaper_row">Chat wallpaper</string>
     <string name="settings_chat_section_messages">Messages</string>
     <!-- Experimental UI only (docs/DESIGN_SYSTEM.md §13.6): how the bubbles of a group's people are colored. -->
     <string name="settings_group_bubbles">Group bubbles</string>
