@@ -4,11 +4,13 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.EmojiGroup
+import dev.kyralabs.pingogram.core.domain.model.EmojiKeyword
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.model.StickerFormat
 import dev.kyralabs.pingogram.core.domain.model.StickerSetSummary
 import dev.kyralabs.pingogram.core.domain.repository.EmojiCatalogRepository
+import dev.kyralabs.pingogram.core.domain.repository.EmojiSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.RecentEmojiRepository
 import dev.kyralabs.pingogram.core.domain.repository.SavedGifRepository
 import dev.kyralabs.pingogram.core.domain.repository.StickerRepository
@@ -125,3 +127,20 @@ internal class FakeSavedGifRepository : SavedGifRepository {
 /** A GIF whose file is [fileId]. */
 internal fun gif(fileId: Int) =
     Animation(2, 320, 240, "video/mp4", minithumbnail = null, thumbnail = null, file = FileRef(fileId, 100))
+
+/**
+ * Emoji by keyword as tests set them ([found], by the text asked; a failure for a text not in it), and the searches
+ * made.
+ */
+internal class FakeEmojiSearchRepository : EmojiSearchRepository {
+    val found = mutableMapOf<String, List<EmojiKeyword>>()
+    val searches = mutableListOf<Pair<String, List<String>>>()
+
+    override suspend fun searchEmojis(
+        text: String,
+        languages: List<String>,
+    ): Outcome<List<EmojiKeyword>> {
+        searches += text to languages
+        return found[text]?.let { Outcome.Success(it) } ?: Outcome.Failure(DomainError.Network)
+    }
+}

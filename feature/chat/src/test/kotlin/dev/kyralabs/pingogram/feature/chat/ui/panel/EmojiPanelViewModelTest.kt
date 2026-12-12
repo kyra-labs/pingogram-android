@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.CustomEmoji
 import dev.kyralabs.pingogram.core.domain.model.EmojiCategory
 import dev.kyralabs.pingogram.core.domain.model.EmojiGroup
+import dev.kyralabs.pingogram.core.domain.model.EmojiKeyword
 import dev.kyralabs.pingogram.core.domain.model.InlineBot
 import dev.kyralabs.pingogram.core.domain.model.InlineQueryResults
 import dev.kyralabs.pingogram.core.domain.model.InlineResult
@@ -50,6 +51,7 @@ class EmojiPanelViewModelTest {
     private val catalog = FakeEmojiCatalogRepository(listOf(smileys, flags))
     private val recentEmoji = FakeRecentEmojiRepository()
     private val stickers = FakeStickerRepository()
+    private val emojiSearch = FakeEmojiSearchRepository()
 
     @BeforeEach
     fun setUp() {
@@ -89,6 +91,7 @@ class EmojiPanelViewModelTest {
             emojiSets,
             users,
             customEmoji,
+            emojiSearch,
         )
 
     /** The user, signed in, with Telegram Premium where [premium], and an emoji pack [PACK] of [size] installed. */
@@ -443,6 +446,29 @@ class EmojiPanelViewModelTest {
 
             viewModel.onEvent(EmojiPanelEvent.TextChanged("👍 nice"))
             runCurrent()
+            assertTrue(
+                viewModel.uiState.value.suggestions
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a word after a colon suggests emoji, asked in the user's languages`() =
+        runTest {
+            emojiSearch.found["cat"] = listOf(EmojiKeyword("😺", "cat"))
+            val viewModel = viewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.onEvent(EmojiPanelEvent.TextChanged("hi :Cat", cursor = 7, languages = listOf("de-DE")))
+            advanceTimeBy(151)
+            runCurrent()
+
+            assertEquals(
+                listOf("😺"),
+                viewModel.uiState.value.emojiSuggestions
+                    .map { it.emoji },
+            )
+            assertEquals(listOf("cat" to listOf("de-DE")), emojiSearch.searches)
             assertTrue(
                 viewModel.uiState.value.suggestions
                     .isEmpty(),
