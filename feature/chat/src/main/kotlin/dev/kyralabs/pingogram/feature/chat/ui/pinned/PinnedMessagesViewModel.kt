@@ -47,6 +47,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
 import dev.kyralabs.pingogram.feature.chat.ui.ScreenPlayback
 import dev.kyralabs.pingogram.feature.chat.ui.chatRef
 import dev.kyralabs.pingogram.feature.chat.ui.groupOf
+import dev.kyralabs.pingogram.feature.chat.ui.holding
 import dev.kyralabs.pingogram.feature.chat.ui.isGroup
 import dev.kyralabs.pingogram.feature.chat.ui.openLocation
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
@@ -383,7 +384,7 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.Jump -> jump(event.messageId)
             is PinnedPageEvent.OpenMedia -> effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, event.messageId))
             is PinnedPageEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
-            is PinnedPageEvent.DownloadFile -> files.download(event.fileId)
+            is PinnedPageEvent.DownloadFile -> files.download(event.fileId, loadedPins.holding(event.fileId))
             is PinnedPageEvent.CancelDownload -> files.cancelDownload(event.fileId)
             is PinnedPageEvent.OpenFile -> openFile(event.messageId, event.fileId)
             is PinnedPageEvent.PlayPause -> playback.playPause(event.messageId)

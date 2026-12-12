@@ -82,7 +82,10 @@ internal suspend inline fun <T> asyncTraceSection(
     }
 }
 
-/** [StartupTrace.AWAIT_SETTINGS] of one activity: [begin] in its `onCreate`, [end] at its first frame with content. */
+/**
+ * [StartupTrace.AWAIT_SETTINGS] of one activity: [begin] in its `onCreate`, [end] once its first frame's inputs are
+ * known ([FirstFrameInputs]).
+ */
 internal class AwaitSettingsTrace {
     private var open = false
 

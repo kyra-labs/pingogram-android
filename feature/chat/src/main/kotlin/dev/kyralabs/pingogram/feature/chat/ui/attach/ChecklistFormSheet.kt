@@ -218,7 +218,7 @@ private fun LazyListScope.taskItems(editor: ChecklistEditor) {
                 Text(
                     text = stringResource(R.string.checklist_form_add_task),
                     modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }

@@ -124,7 +124,7 @@ internal fun PollPhoto(
 }
 
 /**
- * The kicker ("POLL · MULTIPLE ANSWERS", `labelMediumEmphasized` in the accent), the question (`titleMedium`) and the
+ * The kicker ("POLL · MULTIPLE ANSWERS", `labelMedium` in the accent), the question (`titleMedium`) and the
  * description with its formatting (`bodyMedium`), all as user content but the kicker.
  */
 @Composable
@@ -139,7 +139,7 @@ internal fun PollHeader(
         Text(
             text = pollKickerShown(resources, poll, locale),
             color = colors.accent,
-            style = MaterialTheme.typography.labelMediumEmphasized,
+            style = MaterialTheme.typography.labelMedium,
         )
         Text(
             text = poll.question.text,

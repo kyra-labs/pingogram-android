@@ -119,7 +119,7 @@ private fun WinnersHeader(
             Text(
                 text = stringResource(R.string.giveaway_winners_title),
                 color = colors.content,
-                style = MaterialTheme.typography.titleMediumEmphasized,
+                style = MaterialTheme.typography.titleMedium,
             )
             Text(
                 text =

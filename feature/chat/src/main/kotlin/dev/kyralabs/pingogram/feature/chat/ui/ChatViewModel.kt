@@ -1165,7 +1165,7 @@ class ChatViewModel internal constructor(
             is ChatEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
             is ChatEvent.ToggleTime -> shownTimes.update { it.toggling(event.messageId) }
             is ChatEvent.OpenMedia -> uiState.value.mediaToOpen(event.messageId)?.let(effectChannel::trySend)
-            is ChatEvent.DownloadFile -> autoDownloads.download(event.fileId)
+            is ChatEvent.DownloadFile -> autoDownloads.download(event.fileId, loadedMessages().holding(event.fileId))
             is ChatEvent.CancelDownload -> autoDownloads.cancelDownload(event.fileId)
             is ChatEvent.OpenFile -> uiState.value.fileToOpen(event, transfers)?.let(effectChannel::trySend)
             is ChatEvent.OpenLocation -> uiState.value.locationOf(event.messageId)?.let(effectChannel::trySend)
@@ -1277,6 +1277,13 @@ class ChatViewModel internal constructor(
             .firstOrNull()
             ?.messages
             ?.findById(id)
+
+    /** The messages as the history last came; none while it is not loaded. */
+    private fun loadedMessages(): List<Message> =
+        history.replayCache
+            .firstOrNull()
+            ?.messages
+            .orEmpty()
 
     internal companion object {
         /** Where "Update Pingogram" leads from a message this version cannot show: the latest GitHub release. */

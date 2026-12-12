@@ -336,7 +336,7 @@ private fun PollExplanation(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
     ) {
         score?.let {
-            Text(text = it, color = colors.blockContent, style = MaterialTheme.typography.labelLargeEmphasized)
+            Text(text = it, color = colors.blockContent, style = MaterialTheme.typography.labelLarge)
         }
         text?.let {
             Text(

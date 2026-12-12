@@ -77,6 +77,14 @@ internal fun ProxiesRoute(
                 is ProxiesEffect.ShowError -> {
                     launch { snackbarHostState.showSnackbar(errorMessage(resources, effect.error, showErrorDetails)) }
                 }
+
+                is ProxiesEffect.Pasted -> {
+                    launch { snackbarHostState.showSnackbar(pastedMessage(resources, effect)) }
+                }
+
+                ProxiesEffect.NoProxyLinks -> {
+                    launch { snackbarHostState.showSnackbar(resources.getString(R.string.settings_proxy_paste_none)) }
+                }
             }
         }
     }
@@ -85,7 +93,7 @@ internal fun ProxiesRoute(
 
 /**
  * The proxies (`docs/DESIGN_SYSTEM.md` §6, "Proxies"): "Use proxy", the page's master switch as a card at the top
- * ([SettingsHeroSwitch], while there are proxies), and "Add proxy";
+ * ([SettingsHeroSwitch], while there are proxies), "Add proxy" and "Paste proxies";
  * then the proxies as radio rows, the one in use selected, each with its protocol and how it answered, and a menu
  * (Edit; Delete in `error`, which asks first); a footer says what a proxy can see. Without proxies the first group's
  * footer says what they are for.
@@ -157,6 +165,7 @@ private fun ProxiesContent(
         item(key = ADD_PROXY) { shapes ->
             SettingsRow(stringResource(R.string.settings_proxy_add), shapes, onClick = onAddProxy)
         }
+        item(key = PASTE_PROXIES) { shapes -> PasteProxiesRow(enabled = !state.busy, shapes, onEvent) }
         if (state.proxies.isNotEmpty()) {
             item(key = CHECK_AGAIN) { shapes ->
                 SettingsRow(
@@ -317,5 +326,6 @@ private fun pingText(ping: Duration): String {
 
 // The keys of the proxy group's rows.
 private const val ADD_PROXY = "add"
+private const val PASTE_PROXIES = "paste"
 private const val CHECK_AGAIN = "check"
 private const val AUTO_SWITCH = "auto-switch"

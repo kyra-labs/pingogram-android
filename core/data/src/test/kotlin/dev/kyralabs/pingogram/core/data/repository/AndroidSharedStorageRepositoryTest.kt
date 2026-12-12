@@ -6,7 +6,10 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.provider.MediaStore
+import dev.kyralabs.pingogram.core.data.backup.DocumentBackupFolderRepositoryTest.MemoryDocuments
+import dev.kyralabs.pingogram.core.domain.model.SavedDownloadsFolder
 import dev.kyralabs.pingogram.core.domain.model.SharedFile
+import dev.kyralabs.pingogram.core.testing.FakeDownloadsFolderSettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -30,8 +33,8 @@ import java.io.File
 /**
  * [AndroidSharedStorageRepository] on Robolectric: on Android 10 and later the copy goes through `MediaStore` (a fake
  * media provider records what it is told), without any permission, pending until written and removed if the copy fails;
- * the copy into the public folder of Android 8–9 keeps files of the same name. Saving to Downloads goes into
- * Download/Pingogram the same way.
+ * the copy into the public folder of Android 8–9 keeps files of the same name. Saving to Downloads goes into the
+ * folder the user chose (in memory here) while it can be written, else into Download/Pingogram the same way.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -43,14 +46,21 @@ class AndroidSharedStorageRepositoryTest {
     private val context = RuntimeEnvironment.getApplication()
     private val bytes = byteArrayOf(1, 2, 3, 4, 5)
 
-    private fun TestScope.actions() = AndroidSharedStorageRepository(context, StandardTestDispatcher(testScheduler))
+    private val documents = MemoryDocuments()
+    private val settings = FakeDownloadsFolderSettingsRepository()
+
+    private fun TestScope.actions(): AndroidSharedStorageRepository {
+        val io = StandardTestDispatcher(testScheduler)
+        return AndroidSharedStorageRepository(context, io, DocumentDownloadsFolderRepository(documents, settings, io))
+    }
 
     private fun file(name: String): File = folder.newFile(name).apply { writeBytes(bytes) }
 
     @Test
-    fun `Android 10 and later need no permission`() {
-        assertFalse(AndroidSharedStorageRepository(context, StandardTestDispatcher()).needsStoragePermission())
-    }
+    fun `Android 10 and later need no permission`() =
+        runTest {
+            assertFalse(actions().needsStoragePermission())
+        }
 
     @Test
     fun `a photo goes into Pictures-Pingogram through MediaStore, pending until it is written`() =
@@ -174,6 +184,36 @@ class AndroidSharedStorageRepositoryTest {
         }
 
     @Test
+    fun `a file saved to Downloads goes into the folder the user chose`() =
+        runTest {
+            val store = Robolectric.setupContentProvider(FakeMediaStore::class.java, MediaStore.AUTHORITY)
+            documents.folders[TREE] = "Holiday"
+            settings.folder.value = SavedDownloadsFolder(TREE, "Holiday")
+
+            val saved =
+                actions().saveToDownloads(SharedFile(file("Report 2026.pdf").path, "application/pdf", "Report 2026"))
+
+            assertTrue(saved)
+            val document = documents.files(TREE).single()
+            assertEquals("Report 2026.pdf", document.name)
+            assertArrayEquals(bytes, documents.contents.getValue(document.document))
+            assertEquals(emptyList<Any>(), store.inserted)
+        }
+
+    @Test
+    fun `a chosen folder that is gone leaves the file in Download-Pingogram`() =
+        runTest {
+            val store = Robolectric.setupContentProvider(FakeMediaStore::class.java, MediaStore.AUTHORITY)
+            shadowOf(context.contentResolver).registerOutputStream(DOWNLOAD_ITEM, ByteArrayOutputStream())
+            settings.folder.value = SavedDownloadsFolder(TREE, "Holiday")
+
+            val saved = actions().saveToDownloads(SharedFile(file("notes.txt").path, "text/plain", "notes"))
+
+            assertTrue(saved)
+            assertEquals(DOWNLOADS, store.inserted.single().first)
+        }
+
+    @Test
     fun `a photo saved to Downloads goes there too, not into the gallery`() =
         runTest {
             val store = Robolectric.setupContentProvider(FakeMediaStore::class.java, MediaStore.AUTHORITY)
@@ -207,6 +247,9 @@ class AndroidSharedStorageRepositoryTest {
         /** The first item the fake media provider inserts into each collection. */
         val IMAGE_ITEM: Uri = ContentUris.withAppendedId(IMAGES, 1)
         val VIDEO_ITEM: Uri = ContentUris.withAppendedId(VIDEOS, 1)
+
+        /** The folder the user chose for Downloads. */
+        const val TREE = "content://tree/holiday"
     }
 }
 

@@ -222,6 +222,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   too large to send: `summarize.py` runs `startup.sql` on it with Perfetto's Python package (`pip install perfetto`)
   into `summary.txt`, a few KB of numbers, which the scripts write themselves where the package is installed.
   `StartupBenchmark` reports `app.inject`, `main.onCreate` and `main.awaitSettings` beside the start times.
+  `main.awaitSettings` runs from the activity's `onCreate` until the first frame's settings, the lock and the language
+  are known (`FirstFrameInputs`, 2026-12-11): it ends in `onCreate` where the process has already read them, as on a
+  warm start since v2.7.0 keeps them per process (`FirstFrameSettings`). It used to end at the first composition, so
+  it also counted creating the activity and setting its content, on top of the read that v2.3.0's 38 ms and v2.5.0's
+  56 ms warm starts still made; runs from before and after the change do not compare on it.
 
 ## 3. TDLib usage patterns
 
@@ -647,9 +652,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `catchUpAndBookmarks` takes each where it shows and skips it otherwise. The benchmarks need them: Catch-up's chip
   shows from five unread chats that are not muted, so leave as many unread on the account (the benchmark fails
   otherwise, saying so), and Saved Messages' card shows once a message is bookmarked, so bookmark a few screens of
-  messages, some with notes and tags. `CatchUpBenchmark` measures the frames of three cards skipped one after
-  another, `BookmarksScrollBenchmark` those of the page's cards flung down and back up; no budget yet: the first run
-  on the owner's phone sets one.
+  messages, some with notes and tags; `BookmarksScrollBenchmark` waits up to 10 s for the card after its cold start,
+  and fails with a screenshot where it does not show. `CatchUpBenchmark` measures the frames of three cards skipped
+  one after another, `BookmarksScrollBenchmark` those of the page's cards flung down and back up; no budget yet: the
+  first run on the owner's phone sets one.
 - Recent calls and the story rings (`benchmark/.../CallStoryJourneys.kt`, 2026-11-25) place no call and post no
   story. Recent calls opens from the Contacts tab's top bar and is only scrolled, as a tap on a row calls back. The
   story rings above the chat list are scrolled sideways, and the only stories opened are the user's own (from their
@@ -657,9 +663,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   the first story ends and well before it goes on to another chat's stories. The Baseline Profile's `callsAndStories`
   takes each where it shows and skips it otherwise; on a window with the navigation rail, the journeys find no
   Contacts tab and skip Recent calls. `CallsAndStoriesBenchmark` measures the frames of Recent calls flung down and
-  back up and of the rings flung to their end and back. It needs calls on the account, and stories from its
-  contacts or channels; each test fails saying so where they are missing. No budget yet: the first run on the
-  owner's phone sets one.
+  back up and of the rings flung to their end and back. It needs more calls on the account than one screen holds (a
+  list that fits cannot scroll, nor stretch past its end, so a fling draws no frame: the last run's traces had
+  none), and stories from its contacts or channels; each test fails saying so where they are missing, Recent calls
+  with a screenshot. No budget yet: the first run on the owner's phone sets one.
 - Each run skips the other kind of test (Macrobenchmark's rules check `androidx.benchmark.enabledRules`), and the
   connected test task counts those skips as failures. So run only the kind each command is for:
   `./gradlew :app:generateBaselineProfile -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true

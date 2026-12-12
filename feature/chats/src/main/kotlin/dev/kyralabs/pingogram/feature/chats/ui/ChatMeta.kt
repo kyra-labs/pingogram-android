@@ -183,7 +183,7 @@ internal fun KeywordChip(
             text = word,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelSmallEmphasized.userContent,
+            style = MaterialTheme.typography.labelSmall.userContent,
         )
     }
 }

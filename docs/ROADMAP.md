@@ -386,10 +386,10 @@ Design changes, each shown in before and after screenshots first:
 - [x] Page and tab titles at normal width (`wdth` 100), keeping their roundness and weight (TY-07)
 - [x] Colored icon circles only on the main Settings page; inner pages show plain icons in the text color
   (`docs/DESIGN_SYSTEM.md` §13.10 changes with it)
-- [ ] No trailing chevrons on settings rows
-- [ ] No blur or gradient behind the floating navigation bar
-- [ ] The predictive back preview keeps the leaving screen opaque and only scales it (PB-01, the audit's small option)
-- [ ] Emphasized type only for unread, selected and primary items (TY-03, TY-04)
+- [x] No trailing chevrons on settings rows
+- [x] No blur or gradient behind the floating navigation bar
+- [x] The predictive back preview keeps the leaving screen opaque and only scales it (PB-01, the audit's small option)
+- [x] Emphasized type only for unread, selected and primary items (TY-03, TY-04)
 
 Ripples stay the platform's own, as overscroll does: One UI draws its own effect.
 
@@ -413,7 +413,7 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 - [ ] Play listing: Ads answered "No", as `docs/PLAY_STORE.md` says, with the sponsored-messages note for the reviewer
   (the owner, in Play Console)
 - [ ] CJK text as bold as the text beside it (#1403; owner decision 2026-12-10), in this order:
-  1. The phone's own CJK fallback font gets each style's weight (no font bundled)
+  1. The phone's own CJK fallback font gets each style's weight (no font bundled); done 2026-12-12
   2. Measured on a Pixel (Noto Sans CJK) and a Samsung (its own CJK font): CJK bold beside Latin bold, in chat names,
      titles and message text, with screenshots
   3. Only if it still looks thin: an ADR for Noto Sans CJK as the app's own fallback (`Typeface.CustomFallbackBuilder`,
@@ -426,8 +426,9 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
   once the reporters say when and where it happens (Reddit, #1392)
 - [ ] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
 - [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
-- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap; a proxy
-  indicator in the Chats header while a proxy is on, opening the list, if the owner approves its design (#1393, #1397)
+- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap (done
+  2026-12-12); a proxy indicator in the Chats header while a proxy is on, opening the list, if the owner approves its
+  design (#1393, #1397)
 - [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
 - [ ] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010)
 - [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)

@@ -226,7 +226,7 @@ private fun PrizeTexts(
                 text = stringResource(name),
                 modifier = Modifier.padding(bottom = MaterialTheme.spacing.extraSmall),
                 color = onCard,
-                style = MaterialTheme.typography.titleSmallEmphasized,
+                style = MaterialTheme.typography.titleSmall,
             )
         }
         Text(text = detail, color = onCard, style = MaterialTheme.typography.bodyMedium)

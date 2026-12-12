@@ -39,7 +39,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A bookmark's card (the owner's board 34b), a filled `Card` on `surfaceContainerLow` with `large` corners: the chat's
- * avatar (`avatarSmall`, in its kind's shape) and name in `titleSmallEmphasized`, when it was saved in `labelSmall`,
+ * avatar (`avatarSmall`, in its kind's shape) and name in `titleSmall`, when it was saved in `labelSmall`,
  * and "Remove bookmark" (`IconButtonDefaults.shapes()`); who sent the message in `labelLarge` `primary` over three
  * lines of it in `bodyMedium`; the note in `bodySmall` `onSurfaceVariant`; the tags as small pills with a dot of their
  * hue. A tap opens the message in its chat, a long press its bookmark's sheet ("Edit tags", [onEdit]); screen readers
@@ -142,7 +142,7 @@ private fun CardHeader(
                 text = item.chatTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleSmallEmphasized.userContent,
+                style = MaterialTheme.typography.titleSmall.userContent,
             )
             Text(
                 text = item.date,

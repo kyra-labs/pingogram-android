@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import dev.kyralabs.pingogram.core.domain.model.AutoDownloadRules
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
+import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import kotlinx.collections.immutable.PersistentSet
@@ -63,10 +64,16 @@ internal class ChatAutoDownloads(
         visible.value = contents
     }
 
-    /** The user asked to download [fileId]: a document's, or a photo's the rules leave for a tap ([ChatFiles]). */
-    fun download(fileId: Int) {
+    /**
+     * The user asked to download [fileId], of [message] where it is loaded: a document's, or a photo's the rules leave
+     * for a tap ([ChatFiles]).
+     */
+    fun download(
+        fileId: Int,
+        message: Message?,
+    ) {
         requestedFiles.update { it.adding(fileId) }
-        files.download(fileId)
+        files.download(fileId, message)
     }
 
     /**

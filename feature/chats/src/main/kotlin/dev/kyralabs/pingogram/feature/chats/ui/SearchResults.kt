@@ -361,7 +361,7 @@ internal fun SectionError(
             style = MaterialTheme.typography.bodyMedium,
         )
         FilledTonalButton(onClick = onRetry) {
-            Text(text = stringResource(R.string.search_retry), style = MaterialTheme.typography.labelLargeEmphasized)
+            Text(text = stringResource(R.string.search_retry), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

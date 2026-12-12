@@ -99,7 +99,7 @@ internal fun MessageChecklist(
         Text(
             text = list.title.text,
             color = colors.content,
-            style = MaterialTheme.typography.titleMediumEmphasized.userContent,
+            style = MaterialTheme.typography.titleMedium.userContent,
         )
         Column {
             list.tasks.forEach { task ->
@@ -276,7 +276,7 @@ private fun ChecklistProgress(
         Text(
             text = pluralStringResource(R.plurals.checklist_progress, total, done, total),
             color = colors.secondaryContent,
-            style = MaterialTheme.typography.labelMediumEmphasized.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
         )
     }
 }
@@ -304,7 +304,7 @@ private fun AddTaskButton(
         Text(
             text = stringResource(R.string.checklist_add_task),
             modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
-            style = MaterialTheme.typography.labelLargeEmphasized,
+            style = MaterialTheme.typography.labelLarge,
         )
     }
 }
