@@ -43,6 +43,7 @@ import dev.kyralabs.pingogram.core.domain.repository.LockState
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import dev.kyralabs.pingogram.core.domain.repository.PushDistributors
 import dev.kyralabs.pingogram.core.notifications.CatchUpIntents
+import dev.kyralabs.pingogram.core.notifications.DownloadsIntents
 import dev.kyralabs.pingogram.core.notifications.NotificationIntents
 import dev.kyralabs.pingogram.core.ui.component.LocalCallStarter
 import dev.kyralabs.pingogram.core.ui.component.LocalIsDemo
@@ -392,13 +393,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Opens the chat [intent] names, if it is a notification's or a conversation shortcut's, the Telegram link it
-     * views, what it shares, the Focus page or switcher the Focus tile asks for, Catch-up from the Daily digest, or a
-     * Conversation widget's chat picker or reply sheet.
+     * views, what it shares, the Focus page or switcher the Focus tile asks for, Catch-up from the Daily digest, the
+     * Downloads page from the transfers notification, or a Conversation widget's chat picker or reply sheet.
      */
     private fun handle(intent: Intent?) {
         NotificationIntents.chatIdOf(intent)?.let { viewModel.openChat(it, NotificationIntents.messageIdOf(intent)) }
         if (NotificationIntents.opensLockedChats(intent)) viewModel.setPageToOpen(PageToOpen.LockedChats)
         if (CatchUpIntents.opensCatchUp(intent)) viewModel.setPageToOpen(PageToOpen.CatchUp)
+        if (DownloadsIntents.opensDownloads(intent)) viewModel.setPageToOpen(PageToOpen.Downloads)
         FocusTile.pageOf(intent)?.let { page ->
             if (page == PageToOpen.FocusSwitcher) focusSwitcherRequests.request()
             viewModel.setPageToOpen(page)
