@@ -216,7 +216,8 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             player.end()
             runCurrent()
 
-            assertEquals("${ChatFixtures.PRIVATE_CHAT}:Voice:3:newer:null", sharedMedia.searches.single())
+            val chat = ChatFixtures.PRIVATE_CHAT
+            assertEquals(listOf("$chat:Voice:3:older:null", "$chat:Voice:3:newer:null"), sharedMedia.searches.take(2))
             assertEquals("play:/f$UNLOADED_VOICE:Speech:0", player.calls.last())
             assertEquals(9L, viewModel.playback?.messageId)
         }
@@ -458,6 +459,37 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             assertEquals(NowPlaying.Kind.Song, shown.kind)
             assertEquals(song.audio.title to song.audio.performer, shown.title to shown.performer)
             assertEquals(1f, shown.speed)
+        }
+
+    @Test
+    fun `the controls move to the chat's next and previous voice message`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+            send(viewModel, play(1))
+            assertEquals(false to true, controls.playing!!.let { it.hasPrevious to it.hasNext })
+
+            controls.listener!!.onNext()
+            runCurrent()
+            assertEquals(3L, viewModel.playback?.messageId)
+            assertEquals(true to false, controls.playing!!.let { it.hasPrevious to it.hasNext })
+            controls.listener!!.onPrevious()
+            runCurrent()
+
+            val first = "play:/f$VOICE_1:Speech:0"
+            assertEquals(listOf(first, "stop", "play:/f$VOICE_3:Speech:0", "stop", first), player.calls)
+            assertEquals(1L, viewModel.playback?.messageId)
+        }
+
+    @Test
+    fun `a song's previous and next are the chat's songs`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+
+            send(viewModel, play(4))
+
+            assertEquals(false to false, controls.playing!!.let { it.hasPrevious to it.hasNext })
+            val chat = ChatFixtures.PRIVATE_CHAT
+            assertEquals(listOf("$chat:Music:4:older:null", "$chat:Music:4:newer:null"), sharedMedia.searches)
         }
 
     @Test

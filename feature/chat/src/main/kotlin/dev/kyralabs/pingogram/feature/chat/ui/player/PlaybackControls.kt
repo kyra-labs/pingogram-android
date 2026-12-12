@@ -25,13 +25,20 @@ internal interface PlaybackControls {
 
         /** Stops what plays for good (the stop button, or the notification dismissed). */
         fun onStop()
+
+        /** Plays the chat's next voice message or song ([NowPlaying.hasNext]). */
+        fun onNext()
+
+        /** Plays the chat's previous voice message or song ([NowPlaying.hasPrevious]). */
+        fun onPrevious()
     }
 }
 
 /**
  * Message [messageId] of chat [chatId] in the player ([isLoaded]) or on its way there: a voice message, a round video
  * message or a song ([kind]) with its [title] and [performer]; [durationMillis] long, played at [speed], at
- * [positionMillis] (read whenever the controls need it).
+ * [positionMillis] (read whenever the controls need it). The chat has another one of its kind before it if
+ * [hasPrevious], after it if [hasNext].
  */
 internal data class NowPlaying(
     val chatId: Long,
@@ -41,6 +48,8 @@ internal data class NowPlaying(
     val performer: String?,
     val isPlaying: Boolean,
     val isLoaded: Boolean,
+    val hasPrevious: Boolean,
+    val hasNext: Boolean,
     val durationMillis: Long,
     val speed: Float,
     val positionMillis: () -> Long,

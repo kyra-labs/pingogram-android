@@ -122,8 +122,9 @@ internal class SessionControls
                 return State
                     .Builder()
                     .setAvailableCommands(Commands)
-                    .setPlaylist(listOf(item(playing)))
-                    .setCurrentMediaItemIndex(0)
+                    // The chat's previous and next one stand in the playlist, so that Android offers to move to them.
+                    .setPlaylist(listOfNotNull(neighbour(playing, PREVIOUS), item(playing), neighbour(playing, NEXT)))
+                    .setCurrentMediaItemIndex(playing.index)
                     .setContentPositionMs { playing.positionMillis() }
                     .setPlayWhenReady(playing.isPlaying, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
                     // On its way, it plays once it is there, as a stream that buffers does.
@@ -139,7 +140,16 @@ internal class SessionControls
                 mediaItemIndex: Int,
                 positionMs: Long,
                 seekCommand: Int,
-            ): ListenableFuture<*> = done { it.onSeek(positionMs.coerceAtLeast(0)) }
+            ): ListenableFuture<*> {
+                val current = playing?.index ?: 0
+                return done {
+                    when {
+                        mediaItemIndex > current -> it.onNext()
+                        mediaItemIndex < current -> it.onPrevious()
+                        else -> it.onSeek(positionMs.coerceAtLeast(0))
+                    }
+                }
+            }
 
             override fun handleStop(): ListenableFuture<*> = done { it.onStop() }
 
@@ -168,18 +178,40 @@ internal class SessionControls
                     ).setDurationUs(if (playing.durationMillis > 0) playing.durationMillis * US else C.TIME_UNSET)
                     .build()
             }
+
+            /** Where the chat's [side] one of [playing] stands in the playlist, if it has one; not loaded. */
+            private fun neighbour(
+                playing: NowPlaying,
+                side: String,
+            ): MediaItemData? {
+                if (!(if (side == PREVIOUS) playing.hasPrevious else playing.hasNext)) return null
+                val id = "${playing.chatId}:${playing.messageId}:$side"
+                return MediaItemData
+                    .Builder(id)
+                    .setMediaItem(MediaItem.Builder().setMediaId(id).build())
+                    .build()
+            }
         }
 
         private companion object {
             const val US = 1000L
+            const val PREVIOUS = "previous"
+            const val NEXT = "next"
 
-            /** Play and pause, seek, stop (the notification dismissed), and what the notification shows. */
+            /** Where what plays stands in the playlist: after the previous one, if there is one. */
+            val NowPlaying.index get() = if (hasPrevious) 1 else 0
+
+            /** Play and pause, seek, previous and next, stop (the notification dismissed), and what it shows. */
             val Commands: Player.Commands =
                 Player.Commands
                     .Builder()
                     .addAll(
                         Player.COMMAND_PLAY_PAUSE,
                         Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                        Player.COMMAND_SEEK_TO_PREVIOUS,
+                        Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                        Player.COMMAND_SEEK_TO_NEXT,
+                        Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
                         Player.COMMAND_STOP,
                         Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
                         Player.COMMAND_GET_TIMELINE,

@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
+import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
@@ -25,6 +26,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,8 +50,9 @@ import kotlinx.coroutines.launch
  *   shows as playing meanwhile, and pausing it stops the waiting, not the download.
  * - **Seek** ([seek]) moves the message in the player to a fraction of its length, shown at once; another message
  *   starts playing from there.
- * - **Next**: a voice message that ends plays the next newer voice message of its chat (or topic), as Telegram does,
- *   which TDLib's search finds, loaded or not, so it needs no screen. Songs stop at their end.
+ * - **Next and previous**: as a voice message or song starts, TDLib's search finds the one before and after it in its
+ *   chat (or topic), loaded or not, so it needs no screen: a voice message that ends plays the next newer voice
+ *   message, as Telegram does, and the [controls] move to either. Songs stop at their end.
  * - **Progress**: while playing, the position goes into snapshot state every [TICK_MILLIS], which [Playback.progress]
  *   reads. Only the playing message's waveform or progress bar reads it, in the draw phase, so a tick neither changes
  *   [state] nor recomposes anything. Nothing ticks while paused: this is a UI ticker during playback, not polling.
@@ -113,16 +117,12 @@ class ChatPlayback internal constructor(
                 ended.stopTicker(player)
                 ended.preparing =
                     scope.launch {
-                        val owner = ended.owner
-                        val next =
-                            account
-                                .media()
-                                .nextTo(owner.chatId, SharedMediaKind.Voice, ended.messageId, newer = true, owner.topic)
-                                .getOrNull()
+                        ended.lookingAround?.join()
+                        val next = ended.next
                         // Unless the user paused, or played something else, meanwhile.
                         if (session !== ended) return@launch
                         if (next != null && ended.isPlaying) {
-                            start(owner, next.id, startFraction = 0f, found = next)
+                            start(ended.owner, next.id, startFraction = 0f, found = next)
                         } else {
                             stop(forGood = true)
                         }
@@ -157,6 +157,16 @@ class ChatPlayback internal constructor(
             override fun onStop() {
                 stop()
                 freePlayer()
+            }
+
+            override fun onNext() {
+                val current = session ?: return
+                current.next?.let { start(current.owner, it.id, startFraction = 0f, found = it) }
+            }
+
+            override fun onPrevious() {
+                val current = session ?: return
+                current.previous?.let { start(current.owner, it.id, startFraction = 0f, found = it) }
             }
         }
 
@@ -294,6 +304,13 @@ class ChatPlayback internal constructor(
                 val media = (found ?: owner.history().messages.findById(messageId))?.content?.playable
                 session.playable = media
                 publish()
+                if (media != null) {
+                    session.lookingAround =
+                        scope.launch {
+                            session.lookAround(account.media(), media.neighbours)
+                            if (this@ChatPlayback.session === session) publish()
+                        }
+                }
                 val file = media?.let { account.files().downloaded(it.fileId, owner::onError) }
                 if (media == null || file == null) {
                     if (this@ChatPlayback.session === session) stop(forGood = true)
@@ -326,6 +343,7 @@ class ChatPlayback internal constructor(
         val current = session ?: return
         session = null
         current.preparing?.cancel()
+        current.lookingAround?.cancel()
         current.ticker?.cancel()
         if (current.media != null) player.stop()
         if (publish) publish()
@@ -373,6 +391,11 @@ private class Session(
     var playable: Playable? = null
     var media: Playable? = null
     var preparing: Job? = null
+
+    /** The message of its kind before and after it in its chat, once found ([lookingAround]). */
+    var previous: Message? = null
+    var next: Message? = null
+    var lookingAround: Job? = null
 
     /** A round video message, whose picture is on its screen. */
     val isVideo get() = playable?.video == true
@@ -424,7 +447,10 @@ private class Playable(
     val video: Boolean = false,
     val title: String? = null,
     val performer: String? = null,
-)
+) {
+    /** What plays before and after it: songs around a song, voice messages around speech. */
+    val neighbours get() = if (kind == AudioKind.Music) SharedMediaKind.Music else SharedMediaKind.Voice
+}
 
 private val MessageContent.playable: Playable?
     get() =
@@ -476,6 +502,8 @@ private fun Session.nowPlaying(
         performer = found?.performer,
         isPlaying = isPlaying,
         isLoaded = media != null,
+        hasPrevious = previous != null,
+        hasNext = next != null,
         durationMillis = media?.let(player::lengthOf) ?: length,
         speed = if (found?.kind == AudioKind.Music) 1f else speed.factor,
         positionMillis = {
@@ -486,6 +514,22 @@ private fun Session.nowPlaying(
             }
         },
     )
+}
+
+/**
+ * Finds the message of [kind] before and after this session's in its chat (or topic) with TDLib's search; none where a
+ * search fails.
+ */
+private suspend fun Session.lookAround(
+    media: SharedMediaRepository,
+    kind: SharedMediaKind,
+) = coroutineScope {
+    val chatId = owner.chatId
+    val topic = owner.topic
+    val older = async { media.nextTo(chatId, kind, messageId, newer = false, topic).getOrNull() }
+    val newer = async { media.nextTo(chatId, kind, messageId, newer = true, topic).getOrNull() }
+    previous = older.await()
+    next = newer.await()
 }
 
 /** The player's length of [media], or the message's until the player knows it. */
