@@ -55,7 +55,7 @@ sealed interface DownloadsConfirm {
     val bytes: Long
     val deleteFromPhone: Boolean
 
-    /** "Remove from downloads" or "Delete from phone" of the selected files. */
+    /** "Remove from downloads" or "Delete from phone" of the selected files, or of one row's. */
     data class Selected(
         override val count: Int,
         override val bytes: Long,
@@ -160,6 +160,12 @@ sealed interface DownloadsEvent {
 
     /** The selection bar's "Remove from downloads", or "Delete from phone" ([deleteFromPhone]): it asks first. */
     data class RemoveSelected(
+        val deleteFromPhone: Boolean,
+    ) : DownloadsEvent
+
+    /** A row's "Remove from downloads" or "Delete from phone" ([deleteFromPhone]) for screen readers: it asks first. */
+    data class RemoveFile(
+        val row: DownloadRow,
         val deleteFromPhone: Boolean,
     ) : DownloadsEvent
 

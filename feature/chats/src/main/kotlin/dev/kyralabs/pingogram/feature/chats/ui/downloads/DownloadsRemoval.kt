@@ -33,6 +33,10 @@ internal class DownloadsRemoval(
     /** The dialog asking first, null while none shows. */
     val confirm: StateFlow<DownloadsConfirm?> = mutableConfirm.asStateFlow()
 
+    /** The files the dialog asks about, and whether they are the selection, which ends once they are gone. */
+    private var askedFiles: List<Int> = emptyList()
+    private var askedSelection = false
+
     /**
      * Asks to remove the selected files from the list, or with [deleteFromPhone] to delete them from the phone too;
      * [states] are the loaded rows' files, whose sizes on the phone are newer than the list's.
@@ -42,8 +46,27 @@ internal class DownloadsRemoval(
         states: Map<Int, FileState?>,
     ) {
         val selected = selection.selected.value?.values ?: return
-        val bytes = selected.sumOf { it.bytesOnPhone(states[it.fileId]) }
-        mutableConfirm.value = DownloadsConfirm.Selected(selected.size, bytes, deleteFromPhone)
+        ask(selected, deleteFromPhone, states, isSelection = true)
+    }
+
+    /** Asks to remove one file ([row]), a screen reader's action on its row, as [askRemoveSelected] does. */
+    fun askRemove(
+        row: DownloadRow,
+        deleteFromPhone: Boolean,
+    ) {
+        ask(listOf(row.entry), deleteFromPhone, mapOf(row.fileId to row.state), isSelection = false)
+    }
+
+    private fun ask(
+        entries: Collection<DownloadEntry>,
+        deleteFromPhone: Boolean,
+        states: Map<Int, FileState?>,
+        isSelection: Boolean,
+    ) {
+        askedFiles = entries.map { it.fileId }
+        askedSelection = isSelection
+        val bytes = entries.sumOf { it.bytesOnPhone(states[it.fileId]) }
+        mutableConfirm.value = DownloadsConfirm.Selected(entries.size, bytes, deleteFromPhone)
     }
 
     /** Asks to clear every downloaded file, reading the list for their count and size; Remove chosen at first. */
@@ -75,11 +98,8 @@ internal class DownloadsRemoval(
     fun confirm() {
         val asked = mutableConfirm.value ?: return
         mutableConfirm.value = null
-        val fileIds =
-            selection.selected.value
-                ?.keys
-                .orEmpty()
-                .toList()
+        val fileIds = askedFiles
+        val endsSelection = askedSelection
         scope.launch {
             val outcome =
                 when (asked) {
@@ -88,7 +108,7 @@ internal class DownloadsRemoval(
                 }
             when (outcome) {
                 is Outcome.Success -> {
-                    if (asked is DownloadsConfirm.Selected) selection.clear()
+                    if (asked is DownloadsConfirm.Selected && endsSelection) selection.clear()
                     val freed = asked.bytes.takeIf { asked.deleteFromPhone }
                     onDone(DownloadsEffect.Removed(asked.count, freedBytes = freed))
                 }

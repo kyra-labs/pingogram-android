@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.core.domain.model.DownloadKind.VoiceNote
 import dev.kyralabs.pingogram.core.domain.model.DownloadsFilter
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.feature.chats.ui.downloads.DownloadRow
+import dev.kyralabs.pingogram.feature.chats.ui.downloads.DownloadsConfirm
 import dev.kyralabs.pingogram.feature.chats.ui.downloads.DownloadsList
 import dev.kyralabs.pingogram.feature.chats.ui.downloads.DownloadsUiState
 import kotlinx.collections.immutable.persistentListOf
@@ -26,6 +27,8 @@ internal class DownloadsPreviewStates : PreviewParameterProvider<DownloadsUiStat
             "Loading" to DownloadsUiState(list = DownloadsList.Loading),
             "Nothing downloading" to DownloadsUiState(list = DownloadsList.Empty),
             "Failed" to DownloadsUiState(list = DownloadsList.Failed(DomainError.Network)),
+            "Deleting" to downloaded.copy(confirm = DownloadsConfirm.Selected(2, 2_580_000, deleteFromPhone = true)),
+            "Clearing downloaded" to downloaded.copy(confirm = DownloadsConfirm.ClearDownloaded(3, 3_440_000)),
         )
 
     override val values: Sequence<DownloadsUiState> = states.asSequence().map { it.second }
