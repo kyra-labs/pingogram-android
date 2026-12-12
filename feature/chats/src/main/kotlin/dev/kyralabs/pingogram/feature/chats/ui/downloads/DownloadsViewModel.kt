@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.common.time.WallClock
@@ -46,6 +47,8 @@ import javax.inject.Inject
  *   file says when it finished as the chat list words its times, renewed each minute.
  * - **Actions**: a row's pause or resume, "Pause all" or "Resume all"; a refusal is a snackbar
  *   ([DownloadsEffect.Failed]). A tap opens the file's message ([DownloadsEffect.OpenMessage]).
+ * - **Selection** ([DownloadsSelection]): a long press starts it, "Select all" takes the whole part; the selected files
+ *   pause or resume. Showing the other part ends it.
  *
  * Tests replace the clock, time patterns and language ([locale]).
  */
@@ -68,6 +71,8 @@ class DownloadsViewModel internal constructor(
     ) : this(repository, rowSources, savedStateHandle, clock, timePatterns, Locale::getDefault)
 
     private val pager = DownloadsPager(repository, viewModelScope).also { it.start() }
+
+    private val selection = DownloadsSelection(repository, viewModelScope, ::fail).also { it.start() }
 
     private var timeFormatter: ChatListTimeFormatter? = null
 
@@ -107,7 +112,7 @@ class DownloadsViewModel internal constructor(
                 combine(pager.lists, pager.counts, titles, states, clock.minutes) { parts, counts, names, files, now ->
                     val list = parts[filter].toList(names, files, now)
                     DownloadsUiState(filter = filter, counts = counts ?: DownloadCounts(), list = list)
-                }
+                }.combine(selection.selected) { state, chosen -> state.copy(selection = chosen?.toSelectionState()) }
             }.onStart {
                 // Downloading's first page gives the counts that choose the part shown first.
                 pager.load(chosen.value ?: DownloadsFilter.Downloading)
@@ -115,14 +120,28 @@ class DownloadsViewModel internal constructor(
 
     fun onEvent(event: DownloadsEvent) {
         when (event) {
-            is DownloadsEvent.ShowFilter -> savedStateHandle[KEY_FILTER] = event.filter
+            is DownloadsEvent.ShowFilter -> showFilter(event.filter)
             DownloadsEvent.ShowMore -> pager.loadMore(uiState.value.filter)
             DownloadsEvent.Retry -> pager.load(uiState.value.filter)
             is DownloadsEvent.Open -> openMessage(event.row)
             is DownloadsEvent.SetPaused -> act { repository.setPaused(listOf(event.fileId), event.paused) }
             is DownloadsEvent.Bulk -> act { repository.setAllPaused(event.action == BulkAction.PauseAll) }
             DownloadsEvent.OpenAutomaticDownload -> effectChannel.trySend(DownloadsEffect.OpenAutomaticDownload)
+            is DownloadsEvent.ToggleSelected -> selection.toggle(event.row.entry)
+            DownloadsEvent.SelectAll -> selection.selectAll(uiState.value.filter)
+            DownloadsEvent.CloseSelection -> selection.clear()
+            is DownloadsEvent.SetSelectedPaused -> selection.setPaused(event.paused)
         }
+    }
+
+    /** Shows [filter]'s part; a selection, of the other part, ends. */
+    private fun showFilter(filter: DownloadsFilter) {
+        if (filter != uiState.value.filter) selection.clear()
+        savedStateHandle[KEY_FILTER] = filter
+    }
+
+    private fun fail(error: DomainError) {
+        effectChannel.trySend(DownloadsEffect.Failed(error))
     }
 
     private fun openMessage(row: DownloadRow) {
@@ -130,7 +149,7 @@ class DownloadsViewModel internal constructor(
     }
 
     private fun act(action: suspend () -> Outcome<Unit>) {
-        viewModelScope.launch { action().onFailure { effectChannel.trySend(DownloadsEffect.Failed(it)) } }
+        viewModelScope.launch { action().onFailure(::fail) }
     }
 
     /** The part as the page shows it: loading until its first page came, then its rows or why it failed. */

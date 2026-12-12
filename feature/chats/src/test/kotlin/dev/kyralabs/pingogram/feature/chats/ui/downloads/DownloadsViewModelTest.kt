@@ -164,6 +164,42 @@ class DownloadsViewModelTest {
             )
         }
 
+    @Test
+    fun `a long press selects a row, select all takes the part, and showing the other part ends the selection`() =
+        runTest {
+            downloads.files = listOf(entry(1), entry(2), entry(3, completedAt = DONE))
+            val viewModel = viewModel()
+
+            viewModel.onEvent(DownloadsEvent.ToggleSelected(viewModel.rows.first()))
+            runCurrent()
+            assertEquals(
+                setOf(2),
+                viewModel.uiState.value.selection
+                    ?.fileIds,
+            )
+
+            viewModel.onEvent(DownloadsEvent.SelectAll)
+            runCurrent()
+            assertEquals(
+                setOf(1, 2),
+                viewModel.uiState.value.selection
+                    ?.fileIds,
+            )
+
+            viewModel.onEvent(DownloadsEvent.SetSelectedPaused(paused = true))
+            runCurrent()
+            assertEquals(listOf(true, true, false), downloads.files.map { it.isPaused })
+            assertEquals(
+                false,
+                viewModel.uiState.value.selection
+                    ?.canPause,
+            )
+
+            viewModel.onEvent(DownloadsEvent.ShowFilter(DownloadsFilter.Downloaded))
+            runCurrent()
+            assertEquals(null, viewModel.uiState.value.selection)
+        }
+
     private fun entry(
         fileId: Int,
         completedAt: Long = 0,
