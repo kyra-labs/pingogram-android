@@ -128,7 +128,10 @@ internal class FakeSavedGifRepository : SavedGifRepository {
 internal fun gif(fileId: Int) =
     Animation(2, 320, 240, "video/mp4", minithumbnail = null, thumbnail = null, file = FileRef(fileId, 100))
 
-/** Emoji by keyword as tests set them ([found], by the text asked; a failure for a text not in it), and the searches. */
+/**
+ * Emoji by keyword as tests set them ([found], by the text asked; a failure for a text not in it), and the searches
+ * made.
+ */
 internal class FakeEmojiSearchRepository : EmojiSearchRepository {
     val found = mutableMapOf<String, List<EmojiKeyword>>()
     val searches = mutableListOf<Pair<String, List<String>>>()
