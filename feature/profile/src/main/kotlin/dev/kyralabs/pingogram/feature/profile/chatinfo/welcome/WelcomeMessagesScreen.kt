@@ -257,7 +257,7 @@ private fun WelcomeSwitchCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
                 Text(
                     text = stringResource(R.string.welcome_switch_title),
-                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
                     text = stringResource(R.string.welcome_switch_text),
