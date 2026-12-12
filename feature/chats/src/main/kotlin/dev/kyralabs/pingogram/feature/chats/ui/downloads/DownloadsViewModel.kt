@@ -49,6 +49,8 @@ import javax.inject.Inject
  *   ([DownloadsEffect.Failed]). A tap opens the file's message ([DownloadsEffect.OpenMessage]).
  * - **Selection** ([DownloadsSelection]): a long press starts it, "Select all" takes the whole part; the selected files
  *   pause or resume. Showing the other part ends it.
+ * - **Removing** ([DownloadsRemoval]): the selected files, or every downloaded one, leave the list or the phone once
+ *   the dialog is confirmed; a snackbar says how many, or how much was freed ([DownloadsEffect.Removed]).
  *
  * Tests replace the clock, time patterns and language ([locale]).
  */
@@ -70,15 +72,17 @@ class DownloadsViewModel internal constructor(
         timePatterns: TimePatterns,
     ) : this(repository, rowSources, savedStateHandle, clock, timePatterns, Locale::getDefault)
 
+    private val effectChannel = Channel<DownloadsEffect>(Channel.BUFFERED)
+
     private val pager = DownloadsPager(repository, viewModelScope).also { it.start() }
 
     private val selection = DownloadsSelection(repository, viewModelScope, ::fail).also { it.start() }
 
+    private val removal = DownloadsRemoval(repository, viewModelScope, selection, { effectChannel.trySend(it) }, ::fail)
+
     private var timeFormatter: ChatListTimeFormatter? = null
 
-    private val effectChannel = Channel<DownloadsEffect>(Channel.BUFFERED)
-
-    /** One-off effects for the page: opening a message or Automatic download, a refused action's snackbar. */
+    /** One-off effects for the page: opening a message or Automatic download, removals and refusals as snackbars. */
     val effects: Flow<DownloadsEffect> = effectChannel.receiveAsFlow()
 
     /** The part the user chose, null until they do. */
@@ -113,6 +117,7 @@ class DownloadsViewModel internal constructor(
                     val list = parts[filter].toList(names, files, now)
                     DownloadsUiState(filter = filter, counts = counts ?: DownloadCounts(), list = list)
                 }.combine(selection.selected) { state, chosen -> state.copy(selection = chosen?.toSelectionState()) }
+                    .combine(removal.confirm) { state, confirm -> state.copy(confirm = confirm) }
             }.onStart {
                 // Downloading's first page gives the counts that choose the part shown first.
                 pager.load(chosen.value ?: DownloadsFilter.Downloading)
@@ -131,8 +136,17 @@ class DownloadsViewModel internal constructor(
             DownloadsEvent.SelectAll -> selection.selectAll(uiState.value.filter)
             DownloadsEvent.CloseSelection -> selection.clear()
             is DownloadsEvent.SetSelectedPaused -> selection.setPaused(event.paused)
+            is DownloadsEvent.RemoveSelected -> removal.askRemoveSelected(event.deleteFromPhone, loadedStates())
+            DownloadsEvent.ClearDownloaded -> removal.askClearDownloaded()
+            is DownloadsEvent.ChooseDeleteFromPhone -> removal.choose(event.deleteFromPhone)
+            DownloadsEvent.ConfirmRemoval -> removal.confirm()
+            DownloadsEvent.DismissRemoval -> removal.dismiss()
         }
     }
+
+    /** The files of the rows shown, by id, as they are now. */
+    private fun loadedStates(): Map<Int, FileState?> =
+        (uiState.value.list as? DownloadsList.Content)?.rows.orEmpty().associate { it.fileId to it.state }
 
     /** Shows [filter]'s part; a selection, of the other part, ends. */
     private fun showFilter(filter: DownloadsFilter) {

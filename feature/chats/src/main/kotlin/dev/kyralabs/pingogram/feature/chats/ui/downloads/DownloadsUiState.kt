@@ -12,7 +12,7 @@ import kotlinx.collections.immutable.ImmutableSet
 /**
  * The Downloads page (`REQUIREMENTS.md` "Downloads", `docs/DESIGN_SYSTEM.md` §6 "Downloads"): the part of TDLib's
  * downloads list chosen with the filter chips ([filter]), the list's [counts], that part's [list] and, in selection
- * mode, the [selection].
+ * mode, the [selection], and the dialog asking before files are removed ([confirm]).
  */
 @Immutable
 data class DownloadsUiState(
@@ -20,6 +20,7 @@ data class DownloadsUiState(
     val counts: DownloadCounts = DownloadCounts(),
     val list: DownloadsList = DownloadsList.Loading,
     val selection: DownloadsSelectionState? = null,
+    val confirm: DownloadsConfirm? = null,
 ) {
     /** "Pause all" while anything downloads, "Resume all" once everything left is paused, else neither. */
     val bulkAction: BulkAction?
@@ -42,6 +43,31 @@ data class DownloadsSelectionState(
     val canResume: Boolean,
 ) {
     val count: Int get() = fileIds.size
+}
+
+/**
+ * The dialog asking before files leave the list: [count] files with [bytes] of them on the phone, taken off the list
+ * or, with [deleteFromPhone], deleted from the phone too.
+ */
+@Immutable
+sealed interface DownloadsConfirm {
+    val count: Int
+    val bytes: Long
+    val deleteFromPhone: Boolean
+
+    /** "Remove from downloads" or "Delete from phone" of the selected files. */
+    data class Selected(
+        override val count: Int,
+        override val bytes: Long,
+        override val deleteFromPhone: Boolean,
+    ) : DownloadsConfirm
+
+    /** "Clear downloaded", with the choice in the dialog: Remove at first. */
+    data class ClearDownloaded(
+        override val count: Int,
+        override val bytes: Long,
+        override val deleteFromPhone: Boolean = false,
+    ) : DownloadsConfirm
 }
 
 /** The top bar's action on every download of the list. */
@@ -131,6 +157,25 @@ sealed interface DownloadsEvent {
     data class SetSelectedPaused(
         val paused: Boolean,
     ) : DownloadsEvent
+
+    /** The selection bar's "Remove from downloads", or "Delete from phone" ([deleteFromPhone]): it asks first. */
+    data class RemoveSelected(
+        val deleteFromPhone: Boolean,
+    ) : DownloadsEvent
+
+    /** The overflow menu's "Clear downloaded": it asks first. */
+    data object ClearDownloaded : DownloadsEvent
+
+    /** "Clear downloaded"'s choice in its dialog. */
+    data class ChooseDeleteFromPhone(
+        val deleteFromPhone: Boolean,
+    ) : DownloadsEvent
+
+    /** The dialog's confirm button. */
+    data object ConfirmRemoval : DownloadsEvent
+
+    /** The dialog was dismissed. */
+    data object DismissRemoval : DownloadsEvent
 }
 
 /** One-off effects of `DownloadsViewModel`, handled by the page once each. */
@@ -143,6 +188,12 @@ sealed interface DownloadsEffect {
 
     /** Opens Data and storage → Automatic download. */
     data object OpenAutomaticDownload : DownloadsEffect
+
+    /** Files left the list: [count] of them, and [freedBytes] freed where they were deleted from the phone too. */
+    data class Removed(
+        val count: Int,
+        val freedBytes: Long?,
+    ) : DownloadsEffect
 
     /** An action failed: [error] is why, for a snackbar. */
     data class Failed(

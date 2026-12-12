@@ -200,6 +200,26 @@ class DownloadsViewModelTest {
             assertEquals(null, viewModel.uiState.value.selection)
         }
 
+    @Test
+    fun `removing the selection asks first, with its size, and a snackbar says how many left the list`() =
+        runTest {
+            downloads.files = listOf(entry(1), entry(2))
+            val viewModel = viewModel()
+            val effects = mutableListOf<DownloadsEffect>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.effects.toList(effects) }
+            viewModel.onEvent(DownloadsEvent.ToggleSelected(viewModel.rows.first()))
+
+            viewModel.onEvent(DownloadsEvent.RemoveSelected(deleteFromPhone = false))
+            runCurrent()
+            assertEquals(DownloadsConfirm.Selected(1, 0, deleteFromPhone = false), viewModel.uiState.value.confirm)
+
+            viewModel.onEvent(DownloadsEvent.ConfirmRemoval)
+            runCurrent()
+            assertEquals(null, viewModel.uiState.value.confirm)
+            assertEquals(listOf(1), viewModel.fileIds)
+            assertEquals(listOf(DownloadsEffect.Removed(1, freedBytes = null)), effects)
+        }
+
     private fun entry(
         fileId: Int,
         completedAt: Long = 0,
