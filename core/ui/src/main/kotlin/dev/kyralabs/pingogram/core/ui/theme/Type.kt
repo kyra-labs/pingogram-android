@@ -287,7 +287,8 @@ private fun emphasizedWeight(
  * Variation settings shared by every font of one style's family. Each distinct setting becomes its
  * own Typeface when first used, kept for the process ([GoogleSansFlexTypefaces]), so a family holds
  * only the weights its style needs, upright and with a true variable slant for italics. Glyphs the
- * font lacks (CJK, Arabic, Devanagari, emoji…) fall back to the system fonts automatically.
+ * font lacks (CJK, Arabic, Devanagari, emoji…) fall back to the system fonts, at the style's weight
+ * on Android 10+.
  */
 private class FontInstance(
     val opticalSize: Float,
