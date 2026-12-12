@@ -23,6 +23,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   the message. Phones in portrait leave Previous to the notification; wider windows show it too.
 - On a phone, the player pill also sits above the tabs' navigation bar while something plays, and the lists end above
   it.
+- On a tablet or a phone in landscape, the player pill sits at the bottom of the tab's pane, and goes away while a
+  conversation shows beside the chat list, which has its own.
 - Settings → Data and storage → Proxy → "Paste proxies" adds every proxy link you copied (`tg://proxy`, `t.me/proxy`,
   `t.me/socks`) that isn't in your list yet. The clipboard is read only when you tap it, and none of them is turned on.
 - Settings → Chats → Chat list → "Catch up", on by default: off, the top of Chats no longer offers Catch-up.

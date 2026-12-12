@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -265,6 +266,12 @@ internal fun ChatsListDetail(
                                 rowFocus = rowFocus,
                             )
                         }
+                        // Beside the rail, what plays at the list's bottom, unless a conversation shows (its own).
+                        LocalRailPill.current?.invoke(
+                            !(detailVisible && shownChatId != null) && overList.chatId == null,
+                            opener::openMessage,
+                            Modifier.align(Alignment.BottomCenter),
+                        )
                     }
                 }
             },
