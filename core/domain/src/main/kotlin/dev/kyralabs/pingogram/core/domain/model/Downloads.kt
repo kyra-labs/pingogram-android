@@ -8,6 +8,8 @@ import kotlinx.collections.immutable.ImmutableList
  *
  * @property name the file's name, empty for a photo, a voice or a round video message, which have none.
  * @property size in bytes, TDLib's estimate while it does not know it, 0 when it knows neither.
+ * @property onPhone the bytes of it on this device as the list was read: all of it once downloaded, what came so far
+ *   while it downloads; what "Delete from phone" frees.
  * @property thumbnail the photo size or thumbnail to show beside it, null for kinds without one.
  * @property addedAt when it went on the list, [completedAt] when it finished (0 while it downloads), both Unix seconds.
  */
@@ -19,6 +21,7 @@ data class DownloadEntry(
     val name: String,
     val mimeType: String,
     val size: Long,
+    val onPhone: Long = 0,
     val thumbnail: FileRef?,
     val minithumbnail: Minithumbnail?,
     val addedAt: Long,

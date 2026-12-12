@@ -74,6 +74,7 @@ class GoogleSansFlexRenderingTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var sample by mutableStateOf<(Typography) -> TextStyle>({ it.bodyLarge })
+    private var sampleText by mutableStateOf(SAMPLE_TEXT)
     private var started = false
 
     @After
@@ -114,6 +115,22 @@ class GoogleSansFlexRenderingTest {
             val emphasized = styles.getValue("${name}Emphasized")
             assertTrue(name, render { emphasized }.ink > render { base }.ink)
         }
+    }
+
+    // The system's CJK font takes the style's weight from the typeface. Robolectric's only CJK font is the regular
+    // one, which the platform draws bold from weight 600 up, so only the emphasized styles at 600 or more can render
+    // heavier here; a phone with CJK weights, or a variable CJK font, draws each style's own.
+    @Test
+    fun `text the font lacks falls back at the style's weight`() {
+        val styles = pingogramTypography().styles()
+
+        styles
+            .filterKeys { it.endsWith("Emphasized") }
+            .filterValues { checkNotNull(it.fontWeight) >= FontWeight.SemiBold }
+            .forEach { (name, emphasized) ->
+                val base = styles.getValue(name.removeSuffix("Emphasized"))
+                assertTrue(name, render(CJK_TEXT) { emphasized }.ink > render(CJK_TEXT) { base }.ink)
+            }
     }
 
     @Test
@@ -194,16 +211,20 @@ class GoogleSansFlexRenderingTest {
         fun looksLike(other: Rendering) = pixels.sameAs(other.pixels)
     }
 
-    /** [SAMPLE_TEXT] in the style [style] picks from the light theme's typography. */
-    private fun render(style: (Typography) -> TextStyle): Rendering {
+    /** [text] in the style [style] picks from the light theme's typography. */
+    private fun render(
+        text: String = SAMPLE_TEXT,
+        style: (Typography) -> TextStyle,
+    ): Rendering {
         sample = style
+        sampleText = text
         if (!started) {
             started = true
             composeRule.setContent {
                 PingogramTheme(themeMode = ThemeMode.Light, dynamicColor = false) {
                     Box(Modifier.size(400.dp, 80.dp).background(Color.White).testTag(SAMPLE_TAG)) {
                         Text(
-                            text = SAMPLE_TEXT,
+                            text = sampleText,
                             color = Color.Black,
                             maxLines = 1,
                             softWrap = false,
@@ -283,6 +304,9 @@ class GoogleSansFlexRenderingTest {
         // Round and straight strokes, descenders and figures.
         const val SAMPLE_TEXT = "Ping 12:45"
         const val SAMPLE_TAG = "sample"
+
+        // Text Google Sans Flex has no glyphs for, drawn in the system's fallback font.
+        const val CJK_TEXT = "你好世界"
         const val BOLD_TEXT_ADJUSTMENT = 300
         const val BLACK_ON_WHITE_MAX = 255L
         const val BLUE_CHANNEL = 0xFF

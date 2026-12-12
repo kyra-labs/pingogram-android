@@ -11,6 +11,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- Settings → Data and storage → Proxy → "Paste proxies" adds every proxy link you copied (`tg://proxy`, `t.me/proxy`,
+  `t.me/socks`) that isn't in your list yet. The clipboard is read only when you tap it, and none of them is turned on.
 - Settings → Chats → Chat list → "Catch up", on by default: off, the top of Chats no longer offers Catch-up.
 - Settings → Appearance → "Shouts", on by default, with a small preview: off, a short word in capitals in a group
   ("YES", "SHIP!") sits in its bubble instead of showing large.
@@ -22,6 +24,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Chinese, Japanese, Korean, Hebrew and other text the app's font has no letters for is as bold as the text beside it
+  in bold titles, unread chat names and buttons, on Android 10 and later, in the phone's own font, where it used to
+  stay regular.
 - Tab and page titles ("Chats", "Contacts", "Privacy and security") are set at the font's normal width,
   as round and bold as before, so long titles and translations keep their line.
 - Unread chat names, filled buttons and other emphasized titles and labels are bold, so they stand apart from read
