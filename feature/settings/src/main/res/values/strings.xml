@@ -206,6 +206,18 @@
     <string name="settings_language_android_settings_summary">The same choice, where Android lists every app\'s language</string>
 
     <!-- Data and storage -->
+    <!-- Data and storage's "Downloads" group: where "Save to Downloads" saves files (docs/DESIGN_SYSTEM.md §6) -->
+    <string name="settings_section_downloads">Downloads</string>
+    <string name="settings_downloads_folder">Save to Downloads folder</string>
+    <!-- The folder files are saved into until the user chooses one; a folder name, not translated -->
+    <string name="settings_downloads_default_folder" translatable="false">Download/Pingogram</string>
+    <!-- The chosen folder's summary once it is deleted or its access is taken back -->
+    <string name="settings_downloads_folder_unreachable">Can\'t reach this folder</string>
+    <string name="settings_downloads_use_default">Use Download/Pingogram</string>
+    <string name="settings_downloads_keep_out_of_gallery">Keep out of the gallery</string>
+    <string name="settings_downloads_keep_out_of_gallery_summary">Pictures and videos saved to this folder don\'t show in gallery apps</string>
+    <!-- The gallery switch's summary while files go to Download/Pingogram, where it does not apply -->
+    <string name="settings_downloads_choose_folder_first">Choose a folder first</string>
     <string name="settings_section_auto_download">Automatic download</string>
     <string name="settings_auto_download_mobile">Mobile data</string>
     <string name="settings_auto_download_wifi">Wi-Fi</string>
