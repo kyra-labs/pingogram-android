@@ -256,9 +256,10 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
 - Fallbacks: Android's font fallback chain renders glyphs Google Sans Flex lacks (CJK, Arabic,
   Devanagari, emoji) with the system fonts and Noto; no font files are bundled for them. On Android 10+
   each style's typeface declares its `wght` and slant and falls back to the system's sans-serif at that
-  style (`Typeface.CustomFallbackBuilder`, `GoogleSansFlexTypefaces`), so CJK text takes the style's
-  weight beside the Latin: the phone's own weights, or its bold from 600 up where it has only a regular
-  CJK font (`ThemeShowcaseScreenshotTest.cjkFallback*`).
+  style (`Typeface.CustomFallbackBuilder`, `GoogleSansFlexTypefaces`), so CJK, Hebrew and every other
+  fallback script take the style's weight and slant beside the Latin: the phone's own weights, or its
+  bold from 600 up where it has only a regular font for the script
+  (`ThemeShowcaseScreenshotTest.cjkFallback*`).
 - Tabular figures for times/counters: `fontFeatureSettings = "tnum"`.
 - Material's typography (August 2026) adapts line heights to the script's height. We track it until
   Compose exposes it, and keep the M3 line heights meanwhile.

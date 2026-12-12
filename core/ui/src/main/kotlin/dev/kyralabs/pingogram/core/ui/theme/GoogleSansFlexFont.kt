@@ -63,9 +63,9 @@ internal class GoogleSansFlexFont(
  * typeface.
  *
  * On Android 10+ each typeface also declares its `wght` and slant as its style, and falls back to the system's
- * sans-serif at that style: text the font has no glyphs for (CJK…) is drawn in the phone's own font at the style's
- * weight, where a typeface made from the file alone declares the file's regular weight, so every style fell back to
- * the regular CJK font. All of them share the one parsed font file.
+ * sans-serif at that style: text the font has no glyphs for (CJK, Hebrew…) is drawn in the phone's own font at the
+ * style's weight, where a typeface made from the file alone declares the file's regular weight, so every style fell
+ * back to the script's regular font. All of them share the one parsed font file.
  */
 internal object GoogleSansFlexTypefaces : AndroidFont.TypefaceLoader {
     private val typefaces = ConcurrentHashMap<String, Typeface>()
