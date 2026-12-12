@@ -49,7 +49,6 @@ import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
-import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.ui.theme.isDark
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -64,19 +63,18 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The page's groups: the sample conversation ([ChatPreview]), "Light and dark" with the three
  * modes as cards ([ThemeModeCards]) and AMOLED black, "Colors" with every color theme as a chip in a row that scrolls
- * sideways ([ColorThemeRow]) and the contrast, "Chat list" ([ChatListGroup]), and "Chats" with the group bubbles and
- * the Chat appearance row, whose page holds the message text size.
+ * sideways ([ColorThemeRow]) and the contrast, "Chat list" ([ChatListGroup]), and "Chats" with the group bubbles, the
+ * Chat appearance row, whose page holds the message text size, and the Chat wallpaper row ([ChatWallpaperItem]).
  */
-@Suppress("LongParameterList") // The settings, the chat list's, the events, the pages and what the device offers.
 @Composable
 internal fun AppearanceContent(
-    settings: AppearanceSettings,
-    chatList: ChatListSettings,
+    state: AppearanceUiState.Content,
     onEvent: (AppearanceEvent) -> Unit,
     pages: AppearancePages,
     wallpaperSchemes: WallpaperSchemes?,
     systemContrast: Contrast?,
 ) {
+    val settings = state.settings
     SettingsGroup {
         item { shapes -> SettingsSegment(shapes) { ChatPreview(Modifier.clip(shapes.shape)) } }
     }
@@ -115,7 +113,7 @@ internal fun AppearanceContent(
             )
         }
     }
-    ChatListGroup(chatList, onEvent)
+    ChatListGroup(state.chatList, onEvent)
     SettingsGroup(title = stringResource(R.string.settings_section_chats)) {
         item { shapes ->
             GroupBubblesSegment(settings.chat.groupBubbles, shapes) { onEvent(AppearanceEvent.SetGroupBubbles(it)) }
@@ -125,6 +123,9 @@ internal fun AppearanceContent(
             ChatHeaderSegment(settings.chat.headerStyle, shapes) { onEvent(AppearanceEvent.SetChatHeaderStyle(it)) }
         }
         item { shapes -> ChatAppearanceItem(settings.chat, shapes, pages.onOpenChatAppearance) }
+        item { shapes ->
+            ChatWallpaperItem(settings.chat.wallpaper, state.wallpapers, shapes, pages.onOpenWallpaper)
+        }
     }
 }
 

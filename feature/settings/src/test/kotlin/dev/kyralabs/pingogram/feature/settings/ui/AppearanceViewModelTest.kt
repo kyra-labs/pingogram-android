@@ -6,11 +6,15 @@ import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
 import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
+import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
+import dev.kyralabs.pingogram.core.domain.model.Wallpaper
+import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
 import dev.kyralabs.pingogram.core.testing.FakeAppearanceRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeWallpaperRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -46,7 +50,10 @@ class AppearanceViewModelTest {
 
     private val chatListSettings = FakeChatListSettingsRepository()
 
-    private fun TestScope.viewModel() = AppearanceViewModel(repository, chatListSettings).also { runCurrent() }
+    private val wallpapers = FakeWallpaperRepository()
+
+    private fun TestScope.viewModel() =
+        AppearanceViewModel(repository, chatListSettings, wallpapers).also { runCurrent() }
 
     private fun TestScope.effectsOf(viewModel: AppearanceViewModel): List<AppearanceEffect> {
         val effects = mutableListOf<AppearanceEffect>()
@@ -82,6 +89,20 @@ class AppearanceViewModelTest {
                 AppearanceUiState.Content(AppearanceSettings(themeMode = ThemeMode.Dark, amoled = true)),
                 viewModel.state,
             )
+        }
+
+    @Test
+    fun `shows the account's wallpapers as TDLib announces them`() =
+        runTest {
+            repository.save(AppearanceSettings())
+            val viewModel = viewModel()
+
+            wallpapers.announce(light = PHOTO, dark = null)
+            runCurrent()
+
+            val content = viewModel.state as AppearanceUiState.Content
+            assertEquals(PHOTO, content.wallpapers.forTheme(dark = false))
+            assertEquals(null, content.wallpapers.forTheme(dark = true))
         }
 
     @Test
@@ -287,4 +308,8 @@ class AppearanceViewModelTest {
             assertFalse(chatListSettings.settings.value.showChatTypeIcons)
             assertFalse((viewModel.state as AppearanceUiState.Content).chatList.showChatTypeIcons)
         }
+
+    private companion object {
+        val PHOTO = Wallpaper.Photo(1, WallpaperImage(FileRef(10, 0)), isBlurred = false)
+    }
 }

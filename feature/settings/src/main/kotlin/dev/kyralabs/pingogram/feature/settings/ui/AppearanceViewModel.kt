@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.onFailure
+import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
@@ -16,6 +17,7 @@ import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.WallpaperRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,10 +33,14 @@ import javax.inject.Inject
 sealed interface AppearanceUiState {
     data object Loading : AppearanceUiState
 
-    /** The [settings], and how the chat list looks: its story rings and chat type icons ([chatList]). */
+    /**
+     * The [settings], how the chat list looks: its story rings and chat type icons ([chatList]), and the account's
+     * wallpapers for the "Chat wallpaper" row's summary ([wallpapers]).
+     */
     data class Content(
         val settings: AppearanceSettings,
         val chatList: ChatListSettings = ChatListSettings(),
+        val wallpapers: AccountWallpapers = AccountWallpapers(),
     ) : AppearanceUiState
 }
 
@@ -112,12 +118,14 @@ class AppearanceViewModel
     constructor(
         private val appearanceRepository: AppearanceRepository,
         private val chatListSettingsRepository: ChatListSettingsRepository,
+        wallpaperRepository: WallpaperRepository,
     ) : ViewModel() {
         val uiState: StateFlow<AppearanceUiState> =
-            combine<AppearanceSettings, ChatListSettings, AppearanceUiState>(
+            combine<AppearanceSettings, ChatListSettings, AccountWallpapers, AppearanceUiState>(
                 appearanceRepository.appearance,
                 chatListSettingsRepository.settings,
-            ) { settings, chatList -> AppearanceUiState.Content(settings, chatList) }
+                wallpaperRepository.defaults,
+            ) { settings, chatList, wallpapers -> AppearanceUiState.Content(settings, chatList, wallpapers) }
                 .stateIn(viewModelScope, SharingStarted.Eagerly, AppearanceUiState.Loading)
 
         private val effectChannel = Channel<AppearanceEffect>(Channel.BUFFERED)

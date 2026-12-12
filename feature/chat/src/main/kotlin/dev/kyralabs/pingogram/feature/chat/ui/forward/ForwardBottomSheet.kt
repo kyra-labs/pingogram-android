@@ -137,7 +137,10 @@ internal fun ForwardBottomSheet(
     }
 }
 
-/** What the sheet shows: the title, the search field, the chats, and the options once a chat is picked. */
+/**
+ * What the sheet shows: the title with the options for sending copies, the search field, the chats, and the comment
+ * field and send button once a chat is picked.
+ */
 @Suppress("LongParameterList") // The sheet, its two fields, and what it does with them.
 @Composable
 internal fun ColumnScope.ForwardContent(
@@ -149,7 +152,7 @@ internal fun ColumnScope.ForwardContent(
     onLink: (TextRange) -> Unit,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    ForwardHeader(sheet)
+    ForwardHeader(sheet, onEvent)
     ChatSearchField(query)
     Box(Modifier.weight(1f).fillMaxWidth()) {
         if (sheet.targets.isEmpty()) {
@@ -176,13 +179,19 @@ internal fun ColumnScope.ForwardContent(
         enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
         exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
     ) {
-        ForwardOptions(sheet, comment, onEvent, onSend, onLink)
+        ForwardOptions(sheet, comment, onSend, onLink)
     }
 }
 
-/** The title, and how many chats are picked below it once any are. */
+/**
+ * The title, how many chats are picked below it once any are, and under them the options for sending copies
+ * ([ForwardCopyOptions]).
+ */
 @Composable
-private fun ForwardHeader(sheet: ForwardSheet) {
+private fun ForwardHeader(
+    sheet: ForwardSheet,
+    onEvent: (ChatEvent) -> Unit,
+) {
     val spacing = MaterialTheme.spacing
     Column(Modifier.fillMaxWidth().padding(horizontal = spacing.large).padding(bottom = spacing.medium)) {
         Text(
@@ -202,6 +211,7 @@ private fun ForwardHeader(sheet: ForwardSheet) {
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        ForwardCopyOptions(sheet, onEvent, Modifier.padding(top = spacing.small))
     }
 }
 
