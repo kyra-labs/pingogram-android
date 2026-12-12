@@ -99,8 +99,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineResultsState
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanel
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelEvent
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelUiState
+import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiSuggestionsArea
 import dev.kyralabs.pingogram.feature.chat.ui.panel.GifCaption
-import dev.kyralabs.pingogram.feature.chat.ui.panel.StickerSuggestionsInput
+import dev.kyralabs.pingogram.feature.chat.ui.panel.PanelSuggestionsInput
 import dev.kyralabs.pingogram.feature.chat.ui.panel.rememberGifCaptionChoice
 import dev.kyralabs.pingogram.feature.chat.ui.sendas.SendAsButton
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordButton
@@ -133,7 +134,9 @@ import java.time.Instant
  * keyboard's place ([PanelArea], [panelState]): its emoji go into the text at the cursor, its
  * stickers are sent through [onSendSticker], its GIFs through [onSendAnimation], and what it loads goes to
  * [onPanelEvent]. While the field holds one emoji alone, its stickers show above the composer
- * ([StickerSuggestionsArea], [EmojiPanelUiState.suggestions]); one tapped is sent in the emoji's place. In a public
+ * ([StickerSuggestionsArea], [EmojiPanelUiState.suggestions]); one tapped is sent in the emoji's place. A word typed
+ * after a ":" shows its emoji there ([EmojiSuggestionsArea], [EmojiPanelUiState.emojiSuggestions]); one tapped takes
+ * the word's place. In a public
  * group or channel the user is not in, a filled "Join" button takes the composer's place
  * ([JoinButton], [onJoin]).
  *
@@ -247,12 +250,13 @@ internal fun ChatBottomBar(
                                 Column(Modifier.composerBars()) {
                                     CommandSuggestionsArea(bots, suggestionsState, enabled = notRecording)
                                     InlineResultsArea(inline, inlineState, enabled = notRecording, now = now)
-                                    StickerSuggestionsInput(
+                                    PanelSuggestionsInput(
                                         text,
                                         panel,
                                         onPanelEvent,
                                         onSendSticker,
-                                        notRecording && usable,
+                                        stickersEnabled = notRecording && usable,
+                                        emojiEnabled = notRecording,
                                     )
                                     BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
                                 }
