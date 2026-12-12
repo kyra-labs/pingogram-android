@@ -68,7 +68,7 @@ class ChatAutoDownloadTest : ChatViewModelHarness() {
             downloads.start()
             downloads.setVisible(listOf(voice, document))
             runCurrent()
-            downloads.download(documentFile)
+            downloads.download(documentFile, message = null)
             runCurrent()
             files.calls.clear()
 

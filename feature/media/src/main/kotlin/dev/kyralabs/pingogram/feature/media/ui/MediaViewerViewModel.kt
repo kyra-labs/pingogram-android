@@ -386,7 +386,7 @@ class MediaViewerViewModel internal constructor(
             }
 
             MediaViewerEvent.Share, MediaViewerEvent.Save, MediaViewerEvent.Copy -> {
-                event.mediaAction?.let(sharing::start)
+                event.mediaAction?.let(::startAction)
             }
 
             MediaViewerEvent.Delete, is MediaViewerEvent.DeleteConfirmed, MediaViewerEvent.DeleteDismissed -> {
@@ -417,6 +417,17 @@ class MediaViewerViewModel internal constructor(
             is MediaViewerEvent.StoragePermissionResult -> {
                 sharing.permission.onResult(event.granted)
             }
+        }
+    }
+
+    /**
+     * Shares, saves or copies the current item ([MediaSharing.start]); a Save of a file still on its way makes its
+     * download the user's, on the downloads list and in the transfers notification ([MediaDownloads.requestForSave]).
+     */
+    private fun startAction(action: MediaAction) {
+        val target = sharing.start(action) ?: return
+        if (action == MediaAction.Save) {
+            downloads.requestForSave(target.media.fileId, chatId, messageIdOf(target.messageId), files.value)
         }
     }
 
