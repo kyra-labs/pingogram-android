@@ -251,11 +251,12 @@ internal fun EmojiCell(
     emoji: String,
     style: TextStyle,
     layouts: TextMeasurer,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Box(
         modifier =
-            Modifier
+            modifier
                 .aspectRatio(1f)
                 .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onClick)
