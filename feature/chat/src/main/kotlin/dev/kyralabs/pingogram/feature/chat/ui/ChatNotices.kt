@@ -103,15 +103,52 @@ internal fun Context.selectionNotice(
             resources.getString(R.string.save_downloading)
         }
 
+        is SelectionEffect.Saved, is SelectionEffect.SavedToGallery,
+        SelectionEffect.SaveFailed, SelectionEffect.GallerySaveFailed,
+        -> {
+            savedNotice(effect, resources)
+        }
+    }
+
+/**
+ * One snackbar once a save ended (`docs/DESIGN_SYSTEM.md` §6 "Selection mode"): "Saved to Downloads", "5 files saved to
+ * Downloads", "3 photos and videos saved to the gallery", "4 of 5 files saved to Downloads" where some could not be,
+ * or that none could be.
+ */
+private fun savedNotice(
+    effect: SelectionEffect,
+    resources: Resources,
+): String =
+    when (effect) {
         is SelectionEffect.Saved -> {
-            if (effect.count == 1) {
-                resources.getString(R.string.save_done)
-            } else {
-                resources.getQuantityString(R.plurals.save_done_many, effect.count, effect.count)
+            when {
+                effect.count < effect.of -> {
+                    resources.getQuantityString(R.plurals.save_done_partial, effect.of, effect.count, effect.of)
+                }
+
+                effect.count == 1 -> {
+                    resources.getString(R.string.save_done)
+                }
+
+                else -> {
+                    resources.getQuantityString(R.plurals.save_done_many, effect.count, effect.count)
+                }
             }
         }
 
-        SelectionEffect.SaveFailed -> {
+        is SelectionEffect.SavedToGallery -> {
+            if (effect.count < effect.of) {
+                resources.getQuantityString(R.plurals.save_gallery_partial, effect.of, effect.count, effect.of)
+            } else {
+                resources.getQuantityString(R.plurals.save_gallery_done, effect.count, effect.count)
+            }
+        }
+
+        SelectionEffect.GallerySaveFailed -> {
+            resources.getString(R.string.save_gallery_failed)
+        }
+
+        else -> {
             resources.getString(R.string.save_failed)
         }
     }

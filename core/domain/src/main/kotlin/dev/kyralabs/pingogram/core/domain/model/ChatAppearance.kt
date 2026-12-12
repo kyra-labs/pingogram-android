@@ -35,7 +35,7 @@ data class ChatAppearance(
         const val DEFAULT_WALLPAPER_DIMMING = 30
 
         const val DEFAULT_TEXT_SCALE = 1f
-        const val MIN_TEXT_SCALE = 0.85f
+        const val MIN_TEXT_SCALE = 0.75f
         const val MAX_TEXT_SCALE = 1.3f
         const val TEXT_SCALE_STEP = 0.05f
 
@@ -43,13 +43,13 @@ data class ChatAppearance(
         fun textScaleOf(scale: Float): Float {
             if (scale.isNaN()) return DEFAULT_TEXT_SCALE
             val percent = (scale.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE) * PERCENT).roundToInt()
-            // In whole percents, so every step is the float nearest its value (0.85 + 9 × 0.05 is not 1.3).
+            // In whole percents, so every step is the float nearest its value (0.75 + 11 × 0.05 is not 1.3).
             val step = (percent - MIN_PERCENT + STEP_PERCENT / 2) / STEP_PERCENT
             return (MIN_PERCENT + step * STEP_PERCENT) / PERCENT
         }
 
         private const val PERCENT = 100f
-        private const val MIN_PERCENT = 85
+        private const val MIN_PERCENT = 75
         private const val STEP_PERCENT = 5
     }
 }

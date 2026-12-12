@@ -227,7 +227,7 @@ private fun ReminderDetails(row: ReminderRow) {
             Text(
                 text = row.time.resolve(),
                 color = if (row.isDone) colors.onSurfaceVariant else tint,
-                style = MaterialTheme.typography.labelLargeEmphasized,
+                style = MaterialTheme.typography.labelLarge,
             )
         }
         row.preview?.let {
