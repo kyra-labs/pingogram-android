@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.player
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
@@ -15,18 +16,22 @@ import androidx.media3.session.MediaSession
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
 import javax.inject.Inject
 import javax.inject.Singleton
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * [PlaybackControls] as a Media3 media session, which Android sends headphones' and Bluetooth devices' buttons to (and,
- * once a service hosts it, shows in the media notification and on the lock screen). The session's player is not the
- * ExoPlayer (that lives on a thread of its own): it shows what the app's playback publishes ([show]) and hands what the
- * user does to [listener], all on the main thread.
+ * [PlaybackControls] as a Media3 media session, which Android shows in the media notification and on the lock screen
+ * and sends headphones' and Bluetooth devices' buttons to, hosted by [PlaybackService], which keeps the app running
+ * while something plays. The session's player is not the ExoPlayer (that lives on a thread of its own): it shows what
+ * the app's playback publishes ([show]) and hands what the user does to [listener], all on the main thread.
  *
- * The session is built when something first plays after [release], which releases it once the call that asked for it
- * has returned (a stop asks from inside the session). Media3's `UnstableApi` ([SimpleBasePlayer]) needs the opt-in.
+ * The session is built, and the service started, when something first plays after [release]: the user tapped it, so
+ * the app is in the foreground. Media3 then runs the service in the foreground while it plays, and lets it go when it
+ * pauses or stops. [release] stops the service and releases the session once the call that asked for it has returned
+ * (a dismissed notification asks from inside the session). Media3's `UnstableApi` ([SimpleBasePlayer]) needs the
+ * opt-in.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Singleton
@@ -40,14 +45,20 @@ internal class SessionControls
         private val handler = Handler(Looper.getMainLooper())
         private var player: ControlsPlayer? = null
 
-        private var session: MediaSession? = null
+        /** The session, for [PlaybackService]; null while nothing needs it. */
+        var session: MediaSession? = null
+            private set
 
         /** Counts the sessions built, whose ids must differ while the last one's release waits. */
         private var built = 0
 
+        /** Whether [PlaybackService] was started and not stopped since; it says so when it stops by itself. */
+        private var serviceStarted = false
+
         override fun show(playing: NowPlaying?) {
             val player = player ?: playing?.let { newSession() } ?: return
             player.playing = playing
+            if (playing != null && playing.isPlaying && !serviceStarted) startService()
         }
 
         override fun release() {
@@ -55,10 +66,19 @@ internal class SessionControls
             val session = session
             this.player = null
             this.session = null
+            if (serviceStarted) {
+                serviceStarted = false
+                context.stopService(Intent(context, PlaybackService::class.java))
+            }
             handler.post {
                 session?.release()
                 player.release()
             }
+        }
+
+        /** [PlaybackService] stopped, by itself or as told to. */
+        fun onServiceStopped() {
+            serviceStarted = false
         }
 
         private fun newSession(): ControlsPlayer {
@@ -73,7 +93,17 @@ internal class SessionControls
             return player
         }
 
-        /** What opens the app from the session (the notification's tap, once there is one). */
+        /** Started from the app only: Android lets no app start a service from the background. */
+        private fun startService() {
+            try {
+                context.startService(Intent(context, PlaybackService::class.java))
+                serviceStarted = true
+            } catch (refused: IllegalStateException) {
+                AndroidChatLog.warn("Playback service not started: ${refused.javaClass.simpleName}")
+            }
+        }
+
+        /** Tapping the notification opens the app. */
         private fun openApp(): PendingIntent? =
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)

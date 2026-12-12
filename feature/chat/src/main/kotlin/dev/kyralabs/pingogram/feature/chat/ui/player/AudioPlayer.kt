@@ -48,6 +48,14 @@ interface AudioPlayer {
         get() = 1f
         set(_) {}
 
+    /**
+     * Whether the conversation that plays is on screen: only then does a voice message play at the earpiece while the
+     * phone is held to the ear; in the background, the phone in a pocket, it plays on as it is.
+     */
+    var onScreen: Boolean
+        get() = true
+        set(_) {}
+
     /** Stops and empties the player; it can [play] again. */
     fun stop()
 

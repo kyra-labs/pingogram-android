@@ -1630,6 +1630,12 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   proximity wake lock, the player's attributes for voice), never with headphones, Bluetooth or a call; it lets go
   1.5 s after the last voice message, so the next one stays at the ear. Its settings are `core:domain`'s
   `PlaybackSettingsRepository` (`DataStorePlaybackSettingsRepository`), which Settings → Chats sets.
+  What plays goes on in the background (NA-01): the app's one `ChatPlayback` (a singleton) publishes it to a Media3
+  media session on the main thread (`SessionControls`), whose player is not the ExoPlayer but a `SimpleBasePlayer` that
+  shows `ChatPlayback`'s state and hands the notification's, the lock screen's and headphones' commands back to it.
+  The session lives in a private `MediaSessionService` (`PlaybackService`, type `mediaPlayback`), started when
+  something first plays and stopped when the player is freed; Media3 keeps it in the foreground while it plays. Raise
+  to listen works only while the conversation that plays is on screen; a round video message pauses when it is not.
 - So does its voice recorder (`MediaVoiceRecorder`, the platform's `MediaRecorder`, behind `VoiceRecorder`): every
   call suspends while it runs on the recorder's thread, `cancel()` and `release()` are posted, as preparing, starting
   and stopping a recording wait for the audio input and the encoder (`docs/adr/0007-voice-recording.md`).

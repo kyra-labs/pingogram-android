@@ -1039,4 +1039,6 @@
     <string name="chat_privacy_hidden">Message from %1$s, hidden by the privacy screen</string>
     <!-- The action that shows a message the privacy screen hides. -->
     <string name="chat_privacy_show">Show</string>
+    <!-- The notification channel of what plays on in the background (NA-01), in Android's settings -->
+    <string name="playback_channel">Voice messages and music</string>
 </resources>

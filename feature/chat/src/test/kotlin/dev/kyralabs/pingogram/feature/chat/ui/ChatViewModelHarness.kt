@@ -273,8 +273,8 @@ abstract class ChatViewModelHarness {
 
     /**
      * [runTest] that clears every view model the test made once [testBody] ends, which stops what still runs in their
-     * scopes: [runTest] runs every task left before it returns, and the progress ticker of something playing never
-     * runs out.
+     * scopes, then stops what still plays, as its notification's dismissal does: [runTest] runs every task left before
+     * it returns, and the progress ticker of something playing, which outlives its screen, never runs out.
      */
     protected fun runViewModelTest(testBody: suspend TestScope.() -> Unit) =
         runTest {
@@ -282,6 +282,7 @@ abstract class ChatViewModelHarness {
                 testBody()
             } finally {
                 created.forEach(::clear)
+                controls.listener?.onStop()
             }
         }
 

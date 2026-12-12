@@ -106,10 +106,11 @@ class PinnedMessagesViewModelTest {
     private val messages = FakeMessageRepository()
     private val files = FakeFileRepository()
     private val player = FakeAudioPlayer()
+    private val controls = FakePlaybackControls()
     private val chatPlayback =
         ChatPlayback(
             player,
-            FakePlaybackControls(),
+            controls,
             FakePlaybackAccount(files, FakeSharedMediaRepository(messages)).account,
             FakePlaybackSettingsRepository(),
         ) {}
@@ -404,7 +405,7 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
-    fun `a pinned voice message plays on the page's player, and pauses when the page stops`() =
+    fun `a pinned voice message plays on the page's player, and plays on when the page stops`() =
         runTest {
             val voice =
                 ContentPreviewData.voiceNote(isListened = true).let { content ->
@@ -430,12 +431,15 @@ class PinnedMessagesViewModelTest {
 
             send(viewModel, PinnedPageEvent.Stopped)
 
-            assertEquals("pause", player.calls.last())
-            assertFalse(
+            assertEquals(listOf("play:/f$FILE_VOICE:Speech:0"), player.calls)
+            assertTrue(
                 viewModel.uiState.value.playback
                     ?.playback
                     ?.isPlaying == true,
             )
+            // Its notification stops it, so its progress no longer ticks.
+            controls.listener!!.onStop()
+            assertEquals(listOf("stop", "release"), player.calls.takeLast(2))
         }
 
     @Test

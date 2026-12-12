@@ -11,7 +11,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
-- Headphones' and Bluetooth devices' buttons play and pause voice messages and music.
+- Voice messages and music play on when you leave the chat or the app, with their controls in the notification and on
+  the lock screen (play, pause, move along, stop) and on headphones. A round video message still pauses, as its
+  picture is in the chat. Logging out, or switching to another account, stops what plays.
 - Settings → Data and storage → Proxy → "Paste proxies" adds every proxy link you copied (`tg://proxy`, `t.me/proxy`,
   `t.me/socks`) that isn't in your list yet. The clipboard is read only when you tap it, and none of them is turned on.
 - Settings → Chats → Chat list → "Catch up", on by default: off, the top of Chats no longer offers Catch-up.

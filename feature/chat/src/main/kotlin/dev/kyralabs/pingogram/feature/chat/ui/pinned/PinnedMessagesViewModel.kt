@@ -101,7 +101,8 @@ import javax.inject.Inject
  * - **Documents** download and stop as the conversation's do ([ChatFiles], their states in [transfers]); a downloaded
  *   one opens in another app ([PinnedPageEffect.OpenFile]), a picture sent as a file in the media viewer.
  * - **Voice messages, songs and round videos** play as in the conversation ([ScreenPlayback]), one at a time in the
- *   app, into [PinnedPageUiState.playback]; what the page played pauses when it stops ([PinnedPageEvent.Stopped]).
+ *   app, into [PinnedPageUiState.playback]; a round video the page played pauses when it stops
+ *   ([PinnedPageEvent.Stopped]), a voice message or song plays on in the background.
  * - **Names** open as in the conversation ([PinnedNames]): a sender's profile, a chat a message names, a mention and
  *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
  *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message. So do a message's thread of
@@ -389,7 +390,7 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.PlayPause -> playback.playPause(event.messageId)
             is PinnedPageEvent.Seek -> playback.seek(event.messageId, event.fraction)
             PinnedPageEvent.ChangePlaybackSpeed -> playback.changeSpeed()
-            PinnedPageEvent.Stopped -> playback.pause()
+            PinnedPageEvent.Stopped -> playback.onStopped()
             is PinnedPageEvent.OpenProfile -> names.openProfile(event.userId)
             is PinnedPageEvent.OpenChat -> names.openChat(event.chatId)
             is PinnedPageEvent.OpenMention -> names.openMention(event.target)

@@ -1,9 +1,9 @@
 package dev.kyralabs.pingogram.feature.chat.ui.player
 
 /**
- * What plays, shown and controlled outside the conversation: headphones' and Bluetooth devices' buttons, the media
- * notification and the lock screen ([SessionControls] in the app). What the user does there comes back to [listener].
- * Main thread only.
+ * What plays, shown and controlled outside the conversation: the media notification, the lock screen, headphones' and
+ * Bluetooth devices' buttons ([SessionControls] in the app, whose media session also keeps the app running while
+ * something plays). What the user does there comes back to [listener]. Main thread only.
  */
 internal interface PlaybackControls {
     var listener: Listener?
@@ -11,7 +11,7 @@ internal interface PlaybackControls {
     /** Shows [playing]; null while nothing is in the player. */
     fun show(playing: NowPlaying?)
 
-    /** Removes the controls: the player is freed. */
+    /** Removes the controls: the player is freed, and the app no longer needs to run for it. */
     fun release()
 
     /** What the user does with the controls. */
