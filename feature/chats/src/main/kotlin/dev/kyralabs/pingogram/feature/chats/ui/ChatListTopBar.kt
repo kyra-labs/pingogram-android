@@ -203,6 +203,7 @@ internal fun ChatListTopBar(
                             HeaderDraftsButton(summary, onClick = { actions?.openDrafts?.invoke() })
                         }
                         HeaderUnansweredButton(summary, onClick = { actions?.openUnanswered?.invoke() })
+                        HeaderDownloadsButton(onClick = { actions?.openDownloads?.invoke() })
                         HeaderSearchButton(actions)
                         HeaderAccountButton(summary, actions)
                     }

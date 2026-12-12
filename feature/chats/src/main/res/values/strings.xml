@@ -312,6 +312,16 @@
     <string name="unanswered_dismiss">Dismiss %1$s</string>
     <!-- The Downloads page (REQUIREMENTS.md "Downloads"): the files the user downloaded with a tap, across chats. -->
     <string name="downloads_title">Downloads</string>
+    <!-- The Chats header's Downloads button, for its tooltip and screen readers: "Downloads, 3 files, 45%" -->
+    <string name="downloads_header_progress">%1$s, %2$s, %3$d%%</string>
+    <!-- The same while no file's size is known yet: "Downloads, 3 files" -->
+    <string name="downloads_header_files_only">%1$s, %2$s</string>
+    <!-- The same for a few seconds after the last download ended: "Downloads, done" -->
+    <string name="downloads_header_done">%1$s, done</string>
+    <plurals name="downloads_header_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
     <string name="downloads_back">Back</string>
     <string name="downloads_loading">Loading downloads</string>
     <string name="downloads_pause_all">Pause all</string>

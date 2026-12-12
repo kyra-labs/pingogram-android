@@ -78,6 +78,7 @@ internal fun ChatListRoute(
         hiltViewModel<ChatListViewModel, ChatListViewModel.Factory> { it.create(ChatListKind.Chats) },
     storyRings: StoryRingsViewModel = hiltViewModel(),
     focusSwitch: FocusSwitchViewModel = hiltViewModel(),
+    downloadsViewModel: HeaderDownloadsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     MarkFirstChangeAfterStop(CloseChatTrace.LIST_FIRST_STATE, state)
@@ -104,7 +105,10 @@ internal fun ChatListRoute(
             ChatListFocus(pill = { focusState.value.pill }, onOpen = { focusSwitch.onEvent(FocusSwitchEvent.Open) })
         }
     FocusSwitcherHost(focusState, focusSwitch::onEvent, onManage = { headerActions?.openFocus?.invoke() })
-    CompositionLocalProvider(LocalChatListFocus provides focus) {
+    // Read by the header's Downloads button alone.
+    val downloadsState = downloadsViewModel.downloads.collectAsStateWithLifecycle()
+    val downloads = remember(downloadsState) { { downloadsState.value } }
+    CompositionLocalProvider(LocalChatListFocus provides focus, LocalHeaderDownloads provides downloads) {
         ChatListDestination(
             state = state,
             viewModel = viewModel,

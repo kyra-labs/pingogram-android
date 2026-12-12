@@ -13,12 +13,12 @@ import dev.kyralabs.pingogram.core.ui.transition.containerTransform
 
 /**
  * The pages the Chats tab's header opens from a button of its own (`docs/DESIGN_SYSTEM.md` §5, §6 "Chat list top
- * bar"): Catch-up from its chip, Mentions & replies, Drafts and Unanswered from their buttons. Each grows out of its
- * button and shrinks back into it as search does ([searchButtonTransform]): a container transform through the app's
- * shared transition scope, the button in the Chats tab's destination and the page in its own, sharing their bounds
- * as one destination comes and the other goes. Each value is the key of its own transform.
+ * bar"): Catch-up from its chip, Mentions & replies, Drafts, Unanswered and Downloads from their buttons. Each grows
+ * out of its button and shrinks back into it as search does ([searchButtonTransform]): a container transform through
+ * the app's shared transition scope, the button in the Chats tab's destination and the page in its own, sharing their
+ * bounds as one destination comes and the other goes. Each value is the key of its own transform.
  */
-internal enum class HeaderPage { CatchUp, Mentions, Drafts, Unanswered }
+internal enum class HeaderPage { CatchUp, Mentions, Drafts, Unanswered, Downloads }
 
 /**
  * Which [HeaderPage]s are about to open or composed, so a header button shares its bounds only then. The button's
