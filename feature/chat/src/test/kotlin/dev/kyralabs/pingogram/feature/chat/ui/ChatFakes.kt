@@ -29,6 +29,7 @@ import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageLink
 import dev.kyralabs.pingogram.core.domain.model.MessageProperties
 import dev.kyralabs.pingogram.core.domain.model.MessageSearchFilter
+import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.PublicPostSearchLimits
 import dev.kyralabs.pingogram.core.domain.model.ReactionType
@@ -55,9 +56,11 @@ import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.player.MessageOrigin
 import dev.kyralabs.pingogram.feature.chat.ui.player.NowPlaying
 import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackAccount
 import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackControls
@@ -1048,14 +1051,24 @@ internal class FakePlaybackControls : PlaybackControls {
     }
 }
 
-/** An account that ends when a test says so ([end]). */
+/** An account that ends when a test says so ([end]), whose messages come from where [account] says. */
 internal class FakePlaybackAccount(
     files: FileRepository,
     media: SharedMediaRepository,
 ) {
     private val ends = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    val account = PlaybackAccount({ files }, { media }, { ends })
+    /** Where each message comes from: account 0, sent by `User <sender>` in `Chat <chat>`. */
+    val account =
+        PlaybackAccount(
+            files = { files },
+            media = { media },
+            origin = { message ->
+                val sender = (message.sender as? MessageSender.User)?.userId
+                MessageOrigin(0, sender?.let { UiText.Plain("User $it") }, "Chat ${message.chatId}")
+            },
+            ends = { ends },
+        )
 
     /** The account logs out, or another one becomes active. */
     fun end() {

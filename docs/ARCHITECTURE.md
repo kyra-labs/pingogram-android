@@ -1634,8 +1634,10 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   media session on the main thread (`SessionControls`), whose player is not the ExoPlayer but a `SimpleBasePlayer` that
   shows `ChatPlayback`'s state and hands the notification's, the lock screen's and headphones' commands back to it.
   The session lives in a private `MediaSessionService` (`PlaybackService`, type `mediaPlayback`), started when
-  something first plays and stopped when the player is freed; Media3 keeps it in the foreground while it plays. Raise
-  to listen works only while the conversation that plays is on screen; a round video message pauses when it is not.
+  something first plays and stopped when the player is freed; Media3 keeps it in the foreground while it plays. The
+  notification says who sent it and where (`MessageOrigin`, looked up in the account as it starts) and opens its chat
+  at the message through `core:notifications`' intents, as a message's notification does. Raise to listen works only
+  while the conversation that plays is on screen; a round video message pauses when it is not.
 - So does its voice recorder (`MediaVoiceRecorder`, the platform's `MediaRecorder`, behind `VoiceRecorder`): every
   call suspends while it runs on the recorder's thread, `cancel()` and `release()` are posted, as preparing, starting
   and stopping a recording wait for the audio input and the encoder (`docs/adr/0007-voice-recording.md`).

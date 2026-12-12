@@ -16,10 +16,11 @@ import androidx.media3.session.MediaSession
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.kyralabs.pingogram.core.notifications.NotificationIntents
+import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.feature.chat.ui.AndroidChatLog
 import javax.inject.Inject
 import javax.inject.Singleton
-import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * [PlaybackControls] as a Media3 media session, which Android shows in the media notification and on the lock screen
@@ -52,12 +53,16 @@ internal class SessionControls
         /** Counts the sessions built, whose ids must differ while the last one's release waits. */
         private var built = 0
 
+        /** The account, chat and message that tapping the notification opens; null for the app. */
+        private var opensOnTap: Triple<Int, Long, Long>? = null
+
         /** Whether [PlaybackService] was started and not stopped since; it says so when it stops by itself. */
         private var serviceStarted = false
 
         override fun show(playing: NowPlaying?) {
             val player = player ?: playing?.let { newSession() } ?: return
             player.playing = playing
+            playing?.let(::openOnTap)
             if (playing != null && playing.isPlaying && !serviceStarted) startService()
         }
 
@@ -84,6 +89,7 @@ internal class SessionControls
         private fun newSession(): ControlsPlayer {
             val player = ControlsPlayer()
             this.player = player
+            opensOnTap = null
             session =
                 MediaSession
                     .Builder(context, player)
@@ -101,6 +107,20 @@ internal class SessionControls
             } catch (refused: IllegalStateException) {
                 AndroidChatLog.warn("Playback service not started: ${refused.javaClass.simpleName}")
             }
+        }
+
+        /**
+         * Tapping the notification opens [playing]'s chat at its message, in its account, once that is known
+         * ([NowPlaying.origin]); the app until then.
+         */
+        private fun openOnTap(playing: NowPlaying) {
+            val origin = playing.origin ?: return
+            val opens = Triple(origin.slot, playing.chatId, playing.messageId)
+            if (opens == opensOnTap) return
+            opensOnTap = opens
+            NotificationIntents
+                .openChatPendingIntent(context, playing.chatId, origin.slot, playing.messageId)
+                ?.let { session?.setSessionActivity(it) }
         }
 
         /** Tapping the notification opens the app. */
@@ -161,11 +181,12 @@ internal class SessionControls
             }
 
             private fun item(playing: NowPlaying): MediaItemData {
+                val lines = playing.lines()
                 val metadata =
                     MediaMetadata
                         .Builder()
-                        .setTitle(playing.title?.takeIf { it.isNotBlank() } ?: context.getString(playing.kind.title))
-                        .setArtist(playing.performer?.takeIf { it.isNotBlank() })
+                        .setTitle(lines.title.resolve(context.resources))
+                        .setArtist(lines.subtitle?.resolve(context.resources))
                         .build()
                 return MediaItemData
                     .Builder("${playing.chatId}:${playing.messageId}")
@@ -226,14 +247,5 @@ internal class SessionControls
                     .setAvailableCommands(Player.Commands.EMPTY)
                     .setPlaybackState(Player.STATE_IDLE)
                     .build()
-
-            /** What a message without a title of its own shows as. */
-            val NowPlaying.Kind.title: Int
-                get() =
-                    when (this) {
-                        NowPlaying.Kind.Voice -> UiR.string.preview_voice_message
-                        NowPlaying.Kind.RoundVideo -> UiR.string.preview_video_message
-                        NowPlaying.Kind.Song -> UiR.string.preview_audio
-                    }
         }
     }
