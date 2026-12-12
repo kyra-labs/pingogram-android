@@ -343,8 +343,14 @@ the misses for v2.7.0):
   `AheadPrefetchStrategy` was within 5% of main on every percentile, inside the phone's own 10% drift; P90 10.3 ms
   with the profile, late frames 73%, stutter 0.7%, at most 1 frame over 32 ms. Its traces put the slow frames on the
   RenderThread: about 3.6 ms waiting for a display buffer and 3 ms flushing to the GPU, the main thread 3–4 ms; garbage
-  collection, images, disk and heat play no part. Next: GPU time per frame after the bottom fade is gone, and an audit
-  of what the chat list draws (overdraw, layers)
+  collection, images, disk and heat play no part. GPU ruled out (2026-12-12, two runs on main without the bottom fade):
+  about 1.75 ms of GPU per frame at the median, busy about a quarter of the time. The buffer waits are buffer stuffing:
+  the app runs ahead of the display on 94–97% of frames and the system counts it late on only 0.6%, so the P90 and the
+  late share measure a queue, not work. The stutter (0.6–0.7% against 0.5%) is the main thread taking 18–20 ms for
+  one frame: a row coming on screen mid-fling is composed and measured in the frame, prefetch not having built it;
+  and about 1.6 s after a fling stops, a data update recomposes the whole list. Fixing either brings the profiled
+  build under budget, both to about 0.2%; without a profile, rows composed while the list grows from TDLib too.
+  Next: those fixes, then the owner decides whether the P90 budget keeps counting the buffer wait (ADR)
 - [ ] `CallsAndStoriesBenchmark.recentCalls` measures frames: its trace had none in either mode
 - [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
   Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
