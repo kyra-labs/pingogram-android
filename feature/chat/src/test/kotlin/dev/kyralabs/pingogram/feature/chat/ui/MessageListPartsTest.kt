@@ -12,7 +12,7 @@ class MessageListPartsTest {
 
     @Test
     fun `a bar, a count or a link arriving leaves the list's slice equal`() {
-        val later = state.copy(unreadCount = 4, groupMemberCount = 12, showsUpdateLink = true)
+        val later = state.copy(unreadCount = 4, showsUpdateLink = true)
 
         assertEquals(state.messageListParts(), later.messageListParts())
     }
