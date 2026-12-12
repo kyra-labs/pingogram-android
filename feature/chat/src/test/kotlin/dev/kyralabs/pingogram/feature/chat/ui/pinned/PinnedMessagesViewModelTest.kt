@@ -55,6 +55,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeMessageThreadRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePinnedMessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakePlaybackAccount
+import dev.kyralabs.pingogram.feature.chat.ui.FakePlaybackControls
 import dev.kyralabs.pingogram.feature.chat.ui.FakePollRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeSearchRepository
 import dev.kyralabs.pingogram.feature.chat.ui.FakeSharedMediaRepository
@@ -108,6 +109,7 @@ class PinnedMessagesViewModelTest {
     private val chatPlayback =
         ChatPlayback(
             player,
+            FakePlaybackControls(),
             FakePlaybackAccount(files, FakeSharedMediaRepository(messages)).account,
             FakePlaybackSettingsRepository(),
         ) {}

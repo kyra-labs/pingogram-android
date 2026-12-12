@@ -107,10 +107,12 @@ abstract class ChatViewModelHarness {
     internal val player = FakeAudioPlayer()
     internal val sharedMedia = FakeSharedMediaRepository(messages)
 
+    internal val controls = FakePlaybackControls()
     internal val playbackAccount = FakePlaybackAccount(files, sharedMedia)
 
     /** The app's one playback, which every view model of a test shares, as in the app. */
-    internal val chatPlayback = ChatPlayback(player, playbackAccount.account, playbackSettings) { logged += it }
+    internal val chatPlayback =
+        ChatPlayback(player, controls, playbackAccount.account, playbackSettings) { logged += it }
     internal val recorder = FakeVoiceRecorder()
     internal val camera = FakeVideoNoteRecorder()
     protected val autoDownloads = FakeAutoDownloadPolicy()

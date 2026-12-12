@@ -17,7 +17,9 @@ import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.player.NowPlaying
 import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackAccount
+import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackControls
 import dev.kyralabs.pingogram.feature.chat.ui.player.PlayerModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,9 +37,10 @@ import kotlinx.coroutines.launch
 /**
  * The voice messages, round video messages and songs of the chats as they play (`REQUIREMENTS.md` FR-C4): one at a
  * time in the whole app, which has one of these ([PlayerModule]), on an [AudioPlayer], from files the [account]
- * downloads. [state] is the message in the player and its chat. Screens play through a [ScreenPlayback] of their
- * own, which sees its chat's message only; the screen that last played, paused or moved a message owns it, and finds
- * it, the next voice message and where failures go.
+ * downloads. [state] is the message in the player and its chat; [controls] show it outside the conversation
+ * (headphones' buttons, the media notification), which play, pause, seek and stop it too. Screens play through a
+ * [ScreenPlayback] of their own, which sees its chat's message only; the screen that last played, paused or moved a
+ * message owns it, and finds it, the next voice message and where failures go.
  *
  * - **Play and pause** ([playPause]) toggle the message in the player; another message stops it and plays instead.
  *   A file that is not on the device downloads at visible priority first and plays once it is there; the message
@@ -62,6 +65,7 @@ import kotlinx.coroutines.launch
  */
 class ChatPlayback internal constructor(
     private val player: AudioPlayer,
+    private val controls: PlaybackControls,
     private val account: PlaybackAccount,
     private val settings: PlaybackSettingsRepository,
     private val log: ChatLog,
@@ -126,8 +130,32 @@ class ChatPlayback internal constructor(
             }
         }
 
+    /** What the user does with the [controls]. */
+    private val remote =
+        object : PlaybackControls.Listener {
+            override fun onPlay() {
+                session?.takeUnless { it.isPlaying }?.let(::resume)
+            }
+
+            override fun onPause() {
+                session?.takeIf { it.isPlaying }?.let { pause(it.owner) }
+            }
+
+            override fun onSeek(positionMillis: Long) {
+                val current = session ?: return
+                val length = current.media?.let(player::lengthOf) ?: return
+                if (length > 0) seek(current.owner, current.messageId, positionMillis.toFloat() / length)
+            }
+
+            override fun onStop() {
+                stop()
+                freePlayer()
+            }
+        }
+
     init {
         player.listener = listener
+        controls.listener = remote
     }
 
     /** Plays or pauses message [messageId] of [owner]'s chat; another message in the player stops. */
@@ -146,13 +174,19 @@ class ChatPlayback internal constructor(
                 pause(owner)
             }
 
-            current.media != null -> {
-                player.resume()
-                current.isPlaying = true
-                current.startTicker(scope, player)
-                publish()
+            else -> {
+                resume(current)
             }
         }
+    }
+
+    /** Plays [current] on from where it paused, once it is in the player. */
+    private fun resume(current: Session) {
+        if (current.media == null) return
+        player.resume()
+        current.isPlaying = true
+        current.startTicker(scope, player)
+        publish()
     }
 
     /**
@@ -185,6 +219,7 @@ class ChatPlayback internal constructor(
         // On its way to the player, it starts from there.
         val media = current.media ?: return
         player.seekTo((target * player.lengthOf(media)).toLong())
+        publish()
     }
 
     /** Pauses what [owner] plays, and stops waiting for a file to play. */
@@ -240,6 +275,8 @@ class ChatPlayback internal constructor(
                 savingSpeed?.join()
                 settings.playbackSpeed.first().let { if (it != speed) speed = it }
                 val media = (found ?: owner.history().messages.findById(messageId))?.content?.playable
+                session.playable = media
+                publish()
                 val file = media?.let { account.files().downloaded(it.fileId, owner::onError) }
                 if (media == null || file == null) {
                     if (this@ChatPlayback.session === session) stop()
@@ -249,14 +286,16 @@ class ChatPlayback internal constructor(
                 session.media = media
                 player.play(file.path, media.kind, (session.progress.floatValue * media.durationMillis).toLong())
                 session.startTicker(scope, player)
+                publish()
             }
     }
 
-    /** Nothing plays any more, and nothing will until a screen asks: frees the player. */
+    /** Nothing plays any more, and nothing will until a screen asks: frees the player and the controls. */
     private fun freePlayer() {
         accountWatch?.cancel()
         accountWatch = null
         player.release()
+        controls.release()
     }
 
     /** Ends the session: stops waiting for its file, the ticker, and the player. */
@@ -270,11 +309,13 @@ class ChatPlayback internal constructor(
     }
 
     private fun publish() {
+        val session = session
         mutableState.value =
             session?.let {
                 val playback = Playback(it.isPlaying, it.readProgress, speed = speed)
                 ChatMessagePlayback(it.owner.chatId, MessagePlayback(it.messageId, playback))
             }
+        controls.show(session?.let { it.nowPlaying(player, speed) { this.session === it } })
     }
 }
 
@@ -304,8 +345,13 @@ private class Session(
     val readProgress: () -> Float = { progress.floatValue }
     var isPlaying = true
 
+    /** The message's, once found; [media] once in the player. */
+    var playable: Playable? = null
     var media: Playable? = null
     var preparing: Job? = null
+
+    /** A round video message, whose picture is on its screen. */
+    val isVideo get() = playable?.video == true
 
     /** Puts the position into [progress] while it plays. */
     var ticker: Job? = null
@@ -331,21 +377,80 @@ private class Session(
     }
 }
 
-/** What the player needs of a voice message or song: its file, what kind of audio it is, and its length. */
+/**
+ * What the player needs of a voice message, round video message ([video]) or song: its file, what kind of audio it is,
+ * and its length; a song's [title] and [performer] too.
+ */
 private class Playable(
     val fileId: Int,
     val kind: AudioKind,
     val durationMillis: Long,
+    val video: Boolean = false,
+    val title: String? = null,
+    val performer: String? = null,
 )
 
 private val MessageContent.playable: Playable?
     get() =
         when (this) {
-            is MessageContent.VoiceNote -> Playable(voiceNote.file.id, AudioKind.Speech, voiceNote.duration * MILLIS)
-            is MessageContent.VideoNote -> Playable(videoNote.file.id, AudioKind.Speech, videoNote.duration * MILLIS)
-            is MessageContent.Audio -> Playable(audio.file.id, AudioKind.Music, audio.duration * MILLIS)
-            else -> null
+            is MessageContent.VoiceNote -> {
+                Playable(voiceNote.file.id, AudioKind.Speech, voiceNote.duration * MILLIS)
+            }
+
+            is MessageContent.VideoNote -> {
+                Playable(videoNote.file.id, AudioKind.Speech, videoNote.duration * MILLIS, video = true)
+            }
+
+            is MessageContent.Audio -> {
+                Playable(
+                    audio.file.id,
+                    AudioKind.Music,
+                    audio.duration * MILLIS,
+                    title = audio.title,
+                    performer = audio.performer,
+                )
+            }
+
+            else -> {
+                null
+            }
         }
+
+/**
+ * How the controls show this session, which plays at [speed] if it is speech; its position is the [player]'s while
+ * the session [isCurrent] and in the player.
+ */
+private fun Session.nowPlaying(
+    player: AudioPlayer,
+    speed: PlaybackSpeed,
+    isCurrent: () -> Boolean,
+): NowPlaying {
+    val found = playable
+    val length = found?.durationMillis ?: 0L
+    return NowPlaying(
+        chatId = owner.chatId,
+        messageId = messageId,
+        kind =
+            when {
+                found?.kind == AudioKind.Music -> NowPlaying.Kind.Song
+                isVideo -> NowPlaying.Kind.RoundVideo
+                else -> NowPlaying.Kind.Voice
+            },
+        title = found?.title,
+        performer = found?.performer,
+        isPlaying = isPlaying,
+        isLoaded = media != null,
+        durationMillis = media?.let(player::lengthOf) ?: length,
+        speed = if (found?.kind == AudioKind.Music) 1f else speed.factor,
+        positionMillis = {
+            if (media != null && isCurrent()) {
+                player.positionMillis
+            } else {
+                (progress.floatValue * length).toLong()
+            }
+        },
+    )
+}
 
 /** The player's length of [media], or the message's until the player knows it. */
 private fun AudioPlayer.lengthOf(media: Playable): Long = durationMillis ?: media.durationMillis

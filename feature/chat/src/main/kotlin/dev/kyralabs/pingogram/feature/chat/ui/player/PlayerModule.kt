@@ -17,8 +17,8 @@ import javax.inject.Singleton
 
 /**
  * The app has one player, so one voice message or song plays at a time in all of it: [ChatPlayback] on an
- * [ExoAudioPlayer], with [RaiseToListen]. Screens play through it, each with a `ScreenPlayback` of its own. The
- * account's repositories are the active account's when each message starts.
+ * [ExoAudioPlayer], with [RaiseToListen], shown outside the app by [SessionControls]. Screens play through it, each
+ * with a `ScreenPlayback` of its own. The account's repositories are the active account's when each message starts.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -31,6 +31,9 @@ internal interface PlayerModule {
 
     @Binds
     fun earpieceRoute(route: AndroidEarpieceRoute): EarpieceRoute
+
+    @Binds
+    fun playbackControls(controls: SessionControls): PlaybackControls
 
     companion object {
         @Provides
@@ -46,8 +49,9 @@ internal interface PlayerModule {
         @Singleton
         fun chatPlayback(
             player: AudioPlayer,
+            controls: PlaybackControls,
             account: PlaybackAccount,
             settings: PlaybackSettingsRepository,
-        ): ChatPlayback = ChatPlayback(player, account, settings, AndroidChatLog)
+        ): ChatPlayback = ChatPlayback(player, controls, account, settings, AndroidChatLog)
     }
 }
