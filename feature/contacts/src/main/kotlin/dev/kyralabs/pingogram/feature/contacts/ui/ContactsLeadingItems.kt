@@ -101,7 +101,7 @@ internal fun LazyListScope.leadingItems(
 /**
  * The offer of contacts sync: a filled `Card` on `surfaceContainerHigh` with `extraLarge`
  * corners, inset like the rows: the contacts icon on a `MaterialShapes.Flower` badge in `tertiaryContainer`, the title
- * in `titleSmallEmphasized` over the text in `bodyMedium` `onSurfaceVariant`, "Turn on" as a filled `Button`
+ * in `titleSmall` over the text in `bodyMedium` `onSurfaceVariant`, "Turn on" as a filled `Button`
  * ([onTurnOn]) and a dismiss `IconButton` ("Not now", [onDismiss]).
  */
 @Composable
@@ -171,7 +171,7 @@ private fun SyncOfferText(modifier: Modifier) {
             text = stringResource(R.string.contacts_sync_offer_title),
             modifier = Modifier.semantics { heading() },
             color = colors.onSurface,
-            style = MaterialTheme.typography.titleSmallEmphasized,
+            style = MaterialTheme.typography.titleSmall,
         )
         Text(
             text = stringResource(R.string.contacts_sync_offer_body),
