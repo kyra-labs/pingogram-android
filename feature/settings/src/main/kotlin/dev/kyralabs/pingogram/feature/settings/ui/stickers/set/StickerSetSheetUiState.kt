@@ -50,3 +50,6 @@ sealed interface StickerSetSheetEvent {
     /** "Remove": takes the set out of the user's sets. */
     data object Remove : StickerSetSheetEvent
 }
+
+/** What the sheet does with the set's link: hands it to Android's share sheet, or copies it. */
+enum class StickerSetLinkAction { Share, Copy }

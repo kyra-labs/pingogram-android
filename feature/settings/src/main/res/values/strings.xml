@@ -1243,6 +1243,11 @@
     <string name="sticker_set_add">Add stickers</string>
     <string name="sticker_set_remove">Remove</string>
     <string name="sticker_set_share">Share</string>
+    <string name="sticker_set_copy_link">Copy link</string>
+    <!-- Below Android 13, which confirms a copy itself: "Copy link" after it copied. -->
+    <string name="sticker_set_link_copied">Link copied</string>
+    <!-- The clipboard's label of the copied link, which some keyboards show. -->
+    <string name="sticker_set_link_label">Sticker set link</string>
     <string name="sticker_set_close">Close</string>
     <string name="sticker_set_try_again">Try again</string>
     <string name="sticker_set_adding">Adding the stickers</string>
