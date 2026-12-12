@@ -311,6 +311,22 @@
     <!-- The button at the end of a chat on the Unanswered page; %1$s: the chat's name, read by screen readers -->
     <string name="unanswered_dismiss">Dismiss %1$s</string>
     <!-- The Downloads page (REQUIREMENTS.md "Downloads"): the files the user downloaded with a tap, across chats. -->
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_back">Back</string>
+    <string name="downloads_loading">Loading downloads</string>
+    <string name="downloads_pause_all">Pause all</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <string name="downloads_automatic">Automatic download</string>
+    <string name="downloads_automatic_body">What downloads by itself on mobile data, Wi-Fi and roaming</string>
+    <!-- The filter chips; %1$d: how many files each part has -->
+    <string name="downloads_filter_downloading">Downloading %1$d</string>
+    <string name="downloads_filter_downloaded">Downloaded %1$d</string>
+    <string name="downloads_empty_downloading_title">Nothing downloading</string>
+    <string name="downloads_empty_downloading_body">Files you download from chats show here while they download.</string>
+    <string name="downloads_empty_downloaded_title">No downloads yet</string>
+    <string name="downloads_empty_downloaded_body">Files you download from chats show here. Files that download by themselves don\'t.</string>
+    <string name="downloads_error_title">Couldn\'t load downloads</string>
+    <string name="downloads_retry">Try again</string>
     <!-- A file's name where it has none -->
     <string name="downloads_kind_photo">Photo</string>
     <string name="downloads_kind_video">Video</string>
