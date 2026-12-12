@@ -432,6 +432,13 @@ data object DraftsRoute
 data object UnansweredRoute
 
 /**
+ * Downloads (`REQUIREMENTS.md` "Downloads"), `:feature:chats`: the files the user downloaded with a tap, across chats,
+ * pushed above the screen that opens it.
+ */
+@Serializable
+data object DownloadsRoute
+
+/**
  * The archive's settings (`REQUIREMENTS.md` FR-L9): which chats Telegram archives and keeps archived, and how the
  * "Archived chats" row shows in the chat list, `:feature:chats`, pushed above the archive from its top bar, and
  * reachable from any screen that navigates to it (e.g. a settings page).
