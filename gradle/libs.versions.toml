@@ -78,12 +78,12 @@ ksp = "2.3.14"
 # ktlint engine used by the ktlint Gradle plugin (pingogram.ktlint)
 ktlint = "1.8.0"
 ktlintGradlePlugin = "14.2.0"
-# Pre-release allowed by CLAUDE.md rule 7: the BOM's material3 1.4.0 keeps the Expressive API
-# (MotionScheme.expressive(), MaterialShapes, the *Emphasized type styles, Shapes.largeIncreased
-# and friends) internal. 1.5.0-beta01 makes it public and needs only stable Compose 1.12.
+# Not the BOM's: its material3 1.4.0 keeps the Expressive API (MotionScheme.expressive(), MaterialShapes,
+# the *Emphasized type styles, Shapes.largeIncreased and friends) internal; 1.5.0 makes it public and needs
+# only stable Compose 1.12.
 # material3-adaptive-navigation-suite uses this version too: it is released in lockstep with material3,
 # and the BOM's 1.4.0 suite would mix two material3 lines in one NavigationSuiteScaffold.
-material3 = "1.5.0-rc01"
+material3 = "1.5.0"
 # Voice messages and music in conversations (feature:chat), approved by the owner on 2026-10-18, and videos and GIFs
 # in the media viewer (feature:media). media3-exoplayer plays files TDLib has already downloaded, so no
 # media3-datasource-* network module; media3-ui-compose draws the videos (PlayerSurface), and never media3-ui

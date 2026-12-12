@@ -401,7 +401,7 @@ Settings and features:
 - [x] Shouts: a setting with a one-line explanation and a small preview, on by default
 - [ ] Voice messages and music keep playing in the background, with a media session and its controls (NA-01). It adds a
   foreground-service permission, which the owner approved; the owner merges that PR
-- [ ] `material3` 1.5.0 stable, once confirmed released (G-01); the owner merges it, as it changes
+- [x] `material3` 1.5.0 stable, once confirmed released (G-01); the owner merges it, as it changes
   `gradle/libs.versions.toml`
 - [ ] After the fixes: a sticker pack's sheet from a sticker in a chat (add, share, copy link, remove); emoji
   suggestions after a `:` from TDLib's emoji search; images, GIFs and stickers from the keyboard or the clipboard
