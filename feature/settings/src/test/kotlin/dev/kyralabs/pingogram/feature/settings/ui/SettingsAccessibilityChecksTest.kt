@@ -508,13 +508,13 @@ class SettingsAccessibilityChecksTest {
     @Test
     fun stickerSet() =
         check {
-            StickerSetContent(StickerSetSheetPreviewStates.notAdded, onEvent = {}, onShare = {}, onClose = {})
+            StickerSetContent(StickerSetSheetPreviewStates.notAdded, onEvent = {}, onLink = {}, onClose = {})
         }
 
     @Test
     fun stickerSetNotFound() =
         check {
-            StickerSetContent(StickerSetSheetPreviewStates.notFound, onEvent = {}, onShare = {}, onClose = {})
+            StickerSetContent(StickerSetSheetPreviewStates.notFound, onEvent = {}, onLink = {}, onClose = {})
         }
 
     @Test

@@ -28,6 +28,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   folder picker, with no storage permission, instead of Download/Pingogram; "Keep out of the gallery" keeps that
   folder's pictures and videos out of gallery apps. A folder that can no longer be reached falls back to
   Download/Pingogram.
+- A sticker set's sheet has "Copy link" beside "Share", for the set's link.
 
 ### Changed
 
