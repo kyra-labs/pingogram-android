@@ -7,16 +7,19 @@ import dev.kyralabs.pingogram.core.domain.model.DownloadEntry
 import dev.kyralabs.pingogram.core.domain.model.DownloadsFilter
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 
 /**
  * The Downloads page (`REQUIREMENTS.md` "Downloads", `docs/DESIGN_SYSTEM.md` §6 "Downloads"): the part of TDLib's
- * downloads list chosen with the filter chips ([filter]), the list's [counts] and that part's [list].
+ * downloads list chosen with the filter chips ([filter]), the list's [counts], that part's [list] and, in selection
+ * mode, the [selection].
  */
 @Immutable
 data class DownloadsUiState(
     val filter: DownloadsFilter = DownloadsFilter.Downloading,
     val counts: DownloadCounts = DownloadCounts(),
     val list: DownloadsList = DownloadsList.Loading,
+    val selection: DownloadsSelectionState? = null,
 ) {
     /** "Pause all" while anything downloads, "Resume all" once everything left is paused, else neither. */
     val bulkAction: BulkAction?
@@ -26,6 +29,19 @@ data class DownloadsUiState(
                 counts.paused > 0 -> BulkAction.ResumeAll
                 else -> null
             }
+}
+
+/**
+ * Selection mode: the selected files ([fileIds], loaded or not), and whether the selection bar offers Pause
+ * ([canPause]) and Resume ([canResume]): while some selected file still downloads, or is paused.
+ */
+@Immutable
+data class DownloadsSelectionState(
+    val fileIds: ImmutableSet<Int>,
+    val canPause: Boolean,
+    val canResume: Boolean,
+) {
+    val count: Int get() = fileIds.size
 }
 
 /** The top bar's action on every download of the list. */
@@ -99,6 +115,22 @@ sealed interface DownloadsEvent {
 
     /** The "Automatic download" row. */
     data object OpenAutomaticDownload : DownloadsEvent
+
+    /** A long press on a row, or a tap in selection mode: the row's file is selected, or no longer. */
+    data class ToggleSelected(
+        val row: DownloadRow,
+    ) : DownloadsEvent
+
+    /** "Select all": every file of the part shown, those not loaded too. */
+    data object SelectAll : DownloadsEvent
+
+    /** Close, or back: selection mode ends. */
+    data object CloseSelection : DownloadsEvent
+
+    /** The selection bar's Pause ([paused]) or Resume, for the selected files that allow it. */
+    data class SetSelectedPaused(
+        val paused: Boolean,
+    ) : DownloadsEvent
 }
 
 /** One-off effects of `DownloadsViewModel`, handled by the page once each. */
