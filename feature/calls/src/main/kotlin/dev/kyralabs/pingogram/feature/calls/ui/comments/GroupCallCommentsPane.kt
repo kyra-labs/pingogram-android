@@ -260,7 +260,7 @@ private fun CommentList(
 }
 
 /**
- * A comment: the sender's avatar, their name in their hue's ink (`labelLargeEmphasized`) and the text (`bodyMedium`,
+ * A comment: the sender's avatar, their name in their hue's ink (`labelLarge`) and the text (`bodyMedium`,
  * user content). A paid one sits on `tertiaryContainer` with its "★ 50" pill; one Telegram refused says "Not sent" in
  * `error`. A long press opens what the user may do with it (delete, report, every comment of its sender), which screen
  * readers get as custom actions.
@@ -353,7 +353,7 @@ private fun CommentText(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 name,
-                style = MaterialTheme.typography.labelLargeEmphasized.userContent,
+                style = MaterialTheme.typography.labelLarge.userContent,
                 color = if (paid) colors.onTertiaryContainer else ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -380,7 +380,7 @@ private fun StarPill(
 ) {
     Text(
         text,
-        style = MaterialTheme.typography.labelSmallEmphasized,
+        style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onTertiary,
         modifier =
             modifier

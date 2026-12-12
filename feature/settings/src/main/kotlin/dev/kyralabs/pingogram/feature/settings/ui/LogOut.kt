@@ -9,10 +9,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import dev.kyralabs.pingogram.core.ui.component.CategoryIconBadge
 import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
+import dev.kyralabs.pingogram.core.ui.theme.CategoryColors
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -32,7 +35,6 @@ internal fun LogOutItem(
     SettingsRow(
         title = stringResource(if (isDemo) R.string.settings_leave_demo else R.string.settings_log_out),
         shapes = shapes,
-        icon = UiR.drawable.ic_logout,
         supportingContent = {
             Text(
                 stringResource(if (isDemo) R.string.settings_leave_demo_summary else R.string.settings_log_out_summary),
@@ -47,7 +49,18 @@ internal fun LogOutItem(
         onClick = onClick,
         enabled = !isLoggingOut,
         colors = destructiveItemColors(),
-        iconTone = SettingsIconTone.Error,
+        leading = { LogOutBadge(enabled = !isLoggingOut) },
+    )
+}
+
+/** Log out's icon in Settings home's circle, on `errorContainer` (`docs/DESIGN_SYSTEM.md` §13.9). */
+@Composable
+private fun LogOutBadge(enabled: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    CategoryIconBadge(
+        icon = painterResource(UiR.drawable.ic_logout),
+        colors = CategoryColors(colors.errorContainer, colors.onErrorContainer),
+        enabled = enabled,
     )
 }
 

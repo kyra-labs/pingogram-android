@@ -111,6 +111,22 @@ class ChatAppearanceScreenTest {
     }
 
     @Test
+    fun `the text size slider goes down to 75 percent`() {
+        setScreen(ChatAppearance(textScale = 0.8f))
+
+        val slider = composeRule.onNodeWithContentDescription(string(R.string.settings_chat_text_size))
+        slider.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.ProgressBarRangeInfo,
+                ProgressBarRangeInfo(1f, 0f..LAST_TEXT_STEP, steps = LAST_TEXT_STEP.toInt() - 1),
+            ),
+        )
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+
+        assertEquals(listOf(ChatAppearance.MIN_TEXT_SCALE), scales)
+    }
+
+    @Test
     fun `the corners slider names the roundness and steps through the shape scale`() {
         setScreen()
 
@@ -135,7 +151,7 @@ class ChatAppearanceScreenTest {
     private companion object {
         val PHOTO = Wallpaper.Photo(1, WallpaperImage(FileRef(10, 0)), isBlurred = false)
 
-        /** The index of 130% among 85%, 90%, …, 130%. */
-        const val LAST_TEXT_STEP = 9f
+        /** The index of 130% among 75%, 80%, …, 130%. */
+        const val LAST_TEXT_STEP = 11f
     }
 }

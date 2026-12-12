@@ -157,7 +157,7 @@ internal fun AddWordRow(
             ) {
                 Text(
                     stringResource(R.string.settings_keyword_alerts_add),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },

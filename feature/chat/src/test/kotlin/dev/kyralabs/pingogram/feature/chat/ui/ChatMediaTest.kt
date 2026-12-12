@@ -122,7 +122,7 @@ class ChatMediaTest : ChatViewModelHarness() {
 
             send(viewModel, ChatEvent.DownloadFile(documentFile), ChatEvent.CancelDownload(documentFile))
 
-            assertEquals(listOf("download:$documentFile:Requested", "cancel:$documentFile"), files.calls)
+            assertEquals(listOf("downloadFromMessage:$documentFile:1", "cancel:$documentFile"), files.calls)
         }
 
     @Test

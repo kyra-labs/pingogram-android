@@ -34,7 +34,7 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 
 /**
  * A page's master switch, the one that turns the page's feature on or off, as a card at the top of the page
- * (`docs/DESIGN_SYSTEM.md` §13.10, "Master switch"): [title] in `titleMediumEmphasized` over [summary] in `bodyMedium`
+ * (`docs/DESIGN_SYSTEM.md` §13.10, "Master switch"): [title] in `titleMedium` over [summary] in `bodyMedium`
  * where it has one, and a [CheckSwitch] at the end, on `primaryContainer` / `onPrimaryContainer` with full corners. As
  * Android's Settings draws its own, it is at least `sizes.masterSwitchMinHeight` tall, its text starts
  * `spacing.extraExtraLarge` in and its switch ends `spacing.large` from the end. The whole card toggles it, with a
@@ -72,7 +72,7 @@ internal fun SettingsHeroSwitch(
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.onPrimaryContainer) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium)
             }
         }
