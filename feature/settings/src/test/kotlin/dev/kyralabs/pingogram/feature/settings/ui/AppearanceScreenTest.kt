@@ -31,8 +31,8 @@ import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
 import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
-import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.Contrast
+import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
@@ -276,7 +276,7 @@ class AppearanceScreenTest {
     }
 
     @Test
-    fun `the Chat wallpaper row names the theme-color wallpaper while the account has none, and opens the wallpaper page`() {
+    fun `with no account wallpaper the Chat wallpaper row names the theme color and opens the page`() {
         setScreen(AppearanceSettings(chat = ChatAppearance(wallpaper = ChatWallpaper.Primary)))
 
         composeRule
