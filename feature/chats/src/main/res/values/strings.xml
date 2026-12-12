@@ -310,6 +310,30 @@
     <string name="unanswered_reply">Reply</string>
     <!-- The button at the end of a chat on the Unanswered page; %1$s: the chat's name, read by screen readers -->
     <string name="unanswered_dismiss">Dismiss %1$s</string>
+    <!-- The Downloads page (REQUIREMENTS.md "Downloads"): the files the user downloaded with a tap, across chats. -->
+    <!-- A file's name where it has none -->
+    <string name="downloads_kind_photo">Photo</string>
+    <string name="downloads_kind_video">Video</string>
+    <string name="downloads_kind_gif">GIF</string>
+    <string name="downloads_kind_audio">Audio</string>
+    <string name="downloads_kind_voice">Voice message</string>
+    <string name="downloads_kind_video_note">Video message</string>
+    <string name="downloads_kind_file">File</string>
+    <!-- How much of a file came: %1$s and %2$s are sizes, e.g. "1.2 MB of 4.5 MB" -->
+    <string name="downloads_progress">%1$s of %2$s</string>
+    <!-- A paused file's progress on its row; %1$s: how much came, e.g. "1.2 MB of 4.5 MB" -->
+    <string name="downloads_paused_progress">Paused · %1$s</string>
+    <!-- A row's second line: %1$s the chat's name, %2$s the progress or the size, e.g. "Ada · 1.2 MB of 4.5 MB" -->
+    <string name="downloads_detail">%1$s · %2$s</string>
+    <!-- A downloaded file's second line: the chat's name, its size and when it finished -->
+    <string name="downloads_detail_finished">%1$s · %2$s · %3$s</string>
+    <!-- A row for screen readers: the file's name, the chat's name and the progress or the size -->
+    <string name="downloads_a11y_downloading">%1$s, %2$s, %3$s, downloading</string>
+    <string name="downloads_a11y_paused">%1$s, %2$s, %3$s, paused</string>
+    <string name="downloads_a11y_downloaded">%1$s, %2$s, %3$s, downloaded %4$s</string>
+    <string name="downloads_show_in_chat">Show in chat</string>
+    <string name="downloads_pause">Pause</string>
+    <string name="downloads_resume">Resume</string>
     <string name="new_chat">New chat</string>
     <string name="new_chat_back">Back</string>
     <string name="new_chat_group">New group</string>
