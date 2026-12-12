@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FileUpload
+import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.SendingState
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
@@ -38,9 +39,9 @@ import kotlinx.coroutines.launch
 /**
  * The files of a conversation's voice messages, songs and documents, for [ChatViewModel]: their states through
  * [FileRepository.observe], and the downloads the user taps in [scope], as transfers that continue in the background
- * ([DownloadPriority.Requested]). A failed request goes to [onError]. Playing
- * a voice message or song downloads its file through [ChatPlayback]. The uploads of the messages being sent from this
- * device come through [FileRepository.observeUpload] ([uploadsOf]).
+ * and, with their message, on the downloads list ([FileRepository.downloadFromMessage]). A failed request goes to
+ * [onError]. Playing a voice message or song downloads its file through [ChatPlayback]. The uploads of the messages
+ * being sent from this device come through [FileRepository.observeUpload] ([uploadsOf]).
  */
 internal class ChatFiles(
     private val repository: FileRepository,
@@ -96,7 +97,17 @@ internal class ChatFiles(
                 }
             }.distinctUntilChanged()
 
-    fun download(fileId: Int) = request { download(fileId, DownloadPriority.Requested) }
+    /** The user asked to download [fileId], of [message] where it is loaded ([holding]); without it, off the list. */
+    fun download(
+        fileId: Int,
+        message: Message?,
+    ) = request {
+        if (message == null) {
+            download(fileId, DownloadPriority.Requested)
+        } else {
+            downloadFromMessage(fileId, message.chatId, message.id)
+        }
+    }
 
     fun cancelDownload(fileId: Int) = request { cancelDownload(fileId) }
 
@@ -126,6 +137,20 @@ internal fun ChatItem.Bubble.uploadsIn(uploads: ImmutableMap<Long, MessageUpload
 }
 
 private val NoUploads: ImmutableMap<Long, MessageUpload> = persistentMapOf()
+
+/**
+ * The message among these holding [fileId], a file a tap downloads (one of a photo's sizes, a video's, a GIF's, a
+ * voice message's, a song's or a document's); null where none is loaded.
+ */
+internal fun List<Message>.holding(fileId: Int): Message? =
+    firstOrNull { message ->
+        val content = message.content
+        if (content is MessageContent.Photo) {
+            content.photo.sizes.any { it.file.id == fileId }
+        } else {
+            content.uploadFileId == fileId || content.downloadableFileId == fileId
+        }
+    }
 
 private val NoStates: PersistentMap<Int, FileState> = persistentMapOf()
 

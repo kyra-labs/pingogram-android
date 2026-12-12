@@ -33,7 +33,9 @@ import kotlin.reflect.KClass
  * observed file has a state of its own, so an update wakes only that file's observers (`docs/PERFORMANCE.md` §3).
  * Observing a file again asks TDLib, which answers from memory, unless the file was last seen downloaded in full: up
  * to [MAX_COMPLETED_FILES] of those are remembered, and show at once, until an update says otherwise. Downloads the
- * user asked for ([DownloadPriority.Requested]) go through [TdlibTransferRepository], which follows them as transfers.
+ * user asked for ([DownloadPriority.Requested]) go through [TdlibTransferRepository], which follows them as transfers;
+ * those of a message ([downloadFromMessage]) also go on TDLib's downloads list (`addFileToDownloads`), as
+ * [TdlibDownloadsRepository.add] puts them.
  */
 @AccountScoped
 class TdlibFileRepository
@@ -89,6 +91,27 @@ class TdlibFileRepository
             val function = TdApi.DownloadFile(fileId, priority.tdlibPriority, 0, 0, false)
             return client.request(function).map {}
         }
+
+        /** On the downloads list with its message; as a plain [download] if TDLib does not take it on the list. */
+        override suspend fun downloadFromMessage(
+            fileId: Int,
+            chatId: Long,
+            messageId: Long,
+        ): Outcome<Unit> =
+            when (val added = addToDownloads(fileId, chatId, messageId)) {
+                is Outcome.Success -> added
+                is Outcome.Failure -> download(fileId, DownloadPriority.Requested)
+            }
+
+        private suspend fun addToDownloads(
+            fileId: Int,
+            chatId: Long,
+            messageId: Long,
+        ): Outcome<Unit> =
+            transfers.follow(fileId) {
+                val priority = DownloadPriority.Requested.tdlibPriority
+                client.request(TdApi.AddFileToDownloads(fileId, chatId, messageId, priority))
+            }
 
         override suspend fun cancelDownload(fileId: Int): Outcome<Unit> =
             client.request(TdApi.CancelDownloadFile(fileId, false)).map {}

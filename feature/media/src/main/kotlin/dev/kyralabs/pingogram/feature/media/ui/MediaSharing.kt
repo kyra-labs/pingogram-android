@@ -100,18 +100,19 @@ internal class MediaSharing(
     /**
      * Shares, saves or copies the current item, once its file is there; a Save asks for the storage permission first
      * where that is needed. Nothing while another action waits, where the item cannot be saved, or for a Copy of
-     * anything but a photo.
+     * anything but a photo. The item it acts on, null where nothing starts.
      */
-    fun start(action: MediaAction) {
+    fun start(action: MediaAction): Target? {
         val target =
             current?.takeIf { canSave(it.messageId) && (action != MediaAction.Copy || it.media is ViewerMedia.Image) }
-        if (target == null || pending.value != null) return
+        if (target == null || pending.value != null) return null
         if (action == MediaAction.Save && sharedStorage.needsStoragePermission()) {
             permission.ask(target.messageId)
         } else {
             pending.value = Pending(target.messageId, action)
             runPending()
         }
+        return target
     }
 
     /** The current item's download failed (the viewer shows the error): nothing waits for it any more. */

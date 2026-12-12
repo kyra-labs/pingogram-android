@@ -184,7 +184,7 @@ class FakeChatMediaRepository : ChatMediaRepository {
 class FakeFileRepository : FileRepository {
     val files = MutableStateFlow<Map<Int, FileState>>(emptyMap())
 
-    /** `download:<id>:<priority>` and `cancel:<id>`, in order. */
+    /** `download:<id>:<priority>`, `downloadFromMessage:<id>:<message id>` and `cancel:<id>`, in order. */
     val calls = mutableListOf<String>()
 
     var onDownload: suspend (Int) -> Outcome<Unit> = { Outcome.Success(Unit) }
@@ -206,6 +206,15 @@ class FakeFileRepository : FileRepository {
         priority: DownloadPriority,
     ): Outcome<Unit> {
         calls += "download:$fileId:$priority"
+        return onDownload(fileId)
+    }
+
+    override suspend fun downloadFromMessage(
+        fileId: Int,
+        chatId: Long,
+        messageId: Long,
+    ): Outcome<Unit> {
+        calls += "downloadFromMessage:$fileId:$messageId"
         return onDownload(fileId)
     }
 

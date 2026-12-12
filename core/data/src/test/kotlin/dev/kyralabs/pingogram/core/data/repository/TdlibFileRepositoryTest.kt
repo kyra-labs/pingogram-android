@@ -308,9 +308,43 @@ class TdlibFileRepositoryTest {
             assertEquals(emptyList<TdApi.CancelDownloadFile>(), client.sentOf<TdApi.CancelDownloadFile>())
         }
 
+    @Test
+    fun `downloadFromMessage puts the file on the downloads list with its message, as the user's download`() =
+        runTest {
+            client.on(TdApi.CancelDownloadFile::class, TdResult.Success(TdApi.Ok()))
+            client.on(TdApi.AddFileToDownloads::class) { TdResult.Success(downloading(downloadedSize = 0)) }
+            val repository = repository()
+
+            val result = repository.downloadFromMessage(FILE_ID, CHAT_ID, MESSAGE_ID)
+            repository.cancelShownDownload(FILE_ID)
+
+            val sent = client.sentOf<TdApi.AddFileToDownloads>().single()
+            assertEquals(Outcome.Success(Unit), result)
+            assertEquals(
+                listOf<Any>(FILE_ID, CHAT_ID, MESSAGE_ID, 32),
+                listOf(sent.fileId, sent.chatId, sent.messageId, sent.priority),
+            )
+            assertEquals(emptyList<TdApi.DownloadFile>(), client.sentOf<TdApi.DownloadFile>())
+            assertEquals(emptyList<TdApi.CancelDownloadFile>(), client.sentOf<TdApi.CancelDownloadFile>())
+        }
+
+    @Test
+    fun `a file TDLib does not take on the downloads list downloads all the same`() =
+        runTest {
+            client.on(TdApi.AddFileToDownloads::class, TdResult.Failure(TdError(400, "Invalid message")))
+            client.on(TdApi.DownloadFile::class) { TdResult.Success(downloading(downloadedSize = 0)) }
+
+            val result = repository().downloadFromMessage(FILE_ID, CHAT_ID, MESSAGE_ID)
+
+            assertEquals(Outcome.Success(Unit), result)
+            assertEquals(listOf(FILE_ID), client.sentOf<TdApi.DownloadFile>().map { it.fileId })
+        }
+
     private companion object {
         const val FILE_ID = 7
         const val OTHER_FILE_ID = 8
+        const val CHAT_ID = 42L
+        const val MESSAGE_ID = 1_048_576L
         const val SIZE = 2_048L
         const val PATH = "/files/photos/7.jpg"
     }

@@ -2,7 +2,6 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.Outcome
-import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
@@ -83,12 +82,12 @@ internal class ChatSaving(
     ) {
         saving =
             scope.launch {
-                val toSave = messages.mapNotNull { it.fileFor(target) }
+                val toSave = messages.mapNotNull { message -> message.fileFor(target)?.let { message to it } }
                 var announced = false
                 val saved =
-                    toSave.mapNotNull { file ->
+                    toSave.mapNotNull { (message, file) ->
                         val path =
-                            downloadedPath(file.fileId) {
+                            downloadedPath(message, file.fileId) {
                                 if (!announced) onEffect(SelectionEffect.Saving)
                                 announced = true
                             }
@@ -123,10 +122,11 @@ internal class ChatSaving(
         }
 
     /**
-     * The path of file [fileId] once it is on the device, downloading it first if needed ([onDownload] is told then);
-     * null for a file TDLib cannot download, or whose download fails or stops.
+     * The path of file [fileId], [message]'s, once it is on the device, downloading it first if needed ([onDownload] is
+     * told then); null for a file TDLib cannot download, or whose download fails or stops.
      */
     private suspend fun downloadedPath(
+        message: Message,
         fileId: Int,
         onDownload: () -> Unit,
     ): String? {
@@ -142,14 +142,20 @@ internal class ChatSaving(
 
             else -> {
                 onDownload()
-                download(fileId)
+                download(message, fileId)
             }
         }
     }
 
-    /** Downloads file [fileId]: its path once it is on the device; null if the download fails or stops. */
-    private suspend fun download(fileId: Int): String? {
-        if (files.download(fileId, DownloadPriority.Requested) is Outcome.Failure) return null
+    /**
+     * Downloads file [fileId], on the downloads list with [message]: its path once it is on the device; null if the
+     * download fails or stops.
+     */
+    private suspend fun download(
+        message: Message,
+        fileId: Int,
+    ): String? {
+        if (files.downloadFromMessage(fileId, message.chatId, message.id) is Outcome.Failure) return null
         var wasActive = false
         return files
             .observe(fileId)
