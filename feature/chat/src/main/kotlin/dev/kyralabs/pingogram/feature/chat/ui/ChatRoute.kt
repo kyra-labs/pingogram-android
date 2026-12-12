@@ -94,6 +94,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.menu.LocalChatMenuEnd
 import dev.kyralabs.pingogram.feature.chat.ui.menu.rememberChatMenu
 import dev.kyralabs.pingogram.feature.chat.ui.muted.ChatMutedWordsViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.muted.MutedMessages
+import dev.kyralabs.pingogram.feature.chat.ui.nowplaying.LocalNowPlayingBar
+import dev.kyralabs.pingogram.feature.chat.ui.nowplaying.NowPlayingViewModel
+import dev.kyralabs.pingogram.feature.chat.ui.nowplaying.rememberNowPlayingSlot
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.LocalPinnedMessagesLauncher
 import dev.kyralabs.pingogram.feature.chat.ui.reminders.LocalReminderChips
@@ -352,6 +355,17 @@ internal fun ConversationRoute(
     ListenEffects(listenViewModel, snackbarHostState)
     val listenBar = rememberListenSlot(listenViewModel)
     val listenToUnread = rememberListenToUnread(listenViewModel)
+    // What plays from another chat, or from this one while its message is off the screen: the player pill (NA-01);
+    // its two lines show the message here, or open its chat at it.
+    val nowPlaying: NowPlayingViewModel = hiltViewModel()
+    val nowPlayingBar =
+        rememberNowPlayingSlot(nowPlaying.state, chatId, viewModel.visibleMessageIds, nowPlaying::onEvent) { chat, id ->
+            if (chat == chatId) {
+                viewModel.onEvent(ChatEvent.OpenReply(id))
+            } else {
+                currentOnOpenMessage?.invoke(chat, id) ?: currentOnOpenChat(chat)
+            }
+        }
     // A tapped custom emoji opens its pack while Settings allows it (REQUIREMENTS.md FR-X29).
     EmojiPackEffects(emojiPackViewModel, snackbarHostState)
     val emojiPackOpener = rememberEmojiPackOpener(emojiPackViewModel)
@@ -386,6 +400,7 @@ internal fun ConversationRoute(
     CompositionLocalProvider(
         LocalKeywordMatchBar provides keywordMatch,
         LocalListenBar provides listenBar,
+        LocalNowPlayingBar provides nowPlayingBar,
         LocalListenToUnread provides listenToUnread,
         LocalOpenChatWallpaper provides openWallpaper,
         LocalEmojiPackOpener provides emojiPackOpener,
