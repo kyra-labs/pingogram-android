@@ -1041,4 +1041,11 @@
     <string name="chat_privacy_show">Show</string>
     <!-- The notification channel of what plays on in the background (NA-01), in Android's settings -->
     <string name="playback_channel">Voice messages and music</string>
+    <string name="now_playing_pane">Now playing</string>
+    <string name="now_playing_play">Play</string>
+    <string name="now_playing_pause">Pause</string>
+    <string name="now_playing_previous">Previous</string>
+    <string name="now_playing_next">Next</string>
+    <string name="now_playing_stop">Stop playing</string>
+    <string name="now_playing_open">Open in chat</string>
 </resources>

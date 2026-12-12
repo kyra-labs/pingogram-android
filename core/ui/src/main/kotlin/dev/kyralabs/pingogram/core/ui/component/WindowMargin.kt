@@ -18,12 +18,21 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
  */
 @Composable
 fun windowMargin(): Dp {
+    val spacing = MaterialTheme.spacing
+    return if (isCompactWindow()) spacing.windowMarginCompact else spacing.windowMarginMedium
+}
+
+/**
+ * Whether the window is compact: narrower than 600 dp, as phones in portrait are. Only crossing the breakpoint
+ * recomposes the caller, not every change of the window's size.
+ */
+@Composable
+fun isCompactWindow(): Boolean {
     val windowInfo = LocalWindowInfo.current
     val compact by remember(windowInfo) {
         derivedStateOf { windowInfo.containerDpSize.width < MEDIUM_WIDTH_LOWER_BOUND }
     }
-    val spacing = MaterialTheme.spacing
-    return if (compact) spacing.windowMarginCompact else spacing.windowMarginMedium
+    return compact
 }
 
 /**
