@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -341,16 +342,34 @@ private class FolderLists {
         lists.getOrPut(folderId) { movableContentOf { args: FolderListArgs -> FolderListContent(args) } }
 }
 
-/** What a folder's list shows: its indicator while loading, its empty state or error, or its chats. */
+/**
+ * What a folder's list shows: its indicator while loading, its empty state or error, or its chats. The crossfade
+ * between them is given only what it tells apart ([crossfadeState]): one value for any list of chats, so a change within
+ * the list (a row, the archive row, a forum's topics) reaches the list through [args] read inside, and the crossfade
+ * composes again only when the kind of content changes.
+ */
 @Composable
 private fun FolderListContent(args: FolderListArgs) {
-    val state = args.state
-    val onEvent = args.onEvent
-    val modifier = args.modifier
-    val contentPadding = args.contentPadding
+    FolderListCrossfade(args.state.content.crossfadeState(), rememberUpdatedState(args))
+}
+
+/**
+ * [FolderListContent]'s crossfade to [shown], each content reading [current] as it composes: given the same [shown]
+ * and the same [current], it skips, and only the content that reads what changed composes again.
+ */
+@Composable
+private fun FolderListCrossfade(
+    shown: Any,
+    current: State<FolderListArgs>,
+) {
     // Loading, empty, error and the chats crossfade into each other (audit MM-06); new chats in the list do not.
-    StateCrossfade(targetState = state.content, contentKey = { it::class }, label = "chatListContent") { content ->
-        when (content) {
+    StateCrossfade(targetState = shown, contentKey = { it::class }, label = "chatListContent") { shown ->
+        val args = current.value
+        val state = args.state
+        val onEvent = args.onEvent
+        val modifier = args.modifier
+        val contentPadding = args.contentPadding
+        when (shown) {
             ChatListContent.Loading -> {
                 val loading = stringResource(R.string.chat_list_loading)
                 Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) {
@@ -366,7 +385,7 @@ private fun FolderListContent(args: FolderListArgs) {
                 ChatListEmptyWithArchive(
                     archive = state.archive,
                     kind = state.kind,
-                    isFolder = content.isFolder,
+                    isFolder = shown.isFolder,
                     onEvent = onEvent,
                     modifier = modifier.padding(contentPadding),
                 ) { if (state.hasLockedChats) LockedChatsRow(enabled = true) }
@@ -374,34 +393,55 @@ private fun FolderListContent(args: FolderListArgs) {
 
             is ChatListContent.Error -> {
                 ChatListError(
-                    content = content,
+                    content = shown,
                     onRetry = { onEvent(ChatListEvent.Retry) },
                     modifier = modifier.padding(contentPadding),
                 )
             }
 
-            is ChatListContent.Content -> {
-                ChatList(
-                    items = content.items,
-                    pinnedCount = content.pinnedCount,
-                    communities = content.communities,
-                    state = state,
-                    stories = args.stories,
-                    listState = args.listState,
-                    contentPadding = contentPadding,
-                    openChatId = args.openChatId,
-                    active = args.active,
-                    onEvent = onEvent,
-                    modifier = modifier,
-                )
+            else -> {
+                // The chats as they are now; while they leave for another kind of content, as they last were.
+                val last = remember { LastChats() }
+                val content = (state.content as? ChatListContent.Content)?.also { last.content = it } ?: last.content
+                if (content != null) {
+                    ChatList(
+                        items = content.items,
+                        pinnedCount = content.pinnedCount,
+                        communities = content.communities,
+                        hasArchive = state.archive != null,
+                        archive = { current.value.state.archive },
+                        hasLockedChats = state.hasLockedChats,
+                        selection = state.selection,
+                        folderId = state.selectedFolderId,
+                        stories = args.stories,
+                        listState = args.listState,
+                        contentPadding = contentPadding,
+                        openChatId = args.openChatId,
+                        active = args.active,
+                        onEvent = onEvent,
+                        modifier = modifier,
+                    )
+                }
             }
         }
     }
 }
 
+/** The one state of the crossfade for any list of chats ([FolderListContent]); the other contents as they are. */
+private data object ShownChats
+
+private fun ChatListContent.crossfadeState(): Any = if (this is ChatListContent.Content) ShownChats else this
+
+/** The chats a list last showed, for the frames it leaves them in for another kind of content. */
+private class LastChats {
+    var content: ChatListContent.Content? = null
+}
+
 /**
- * The story rings ([stories]) and the archive row of [state], if any, then its chats ([items]) with the entries of
- * [communities] among them ([chatsWithCommunities]), keyed by id, each row
+ * The story rings ([stories]) and the archive row ([archive], while [hasArchive]), then the chats ([items]) with the
+ * entries of [communities] among them ([chatsWithCommunities]), keyed by id, and the locked chats' row while
+ * [hasLockedChats]. It takes only what its rows show, and its rows read nothing of the whole list but the [selection] and
+ * the open chat, so a change elsewhere (the archive row's count, the connection) does not run every row again. Each row
  * animating to its new place when the order changes and fading out when it leaves (archived, deleted). Outside
  * selection mode, [openChatId]'s row is open. While it is the list shown ([active]), it reports to
  * [ChatListEvent.NearEndChanged] whether the end is within [LOAD_MORE_THRESHOLD] rows: at once, on every change, afresh
@@ -415,7 +455,11 @@ private fun ChatList(
     items: ImmutableList<ChatListItemModel>,
     pinnedCount: Int,
     communities: ImmutableList<CommunityEntry>,
-    state: ChatListUiState,
+    hasArchive: Boolean,
+    archive: () -> ArchiveEntry?,
+    hasLockedChats: Boolean,
+    selection: ChatSelection?,
+    folderId: Int?,
     stories: (@Composable (Modifier) -> Unit)?,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -424,7 +468,6 @@ private fun ChatList(
     onEvent: (ChatListEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selection = state.selection
     val inset = listRowInset()
     val maxWidth = MaterialTheme.sizes.contentMaxWidth - inset * 2
     val rowMotion = MaterialTheme.motionScheme
@@ -434,7 +477,7 @@ private fun ChatList(
         contentPadding = remember(contentPadding, inset) { contentPadding.plusSides(inset) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        leadingRows(stories, state, hasPinned = pinnedCount > 0, onEvent) {
+        leadingRows(stories, hasArchive, archive, selection == null, hasPinned = pinnedCount > 0, onEvent) {
             Modifier.listRow(this, maxWidth, rowMotion)
         }
         val row: @Composable LazyItemScope.(
@@ -473,13 +516,13 @@ private fun ChatList(
                 row(item, segment, Modifier.groupGap(top = false, bottom = isLast).communityChatInset())
             },
         )
-        if (state.hasLockedChats) lockedChatsRow(selection == null) { Modifier.listRow(this, maxWidth, rowMotion) }
+        if (hasLockedChats) lockedChatsRow(selection == null) { Modifier.listRow(this, maxWidth, rowMotion) }
     }
     KeepTopShown(
         listState,
-        firstKey = firstRowKey(stories != null, state.archive != null, pinnedCount, items, communities),
+        firstKey = firstRowKey(stories != null, hasArchive, pinnedCount, items, communities),
     )
-    ReportNearEnd(listState, state.selectedFolderId, active, onEvent)
+    ReportNearEnd(listState, folderId, active, onEvent)
     ReportShownRows(listState, active, onEvent)
 }
 

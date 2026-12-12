@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsPreviewData
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsRow
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
 import org.junit.Assert.assertEquals
@@ -243,6 +244,36 @@ class ChatListRecompositionTest {
     }
 
     @Test
+    fun `a row changing reaches the list without composing the crossfade around it again`() {
+        setScreen(connection = ConnectionStatus.Ready)
+        rowChange++
+        repeat(SETTLE_FRAMES) { frame() }
+        counter.reset()
+
+        rowChange++
+        repeat(SETTLE_FRAMES) { frame() }
+
+        val recomposed = counter.recomposed
+        assertTrue(recomposed.toString(), recomposed.any { name -> ROW_FILES.any { it in name } })
+        assertEquals(emptyList<String>(), recomposed.filter { CROSSFADE in it })
+    }
+
+    @Test
+    fun `the archive row changing runs no chat row's item again`() {
+        setScreen(connection = ConnectionStatus.Ready, withArchive = true)
+        archiveUnread++
+        repeat(SETTLE_FRAMES) { frame() }
+        counter.reset()
+
+        archiveUnread++
+        repeat(SETTLE_FRAMES) { frame() }
+
+        val recomposed = counter.recomposed
+        assertTrue(recomposed.toString(), recomposed.any { ARCHIVE_ROW_FILE in it })
+        assertEquals(emptyList<String>(), recomposed.filter { CROSSFADE in it || ROW_ITEM in it || ROW in it })
+    }
+
+    @Test
     fun `the counter sees a recomposition`() {
         setScreen(connection = ConnectionStatus.Ready)
 
@@ -308,6 +339,9 @@ class ChatListRecompositionTest {
     /** Unread messages added to the first row, as a new message does. */
     private var rowChange by mutableStateOf(0)
 
+    /** The archive row's unread chats, which change while the row may be off screen. */
+    private var archiveUnread by mutableStateOf(1)
+
     private var summary by mutableStateOf(ChatListPreviewData.summary)
 
     /** The folder selected, which a swipe's [ChatListEvent.SelectFolder] changes, as the view model does. */
@@ -326,6 +360,7 @@ class ChatListRecompositionTest {
         connection: ConnectionStatus,
         withStories: Boolean = false,
         folderSwipe: Boolean = false,
+        withArchive: Boolean = false,
     ) {
         this.connection = connection
         val items =
@@ -360,6 +395,10 @@ class ChatListRecompositionTest {
                                         connection = this.connection,
                                         folderTabs = ChatListPreviewData.folders,
                                         selectedFolderId = selectedFolder,
+                                        archive =
+                                            ArchiveEntry(ARCHIVED, persistentListOf(), archiveUnread).takeIf {
+                                                withArchive
+                                            },
                                     ),
                                 onEvent = { if (it is ChatListEvent.SelectFolder) selectedFolder = it.folderId },
                                 listState = listState,
@@ -433,6 +472,14 @@ class ChatListRecompositionTest {
         /** Past the third of the width that selects the folder beside. */
         const val LANDING_DRAG = 0.6f
         const val ROW = "ChatRow"
+        const val ARCHIVED = 12
+
+        /** The crossfade between loading, empty, error and the chats ([StateCrossfade]). */
+        const val CROSSFADE = "StateCrossfade"
+
+        /** A chat row's item in the list, which runs again when the list's content changes. */
+        const val ROW_ITEM = "inlined\$itemsIndexed"
+        const val ARCHIVE_ROW_FILE = "ArchiveRowKt"
 
         /** The folder bar's files: the bar, its tabs, their chips and menu, and "Edit folders". */
         val BAR_FILES = listOf("FolderBarKt", "FolderTabsKt", "FolderChipsKt", "FolderTabMenuKt", "EditFoldersButtonKt")

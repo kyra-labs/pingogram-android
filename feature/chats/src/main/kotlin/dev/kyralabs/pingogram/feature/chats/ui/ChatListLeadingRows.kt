@@ -6,25 +6,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * The rows above the chats: the story rings, the archive row of [state] (enabled outside selection mode) and, with
- * [hasPinned], the "Pinned" header above the pinned chats' group. [rowModifier] places each as a row of the list.
+ * The rows above the chats: the story rings, the archive row while [hasArchive] ([archive], read in the row, and
+ * [enabled] outside selection mode) and, with [hasPinned], the "Pinned" header above the pinned chats' group.
+ * [rowModifier] places each as a row of the list.
  */
 internal fun LazyListScope.leadingRows(
     stories: (@Composable (Modifier) -> Unit)?,
-    state: ChatListUiState,
+    hasArchive: Boolean,
+    archive: () -> ArchiveEntry?,
+    enabled: Boolean,
     hasPinned: Boolean,
     onEvent: (ChatListEvent) -> Unit,
     rowModifier: LazyItemScope.() -> Modifier,
 ) {
-    val archive = state.archive
     if (stories != null) {
         item(key = STORIES_ROW, contentType = STORIES_ROW) { stories(rowModifier()) }
     }
-    if (archive != null) {
+    if (hasArchive) {
         item(key = ARCHIVE_ROW, contentType = ARCHIVE_ROW) {
+            // Read in the row's own composition: its count changing composes this row alone.
+            val entry = archive() ?: return@item
             ArchiveRow(
-                entry = archive,
-                enabled = state.selection == null,
+                entry = entry,
+                enabled = enabled,
                 onClick = { onEvent(ChatListEvent.OpenArchive) },
                 modifier = rowModifier(),
                 onStyle = { onEvent(ChatListEvent.SetArchiveRowStyle(it)) },
