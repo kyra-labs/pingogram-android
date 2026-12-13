@@ -2,31 +2,44 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.node.traverseDescendants
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLayoutResult
+import kotlinx.collections.immutable.toImmutableList
 
 /**
- * Marks a bubble's text, laid out as [layout] holds, as one whose link a long press on its row can find
- * ([linkUnder]): asked only when a long press needs it, never while the list scrolls (`docs/PERFORMANCE.md` §4).
+ * Marks a bubble's text, laid out as [layout] holds, as one whose links a long press on its row finds ([partUnder]):
+ * asked only when a long press needs it, never while the list scrolls (`docs/PERFORMANCE.md` §4).
  */
 internal fun Modifier.linkTarget(layout: TextLayoutHolder): Modifier = this then LinkTargetElement(layout)
 
-/**
- * The address of the link drawn at [windowPosition] in a text marked with [linkTarget] inside this node; null where
- * there is none.
- */
-internal fun DelegatableNode.linkUnder(windowPosition: Offset): String? {
-    var link: String? = null
-    traverseDescendants(LinkTargetNode.Key) { node ->
-        link = (node as? LinkTargetNode)?.linkAt(windowPosition)
-        if (link == null) TraverseDescendantsAction.ContinueTraversal else TraverseDescendantsAction.CancelTraversal
+/** The part drawn at [windowPosition] that is marked inside this node ([linkTarget]); null for none. */
+internal fun DelegatableNode.partUnder(windowPosition: Offset): PressedPart? {
+    var part: PressedPart? = null
+    traverseDescendants(PartTargetKey) { node ->
+        part = (node as? PartTargetNode)?.partAt(windowPosition)
+        if (part == null) TraverseDescendantsAction.ContinueTraversal else TraverseDescendantsAction.CancelTraversal
     }
-    return link
+    return part
+}
+
+private object PartTargetKey
+
+private abstract class PartTargetNode :
+    Modifier.Node(),
+    TraversableNode {
+    override val traverseKey: Any get() = PartTargetKey
+
+    /** The part drawn at [windowPosition], or null. */
+    abstract fun partAt(windowPosition: Offset): PressedPart?
 }
 
 private data class LinkTargetElement(
@@ -41,22 +54,61 @@ private data class LinkTargetElement(
 
 private class LinkTargetNode(
     var layout: TextLayoutHolder,
-) : Modifier.Node(),
-    TraversableNode {
-    override val traverseKey: Any get() = Key
-
-    /** The address of the link drawn at [windowPosition]: on a character of it, not in the space beside a line. */
-    fun linkAt(windowPosition: Offset): String? {
+) : PartTargetNode() {
+    /**
+     * The link drawn at [windowPosition], on a character of it, not in the space beside a line, with a box on each of
+     * its lines ([linkBoxes]).
+     */
+    override fun partAt(windowPosition: Offset): PressedPart? {
         val result = layout.result?.takeIf { isAttached } ?: return null
-        val position = requireLayoutCoordinates().windowToLocal(windowPosition)
+        val coordinates = requireLayoutCoordinates()
+        val position = coordinates.windowToLocal(windowPosition)
         val text = result.layoutInput.text
         // The offset nearest the point is before the character under it, or after it in its right half.
         val offset = result.getOffsetForPosition(position)
-        val near = listOf(offset, offset - 1).filter { it in text.indices }
-        val char = near.firstOrNull { position in result.getBoundingBox(it) }
-        val links = char?.let { text.getLinkAnnotations(it, it + 1) }.orEmpty()
-        return links.firstNotNullOfOrNull { (it.item as? LinkAnnotation.Url)?.url }
+        val near = listOf(offset, offset - 1)
+        val char = near.firstOrNull { it in text.indices && position in result.getBoundingBox(it) }
+        return char?.let { at ->
+            val link = text.getLinkAnnotations(at, at + 1).firstOrNull { it.item is LinkAnnotation.Url }
+            link?.let { linkBoxes(result, it, coordinates) }
+        }
     }
+}
 
-    companion object Key
+/**
+ * [link] as [result] draws it, in the window as [coordinates] place it: a box on each line it is on, for its highlight,
+ * and the box around them all, for its menu to open beside the whole link.
+ */
+private fun linkBoxes(
+    result: TextLayoutResult,
+    link: AnnotatedString.Range<LinkAnnotation>,
+    coordinates: LayoutCoordinates,
+): PressedPart.Link {
+    val url = (link.item as LinkAnnotation.Url).url
+    val boxes =
+        (result.getLineForOffset(link.start)..result.getLineForOffset(link.end - 1)).mapNotNull { line ->
+            lineBox(result, line, link.start, link.end)?.let { local ->
+                Rect(coordinates.localToWindow(local.topLeft), coordinates.localToWindow(local.bottomRight))
+            }
+        }
+    val around =
+        Rect(boxes.minOf { it.left }, boxes.minOf { it.top }, boxes.maxOf { it.right }, boxes.maxOf { it.bottom })
+    return PressedPart.Link(url, around, boxes.toImmutableList())
+}
+
+/**
+ * The box of the characters from [start] to [end] on [line] of [result], as tall as the line; null for none. Each
+ * character's own box, so a line's end, and text of either direction, count only where they are drawn.
+ */
+private fun lineBox(
+    result: TextLayoutResult,
+    line: Int,
+    start: Int,
+    end: Int,
+): Rect? {
+    val from = maxOf(start, result.getLineStart(line))
+    val to = minOf(end, result.getLineEnd(line, visibleEnd = true))
+    if (from >= to) return null
+    val chars = (from until to).map { result.getBoundingBox(it) }
+    return Rect(chars.minOf { it.left }, result.getLineTop(line), chars.maxOf { it.right }, result.getLineBottom(line))
 }

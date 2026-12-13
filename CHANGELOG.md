@@ -57,6 +57,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- A long press on a link in a message now shows that link's own menu, at the link: its full address, "Open link"
+  and "Copy link", on a menu that stands out from the chat, with the link highlighted while it is open. A long press
+  elsewhere on the message still shows the message's actions.
 - Tapping a sticker in a chat opens its sticker set at once. A sticker that belongs to no set still shows its time on
   a tap and reacts on a double tap.
 - The chat list no longer stutters a moment after it stops scrolling, and a forum's topics no longer load again

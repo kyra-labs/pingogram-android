@@ -37,30 +37,30 @@ import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
  * press or a right click needs it, never while the list scrolls.
  *
  * Where there is [onDragOut], a finger that moves beyond the touch slop after the long press calls it once, to drag
- * the element's files into another app (`docs/DESIGN_SYSTEM.md` §6 "Drag and drop"). Where there is [onPressedLink], it
- * gets the link of a text inside the element ([linkTarget]) the long press or the right click landed on, or null, just
- * before.
+ * the element's files into another app (`docs/DESIGN_SYSTEM.md` §6 "Drag and drop"). Where there is [onPressedPart], a
+ * long press or a right click that lands on a part of the element with actions of its own ([partUnder]: a link of its
+ * text) goes to it instead, with nothing dragged out.
  */
 internal fun Modifier.onLongPress(
     onLongPress: (Rect) -> Unit,
     onSecondaryClick: (Rect) -> Unit = onLongPress,
     onDragOut: (() -> Boolean)? = null,
-    onPressedLink: ((String?) -> Unit)? = null,
-): Modifier = this then LongPressElement(onLongPress, onSecondaryClick, onDragOut, onPressedLink)
+    onPressedPart: ((PressedPart) -> Unit)? = null,
+): Modifier = this then LongPressElement(onLongPress, onSecondaryClick, onDragOut, onPressedPart)
 
 private class LongPressElement(
     private val onLongPress: (Rect) -> Unit,
     private val onSecondaryClick: (Rect) -> Unit,
     private val onDragOut: (() -> Boolean)?,
-    private val onPressedLink: ((String?) -> Unit)?,
+    private val onPressedPart: ((PressedPart) -> Unit)?,
 ) : ModifierNodeElement<LongPressNode>() {
-    override fun create() = LongPressNode(onLongPress, onSecondaryClick, onDragOut, onPressedLink)
+    override fun create() = LongPressNode(onLongPress, onSecondaryClick, onDragOut, onPressedPart)
 
     override fun update(node: LongPressNode) {
         node.onLongPress = onLongPress
         node.onSecondaryClick = onSecondaryClick
         node.onDragOut = onDragOut
-        node.onPressedLink = onPressedLink
+        node.onPressedPart = onPressedPart
     }
 
     override fun equals(other: Any?): Boolean =
@@ -68,18 +68,18 @@ private class LongPressElement(
             other.onLongPress === onLongPress &&
             other.onSecondaryClick === onSecondaryClick &&
             other.onDragOut === onDragOut &&
-            other.onPressedLink === onPressedLink
+            other.onPressedPart === onPressedPart
 
     override fun hashCode(): Int =
         ((31 * onLongPress.hashCode() + onSecondaryClick.hashCode()) * 31 + onDragOut.hashCode()) * 31 +
-            onPressedLink.hashCode()
+            onPressedPart.hashCode()
 }
 
 private class LongPressNode(
     var onLongPress: (Rect) -> Unit,
     var onSecondaryClick: (Rect) -> Unit,
     var onDragOut: (() -> Boolean)?,
-    var onPressedLink: ((String?) -> Unit)?,
+    var onPressedPart: ((PressedPart) -> Unit)?,
 ) : DelegatingNode() {
     init {
         delegate(
@@ -90,21 +90,26 @@ private class LongPressNode(
                     if (down.isConsumed) return@awaitEachGesture
                     if (currentEvent.buttons.isSecondaryPressed) {
                         down.consume()
-                        pressedAt(down.position)
-                        onSecondaryClick(windowBounds())
+                        if (!pressedPart(down.position)) onSecondaryClick(windowBounds())
                         consumeUntilUp()
                     } else if (awaitLongPress(down)) {
-                        pressedAt(down.position)
-                        onLongPress(windowBounds())
-                        consumeUntilUp(dragFrom = down.position, onDrag = onDragOut)
+                        if (pressedPart(down.position)) {
+                            consumeUntilUp()
+                        } else {
+                            onLongPress(windowBounds())
+                            consumeUntilUp(dragFrom = down.position, onDrag = onDragOut)
+                        }
                     }
                 }
             },
         )
     }
 
-    private fun pressedAt(position: Offset) {
-        onPressedLink?.invoke(linkUnder(requireLayoutCoordinates().localToWindow(position)))
+    /** Whether a part with actions of its own is at [position], which then gets the press ([onPressedPart]). */
+    private fun pressedPart(position: Offset): Boolean {
+        val part = onPressedPart?.let { partUnder(requireLayoutCoordinates().localToWindow(position)) }
+        part?.let { onPressedPart?.invoke(it) }
+        return part != null
     }
 
     private fun windowBounds(): Rect {
@@ -132,12 +137,12 @@ internal fun Modifier.bubbleGestures(
         }
 
         swipe != null -> {
-            onLongPress(showActions, showActions.onSecondaryClick, dragOut, showActions.onPressedLink)
+            onLongPress(showActions, showActions.onSecondaryClick, dragOut, showActions.onPressedPart)
                 .swipeToReply(swipe, isRtl)
         }
 
         else -> {
-            onLongPress(showActions, showActions.onSecondaryClick, dragOut, showActions.onPressedLink)
+            onLongPress(showActions, showActions.onSecondaryClick, dragOut, showActions.onPressedPart)
         }
     }
 
@@ -146,8 +151,8 @@ internal fun Modifier.bubbleGestures(
  * row's place in the window by a long press, it lifts the message there for its floating menu where [lift] allows
  * ([MessageLiftState.lift]); called without one (screen readers' long click), the actions open in their sheet. A
  * mouse's secondary button ([onSecondaryClick]) and a key ([open] with the focus to give back) lift it the same way,
- * and the menu takes the focus, so that Esc closes it. A long press or a right click on a link of the message's text
- * ([onPressedLink]) opens the actions with that link.
+ * and the menu takes the focus, so that Esc closes it. A long press or a right click on a part of the message with
+ * actions of its own ([onPressedPart]) shows those alone, where [lift] shows such menus.
  */
 @Stable
 internal class ActionsOpener(
@@ -157,11 +162,21 @@ internal class ActionsOpener(
     private val lift: MessageLiftState,
     private val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
 ) : (Rect?) -> Unit {
-    /** The link the long press or right click that opens the actions next landed on; null for none. */
-    private var pressedLink: String? = null
-
-    /** The link of the message's text the next long press or right click landed on, or null. */
-    val onPressedLink: (String?) -> Unit = { link -> pressedLink = link }
+    /**
+     * A part with actions of its own the long press or the right click landed on: a link's menu opens at the link. Null
+     * where [lift] shows no such menus, so that a long press there opens the message's actions wherever it lands.
+     */
+    val onPressedPart: ((PressedPart) -> Unit)? =
+        if (lift.showsPartMenus) {
+            { part ->
+                if (part is PressedPart.Link) {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    lift.showLink(part)
+                }
+            }
+        } else {
+            null
+        }
 
     /** A right click: lifted as by a long press, the menu taking the focus. */
     val onSecondaryClick: (Rect) -> Unit = { bounds -> open(bounds, takesFocus = true) }
@@ -176,9 +191,7 @@ internal class ActionsOpener(
     ) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         lift.lift(messageId, bounds, takesFocus, returnFocus, privacy)
-        val link = pressedLink.takeIf { bounds != null }
-        pressedLink = null
-        onEvent(ChatEvent.ShowMessageActions(messageId, link))
+        onEvent(ChatEvent.ShowMessageActions(messageId))
     }
 }
 

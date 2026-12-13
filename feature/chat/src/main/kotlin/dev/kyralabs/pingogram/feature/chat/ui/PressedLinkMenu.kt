@@ -62,13 +62,13 @@ internal fun PressedLinkMenu(
     val link = lift.link ?: return
     var container by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Box(Modifier.fillMaxSize().onPlaced { container = it }) {
-        // The link keeps a highlight, as a selection has, while its menu is open.
+        // The link keeps a highlight on each of its lines, as a selection has, while its menu is open.
         val highlight = LocalTextSelectionColors.current.backgroundColor
-        Box(
-            Modifier
-                .atWindowBounds(link.bounds) { container }
-                .background(highlight, MaterialTheme.shapes.extraSmall),
-        ) {
+        val shape = MaterialTheme.shapes.extraSmall
+        link.highlight.forEach { box ->
+            Box(Modifier.atWindowBounds(box) { container }.background(highlight, shape))
+        }
+        Box(Modifier.atWindowBounds(link.bounds) { container }) {
             DropdownMenuPopup(expanded = container != null, onDismissRequest = lift::closeLink) {
                 LinkMenuGroup(link.url, maxWidth = menuWidth(link.bounds)) { event ->
                     lift.closeLink()
@@ -104,8 +104,10 @@ private fun LinkMenuGroup(
     maxWidth: Dp,
     onChoose: (ChatEvent) -> Unit,
 ) {
-    val labelPadding = MenuDefaults.DropdownMenuGroupLabelHorizontalPadding
+    // The label's start padding at its end too, as a long address reaches it (Material's end padding is narrower).
     val direction = LocalLayoutDirection.current
+    val labelInset = MenuDefaults.DropdownMenuGroupLabelHorizontalPadding.calculateStartPadding(direction)
+    val labelPadding = PaddingValues(start = labelInset, end = labelInset)
     val address =
         rememberLinkAddress(
             url = url,
@@ -121,7 +123,10 @@ private fun LinkMenuGroup(
         shadowElevation = MenuDefaults.ShadowElevation,
     ) {
         // A set width, as a group's label is otherwise no wider than an item can be; the items then fill the group.
-        MenuDefaults.DropdownMenuGroupLabel(Modifier.width(address.width + labelPadding.horizontal(direction))) {
+        MenuDefaults.DropdownMenuGroupLabel(
+            modifier = Modifier.width(address.width + labelInset * 2),
+            padding = labelPadding,
+        ) {
             Text(address.text, maxLines = ADDRESS_LINES, overflow = TextOverflow.Clip)
         }
         LinkMenuItem(R.string.message_action_open_link, R.drawable.ic_open_in_new, index = 0) {

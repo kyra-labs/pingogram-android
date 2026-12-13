@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,9 +23,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * The menu of a long-pressed link ([PressedLinkMenu], [MessageLiftState.link]): over the conversation, its address
- * over "Open link" and "Copy link", which act on that link alone and close it; an address too long for two lines
- * keeps its start and its end.
+ * The menu of a long-pressed link ([PressedLinkMenu], [ActionsOpener.onPressedPart]): over the conversation, its
+ * address over "Open link" and "Copy link", which act on that link alone and close it; the message's own actions do
+ * not open. Where its lift shows no such menus, a long press anywhere keeps opening the message's actions.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -35,7 +37,21 @@ class PressedLinkMenuTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ChatEvent>()
+    private val haptics = mutableListOf<HapticFeedbackType>()
     private val lift = MessageLiftState(showsPartMenus = true)
+
+    private fun opener(lift: MessageLiftState) =
+        ActionsOpener(
+            messageId = MESSAGE,
+            onEvent = { events += it },
+            haptics =
+                object : HapticFeedback {
+                    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                        haptics += hapticFeedbackType
+                    }
+                },
+            lift = lift,
+        )
 
     private fun setScreen() {
         composeRule.setContent {
@@ -44,6 +60,23 @@ class PressedLinkMenuTest {
             }
         }
         composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `a long-pressed link opens its own menu, with a haptic, and not the message's actions`() {
+        val showLink = requireNotNull(opener(lift).onPressedPart)
+
+        showLink(PressedPart.Link(URL, BOUNDS))
+
+        assertEquals(PressedPart.Link(URL, BOUNDS), lift.link)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+        assertEquals(listOf<ChatEvent>(), events)
+        assertNull(lift.anchor)
+    }
+
+    @Test
+    fun `where links have no menus, the long press keeps opening the message's actions`() {
+        assertNull(opener(MessageLiftState()).onPressedPart)
     }
 
     @Test
@@ -94,6 +127,7 @@ class PressedLinkMenuTest {
     ): String = RuntimeEnvironment.getApplication().getString(id)
 
     private companion object {
+        const val MESSAGE = 25L
         const val URL = "https://example.org/page"
         val BOUNDS = Rect(40f, 300f, 240f, 340f)
         val LONG_URL = "https://example.org/" + "path/".repeat(60) + "end"
