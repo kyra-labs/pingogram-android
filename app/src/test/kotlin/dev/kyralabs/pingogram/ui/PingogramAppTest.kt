@@ -865,10 +865,14 @@ class PingogramAppTest {
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
     }
 
-    /** No navigation tab shows: a page's own selectable rows and chips do not count. */
+    /**
+     * The navigation bar does not show. Its Settings tab stands for it: search's own tabs share the bar's Chats and
+     * Contacts labels, and a page's selectable rows and chips are not tabs.
+     */
     private fun assertNoNavigation() {
         val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-        composeRule.onAllNodes(isSelectable() and isTab).assertCountEquals(0)
+        val settings = hasText(string(R.string.nav_settings)) or hasContentDescription(string(R.string.nav_settings))
+        composeRule.onAllNodes(isSelectable() and isTab and settings).assertCountEquals(0)
     }
 
     /** Waits for [id]'s text: the login flow and the chat list get their state from a background dispatcher. */

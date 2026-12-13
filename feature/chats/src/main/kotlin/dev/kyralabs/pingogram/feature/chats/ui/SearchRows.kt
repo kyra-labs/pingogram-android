@@ -110,6 +110,9 @@ internal fun SearchChatSegment(
         leadingContent = { ChatAvatar(item, title, colors.containerColor) },
         trailingContent = chatTrailing(title, onRemove),
         supportingContent = subtitle?.let { text -> { ChatSubtitle(text) } },
+        // Material tops the avatar and the end in rows past a height meant for three lines; a chat's row has two at
+        // most, however large the font, so they stay centred as at 100%.
+        verticalAlignment = Alignment.CenterVertically,
         colors = colors,
         content = { ChatTitle(title, item.isSecret, item.badge, item.isMuted, isUnread = false) },
     )

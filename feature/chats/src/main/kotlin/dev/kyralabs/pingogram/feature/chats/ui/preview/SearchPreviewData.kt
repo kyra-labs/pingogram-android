@@ -16,7 +16,6 @@ import dev.kyralabs.pingogram.feature.chats.ui.SearchSection
 import dev.kyralabs.pingogram.feature.chats.ui.SearchUiState
 import dev.kyralabs.pingogram.feature.chats.ui.TitleBadge
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -170,8 +169,6 @@ internal object SearchPreviewData {
                 global = SearchSection.Items(global),
                 messages = MessageSection(SearchSection.Items(messages), canLoadMore = true),
             ),
-            // Messages counted by this search, photos and videos by an earlier one under Media (999+ on the chip).
-            counts = persistentMapOf(SearchFilter.Messages to 128, SearchFilter.Media to 1_204),
         )
 
     val loading =
@@ -247,6 +244,34 @@ internal object SearchPreviewData {
 
     /** The Media filter without a query, in chats without photos or videos. */
     val noMedia = media(SearchSection.Items(persistentListOf()))
+
+    /** The Contacts tab without a query: every contact, by name. */
+    val allContacts =
+        SearchUiState(
+            content =
+                SearchContent.Results(
+                    query = "",
+                    highlight = MatchHighlight.of(""),
+                    chats = SearchSection.Items(persistentListOf()),
+                    contacts =
+                        SearchSection.Items(
+                            persistentListOf(
+                                chat(4, "Adam Sedgwick", username("sedgwick")),
+                                chat(10, "Alan Turing", username("turing")),
+                                chat(6, "Charles Babbage"),
+                                chat(12, "Emmy Noether", username("noether"), isOnline = true),
+                                chat(8, "Grace Hopper", username("grace"), isOnline = true),
+                                chat(11, "Hedy Lamarr"),
+                                chat(13, "Katherine Johnson", username("katherine")),
+                                chat(9, "Mary Somerville"),
+                            ),
+                        ),
+                    global = SearchSection.Items(persistentListOf()),
+                    messages = MessageSection(SearchSection.Items(persistentListOf())),
+                    filter = SearchFilter.Contacts,
+                ),
+            filter = SearchFilter.Contacts,
+        )
 
     private fun posts(
         prompt: PostsPrompt,

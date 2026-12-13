@@ -11,65 +11,56 @@ import dev.kyralabs.pingogram.core.ui.text.MatchHighlight
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chats.R
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
 
 /**
- * Everything global search shows below its search field (`REQUIREMENTS.md` FR-L6): the [filter] chosen with the chips
- * under the field, with the [counts] TDLib gave for some of them, then suggestions while the query is empty, the
- * results of the query otherwise. The query itself lives in the search field.
- *
- * [counts]: about how many messages, photos and videos, or links match the query, by chip, from the searches already
- * made for it (`docs/DESIGN_SYSTEM.md` §6 "Global search"); none for a chip not searched yet, and none at all while
- * locked chats are hidden, whose messages TDLib's counts would include.
+ * Everything global search shows below its search field (`REQUIREMENTS.md` FR-L6): the tab ([filter]) in view, then
+ * suggestions while the query is empty, the results of the query otherwise. The query itself lives in the search
+ * field.
  */
 @Immutable
 data class SearchUiState(
     val content: SearchContent = SearchContent.Suggestions(),
-    val filter: SearchFilter = SearchFilter.All,
-    val counts: ImmutableMap<SearchFilter, Int> = persistentMapOf(),
+    val filter: SearchFilter = SearchFilter.Chats,
 )
 
 /**
- * The filter chips under the search field (`docs/DESIGN_SYSTEM.md` §6, "Global search"), [label]led, each choosing the
- * sections search shows: every section, chats (the user's and public ones), contacts, or messages, all of them or only
- * photos and videos ([Media]) or links ([Links]). Media and links show even without a query: every one in the chats.
+ * Global search's tabs, in their order (`docs/DESIGN_SYSTEM.md` §13.4 "Tabs"), [label]led, each choosing what search
+ * finds: chats, contacts, public chats and messages ([Chats]), contacts, posts of public channels, or messages with
+ * photos and videos ([Media]) or links ([Links]). Contacts, media and links show without a query too: all of them.
  */
 enum class SearchFilter(
     @param:StringRes val label: Int,
 ) {
-    All(R.string.search_filter_all),
     Chats(R.string.search_filter_chats),
     Contacts(R.string.search_filter_contacts),
-    Messages(R.string.search_filter_messages),
+    Posts(R.string.search_filter_posts),
     Media(R.string.search_filter_media),
     Links(R.string.search_filter_links),
-    Posts(R.string.search_filter_posts),
     ;
 
     /** Searches the user's chats and public chats. */
-    val searchesChats: Boolean get() = this == All || this == Chats
+    val searchesChats: Boolean get() = this == Chats
 
     /** Searches the contacts. */
-    val searchesContacts: Boolean get() = this == All || this == Contacts
+    val searchesContacts: Boolean get() = this == Chats || this == Contacts
 
     /** Which messages it searches; null for none. */
     val messages: MessageSearchFilter?
         get() =
             when (this) {
-                All, Messages -> MessageSearchFilter.All
+                Chats -> MessageSearchFilter.All
                 Media -> MessageSearchFilter.PhotoAndVideo
                 Links -> MessageSearchFilter.Url
-                Chats, Contacts, Posts -> null
+                Contacts, Posts -> null
             }
 
-    /** Finds something without a query too: every photo and video, or every link. */
-    val searchesWithoutQuery: Boolean get() = this == Media || this == Links
+    /** Finds something without a query too: every contact, every photo and video, or every link. */
+    val searchesWithoutQuery: Boolean get() = this == Contacts || this == Media || this == Links
 
     companion object {
-        /** The filter named [name], as saved; [All] for anything else. */
-        fun of(name: String?): SearchFilter = entries.firstOrNull { it.name == name } ?: All
+        /** The tab named [name], as saved; [Chats] for anything else. */
+        fun of(name: String?): SearchFilter = entries.firstOrNull { it.name == name } ?: Chats
     }
 }
 
@@ -109,7 +100,7 @@ sealed interface SearchContent {
         val contacts: SearchSection<SearchChatItem>,
         val global: SearchSection<SearchChatItem>,
         val messages: MessageSection,
-        val filter: SearchFilter = SearchFilter.All,
+        val filter: SearchFilter = SearchFilter.Chats,
         val posts: PostsPrompt = PostsPrompt.None,
         val postsLeft: UiText? = null,
     ) : SearchContent {

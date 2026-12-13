@@ -2,12 +2,9 @@ package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -21,17 +18,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.ChipShapes
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,16 +83,14 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.preview.SearchPreviewData
 import dev.kyralabs.pingogram.feature.chats.ui.preview.SearchPreviewStates
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Global search (`REQUIREMENTS.md` FR-L6; `docs/DESIGN_SYSTEM.md` §6, "Global search"): the expanded search bar, its
- * field at the top, the filter chips under it, and the results below. Full screen on compact and medium windows, a
+ * field at the top, the tabs under it, and the results below. Full screen on compact and medium windows, a
  * destination pushed above the tabs; docked in the Chats tab's list pane on expanded ones (`SearchPane`).
  *
  * - **Search bar**: Material 3 Expressive's expanded search bar, from its parts: the search bar's
@@ -107,18 +100,19 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   `SearchBar`: as a navigation destination, that window would stay above the conversation a result pushes until
  *   search left the composition, and would sit outside Navigation's predictive back. Every edit of the field goes to
  *   [SearchEvent.QueryChanged]; the keyboard closes on the search action and once the results are scrolled.
- * - **Filters**: a row of [FilterChip]s under the field ([SearchFilter]: All, Chats, Contacts, Messages, Media, Links)
- *   with the chips' expressive press shapes, scrolling sideways where they do not fit; a chip sends
- *   [SearchEvent.FilterChanged].
+ * - **Tabs** ([SearchTabRow]) under the field, one [SearchFilter] each, over a `HorizontalPager` of their pages: the
+ *   page settled on sends [SearchEvent.FilterChanged], and only its page shows the results; the others are empty
+ *   until they settle, as only the tab in view searches.
  * - **Progress**: while anything searches ([SearchContent.isSearching]), one `LinearWavyProgressIndicator` over the
- *   divider below the chips, after [LoadingIndicatorDelay] so that fast answers never flash it, fading in on the
+ *   divider below the tabs, after [LoadingIndicatorDelay] so that fast answers never flash it, fading in on the
  *   default effects spring. It overlaps the divider rather than taking space, so the list never moves for it.
  * - **Results** ([SearchResultsList]): the suggestions, or the sections of the query's results; an empty state before
  *   anything was ever searched or opened ([SearchContent.Suggestions.isEmpty]), and when the query (or, without one,
- *   the Media or Links filter) found nothing.
+ *   the Contacts, Media or Links tab) found nothing.
  * - **Screen readers** hear the number of results once every section has searched (the divider's polite live region).
- * - **Layout**: edge to edge, the list ending above the keyboard; on wide windows the field, the chips and the list
- *   keep a comfortable width ([sizes][dev.kyralabs.pingogram.core.ui.theme.PingogramSizes.contentMaxWidth]), centred.
+ * - **Layout**: edge to edge, the list ending above the keyboard; on wide windows the field and the list keep a
+ *   comfortable width ([sizes][dev.kyralabs.pingogram.core.ui.theme.PingogramSizes.contentMaxWidth]), centred, and
+ *   the tabs run across the header from where the field starts.
  *
  * Stateless: [SearchRoute] hoists the view model and the field's state, and focuses the field on entry through
  * [focusRequester].
@@ -133,7 +127,6 @@ internal fun SearchScreen(
     focusRequester: FocusRequester = remember { FocusRequester() },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
-    topPeople: ImmutableList<SearchChatItem> = persistentListOf(),
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val currentOnEvent by rememberUpdatedState(onEvent)
@@ -142,6 +135,19 @@ internal fun SearchScreen(
     }
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { keyboard?.hide() }
+    }
+    val pagerState = rememberPagerState(initialPage = state.filter.ordinal) { SearchFilter.entries.size }
+    LaunchedEffect(pagerState) {
+        // The page settled on searches; a page only passed through on the way does not.
+        snapshotFlow { pagerState.settledPage }
+            .drop(1)
+            .collect { page -> currentOnEvent(SearchEvent.FilterChanged(SearchFilter.entries[page])) }
+    }
+    LaunchedEffect(state.filter) {
+        // A tab restored after process death arrives after the first frame; a swipe in progress wins.
+        if (pagerState.settledPage != state.filter.ordinal && !pagerState.isScrollInProgress) {
+            pagerState.scrollToPage(state.filter.ordinal)
+        }
     }
     Scaffold(
         modifier = modifier,
@@ -153,12 +159,10 @@ internal fun SearchScreen(
             Column(Modifier.headerBackground(headerColor, headerShape, MaterialTheme.spacing.small)) {
                 SearchHeader(
                     textFieldState = textFieldState,
-                    filter = state.filter,
-                    counts = state.counts,
+                    pagerState = pagerState,
                     focusRequester = focusRequester,
                     onBack = onBack,
                     onEvent = onEvent,
-                    topPeople = topPeople,
                 )
                 ResultCountDivider(state.content, Color.Transparent)
             }
@@ -167,24 +171,32 @@ internal fun SearchScreen(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets.union(WindowInsets.ime),
     ) { innerPadding ->
-        SearchBody(state.content, onEvent, listState, innerPadding)
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            key = { SearchFilter.entries[it] },
+        ) { page ->
+            // Only the tab whose search is shown has content; a neighbour swiped into view searches once it settles.
+            if (page == state.filter.ordinal) {
+                SearchBody(state.content, onEvent, listState, innerPadding)
+            } else {
+                Box(Modifier.fillMaxSize())
+            }
+        }
     }
 }
 
 /**
- * The search field, then the filter chips with [filter] selected and their [counts], at most
+ * The search field, then the tabs over [pagerState]'s pages, at most
  * [contentMaxWidth][dev.kyralabs.pingogram.core.ui.theme.PingogramSizes.contentMaxWidth] wide and below the status bar.
  */
-@Suppress("LongParameterList") // The chips' filter and counts, not the whole state: new results skip the header.
 @Composable
 private fun SearchHeader(
     textFieldState: TextFieldState,
-    filter: SearchFilter,
-    counts: ImmutableMap<SearchFilter, Int>,
+    pagerState: PagerState,
     focusRequester: FocusRequester,
     onBack: () -> Unit,
     onEvent: (SearchEvent) -> Unit,
-    topPeople: ImmutableList<SearchChatItem> = persistentListOf(),
 ) {
     Column(
         modifier =
@@ -210,8 +222,7 @@ private fun SearchHeader(
             },
             modifier = width.padding(horizontal = MaterialTheme.spacing.medium).focusRequester(focusRequester),
         )
-        HeaderPeople(topPeople, onEvent, width)
-        SearchFilters(filter, counts, onSelect = { onEvent(SearchEvent.FilterChanged(it)) }, modifier = width)
+        SearchTabRow(pagerState, Modifier.fillMaxWidth())
     }
 }
 
@@ -263,46 +274,7 @@ private fun SearchField(
 }
 
 /**
- * The filter chips (`docs/DESIGN_SYSTEM.md` §6, "Global search"): one [FilterChip] per [SearchFilter], [selected]
- * selected, each morphing its shape when pressed ([FilterChipDefaults.shapes]), in a row that scrolls sideways where
- * they do not fit, bringing the selected one into view; choosing one calls [onSelect]. A chip TDLib gave a count for
- * ([counts]) shows it after its label ([ChipLabel]).
- */
-@Composable
-private fun SearchFilters(
-    selected: SearchFilter,
-    counts: ImmutableMap<SearchFilter, Int>,
-    onSelect: (SearchFilter) -> Unit,
-    modifier: Modifier,
-) {
-    val spacing = MaterialTheme.spacing
-    // The chosen chip scrolls into view, e.g. Links restored after process death on a narrow phone.
-    val selectedChip = remember { BringIntoViewRequester() }
-    LaunchedEffect(selected) { selectedChip.bringIntoView() }
-    val chipShapes = searchChipShapes()
-    val chipColors = searchChipColors()
-    Row(
-        modifier =
-            modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = spacing.large, vertical = spacing.extraSmall),
-        horizontalArrangement = Arrangement.spacedBy(spacing.small),
-    ) {
-        SearchFilter.entries.forEach { filter ->
-            FilterChip(
-                selected = filter == selected,
-                onClick = { onSelect(filter) },
-                label = { ChipLabel(stringResource(filter.label), counts[filter]) },
-                shapes = chipShapes,
-                colors = chipColors,
-                modifier = if (filter == selected) Modifier.bringIntoViewRequester(selectedChip) else Modifier,
-            )
-        }
-    }
-}
-
-/**
- * The search bar's divider below the chips, with the progress indicator over it while anything searches
+ * The search bar's divider below the tabs, with the progress indicator over it while anything searches
  * ([SearchProgress]). It tells screen readers how many results the query found once every section has searched, in
  * a polite live region: a node on screen, as live regions must be, and named only then.
  */

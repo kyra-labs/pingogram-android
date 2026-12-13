@@ -57,6 +57,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Search has tabs under the field in place of the chips: Chats, Contacts, Posts, Media and Links. Swipe between them or
+  tap one. Contacts lists all your contacts before you type, and suggested people now sit above your recent searches
+  on Chats. The result counts are gone.
 - Tapping a sticker in a chat opens its sticker set at once. A sticker that belongs to no set still shows its time on
   a tap and reacts on a double tap.
 - The chat list no longer stutters a moment after it stops scrolling, and a forum's topics no longer load again
