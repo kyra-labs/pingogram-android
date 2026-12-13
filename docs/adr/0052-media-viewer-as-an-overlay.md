@@ -1,6 +1,6 @@
 # 0052. A smooth open and close for the media viewer
 
-- Status: proposed (2026-12-13), for the owner to decide
+- Status: accepted (owner, 2026-12-13): option (a); Q-03's springs stay
 - Concerns `core:ui` (`OverlayNavigator.kt`'s `OverlayHost` and `OverlayEntry`, `SharedMedia.kt`,
   `SharedMediaViewport.kt`), `feature:media` (the viewer's first state and its photo page), `feature:chat` (what a
   bubble hands to the viewer), `docs/PERFORMANCE.md` §4 and §9, `docs/DESIGN_SYSTEM.md` §5.1 (Q-03), and the earlier
@@ -110,8 +110,8 @@ The clip is a fourth problem, separate from timing: the photo is cut to the mess
 4. **The transform ends when it stops moving.**
    - The bounds, clip and corner springs keep the scheme's stiffness and damping, with a visibility threshold of half
      a pixel (a hundredth for fractions). Closing ends at about 0.55 s and opening at about 0.75 s.
-   - **For the owner:** the opening could also move on the default spatial spring, as the closing does, which changes
-     Q-03 for the viewer. Opening would then end at about 0.55 s, with the photo all but in place at about 0.3 s.
+   - Moving the opening to the default spatial spring, as the closing does, would end it at about 0.55 s. That changes
+     Q-03 for the viewer, and the owner kept Q-03 (see Decision).
    - The full-size photo would start decoding once the way in settles, with the bubble's decoded copy drawn during
      the flight, if PR 4's trace confirms that the RenderThread's 26 ms in frames 5–6 is its upload.
 
@@ -122,7 +122,7 @@ The clip is a fourth problem, separate from timing: the photo is cut to the mess
 | 1 | Opening: first state from the bubble, the transition started at the first composition, chrome a frame later | about 250 lines | tap → first transform frame ≤ 17 ms (2 frames); frame 0 ≤ 8.3 ms |
 | 2 | Closing: alpha 0 instead of unplaced | about 80 lines | back → first transform frame ≤ 17 ms; frame 0 ≤ 8.3 ms |
 | 3 | The clip follows the scrim | about 80 lines | no frame of the photo over a bar (unit test of the clip, the owner's eye) |
-| 4 | Springs settle at half a pixel; full size after the way in; (owner) the opening's spring | about 80 lines | `overlayEnter` and `overlayExit` ≤ 600 ms |
+| 4 | Springs settle at half a pixel; full size after the way in | about 80 lines | `overlayEnter` and `overlayExit` ≤ 600 ms |
 
 Nothing in it adds a dependency or changes another entry point's path. A link, a notification or a profile's media
 opens and closes as it does today, and gains PRs 2–4.
@@ -153,22 +153,21 @@ The viewer opened from a conversation would be composed by the chat screen, abov
 **Cost:** about 5–6 PRs and 1,500 lines, plus the four fixes of (a), and the MV-01 to MV-05 behaviour (the gate, the
 cover, the paused animations) built again inside the chat.
 
-## Decision (recommended)
+## Decision
 
-**(a)**, in the order above, each PR measured on the S24 Ultra with `media-viewer.sh`, the gaps query and
-`OpenMediaBenchmark` before it merges.
-
-- It goes at the four measured causes directly, at about a fifth of (b)'s size.
-- It keeps one viewer for every entry point.
-- (b) would still need all four fixes and would add a second lifecycle for the viewer.
+1. **(a): the viewer stays an app-level overlay.** Four PRs, in this order: the opening's hand-off from the bubble,
+   the conversation hidden at alpha 0 instead of unplaced, the clip following the scrim, and springs that stop at half
+   a pixel. Each is measured on the S24 Ultra with `OpenMediaBenchmark` (and `media-viewer.sh` with the gaps query)
+   against the targets under Consequences before it merges.
+   - It goes at the four measured causes directly, at about a fifth of (b)'s size.
+   - It keeps one viewer for every entry point.
+   - (b) would still need all four fixes and would add a second lifecycle for the viewer.
+2. **Q-03 stays.** The photo grows on the slow spatial spring and shrinks back on the default one. On the slow
+   spring with a half-pixel threshold, the opening is estimated at about 0.75 s, over the 600 ms target. If the
+   opening still misses 600 ms after PR 4, its measured numbers are reported to the owner and Q-03 is weighed again
+   then.
 
 If the measures after PR 4 still show a freeze, (b) can be weighed again with those numbers.
-
-The owner decides:
-
-1. (a) or (b).
-2. Whether the opening moves on the default spatial spring (faster, a change to Q-03 for the viewer) or keeps the
-   slow one (still shortened by the half-pixel threshold).
 
 ## Consequences
 
