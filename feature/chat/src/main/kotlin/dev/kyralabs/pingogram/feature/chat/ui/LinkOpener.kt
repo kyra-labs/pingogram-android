@@ -4,20 +4,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
+import dev.kyralabs.pingogram.core.domain.model.isTelegramLink
 import dev.kyralabs.pingogram.core.ui.link.openUnchanged
 import dev.kyralabs.pingogram.core.ui.link.rememberAppUriHandler
 
 /**
- * Opens a link of a message with the platform's handler. A link no app opens (a `tg://` link on a device without an
- * app for it) does nothing; Pingogram resolves Telegram's own links itself later (M4).
+ * Opens a tapped link of a message with the app's handler ([rememberUriOpener]), which opens Telegram's own links
+ * ([isTelegramLink]) in Pingogram. Where [lift] shows the parts' menus (the conversation and its pinned page), any
+ * other link, which leaves Pingogram, is asked about first ([MessageLiftState.askToOpen], [TappedLinkDialog]). A link
+ * no app opens does nothing.
  */
 @Composable
-internal fun rememberLinkOpener(): LinkInteractionListener {
+internal fun rememberLinkOpener(lift: MessageLiftState): LinkInteractionListener {
     val openUri = rememberUriOpener()
-    return remember(openUri) {
+    return remember(openUri, lift) {
         LinkInteractionListener { link ->
             val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
-            openUri(url)
+            if (lift.showsPartMenus && !isTelegramLink(url)) lift.askToOpen(url) else openUri(url)
         }
     }
 }

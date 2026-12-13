@@ -773,6 +773,7 @@
     <string name="bot_alert_ok">OK</string>
     <string name="bot_link_title">Open this link?</string>
     <string name="bot_link_open">Open</string>
+    <string name="link_dialog_close">Close</string>
     <string name="bot_dialog_cancel">Cancel</string>
     <!-- %1$s is the site's domain, e.g. "example.org". -->
     <string name="bot_login_title">Open %1$s?</string>

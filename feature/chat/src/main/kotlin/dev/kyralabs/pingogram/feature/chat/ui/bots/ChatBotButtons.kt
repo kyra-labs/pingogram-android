@@ -28,6 +28,7 @@ import dev.kyralabs.pingogram.core.ui.text.fullName
 import dev.kyralabs.pingogram.feature.chat.ui.BotButtonEffect
 import dev.kyralabs.pingogram.feature.chat.ui.BotButtonEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
+import dev.kyralabs.pingogram.feature.chat.ui.ReplyEffect
 import dev.kyralabs.pingogram.feature.chat.ui.UnsupportedButton
 import dev.kyralabs.pingogram.feature.chat.ui.bot.MiniAppOpener
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
@@ -68,8 +69,8 @@ import kotlinx.coroutines.launch
  * - **Callback with password**: first the 2-step verification password ([BotButtonDialog.Password], typed into
  *   [password], never kept in saved state and cleared when done), sent with the button's data; a wrong one is said in
  *   the question.
- * - **Link**: a Telegram link, or a link the button shows as its text, opens at once ([ChatEffect.OpenUrl]); any other
- *   only once the user confirmed it ([BotButtonDialog.OpenLink]), as its text may hide where it goes.
+ * - **Link**: a Telegram link, which opens in Pingogram, opens at once ([ChatEffect.OpenUrl]); any other only once
+ *   the user confirmed it ([BotButtonDialog.OpenLink]), which can copy it instead ([ReplyEffect.CopyLink]).
  * - **Login link**: asks Telegram what it needs ([BotButtonRepository.loginUrlInfo]) with the button's progress: a
  *   link opens as a link does; a login asks the user ([BotButtonDialog.Login]), who may open the link without logging
  *   in, or log in, letting the bot send them messages if they agree.
@@ -147,6 +148,7 @@ internal class ChatBotButtons(
         when (event) {
             is BotButtonEvent.Press -> press(event.messageId, event.position)
             BotButtonEvent.OpenLink -> confirmLink()
+            BotButtonEvent.CopyLink -> copyLink()
             is BotButtonEvent.Login -> login(event.logIn, event.allowWriteAccess)
             BotButtonEvent.SubmitPassword -> submitPassword()
             BotButtonEvent.DismissDialog -> dismissDialog()
@@ -176,7 +178,7 @@ internal class ChatBotButtons(
         button: InlineKeyboardButton,
     ) {
         when (val type = button.type) {
-            is InlineKeyboardButtonType.Url -> openLink(type.url, shownText = button.text)
+            is InlineKeyboardButtonType.Url -> openLink(type.url)
             is InlineKeyboardButtonType.LoginUrl -> loginUrl(target, type)
             is InlineKeyboardButtonType.Callback -> callback(target, type.data)
             is InlineKeyboardButtonType.CallbackWithPassword -> askPassword(target, type.data)
@@ -186,14 +188,11 @@ internal class ChatBotButtons(
         }
     }
 
-    /** Opens [url] at once where it cannot mislead (a Telegram link, or the text it is shown as); else asks first. */
-    private fun openLink(
-        url: String,
-        shownText: String?,
-    ) {
+    /** Opens [url] at once where it stays in Pingogram (a Telegram link); else asks first. */
+    private fun openLink(url: String) {
         when {
             url.isBlank() -> onEffect(ChatEffect.ActionUnavailable)
-            isTelegramLink(url) || shownText?.trim() == url.trim() -> onEffect(ChatEffect.OpenUrl(url))
+            isTelegramLink(url) -> onEffect(ChatEffect.OpenUrl(url))
             else -> openDialog.value = BotButtonDialog.OpenLink(url)
         }
     }
@@ -202,6 +201,12 @@ internal class ChatBotButtons(
         val dialog = openDialog.value as? BotButtonDialog.OpenLink ?: return
         openDialog.value = null
         onEffect(ChatEffect.OpenUrl(dialog.url))
+    }
+
+    private fun copyLink() {
+        val dialog = openDialog.value as? BotButtonDialog.OpenLink ?: return
+        openDialog.value = null
+        onEffect(ReplyEffect.CopyLink(dialog.url))
     }
 
     private fun callback(
@@ -277,7 +282,7 @@ internal class ChatBotButtons(
                             if (value.skipConfirmation && value.url.isNotBlank()) {
                                 onEffect(ChatEffect.OpenUrl(value.url))
                             } else {
-                                openLink(value.url, shownText = null)
+                                openLink(value.url)
                             }
                         }
 

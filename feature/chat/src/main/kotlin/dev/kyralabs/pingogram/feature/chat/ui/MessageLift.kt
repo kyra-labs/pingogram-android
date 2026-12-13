@@ -45,7 +45,8 @@ internal data class LiftAnchor(
  * tests), every long press lifts.
  *
  * Where it [showsPartMenus] (the conversation and its pinned page), a long press on a link or a bot's button of a
- * message opens that part's own menu instead ([link]).
+ * message opens that part's own menu instead ([link]), and a tap on a link of a message's text that would leave
+ * Pingogram asks first ([tappedLink]).
  */
 @Stable
 internal class MessageLiftState(
@@ -92,6 +93,23 @@ internal class MessageLiftState(
         anchor = lifted
         this.takesFocus = lifted != null && takesFocus
         this.returnFocus = returnFocus.takeIf { lifted != null }
+    }
+
+    /**
+     * The link of a message's text that was tapped, which "Open this link?" asks about ([TappedLinkDialog]) until it
+     * closes; null for none.
+     */
+    var tappedLink by mutableStateOf<String?>(null)
+        private set
+
+    /** Asks whether to open [url], a link of a message's text that was tapped. */
+    fun askToOpen(url: String) {
+        tappedLink = url
+    }
+
+    /** "Open this link?" is gone. */
+    fun closeTappedLink() {
+        tappedLink = null
     }
 
     /** Opens the menu of [link], at the link. */

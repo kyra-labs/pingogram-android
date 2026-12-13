@@ -102,6 +102,9 @@ internal object BotButtonsPreviewData {
     /** The password question after a wrong password. */
     val passwordWrong = BotButtonDialog.Password(UiText.Plain("@pollbot"), error = DomainError.PasswordInvalid)
 
+    /** The open link question of the "Results" button. */
+    val openLink = BotButtonDialog.OpenLink(RESULTS_URL)
+
     /** The login question of a site that also asks to send messages. */
     val login =
         BotButtonDialog.Login(

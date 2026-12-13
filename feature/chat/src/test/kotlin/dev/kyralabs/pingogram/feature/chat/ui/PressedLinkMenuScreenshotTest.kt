@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,7 +26,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Goldens of a long-pressed link's menu (`docs/DESIGN_SYSTEM.md` §6 "Message actions"), opened by a real long press:
- * on a link of a message's text, light and dark, and at 200% font scale; and on a bot's link button. Brand colors.
+ * on a link of a message's text, light and dark, and at 200% font scale; and on a bot's link button. And "Open this
+ * link?" after a tap on that link ([TappedLinkDialog]), light and dark, and at 200% font scale. Brand colors.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -49,15 +51,26 @@ class PressedLinkMenuScreenshotTest {
     fun textLinkFontScale200() = captureTextLink("textLink.fontScale200")
 
     @Test
+    fun tappedLight() = captureTextLink("tapped.light", tap = true)
+
+    @Test
+    fun tappedDark() = captureTextLink("tapped.dark", ThemeMode.Dark, tap = true)
+
+    @Test
+    @Config(fontScale = FONT_SCALE_200)
+    fun tappedFontScale200() = captureTextLink("tapped.fontScale200", tap = true)
+
+    @Test
     fun buttonLight() = captureButton("button.light")
 
     @Test
     fun buttonDark() = captureButton("button.dark", ThemeMode.Dark)
 
-    /** Long-presses the start of the link that is the whole text of Ada's message. */
+    /** Long-presses, or taps if [tap], the start of the link that is the whole text of Ada's message. */
     private fun captureTextLink(
         name: String,
         themeMode: ThemeMode = ThemeMode.Light,
+        tap: Boolean = false,
     ) {
         val state =
             ChatPreviewData.privateChat.copy(
@@ -73,8 +86,8 @@ class PressedLinkMenuScreenshotTest {
                         ),
                     ),
             )
-        capture(name, state, themeMode, TIME) { Offset(TEXT_START.toPx(), TEXT_TOP.toPx()) }
-        assertEquals(LINK, lift.link?.url)
+        capture(name, state, themeMode, TIME, tap) { Offset(TEXT_START.toPx(), TEXT_TOP.toPx()) }
+        assertEquals(LINK, if (tap) lift.tappedLink else lift.link?.url)
     }
 
     /** Long-presses "Results", the link button at the start of the poll's second row, in its 48 dp row. */
@@ -94,6 +107,7 @@ class PressedLinkMenuScreenshotTest {
         state: ChatUiState,
         themeMode: ThemeMode,
         bubble: String,
+        tap: Boolean = false,
         at: TouchInjectionScope.() -> Offset,
     ) {
         composeRule.setContent {
@@ -102,7 +116,9 @@ class PressedLinkMenuScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription(bubble, substring = true).performTouchInput { longClick(at()) }
+        composeRule.onNodeWithContentDescription(bubble, substring = true).performTouchInput {
+            if (tap) click(at()) else longClick(at())
+        }
         composeRule.waitForIdle()
         captureScreenRoboImage(goldenPath(javaClass, name))
     }
