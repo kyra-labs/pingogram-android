@@ -49,6 +49,7 @@ class LinkTargetTest {
     private val parts = mutableListOf<PressedPart>()
     private val rowPresses = mutableListOf<Rect>()
     private val linkButton = MutableInteractionSource()
+    private val otherButton = MutableInteractionSource()
 
     private fun setRow() {
         val text =
@@ -65,7 +66,7 @@ class LinkTargetTest {
                     onTextLayout = { layout.result = it },
                 )
                 Box(Modifier.size(BUTTON_SIZE).testTag(LINK_BUTTON).buttonTarget(URL, linkButton))
-                Box(Modifier.size(BUTTON_SIZE).testTag(BUTTON).buttonTarget(null, MutableInteractionSource()))
+                Box(Modifier.size(BUTTON_SIZE).testTag(BUTTON).buttonTarget(null, otherButton))
             }
         }
     }
