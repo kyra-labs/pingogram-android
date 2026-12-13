@@ -117,6 +117,13 @@ internal class TopicAttachmentRepository(
         replyTo: ReplyTarget?,
     ) = attachments.sendSticker(chatId, sticker, options.copy(topic = topic), replyTo)
 
+    override suspend fun sendStickerImage(
+        chatId: Long,
+        uri: String,
+        options: SendOptions,
+        replyTo: ReplyTarget?,
+    ) = attachments.sendStickerImage(chatId, uri, options.copy(topic = topic), replyTo)
+
     override suspend fun sendAnimation(
         chatId: Long,
         animation: Animation,
