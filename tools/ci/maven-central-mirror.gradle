@@ -11,6 +11,8 @@ def notFromMavenCentral = { content ->
     content.excludeGroupByRegex 'com\\.google\\.android\\..*'
     content.excludeGroupByRegex 'com\\.google\\.firebase(\\..*)?'
     content.excludeGroupByRegex 'com\\.google\\.gms(\\..*)?'
+    // The Android test platform's protos (the baseline profile plugin needs them), on Google's repository only.
+    content.excludeGroupByRegex 'com\\.google\\.testing\\.platform(\\..*)?'
     content.excludeGroup 'org.drinkless'
 }
 def configure = { repos ->

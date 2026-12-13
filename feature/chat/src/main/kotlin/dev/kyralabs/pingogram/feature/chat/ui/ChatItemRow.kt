@@ -54,20 +54,8 @@ internal fun ChatItemRow(
             )
         }
 
-        is ChatItem.Service if item.birthday != null -> {
-            BirthdaySuggestionRow(item.id, item.birthday, modifier)
-        }
-
         is ChatItem.Service -> {
-            // "Wave", where the user can write and nothing is being selected (§13.6).
-            val canWave =
-                item.canWave && selectedIds == null && bubbleResources.shortcuts.canReply
-            ServiceMessageRow(
-                item,
-                modifier,
-                canCallBack = selectedIds == null,
-                onWave = if (canWave) ({ onEvent(ChatEvent.Wave(item.id)) }) else null,
-            )
+            ServiceItemRow(item, canAct = selectedIds == null, bubbleResources, onEvent, modifier)
         }
 
         is ChatItem.DateSeparator -> {
@@ -110,11 +98,29 @@ internal fun ChatItem.topSpacing(
 internal val ChatItem.contentType: Any
     get() =
         when (this) {
-            is ChatItem.Bubble -> if (isMuted) MUTED else BubbleContentType.of(this)
-            is ChatItem.Service -> if (birthday != null) BIRTHDAY else SERVICE
-            is ChatItem.DateSeparator -> DATE
-            is ChatItem.UnreadDivider -> UNREAD
-            is ChatItem.Sponsored -> SPONSORED
+            is ChatItem.Bubble -> {
+                if (isMuted) MUTED else BubbleContentType.of(this)
+            }
+
+            is ChatItem.Service -> {
+                when {
+                    call != null -> CALL
+                    birthday != null -> BIRTHDAY
+                    else -> SERVICE
+                }
+            }
+
+            is ChatItem.DateSeparator -> {
+                DATE
+            }
+
+            is ChatItem.UnreadDivider -> {
+                UNREAD
+            }
+
+            is ChatItem.Sponsored -> {
+                SPONSORED
+            }
         }
 
 /** The content types of bubbles: their side and their frame, whose layouts differ the most. */
@@ -143,9 +149,44 @@ private enum class BubbleContentType {
     }
 }
 
+/**
+ * A service message: a call of a private chat as its bubble, a birthday suggestion as its card, anything else as the
+ * pill. [canAct] is false while messages are selected: no call back and no "Wave".
+ */
+@Composable
+private fun ServiceItemRow(
+    item: ChatItem.Service,
+    canAct: Boolean,
+    bubbleResources: BubbleResources,
+    onEvent: (ChatEvent) -> Unit,
+    modifier: Modifier,
+) {
+    when {
+        item.call != null -> {
+            CallBubbleRow(item, item.call, bubbleResources.theme, modifier, canCallBack = canAct)
+        }
+
+        item.birthday != null -> {
+            BirthdaySuggestionRow(item.id, item.birthday, modifier)
+        }
+
+        else -> {
+            // "Wave", where the user can write and nothing is being selected (§13.6).
+            val canWave = item.canWave && canAct && bubbleResources.shortcuts.canReply
+            ServiceMessageRow(
+                item,
+                modifier,
+                canCallBack = canAct,
+                onWave = if (canWave) ({ onEvent(ChatEvent.Wave(item.id)) }) else null,
+            )
+        }
+    }
+}
+
 private const val SERVICE = "service"
 private const val MUTED = "muted"
 private const val BIRTHDAY = "birthday"
+private const val CALL = "call"
 private const val DATE = "date"
 private const val UNREAD = "unread"
 private const val SPONSORED = "sponsored"
