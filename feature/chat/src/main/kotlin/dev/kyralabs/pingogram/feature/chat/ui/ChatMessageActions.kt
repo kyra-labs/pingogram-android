@@ -114,16 +114,14 @@ internal class ChatMessageActions(
 
     /**
      * Opens the actions sheet of message [messageId] once TDLib told what it allows, at its reactions picker if
-     * [showsPicker] and the sheet has one, with "Open link" and "Copy link" first for the [link] of its text the long
-     * press landed on, and "Add to calendar" and "Open in maps" for what the device finds in its text ([findInText],
-     * asked only now, beside TDLib); then asks for the pictures of the custom emoji it shows. The sheet does not wait
-     * for the device's classifier, which can take a while, nor for the language detection that "Translate" needs:
-     * what they find joins the open sheet once found.
+     * [showsPicker] and the sheet has one, with "Add to calendar" and "Open in maps" for what the device finds in its
+     * text ([findInText], asked only now, beside TDLib); then asks for the pictures of the custom emoji it shows. The
+     * sheet does not wait for the device's classifier, which can take a while, nor for the language detection that
+     * "Translate" needs: what they find joins the open sheet once found.
      */
     fun show(
         messageId: Long,
         showsPicker: Boolean = false,
-        link: String? = null,
     ) {
         opening?.cancel()
         opening =
@@ -154,10 +152,9 @@ internal class ChatMessageActions(
                                 messageId = messageId,
                                 reactionsMessageId = reactionsMessage.id,
                                 reactions = quick,
-                                actions = sheetActions(link, actions, translation, TextFindings.None),
+                                actions = sheetActions(actions, translation, TextFindings.None),
                                 picker = picker,
                                 showsPicker = showsPicker && picker != null,
-                                link = link,
                                 findings = TextFindings.None,
                             )
                         mutableSheet.value = sheet
@@ -185,7 +182,7 @@ internal class ChatMessageActions(
         val join = {
             mutableSheet.update { open ->
                 open?.takeIf { it.messageId == sheet.messageId }?.copy(
-                    actions = sheetActions(sheet.link, actions, translated, findings),
+                    actions = sheetActions(actions, translated, findings),
                     findings = findings,
                 ) ?: open
             }
@@ -260,7 +257,7 @@ internal class ChatMessageActions(
     fun replyElsewhere(messageId: Long) =
         act(messageId, MessageAction.ReplyElsewhere) { _, _, _ -> onReplyElsewhere(messageId) }
 
-    /** Opens [url], the link of a message's text a long press landed on, as a tap on it would. */
+    /** Opens [url], from the menu of a long-pressed link ([PressedLinkMenu]), as a tap on it would. */
     fun openUrl(url: String) {
         dismiss()
         onEffect(ChatEffect.OpenUrl(url))
@@ -300,7 +297,7 @@ internal class ChatMessageActions(
         onEffect(ReplyEffect.OpenInMaps(address))
     }
 
-    /** Copies [url], the link of a message's text a long press landed on. */
+    /** Copies [url], from the menu of a long-pressed link ([PressedLinkMenu]). */
     fun copyUrl(url: String) {
         dismiss()
         onEffect(ReplyEffect.CopyLink(url))
@@ -531,17 +528,14 @@ internal class ChatMessageActions(
     }
 
     /**
-     * The sheet's actions: "Open link" and "Copy link" first for a [link], then the message's [actions] with its
-     * [translation] and what the device [found] in its text after copying or replying.
+     * The sheet's actions: the message's [actions] with its [translation] and what the device [found] in its text after
+     * copying or replying.
      */
     private fun sheetActions(
-        link: String?,
         actions: List<MessageAction>,
         translation: List<MessageAction>,
         found: TextFindings,
-    ): ImmutableList<MessageAction> =
-        ((if (link == null) emptyList() else LINK_ACTIONS) + actions.withTranslation(translation + found.actions))
-            .toImmutableList()
+    ): ImmutableList<MessageAction> = actions.withTranslation(translation + found.actions).toImmutableList()
 
     private companion object {
         /** Quick reactions at most: two rows of TDLib's reaction picker. */
@@ -551,9 +545,6 @@ internal class ChatMessageActions(
 
         /** The longest calendar event title taken from a message's first line. */
         const val MAX_EVENT_TITLE = 100
-
-        /** What a long press on a link offers for it, before the message's actions. */
-        val LINK_ACTIONS = listOf(MessageAction.OpenLink, MessageAction.CopyPressedLink)
     }
 }
 
