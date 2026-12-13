@@ -1,9 +1,11 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
@@ -13,6 +15,7 @@ import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.toSize
 import kotlinx.collections.immutable.toImmutableList
 
 /**
@@ -21,7 +24,16 @@ import kotlinx.collections.immutable.toImmutableList
  */
 internal fun Modifier.linkTarget(layout: TextLayoutHolder): Modifier = this then LinkTargetElement(layout)
 
-/** The part drawn at [windowPosition] that is marked inside this node ([linkTarget]); null for none. */
+/**
+ * Marks a bot's button as a part a long press on its bubble's row finds ([partUnder]): one that opens [url] has the
+ * link's actions, and its [pressed] source shows it pressed while they are open; one without ([url] null) has none.
+ */
+internal fun Modifier.buttonTarget(
+    url: String?,
+    pressed: MutableInteractionSource,
+): Modifier = this then ButtonTargetElement(url, pressed)
+
+/** The part drawn at [windowPosition] that is marked inside this node ([linkTarget], [buttonTarget]); null for none. */
 internal fun DelegatableNode.partUnder(windowPosition: Offset): PressedPart? {
     var part: PressedPart? = null
     traverseDescendants(PartTargetKey) { node ->
@@ -111,4 +123,31 @@ private fun lineBox(
     if (from >= to) return null
     val chars = (from until to).map { result.getBoundingBox(it) }
     return Rect(chars.minOf { it.left }, result.getLineTop(line), chars.maxOf { it.right }, result.getLineBottom(line))
+}
+
+private data class ButtonTargetElement(
+    val url: String?,
+    val pressed: MutableInteractionSource,
+) : ModifierNodeElement<ButtonTargetNode>() {
+    override fun create() = ButtonTargetNode(url, pressed)
+
+    override fun update(node: ButtonTargetNode) {
+        node.url = url
+        node.pressed = pressed
+    }
+}
+
+private class ButtonTargetNode(
+    var url: String?,
+    var pressed: MutableInteractionSource,
+) : PartTargetNode() {
+    override fun partAt(windowPosition: Offset): PressedPart? {
+        if (!isAttached) return null
+        val coordinates = requireLayoutCoordinates()
+        val bounds = Rect(coordinates.positionInWindow(), coordinates.size.toSize())
+        return when {
+            windowPosition !in bounds -> null
+            else -> url?.let { PressedPart.Link(it, bounds, pressed = pressed) } ?: PressedPart.Inert
+        }
+    }
 }

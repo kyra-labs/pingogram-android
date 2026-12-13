@@ -61,6 +61,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A long press on a link in a message now shows that link's own menu, at the link: its full address, "Open link"
   and "Copy link", on a menu that stands out from the chat, with the link highlighted while it is open. A long press
   elsewhere on the message still shows the message's actions.
+- A long press on a bot's button that opens a web page shows the same menu for that address, with the button held
+  pressed while it is open; a long press on any other bot button does nothing.
 - Search has tabs under the field in place of the chips: Chats, Contacts, Posts, Media and Links. Swipe between them or
   tap one. Contacts lists all your contacts before you type, and suggested people now sit above your recent searches
   on Chats. The result counts are gone.

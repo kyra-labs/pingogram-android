@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Rect
 import kotlinx.collections.immutable.ImmutableList
@@ -10,13 +11,18 @@ import kotlinx.collections.immutable.persistentListOf
 internal sealed interface PressedPart {
     /**
      * A link to [url] drawn at [bounds] in the window, where the press landed: its menu opens there. A link of a text
-     * keeps a highlight on every line it is on while the menu is open ([highlight], one box per line).
+     * keeps a highlight on every line it is on while the menu is open ([highlight], one box per line); a bot's button
+     * gives its [pressed] source instead, held pressed while the menu is open.
      */
     data class Link(
         val url: String,
         val bounds: Rect,
         val highlight: ImmutableList<Rect> = persistentListOf(),
+        val pressed: MutableInteractionSource? = null,
     ) : PressedPart {
         override fun toString() = "Link(…)"
     }
+
+    /** A part with no actions of its own, such as a bot's button that opens no link: its long press does nothing. */
+    data object Inert : PressedPart
 }

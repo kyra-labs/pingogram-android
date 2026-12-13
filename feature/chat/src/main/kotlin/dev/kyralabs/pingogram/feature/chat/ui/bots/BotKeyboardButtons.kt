@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui.bots
 
 import android.content.res.Resources
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -33,6 +35,7 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.BotButtonEvent
+import dev.kyralabs.pingogram.feature.chat.ui.buttonTarget
 import dev.kyralabs.pingogram.feature.chat.ui.preview.BotButtonsPreviewData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -47,8 +50,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * apart, so the targets do not overlap), labels in the
  * button's `labelLarge` as user content on one line. A button that opens a link or an inline query ends in a small
  * icon; one waiting for Telegram shows a `LoadingIndicator` there instead ([BotKeyboard.pending]). A tap goes to
- * [onPress]. Screen readers reach the buttons as the bubble's custom actions ([botButtonActions]), as the bubble is
- * read as one. A column of rows, measured once with the bubble's row (`docs/PERFORMANCE.md` §4).
+ * [onPress]; a long press on a button shows that button's actions alone ([buttonTarget]), holding it pressed while
+ * they are open. Screen readers reach the buttons as the bubble's custom actions ([botButtonActions]), as the bubble
+ * is read as one. A column of rows, measured once with the bubble's row (`docs/PERFORMANCE.md` §4).
  */
 @Composable
 internal fun BotKeyboardButtons(
@@ -109,13 +113,15 @@ private fun BotButton(
 ) {
     val height = ButtonDefaults.MinHeight
     val hasEnd = isPending || button.mark != BotButtonMark.None
+    val interactionSource = remember { MutableInteractionSource() }
     FilledTonalButton(
         onClick = onClick,
         shapes = shapes,
-        modifier = modifier.heightIn(min = height),
+        modifier = modifier.heightIn(min = height).buttonTarget(button.url, interactionSource),
         enabled = button.isEnabled,
         colors = button.tone.colors(),
         contentPadding = ButtonDefaults.contentPaddingFor(height, hasEndIcon = hasEnd),
+        interactionSource = interactionSource,
     ) {
         Text(
             text = button.text,

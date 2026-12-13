@@ -94,7 +94,7 @@ class ChatBotButtonsTest : ChatViewModelHarness() {
     @Nested
     inner class Keyboard {
         @Test
-        fun `shows the bot's buttons under the bubble, marked and toned as they act`() =
+        fun `shows the bot's buttons under the bubble, marked and toned as they act, a link's with its address`() =
             runViewModelTest {
                 val viewModel =
                     botConversation(
@@ -111,7 +111,9 @@ class ChatBotButtonsTest : ChatViewModelHarness() {
                         rows =
                             persistentListOf(
                                 persistentListOf(BotKeyboardButton("Vote")),
-                                persistentListOf(BotKeyboardButton("Site", BotButtonMark.Link)),
+                                persistentListOf(
+                                    BotKeyboardButton("Site", BotButtonMark.Link, url = "https://example.org"),
+                                ),
                                 persistentListOf(BotKeyboardButton("Share", BotButtonMark.SwitchInline)),
                                 persistentListOf(BotKeyboardButton("Delete", tone = BotButtonTone.Danger)),
                                 persistentListOf(BotKeyboardButton("Off", isEnabled = false)),

@@ -39,7 +39,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
  * Where there is [onDragOut], a finger that moves beyond the touch slop after the long press calls it once, to drag
  * the element's files into another app (`docs/DESIGN_SYSTEM.md` §6 "Drag and drop"). Where there is [onPressedPart], a
  * long press or a right click that lands on a part of the element with actions of its own ([partUnder]: a link of its
- * text) goes to it instead, with nothing dragged out.
+ * text, a bot's button) goes to it instead, with nothing dragged out.
  */
 internal fun Modifier.onLongPress(
     onLongPress: (Rect) -> Unit,
@@ -163,8 +163,9 @@ internal class ActionsOpener(
     private val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
 ) : (Rect?) -> Unit {
     /**
-     * A part with actions of its own the long press or the right click landed on: a link's menu opens at the link. Null
-     * where [lift] shows no such menus, so that a long press there opens the message's actions wherever it lands.
+     * A part with actions of its own the long press or the right click landed on: a link's menu opens at the link, and
+     * a part without actions (a bot's button that opens no link) takes the press and does nothing. Null where [lift]
+     * shows no such menus, so that a long press there opens the message's actions wherever it lands.
      */
     val onPressedPart: ((PressedPart) -> Unit)? =
         if (lift.showsPartMenus) {

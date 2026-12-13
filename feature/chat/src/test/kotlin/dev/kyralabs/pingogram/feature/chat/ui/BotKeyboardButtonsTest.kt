@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -10,8 +12,10 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -30,8 +34,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The buttons a bot attached under a message ([BotKeyboardButtons]): a tap sends the button's place, each keeps a 48 dp
- * touch target, a button the bot turned off takes no tap, and screen readers reach every button through the bubble's
- * custom actions, as the bubble is read as one.
+ * touch target, a long press on one shows its own actions (a link's) or none, a button the bot turned off takes no
+ * tap, and screen readers reach every button through the bubble's custom actions, as the bubble is read as one.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -53,6 +57,26 @@ class BotKeyboardButtonsTest {
         composeRule.onNodeWithText("Share poll").performClick()
 
         assertEquals(listOf(BotButtonPosition(0, 1), BotButtonPosition(1, 1)), pressed)
+    }
+
+    @Test
+    fun `a long press on a link button takes its actions, on another nothing, and neither is pressed`() {
+        val parts = mutableListOf<PressedPart>()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                Box(Modifier.onLongPress(onLongPress = {}, onPressedPart = { parts += it })) {
+                    BotKeyboardButtons(BotButtonsPreviewData.keyboard, onPress = { pressed += it })
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Results").performTouchInput { longClick() }
+        composeRule.onNodeWithText("👍 12").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+
+        assertEquals(BotButtonsPreviewData.RESULTS_URL, (parts.first() as PressedPart.Link).url)
+        assertEquals(PressedPart.Inert, parts.last())
+        assertEquals(listOf<BotButtonPosition>(), pressed)
     }
 
     @Test

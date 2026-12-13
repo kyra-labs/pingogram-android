@@ -43,6 +43,7 @@ private fun InlineKeyboardButton.toKeyboardButton(): BotKeyboardButton =
             },
         tone = style.tone(),
         isEnabled = type != InlineKeyboardButtonType.Disabled,
+        url = (type as? InlineKeyboardButtonType.Url)?.url?.takeIf { it.isNotBlank() },
     )
 
 /** The colors of a button of this style; also a reply keyboard's (`BotReplyKeyboard`). */
