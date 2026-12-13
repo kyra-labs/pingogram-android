@@ -121,9 +121,11 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-L4 Must: Swipe actions (archive, mark read / unread, pin, mute, delete) with haptics.
 - FR-L5 Must: Pull-to-refresh is *not* needed (TDLib pushes updates) — show a subtle connection
   state pill ("Connecting…", "Updating…", "Waiting for network") in the app bar instead.
-- FR-L6 Must: Search (global): chats, contacts, messages, via `searchChats`, `searchMessages`,
-  with recent searches, using the M3 search bar, opened from the search button of the Chats tab's header (owner
-  decision 2026-11-06; `docs/DESIGN_SYSTEM.md` §6 "Chat list top bar").
+- FR-L6 Must: Search (global), in tabs swiped between: Chats, Channels, Apps (bots and mini apps), Contacts, Posts,
+  Media, Downloads, Links, Files, Music and Voice, each showing everything of its kind without a query and narrowing as
+  one is typed, with suggested contacts and recent searches on Chats before a query, using the M3 search bar, opened
+  from the search button of the Chats tab's header (owner decisions 2026-11-06, 2026-12-13; `docs/DESIGN_SYSTEM.md`
+  §6 "Global search", §13.4).
 - FR-L7 Must: a "New chat" FAB (beside the floating navigation bar, or in the rail; owner decision 2026-11-06) opening a
   New chat screen with new group / new channel / new contact and the contacts, with a container transform
   (`docs/DESIGN_SYSTEM.md` §6).
