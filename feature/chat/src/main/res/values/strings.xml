@@ -748,6 +748,12 @@
     <string name="chat_call">Call</string>
     <!-- What tapping a call's service message does, for screen readers. -->
     <string name="chat_call_back">Call back</string>
+    <!-- How a call shown as a bubble went, after its direction's symbol, where it has no length. -->
+    <string name="chat_call_missed">Missed</string>
+    <string name="chat_call_declined">Declined</string>
+    <string name="chat_call_cancelled">Cancelled</string>
+    <!-- A call bubble's line: how the call went or its length, then the time: "1:05 · 9:30 AM". -->
+    <string name="chat_call_status_and_time">%1$s · %2$s</string>
     <!-- A group message collapsed for a muted word (REQUIREMENTS.md FR-X21); %1$s: its sender's name -->
     <string name="chat_muted_message">Message from %1$s · muted word · Tap to show</string>
     <!-- What tapping a collapsed message does, read by screen readers -->
