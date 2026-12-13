@@ -276,7 +276,7 @@ internal fun ChatScreen(
                 overlay = { RoundVideoPreview(recording, videoNotePreview) },
             )
         }
-        if (lifted != null) ConversationMessageMenu(state, lifted, lift, bubbleResources, onEvent)
+        ConversationMenus(state, lifted, lift, bubbleResources, onEvent)
     }
     ChatSheets(state, onEvent, reportComment, actionsInSheet = lifted == null)
     recordMode.rationale?.let { VideoNotePermissionSheet(it, onEvent) }

@@ -57,6 +57,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.MessageActionsSheet
 import dev.kyralabs.pingogram.feature.chat.ui.MessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.MoreMenu
 import dev.kyralabs.pingogram.feature.chat.ui.PausedUnderMenu
+import dev.kyralabs.pingogram.feature.chat.ui.PressedLinkMenu
 import dev.kyralabs.pingogram.feature.chat.ui.TonalBarButton
 import dev.kyralabs.pingogram.feature.chat.ui.blurBehindMenu
 import dev.kyralabs.pingogram.feature.chat.ui.liftedBubble
@@ -118,6 +119,7 @@ internal fun PinnedMessagesScreen(
                 LiftedBubble(lifted, transfers, state.playback, resources, privacy)
             }
         }
+        PressedLinkMenu(lift, onMenuEvent)
     }
     if (lifted == null) actions?.let { MessageActionsBottomSheet(it, onMenuEvent) }
 }

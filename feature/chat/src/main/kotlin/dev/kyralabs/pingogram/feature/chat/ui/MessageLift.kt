@@ -43,6 +43,9 @@ internal data class LiftAnchor(
  * explores by touch (TalkBack), and in windows shorter than `sizes.messageMenuMinWindowHeight` (phones in landscape),
  * where the message, its reactions and its menu would not fit together. Without [accessibility] and [window] (previews,
  * tests), every long press lifts.
+ *
+ * Where it [showsPartMenus] (the conversation and its pinned page), a long press on a link or a bot's button of a
+ * message opens that part's own menu instead ([link]).
  */
 @Stable
 internal class MessageLiftState(
@@ -50,7 +53,12 @@ internal class MessageLiftState(
     private val accessibility: AccessibilityManager? = null,
     private val window: WindowInfo? = null,
     private val minWindowHeight: Int = 0,
+    val showsPartMenus: Boolean = false,
 ) {
+    /** The link whose menu a long press opened ([showLink]), until it closes; null for none. */
+    var link by mutableStateOf<PressedPart.Link?>(null)
+        private set
+
     /** The lifted message, until its actions close; null when they open in their sheet. */
     var anchor by mutableStateOf(anchor)
         private set
@@ -86,6 +94,16 @@ internal class MessageLiftState(
         this.returnFocus = returnFocus.takeIf { lifted != null }
     }
 
+    /** Opens the menu of [link], at the link. */
+    fun showLink(link: PressedPart.Link) {
+        this.link = link
+    }
+
+    /** The link's menu is gone. */
+    fun closeLink() {
+        link = null
+    }
+
     /** The menu is gone: nothing lifted, nothing blurred, and the focus back where a key had it. */
     fun clear() {
         anchor = null
@@ -103,7 +121,7 @@ internal class MessageLiftState(
     }
 }
 
-/** The conversation's [MessageLiftState], aware of screen readers and of the window's height. */
+/** The conversation's [MessageLiftState], aware of screen readers and of the window's height, with links' menus. */
 @Composable
 internal fun rememberMessageLiftState(): MessageLiftState {
     val context = LocalContext.current
@@ -115,6 +133,7 @@ internal fun rememberMessageLiftState(): MessageLiftState {
             accessibility = context.getSystemService(AccessibilityManager::class.java),
             window = window,
             minWindowHeight = with(density) { minHeight.roundToPx() },
+            showsPartMenus = true,
         )
     }
 }

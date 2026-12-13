@@ -21,18 +21,24 @@ internal fun LiftedMessageMenu(
     MessageActionsMenu(actions, anchor, lifted.isOutgoing, lift, onEvent) { message(anchor.privacy()) }
 }
 
-/** The conversation's [LiftedMessageMenu]: [lifted] drawn with the list's [resources], files and playback ([state]). */
+/**
+ * The conversation's menus: the [LiftedMessageMenu] of [lifted], if a message is, drawn with the list's [resources],
+ * files and playback ([state]); and that of a long-pressed link ([PressedLinkMenu]).
+ */
 @Composable
-internal fun ConversationMessageMenu(
+internal fun ConversationMenus(
     state: ChatUiState,
-    lifted: ChatItem.Bubble,
+    lifted: ChatItem.Bubble?,
     lift: MessageLiftState,
     resources: BubbleResources,
     onEvent: (ChatEvent) -> Unit,
 ) {
-    LiftedMessageMenu(state.messageActions, lifted, lift, onEvent) { privacy ->
-        LiftedBubble(lifted, state.transfers, state.playback, resources, privacy)
+    if (lifted != null) {
+        LiftedMessageMenu(state.messageActions, lifted, lift, onEvent) { privacy ->
+            LiftedBubble(lifted, state.transfers, state.playback, resources, privacy)
+        }
     }
+    PressedLinkMenu(lift, onEvent)
 }
 
 /**
