@@ -108,6 +108,19 @@ interface AttachmentRepository {
     ): Outcome<Unit>
 
     /**
+     * Sends the image at [uri], which a keyboard committed as a sticker, to chat [chatId] as a sticker of its own (in
+     * no set), as [options] say, replying as [replyTo] says if it is not null. The image is copied at once, while the
+     * keyboard's grant on [uri] lasts, then written anew, upright, as a WebP whose longer side is 512 pixels, its
+     * transparency kept. `DomainError.PhotoInvalid` for what Android cannot decode as an image.
+     */
+    suspend fun sendStickerImage(
+        chatId: Long,
+        uri: String,
+        options: SendOptions = SendOptions(),
+        replyTo: ReplyTarget? = null,
+    ): Outcome<Unit>
+
+    /**
      * Sends one of Telegram's greeting stickers (td_api.tl `getGreetingStickers`, picked at random) to chat [chatId],
      * replying as [replyTo] says: the experimental look's "Wave" on a member's join message. [DomainError.NotFound]
      * when Telegram offers none.

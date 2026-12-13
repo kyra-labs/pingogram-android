@@ -65,10 +65,11 @@ class AttachmentPreparerTest {
         content.add("content://cat", "cat.png", "image/png", bytes = byteArrayOf(PHOTO))
         media.images[PHOTO] = ImageInfo(300, 200, Orientation.Normal)
 
-        val path = runBlocking { preparer().prepareSticker("content://cat", 512) }.value()
+        val sticker = runBlocking { preparer().prepareSticker("content://cat", 512) }.value()
 
         with(media.stickerPlans.single()) { assertEquals(listOf(512, 341), listOf(width, height)) }
-        assertEquals("sticker.webp", File(path).name)
+        assertEquals(listOf(512, 341), listOf(sticker.width, sticker.height))
+        assertEquals("sticker.webp", File(sticker.path).name)
         assertEquals(listOf("sticker.webp"), leftFiles())
     }
 
