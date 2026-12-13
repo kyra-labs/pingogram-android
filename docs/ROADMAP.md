@@ -408,6 +408,8 @@ Settings and features:
 - [ ] After the fixes: a sticker pack's sheet from a sticker in a chat (add, share, copy link, remove); emoji
   suggestions after a `:` from TDLib's emoji search; images, GIFs and stickers from the keyboard or the clipboard
   (NA-03); Material's letter spacing for scripts Google Sans Flex does not cover (TY-02)
+- [ ] "Open this link?" in the scheduled messages too: a tapped link there that leaves Pingogram still opens at once,
+  as that page shows no menus of a message's parts (owner decision 2026-12-13)
 
 Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a manifest change).
 

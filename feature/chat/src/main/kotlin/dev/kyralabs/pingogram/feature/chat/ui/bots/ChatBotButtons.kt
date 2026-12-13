@@ -16,7 +16,6 @@ import dev.kyralabs.pingogram.core.domain.model.ReplyMarkup
 import dev.kyralabs.pingogram.core.domain.model.SharedContent
 import dev.kyralabs.pingogram.core.domain.model.SwitchInlineTarget
 import dev.kyralabs.pingogram.core.domain.model.User
-import dev.kyralabs.pingogram.core.domain.model.isTelegramLink
 import dev.kyralabs.pingogram.core.domain.repository.BotButtonRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
@@ -30,6 +29,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.BotButtonEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyEffect
 import dev.kyralabs.pingogram.feature.chat.ui.UnsupportedButton
+import dev.kyralabs.pingogram.feature.chat.ui.asksBeforeOpening
 import dev.kyralabs.pingogram.feature.chat.ui.bot.MiniAppOpener
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
@@ -69,8 +69,9 @@ import kotlinx.coroutines.launch
  * - **Callback with password**: first the 2-step verification password ([BotButtonDialog.Password], typed into
  *   [password], never kept in saved state and cleared when done), sent with the button's data; a wrong one is said in
  *   the question.
- * - **Link**: a Telegram link, which opens in Pingogram, opens at once ([ChatEffect.OpenUrl]); any other only once
- *   the user confirmed it ([BotButtonDialog.OpenLink]), which can copy it instead ([ReplyEffect.CopyLink]).
+ * - **Link**: a Telegram link, which opens in Pingogram, or an e-mail address or a phone number, opens at once
+ *   ([ChatEffect.OpenUrl]); any other only once the user confirmed it ([BotButtonDialog.OpenLink],
+ *   [asksBeforeOpening]), which can copy it instead ([ReplyEffect.CopyLink]).
  * - **Login link**: asks Telegram what it needs ([BotButtonRepository.loginUrlInfo]) with the button's progress: a
  *   link opens as a link does; a login asks the user ([BotButtonDialog.Login]), who may open the link without logging
  *   in, or log in, letting the bot send them messages if they agree.
@@ -188,11 +189,11 @@ internal class ChatBotButtons(
         }
     }
 
-    /** Opens [url] at once where it stays in Pingogram (a Telegram link); else asks first. */
+    /** Opens [url] at once where it does not leave for another site ([asksBeforeOpening]); else asks first. */
     private fun openLink(url: String) {
         when {
             url.isBlank() -> onEffect(ChatEffect.ActionUnavailable)
-            isTelegramLink(url) -> onEffect(ChatEffect.OpenUrl(url))
+            !asksBeforeOpening(url) -> onEffect(ChatEffect.OpenUrl(url))
             else -> openDialog.value = BotButtonDialog.OpenLink(url)
         }
     }

@@ -10,9 +10,9 @@ import dev.kyralabs.pingogram.core.ui.link.rememberAppUriHandler
 
 /**
  * Opens a tapped link of a message with the app's handler ([rememberUriOpener]), which opens Telegram's own links
- * ([isTelegramLink]) in Pingogram. Where [lift] shows the parts' menus (the conversation and its pinned page), any
- * other link, which leaves Pingogram, is asked about first ([MessageLiftState.askToOpen], [TappedLinkDialog]). A link
- * no app opens does nothing.
+ * ([isTelegramLink]) in Pingogram. Where [lift] shows the parts' menus (the conversation and its pinned page), a link
+ * that leaves Pingogram for another site is asked about first ([asksBeforeOpening], [MessageLiftState.askToOpen],
+ * [TappedLinkDialog]). A link no app opens does nothing.
  */
 @Composable
 internal fun rememberLinkOpener(lift: MessageLiftState): LinkInteractionListener {
@@ -20,10 +20,23 @@ internal fun rememberLinkOpener(lift: MessageLiftState): LinkInteractionListener
     return remember(openUri, lift) {
         LinkInteractionListener { link ->
             val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
-            if (lift.showsPartMenus && !isTelegramLink(url)) lift.askToOpen(url) else openUri(url)
+            if (lift.showsPartMenus && asksBeforeOpening(url)) lift.askToOpen(url) else openUri(url)
         }
     }
 }
+
+/**
+ * Whether opening [url] asks first ("Open this link?"): any link but a Telegram link, which opens in Pingogram
+ * ([isTelegramLink]), and an e-mail address or a phone number (`mailto:`, `tel:`), which only open the mail app or
+ * the dialer (owner decision 2026-12-13).
+ */
+internal fun asksBeforeOpening(url: String): Boolean {
+    val scheme = url.trim().substringBefore(':', missingDelimiterValue = "").lowercase()
+    return !isTelegramLink(url) && scheme !in DIRECT_SCHEMES
+}
+
+/** The schemes of links that open at once, without asking: an e-mail address's and a phone number's. */
+private val DIRECT_SCHEMES = setOf("mailto", "tel")
 
 /**
  * Opens a URI with the app's handler ([rememberAppUriHandler]), [unchanged] exactly as given (a sponsored message's

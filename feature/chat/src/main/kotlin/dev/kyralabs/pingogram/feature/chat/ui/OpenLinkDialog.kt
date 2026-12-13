@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -12,15 +13,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.feature.chat.R
 
 /**
- * "Open this link?" before [url] leaves Pingogram (`docs/DESIGN_SYSTEM.md` §6 "Message actions"): an `AlertDialog` with
- * the whole address (left to right, selectable, scrolling where it is long), "Close" and "Copy link" at the start and
- * "Open link" at the end, all with `ButtonDefaults.shapes()`. A tap outside it or Back closes it.
+ * "Open this link?" before [url] leaves Pingogram (`docs/DESIGN_SYSTEM.md` §6 "Message actions"): an `AlertDialog`
+ * with the whole address (left to right, selectable, scrolling where it is long), "Close" and "Copy link" at the start
+ * and "Open link" at the end, all with `ButtonDefaults.shapes()`. A tap outside it or Back closes it. It keeps the
+ * window's margins on both sides ([windowMargin], the platform dialog's inset on a phone), as a long address would
+ * otherwise stretch it to the window's edges: Compose's dialog window has no inset of its own.
  */
 @Composable
 internal fun OpenLinkDialog(
@@ -31,6 +35,7 @@ internal fun OpenLinkDialog(
 ) {
     AlertDialog(
         onDismissRequest = onClose,
+        modifier = Modifier.padding(horizontal = windowMargin()),
         confirmButton = { DialogButton(R.string.message_action_open_link, onOpen) },
         // The row lays the dismiss slot's buttons out from its end: "Close" first, then "Copy link".
         dismissButton = {

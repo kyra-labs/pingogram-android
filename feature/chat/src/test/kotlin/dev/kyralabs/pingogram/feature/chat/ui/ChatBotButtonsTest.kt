@@ -318,14 +318,22 @@ class ChatBotButtonsTest : ChatViewModelHarness() {
     @Nested
     inner class Links {
         @Test
-        fun `a Telegram link opens at once`() =
+        fun `a Telegram link, an e-mail address and a phone number open at once`() =
             runViewModelTest {
                 val viewModel =
-                    botConversation(button("Channel", InlineKeyboardButtonType.Url("https://t.me/material")))
+                    botConversation(
+                        button("Channel", InlineKeyboardButtonType.Url("https://t.me/material")),
+                        button("Write", InlineKeyboardButtonType.Url("mailto:bot@example.org")),
+                        button("Call", InlineKeyboardButtonType.Url("tel:+15550100")),
+                    )
 
                 viewModel.effects.test {
-                    press(viewModel)
+                    press(viewModel, row = 0)
                     assertEquals(ChatEffect.OpenUrl("https://t.me/material"), awaitItem())
+                    press(viewModel, row = 1)
+                    assertEquals(ChatEffect.OpenUrl("mailto:bot@example.org"), awaitItem())
+                    press(viewModel, row = 2)
+                    assertEquals(ChatEffect.OpenUrl("tel:+15550100"), awaitItem())
                 }
                 assertNull(viewModel.dialog)
             }

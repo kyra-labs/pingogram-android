@@ -23,9 +23,9 @@ import org.robolectric.annotation.Config
 
 /**
  * A tapped link of a message's text ([rememberLinkOpener], [TappedLinkDialog]): a Telegram link opens at once, in
- * Pingogram; any other asks first, "Open this link?" with its whole address, where "Open link" and "Copy link" act on
- * it and "Close" does nothing, each closing the question. Where the screen shows no menus of a message's parts (the
- * scheduled messages), every link opens at once.
+ * Pingogram, and so do an e-mail address and a phone number; any other asks first, "Open this link?" with its whole
+ * address, where "Open link" and "Copy link" act on it and "Close" does nothing, each closing the question. Where the
+ * screen shows no menus of a message's parts (the scheduled messages), every link opens at once.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -82,6 +82,17 @@ class TappedLinkTest {
     }
 
     @Test
+    fun `an e-mail address and a phone number open at once`() {
+        val links = setLinks(lift)
+
+        tap(links, MAIL_URL)
+        tap(links, PHONE_URL)
+
+        assertEquals(listOf(MAIL_URL, PHONE_URL), opened)
+        assertNull(lift.tappedLink)
+    }
+
+    @Test
     fun `any other link asks first, with its whole address, and open link opens it`() {
         val links = setLinks(lift)
 
@@ -133,5 +144,7 @@ class TappedLinkTest {
         const val URL = "https://example.org/page"
         const val TELEGRAM_URL = "https://t.me/material"
         const val TG_URL = "tg://resolve?domain=material"
+        const val MAIL_URL = "mailto:ada@example.org"
+        const val PHONE_URL = "tel:+15550100"
     }
 }
