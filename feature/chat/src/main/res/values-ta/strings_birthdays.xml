@@ -1,3 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="chat_birthday_privacy_everybody">அனைவரும்</string>
+    <string name="chat_birthday_privacy_contacts">என் தொடர்புகள்</string>
+    <string name="chat_birthday_privacy_nobody">யாருமில்லை</string>
 </resources>

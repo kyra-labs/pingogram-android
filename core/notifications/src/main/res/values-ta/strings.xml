@@ -1,3 +1,114 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="notification_channel_private_chats">தனிப்பட்ட அரட்டைகள்</string>
+    <string name="notification_channel_private_chats_description">ஒருவருடனான மற்றும் ரகசிய அரட்டைகளில் புதிய செய்திகள்</string>
+    <string name="notification_channel_groups">குழுக்கள்</string>
+    <string name="notification_channel_groups_description">குழுக்களில் புதிய செய்திகள்</string>
+    <string name="notification_channel_channels">சேனல்கள்</string>
+    <string name="notification_channel_channels_description">சேனல்களில் புதிய பதிவுகள்</string>
+    <string name="notification_channel_calls">அழைப்புகள்</string>
+    <string name="notification_channel_calls_description">உங்கள் ரிங்டோனுடன் உள்வரும் அழைப்புகள்</string>
+    <string name="notification_channel_ongoing_calls">நடப்பில் உள்ள அழைப்புகள்</string>
+    <string name="notification_channel_ongoing_calls_description">நீங்கள் இருக்கும் அழைப்பு</string>
+    <string name="call_notification_incoming">உள்வரும் குரல் அழைப்பு</string>
+    <string name="call_notification_incoming_focus">உள்வரும் அழைப்பு · ஃபோகஸ் ஆன் ஆக உள்ளது</string>
+    <string name="call_notification_voice_chat">குரல் அரட்டை</string>
+    <string name="call_notification_stop_sharing">பகிர்வை நிறுத்து</string>
+    <string name="notification_channel_other">மற்றவை</string>
+    <string name="notification_channel_other_description">அனுப்பப்படும் பதில்கள் போன்ற மற்ற அனைத்தும்</string>
+    <string name="notification_channel_transfers">பரிமாற்றங்கள்</string>
+    <string name="notification_channel_transfers_description">நீங்கள் அனுப்பும், பதிவிறக்கும் கோப்புகளின் மற்றும் அரட்டை ஏற்றுமதிகளின் முன்னேற்றம்</string>
+    <string name="notification_channel_reminders">நினைவூட்டல்கள்</string>
+    <string name="notification_channel_reminders_description">நீங்கள் அமைத்த செய்தி நினைவூட்டல்கள், இந்த ஃபோனிலேயே இருக்கும். அரட்டை ஒலியடக்கப்பட்டிருந்தாலும் ஒலிக்கும்.</string>
+    <string name="reminder_notification_title">நினைவூட்டல் · %1$s</string>
+    <string name="reminder_notification_deleted">செய்தி நீக்கப்பட்டது</string>
+    <string name="reminder_notification_title_locked">நினைவூட்டல்</string>
+    <string name="reminder_notification_locked">பூட்டிய அரட்டையில் ஒரு செய்தி</string>
+    <string name="reminder_action_open">திற</string>
+    <string name="reminder_action_snooze">1 மணிநேரம் தள்ளிவை</string>
+    <string name="birthday_notification_title">%1$s-இன் பிறந்தநாள்</string>
+    <string name="birthday_notification_title_unnamed">இன்று ஒரு பிறந்தநாள்</string>
+    <string name="birthday_notification_text">இன்று அவர்களின் பிறந்தநாள். செய்தி அனுப்பலாமா?</string>
+    <string name="notification_channel_keyword_alerts">முக்கியச்சொல் எச்சரிக்கைகள்</string>
+    <string name="notification_channel_keyword_alerts_description">ஒலியடக்கிய அரட்டைகளில் உங்கள் முக்கியச் சொற்கள் உள்ள செய்திகள், இந்த ஃபோனிலேயே பொருத்தப்படுகின்றன.</string>
+    <string name="notification_channel_daily_digest">தினசரிச் சுருக்கம்</string>
+    <string name="notification_channel_daily_digest_description">உங்கள் படிக்காத அரட்டைகள், குறிப்பிடல்கள் மற்றும் நினைவூட்டல்களின் அமைதியான காலைச் சுருக்கம்.</string>
+    <plurals name="daily_digest_unread">
+        <item quantity="one">%d படிக்காத அரட்டை</item>
+        <item quantity="other">%d படிக்காத அரட்டைகள்</item>
+    </plurals>
+    <plurals name="daily_digest_mentions">
+        <item quantity="one">%d குறிப்பிடல்</item>
+        <item quantity="other">%d குறிப்பிடல்கள்</item>
+    </plurals>
+    <plurals name="daily_digest_reminders">
+        <item quantity="one">\'இன்று %d நினைவூட்டல்\'</item>
+        <item quantity="other">\'இன்று %d நினைவூட்டல்கள்\'</item>
+    </plurals>
+    <string name="daily_digest_text">தெரிந்துகொள்ளத் தட்டவும்</string>
+    <plurals name="daily_digest_more">
+        <item quantity="one">%1$s மற்றும் %2$d மேலும்</item>
+        <item quantity="other">%1$s மற்றும் %2$d மேலும்</item>
+    </plurals>
+    <string name="keyword_alert_subtext">முக்கியச்சொல்: %1$s · ஒலியடக்கப்பட்டது</string>
+    <string name="keyword_alert_open">திற</string>
+    <string name="keyword_alert_mark_as_read">படித்ததாகக் குறி</string>
+    <string name="keyword_alert_group">முக்கியச்சொல் எச்சரிக்கைகள்</string>
+    <plurals name="keyword_alert_group_count">
+        <item quantity="one">\'உங்கள் சொற்களுடன் %1$d செய்தி\'</item>
+        <item quantity="other">\'உங்கள் சொற்களுடன் %1$d செய்திகள்\'</item>
+    </plurals>
+    <string name="notification_new_message">புதிய செய்தி</string>
+    <string name="notification_spoiler">ஸ்பாய்லர்</string>
+    <string name="notification_new_secret_chat">ரகசிய அரட்டை தொடங்கப்பட்டது</string>
+    <string name="notification_incoming_call">உள்வரும் அழைப்பு</string>
+    <string name="notification_someone">ஒருவர்</string>
+    <string name="notification_unknown_chat">அரட்டை</string>
+    <string name="notification_you">நீங்கள்</string>
+    <plurals name="notification_new_messages">
+        <item quantity="one">%d புதிய செய்தி</item>
+        <item quantity="other">%d புதிய செய்திகள்</item>
+    </plurals>
+    <string name="notification_reply">பதிலளி</string>
+    <string name="notification_reply_label">செய்தி</string>
+    <string name="notification_mark_as_read">படித்ததாகக் குறி</string>
+    <string name="notification_working">உங்கள் அரட்டைகளைப் புதுப்பிக்கிறது…</string>
+    <plurals name="transfer_sending">
+        <item quantity="one">%d கோப்பை அனுப்புகிறது</item>
+        <item quantity="other">%d கோப்புகளை அனுப்புகிறது</item>
+    </plurals>
+    <plurals name="transfer_downloading">
+        <item quantity="one">%d கோப்பைப் பதிவிறக்குகிறது</item>
+        <item quantity="other">%d கோப்புகளைப் பதிவிறக்குகிறது</item>
+    </plurals>
+    <plurals name="transfer_sending_and_downloading">
+        <item quantity="one">%d கோப்பை அனுப்பி, பதிவிறக்குகிறது</item>
+        <item quantity="other">%d கோப்புகளை அனுப்பி, பதிவிறக்குகிறது</item>
+    </plurals>
+    <string name="transfer_progress">%1$s / %2$s</string>
+    <string name="transfer_percent">%d%%</string>
+    <string name="transfer_cancel">ரத்துசெய்</string>
+    <string name="chat_export_notification_title">%1$s ஏற்றுமதி செய்யப்படுகிறது</string>
+    <plurals name="chat_export_notification_messages">
+        <item quantity="one">%s செய்தி</item>
+        <item quantity="other">%s செய்திகள்</item>
+    </plurals>
+    <string name="chat_export_notification_waiting">Telegram-க்காக %d விநாடி காத்திருக்கிறது</string>
+    <string name="chat_export_notification_cancel">ரத்துசெய்</string>
+    <string name="chat_export_notification_done">%1$s ஏற்றுமதி செய்யப்பட்டது</string>
+    <string name="chat_export_notification_failed">%1$s-ஐ ஏற்றுமதி செய்ய முடியவில்லை</string>
+    <string name="chat_export_file_exported_on">%1$s அன்று Pingogram-இலிருந்து ஏற்றுமதி செய்யப்பட்டது</string>
+    <plurals name="chat_export_file_messages">
+        <item quantity="one">%s செய்தி</item>
+        <item quantity="other">%s செய்திகள்</item>
+    </plurals>
+    <string name="chat_export_file_forwarded_from">%1$s இடமிருந்து முன்னனுப்பப்பட்டது</string>
+    <string name="chat_export_file_in_reply_to">இந்தச் செய்திக்குப் பதில்</string>
+    <string name="chat_export_file_reply_not_exported">இந்த ஏற்றுமதியில் இல்லாத ஒரு செய்திக்குப் பதில்</string>
+    <string name="chat_export_file_edited">திருத்தப்பட்டது</string>
+    <string name="chat_export_file_not_exported">%1$s ஏற்றுமதி செய்யப்படவில்லை</string>
+    <string name="chat_export_file_too_large">%1$s ஏற்றுமதி செய்யப்படவில்லை: அளவு வரம்பை மீறுகிறது</string>
+    <string name="chat_export_file_self_destructing">%1$s ஏற்றுமதி செய்யப்படவில்லை: பார்த்தவுடன் தானாக அழிந்துவிடும்</string>
+    <string name="chat_export_file_unavailable">%1$s ஏற்றுமதி செய்யப்படவில்லை: இனி கிடைக்காது</string>
+    <string name="chat_export_file_no_messages">செய்திகள் இல்லை</string>
+</resources>

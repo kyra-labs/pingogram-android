@@ -1,3 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="scanner_title">QR குறியீட்டை ஸ்கேன் செய்</string>
+    <string name="scanner_close">மூடு</string>
+    <string name="scanner_torch">டார்ச்</string>
+    <string name="scanner_from_image">படத்திலிருந்து ஸ்கேன் செய்</string>
+    <string name="scanner_hint_any">உங்கள் கேமராவை Telegram QR குறியீட்டை நோக்கிப் பிடிக்கவும்</string>
+    <string name="scanner_hint_device">உங்கள் கணினியில் Telegram காட்டும் QR குறியீட்டை நோக்கிக் கேமராவைப் பிடிக்கவும்</string>
+    <string name="scanner_rationale_title">QR குறியீடுகளை ஸ்கேன் செய்</string>
+    <string name="scanner_rationale_body">QR குறியீடுகளைப் படிக்க மட்டுமே Pingogram கேமராவைப் பயன்படுத்தும். கேமரா பார்ப்பது எதுவும் உங்கள் ஃபோனை விட்டு வெளியேறாது.</string>
+    <string name="scanner_denied_body">கேமராவால் ஸ்கேன் செய்ய, செயலியின் அமைப்புகளில் Pingogram அதைப் பயன்படுத்த அனுமதிக்கவும். படத்திலிருந்தும் QR குறியீட்டை ஸ்கேன் செய்யலாம்.</string>
+    <string name="scanner_continue">தொடர்</string>
+    <string name="scanner_open_settings">அமைப்புகளைத் திற</string>
+    <string name="scanner_no_camera_title">கேமரா இல்லை</string>
+    <string name="scanner_no_camera_body">Pingogram பயன்படுத்தக்கூடிய கேமரா இந்தச் சாதனத்தில் இல்லை. படத்திலிருந்து QR குறியீட்டை ஸ்கேன் செய்யலாம்.</string>
+    <string name="scanner_resolving">இணைப்பைத் திறக்கிறது…</string>
+    <string name="scanner_not_telegram">இந்த QR குறியீடு Telegram இணைப்பு அல்ல</string>
+    <string name="scanner_not_login">இது உள்நுழைவுக் குறியீடு அல்ல</string>
+    <string name="scanner_not_login_body">உங்கள் கணினியில் Telegram-ஐத் திறந்து, QR குறியீட்டால் உள்நுழைவதைத் தேர்ந்தெடுத்து, அது காட்டும் குறியீட்டை ஸ்கேன் செய்யவும்.</string>
+    <string name="scanner_login_code">இது ஓர் உள்நுழைவுக் குறியீடு</string>
+    <string name="scanner_login_code_body">இதை யாருடனும் பகிர வேண்டாம்: யாராவது உங்கள் கணக்கில் உள்நுழைய முயற்சிக்கலாம்.</string>
+    <string name="scanner_not_found">இந்த இணைப்பு நீங்கள் பார்க்கக்கூடிய எதற்கும் செல்லவில்லை</string>
+    <string name="scanner_unsupported">இந்த வகை இணைப்பை Pingogram இன்னும் திறக்காது</string>
+    <string name="scanner_no_code">QR குறியீடு எதுவும் கிடைக்கவில்லை</string>
+    <string name="scanner_no_code_body">QR குறியீடு தெளிவாகவும் படத்தில் பெரிய பகுதியை நிரப்புவதாகவும் உள்ள படத்தைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="scanner_image_unreadable">இந்தப் படத்தைப் படிக்க முடியவில்லை</string>
+    <string name="scanner_failed">இந்த இணைப்பைத் திறக்க முடியவில்லை</string>
+    <string name="scanner_copy">நகலெடு</string>
+    <string name="scanner_scan_again">மீண்டும் ஸ்கேன் செய்</string>
+</resources>
