@@ -405,9 +405,13 @@ Settings and features:
   the notification, and the player pill in conversations, above the floating bar and beside the rail (2026-12-12)
 - [x] `material3` 1.5.0 stable, once confirmed released (G-01); the owner merges it, as it changes
   `gradle/libs.versions.toml`
-- [ ] After the fixes: a sticker pack's sheet from a sticker in a chat (add, share, copy link, remove); emoji
-  suggestions after a `:` from TDLib's emoji search; images, GIFs and stickers from the keyboard or the clipboard
-  (NA-03); Material's letter spacing for scripts Google Sans Flex does not cover (TY-02)
+- [x] After the fixes: a sticker pack's sheet from a sticker in a chat (add, share, copy link, remove); emoji
+  suggestions after a `:` from TDLib's emoji search (2026-12-13; #1528, #1531, #1533–#1535, #1553)
+- [x] Images, GIFs and stickers from the keyboard or the clipboard (NA-03). Pasted into the composer's field or
+  inserted by the keyboard, images, GIFs and files open the attach preview: #1572 delivered that part. A sticker from
+  the keyboard is sent at once as a sticker, its background transparent (#1586, #1589), and a GIF shows its first
+  frame in the attach preview (2026-12-15). The owner's hand tests with Gboard, incognito too, are still to come
+- [ ] Material's letter spacing for scripts Google Sans Flex does not cover (TY-02)
 - [ ] "Open this link?" in the scheduled messages too: a tapped link there that leaves Pingogram still opens at once,
   as that page shows no menus of a message's parts (owner decision 2026-12-13)
 
