@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.domain.model.ChatSearchFilter
 import dev.kyralabs.pingogram.core.domain.model.MessageSearchFilter
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
@@ -26,21 +27,29 @@ data class SearchUiState(
 
 /**
  * Global search's tabs, in their order (`docs/DESIGN_SYSTEM.md` §13.4 "Tabs"), [label]led, each choosing what search
- * finds: chats, contacts, public chats and messages ([Chats]), contacts, posts of public channels, or messages with
- * photos and videos ([Media]) or links ([Links]). Contacts, media and links show without a query too: all of them.
+ * finds: chats, contacts, public chats and messages ([Chats]), channels, contacts, posts of public channels, or
+ * messages with photos and videos ([Media]) or links ([Links]). Channels, contacts, media and links show without a
+ * query too: all of them.
  */
 enum class SearchFilter(
     @param:StringRes val label: Int,
 ) {
     Chats(R.string.search_filter_chats),
+    Channels(R.string.search_filter_channels),
     Contacts(R.string.search_filter_contacts),
     Posts(R.string.search_filter_posts),
     Media(R.string.search_filter_media),
     Links(R.string.search_filter_links),
     ;
 
-    /** Searches the user's chats and public chats. */
-    val searchesChats: Boolean get() = this == Chats
+    /** Which of the user's chats and public chats it searches; null for none. */
+    val chats: ChatSearchFilter?
+        get() =
+            when (this) {
+                Chats -> ChatSearchFilter.All
+                Channels -> ChatSearchFilter.Channels
+                Contacts, Posts, Media, Links -> null
+            }
 
     /** Searches the contacts. */
     val searchesContacts: Boolean get() = this == Chats || this == Contacts
@@ -52,11 +61,22 @@ enum class SearchFilter(
                 Chats -> MessageSearchFilter.All
                 Media -> MessageSearchFilter.PhotoAndVideo
                 Links -> MessageSearchFilter.Url
-                Contacts, Posts -> null
+                Channels, Contacts, Posts -> null
             }
 
-    /** Finds something without a query too: every contact, every photo and video, or every link. */
-    val searchesWithoutQuery: Boolean get() = this == Contacts || this == Media || this == Links
+    /** Finds something without a query too: every channel, contact, photo and video, or link. */
+    val searchesWithoutQuery: Boolean
+        get() =
+            when (this) {
+                Channels, Contacts, Media, Links -> true
+                Chats, Posts -> false
+            }
+
+    /**
+     * Shows more than one group for [query], each under its heading (the selected tab names a lone group): Chats, and
+     * Channels with a query (the user's channels, then public ones).
+     */
+    fun headsGroups(query: String): Boolean = this == Chats || (this == Channels && query.isNotEmpty())
 
     companion object {
         /** The tab named [name], as saved; [Chats] for anything else. */

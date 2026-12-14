@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -378,12 +379,8 @@ private fun SearchBody(
                             stringResource(R.string.search_no_results_body)
                     }
 
-                    content.filter == SearchFilter.Links -> {
-                        stringResource(R.string.search_no_links_title) to stringResource(R.string.search_no_links_body)
-                    }
-
                     else -> {
-                        stringResource(R.string.search_no_media_title) to stringResource(R.string.search_no_media_body)
+                        emptyTab(content.filter)
                     }
                 }
             EmptyState(
@@ -404,6 +401,32 @@ private fun SearchBody(
             )
         }
     }
+}
+
+/** What a tab without a query says when it finds nothing: its title and body. */
+@Composable
+@ReadOnlyComposable
+private fun emptyTab(filter: SearchFilter): Pair<String, String> {
+    val (title, body) =
+        when (filter) {
+            SearchFilter.Channels -> {
+                R.string.search_no_channels_title to R.string.search_no_channels_body
+            }
+
+            SearchFilter.Contacts -> {
+                R.string.search_no_contacts_title to R.string.search_no_contacts_body
+            }
+
+            SearchFilter.Links -> {
+                R.string.search_no_links_title to R.string.search_no_links_body
+            }
+
+            // Chats and Posts search nothing without a query: the suggestions show instead.
+            SearchFilter.Media, SearchFilter.Chats, SearchFilter.Posts -> {
+                R.string.search_no_media_title to R.string.search_no_media_body
+            }
+        }
+    return stringResource(title) to stringResource(body)
 }
 
 @PingogramPreviews

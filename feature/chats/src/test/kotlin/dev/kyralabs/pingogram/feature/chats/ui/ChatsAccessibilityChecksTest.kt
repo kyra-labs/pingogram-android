@@ -134,6 +134,9 @@ class ChatsAccessibilityChecksTest(
                 put("search.noResults", search(SearchPreviewData.noResults))
                 put("search.media", search(SearchPreviewData.media))
                 put("search.allContacts", search(SearchPreviewData.allContacts))
+                put("search.allChannels", search(SearchPreviewData.allChannels))
+                put("search.channelResults", search(SearchPreviewData.channelResults))
+                put("search.noChannels", search(SearchPreviewData.noChannels))
                 NewChatScreenScreenshotTest.STATES.forEach { (name, state) ->
                     put("newChat.$name") { NewChatScreen(state = state, onEvent = {}, onBack = {}) }
                 }

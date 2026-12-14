@@ -1055,15 +1055,15 @@ content types, semantics and haptics stay those of §1–§12 unless a line belo
 | Message rows | The chat's name with the date at the end of its line (`labelSmall`), then two lines: the sender in `onSurface` and the emphasized weight, the text in `onSurfaceVariant`, each match of the query on a `primaryContainer` block with `small` corners in `onPrimaryContainer` and the emphasized weight, drawn from the text's layout as the conversation's search does (`textBlocks`, `withMatches`), so nothing moves. Screen readers hear the row as in §6 |
 
 Each tab shows everything of its kind without a query and narrows it as one is typed (owner decision 2026-12-13). Rows are §6's segmented rows unless
-said. Only a tab with more than one group heads them (Suggested and Recent, then Chats, Contacts, Global search and Messages on Chats); another
-tab's one group has no heading, the selected tab naming it. Media, files, links, songs and voice messages look as the profile's shared media does
+said. Only a tab with more than one group heads them (Suggested and Recent, then Chats, Contacts, Global search and Messages on Chats; Your
+channels and Global search on Channels with a query); another tab's one group has no heading, the selected tab naming it. Media, files, links, songs and voice messages look as the profile's shared media does
 (§6 "Shared media"); a tab that finds nothing shows the search scene (s03), a failure the error scene (s06) with "Try again". Locked chats are left
 out of every tab while hidden.
 
 | Tab | Without a query | With a query (TDLib) |
 |---|---|---|
 | Chats | Suggestions (above) | The user's chats, contacts, public chats and messages, as before (`searchChats`, `searchChatsOnServer`, `searchContacts`, `searchPublicChats`, `searchMessages`) |
-| Channels | The channels of the user's chat lists, main and archive, in their order | The user's channels (`searchChats` with `searchChatTypeFilterChannel`), then public ones (`searchPublicChats` with the same filter) under "Global search" |
+| Channels | The channels of the user's chat lists, main and archive, in their order | "Your channels" (`searchChats` with `searchChatTypeFilterChannel`), then public ones (`searchPublicChats` with the same filter) under "Global search" |
 | Apps | "Your apps": the bots of the user's chat lists, the most used first (`getTopChats` with `topChatCategoryWebAppBots`, then `topChatCategoryBots`); then "Popular apps" (`getGrossingWebAppBots`, paged). A bot with a main mini app (`userTypeBot.has_main_web_app`) ends its row with an "Open" `FilledTonalButton` that opens it; a tap on the row opens the chat | The user's bots (`searchChats` with `searchChatTypeFilterBot`), then public ones (`searchPublicChats` with the same filter) |
 | Contacts | Every contact, as the Contacts tab sorts them | `searchContacts`, as before |
 | Posts | The free searches card (§6) says to type a query, with how many free searches are left today | As before: run only on "Search posts" (`searchPublicPosts`) |

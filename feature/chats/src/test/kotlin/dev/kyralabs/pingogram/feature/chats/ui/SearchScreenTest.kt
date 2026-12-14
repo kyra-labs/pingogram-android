@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTextInput
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.preview.SearchPreviewData
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -268,6 +269,41 @@ class SearchScreenTest {
 
         composeRule.onAllNodes(isHeading).assertCountEquals(0)
         composeRule.onNodeWithText("Katherine Johnson", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the Channels tab heads the user's channels and the public ones once a query is typed`() {
+        setScreen(SearchPreviewData.channelResults)
+
+        listOf(R.string.search_section_your_channels, R.string.search_section_global).forEach {
+            composeRule.onNode(hasText(string(it)) and isHeading).assertExists()
+        }
+        composeRule.onAllNodes(isHeading).assertCountEquals(2)
+    }
+
+    @Test
+    fun `the Channels tab without a query lists the channels without a heading`() {
+        setScreen(SearchPreviewData.allChannels)
+
+        composeRule.onNode(tab(SearchFilter.Channels)).assertIsSelected()
+        composeRule.onAllNodes(isHeading).assertCountEquals(0)
+        composeRule.onNodeWithText("Analytical Society", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `channels without a query that found none says so`() {
+        setScreen(SearchPreviewData.noChannels)
+
+        composeRule.onNodeWithText(string(R.string.search_no_channels_title)).assert(isHeading)
+    }
+
+    @Test
+    fun `contacts without a query that found none says so`() {
+        val all = SearchPreviewData.allContacts
+        val none = (all.content as SearchContent.Results).copy(contacts = SearchSection.Items(persistentListOf()))
+        setScreen(all.copy(content = none))
+
+        composeRule.onNodeWithText(string(R.string.search_no_contacts_title)).assert(isHeading)
     }
 
     @Test

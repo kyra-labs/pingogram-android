@@ -12,6 +12,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Added
 
 - Pasting an image, GIF or file into the message field opens the attach preview to send it.
+- Search has a Channels tab. Before you type it lists the channels you're in, archived ones too; as you type it
+  finds them under "Your channels", then public channels under "Global search".
 - Calls in a private chat show as bubbles on the caller's side, with voice or video, how the call went or how long
   it lasted, and the time; tap one to call back.
 - Settings → Appearance → Chats → "Chat wallpaper" opens your wallpaper page directly, and settings search finds it

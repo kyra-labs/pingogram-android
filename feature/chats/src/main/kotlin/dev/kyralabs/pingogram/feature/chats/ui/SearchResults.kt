@@ -64,11 +64,11 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   readers) that keeps the groups apart.
  * - **Suggestions**: "Suggested", a row of the top people, then "Recent", the recent chats with a button to remove each
  *   and one to clear them all.
- * - **Results**: on the Chats tab, Chats, Contacts, Global search and Messages, each under its header; on another tab
- *   its one group (contacts, posts, photos and videos, or links) without one, as the tab names it. Each group has its
- *   rows or its error ([SectionErrorSegment]); a section still searching or that found nothing is left
- *   out, as the progress indicator under the search field shows the search (`SearchScreen`). Message rows show the
- *   query's words highlighted.
+ * - **Results**: on the Chats tab, Chats, Contacts, Global search and Messages, each under its header; on the Channels
+ *   tab with a query, Your channels and Global search; on another tab its one group (channels, contacts, posts,
+ *   photos and videos, or links) without one, as the tab names it. Each group has its rows or its error
+ *   ([SectionErrorSegment]); a section still searching or that found nothing is left out, as the progress indicator
+ *   under the search field shows the search (`SearchScreen`). Message rows show the query's words highlighted.
  * - **Posts** (under [SearchFilter.Posts]): first a card that offers the search or says the day's free searches are
  *   used ([PostsPromptCard]), then the posts found as messages, and how many free searches are left.
  * - **Paging**: while more messages can load, it reports the end coming within [LOAD_MORE_THRESHOLD] entries
@@ -122,9 +122,9 @@ internal fun SearchResultsList(
     }
 }
 
-/** Results whose groups have no headers: those of every tab but Chats. */
+/** Results whose one group has no header, the selected tab naming it ([SearchFilter.headsGroups]). */
 private val SearchContent.isHeadless: Boolean
-    get() = this is SearchContent.Results && filter != SearchFilter.Chats
+    get() = this is SearchContent.Results && !filter.headsGroups(query)
 
 /** How rows are laid out and animated: at most [maxWidth] wide, inset by [margin], on the [motionScheme]'s springs. */
 private class RowStyle(
@@ -180,13 +180,18 @@ private fun LazyListScope.results(
     onEvent: (SearchEvent) -> Unit,
     style: RowStyle,
 ) {
-    // Only the Chats tab has more than one group to tell apart; another tab's name already says what its rows are.
-    val headed = content.filter == SearchFilter.Chats
+    // Only groups that need telling apart have headers; a lone group's tab already says what its rows are.
+    val headed = content.filter.headsGroups(content.query)
 
     fun title(
         @StringRes id: Int,
     ) = id.takeIf { headed }
-    chatSection(CHATS, title(R.string.search_section_chats), content.chats, onEvent, style)
+    val chats =
+        when (content.filter) {
+            SearchFilter.Channels -> R.string.search_section_your_channels
+            else -> R.string.search_section_chats
+        }
+    chatSection(CHATS, title(chats), content.chats, onEvent, style)
     chatSection(CONTACTS, title(R.string.search_section_contacts), content.contacts, onEvent, style)
     chatSection(GLOBAL, title(R.string.search_section_global), content.global, onEvent, style)
     postsPrompt(content.posts, onEvent, style)

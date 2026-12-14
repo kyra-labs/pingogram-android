@@ -196,6 +196,7 @@
     <string name="search_clear">Clear search</string>
     <!-- The tabs under the search field, one kind of result each. -->
     <string name="search_filter_chats">Chats</string>
+    <string name="search_filter_channels">Channels</string>
     <string name="search_filter_contacts">Contacts</string>
     <string name="search_filter_media">Media</string>
     <string name="search_filter_links">Links</string>
@@ -204,6 +205,7 @@
     <string name="search_section_suggested">Suggested</string>
     <string name="search_section_recent">Recent</string>
     <string name="search_section_chats">Chats</string>
+    <string name="search_section_your_channels">Your channels</string>
     <string name="search_section_contacts">Contacts</string>
     <!-- Public chats, channels and users found by username, outside the user's chats and contacts. -->
     <string name="search_section_global">Global search</string>
@@ -250,6 +252,12 @@
     <string name="search_no_media_body">Photos and videos sent in your chats show up here.</string>
     <string name="search_no_links_title">No links</string>
     <string name="search_no_links_body">Messages with links in your chats show up here.</string>
+    <!-- The Channels tab without a query, when the user is in no channel. -->
+    <string name="search_no_channels_title">No channels</string>
+    <string name="search_no_channels_body">Channels you join show up here.</string>
+    <!-- The Contacts tab without a query, when the user has no contacts. -->
+    <string name="search_no_contacts_title">No contacts yet</string>
+    <string name="search_no_contacts_body">People you add to your contacts show up here.</string>
     <string name="search_retry">Try again</string>
     <!-- A section that is still searching, for screen readers. -->
     <string name="search_searching">Searching…</string>

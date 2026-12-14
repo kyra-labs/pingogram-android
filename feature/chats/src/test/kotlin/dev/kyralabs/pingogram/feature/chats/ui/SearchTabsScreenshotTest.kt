@@ -54,6 +54,29 @@ class SearchTabsScreenshotTest {
     @Config(qualifiers = EXPANDED)
     fun contactsExpanded() = capture("contactsExpanded", SearchPreviewData.allContacts, ScreenshotVariant.Light)
 
+    @Test
+    fun channelsLight() = capture("channelsLight", SearchPreviewData.allChannels, ScreenshotVariant.Light)
+
+    @Test
+    fun channelsDark() = capture("channelsDark", SearchPreviewData.allChannels, ScreenshotVariant.Dark)
+
+    @Test
+    @Config(fontScale = FONT_SCALE_200)
+    fun channelsFontScale200() = capture("channelsFontScale200", SearchPreviewData.allChannels, ScreenshotVariant.Light)
+
+    @Test
+    @Config(qualifiers = EXPANDED)
+    fun channelsExpanded() = capture("channelsExpanded", SearchPreviewData.allChannels, ScreenshotVariant.Light)
+
+    @Test
+    fun channelsFoundLight() = capture("channelsFoundLight", SearchPreviewData.channelResults, ScreenshotVariant.Light)
+
+    @Test
+    fun channelsFoundDark() = capture("channelsFoundDark", SearchPreviewData.channelResults, ScreenshotVariant.Dark)
+
+    @Test
+    fun noChannelsLight() = capture("noChannelsLight", SearchPreviewData.noChannels, ScreenshotVariant.Light)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         name: String,
