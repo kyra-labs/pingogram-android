@@ -83,7 +83,7 @@ internal fun receivedFiles(clip: ClipData): ReceivedFiles? {
 }
 
 /** Where files received on the composer go ([receivedRoute]). */
-internal enum class ReceivedRoute {
+enum class ReceivedRoute {
     /** Sent at once as a sticker, once its image proves to have transparent pixels; else to the attach preview. */
     Sticker,
 
@@ -117,7 +117,7 @@ internal fun keyboardGrant(extras: Bundle?): ContentGrant? =
         ?.let { info -> ContentGrant { info.releasePermission() } }
 
 /** A read grant on received content, held until [release]. */
-internal fun interface ContentGrant {
+fun interface ContentGrant {
     fun release()
 }
 
