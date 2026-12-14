@@ -396,7 +396,7 @@
     <string name="settings_blocked_users_empty_title">Никто не заблокирован</string>
     <string name="settings_blocked_users_empty_body">Заблокированные пользователи и чаты не могут вам писать и не видят, когда вы в сети.</string>
     <plurals name="settings_blocked_users_header">
-        <item quantity="one">\'Заблокировано пользователей и чатов: %1$s\'</item>
+        <item quantity="one">\'Заблокировано пользователей или чатов: %1$s\'</item>
         <item quantity="few">\'Заблокировано пользователей и чатов: %1$s\'</item>
         <item quantity="many">\'Заблокировано пользователей и чатов: %1$s\'</item>
         <item quantity="other">\'Заблокировано пользователей и чатов: %1$s\'</item>
@@ -995,7 +995,7 @@
     <string name="settings_stickers_suggest_off_summary">Для эмодзи стикеры не предлагаются</string>
     <string name="settings_stickers_loop">Зациклить анимированные стикеры</string>
     <string name="settings_stickers_loop_summary">Если выключено, анимированный стикер воспроизводится один раз и останавливается</string>
-    <string name="settings_emoji">Эмодзи</string>
+    <string name="settings_emoji">Эмодзи паки</string>
     <string name="settings_emoji_summary">Ваши наборы пользовательских эмодзи, популярные и архивные наборы</string>
     <string name="settings_emoji_loading">Загрузка наборов эмодзи</string>
     <string name="settings_emoji_trending">Популярные эмодзи</string>
@@ -1664,4 +1664,38 @@
         <item quantity="many">%1$d элементов, видимых всем в Telegram</item>
         <item quantity="other">%1$d элементов, видимых всем в Telegram</item>
     </plurals>
+    <string name="settings_chat_header">Заголовок чата</string>
+    <string name="settings_chat_header_compact">Компактный</string>
+    <string name="settings_chat_header_detailed">Детальный</string>
+    <string name="settings_color_theme_chat_wallpaper">Цвета обоев чата</string>
+    <string name="settings_keep_connected_not_needed">Не нужно, когда пуши работают через UnifiedPush</string>
+    <string name="settings_unified_push">Уведомления (пуши) через UnifiedPush</string>
+    <string name="settings_unified_push_through">Через %1$s</string>
+    <string name="settings_unified_push_test">Отправить тестовое уведомление</string>
+    <string name="settings_unified_push_choose_cancel">Отменить</string>
+    <string name="settings_stickers_open_packs">Открыть паки эмоджи из сообщений</string>
+    <string name="settings_stickers_open_packs_summary">Нажмите на кастомный эмоджи в сообщении, да-бы увидеть из какого он пака</string>
+    <string name="settings_send_silently">Отправлять без звука по умолчанию</string>
+    <string name="settings_confirm_bot_commands">Подтвердить команды бота</string>
+    <string name="settings_mini_apps">Мини-приложения</string>
+    <string name="settings_proxy_test_all">Протестировать все прокси</string>
+    <string name="settings_proxy_auto_switch">Переключиться на рабочий прокси</string>
+    <string name="settings_double_tap_react">Отреагировать</string>
+    <string name="settings_double_tap_reply">Ответить</string>
+    <string name="settings_double_tap_nothing">Ничего не делать</string>
+    <string name="settings_privacy_screen">Экран блокировки</string>
+    <string name="settings_birthdays_row">Дни рождения</string>
+    <string name="settings_clean_links">Убрать телеметрию из ссылок</string>
+    <string name="settings_send_typing_status">Отправлять статус \"печатает\"</string>
+    <string name="settings_incognito_keyboard">Инкогнито-клавиатура</string>
+    <string name="settings_drafts_button">Кнопка \"Черновики\"</string>
+    <string name="settings_catch_up">Что вы пропустили</string>
+    <string name="settings_cleanup">Очистить предложения</string>
+    <string name="settings_cleanup_switch">Предложить чаты для очистки</string>
+    <string name="settings_cleanup_suggestion">Предложения</string>
+    <string name="settings_cleanup_last_opened">В последий раз открывали: %1$s</string>
+    <string name="settings_cleanup_not_opened_since">Не открывался с: %1$s</string>
+    <string name="settings_cleanup_mute">Замьютить</string>
+    <string name="settings_cleanup_archive">Заархивировать</string>
+    <string name="settings_cleanup_leave">Выйти</string>
 </resources>
