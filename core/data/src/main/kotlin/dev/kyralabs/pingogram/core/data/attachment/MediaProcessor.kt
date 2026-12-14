@@ -225,7 +225,7 @@ internal class AndroidMediaProcessor : MediaProcessor {
         target: File,
     ): Boolean =
         retrieving(source) { retriever ->
-            val frame = retriever.firstFrame() ?: return@retrieving false
+            val frame = retriever.firstFrame(FRAME_SIDE) ?: return@retrieving false
             // Frames come upright from current Android versions; older ones return them as stored.
             val rotation = retriever.metadataInt(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
             val landscapeFrame = frame.width > frame.height
@@ -271,14 +271,6 @@ internal class AndroidMediaProcessor : MediaProcessor {
         }
     }
 
-    /** A frame near the start, scaled down while it is decoded where Android can (8.1 and later). */
-    private fun MediaMetadataRetriever.firstFrame(): Bitmap? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, FRAME_SIDE, FRAME_SIDE)
-        } else {
-            getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-        }
-
     /** [block] with a retriever on [file], released after; null when Android cannot open the file. */
     @Suppress("TooGenericExceptionCaught") // The retriever throws IllegalArgumentException and RuntimeException.
     private inline fun <T> retrieving(
@@ -307,6 +299,14 @@ internal class AndroidMediaProcessor : MediaProcessor {
         const val FRAME_SIDE = MAX_THUMBNAIL_SIDE * 2
     }
 }
+
+/** A frame near the start, scaled down to fit [side] while it is decoded where Android can (8.1 and later). */
+private fun MediaMetadataRetriever.firstFrame(side: Int): Bitmap? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, side, side)
+    } else {
+        getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    }
 
 /** The metadata [key] of the file as a number; 0 when it has none. */
 private fun MediaMetadataRetriever.metadataInt(key: Int): Int = extractMetadata(key)?.toIntOrNull() ?: 0
