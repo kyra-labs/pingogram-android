@@ -344,15 +344,7 @@ class NtgCallsEngine
                     if (screen) screenSource(quality) else null,
                 )
 
-            /**
-             * The speaker, and the other side's camera and screen while a sink takes them: NTgCalls negotiates
-             * receiving video again with each change, so a call nobody watches (a voice call, the screen away)
-             * receives no frames.
-             */
-            fun playback(): MediaDescription {
-                val video = REMOTE_VIDEO.takeIf { remoteSink != null }
-                return MediaDescription(null, speakerSource, video, video)
-            }
+            fun playback(): MediaDescription = callPlayback(speakerSource, remoteSink != null)
 
             override suspend fun setScreen(
                 on: Boolean,
@@ -546,8 +538,7 @@ class NtgCallsEngine
                     calls().stopPresentation(id)
                 }
 
-            /** The speaker, and a stream's video while a sink takes it. */
-            fun playback() = MediaDescription(null, speakerSource, REMOTE_VIDEO.takeIf { videoSink != null }, null)
+            fun playback(): MediaDescription = groupCallPlayback(speakerSource, videoSink != null)
 
             fun onConnection(state: CallMediaState) {
                 if (mutableState.value != CallMediaState.Closed) mutableState.value = state
@@ -730,12 +721,35 @@ class NtgCallsEngine
             const val SAMPLE_RATE = 48_000
             const val CHANNELS = 1
 
-            /** The other side's video, as it comes: width, height and frame rate 0 are NTgCalls' "as sent". */
-            val REMOTE_VIDEO = VideoDescription(MediaSource.EXTERNAL, 0, 0, 0, "", true)
-
             /** NTgCalls' metadata of the screen's capture device. */
             const val SCREEN_SOURCE = "{\"id\":\"screen\"}"
 
             const val UNSIGNED_INT_MASK = 0xFFFF_FFFFL
         }
     }
+
+/**
+ * The speaker, and the other side's camera and screen while a sink takes them: NTgCalls negotiates receiving video
+ * again with each change, so a call nobody watches (a voice call, the screen away) receives no frames.
+ *
+ * NTgCalls binds incoming call audio (`p2p_call.cpp`) to `Device::Microphone` (slot 1 of [MediaDescription]); slot 2
+ * (`Device::Speaker`) is unused for incoming call playback.
+ */
+internal fun callPlayback(
+    speaker: AudioDescription,
+    watching: Boolean,
+): MediaDescription {
+    val video = REMOTE_VIDEO.takeIf { watching }
+    return MediaDescription(speaker, null, video, video)
+}
+
+/**
+ * The speaker (bound to `Device::Microphone` in `group_call.cpp`), and a stream's video while a sink takes it.
+ */
+internal fun groupCallPlayback(
+    speaker: AudioDescription,
+    watching: Boolean,
+) = MediaDescription(speaker, null, REMOTE_VIDEO.takeIf { watching }, null)
+
+/** The other side's video, as it comes: width, height and frame rate 0 are NTgCalls' "as sent". */
+private val REMOTE_VIDEO = VideoDescription(MediaSource.EXTERNAL, 0, 0, 0, "", true)

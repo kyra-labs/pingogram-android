@@ -62,10 +62,11 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   `ListItemDefaults.SegmentedGap` apart with large outer corners at the ends of the group
  *   (`ListItemDefaults.segmentedShapes`), under a header (`titleSmallEmphasized` in `primary`, a heading for screen
  *   readers) that keeps the groups apart.
- * - **Suggestions**: "People", a row of the top people, then "Recent", the recent chats with a button to remove each
+ * - **Suggestions**: "Suggested", a row of the top people, then "Recent", the recent chats with a button to remove each
  *   and one to clear them all.
- * - **Results**: Chats, Contacts, Global search and Messages (or Photos and videos, or Links, under those filters),
- *   each with its rows or its error ([SectionErrorSegment]); a section still searching or that found nothing is left
+ * - **Results**: on the Chats tab, Chats, Contacts, Global search and Messages, each under its header; on another tab
+ *   its one group (contacts, posts, photos and videos, or links) without one, as the tab names it. Each group has its
+ *   rows or its error ([SectionErrorSegment]); a section still searching or that found nothing is left
  *   out, as the progress indicator under the search field shows the search (`SearchScreen`). Message rows show the
  *   query's words highlighted.
  * - **Posts** (under [SearchFilter.Posts]): first a card that offers the search or says the day's free searches are
@@ -93,7 +94,8 @@ internal fun SearchResultsList(
             PaddingValues(
                 start = contentPadding.calculateStartPadding(layoutDirection),
                 end = contentPadding.calculateEndPadding(layoutDirection),
-                top = contentPadding.calculateTopPadding(),
+                // A group without a header keeps the gap a header would leave above it.
+                top = contentPadding.calculateTopPadding() + if (content.isHeadless) spacing.large else 0.dp,
                 bottom = contentPadding.calculateBottomPadding() + spacing.large,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -101,9 +103,7 @@ internal fun SearchResultsList(
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
         when (content) {
-            // The header shows the top people (docs/DESIGN_SYSTEM.md §13.4).
             is SearchContent.Suggestions -> suggestions(content, onEvent, style)
-
             is SearchContent.Results -> results(content, onEvent, style)
         }
     }
@@ -122,6 +122,10 @@ internal fun SearchResultsList(
     }
 }
 
+/** Results whose groups have no headers: those of every tab but Chats. */
+private val SearchContent.isHeadless: Boolean
+    get() = this is SearchContent.Results && filter != SearchFilter.Chats
+
 /** How rows are laid out and animated: at most [maxWidth] wide, inset by [margin], on the [motionScheme]'s springs. */
 private class RowStyle(
     val maxWidth: Dp,
@@ -134,6 +138,18 @@ private fun LazyListScope.suggestions(
     onEvent: (SearchEvent) -> Unit,
     style: RowStyle,
 ) {
+    if (content.topPeople.isNotEmpty()) {
+        item(key = SUGGESTED_HEADER, contentType = HEADER) {
+            SectionHeader(stringResource(R.string.search_section_suggested), Modifier.row(this, style))
+        }
+        item(key = SUGGESTED, contentType = SUGGESTED) {
+            TopPeople(
+                content.topPeople,
+                { onEvent(SearchEvent.OpenChat(it)) },
+                Modifier.row(this, style, inset = false),
+            )
+        }
+    }
     if (content.recents.isNotEmpty()) {
         item(key = RECENT_HEADER, contentType = HEADER) {
             SectionHeader(stringResource(R.string.search_section_recent), Modifier.row(this, style)) {
@@ -164,18 +180,17 @@ private fun LazyListScope.results(
     onEvent: (SearchEvent) -> Unit,
     style: RowStyle,
 ) {
-    chatSection(CHATS, R.string.search_section_chats, content.chats, onEvent, style)
-    chatSection(CONTACTS, R.string.search_section_contacts, content.contacts, onEvent, style)
-    chatSection(GLOBAL, R.string.search_section_global, content.global, onEvent, style)
-    val messagesTitle =
-        when (content.filter) {
-            SearchFilter.Media -> R.string.search_section_media
-            SearchFilter.Links -> R.string.search_section_links
-            SearchFilter.Posts -> R.string.search_section_posts
-            else -> R.string.search_section_messages
-        }
+    // Only the Chats tab has more than one group to tell apart; another tab's name already says what its rows are.
+    val headed = content.filter == SearchFilter.Chats
+
+    fun title(
+        @StringRes id: Int,
+    ) = id.takeIf { headed }
+    chatSection(CHATS, title(R.string.search_section_chats), content.chats, onEvent, style)
+    chatSection(CONTACTS, title(R.string.search_section_contacts), content.contacts, onEvent, style)
+    chatSection(GLOBAL, title(R.string.search_section_global), content.global, onEvent, style)
     postsPrompt(content.posts, onEvent, style)
-    messageSection(messagesTitle, content.messages, content.highlight, onEvent, style)
+    messageSection(title(R.string.search_section_messages), content.messages, content.highlight, onEvent, style)
     content.postsLeft?.let { left ->
         item(key = POSTS_LEFT, contentType = POSTS_LEFT) { PostsLeftNote(left, Modifier.row(this, style)) }
     }
@@ -211,13 +226,18 @@ private fun LazyListScope.postsPrompt(
 /** A group of chats under its header; nothing while it searches or if it found none. */
 private fun LazyListScope.chatSection(
     key: String,
-    @StringRes title: Int,
+    @StringRes title: Int?,
     section: SearchSection<SearchChatItem>,
     onEvent: (SearchEvent) -> Unit,
     style: RowStyle,
 ) {
     if (section is SearchSection.Loading || (section is SearchSection.Items && section.items.isEmpty())) return
-    item(key = "$key:$HEADER", contentType = HEADER) { SectionHeader(stringResource(title), Modifier.row(this, style)) }
+    if (title != null) {
+        item(
+            key = "$key:$HEADER",
+            contentType = HEADER,
+        ) { SectionHeader(stringResource(title), Modifier.row(this, style)) }
+    }
     when (section) {
         SearchSection.Loading -> {}
 
@@ -246,11 +266,11 @@ private fun LazyListScope.chatSection(
 }
 
 /**
- * The messages as one group under their header [title], ending with the next page's error if it failed; nothing while
- * the first page loads or if none was found.
+ * The messages as one group under their header [title] (none for null), ending with the next page's error if it
+ * failed; nothing while the first page loads or if none was found.
  */
 private fun LazyListScope.messageSection(
-    @StringRes title: Int,
+    @StringRes title: Int?,
     section: MessageSection,
     highlight: MatchHighlight,
     onEvent: (SearchEvent) -> Unit,
@@ -258,8 +278,10 @@ private fun LazyListScope.messageSection(
 ) {
     val first = section.first
     if (first is SearchSection.Loading || (first is SearchSection.Items && first.items.isEmpty())) return
-    item(key = "$MESSAGES:$HEADER", contentType = HEADER) {
-        SectionHeader(stringResource(title), Modifier.row(this, style))
+    if (title != null) {
+        item(key = "$MESSAGES:$HEADER", contentType = HEADER) {
+            SectionHeader(stringResource(title), Modifier.row(this, style))
+        }
     }
     if (first is SearchSection.Failed) {
         item(key = "$MESSAGES:$ERROR", contentType = ERROR) {
@@ -425,6 +447,8 @@ private const val CHAT_ROW = "chat"
 private const val MESSAGE_ROW = "message"
 private const val RECENT = "recent"
 private const val RECENT_HEADER = "recent:header"
+private const val SUGGESTED = "suggested"
+private const val SUGGESTED_HEADER = "suggested:header"
 private const val CHATS = "chats"
 private const val CONTACTS = "contacts"
 private const val GLOBAL = "global"

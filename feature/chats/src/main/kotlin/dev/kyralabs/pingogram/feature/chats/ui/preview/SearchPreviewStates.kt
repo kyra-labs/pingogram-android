@@ -15,6 +15,7 @@ internal class SearchPreviewStates : PreviewParameterProvider<SearchUiState> {
             "No results" to SearchPreviewData.noResults,
             "Media" to SearchPreviewData.media,
             "No media" to SearchPreviewData.noMedia,
+            "Contacts" to SearchPreviewData.allContacts,
             "Posts offered" to SearchPreviewData.postsOffer,
             "Posts used up" to SearchPreviewData.postsExhausted,
             "Posts found" to SearchPreviewData.postsFound,

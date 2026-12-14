@@ -194,20 +194,14 @@
     <string name="search_placeholder">Search chats, people and messages</string>
     <string name="search_back">Back</string>
     <string name="search_clear">Clear search</string>
-    <!-- The filter chips under the search field: everything, or one kind of result. -->
-    <string name="search_filter_all">All</string>
+    <!-- The tabs under the search field, one kind of result each. -->
     <string name="search_filter_chats">Chats</string>
     <string name="search_filter_contacts">Contacts</string>
-    <string name="search_filter_messages">Messages</string>
     <string name="search_filter_media">Media</string>
     <string name="search_filter_links">Links</string>
     <string name="search_filter_posts">Posts</string>
-    <!-- A filter chip with how many messages, photos and videos, or links match the query, for screen readers: "Messages, 42 results". -->
-    <plurals name="search_filter_count">
-        <item quantity="one">%1$s, %2$d result</item>
-        <item quantity="other">%1$s, %2$d results</item>
-    </plurals>
     <!-- Section headers. -->
+    <string name="search_section_suggested">Suggested</string>
     <string name="search_section_recent">Recent</string>
     <string name="search_section_chats">Chats</string>
     <string name="search_section_contacts">Contacts</string>
@@ -215,9 +209,6 @@
     <string name="search_section_global">Global search</string>
     <string name="search_section_messages">Messages</string>
     <!-- The messages section under the Media and Links filters. -->
-    <string name="search_section_media">Photos and videos</string>
-    <string name="search_section_links">Links</string>
-    <string name="search_section_posts">Posts in public channels</string>
     <!-- Global search's Posts chip, before searching: Telegram allows a few free searches of public posts a day. -->
     <string name="search_posts_title">Search posts in public channels</string>
     <plurals name="search_posts_offer">

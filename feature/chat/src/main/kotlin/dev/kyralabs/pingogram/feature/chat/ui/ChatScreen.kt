@@ -453,6 +453,9 @@ private fun ChatScreenBottomBar(
                 onOpenChat = { onEvent(ChatEvent.OpenChat(it)) },
                 bots = bots,
                 inline = inline,
+                onPasteFiles = { uris, isMedia ->
+                    onEvent(if (isMedia) ChatEvent.AttachMedia(uris) else ChatEvent.AttachFiles(uris))
+                },
             )
         }
     }

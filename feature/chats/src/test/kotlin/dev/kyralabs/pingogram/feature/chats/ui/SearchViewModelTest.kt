@@ -259,31 +259,6 @@ class SearchViewModelTest {
         }
 
     @Test
-    fun `the header's top people narrow to the words typed, locked chats left out`() =
-        runTest {
-            search.topPeople =
-                listOf(chat(4, title = "Ada Lovelace"), chat(5, title = "Grace Hopper"), chat(6, title = "Alan Kay"))
-            chatLock.lock(setOf(6L))
-            val viewModel = viewModel()
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.topPeople.collect {} }
-            runCurrent()
-
-            assertEquals(listOf(4L, 5L), viewModel.topPeople.value.map { it.id })
-
-            viewModel.onEvent(SearchEvent.QueryChanged("hop"))
-            runCurrent()
-            assertEquals(listOf(5L), viewModel.topPeople.value.map { it.id })
-
-            viewModel.onEvent(SearchEvent.QueryChanged("love ada"))
-            runCurrent()
-            assertEquals(listOf(4L), viewModel.topPeople.value.map { it.id })
-
-            viewModel.onEvent(SearchEvent.QueryChanged("zebra"))
-            runCurrent()
-            assertEquals(emptyList<Long>(), viewModel.topPeople.value.map { it.id })
-        }
-
-    @Test
     fun `without top people or recent chats there is nothing to suggest`() =
         runTest {
             assertTrue(viewModel().suggestions.isEmpty)
@@ -606,15 +581,15 @@ class SearchViewModelTest {
             assertEquals(listOf(0..2, 4..6), highlight.ranges("Ada Lovelace"))
         }
 
-    // Filters
+    // Tabs
 
     @Test
-    fun `the filter starts at All and searches every section`() =
+    fun `the tab starts at Chats and searches every section`() =
         runTest {
             val viewModel = searching("ada")
 
-            assertEquals(SearchFilter.All, viewModel.uiState.value.filter)
-            assertEquals(SearchFilter.All, viewModel.results.filter)
+            assertEquals(SearchFilter.Chats, viewModel.uiState.value.filter)
+            assertEquals(SearchFilter.Chats, viewModel.results.filter)
             assertEquals(
                 listOf("chats:ada", "contacts:ada", "messages:ada:null", "public:ada"),
                 search.calls.filterNot { it == "top" || it == "recents" }.sorted(),
@@ -622,7 +597,7 @@ class SearchViewModelTest {
         }
 
     @Test
-    fun `a filter searches the query again at once, only in its sections`() =
+    fun `a tab searches the query again at once, only in its sections`() =
         runTest {
             search.onSearchChats = { flowOf(found(chat(2))) }
             val viewModel = searching("ada")
@@ -642,18 +617,17 @@ class SearchViewModelTest {
         }
 
     @Test
-    fun `chats searches the user's chats and public chats, messages only the messages`() =
+    fun `contacts without a query lists every contact instead of the suggestions`() =
         runTest {
-            val viewModel = searching("ada")
-            search.calls.clear()
+            search.onContacts = { Outcome.Success(persistentListOf(chat(4), chat(5))) }
+            val viewModel = viewModel()
 
-            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Chats))
-            val chats = search.calls.toList()
-            search.calls.clear()
-            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Messages))
+            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Contacts))
 
-            assertEquals(listOf("chats:ada", "public:ada"), chats.sorted())
-            assertEquals(listOf("messages:ada:null"), search.calls)
+            assertTrue("allContacts" in search.calls)
+            assertTrue(search.callsOf("contacts").isEmpty())
+            assertEquals("", viewModel.results.query)
+            assertEquals(listOf(4L, 5L), viewModel.results.contacts.ids())
         }
 
     @Test
@@ -682,13 +656,13 @@ class SearchViewModelTest {
         }
 
     @Test
-    fun `other filters keep the suggestions while the query is empty, without reading them again`() =
+    fun `posts keep the suggestions while the query is empty, without reading them again`() =
         runTest {
             val viewModel = viewModel()
 
-            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Contacts))
+            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Posts))
 
-            assertEquals(SearchFilter.Contacts, viewModel.uiState.value.filter)
+            assertEquals(SearchFilter.Posts, viewModel.uiState.value.filter)
             assertFalse(viewModel.suggestions.isLoading)
             assertEquals(1, search.callsOf("top").size)
         }

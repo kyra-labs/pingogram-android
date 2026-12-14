@@ -32,7 +32,7 @@ internal sealed interface SearchState {
     /** The sections of [query]'s results under [filter]; see [SearchContent.Results]. */
     data class Results(
         val query: String,
-        val filter: SearchFilter = SearchFilter.All,
+        val filter: SearchFilter = SearchFilter.Chats,
         val chats: SearchSection<Chat> = SearchSection.Loading,
         val contacts: SearchSection<Chat> = SearchSection.Loading,
         val global: SearchSection<Chat> = SearchSection.Loading,
@@ -80,8 +80,7 @@ internal data class PostLimits(
 
 /**
  * The pages of messages found so far ([found], every page in order), what the next page starts from ([nextOffset],
- * null once there is none), whether the first page arrived ([hasFirstPage]), about how many match in all as TDLib
- * counted them with the last page ([totalCount], null while it does not know), and the state of the page asked for
+ * null once there is none), whether the first page arrived ([hasFirstPage]), and the state of the page asked for
  * last: [isLoading], or failed with [error].
  */
 internal data class MessagePages(
@@ -90,7 +89,6 @@ internal data class MessagePages(
     val hasFirstPage: Boolean = false,
     val isLoading: Boolean = true,
     val error: DomainError? = null,
-    val totalCount: Int? = null,
 ) {
     /** There is a page after the ones found. */
     val hasNext: Boolean get() = hasFirstPage && nextOffset != null
@@ -104,7 +102,6 @@ internal data class MessagePages(
             nextOffset = page.nextOffset,
             hasFirstPage = true,
             isLoading = false,
-            totalCount = page.totalCount ?: totalCount,
         )
     }
 
@@ -196,7 +193,8 @@ internal class QuerySearch(
     private fun searchContacts() {
         mutableState.update { it.copy(contacts = SearchSection.Loading) }
         scope.launch {
-            val found = repository.searchContacts(query)
+            // Without a query, the Contacts tab lists every contact.
+            val found = if (query.isEmpty()) repository.contacts() else repository.searchContacts(query)
             mutableState.update { it.copy(contacts = found.toSection()) }
         }
     }
