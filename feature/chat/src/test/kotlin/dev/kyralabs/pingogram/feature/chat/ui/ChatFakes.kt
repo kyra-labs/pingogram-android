@@ -15,6 +15,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.ChatInvite
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatReportResult
+import dev.kyralabs.pingogram.core.domain.model.ChatSearchFilter
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
 import dev.kyralabs.pingogram.core.domain.model.DirectMessagesChat
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
@@ -699,7 +700,10 @@ class FakeSearchRepository : SearchRepository {
 
     var onSearchChats: (String) -> Flow<Outcome<ImmutableList<Chat>>> = { flowOf(Outcome.Success(persistentListOf())) }
 
-    override fun searchChats(query: String): Flow<Outcome<ImmutableList<Chat>>> {
+    override fun searchChats(
+        query: String,
+        filter: ChatSearchFilter,
+    ): Flow<Outcome<ImmutableList<Chat>>> {
         chatQueries += query
         return onSearchChats(query)
     }
@@ -712,7 +716,12 @@ class FakeSearchRepository : SearchRepository {
 
     override suspend fun contacts(): Outcome<ImmutableList<Chat>> = Outcome.Success(contactChats.toImmutableList())
 
-    override suspend fun searchPublicChats(query: String): Outcome<ImmutableList<Chat>> = unused()
+    override suspend fun searchPublicChats(
+        query: String,
+        filter: ChatSearchFilter,
+    ): Outcome<ImmutableList<Chat>> = unused()
+
+    override suspend fun channels(): Outcome<ImmutableList<Chat>> = unused()
 
     override suspend fun publicChat(username: String): Outcome<UsernameOwner> {
         usernames += username
