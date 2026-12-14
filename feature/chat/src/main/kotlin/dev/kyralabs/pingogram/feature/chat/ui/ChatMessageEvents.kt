@@ -63,6 +63,8 @@ internal class ChatAttachEvents(
 
             is ChatEvent.AttachFiles -> attachments.pickFiles(event.uris)
 
+            is ChatEvent.KeyboardFiles -> attachments.receiveFromKeyboard(event)
+
             ChatEvent.TakePhoto -> attachments.takePhoto()
 
             is ChatEvent.PhotoTaken -> attachments.photoTaken(event.taken)

@@ -19,6 +19,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ContentGrant
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ReceivedRoute
 import dev.kyralabs.pingogram.feature.chat.ui.composer.followedBy
 import dev.kyralabs.pingogram.feature.chat.ui.composer.restoredText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.savedEntities
@@ -300,6 +302,36 @@ internal class ChatAttachments(
         scope.launch { report(repository.sendSticker(chatId, sticker, options, replyTo), options, replyTo) }
     }
 
+    /**
+     * Files the keyboard inserted into the composer ([ChatEvent.KeyboardFiles]), its grant on them held until they are
+     * copied, then released: a possible sticker is sent at once as one ([AttachmentRepository.sendStickerImage]), with
+     * the composer's reply, if its image has transparent pixels ([AttachmentRepository.isStickerImage]); anything else
+     * opens in the preview as picked files do, copied at once.
+     */
+    fun receiveFromKeyboard(event: ChatEvent.KeyboardFiles) {
+        val kind = if (event.isMedia) AttachmentKind.Media else AttachmentKind.Document
+        val uri = event.uris.singleOrNull()
+        if (event.route != ReceivedRoute.Sticker || uri == null) {
+            pick(event.uris, kind, event.grant)
+            return
+        }
+        scope.launch {
+            var handedOn = false
+            try {
+                if (repository.isStickerImage(uri)) {
+                    val replyTo = replies.takeReply()
+                    val options = SendOptions()
+                    report(repository.sendStickerImage(chatId, uri, options, replyTo), options, replyTo)
+                } else {
+                    pick(event.uris, kind, event.grant)
+                    handedOn = true
+                }
+            } finally {
+                if (!handedOn) event.grant?.release()
+            }
+        }
+    }
+
     /** Sends a greeting sticker in reply to member join message [messageId] ("Wave"). */
     fun wave(messageId: Long) {
         val replyTo = ReplyTarget(messageId)
@@ -451,17 +483,23 @@ internal class ChatAttachments(
     private fun pick(
         uris: List<String>,
         kind: AttachmentKind,
+        grant: ContentGrant? = null,
     ) {
         if (uris.isEmpty()) return
         val keys = startItems(kind, uris.size)
-        if (kind == AttachmentKind.Media) {
+        // A keyboard's files cannot be read again once its grant is released, so they go as they were prepared.
+        if (kind == AttachmentKind.Media && grant == null) {
             sources += keys.zip(uris)
             mutablePreview.value?.let { setPreview(it.copy(offersOriginal = true)) }
         }
         track(
             scope.launch {
-                // One at a time: preparing photos decodes large bitmaps.
-                keys.zip(uris).forEach { (key, uri) -> finish(key, repository.prepare(uri, kind)) }
+                try {
+                    // One at a time: preparing photos decodes large bitmaps.
+                    keys.zip(uris).forEach { (key, uri) -> finish(key, repository.prepare(uri, kind)) }
+                } finally {
+                    grant?.release()
+                }
             },
         )
     }
