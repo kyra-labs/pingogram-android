@@ -112,7 +112,7 @@ class TdlibForumTopicRepository
                 if (next == PageOffsets.END) return@withLock Outcome.Success(Unit)
                 val request = TdApi.GetForumTopics(chatId, "", next.date, next.messageId, next.topicId, limit)
                 client.request(request).map { page ->
-                    store.update { cache -> cache.withPage(chatId, page) }
+                    store.update { cache -> cache.withPage(chatId, page, from = next) }
                     // Every forum has General; TDLib may leave a hidden one out of the pages (it shows above the list).
                     val topics =
                         store.state.value.forums[chatId]
@@ -408,14 +408,18 @@ internal data class TopicCache(
     }
 
     /**
-     * The topics of [page] added to forum [chatId], with the offsets of the next page; retained in the unobserved
-     * cache even if every observer left while the request was in flight.
+     * The topics of [page], requested [from] those offsets, added to forum [chatId], with the offsets of the next page;
+     * retained in the unobserved cache even if every observer left while the request was in flight. A page that no
+     * longer follows the forum's loaded ones is dropped: its forum was evicted meanwhile, and keeping it would leave
+     * out the pages before it.
      */
     fun withPage(
         chatId: Long,
         page: TdApi.ForumTopics,
+        from: PageOffsets,
     ): TopicCache {
         val forum = forums[chatId] ?: ForumState()
+        if ((forum.next ?: PageOffsets.FIRST) != from) return this
         val topics = page.topics.filterNotNull().map { it.toForumTopic() }
         val merged = forum.topics.puttingAll(topics.associateBy { it.id })
         // Where each topic stands in the pages, which list the pinned ones in the forum's pin order.

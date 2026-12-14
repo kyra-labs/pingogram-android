@@ -12,7 +12,9 @@ import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.message
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateNewMessage
 import dev.kyralabs.pingogram.core.testing.inTopic
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -625,6 +627,46 @@ class TdlibForumTopicRepositoryTest {
 
             val cached = repository.topics(FORUM).first()
             assertEquals(listOf(2), cached.topics.map { it.id })
+        }
+
+    @Test
+    fun `drops a later page whose forum was evicted while it loaded`() =
+        runTest {
+            val secondPage = CompletableDeferred<Unit>()
+            client.on(TdApi.GetForumTopics::class) { request ->
+                when {
+                    request.chatId != FORUM -> {
+                        page(topic(1))
+                    }
+
+                    request.offsetDate == 0 -> {
+                        page(topic(2), total = 2, next = 1)
+                    }
+
+                    else -> {
+                        secondPage.await()
+                        page(topic(3), total = 2, next = 2)
+                    }
+                }
+            }
+            val repository = repository()
+            repository.loadMore(FORUM)
+            val later = async { repository.loadMore(FORUM) }
+            runCurrent()
+
+            repeat(MAX_CACHED_FORUMS) { offset -> repository.loadMore(FORUM - offset - 1) }
+            secondPage.complete(Unit)
+            later.await()
+
+            // Kept, page two would show without page one, and nothing would load page one again.
+            assertEquals(
+                emptyList<Int>(),
+                repository
+                    .topics(FORUM)
+                    .first()
+                    .topics
+                    .map { it.id },
+            )
         }
 
     private companion object {
