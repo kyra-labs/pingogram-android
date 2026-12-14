@@ -424,6 +424,7 @@
     <string name="attach_item_photo">Photo %1$d of %2$d</string>
     <!-- %3$s is the video's length, "0:42". -->
     <string name="attach_item_video">Video %1$d of %2$d, %3$s</string>
+    <string name="attach_item_gif">GIF %1$d of %2$d</string>
     <string name="attach_item_preparing">Preparing item %1$d of %2$d</string>
     <!-- A file among photos and videos: %1$s is its name. -->
     <string name="attach_item_file">File %1$s</string>

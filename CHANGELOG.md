@@ -19,6 +19,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pasting an image, GIF or file into the message field opens the attach preview to send it.
 - A sticker you pick in your keyboard (such as Gboard's) is sent at once as a sticker, its background kept
   transparent. A GIF or photo from the keyboard, and a pasted sticker, open the attach preview as before.
+- A GIF in the attach preview shows its first frame with a GIF badge, instead of a file icon, and screen readers
+  call it "GIF 1 of 2".
 - Search has a Channels tab. Before you type it lists the channels you're in, archived ones too; as you type it
   finds them under "Your channels", then public channels under "Global search".
 - Calls in a private chat show as bubbles on the caller's side, with voice or video, how the call went or how long

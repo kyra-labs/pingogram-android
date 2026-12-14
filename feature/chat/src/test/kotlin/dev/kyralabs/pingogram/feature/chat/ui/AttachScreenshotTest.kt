@@ -117,6 +117,7 @@ class AttachScreenshotTest(
                     ChatPreviewData.privateChat.copy(
                         attachPreview = AttachPreviewData.media.copy(offersOriginal = true, original = true),
                     ),
+                "previewGif" to ChatPreviewData.privateChat.copy(attachPreview = AttachPreviewData.gif),
                 "previewFiles" to ChatPreviewData.privateChat.copy(attachPreview = AttachPreviewData.files),
                 "pollForm" to ChatPreviewData.groupChat.copy(poll = PollSheet()),
                 "uploading" to ChatPreviewData.uploading,

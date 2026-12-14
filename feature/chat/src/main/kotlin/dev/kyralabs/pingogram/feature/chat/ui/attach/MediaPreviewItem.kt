@@ -27,21 +27,25 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import dev.kyralabs.pingogram.core.domain.model.Attachment
+import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
+import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.content.GifBadge
 import dev.kyralabs.pingogram.feature.chat.ui.content.MediaLabel
 import dev.kyralabs.pingogram.feature.chat.ui.content.PlayBadge
 import dev.kyralabs.pingogram.feature.chat.ui.content.documentKind
 import dev.kyralabs.pingogram.feature.chat.ui.content.mediaDurationText
+import dev.kyralabs.pingogram.feature.chat.ui.preview.AttachPreviewData
 import java.io.File
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * A photo or video of the attach preview ([AttachPreviewSheet]), [position] of [count]: its square thumbnail, or a
- * loading indicator while it is prepared, and its remove button at the top end. Screen readers hear "Photo 2 of 3",
- * or "Video 1 of 2, 0:12".
+ * A photo, video or GIF of the attach preview ([AttachPreviewSheet]), [position] of [count]: its square thumbnail, or
+ * a loading indicator while it is prepared, and its remove button at the top end. Screen readers hear "Photo 2 of 3",
+ * "Video 1 of 2, 0:12" or "GIF 3 of 3".
  */
 @Composable
 internal fun MediaPreviewItem(
@@ -111,13 +115,17 @@ private fun mediaItemDescription(
         }
 
         is Attachment.Document -> {
-            stringResource(R.string.attach_item_file, attachment.fileName)
+            if (attachment.isGif) {
+                stringResource(R.string.attach_item_gif, position, count)
+            } else {
+                stringResource(R.string.attach_item_file, attachment.fileName)
+            }
         }
     }
 
 /**
- * The thumbnail of [attachment] at [size]: the photo, or the video's still with a play badge and its length; a
- * loading indicator while it is prepared, and its kind's icon for a file.
+ * The thumbnail of [attachment] at [size]: the photo, the video's still with a play badge and its length, or a GIF's
+ * first frame with the GIF badge; a loading indicator while it is prepared, and its kind's icon for another file.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -144,14 +152,26 @@ private fun BoxScope.MediaThumbnail(
         }
 
         is Attachment.Document -> {
-            Icon(
-                painter = painterResource(documentKind(attachment.fileName, attachment.mimeType).icon),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (attachment.isGif) {
+                // Coil has no animated decoder here, so the GIF shows its first frame, still.
+                PreviewImage(attachment.path, size, Modifier.matchParentSize())
+                GifBadge()
+            } else {
+                Icon(
+                    painter = painterResource(documentKind(attachment.fileName, attachment.mimeType).icon),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
+
+/** Whether this file is a GIF, which goes as a file since Android cannot decode it as a photo or a video. */
+private val Attachment.Document.isGif: Boolean
+    get() = mimeType.equals(GIF_TYPE, ignoreCase = true)
+
+private const val GIF_TYPE = "image/gif"
 
 /** The image file at [path], decoded by Coil at [size] (`docs/PERFORMANCE.md` §4), cropped to fill. Decorative. */
 @Composable
@@ -171,4 +191,18 @@ private fun PreviewImage(
                 .build()
         }
     AsyncImage(model = request, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+}
+
+@PingogramPreviews
+@Composable
+private fun MediaPreviewItemGifPreview() {
+    PingogramPreview {
+        MediaPreviewItem(
+            item = AttachPreviewData.gif.items.last(),
+            position = 2,
+            count = 2,
+            onRemove = {},
+            modifier = Modifier.padding(MaterialTheme.spacing.large),
+        )
+    }
 }
