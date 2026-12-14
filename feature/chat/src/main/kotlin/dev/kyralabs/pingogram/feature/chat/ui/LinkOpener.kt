@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
 import dev.kyralabs.pingogram.core.domain.model.isTelegramLink
+import dev.kyralabs.pingogram.core.ui.link.appLink
 import dev.kyralabs.pingogram.core.ui.link.openUnchanged
 import dev.kyralabs.pingogram.core.ui.link.rememberAppUriHandler
 
@@ -24,6 +25,9 @@ internal fun rememberLinkOpener(lift: MessageLiftState): LinkInteractionListener
         }
     }
 }
+
+/** Opens [url] as tapping a link to it does with this listener ([rememberLinkOpener]). */
+internal fun LinkInteractionListener.open(url: String) = onClick(appLink(url, styles = null, listener = this))
 
 /**
  * Whether opening [url] asks first ("Open this link?"): any link but a Telegram link, which opens in Pingogram

@@ -63,6 +63,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Tapping a link in a message, or a bot's link button, now asks first with the link's full address: "Open link",
   "Copy link" or "Close". Links that open in Pingogram (t.me links, Mini Apps), mentions, e-mail addresses and
   phone numbers still open at once.
+- Tapping a link preview under a message opens its link, asking first in the same way.
 - A long press on a link in a message now shows that link's own menu, at the link: its full address, "Open link"
   and "Copy link", on a menu that stands out from the chat, with the link highlighted while it is open. A long press
   elsewhere on the message still shows the message's actions.

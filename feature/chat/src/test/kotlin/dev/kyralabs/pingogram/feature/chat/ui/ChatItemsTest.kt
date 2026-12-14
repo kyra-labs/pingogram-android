@@ -627,7 +627,10 @@ class ChatItemsTest : ChatViewModelHarness() {
             val viewModel =
                 showing(chat(), history(message(1, content = MessageContent.Text(text("example.org"), preview))))
 
-            assertEquals(LinkPreviewCard("Example", "An example", "A page"), viewModel.bubble(1).linkPreview)
+            assertEquals(
+                LinkPreviewCard("https://example.org", "Example", "An example", "A page"),
+                viewModel.bubble(1).linkPreview,
+            )
         }
 
     @Test

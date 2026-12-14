@@ -1,6 +1,9 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.text.LinkInteractionListener
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.feature.chat.R
@@ -108,6 +111,21 @@ internal fun forwardSourceAction(bubble: ChatItem.Bubble): ContentAction? =
 /** Showing the replied message, for a bubble whose quote opens one ([ReplyQuote.messageId]); null otherwise. */
 internal fun replyAction(bubble: ChatItem.Bubble): ContentAction? =
     bubble.reply?.messageId?.let { ContentAction(R.string.chat_reply_open, ChatEvent.OpenReply(it)) }
+
+/**
+ * Opening [bubble]'s link preview as tapping it does ([onLinkClick], [BubbleLinkPreview]); null without a preview.
+ */
+internal fun linkPreviewAction(
+    resources: Resources,
+    bubble: ChatItem.Bubble,
+    onLinkClick: LinkInteractionListener,
+): CustomAccessibilityAction? =
+    bubble.linkPreview?.url?.takeIf { it.isNotBlank() }?.let { url ->
+        CustomAccessibilityAction(resources.getString(R.string.message_action_open_link)) {
+            onLinkClick.open(url)
+            true
+        }
+    }
 
 /** Open once downloaded, pause while downloading, resume once paused, else download if TDLib can. */
 private fun documentAction(

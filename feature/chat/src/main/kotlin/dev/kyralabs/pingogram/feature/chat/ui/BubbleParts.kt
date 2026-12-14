@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -110,17 +112,40 @@ internal fun ReplyQuoteBlock(
     }
 }
 
-/** The link's site name in `primary`, its title, and a few lines of its description, on a tonal card. */
+/**
+ * A bubble's link [preview], hidden by the privacy screen with the rest of the message, opening its link as tapping a
+ * link in the text does ([onLinkClick]): asked about first where it leaves Pingogram ([rememberLinkOpener]).
+ */
+@Composable
+internal fun BubbleLinkPreview(
+    preview: LinkPreviewCard,
+    colors: BubbleColors,
+    onLinkClick: LinkInteractionListener,
+) {
+    val url = preview.url
+    val onOpen = remember(url, onLinkClick) { url.takeIf { it.isNotBlank() }?.let { { onLinkClick.open(it) } } }
+    Box(Modifier.privacyCover(currentPrivacyCover())) { LinkPreviewBlock(preview, colors, onOpen) }
+}
+
+/**
+ * The link's site name in `primary`, its title, and a few lines of its description, on a tonal card. With [onOpen] it
+ * is a button that opens the link, with its state layer clipped to the card. Inside a bubble, screen readers reach it
+ * as the bubble's custom action instead ([linkPreviewAction]).
+ */
 @Composable
 internal fun LinkPreviewBlock(
     preview: LinkPreviewCard,
     colors: BubbleColors,
+    onOpen: (() -> Unit)? = null,
 ) {
     // On the vivid bubbles the bubble's own accent and text, readable on the fill (§13.6).
     val vivid = LocalHueTheme.current.isVivid(colors)
     val primary = if (vivid) colors.accent else MaterialTheme.colorScheme.primary
     val titleColor = if (vivid) colors.content else MaterialTheme.colorScheme.onSurface
-    BlockCard(colors.block) {
+    val openLabel = stringResource(R.string.message_action_open_link)
+    val clickable =
+        onOpen?.let { Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = it) } ?: Modifier
+    BlockCard(colors.block, clickable) {
         if (preview.siteName.isNotBlank()) {
             Text(
                 text = preview.siteName,
