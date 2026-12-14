@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatMediaPage
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
+import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.document
@@ -18,7 +19,10 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageText
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageVideo
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.thumbnail
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateDeleteMessages
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -74,6 +78,19 @@ class TdlibChatMediaRepositoryTest {
         messages[id] = message(id = id, chatId = CHAT, content = content)
     }
 
+    /** The repository with a conversation of [CHAT] shown, which loaded the messages [ids] of [messages]. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun TestScope.repositoryShowing(vararg ids: Long): TdlibChatMediaRepository {
+        val loaded = ids.sortedArrayDescending().map(messages::getValue).toTypedArray()
+        client.on(TdApi.GetChatHistory::class, TdResult.Success(TdApi.Messages(loaded.size, loaded)))
+        val previews = SecretChatLinkPreviews(client, FakeLinkPreviewSettingsRepository())
+        val history = TdlibMessageRepository(client, backgroundScope, previews)
+        backgroundScope.launch { history.history(CHAT).collect {} }
+        runCurrent()
+        history.loadOlder(CHAT)
+        return TdlibChatMediaRepository(client, backgroundScope, history)
+    }
+
     private fun search() = client.sentOf<TdApi.SearchChatMessages>().single()
 
     private fun ChatMediaPage.ids() = messages.map { it.id }
@@ -81,6 +98,32 @@ class TdlibChatMediaRepositoryTest {
     private fun Outcome<ChatMediaPage>.page() = (this as Outcome.Success).value
 
     // Opened
+
+    @Test
+    fun `a photo a shown conversation holds opens at once, as opened would give it, without asking TDLib`() =
+        runTest {
+            add(7, messagePhoto())
+
+            val page = repositoryShowing(7).knownOpened(CHAT, 7)
+
+            assertEquals(listOf(7L), page?.ids())
+            assertEquals(ChatMediaFilter.PhotosAndVideos, page?.filter)
+            assertFalse(page?.reachedNewest ?: true)
+            assertEquals(emptyList<TdApi.GetMessage>(), client.sentOf<TdApi.GetMessage>())
+        }
+
+    @Test
+    fun `nothing opens at once from a message no conversation shows, or that is not media`() =
+        runTest {
+            add(7, messagePhoto())
+            add(8, messageText())
+
+            val repository = repositoryShowing(8)
+
+            assertEquals(null, repository.knownOpened(CHAT, 7))
+            assertEquals(null, repository.knownOpened(CHAT, 8))
+            assertEquals(null, repository().knownOpened(CHAT, 8))
+        }
 
     @Test
     fun `the opened photo is a page of itself alone, among the photos and videos, and nothing is searched`() =

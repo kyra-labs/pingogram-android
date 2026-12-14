@@ -66,6 +66,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   on Chats. The result counts are gone.
 - Tapping a sticker in a chat opens its sticker set at once. A sticker that belongs to no set still shows its time on
   a tap and reacts on a double tap.
+- A photo or video tapped in a conversation starts growing into the media viewer in the next frame, instead of a
+  few frames later once its page had loaded.
 - The chat list no longer stutters a moment after it stops scrolling, and a forum's topics no longer load again
   each time another forum comes into view.
 - Settings → Appearance → "Chat appearance" no longer names the wallpaper: the "Chat wallpaper" row below it shows

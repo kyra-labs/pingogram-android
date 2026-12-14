@@ -19,6 +19,7 @@ import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.photoContent
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.photos
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.user
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.videoContent
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -69,6 +70,24 @@ class MediaViewerViewModelTest : MediaViewerViewModelHarness() {
                 )
                 assertEquals((44L..56L).toList(), viewModel.ids)
                 assertEquals(50, viewModel.current)
+            }
+
+        @Test
+        fun `a photo memory holds is the first state, named, and TDLib is not asked for it`() =
+            runViewModelTest {
+                users.setUsers(user(ADA, "Ada", "Lovelace"))
+                media.serve(photos(1L..3L))
+                media.known = { id -> ChatMediaPage(persistentListOf(message(id)), photos, false, false, null) }
+
+                val viewModel = viewModel(messageId = 2, settled = false)
+
+                assertEquals(listOf(2L), viewModel.ids)
+                assertEquals(UiText.Plain("Ada Lovelace"), viewModel.content.current.sender)
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+                runCurrent()
+                assertEquals(listOf("older:$photos:2", "newer:$photos:2", "position:$photos:2"), media.calls.take(3))
+                assertFalse("opened:2" in media.calls)
+                assertEquals(listOf(1L, 2L, 3L), viewModel.ids)
             }
 
         @Test

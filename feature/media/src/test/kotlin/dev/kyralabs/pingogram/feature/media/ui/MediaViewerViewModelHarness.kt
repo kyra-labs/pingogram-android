@@ -56,11 +56,15 @@ abstract class MediaViewerViewModelHarness {
         Dispatchers.resetMain()
     }
 
-    /** A view model opened on message [messageId], whose state is collected, as by the screen. */
+    /**
+     * A view model opened on message [messageId], whose state is collected, as by the screen, and what it started has
+     * run; unless not [settled], which leaves it as constructed: its first state, nothing it started run yet.
+     */
     protected fun TestScope.viewModel(
         messageId: Long,
         handle: SavedStateHandle = SavedStateHandle(),
         startSeconds: Int? = null,
+        settled: Boolean = true,
     ): MediaViewerViewModel {
         val viewModel =
             MediaViewerViewModel(
@@ -82,6 +86,7 @@ abstract class MediaViewerViewModelHarness {
                 pictureInPicture = pictureInPicture,
             )
         created += viewModel
+        if (!settled) return viewModel
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         runCurrent()
         return viewModel

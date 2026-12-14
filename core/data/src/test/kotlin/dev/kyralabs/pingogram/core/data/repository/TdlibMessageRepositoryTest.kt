@@ -31,10 +31,13 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateNewMessage
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.videoNote
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -135,6 +138,22 @@ class TdlibMessageRepositoryTest {
             val repository = repositoryWith(1, 2, 3)
 
             assertEquals(listOf(3L, 2L, 1L), repository.ids())
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a message of a history being collected is known at once, and no longer once nothing collects it`() =
+        runTest {
+            val repository = repositoryWith(1, 2, 3)
+            val shown = backgroundScope.launch { repository.history(CHAT).collect {} }
+            runCurrent()
+
+            assertEquals(2L, repository.knownMessage(CHAT, 2)?.id)
+            assertEquals(null, repository.knownMessage(CHAT, 9))
+            assertEquals(null, repository.knownMessage(OTHER_CHAT, 2))
+            shown.cancel()
+            runCurrent()
+            assertEquals(null, repository.knownMessage(CHAT, 2))
         }
 
     @Test

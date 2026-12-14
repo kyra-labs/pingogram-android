@@ -170,9 +170,15 @@ class MediaViewerViewModel internal constructor(
 
     private val chatId = route.chatId
 
-    /** What is loaded and which item is current, changed together, on the main thread only. */
-    private val viewer =
-        MutableStateFlow(Viewer(MediaLoad.Loading, savedStateHandle.get<Long>(KEY_CURRENT) ?: route.messageId))
+    /**
+     * What is loaded and which item is current, changed together, on the main thread only. Loaded from the start
+     * when memory holds the opened message ([ChatMediaRepository.knownOpened]): the photo has its page at once.
+     */
+    private val viewer: MutableStateFlow<Viewer> =
+        run {
+            val current = savedStateHandle.get<Long>(KEY_CURRENT) ?: route.messageId
+            MutableStateFlow(Viewer(knownLoad(current), current))
+        }
 
     private val revealedSpoilers = MutableStateFlow<PersistentSet<Long>>(persistentSetOf(route.messageId))
 
@@ -330,7 +336,11 @@ class MediaViewerViewModel internal constructor(
 
     val uiState: StateFlow<MediaViewerUiState> =
         combine(listing, files.map(::withoutProgress).distinctUntilChanged(), playback.state, actions, ::uiStateOf)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), MediaViewerUiState.Loading)
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                initialUiState(userRepository, chatRepository),
+            )
 
     init {
         addCloseable {
@@ -344,7 +354,8 @@ class MediaViewerViewModel internal constructor(
                 focus(viewer, files, held)
             }
         }
-        loadOpened(viewer.value.currentId)
+        val window = viewer.value.window
+        if (window != null) afterFirstPage(window, viewer.value.currentId) else loadOpened(viewer.value.currentId)
     }
 
     fun onEvent(event: MediaViewerEvent) {
@@ -549,6 +560,35 @@ class MediaViewerViewModel internal constructor(
         }
     }
 
+    /** The load of message [messageId] as memory holds it now ([ChatMediaRepository.knownOpened]); loading if not. */
+    private fun knownLoad(messageId: Long): MediaLoad =
+        messageId
+            .takeIf { !isRichMediaId(it) }
+            ?.let { mediaRepository.knownOpened(chatId, it) }
+            ?.let { page -> windowOf(page, messageId) }
+            ?.let(MediaLoad::Loaded)
+            ?: MediaLoad.Loading
+
+    /**
+     * What [uiState] shows until its sources first answer: the opened item at once when [viewer] starts loaded
+     * ([knownLoad]), its sender's name from what [users] and [chats] hold now, its file states, playback and toolbar
+     * still to come; loading otherwise.
+     */
+    private fun initialUiState(
+        users: UserRepository,
+        chats: ChatRepository,
+    ): MediaViewerUiState {
+        val viewer = viewer.value
+        val window = viewer.window ?: return MediaViewerUiState.Loading
+        val senders =
+            window.messages
+                .mapNotNull { (it.sender as? MessageSender.User)?.userId?.let(users::knownUser) }
+                .associateBy { it.id }
+        val titles = viewer.senderChatIds().mapNotNull { id -> chats.knownChat(id)?.let { id to it.title } }.toMap()
+        val items = mapper.map(window, revealedSpoilers.value, senders, titles)
+        return uiStateOf(Listing(viewer.load, items, viewer.currentId), persistentMapOf(), null, MediaActions())
+    }
+
     /**
      * Loads message [messageId] alone, replacing whatever was loaded; for a rich message's media ([isRichMediaId]),
      * all of that message's media, which are all the viewer shows then. Not found means the message was
@@ -581,12 +621,20 @@ class MediaViewerViewModel internal constructor(
         page: ChatMediaPage,
         messageId: Long,
     ) {
-        val window = page.takeIf { it.messages.isNotEmpty() }?.let(MediaWindow::of)
-        if (window == null || window.indexOf(messageId) < 0) {
+        val window = windowOf(page, messageId)
+        if (window == null) {
             viewer.update { it.copy(load = MediaLoad.Gone) }
             return
         }
         viewer.update { it.copy(load = MediaLoad.Loaded(window)) }
+        afterFirstPage(window, messageId)
+    }
+
+    /** The first page, [window], shows: the pages on either side of it load, and the position of [messageId] too. */
+    private fun afterFirstPage(
+        window: MediaWindow,
+        messageId: Long,
+    ) {
         loadMoreIfNear()
         if (!window.reachedNewest) {
             viewModelScope.launch {
@@ -599,11 +647,15 @@ class MediaViewerViewModel internal constructor(
 
     /** Loads a page on each side the current item is near, unless that side is loading, failed or at its end. */
     private fun loadMoreIfNear() {
-        val state = viewer.value
-        val window = state.window ?: return
-        val index = window.indexOf(state.currentId).takeIf { it >= 0 } ?: return
-        if (index < PREFETCH_DISTANCE) loadEdge(Edge.Older, window)
-        if (window.messages.lastIndex - index < PREFETCH_DISTANCE) loadEdge(Edge.Newer, window)
+        // What is loaded is read again for each side: a page can come in while the other side's request starts, when
+        // that runs at once (the viewer opened on a message memory holds, from its constructor).
+        for (edge in Edge.entries) {
+            val state = viewer.value
+            val window = state.window ?: return
+            val index = window.indexOf(state.currentId).takeIf { it >= 0 } ?: return
+            val near = if (edge == Edge.Older) index else window.messages.lastIndex - index
+            if (near < PREFETCH_DISTANCE) loadEdge(edge, window)
+        }
     }
 
     private fun loadEdge(
@@ -735,6 +787,16 @@ private sealed interface MediaLoad {
         val window: MediaWindow,
     ) : MediaLoad
 }
+
+/** The window of the first [page], opened on [messageId]; null where the viewer cannot show that message. */
+private fun windowOf(
+    page: ChatMediaPage,
+    messageId: Long,
+): MediaWindow? =
+    page
+        .takeIf { it.messages.isNotEmpty() }
+        ?.let(MediaWindow::of)
+        ?.takeIf { it.indexOf(messageId) >= 0 }
 
 /** Gone for a message that was not found; else a failure that can be tried again. */
 private fun DomainError.toFailedLoad(): MediaLoad =

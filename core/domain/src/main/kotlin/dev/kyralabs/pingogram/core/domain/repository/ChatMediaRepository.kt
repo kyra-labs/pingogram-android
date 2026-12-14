@@ -28,6 +28,16 @@ interface ChatMediaRepository {
     ): Outcome<ChatMediaPage>
 
     /**
+     * The page [opened] gives for message [messageId] of chat [chatId], from the message as memory holds it now while
+     * a conversation shows it (`MessageRepository.knownMessage`), without waiting: the media viewer opens on it in its
+     * first frame. Null where memory does not hold the message, or it is not media the viewer shows; [opened] then.
+     */
+    fun knownOpened(
+        chatId: Long,
+        messageId: Long,
+    ): ChatMediaPage? = null
+
+    /**
      * The photos, videos and GIFs of rich message [messageId] of chat [chatId], the whole of what the viewer pages
      * through when it opens on one of them: each as a message of its own ([richMediaMessages], ids from
      * [richMediaId][dev.kyralabs.pingogram.core.domain.model.richMediaId]), both ends reached. Fails with

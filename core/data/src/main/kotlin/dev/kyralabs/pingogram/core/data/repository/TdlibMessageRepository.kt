@@ -95,6 +95,15 @@ class TdlibMessageRepository
                 }
             }
 
+        override fun knownMessage(
+            chatId: Long,
+            messageId: Long,
+        ): Message? =
+            store.state.value.windows.firstNotNullOfOrNull { (key, window) ->
+                val shown = key.chatId == chatId && window.collectors > 0
+                if (shown) window.messages.firstOrNull { it.id == messageId } else null
+            }
+
         override suspend fun loadOlder(
             chatId: Long,
             topic: MessageTopic?,

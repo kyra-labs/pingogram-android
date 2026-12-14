@@ -74,6 +74,9 @@ class FakeChatMediaRepository : ChatMediaRepository {
 
     var onOpened: suspend (Long) -> Outcome<ChatMediaPage> = { Outcome.Failure(DomainError.NotFound) }
 
+    /** What [knownOpened] holds in memory for a message id: nothing unless set. */
+    var known: (Long) -> ChatMediaPage? = { null }
+
     /** The rich messages [richMedia] answers for, by id: their media as the real repository gives them. */
     val richMessages = mutableMapOf<Long, Message>()
     var onOlder: suspend (Long) -> Outcome<ChatMediaPage> = { Outcome.Failure(DomainError.NotFound) }
@@ -120,6 +123,11 @@ class FakeChatMediaRepository : ChatMediaRepository {
         }
         onPosition = { id -> Outcome.Success(newestFirst.indexOfFirst { it.id == id } + 1) }
     }
+
+    override fun knownOpened(
+        chatId: Long,
+        messageId: Long,
+    ): ChatMediaPage? = known(messageId)
 
     override suspend fun opened(
         chatId: Long,
@@ -240,6 +248,8 @@ class FakeUserRepository : UserRepository {
 
     override val users: Flow<ImmutableMap<Long, User>> = userMap
 
+    override fun knownUser(id: Long): User? = userMap.value[id]
+
     override fun user(id: Long): Flow<User?> = unused()
 
     override suspend fun getUser(id: Long): Outcome<User> = unused()
@@ -250,6 +260,8 @@ class FakeChatRepository : ChatRepository {
     val chats = MutableStateFlow<Map<Long, Chat>>(emptyMap())
 
     override fun chat(id: Long): Flow<Chat?> = chats.map { it[id] }.distinctUntilChanged()
+
+    override fun knownChat(id: Long): Chat? = chats.value[id]
 
     override suspend fun privateChat(userId: Long): Outcome<Chat> = unused()
 

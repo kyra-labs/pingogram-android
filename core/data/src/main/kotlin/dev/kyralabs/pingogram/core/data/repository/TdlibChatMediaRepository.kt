@@ -15,6 +15,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.isViewableImage
 import dev.kyralabs.pingogram.core.domain.model.richMediaMessages
 import dev.kyralabs.pingogram.core.domain.repository.ChatMediaRepository
+import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -48,7 +49,18 @@ class TdlibChatMediaRepository
     constructor(
         private val client: TdlibClient,
         @ApplicationScope private val scope: CoroutineScope,
+        // Null where nothing is known before TDLib answers; the app always has the account's.
+        private val messages: MessageRepository? = null,
     ) : ChatMediaRepository {
+        override fun knownOpened(
+            chatId: Long,
+            messageId: Long,
+        ): ChatMediaPage? =
+            messages
+                ?.knownMessage(chatId, messageId)
+                ?.let(::pageOf)
+                ?.let { (it as? Outcome.Success)?.value }
+
         override suspend fun opened(
             chatId: Long,
             messageId: Long,

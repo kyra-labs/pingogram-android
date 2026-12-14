@@ -36,6 +36,15 @@ interface MessageRepository {
     ): Flow<ChatHistory>
 
     /**
+     * Message [messageId] of chat [chatId] as a [history] being collected holds it now, without waiting
+     * (`ChatRepository.knownChat`); null where no collected history of the chat has it loaded.
+     */
+    fun knownMessage(
+        chatId: Long,
+        messageId: Long,
+    ): Message? = null
+
+    /**
      * Loads the messages before the oldest one in [history] (the newest messages if none is loaded). A page can be
      * short even when there are older messages; the start is reached only when the server has none.
      */
