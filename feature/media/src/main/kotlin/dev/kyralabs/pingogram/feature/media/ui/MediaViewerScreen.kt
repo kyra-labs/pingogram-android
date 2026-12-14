@@ -334,7 +334,7 @@ private fun MediaPager(
 ) {
     val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
     val pagerState = rememberViewerPagerState(content.currentIndex, content.items)
-    SettledPageEffect(pagerState, content.items, zoom, onEvent)
+    val shownId by rememberSettledPage(pagerState, content.items, zoom, onEvent)
     val scope = rememberCoroutineScope()
     // Taps, keys and screen readers turn the page as a swipe settles: on the default spatial spring.
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -348,7 +348,7 @@ private fun MediaPager(
         key = { index -> content.items[index].messageId },
     ) { page ->
         val item = content.items[page]
-        val isShown = page == pagerState.settledPage
+        val isShown = item.messageId == shownId
         val pageZoom = zoom.takeIf { isShown && item.media is ViewerMedia.Image && !item.isHidden }
         val onTap = pageTap(item, chrome, onEvent)
         val info = PageInfo(item, page, content.items.size, content.count?.positionOf(page))

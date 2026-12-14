@@ -2,12 +2,16 @@ package dev.kyralabs.pingogram.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModel
@@ -37,6 +41,7 @@ import dev.kyralabs.pingogram.feature.media.ui.MediaViewerUiState
 import dev.kyralabs.pingogram.feature.media.ui.MediaViewerViewModel
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
+import kotlinx.coroutines.CompletableDeferred
 import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,6 +55,7 @@ import org.robolectric.shadows.ShadowLooper
 import java.lang.management.ManagementFactory
 import java.time.LocalTime
 import kotlin.reflect.KClass
+import dev.kyralabs.pingogram.core.ui.R as UiR
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
 import dev.kyralabs.pingogram.feature.media.R as MediaR
 
@@ -79,25 +85,39 @@ class MediaViewerTransitionTest {
 
     private val counter = RecompositionCounter()
 
-    /** Ada's history, newest first: a photo, then texts, enough to fill the screen under the viewer. */
-    private val history: List<TdApi.Message> =
-        listOf(
-            TdApiFixtures.message(
-                id = PHOTO_MESSAGE,
-                chatId = ADA,
-                sender = TdApi.MessageSenderUser(ADA),
-                content = TdApiFixtures.messagePhoto(),
-            ),
-        ) +
-            (1..TEXTS).map { index ->
-                TdApiFixtures.message(
-                    id = PHOTO_MESSAGE - index,
-                    chatId = ADA,
-                    sender = TdApi.MessageSenderUser(if (index % 3 == 0) ME else ADA),
-                    content = TdApiFixtures.messageText("Message $index of the conversation under the viewer"),
-                    isOutgoing = index % 3 == 0,
-                )
-            }
+    /**
+     * An older photo of Ada's, just before the photo the viewer opens on: its neighbour in the viewer and in the
+     * conversation. None unless a test sets it.
+     */
+    private var neighbour: TdApi.Message? = null
+
+    /** Holds TDLib's answer to the viewer's searches (its neighbouring pages) until completed; none unless set. */
+    private var searchAnswered: CompletableDeferred<Unit>? = null
+
+    /**
+     * Ada's history, newest first: a photo, then its [neighbour] if any, then texts, enough to fill the screen under
+     * the viewer.
+     */
+    private val history: List<TdApi.Message>
+        get() =
+            listOf(photo(PHOTO_MESSAGE)) + listOfNotNull(neighbour) +
+                (1..TEXTS).map { index ->
+                    TdApiFixtures.message(
+                        id = NEIGHBOUR_MESSAGE - index,
+                        chatId = ADA,
+                        sender = TdApi.MessageSenderUser(if (index % 3 == 0) ME else ADA),
+                        content = TdApiFixtures.messageText("Message $index of the conversation under the viewer"),
+                        isOutgoing = index % 3 == 0,
+                    )
+                }
+
+    private fun photo(id: Long) =
+        TdApiFixtures.message(
+            id = id,
+            chatId = ADA,
+            sender = TdApi.MessageSenderUser(ADA),
+            content = TdApiFixtures.messagePhoto(),
+        )
 
     private val tdlib =
         FakeTdlibClient(authState = AuthState.Ready, connectionState = ConnectionState.Ready).also { tdlib ->
@@ -112,7 +132,8 @@ class MediaViewerTransitionTest {
                     ?: TdResult.Failure(TdError(NOT_FOUND, "Not Found"))
             }
             tdlib.on(TdApi.SearchChatMessages::class) {
-                val photos = arrayOf(history.first())
+                searchAnswered?.await()
+                val photos = (listOf(history.first()) + listOfNotNull(neighbour)).toTypedArray()
                 TdResult.Success(TdApi.FoundChatMessages(photos.size, photos, 0))
             }
             tdlib.on(TdApi.GetMessageProperties::class) {
@@ -194,6 +215,76 @@ class MediaViewerTransitionTest {
     }
 
     @Test
+    fun `a photo whose older neighbour comes in while it opens still grows out of its bubble at full length`() {
+        neighbour = photo(NEIGHBOUR_MESSAGE)
+        val answer = CompletableDeferred<Unit>().also { searchAnswered = it }
+        setApp()
+        awaitNode(adaRow)
+        composeRule.onNode(adaRow).performClick()
+        awaitPhotoBubble()
+        val open = openAction(newestPhotoBubble())
+        composeRule.mainClock.autoAdvance = false
+        counter.start()
+        counter.reset()
+
+        composeRule.runOnUiThread { open.action() }
+        // The neighbour comes from TDLib once the photo has started growing, as on a phone, where TDLib answers the
+        // viewer's searches a few milliseconds after the viewer composed: a page comes in before the opened one.
+        val opening = frames(NEIGHBOUR_FRAMES) + answered(answer) + frames(OPEN_FRAMES)
+        print("opening", opening)
+
+        val transform = opening.transitionFrames()
+        assertTrue("the way in was cut short: $transform frames", transform >= FULL_TRANSFORM_FRAMES)
+    }
+
+    @Test
+    fun `swiped to its neighbour, the viewer closes into the neighbour's bubble at full length`() {
+        neighbour = photo(NEIGHBOUR_MESSAGE)
+        setApp()
+        awaitNode(adaRow)
+        composeRule.onNode(adaRow).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { bubblePhotos().size == 2 }
+        val open = openAction(newestPhotoBubble())
+        composeRule.runOnUiThread { open.action() }
+        composeRule.waitForIdle()
+        awaitViewerPage()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        // Previous turns to the older photo; back goes in the first frame its page is the one shown (it offers to zoom
+        // in), so the way out takes its media at once.
+        val previous =
+            customAction(composeRule.onNode(viewerPageOf(2)).fetchSemanticsNode(), MediaR.string.media_show_older)
+        composeRule.runOnUiThread { previous.action() }
+        var turned = 0
+        while (!isShownPage(viewerPageOf(1))) {
+            check(++turned < OPEN_FRAMES) { "the older photo's page never showed" }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
+        counter.start()
+        counter.reset()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        val early = frames(MID_CLOSE_FRAMES)
+        val moving = bubblePhotos()
+        val closing = early + frames(CLOSE_FRAMES)
+        print("closing", closing)
+        val rest = bubblePhotos()
+
+        // The neighbour's media moves on its way back into its bubble; the opened photo's bubble stays where it is. The
+        // nodes come in the conversation's order both times; the opened photo, the newest, is the lowest at rest.
+        val newest = rest.indices.maxBy { rest[it].top }
+        val older = rest.indices.single { it != newest }
+        assertEquals("the opened photo's bubble moved", rest[newest], moving[newest])
+        assertTrue(
+            "the neighbour's media was not on its way: ${moving[older]}, at rest ${rest[older]}",
+            moving[older] != rest[older],
+        )
+        val transform = closing.transitionFrames()
+        assertTrue("the way out was cut short: $transform frames", transform >= FULL_TRANSFORM_FRAMES)
+    }
+
+    @Test
     fun `the conversation takes a tap one frame after closing starts`() {
         setApp()
         awaitNode(adaRow)
@@ -221,6 +312,58 @@ class MediaViewerTransitionTest {
         // The conversation leaves, uncovering the chat list.
         composeRule.onNode(adaRow).assertExists()
     }
+
+    /** Lets TDLib answer the searches it held ([searchAnswered]); no frame passes. */
+    private fun answered(answer: CompletableDeferred<Unit>): List<FrameRecord> {
+        answer.complete(Unit)
+        return emptyList()
+    }
+
+    /**
+     * How many frames the overlay's transition ran: from the frame it started (its trace composed for the new target)
+     * until the frame it settled (composed again), counted over the frames as recorded.
+     */
+    private fun List<FrameRecord>.transitionFrames(): Int {
+        val traced = indices.filter { index -> this[index].recomposed.any { OVERLAY_TRACE in it } }
+        check(traced.size >= 2) { "the overlay's transition did not start and settle in these frames" }
+        return traced[1] - traced[0]
+    }
+
+    /** The photos' nodes in the conversation's bubbles, where they are laid out (on their way, during a transform). */
+    private fun bubblePhotos(): List<Rect> =
+        composeRule
+            .onAllNodes(hasContentDescriptionExactly(string(UiR.string.preview_photo)), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .map { it.boundsInRoot }
+
+    /** The bubble of the newest photo, the lowest one on screen. */
+    private fun newestPhotoBubble(): SemanticsNode =
+        composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().maxBy { it.boundsInRoot.top }
+
+    private fun openAction(bubble: SemanticsNode) = customAction(bubble, ChatR.string.content_open)
+
+    private fun customAction(
+        node: SemanticsNode,
+        @StringRes label: Int,
+    ): CustomAccessibilityAction = node.config[SemanticsActions.CustomActions].single { it.label == string(label) }
+
+    /** The viewer's page [position] of the two photos. */
+    private fun viewerPageOf(position: Int) =
+        SemanticsMatcher("is viewer page $position") { node ->
+            node.config
+                .getOrNull(SemanticsProperties.ContentDescription)
+                ?.firstOrNull()
+                ?.startsWith("Photo, $position of 2") == true
+        }
+
+    /** Whether [page] is the page shown: only that photo's page offers to zoom in. */
+    private fun isShownPage(page: SemanticsMatcher): Boolean =
+        composeRule.onAllNodes(page).fetchSemanticsNodes().any { node ->
+            node.config
+                .getOrElseNullable(SemanticsActions.CustomActions) { null }
+                .orEmpty()
+                .any { it.label == string(MediaR.string.media_zoom_in) }
+        }
 
     /**
      * The frames of the transform: from [from] until the overlay's entry composes again (the transition settled, or the
@@ -387,6 +530,7 @@ class MediaViewerTransitionTest {
         const val TIMEOUT_MILLIS = 5_000L
         const val ME = 1L
         const val PHOTO_MESSAGE = ADA * 1_000 + 100
+        const val NEIGHBOUR_MESSAGE = PHOTO_MESSAGE - 1
         const val TEXTS = 30
         const val NOT_FOUND = 404
         const val NANOS_PER_MICRO = 1_000L
@@ -408,12 +552,25 @@ class MediaViewerTransitionTest {
         /** The least frames a transform takes on the test clock before its transition settles. */
         const val TRANSFORM_FRAMES = 20
 
+        /**
+         * The least frames a whole container transform takes on the test clock: about 49 for its spatial springs. One
+         * cut short, its shared bounds dropped on the way, ends with the fades, in about 24.
+         */
+        const val FULL_TRANSFORM_FRAMES = 40
+
+        /** Frames of the opening before TDLib answers the viewer's searches, once the photo has started growing. */
+        const val NEIGHBOUR_FRAMES = 2
+
+        /** Frames into the way out at which the media is on its way back. */
+        const val MID_CLOSE_FRAMES = 10
+
         /** "HH:MM:SS.mmm" of a frame's start. */
         const val TIME_LENGTH = 12
 
         const val OWN_PACKAGE = "dev.kyralabs.pingogram."
         const val VIEWER_SCREEN = "MediaViewerScreenKt.MediaViewerScreen"
         const val OVERLAY_ENTRY = "OverlayNavigatorKt.OverlayEntry"
+        const val OVERLAY_TRACE = "OverlayNavigatorKt.OverlayTransitionTrace"
         const val MESSAGE_LIST = "ChatScreenKt.MessageList"
 
         /** What `sharedMediaBounds` composes again in a photo's bubble as a transition starts and ends. */
