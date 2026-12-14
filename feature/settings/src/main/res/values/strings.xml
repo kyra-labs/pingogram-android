@@ -1048,7 +1048,7 @@
     <!-- Spoken by screen readers for the progress indicator while the page loads. -->
     <string name="settings_chat_folders_loading">Loading your folders</string>
     <string name="settings_chat_folders_section_yours">Your folders</string>
-    <string name="settings_chat_folders_footer">Folders show as tabs above your chats. Touch and hold a folder, or drag its handle, to move it.</string>
+    <string name="settings_chat_folders_footer">Folders show as tabs in your chat list. Touch and hold a folder, or drag its handle, to move it.</string>
     <string name="settings_chat_folders_new">New folder</string>
     <string name="settings_chat_folders_none">No folders yet. Create one, or add one Telegram suggests.</string>
     <string name="settings_chat_folders_section_recommended">Suggested folders</string>
@@ -1121,7 +1121,7 @@
     <string name="folder_invite_title_add">Add the folder “%1$s”?</string>
     <string name="folder_invite_title_new_chats">New chats in “%1$s”</string>
     <string name="folder_invite_title_added">You have “%1$s” already</string>
-    <string name="folder_invite_text_add">The folder shows as a tab above your chats. You join the chats you pick.</string>
+    <string name="folder_invite_text_add">The folder shows as a tab in your chat list. You join the chats you pick.</string>
     <string name="folder_invite_text_new_chats">Chats were added to this folder since you added it. You join the chats you pick.</string>
     <string name="folder_invite_text_added">You are in every chat of this folder.</string>
     <plurals name="folder_invite_new_chats">
