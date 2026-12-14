@@ -125,6 +125,12 @@ sealed interface ChatEffect {
     /** A bot's Mini App while Settings → Chats → "Mini Apps" is off: a snackbar says so, with "Settings". */
     data object MiniAppsOff : ChatEffect
 
+    /**
+     * A bot's Mini App while Android System WebView is too old to run it (`docs/adr/0044-mini-apps.md` point 5):
+     * nothing opens, and a snackbar asks to update WebView, with "Update", which opens its app page.
+     */
+    data object MiniAppsNeedWebView : ChatEffect
+
     /** A bot's Mini App is restricted for the user: a snackbar shows Telegram's [reason], nothing opens. */
     data class MiniAppRestricted(
         val reason: String,
@@ -147,6 +153,11 @@ sealed interface ChatEffect {
     /** Open the page of every pinned message of the conversation, [route] (`LocalPinnedMessagesLauncher`). */
     data class OpenPinnedMessages(
         val route: PinnedMessagesRoute,
+    ) : ChatEffect
+
+    /** Open the sheet of sticker set [setId] (`emoji.EmojiPackViewModel.openStickerSet`). */
+    data class OpenStickerSet(
+        val setId: Long,
     ) : ChatEffect
 
     /** Open the statistics of the poll of message [messageId] in chat [chatId] (`LocalPollStatisticsLauncher`). */

@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.domain.model.ArchiveRowStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.repository.ArchiveRowRepository
 import dev.kyralabs.pingogram.core.domain.repository.ArchiveSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.MentionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.launch
@@ -18,6 +19,8 @@ import kotlinx.coroutines.launch
  *   bring back the style it had ([ChatListEffect.ArchiveRowHidden]).
  * - **Mark all as read** ([ChatListEvent.MarkAllAsRead], a folder tab's menu): `readChatList` of the folder, or of the
  *   main list for "All chats"; its effect comes through TDLib's updates, a failure is a snackbar.
+ * - **Mark all mentions as read** ([ChatListEvent.MarkAllMentionsRead], the Mentions & replies button's menu): asks
+ *   [mentionRepository] to clear unread mentions; a failure is a snackbar.
  * - **The archive's settings** ([ChatListEvent.OpenArchiveSettings]), from the archive's top bar.
  *
  * Its work runs in [scope], the view model's, and what it has to say goes to [effects].
@@ -26,6 +29,7 @@ internal class ChatListActions(
     private val scope: CoroutineScope,
     private val archiveRowRepository: ArchiveRowRepository,
     private val archiveSettingsRepository: ArchiveSettingsRepository,
+    private val mentionRepository: MentionRepository,
     private val shownArchive: () -> ArchiveEntry?,
     private val effects: SendChannel<ChatListEffect>,
 ) {
@@ -34,6 +38,7 @@ internal class ChatListActions(
             ChatListEvent.OpenArchiveSettings -> effects.trySend(ChatListEffect.OpenArchiveSettings)
             is ChatListEvent.SetArchiveRowStyle -> setArchiveRowStyle(event.style)
             is ChatListEvent.MarkAllAsRead -> markAllAsRead(event.folderId)
+            ChatListEvent.MarkAllMentionsRead -> markAllMentionsRead()
             else -> Unit
         }
     }
@@ -60,6 +65,12 @@ internal class ChatListActions(
         val list = folderId?.let { ChatListType.Folder(it) } ?: ChatListType.Main
         scope.launch {
             archiveSettingsRepository.readChatList(list).onFailure { effects.trySend(ChatListEffect.ShowError(it)) }
+        }
+    }
+
+    private fun markAllMentionsRead() {
+        scope.launch {
+            mentionRepository.markAllRead().onFailure { effects.trySend(ChatListEffect.ShowError(it)) }
         }
     }
 }

@@ -28,6 +28,7 @@ import dev.kyralabs.pingogram.core.testing.FakeTranscriptRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTypingStatusRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
+import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ME
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.NOW
@@ -104,6 +105,14 @@ abstract class ChatViewModelHarness {
     /** The app's scope the view models get, where clearing one finishes its work; none unless a test sets it. */
     protected var appScope: CoroutineScope? = null
     internal val player = FakeAudioPlayer()
+    internal val sharedMedia = FakeSharedMediaRepository(messages)
+
+    internal val controls = FakePlaybackControls()
+    internal val playbackAccount = FakePlaybackAccount(files, sharedMedia)
+
+    /** The app's one playback, which every view model of a test shares, as in the app. */
+    internal val chatPlayback =
+        ChatPlayback(player, controls, playbackAccount.account, playbackSettings) { logged += it }
     internal val recorder = FakeVoiceRecorder()
     internal val camera = FakeVideoNoteRecorder()
     protected val autoDownloads = FakeAutoDownloadPolicy()
@@ -135,6 +144,7 @@ abstract class ChatViewModelHarness {
     protected val bots = FakeBotInfoRepository()
     protected val snippets = FakeSnippetRepository()
     protected val miniAppSettings = FakeMiniAppSettingsRepository()
+    protected val webView = FakeWebViewSupportRepository()
     protected val botStarts = BotStartInbox()
     protected val inlineBots = FakeInlineBotRepository()
     internal val deviceLocation = FakeDeviceLocationRepository()
@@ -204,7 +214,7 @@ abstract class ChatViewModelHarness {
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
                 locale = { Locale.US },
-                audioPlayer = player,
+                chatPlayback = chatPlayback,
                 voiceRecorder = recorder,
                 voiceNoteRepository = voiceNotes,
                 videoNotes = VideoNoteRecording(camera, videoNotes, composerSettings),
@@ -216,7 +226,7 @@ abstract class ChatViewModelHarness {
                 threadRepositories = threadRepositories(),
                 shareInbox = shareInbox,
                 botButtonRepository = botButtons,
-                slashSources = SlashSources(bots, snippets, miniAppSettings),
+                slashSources = SlashSources(bots, snippets, miniAppSettings, webView),
                 botStartInbox = botStarts,
                 inlineBotRepositories = InlineBotRepositories(inlineBots, deviceLocation, locationConsent, botStarts),
                 translationRepositories =
@@ -238,7 +248,6 @@ abstract class ChatViewModelHarness {
                 transcriptionRepositories = transcription,
                 places = chatPlaces,
                 textFinder = textFinder,
-                playbackSettings = playbackSettings,
             )
         opened(viewModel)
         return viewModel
@@ -264,8 +273,8 @@ abstract class ChatViewModelHarness {
 
     /**
      * [runTest] that clears every view model the test made once [testBody] ends, which stops what still runs in their
-     * scopes: [runTest] runs every task left before it returns, and the progress ticker of something playing never
-     * runs out.
+     * scopes, then stops what still plays, as its notification's dismissal does: [runTest] runs every task left before
+     * it returns, and the progress ticker of something playing, which outlives its screen, never runs out.
      */
     protected fun runViewModelTest(testBody: suspend TestScope.() -> Unit) =
         runTest {
@@ -273,6 +282,7 @@ abstract class ChatViewModelHarness {
                 testBody()
             } finally {
                 created.forEach(::clear)
+                controls.listener?.onStop()
             }
         }
 

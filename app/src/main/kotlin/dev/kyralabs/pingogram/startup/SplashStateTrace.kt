@@ -13,6 +13,12 @@ internal interface SplashStateTrace {
 
     fun end(name: String)
 
+    /** A moment rather than a span: a section that ends as it begins. */
+    fun mark(name: String) {
+        begin(name)
+        end(name)
+    }
+
     /** Traces nothing: for tests. */
     object None : SplashStateTrace {
         override fun begin(name: String) = Unit

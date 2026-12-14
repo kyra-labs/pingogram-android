@@ -18,6 +18,7 @@ import kotlinx.collections.immutable.persistentListOf
  * @property query what the user searches for; searching applies to every filter but administrators.
  * @property removing the member whose removal the page asks to confirm; null while it asks nothing.
  * @property tagging the "Set tag" sheet while it is open; null otherwise.
+ * @property canAdd whether the user may add people, which the top bar's person-add button offers.
  */
 @Immutable
 data class ChatMembersUiState(
@@ -28,6 +29,7 @@ data class ChatMembersUiState(
     val list: MembersList = MembersList.Loading,
     val removing: MemberItem? = null,
     val tagging: MemberTagEditor? = null,
+    val canAdd: Boolean = false,
 ) {
     val canSearch: Boolean get() = filter != MemberFilter.Administrators
 

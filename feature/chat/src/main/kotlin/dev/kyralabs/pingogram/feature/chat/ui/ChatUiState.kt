@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.Birthdate
+import dev.kyralabs.pingogram.core.domain.model.CallOutcome
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
@@ -41,7 +42,7 @@ import kotlinx.collections.immutable.persistentSetOf
  *
  * @property header the top bar's chat; null until the chat is known, and for a chat that cannot be found.
  * @property content the messages, or why there are none.
- * @property unreadCount unread incoming messages, for the badge of the jump-to-bottom button; 0 shows none.
+ * @property unreadCount unread incoming messages, for the jump-to-bottom button's count; 0 shows none.
  * @property transfers how far the files of the loaded messages are downloaded ([downloadableFileId]) and the uploads of
  *   the messages being sent; kept apart from the rest, as they tick ([ChatTransfers]).
  * @property playback the voice message or song in the player; null when none is.
@@ -74,8 +75,6 @@ data class ChatUiState(
     val unreadCount: Int = 0,
     /** Unread messages that mention the user, for the "Jump to mention" (§13.5). */
     val unreadMentionCount: Int = 0,
-    /** The group's member count, which decides the automatic group bubbles (§13.6); null else. */
-    val groupMemberCount: Int? = null,
     /** Who is typing in a group, for the typing bubble (§13.6); null while nobody is. */
     val typing: TypingBubble? = null,
     val transfers: ChatTransfers = ChatTransfers.None,
@@ -142,6 +141,10 @@ data class MessagePlayback(
  * @property avatarShape the avatar's shape: what the chat is ([AvatarShape.ofChat]), which the composable shows.
  * @property isChannel the chat is a channel, whose top bar has a mute toggle (`docs/DESIGN_SYSTEM.md` §13.5).
  * @property isMuted the chat is muted.
+ * @property canMute the chat's notifications can be muted from "More options": every chat but Saved Messages and a
+ *   deleted account's, as on the profile.
+ * @property canSetWallpaper the chat can have a wallpaper of its own, which "More options" opens: a private or secret
+ *   chat, but a deleted account's (td_api.tl `setChatBackground`).
  * @property onlineCount the members of a group online now, as TDLib last said for the open chat; 0 while unknown.
  * @property members up to five people who wrote last in a group, of the messages loaded, for the top bar's cluster;
  *   empty for other chats.
@@ -160,6 +163,8 @@ data class ChatHeader(
     val avatarShape: AvatarShape = AvatarShape.Circle,
     val isChannel: Boolean = false,
     val isMuted: Boolean = false,
+    val canMute: Boolean = false,
+    val canSetWallpaper: Boolean = false,
     val onlineCount: Int = 0,
     val members: ImmutableList<HeaderMember> = persistentListOf(),
 ) {
@@ -448,6 +453,11 @@ sealed interface ChatItem {
          * place of the pill, with "Accept" and "Decline" where it is the user's to answer.
          */
         val birthday: ServiceBirthday? = null,
+        /**
+         * A call in a private chat: shown as a bubble on its caller's side (`docs/DESIGN_SYSTEM.md` §6 "Call
+         * bubbles") in place of the pill; [callUserId] calls back.
+         */
+        val call: ServiceCall? = null,
     ) : ChatItem {
         override val key: Any = id
 
@@ -466,6 +476,19 @@ sealed interface ChatItem {
     ) {
         override fun toString() = "ServiceBirthday(outgoing=$outgoing, …)"
     }
+
+    /**
+     * What a call's bubble shows: whether the user made it ([isOutgoing]), voice or video, how it went ([outcome]),
+     * how long it lasted ([duration], `m:ss`, for an answered call) and the [time] it ended.
+     */
+    @Immutable
+    data class ServiceCall(
+        val isOutgoing: Boolean,
+        val isVideo: Boolean,
+        val outcome: CallOutcome,
+        val duration: String?,
+        val time: String,
+    )
 
     /** The first message of a day follows this: "Today", "Yesterday", "Monday, March 17". */
     data class DateSeparator(
@@ -589,9 +612,10 @@ data class ThreadLink(
     val isComments: Boolean,
 )
 
-/** The preview of a link in a message's text; each text may be empty. */
+/** The preview of the link [url] in a message's text, which tapping it opens; each text may be empty. */
 @Immutable
 data class LinkPreviewCard(
+    val url: String,
     val siteName: String,
     val title: String,
     val description: String,

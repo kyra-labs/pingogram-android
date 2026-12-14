@@ -29,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -91,6 +92,19 @@ class AppLinksTest {
 
         composeRule.onNodeWithText(string(R.string.link_mini_apps_off)).assertExists()
         composeRule.onNodeWithText(string(R.string.link_mini_apps_settings)).assertExists()
+    }
+
+    @Test
+    fun `asks to update an outdated WebView, whose Update opens its app page`() {
+        setContent()
+
+        links.send(LinkEffect.Notice(LinkNotice.MiniAppsNeedWebView))
+        composeRule.onNodeWithText(string(R.string.link_mini_apps_webview_outdated)).assertExists()
+        composeRule.onNodeWithText(string(R.string.link_mini_apps_update_webview)).performClick()
+        composeRule.waitForIdle()
+
+        val opened = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals("com.google.android.webview", opened.data?.schemeSpecificPart?.substringAfter("id="))
     }
 
     @Test

@@ -10,7 +10,6 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.Chat
-import dev.kyralabs.pingogram.core.domain.model.matchesWords
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
@@ -23,7 +22,6 @@ import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chats.R
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,13 +59,13 @@ import javax.inject.Inject
  * - **Query**: kept in the [SavedStateHandle] (so it survives process death), trimmed, and searched once it has not
  *   changed for [DEBOUNCE_MILLIS]; an empty query shows the suggestions at once. A new query cancels the searches of
  *   the previous one (`flatMapLatest`), waiting TDLib requests included (`docs/PERFORMANCE.md` §3).
- * - **Filter** ([SearchFilter], the chips under the field): kept in the [SavedStateHandle] too, and applied at once,
- *   searching the query again with only the sections it shows. Media and links show without a query as well, every
- *   photo and video or link in the chats, instead of the suggestions.
+ * - **Tab** ([SearchFilter], the tabs under the field): kept in the [SavedStateHandle] too, and applied once its page
+ *   settles, searching the query again with only the sections it shows. Contacts, media and links show without a query
+ *   as well, every contact, photo and video or link, instead of the suggestions.
  * - **Suggestions**: the top people and the recently found chats ([SearchRepository.recentChats]), read again after
  *   one is added, removed or cleared. A failure to read them shows none; a failure to change them, a snackbar.
  * - **Results** ([QuerySearch]): chats, contacts not among the chats, public chats among neither, and messages (as the
- *   filter chooses), each section with its own loading, error and empty state; messages page on
+ *   tab chooses), each section with its own loading, error and empty state; messages page on
  *   [SearchEvent.LoadMoreMessages], one page at a time, never retried by themselves. [SearchEvent.Retry] searches
  *   every failed section and page again.
  * - **Rows** are mapped on [dispatcher] as the chat list maps its own ([toSearchItem]), with the users, groups, current
@@ -121,11 +119,9 @@ class SearchViewModel internal constructor(
         Locale::getDefault,
     )
 
-    /**
-     * The people the user writes to most, read once while the screen collects, for the header ([topPeople]).
-     */
     private val localNameChats = LocalNameChats(localChatNames.names, userRepository, chatRepository)
 
+    /** The people the user writes to most, read once while the screen collects, for the suggestions. */
     private val topChats: Flow<List<Chat>> =
         flow { emit(searchRepository.topPeople().getOrNull().orEmpty()) }
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
@@ -144,7 +140,7 @@ class SearchViewModel internal constructor(
     val effects: Flow<SearchEffect> = effectChannel.receiveAsFlow()
 
     private val filter: Flow<SearchFilter> =
-        savedStateHandle.getStateFlow(KEY_FILTER, SearchFilter.All.name).map(SearchFilter::of).distinctUntilChanged()
+        savedStateHandle.getStateFlow(KEY_FILTER, SearchFilter.Chats.name).map(SearchFilter::of).distinctUntilChanged()
 
     private val query: Flow<String> =
         savedStateHandle
@@ -173,36 +169,10 @@ class SearchViewModel internal constructor(
             SearchRowSources(users, supergroups, basicGroups, myUserId, now, timeFormatter(), localNames)
         }
 
-    /** What TDLib counted for the query searched last, by chip; see [SearchUiState.counts]. */
-    private val counts = MutableStateFlow(SearchCounts())
-
-    /** The counts, none while locked chats are hidden: TDLib's counts would include their messages. */
-    private val shownCounts: Flow<SearchCounts> =
-        combine(counts, chatLock.hiddenChatIds.filterNotNull()) { counts, hidden ->
-            if (hidden.isEmpty()) counts else SearchCounts()
-        }
-
     val uiState: StateFlow<SearchUiState> =
-        combine(search, filter, people, shownCounts, ::toUiState)
+        combine(search, filter, people, ::toUiState)
             .flowOn(dispatcher)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SearchUiState())
-
-    /**
-     * The top people the header shows above the chips (`docs/DESIGN_SYSTEM.md` §13.4): all of them
-     * before anything is typed, then those whose name has a word starting with each word typed ([matchesWords]),
-     * mapped as search's rows; locked chats left out.
-     */
-    val topPeople: StateFlow<ImmutableList<SearchChatItem>> =
-        combine(
-            topChats,
-            savedStateHandle.getStateFlow(KEY_QUERY, ""),
-            people,
-            chatLock.hiddenChatIds.filterNotNull(),
-        ) { chats, query, sources, hidden ->
-            val locale = locale()
-            chats.filter { it.id !in hidden && it.title.matchesWords(query, locale) }.toItems(sources)
-        }.flowOn(dispatcher)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), persistentListOf())
 
     fun onEvent(event: SearchEvent) {
         when (event) {
@@ -264,29 +234,17 @@ class SearchViewModel internal constructor(
                     }
                 }
             }
-            search.state.collect { state ->
-                send(state)
-                countOf(state)
-            }
+            search.state.collect { state -> send(state) }
         }
 
-    /** Keeps the count of messages TDLib gave for [state]'s query under its filter's chip. */
-    private fun countOf(state: SearchState.Results) {
-        val total = state.messages.totalCount ?: return
-        val chip = state.filter.countedChip ?: return
-        counts.update { it.with(state.query, chip, total) }
-    }
-
-    /** Runs on [dispatcher]: maps [state] to rows with [sources], under the chips' [filter] with their [counts]. */
+    /** Runs on [dispatcher]: maps [state] to rows with [sources], under the tab's [filter]. */
     private fun toUiState(
         state: SearchState,
         filter: SearchFilter,
         sources: SearchRowSources,
-        counts: SearchCounts,
     ): SearchUiState =
         SearchUiState(
             filter = filter,
-            counts = counts.of(state.query),
             content =
                 when (state) {
                     is SearchState.Suggestions -> {

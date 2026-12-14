@@ -8,6 +8,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import dev.kyralabs.pingogram.core.domain.model.Transfers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -59,6 +60,17 @@ class TransferNotificationBuilderTest {
 
         assertEquals("Downloading 1 file", downloading.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("Sending and downloading 3 files", both.extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    @Test
+    fun `tapping opens the Downloads page while files download, else the app`() {
+        val downloading = builder.build(Transfers(uploads = 1, downloads = 1, totalSize = 10))
+        val sending = builder.build(Transfers(uploads = 1, totalSize = 10))
+
+        assertTrue(DownloadsIntents.opensDownloads(shadowOf(downloading.contentIntent).savedIntent))
+        val opened = shadowOf(sending.contentIntent).savedIntent
+        assertFalse(DownloadsIntents.opensDownloads(opened))
+        assertNull(opened.data)
     }
 
     @Test

@@ -11,7 +11,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.preview.StickerSetSheetPreview
 @Composable
 private fun StickerSetContentPreview() {
     PingogramPreview {
-        StickerSetContent(StickerSetSheetPreviewStates.notAdded, onEvent = {}, onShare = {}, onClose = {})
+        StickerSetContent(StickerSetSheetPreviewStates.notAdded, onEvent = {}, onLink = {}, onClose = {})
     }
 }
 
@@ -19,7 +19,7 @@ private fun StickerSetContentPreview() {
 @Composable
 private fun StickerSetContentAddedPreview() {
     PingogramPreview {
-        StickerSetContent(StickerSetSheetPreviewStates.added, onEvent = {}, onShare = {}, onClose = {})
+        StickerSetContent(StickerSetSheetPreviewStates.added, onEvent = {}, onLink = {}, onClose = {})
     }
 }
 
@@ -27,7 +27,7 @@ private fun StickerSetContentAddedPreview() {
 @Composable
 private fun StickerSetContentAddingPreview() {
     PingogramPreview {
-        StickerSetContent(StickerSetSheetPreviewStates.adding, onEvent = {}, onShare = {}, onClose = {})
+        StickerSetContent(StickerSetSheetPreviewStates.adding, onEvent = {}, onLink = {}, onClose = {})
     }
 }
 
@@ -35,12 +35,12 @@ private fun StickerSetContentAddingPreview() {
 @Composable
 private fun StickerSetContentNotFoundPreview() {
     PingogramPreview {
-        StickerSetContent(StickerSetSheetPreviewStates.notFound, onEvent = {}, onShare = {}, onClose = {})
+        StickerSetContent(StickerSetSheetPreviewStates.notFound, onEvent = {}, onLink = {}, onClose = {})
     }
 }
 
 @PingogramPreviews
 @Composable
 private fun StickerSetContentLoadingPreview() {
-    PingogramPreview { StickerSetContent(StickerSetSheetUiState.Loading, onEvent = {}, onShare = {}, onClose = {}) }
+    PingogramPreview { StickerSetContent(StickerSetSheetUiState.Loading, onEvent = {}, onLink = {}, onClose = {}) }
 }

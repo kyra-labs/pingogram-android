@@ -69,13 +69,19 @@ class PingogramTypographyTest {
     }
 
     @Test
-    fun `base styles have the Material 3 token weights and emphasized styles are 100 heavier`() {
+    fun `base styles have the Material 3 token weights, emphasized ones Bold from 14 sp or else 100 heavier`() {
         val tokens = Typography().styles()
         val styles = pingogramTypography().styles()
+        val bold = setOf("titleMediumEmphasized", "titleSmallEmphasized", "labelLargeEmphasized")
 
         styles.forEach { (name, style) ->
             val base = tokens.getValue(name.removeSuffix("Emphasized")).fontWeight!!.weight
-            val expected = if (name.isEmphasized()) base + 100 else base
+            val expected =
+                when {
+                    name in bold -> 700
+                    name.isEmphasized() -> base + 100
+                    else -> base
+                }
             assertEquals(expected, style.fontWeight?.weight, name)
             assertTrue(
                 style.fonts().any { it.weight.weight == expected && it.axis("wght") == expected.toFloat() },

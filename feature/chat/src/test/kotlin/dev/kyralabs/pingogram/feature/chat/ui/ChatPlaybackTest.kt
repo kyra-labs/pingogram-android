@@ -7,10 +7,13 @@ import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.player.MessageOrigin
+import dev.kyralabs.pingogram.feature.chat.ui.player.NowPlaying
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -25,8 +28,8 @@ import org.junit.jupiter.api.Test
 
 /**
  * Voice messages and songs playing in [ChatViewModel] ([ChatPlayback]) on a fake player: one at a time, downloading
- * first, the next voice message after one ends, the progress ticking without re-emitting the state, the speed, and the
- * player following the screen's lifecycle.
+ * first, the next voice message after one ends, the progress ticking without re-emitting the state, the speed, playing
+ * on in the background with the media controls; one player in the app, which every screen shares.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatPlaybackTest : ChatViewModelHarness() {
@@ -205,6 +208,23 @@ class ChatPlaybackTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `the next voice message is the one the chat's search finds, loaded or not`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+            downloaded(UNLOADED_VOICE)
+            sharedMedia.found = { _, _, _, _ -> message(9, content = voice(UNLOADED_VOICE)) }
+            send(viewModel, play(3))
+
+            player.end()
+            runCurrent()
+
+            val chat = ChatFixtures.PRIVATE_CHAT
+            assertEquals(listOf("$chat:Voice:3:older:null", "$chat:Voice:3:newer:null"), sharedMedia.searches.take(2))
+            assertEquals("play:/f$UNLOADED_VOICE:Speech:0", player.calls.last())
+            assertEquals(9L, viewModel.playback?.messageId)
+        }
+
+    @Test
     fun `the newest voice message stops at its end`() =
         runViewModelTest {
             val viewModel = chatWithAudio()
@@ -338,20 +358,25 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             assertEquals(listOf("Playback failed: Speech"), logged)
         }
 
+    // In the background (NA-01)
+
     @Test
-    fun `stopping the screen pauses`() =
+    fun `stopping the screen keeps a voice message playing, at the speaker until the screen shows again`() =
         runViewModelTest {
             val viewModel = chatWithAudio()
             send(viewModel, ChatEvent.Started, play(1))
 
             send(viewModel, ChatEvent.Stopped)
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0"), player.calls)
+            assertTrue(viewModel.playback!!.playback.isPlaying)
+            assertFalse(player.onScreen)
 
-            assertEquals("pause", player.calls.last())
-            assertFalse(viewModel.playback!!.playback.isPlaying)
+            send(viewModel, ChatEvent.Started)
+            assertTrue(player.onScreen)
         }
 
     @Test
-    fun `stopping the screen while the file downloads plays nothing once it is there`() =
+    fun `stopping the screen while the file downloads plays it once it is there`() =
         runViewModelTest {
             files.setFile(VOICE_1, FileState.NotDownloaded(size = 4, canBeDownloaded = true))
             val viewModel = showing(chat(), history(message(1, content = voice(VOICE_1))))
@@ -361,20 +386,190 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             downloaded(VOICE_1)
             runCurrent()
 
-            assertTrue(player.calls.isEmpty())
-            assertNull(viewModel.playback)
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0"), player.calls)
         }
 
     @Test
-    fun `the player is released with the view model`() =
+    fun `a voice message plays on when its chat is left, and frees the player at its end`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+            send(viewModel, play(3))
+
+            clear(viewModel)
+            assertEquals(listOf("play:/f$VOICE_3:Speech:0"), player.calls)
+            assertEquals(0, controls.released)
+
+            player.end()
+            runCurrent()
+
+            assertEquals(listOf("play:/f$VOICE_3:Speech:0", "stop", "release"), player.calls)
+            assertEquals(1, controls.released)
+            assertNull(controls.playing)
+        }
+
+    @Test
+    fun `what is paused when its chat is left stops, and frees the player`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+            send(viewModel, play(1), play(1))
+
+            clear(viewModel)
+
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0", "pause", "stop", "release"), player.calls)
+            assertEquals(1, controls.released)
+        }
+
+    @Test
+    fun `the controls show what plays, and play, pause, seek and stop it`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+            player.durationMillis = 10_000
+            send(viewModel, play(1))
+            val shown = controls.playing!!
+            assertEquals(listOf(1L, true, true), listOf(shown.messageId, shown.isPlaying, shown.isLoaded))
+            assertEquals(NowPlaying.Kind.Voice, shown.kind)
+
+            controls.listener!!.onPause()
+            runCurrent()
+            assertFalse(viewModel.playback!!.playback.isPlaying || controls.playing!!.isPlaying)
+            controls.listener!!.onPlay()
+            runCurrent()
+            assertTrue(viewModel.playback!!.playback.isPlaying && controls.playing!!.isPlaying)
+            controls.listener!!.onSeek(positionMillis = 2_500)
+            runCurrent()
+            assertEquals(0.25f, viewModel.progress)
+            controls.listener!!.onStop()
+            runCurrent()
+
+            assertEquals(
+                listOf("play:/f$VOICE_1:Speech:0", "pause", "resume", "seek:2500", "stop", "release"),
+                player.calls,
+            )
+            assertNull(viewModel.playback)
+            assertEquals(1, controls.released)
+        }
+
+    @Test
+    fun `a song shows its title and performer in the controls, at 1x`() =
+        runViewModelTest {
+            playbackSettings.playbackSpeed.value = PlaybackSpeed.Fastest
+            val viewModel = chatWithAudio()
+
+            send(viewModel, play(4))
+
+            val shown = controls.playing!!
+            assertEquals(NowPlaying.Kind.Song, shown.kind)
+            assertEquals(song.audio.title to song.audio.performer, shown.title to shown.performer)
+            assertEquals(1f, shown.speed)
+        }
+
+    @Test
+    fun `the controls move to the chat's next and previous voice message`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+            send(viewModel, play(1))
+            assertEquals(false to true, controls.playing!!.let { it.hasPrevious to it.hasNext })
+
+            controls.listener!!.onNext()
+            runCurrent()
+            assertEquals(3L, viewModel.playback?.messageId)
+            assertEquals(true to false, controls.playing!!.let { it.hasPrevious to it.hasNext })
+            controls.listener!!.onPrevious()
+            runCurrent()
+
+            val first = "play:/f$VOICE_1:Speech:0"
+            assertEquals(listOf(first, "stop", "play:/f$VOICE_3:Speech:0", "stop", first), player.calls)
+            assertEquals(1L, viewModel.playback?.messageId)
+        }
+
+    @Test
+    fun `a song's previous and next are the chat's songs`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+
+            send(viewModel, play(4))
+
+            assertEquals(false to false, controls.playing!!.let { it.hasPrevious to it.hasNext })
+            val chat = ChatFixtures.PRIVATE_CHAT
+            assertEquals(listOf("$chat:Music:4:older:null", "$chat:Music:4:newer:null"), sharedMedia.searches)
+        }
+
+    @Test
+    fun `the controls say who sent what plays and where, once the search found it`() =
+        runViewModelTest {
+            val viewModel = chatWithAudio()
+
+            send(viewModel, play(1))
+
+            val origin = MessageOrigin(0, UiText.Plain("User ${ChatFixtures.ADA}"), "Chat ${ChatFixtures.PRIVATE_CHAT}")
+            assertEquals(origin, controls.playing?.origin)
+        }
+
+    @Test
+    fun `nothing plays on once the account logs out or another one becomes active`() =
         runViewModelTest {
             val viewModel = chatWithAudio()
             send(viewModel, play(1))
 
-            clear(viewModel)
+            playbackAccount.end()
+            runCurrent()
 
             assertEquals(listOf("play:/f$VOICE_1:Speech:0", "stop", "release"), player.calls)
-            assertNull(player.listener)
+            assertNull(viewModel.playback)
+            assertEquals(1, controls.released)
+        }
+
+    // One player in the app
+
+    /** A second chat, a group, with voice message 7 (file 507), downloaded, shown by a view model of its own. */
+    private fun TestScope.groupWithVoice(): ChatViewModel {
+        downloaded(GROUP_VOICE)
+        chats.setChats(ChatFixtures.groupChat)
+        messages.setHistory(ChatFixtures.GROUP_CHAT, history(message(7, content = voice(GROUP_VOICE))))
+        return viewModel(ChatFixtures.GROUP_CHAT)
+    }
+
+    @Test
+    fun `another chat's voice message stops the one playing, and each chat shows its own only`() =
+        runViewModelTest {
+            val conversation = chatWithAudio()
+            val group = groupWithVoice()
+            send(conversation, play(1))
+
+            send(group, play(7))
+
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0", "stop", "play:/f$GROUP_VOICE:Speech:0"), player.calls)
+            assertNull(conversation.playback)
+            assertEquals(7L, group.playback?.messageId)
+        }
+
+    @Test
+    fun `a chat that stops or is left keeps what another chat plays`() =
+        runViewModelTest {
+            val conversation = chatWithAudio()
+            val group = groupWithVoice()
+            send(conversation, ChatEvent.Started, play(1))
+            send(group, play(7))
+
+            send(conversation, ChatEvent.Stopped)
+            clear(conversation)
+
+            assertEquals("play:/f$GROUP_VOICE:Speech:0", player.calls.last())
+            assertTrue(group.playback!!.playback.isPlaying)
+        }
+
+    @Test
+    fun `two screens of one chat show the same message playing, and either pauses it`() =
+        runViewModelTest {
+            val conversation = chatWithAudio()
+            val second = viewModel(ChatFixtures.PRIVATE_CHAT)
+            send(conversation, play(1))
+            assertEquals(1L, second.playback?.messageId)
+
+            send(second, play(1))
+
+            assertEquals(listOf("play:/f$VOICE_1:Speech:0", "pause"), player.calls)
+            assertFalse(conversation.playback!!.playback.isPlaying)
         }
 
     // Round video messages
@@ -406,6 +601,19 @@ class ChatPlaybackTest : ChatViewModelHarness() {
             assertEquals(2L, viewModel.playback?.messageId)
             assertFalse(viewModel.playback!!.playback.isPlaying)
             assertTrue(viewModel.playback!!.playback.inPlayer)
+        }
+
+    @Test
+    fun `stopping the screen pauses a round video message, whose picture is on it`() =
+        runViewModelTest {
+            val viewModel = chatWithRoundVideo()
+            send(viewModel, ChatEvent.Started, play(2))
+
+            send(viewModel, ChatEvent.Stopped)
+
+            assertEquals("pause", player.calls.last())
+            assertFalse(viewModel.playback!!.playback.isPlaying)
+            assertEquals(NowPlaying.Kind.RoundVideo, controls.playing?.kind)
         }
 
     @Test
@@ -508,6 +716,8 @@ class ChatPlaybackTest : ChatViewModelHarness() {
         const val ROUND_VIDEO = 602
         const val VOICE_1 = 501
         const val VOICE_3 = 503
+        const val GROUP_VOICE = 507
+        const val UNLOADED_VOICE = 509
         const val TICK = 32L
         const val SECOND = 1000
     }

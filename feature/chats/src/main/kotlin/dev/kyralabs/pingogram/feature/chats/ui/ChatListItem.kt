@@ -97,7 +97,7 @@ internal fun ChatListItem(
     onTopicClick: ((topicId: Int) -> Unit)? = null,
 ) {
     val title = item.title.resolve()
-    val preview = previewText(item.preview, isFailed = item.outgoingStatus == OutgoingStatus.Failed)
+    val preview = previewText(item.preview, item.outgoingStatus == OutgoingStatus.Failed, selected || open)
     // Built in the semantics blocks, so only when something reads the semantics tree.
     val resources = LocalResources.current
     val compact = LocalChatSwipes.current.compact
@@ -107,7 +107,7 @@ internal fun ChatListItem(
     val shownPreview = if (timeOnPreviewLine) remember(preview, item.time) { preview.after(item.time) } else preview
     // The row of docs/DESIGN_SYSTEM.md §13.3: the kind of chat before its name, the mute icon only while nothing is
     // unread, the time in `primary` while unread and not muted, the kind of message before its text.
-    val trailing = @Composable { ChatMeta(item, showTime = !timeOnPreviewLine) }
+    val trailing = @Composable { ChatMeta(item, showTime = !timeOnPreviewLine, highlighted = selected || open) }
     // Compact, the preview follows the title on its one line (CompactRowHeadline).
     val supporting =
         if (compact) {

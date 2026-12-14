@@ -45,14 +45,12 @@ internal fun NetworkGroup(
                     shapes = shapes,
                     onOpen = proxyActions.onOpen,
                     onCheckedChange = onSwitch,
-                    icon = R.drawable.ic_vpn_lock,
                     switchLabel = stringResource(R.string.settings_proxy_use),
                 )
             } else {
                 PageItem(
                     title = stringResource(R.string.settings_proxy),
                     summary = proxySummary(proxy),
-                    icon = R.drawable.ic_vpn_lock,
                     shapes = shapes,
                     onClick = proxyActions.onOpen,
                 )
@@ -62,7 +60,6 @@ internal fun NetworkGroup(
             PageItem(
                 title = stringResource(R.string.settings_network_usage),
                 summary = stringResource(R.string.settings_network_usage_summary),
-                icon = R.drawable.ic_data_usage,
                 shapes = shapes,
                 onClick = onOpenNetworkUsage,
             )
@@ -72,7 +69,6 @@ internal fun NetworkGroup(
                 SettingsRow(
                     title = stringResource(R.string.settings_prefer_ipv6),
                     shapes = shapes,
-                    icon = R.drawable.ic_language,
                     supportingContent = { Text(stringResource(R.string.settings_prefer_ipv6_summary)) },
                     trailingContent = { CheckSwitch(checked = prefersIpv6) },
                     onClick = {

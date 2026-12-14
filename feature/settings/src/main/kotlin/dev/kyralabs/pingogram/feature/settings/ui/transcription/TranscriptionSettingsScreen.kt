@@ -85,7 +85,7 @@ internal fun TranscriptionSettingsRoute(
 /**
  * Voice message transcription (`docs/DESIGN_SYSTEM.md` §6 "Voice message transcription", the owner's board 28d):
  * "Transcribe automatically" as the page's master switch (others' voice and round video messages; owner decision
- * 2026-11-19), what the recognizer is and keeps (a privacy note, the shield), "Languages on this phone" (ready,
+ * 2026-11-19), what the recognizer is and keeps (a privacy note), "Languages on this phone" (ready,
  * downloading, or which Android can download, disabled) and "Android language settings", both of which matter whether
  * or not it is on, and an info footer on Android 13 and Telegram's own transcription. Where the device cannot
  * transcribe, it says why instead.
@@ -115,7 +115,6 @@ internal fun TranscriptionSettingsScreen(
                         SettingsRow(
                             title = stringResource(R.string.settings_transcription_unavailable),
                             shapes = shapes,
-                            icon = R.drawable.ic_info_filled,
                             supportingContent = {
                                 Text(
                                     stringResource(R.string.settings_transcription_unavailable_summary),
@@ -149,7 +148,7 @@ private fun Loading() {
     }
 }
 
-/** What the recognizer is: Android's own, on this phone, with the shield. */
+/** What the recognizer is: Android's own, on this phone. */
 @Composable
 private fun Privacy() {
     SettingsGroup {
@@ -157,7 +156,6 @@ private fun Privacy() {
             SettingsRow(
                 title = stringResource(R.string.settings_transcription_privacy_title),
                 shapes = shapes,
-                icon = UiR.drawable.ic_shield_filled,
                 supportingContent = { Text(stringResource(R.string.settings_transcription_privacy)) },
             )
         }
@@ -187,7 +185,6 @@ private fun Languages(
                 SettingsRow(
                     title = stringResource(R.string.settings_transcription_no_languages),
                     shapes = shapes,
-                    icon = R.drawable.ic_language,
                 )
             }
         }
@@ -206,7 +203,6 @@ private fun Languages(
             SettingsRow(
                 title = stringResource(R.string.settings_transcription_language_settings),
                 shapes = shapes,
-                icon = UiR.drawable.ic_settings_filled,
                 supportingContent = { Text(stringResource(R.string.settings_transcription_language_settings_summary)) },
                 trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) },
                 onClick = { onEvent(TranscriptionSettingsEvent.OpenLanguageSettings) },

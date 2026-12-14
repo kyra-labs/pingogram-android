@@ -86,6 +86,11 @@ sealed interface ChatsPageEvent {
         val show: Boolean,
     ) : ChatsPageEvent
 
+    /** "Catch up" turned on or off: whether the chat list's header offers Catch-up. */
+    data class SetShowCatchUp(
+        val show: Boolean,
+    ) : ChatsPageEvent
+
     /** "Compact chat list" turned on or off. */
     data class SetCompactChatList(
         val enabled: Boolean,
@@ -231,6 +236,10 @@ class ChatsPageViewModel
 
                 is ChatsPageEvent.SetShowDraftsButton -> {
                     chatListOptions.settings.setShowDraftsButton(event.show)
+                }
+
+                is ChatsPageEvent.SetShowCatchUp -> {
+                    chatListOptions.settings.setShowCatchUp(event.show)
                 }
 
                 is ChatsPageEvent.SetCompactChatList -> {

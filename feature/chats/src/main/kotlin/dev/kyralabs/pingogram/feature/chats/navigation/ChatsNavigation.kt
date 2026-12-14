@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chats.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -59,7 +60,9 @@ import dev.kyralabs.pingogram.core.navigation.SearchRoute as SearchDestination
  * avatar, which do what [headerActions] says: open search and grow into it, open the Settings tab and its account
  * menu. A row of the "Keyword alerts" tab (board 30) opens its chat at its match through [onOpenMessage], as a found
  * message opens; without it, as any row. A topic a forum's row names (its newest topic's tab, the names after it) opens
- * that topic's conversation through [onOpenTopic], as Telegram's apps do; without it, the forum.
+ * that topic's conversation through [onOpenTopic], as Telegram's apps do; without it, the forum. Its rows on screen can
+ * take the focus through [rowFocus]. The user's own Saved Messages opens through [onOpenSavedMessages], which then
+ * knows it is, or as any chat without it.
  */
 @Composable
 fun ChatListPane(
@@ -74,20 +77,25 @@ fun ChatListPane(
     headerActions: ChatListHeaderActions? = null,
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     onOpenTopic: ((chatId: Long, topicId: Int) -> Unit)? = null,
+    rowFocus: ChatRowFocus? = null,
+    onOpenSavedMessages: (chatId: Long) -> Unit = onOpenChat,
 ) {
-    ChatListRoute(
-        onOpenArchive = onOpenArchive,
-        onOpenChat = onOpenChat,
-        onOpenNewChat = onOpenNewChat,
-        modifier = modifier,
-        onOpenStory = onOpenStory,
-        onNewStory = onNewStory,
-        openChatId = openChatId,
-        onEditFolder = onEditFolder,
-        headerActions = headerActions,
-        onOpenMessage = onOpenMessage,
-        onOpenTopic = onOpenTopic,
-    )
+    CompositionLocalProvider(LocalChatRowFocus provides rowFocus) {
+        ChatListRoute(
+            onOpenArchive = onOpenArchive,
+            onOpenChat = onOpenChat,
+            onOpenNewChat = onOpenNewChat,
+            modifier = modifier,
+            onOpenStory = onOpenStory,
+            onNewStory = onNewStory,
+            openChatId = openChatId,
+            onEditFolder = onEditFolder,
+            headerActions = headerActions,
+            onOpenMessage = onOpenMessage,
+            onOpenTopic = onOpenTopic,
+            onOpenSavedMessages = onOpenSavedMessages,
+        )
+    }
 }
 
 /**
@@ -98,7 +106,15 @@ fun NavGraphBuilder.mentionsScreen(
     onBack: () -> Unit,
     onOpenMessage: (chatId: Long, messageId: Long) -> Unit,
 ) {
-    composable<MentionsDestination> { MentionsRoute(onBack = onBack, onOpenMessage = onOpenMessage) }
+    composable<MentionsDestination> {
+        ProvideNavAnimatedVisibilityScope(this) {
+            MentionsRoute(
+                onBack = onBack,
+                onOpenMessage = onOpenMessage,
+                modifier = Modifier.headerPageTransform(HeaderPage.Mentions),
+            )
+        }
+    }
 }
 
 /**
@@ -137,7 +153,15 @@ fun NavGraphBuilder.catchUpScreen(
     onBack: () -> Unit,
     onOpenChat: (chatId: Long) -> Unit,
 ) {
-    composable<CatchUpDestination> { CatchUpRoute(onBack = onBack, onOpenChat = onOpenChat) }
+    composable<CatchUpDestination> {
+        ProvideNavAnimatedVisibilityScope(this) {
+            CatchUpRoute(
+                onBack = onBack,
+                onOpenChat = onOpenChat,
+                modifier = Modifier.headerPageTransform(HeaderPage.CatchUp),
+            )
+        }
+    }
 }
 
 /**

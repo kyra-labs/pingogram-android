@@ -56,11 +56,11 @@ internal fun RowSupporting(
     } else {
         val keyword = item.keyword?.takeIf { timeOnPreviewLine() }
         if (keyword == null) {
-            ChatPreviewText(preview, contentIcon)
+            RowPreviewText(item, preview)
         } else {
             // At large font scales a keyword alert's word goes under the preview (board 30), not beside the title.
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
-                ChatPreviewText(preview, contentIcon)
+                RowPreviewText(item, preview)
                 KeywordChip(keyword, capped = false)
             }
         }

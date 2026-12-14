@@ -59,6 +59,7 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.BotButtonEvent
+import dev.kyralabs.pingogram.feature.chat.ui.OpenLinkDialog
 import dev.kyralabs.pingogram.feature.chat.ui.preview.BotButtonsPreviewData
 
 // What shows over the conversation after a bot's button was tapped (docs/DESIGN_SYSTEM.md §6 "Bot buttons").
@@ -67,8 +68,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.preview.BotButtonsPreviewData
  * [dialog] over the conversation, its answers going to [onEvent]:
  *
  * - **Alert**: the bot's text in an `AlertDialog` with "OK".
- * - **Link**: "Open this link?" with the link (left to right, selectable) in an `AlertDialog`, "Cancel" and "Open":
- *   the link the button's text hides.
+ * - **Link**: [OpenLinkDialog], "Open this link?" with the whole link, "Close", "Copy link" and "Open link": a link
+ *   that leaves Pingogram.
  * - **Login**: "Open example.org?" in an `AlertDialog`, what logging in shares, "Log in as …" and, where the bot asks,
  *   "Allow @bot to send me messages" as checkbox rows (both on at first, the second only while the first is), a
  *   `LinearWavyProgressIndicator` while Telegram makes the link, "Cancel" and "Open".
@@ -104,20 +105,11 @@ internal fun BotButtonDialogHost(
         }
 
         is BotButtonDialog.OpenLink -> {
-            AlertDialog(
-                onDismissRequest = dismiss,
-                confirmButton = {
-                    TextButton(onClick = { onEvent(BotButtonEvent.OpenLink) }, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(R.string.bot_link_open))
-                    }
-                },
-                dismissButton = { CancelButton(dismiss) },
-                title = { Text(stringResource(R.string.bot_link_title)) },
-                text = {
-                    SelectionContainer {
-                        Text(text = dialog.url, style = MaterialTheme.typography.bodyMedium.numericContent)
-                    }
-                },
+            OpenLinkDialog(
+                url = dialog.url,
+                onOpen = { onEvent(BotButtonEvent.OpenLink) },
+                onCopy = { onEvent(BotButtonEvent.CopyLink) },
+                onClose = dismiss,
             )
         }
 

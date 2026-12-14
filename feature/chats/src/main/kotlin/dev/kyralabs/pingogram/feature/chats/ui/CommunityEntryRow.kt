@@ -47,6 +47,7 @@ import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.feature.chats.R
 import java.text.NumberFormat
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -55,7 +56,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * A community's entry in the main list (the owner's board 19b, `docs/DESIGN_SYSTEM.md` §6 "Community entry"), the
  * first segment of its group on `surfaceContainer`, as the pinned chats' group: its photo on `MaterialShapes.Sunny`,
  * its name over "Community · 3 chats you joined" ("Community · 4 chats · muted"), the unread messages of its chats
- * in a badge (muted: `surfaceVariant`) and a chevron in a tonal circle that turns half a turn as it expands. A tap
+ * in a badge ([unreadBadgeColors]) and a chevron in a tonal circle that turns half a turn as it expands. A tap
  * shows its chats below it or hides them ([ChatListEvent.ToggleCommunity]). A long press opens an expressive menu
  * with "Show chats separately" ([CommunityEntryMenu]), which screen readers get as a custom action. Disabled in
  * selection mode ([enabled]).
@@ -107,7 +108,7 @@ internal fun CommunityEntryRow(
             contentPadding = insetContentPadding(insets),
             leadingContent = { CommunityAvatar(entry) },
             supportingContent = { Text(summary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingContent = { CommunityEntryEnd(entry) },
+            trailingContent = { CommunityEntryEnd(entry, raised = menuOpen) },
         ) {
             val typography = MaterialTheme.typography
             val style = if (entry.unreadChatCount > 0) typography.titleMediumEmphasized else typography.titleMedium
@@ -170,9 +171,15 @@ private fun CommunityEntryMenu(
     }
 }
 
-/** The badge of the community's unread messages, then the chevron in its tonal circle. */
+/**
+ * The badge of the community's unread messages, then the chevron in its tonal circle; [raised] while its menu is open,
+ * in the selected colors.
+ */
 @Composable
-private fun CommunityEntryEnd(entry: CommunityEntry) {
+private fun CommunityEntryEnd(
+    entry: CommunityEntry,
+    raised: Boolean,
+) {
     val colors = MaterialTheme.colorScheme
     val turn by animateFloatAsState(
         targetValue = if (entry.isExpanded) HALF_TURN else 0f,
@@ -184,11 +191,8 @@ private fun CommunityEntryEnd(entry: CommunityEntry) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (entry.unreadChatCount > 0) {
-            UnreadTopicsBadge(
-                count = entry.unreadChatCount,
-                container = if (entry.isMuted) colors.surfaceVariant else colors.primary,
-                content = if (entry.isMuted) colors.onSurfaceVariant else colors.onPrimary,
-            )
+            val badge = colors.unreadBadgeColors(entry.isMuted, onSelectedRow = raised)
+            UnreadTopicsBadge(count = entry.unreadChatCount, container = badge.container, content = badge.content)
         }
         Box(
             modifier =

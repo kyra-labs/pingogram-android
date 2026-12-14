@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.SecretChat
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
@@ -75,6 +76,17 @@ internal fun GroupRepository.groupOf(
                 }
             }
         }.distinctUntilChanged()
+
+/**
+ * The basic group or supergroup of [chat] as memory holds it now, without waiting: what [groupOf] starts from. None for
+ * other chats; a secret chat's is not held there.
+ */
+internal fun GroupRepository.knownGroupOf(chat: Chat): ChatGroup =
+    when (val type = chat.type) {
+        is ChatType.BasicGroup -> ChatGroup(basicGroup = knownBasicGroup(type.basicGroupId))
+        is ChatType.Supergroup -> ChatGroup(supergroup = knownSupergroup(type.supergroupId))
+        else -> ChatGroup()
+    }
 
 /**
  * The chat as the conversation of [thread] shows it ([ThreadState.inThread]): pending while a forum topic is on its

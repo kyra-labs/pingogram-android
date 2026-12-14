@@ -23,6 +23,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.component.LocalMiniAppSettingsLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.link.rememberAppUriHandler
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
 import dev.kyralabs.pingogram.core.ui.sticker.rememberCustomEmojiRenderer
@@ -132,7 +133,8 @@ internal fun ProfileRoute(
  * Handles [effects]: chats and profiles open through [onOpenChat] and [onOpenProfile]; copied text goes to the
  * clipboard through [copyText], a phone number to the dialer through [dial], a link to the share sheet through
  * [share]; errors, blocking and reporting are snackbars, the newest replacing the one shown; "Mini Apps are off" has
- * "Settings" (Settings → Chats, `LocalMiniAppSettingsLauncher`) where the app gives it.
+ * "Settings" (Settings → Chats, `LocalMiniAppSettingsLauncher`), an outdated WebView "Update" (its app page,
+ * `LocalWebViewUpdateLauncher`), where the app gives them.
  */
 @Suppress("LongParameterList") // The effects, the snackbars, the navigation, and the platform actions tests replace.
 @Composable
@@ -154,7 +156,8 @@ internal fun ProfileEffects(
     val currentOnOpenProfile by rememberUpdatedState(onOpenProfile)
     val currentOnChatDeleted by rememberUpdatedState(onChatDeleted)
     val currentOnOpenMiniApp by rememberUpdatedState(onOpenMiniApp)
-    val openMiniAppSettings by rememberUpdatedState(LocalMiniAppSettingsLauncher.current)
+    val openSettings by rememberUpdatedState(LocalMiniAppSettingsLauncher.current)
+    val update by rememberUpdatedState(LocalWebViewUpdateLauncher.current)
     LaunchedEffect(effects) {
         var snackbar: Job? = null
         effects.collect { effect ->
@@ -174,7 +177,7 @@ internal fun ProfileEffects(
                         errorMessage(resources, effect.error, showDetails)
                     }
 
-                    is ProfileEffect.OpenMiniApp, ProfileEffect.MiniAppsOff, is ProfileEffect.MiniAppRestricted -> {
+                    is ProfileEffect.MiniApp -> {
                         resources.miniApp(effect, currentOnOpenMiniApp)
                     }
 
@@ -208,7 +211,7 @@ internal fun ProfileEffects(
             if (message.isNotEmpty()) {
                 // Cancelling showSnackbar dismisses its snackbar.
                 snackbar?.cancel()
-                snackbar = launch { snackbarHostState.showNotice(message, effect, resources, openMiniAppSettings) }
+                snackbar = launch { snackbarHostState.showNotice(message, effect, resources, openSettings, update) }
             }
         }
     }
@@ -241,7 +244,8 @@ private fun Resources.notice(effect: ProfileEffect): String =
 
 /**
  * A Mini App's effect: its screen opens through [open] (nothing where the app has none, a preview), with nothing to
- * say; or a snackbar's text: Telegram's reason for a restricted bot, or that Mini Apps are off.
+ * say; or a snackbar's text: Telegram's reason for a restricted bot, that Mini Apps are off, or that WebView needs an
+ * update.
  */
 private fun Resources.miniApp(
     effect: ProfileEffect,
@@ -257,21 +261,34 @@ private fun Resources.miniApp(
             ""
         }
 
+        ProfileEffect.MiniAppsNeedWebView -> {
+            getString(R.string.profile_mini_apps_webview_outdated)
+        }
+
         else -> {
             getString(R.string.profile_mini_apps_off)
         }
     }
 
-/** Shows [message]; "Mini Apps are off" offers "Settings", which runs [openMiniAppSettings] where the app gives it. */
+/**
+ * Shows [message]; "Mini Apps are off" offers "Settings", which runs [openSettings] (Settings → Chats), an outdated
+ * WebView "Update", which runs [updateWebView] (its app page), where the app gives them.
+ */
 private suspend fun SnackbarHostState.showNotice(
     message: String,
     effect: ProfileEffect,
     resources: Resources,
-    openMiniAppSettings: (() -> Unit)?,
+    openSettings: (() -> Unit)?,
+    updateWebView: (() -> Unit)?,
 ) {
-    val settings = openMiniAppSettings.takeIf { effect == ProfileEffect.MiniAppsOff }
-    val label = settings?.let { resources.getString(R.string.profile_mini_apps_settings) }
-    if (showSnackbar(message, label) == SnackbarResult.ActionPerformed) settings?.invoke()
+    val (labelId, action) =
+        when (effect) {
+            ProfileEffect.MiniAppsOff -> R.string.profile_mini_apps_settings to openSettings
+            ProfileEffect.MiniAppsNeedWebView -> R.string.profile_mini_apps_update_webview to updateWebView
+            else -> null to null
+        }
+    val label = action?.let { labelId?.let(resources::getString) }
+    if (showSnackbar(message, label) == SnackbarResult.ActionPerformed) action?.invoke()
 }
 
 /** What a snackbar says after copying, before Android 13. */

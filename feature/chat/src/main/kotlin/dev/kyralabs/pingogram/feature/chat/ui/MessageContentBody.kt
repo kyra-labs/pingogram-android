@@ -232,7 +232,10 @@ private fun MediaContent(
         }
 
         is MessageContent.Sticker -> {
-            MessageSticker(content, modifier)
+            val setId = content.sticker.setId
+            // A sticker outside any set opens nothing; its message's actions are a long press away, as for any.
+            val onOpenSet = if (setId != 0L) ({ onEvent(ChatEvent.OpenStickerSet(setId)) }) else null
+            MessageSticker(content, modifier, onOpenSet)
         }
 
         is MessageContent.AnimatedEmoji -> {

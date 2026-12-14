@@ -173,6 +173,33 @@ class FakeAttachmentRepository : AttachmentRepository {
         return onSendSticker(sticker)
     }
 
+    /** The URIs whose image [isStickerImage] finds transparent. */
+    val stickerImages = mutableSetOf<String>()
+
+    /** The URIs [isStickerImage] was asked about, in order. */
+    val checkedImages = mutableListOf<String>()
+
+    override suspend fun isStickerImage(uri: String): Boolean {
+        checkedImages += uri
+        return uri in stickerImages
+    }
+
+    /** The URI, options and reply of every [sendStickerImage] call. */
+    val sentStickerImages = mutableListOf<Triple<String, SendOptions, Long?>>()
+
+    /** What [sendStickerImage] answers. */
+    var stickerImageResult: Outcome<Unit> = Outcome.Success(Unit)
+
+    override suspend fun sendStickerImage(
+        chatId: Long,
+        uri: String,
+        options: SendOptions,
+        replyTo: ReplyTarget?,
+    ): Outcome<Unit> {
+        sentStickerImages += Triple(uri, options, replyTo?.messageId)
+        return stickerImageResult
+    }
+
     override suspend fun sendAnimation(
         chatId: Long,
         animation: Animation,

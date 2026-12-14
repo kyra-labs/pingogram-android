@@ -26,6 +26,7 @@ import dev.kyralabs.pingogram.core.data.mapper.toTdChatList
 import dev.kyralabs.pingogram.core.data.mapper.toUnreadChatCount
 import dev.kyralabs.pingogram.core.data.mapper.withOwnMute
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
@@ -43,6 +44,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -68,8 +70,8 @@ import kotlin.reflect.KClass
  * [chatList] sorts the chats of the list again whenever a chat changed, on [dispatcher]: a sort of about 1000 chats
  * costs far less than a frame, and keeping a sorted copy of every list (main, archive, each folder) up to date per
  * update would cost more code and memory than it saves. Updates that change no chat (folders, counts) sort nothing.
- * Each list is sorted once per change however many follow it (the chat list's tabs and header, the feed, widgets,
- * share shortcuts): its collectors share one sorted list while any of them collects it (`docs/PERFORMANCE.md` §3).
+ * Each list is sorted once per change however many follow it (the chat list's tabs and header, widgets, share
+ * shortcuts): its collectors share one sorted list while any of them collects it (`docs/PERFORMANCE.md` §3).
  *
  * Actions on chats only send requests: TDLib applies each change locally and reports it in an update before it tells
  * Telegram, so the cache follows without guessing; so do opening and closing a chat. One function per action, as in
@@ -91,6 +93,9 @@ class TdlibChatRepository
         /** Each list's sorted chats, shared by its collectors ([chatList]). */
         private val lists = ConcurrentHashMap<ChatListType, Flow<ImmutableList<Chat>>>()
 
+        /** Each list's unread chat count, shared by its collectors ([unreadChatCount]). */
+        private val unreadChatCounts = ConcurrentHashMap<ChatListType, Flow<UnreadChatCount>>()
+
         override fun chatList(list: ChatListType): Flow<ImmutableList<Chat>> =
             lists.computeIfAbsent(list) {
                 store.state
@@ -108,7 +113,7 @@ class TdlibChatRepository
             list: ChatListType,
             limit: Int,
         ): Outcome<Boolean> =
-            when (val result = client.request(TdApi.LoadChats(list.toTdChatList(), limit))) {
+            when (val result = client.requestWhenReady(TdApi.LoadChats(list.toTdChatList(), limit))) {
                 is Outcome.Success -> Outcome.Success(true)
 
                 // TDLib answers 404 once every chat of the list is loaded, and "Chat list not found" for a folder
@@ -117,6 +122,10 @@ class TdlibChatRepository
             }
 
         override fun chat(id: Long): Flow<Chat?> = store.state.map { it.chats[id]?.chat }.distinctUntilChanged()
+
+        override fun knownChat(id: Long): Chat? =
+            store.state.value.chats[id]
+                ?.chat
 
         override fun chats(ids: Set<Long>): Flow<Map<Long, Chat>> =
             store.state
@@ -160,7 +169,13 @@ class TdlibChatRepository
             store.state.map { it.mainChatListPosition }.distinctUntilChanged()
 
         override fun unreadChatCount(list: ChatListType): Flow<UnreadChatCount> =
-            store.state.map { it.unreadChatCounts[list] ?: UnreadChatCount.None }.distinctUntilChanged()
+            unreadChatCounts.computeIfAbsent(list) {
+                store.state
+                    .map { it.unreadChatCounts[list] ?: UnreadChatCount.None }
+                    .distinctUntilChanged()
+                    // Read once per update for all the tabs, headers and badges that show it, while any does.
+                    .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
+            }
 
         override fun unreadMessageCount(list: ChatListType): Flow<UnreadMessageCount> =
             store.state.map { it.unreadMessageCounts[list] ?: UnreadMessageCount.None }.distinctUntilChanged()
@@ -209,6 +224,9 @@ class TdlibChatRepository
         /** See [ChatDeletion]. */
         override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> =
             client.chatDeletion(chatId).map { it.options }
+
+        override suspend fun abilities(chatId: Long): Outcome<ChatAbilities> =
+            client.chatDeletion(chatId).map { it.abilities }
 
         /** See [ChatDeletion]; read again here, as what the chat allows may have changed since [deleteOptions]. */
         override suspend fun deleteChat(
@@ -418,6 +436,14 @@ private fun chatChange(update: TdApi.Update): ChatChange? =
             ChatChange(update.chatId) { it.copy(isMarkedAsUnread = update.isMarkedAsUnread) }
         }
 
+        is TdApi.UpdateChatAddedToList -> {
+            ChatChange(update.chatId) { it.withList(update.chatList, belongs = true) }
+        }
+
+        is TdApi.UpdateChatRemovedFromList -> {
+            ChatChange(update.chatId) { it.withList(update.chatList, belongs = false) }
+        }
+
         else -> {
             chatSettingChange(update)
         }
@@ -498,6 +524,15 @@ private fun Chat.withPosition(position: TdApi.ChatPosition): Chat {
     return copy(positions = (if (newPosition.order == 0L) others else others + newPosition).toImmutableList())
 }
 
+/** The chat added to [list] or removed from it, in the lists it belongs to ([Chat.lists]). */
+private fun Chat.withList(
+    list: TdApi.ChatList,
+    belongs: Boolean,
+): Chat {
+    val type = list.toChatListType() ?: return this
+    return copy(lists = (if (belongs) lists + type else lists - type).toImmutableSet())
+}
+
 /** The chats in [list], sorted as TDLib requires. */
 private fun Map<Long, CachedChat>.sortedIn(list: ChatListType): ImmutableList<Chat> =
     values
@@ -522,6 +557,7 @@ private val CHAT_UPDATES: Set<KClass<out TdApi.Update>> =
     setOf(
         TdApi.UpdateChatAccentColors::class,
         TdApi.UpdateChatActionBar::class,
+        TdApi.UpdateChatAddedToList::class,
         TdApi.UpdateChatDraftMessage::class,
         TdApi.UpdateChatFolders::class,
         TdApi.UpdateChatHasProtectedContent::class,
@@ -539,6 +575,7 @@ private val CHAT_UPDATES: Set<KClass<out TdApi.Update>> =
         TdApi.UpdateChatPosition::class,
         TdApi.UpdateChatReadInbox::class,
         TdApi.UpdateChatReadOutbox::class,
+        TdApi.UpdateChatRemovedFromList::class,
         TdApi.UpdateChatReplyMarkup::class,
         TdApi.UpdateChatTitle::class,
         TdApi.UpdateChatUnreadMentionCount::class,

@@ -28,7 +28,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The views pill of the user's own story (board 26, owner decision 2026-11-15: across the bar's full width): a
  * `FilledTonalButton` at the composer's height with the faces of who saw it last (`avatarExtraSmall`, overlapping),
- * "24 views · ❤ 6" in `labelLargeEmphasized` and an arrow up, which opens the list of viewers. Screen readers hear
+ * "24 views · ❤ 6" in `labelLarge` and an arrow up, which opens the list of viewers. Screen readers hear
  * "Viewed by 24, 6 reactions, opens viewer list".
  */
 @Composable
@@ -71,7 +71,7 @@ internal fun StoryViewsPill(
             Text(
                 text = viewsText(views),
                 modifier = Modifier.weight(1f, fill = false).padding(start = MaterialTheme.spacing.extraSmall),
-                style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -17,6 +17,7 @@ import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
 import dev.kyralabs.pingogram.core.domain.repository.AccountRepositories
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.AuthRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
@@ -219,7 +220,7 @@ class RecentChatsWidgetUpdater
                     combine(chatRepository.chatList(ChatListType.Main), account.chatLock.lockedChatIds) { all, locked ->
                         if (locked.isEmpty()) all else all.filterNot { it.id in locked }
                     }
-                val unread = chatRepository.unreadMessageCount(ChatListType.Main).map { it.unreadUnmutedCount }
+                val unread = account.counts.unreadMessageCount(ChatListType.Main).map { it.unreadUnmutedCount }
                 combine(
                     combine(chats, unread, ::Pair),
                     // Names and contact marks only: profiles, which no one going online changes.
@@ -295,9 +296,9 @@ class RecentChatsWidgetUpdater
 
 /**
  * What the widgets read of one account: its login, chats, users, groups (which supergroups are forums, and where the
- * user may write), locked chats, avatars from its files, a chat's messages for the Conversation widget, and the names
- * given on this phone (`REQUIREMENTS.md` FR-X20), muted words (FR-X21), and whether the privacy screen keeps message
- * text off the home screen ([hidesText], FR-X25).
+ * user may write), locked chats, unread counts without them, avatars from its files, a chat's messages for the
+ * Conversation widget, and the names given on this phone (`REQUIREMENTS.md` FR-X20), muted words (FR-X21), and whether
+ * the privacy screen keeps message text off the home screen ([hidesText], FR-X25).
  */
 internal data class WidgetAccount(
     val auth: AuthRepository,
@@ -305,6 +306,7 @@ internal data class WidgetAccount(
     val users: UserRepository,
     val groups: GroupRepository,
     val chatLock: ChatLockRepository,
+    val counts: ChatCountRepository,
     val avatars: AvatarIcons,
     val messages: MessageRepository,
     val localNames: LocalChatNamesRepository,
@@ -358,6 +360,7 @@ internal class WidgetAccounts
                     users = repositories.userRepository(),
                     groups = repositories.groupRepository(),
                     chatLock = repositories.chatLockRepository(),
+                    counts = repositories.chatCountRepository(),
                     avatars = AvatarIcons(context, repositories.fileRepository(), appearance, ioDispatcher),
                     messages = repositories.messageRepository(),
                     localNames = NotesLocalChatNamesRepository(repositories.chatNoteRepository(), texts.notesAndNames),

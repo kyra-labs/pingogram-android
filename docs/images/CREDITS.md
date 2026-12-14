@@ -12,3 +12,11 @@ it for linking to an app:
   (https://github.com/ImranR98/Obtainium/tree/main/assets/graphics).
 - `appgallery-badge.png`: "Explore it on AppGallery" from the badge package Huawei AppGallery Connect gave for
   Pingogram: the black badge, on the same transparent 646 × 250 canvas as the others so they line up.
+
+The screenshots in `docs/screenshots/` (and the store screenshots made from them) show an Android status bar and
+gesture navigation bar drawn by `tools/readme/system-bars.js`:
+
+- The Wi-Fi, mobile signal and battery icons, and the bars' sizes and colours, are from the Android Open Source
+  Project (`platform/frameworks/base`, branch `android17-release`), Copyright (C) 2025 The Android Open Source
+  Project, licensed under the Apache License 2.0. The icon sources, with their license headers, are in
+  `tools/readme/system-bars/`.

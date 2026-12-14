@@ -39,6 +39,7 @@ import dev.kyralabs.pingogram.core.domain.model.NewPoll
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
+import dev.kyralabs.pingogram.core.domain.model.StickerSetLimits
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import kotlinx.coroutines.CoroutineDispatcher
@@ -190,6 +191,31 @@ class TdlibAttachmentRepository internal constructor(
         options: SendOptions,
         replyTo: ReplyTarget?,
     ): Outcome<Unit> = sendContent(chatId, sticker.toInputMessageSticker(), options, replyTo)
+
+    /** [AttachmentPreparer.hasTransparency] of [uri] on [io]. */
+    override suspend fun isStickerImage(uri: String): Boolean = withContext(io) { preparer.hasTransparency(uri) }
+
+    /**
+     * [AttachmentPreparer.prepareSticker] of [uri] on [io], then `sendMessage` of an `inputMessageSticker` of the
+     * WebP with its size and no emoji, as it is in no set. The copy is then TDLib's (`UploadCleaner`); it is deleted
+     * here if TDLib refuses the message.
+     */
+    override suspend fun sendStickerImage(
+        chatId: Long,
+        uri: String,
+        options: SendOptions,
+        replyTo: ReplyTarget?,
+    ): Outcome<Unit> {
+        val sticker =
+            when (val prepared = withContext(io) { preparer.prepareSticker(uri, StickerSetLimits.STICKER_SIDE_PX) }) {
+                is Outcome.Failure -> return prepared
+                is Outcome.Success -> prepared.value
+            }
+        val input = TdApi.InputSticker(TdApi.InputFileLocal(sticker.path), null, sticker.width, sticker.height)
+        val sent = sendContent(chatId, TdApi.InputMessageSticker(input, ""), options, replyTo)
+        if (sent is Outcome.Failure) scope.launch(io) { files.deleteUploads(listOf(sticker.path)) }
+        return sent
+    }
 
     override suspend fun sendGreetingSticker(
         chatId: Long,

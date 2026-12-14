@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.model.StickerSetSummary
 import dev.kyralabs.pingogram.core.domain.repository.CustomEmojiRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiCatalogRepository
+import dev.kyralabs.pingogram.core.domain.repository.EmojiSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.InlineBotRepository
 import dev.kyralabs.pingogram.core.domain.repository.RecentEmojiRepository
 import dev.kyralabs.pingogram.core.domain.repository.SavedGifRepository
@@ -56,13 +57,14 @@ import kotlinx.coroutines.launch
  *   [EmojiPanelEvent.Retry]) nothing shows; favorites or recent stickers that fail are left out.
  * - **GIFs** ([PanelGifs]): the saved GIFs, and the search through Telegram's GIF bot, as typed in this chat.
  * - **Suggestions** ([StickerSuggestionState]): stickers for an emoji the composer holds alone, panel open or not, as
- *   Settings → Stickers → "Suggest stickers by emoji" asks.
+ *   Settings → Stickers → "Suggest stickers by emoji" asks; and emoji for a ":" word typed before the cursor
+ *   ([EmojiSuggestionState]).
  * - Reading stops [STOP_TIMEOUT_MILLIS] after the screen stops collecting [uiState] (the app went to the background);
  *   loaded sets stay.
  */
 @HiltViewModel(assistedFactory = EmojiPanelViewModel.Factory::class)
 class EmojiPanelViewModel
-    @Suppress("LongParameterList") // The chat, a repository per tab, the suggestions' settings and the packs' emoji.
+    @Suppress("LongParameterList") // The chat, a repository per tab and per suggestion, its settings, the packs' emoji.
     @AssistedInject
     constructor(
         @Assisted chatId: Long,
@@ -75,6 +77,7 @@ class EmojiPanelViewModel
         emojiSets: StickerSetRepository,
         users: UserRepository,
         customEmoji: CustomEmojiRepository,
+        emojiSearch: EmojiSearchRepository,
     ) : ViewModel() {
         /** Makes the panel of chat [chatId], whose GIF searches are asked as typed in it. */
         @AssistedFactory
@@ -84,6 +87,7 @@ class EmojiPanelViewModel
 
         private val gifs = PanelGifs(viewModelScope, chatId, savedGifs, inlineBots)
         private val suggestions = StickerSuggestionState(chatId, stickers, stickerSettings)
+        private val emojiSuggestions = EmojiSuggestionState(emojiSearch)
         private val packs = PanelEmojiPacks(viewModelScope, emojiSets, users, customEmoji)
 
         private val opened = MutableStateFlow(false)
@@ -106,21 +110,52 @@ class EmojiPanelViewModel
                     }
                 },
                 suggestions.stickers,
-            ) { panel, suggested -> panel.copy(suggestions = suggested) }
+                emojiSuggestions.emoji,
+            ) { panel, stickers, emoji -> panel.copy(suggestions = stickers, emojiSuggestions = emoji) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), EmojiPanelUiState())
 
         fun onEvent(event: EmojiPanelEvent) {
             when (event) {
-                EmojiPanelEvent.Opened -> opened.value = true
-                is EmojiPanelEvent.EmojiPicked -> viewModelScope.launch { recentEmoji.addRecent(event.emoji) }
-                is EmojiPanelEvent.SetsVisible -> event.setIds.forEach(::loadSet)
-                is EmojiPanelEvent.PacksVisible -> packs.load(event.setIds)
-                EmojiPanelEvent.Retry -> attempt.value++
-                is EmojiPanelEvent.TextChanged -> suggestions.onTextChanged(event.text)
-                is EmojiPanelEvent.GifQueryChanged -> gifs.onQueryChanged(event.query)
-                EmojiPanelEvent.MoreGifs -> gifs.loadMore()
-                EmojiPanelEvent.RetryGifs -> gifs.retry()
-                is EmojiPanelEvent.RemoveSavedGif -> gifs.remove(event.gif)
+                EmojiPanelEvent.Opened -> {
+                    opened.value = true
+                }
+
+                is EmojiPanelEvent.EmojiPicked -> {
+                    viewModelScope.launch { recentEmoji.addRecent(event.emoji) }
+                }
+
+                is EmojiPanelEvent.SetsVisible -> {
+                    event.setIds.forEach(::loadSet)
+                }
+
+                is EmojiPanelEvent.PacksVisible -> {
+                    packs.load(event.setIds)
+                }
+
+                EmojiPanelEvent.Retry -> {
+                    attempt.value++
+                }
+
+                is EmojiPanelEvent.TextChanged -> {
+                    suggestions.onTextChanged(event.text)
+                    emojiSuggestions.onTextChanged(event.text, event.cursor, event.languages)
+                }
+
+                is EmojiPanelEvent.GifQueryChanged -> {
+                    gifs.onQueryChanged(event.query)
+                }
+
+                EmojiPanelEvent.MoreGifs -> {
+                    gifs.loadMore()
+                }
+
+                EmojiPanelEvent.RetryGifs -> {
+                    gifs.retry()
+                }
+
+                is EmojiPanelEvent.RemoveSavedGif -> {
+                    gifs.remove(event.gif)
+                }
             }
         }
 

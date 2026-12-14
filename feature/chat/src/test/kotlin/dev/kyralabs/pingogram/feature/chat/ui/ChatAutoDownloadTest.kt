@@ -68,7 +68,7 @@ class ChatAutoDownloadTest : ChatViewModelHarness() {
             downloads.start()
             downloads.setVisible(listOf(voice, document))
             runCurrent()
-            downloads.download(documentFile)
+            downloads.download(documentFile, message = null)
             runCurrent()
             files.calls.clear()
 
@@ -149,7 +149,7 @@ class ChatAutoDownloadTest : ChatViewModelHarness() {
 
             send(viewModel, ChatEvent.CancelDownload(PHOTO_FILE))
             assertEquals(persistentSetOf<Int>(), viewModel.state.mediaDownloads.requested)
-            assertEquals("cancel:$PHOTO_FILE", files.calls.last())
+            assertEquals("pause:$PHOTO_FILE", files.calls.last())
         }
 
     private companion object {

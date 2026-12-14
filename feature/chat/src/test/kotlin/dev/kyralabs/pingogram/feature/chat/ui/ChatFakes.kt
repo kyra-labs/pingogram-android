@@ -8,15 +8,18 @@ import dev.kyralabs.pingogram.core.domain.model.AutoDownloadRules
 import dev.kyralabs.pingogram.core.domain.model.AvailableReactions
 import dev.kyralabs.pingogram.core.domain.model.BasicGroup
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.ChatAction
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.ChatInvite
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatReportResult
+import dev.kyralabs.pingogram.core.domain.model.ChatSearchFilter
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
 import dev.kyralabs.pingogram.core.domain.model.DirectMessagesChat
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
+import dev.kyralabs.pingogram.core.domain.model.DownloadsSave
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FileUpload
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -28,6 +31,7 @@ import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageLink
 import dev.kyralabs.pingogram.core.domain.model.MessageProperties
 import dev.kyralabs.pingogram.core.domain.model.MessageSearchFilter
+import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.PublicPostSearchLimits
 import dev.kyralabs.pingogram.core.domain.model.ReactionType
@@ -51,11 +55,17 @@ import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
+import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioKind
 import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.player.MessageOrigin
+import dev.kyralabs.pingogram.feature.chat.ui.player.NowPlaying
+import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackAccount
+import dev.kyralabs.pingogram.feature.chat.ui.player.PlaybackControls
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
@@ -63,6 +73,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -119,6 +130,8 @@ class FakeChatRepository : ChatRepository {
     val privateChatRequests = mutableListOf<Long>()
 
     override fun chat(id: Long): Flow<Chat?> = chats.map { it[id] }.distinctUntilChanged()
+
+    override fun knownChat(id: Long): Chat? = chats.value[id]
 
     override suspend fun getChat(id: Long): Outcome<Chat> {
         getChatRequests += id
@@ -202,12 +215,32 @@ class FakeChatRepository : ChatRepository {
 
     override suspend fun markAsUnread(chatId: Long): Outcome<Unit> = unused()
 
-    override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> = unused()
+    /** Every [abilities] call. */
+    val abilitiesRequests = mutableListOf<Long>()
+
+    var onAbilities: suspend (Long) -> Outcome<ChatAbilities> = { unused() }
+
+    var onDeleteOptions: suspend (Long) -> Outcome<DeleteChatOptions> = { unused() }
+
+    override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> = onDeleteOptions(chatId)
+
+    override suspend fun abilities(chatId: Long): Outcome<ChatAbilities> {
+        abilitiesRequests += chatId
+        return onAbilities(chatId)
+    }
+
+    /** Every [deleteChat] call: the chat, and whether for everyone too. */
+    val deleted = mutableListOf<Pair<Long, Boolean>>()
+
+    var onDeleteChat: suspend () -> Outcome<Unit> = { Outcome.Success(Unit) }
 
     override suspend fun deleteChat(
         chatId: Long,
         forEveryone: Boolean,
-    ): Outcome<Unit> = unused()
+    ): Outcome<Unit> {
+        deleted += chatId to forEveryone
+        return onDeleteChat()
+    }
 }
 
 /**
@@ -626,20 +659,27 @@ class FakeMessageActionRepository : MessageActionRepository {
 
 /**
  * Shared storage: [needsPermission] as tests set it; every file saved to Downloads is recorded ([savedToDownloads])
- * and answered with [onSave].
+ * and answered with [onSaveToDownloads], by default as [onSave] answers the gallery.
  */
 class FakeSharedStorageRepository : SharedStorageRepository {
     var needsPermission = false
     var onSave: suspend (SharedFile) -> Boolean = { true }
+    var onSaveToDownloads: suspend (SharedFile) -> DownloadsSave = {
+        if (onSave(it)) DownloadsSave.Saved else DownloadsSave.Failed
+    }
     val savedToDownloads = mutableListOf<SharedFile>()
+    val savedToGallery = mutableListOf<SharedFile>()
 
     override fun needsStoragePermission(): Boolean = needsPermission
 
-    override suspend fun saveToGallery(file: SharedFile): Boolean = throw UnsupportedOperationException("Not used")
-
-    override suspend fun saveToDownloads(file: SharedFile): Boolean {
-        savedToDownloads += file
+    override suspend fun saveToGallery(file: SharedFile): Boolean {
+        savedToGallery += file
         return onSave(file)
+    }
+
+    override suspend fun saveToDownloads(file: SharedFile): DownloadsSave {
+        savedToDownloads += file
+        return onSaveToDownloads(file)
     }
 }
 
@@ -660,7 +700,10 @@ class FakeSearchRepository : SearchRepository {
 
     var onSearchChats: (String) -> Flow<Outcome<ImmutableList<Chat>>> = { flowOf(Outcome.Success(persistentListOf())) }
 
-    override fun searchChats(query: String): Flow<Outcome<ImmutableList<Chat>>> {
+    override fun searchChats(
+        query: String,
+        filter: ChatSearchFilter,
+    ): Flow<Outcome<ImmutableList<Chat>>> {
         chatQueries += query
         return onSearchChats(query)
     }
@@ -673,7 +716,12 @@ class FakeSearchRepository : SearchRepository {
 
     override suspend fun contacts(): Outcome<ImmutableList<Chat>> = Outcome.Success(contactChats.toImmutableList())
 
-    override suspend fun searchPublicChats(query: String): Outcome<ImmutableList<Chat>> = unused()
+    override suspend fun searchPublicChats(
+        query: String,
+        filter: ChatSearchFilter,
+    ): Outcome<ImmutableList<Chat>> = unused()
+
+    override suspend fun channels(): Outcome<ImmutableList<Chat>> = unused()
 
     override suspend fun publicChat(username: String): Outcome<UsernameOwner> {
         usernames += username
@@ -684,7 +732,6 @@ class FakeSearchRepository : SearchRepository {
         query: String,
         offset: String?,
         filter: MessageSearchFilter,
-        inChannels: Boolean,
     ): Outcome<FoundMessages> = unused()
 
     override suspend fun publicPostSearchLimits(query: String): Outcome<PublicPostSearchLimits> = unused()
@@ -725,6 +772,8 @@ class FakeUserRepository : UserRepository {
 
     override fun user(id: Long): Flow<User?> = userMap.map { it[id] }.distinctUntilChanged()
 
+    override fun knownUser(id: Long): User? = userMap.value[id]
+
     private fun Map<Long, User>.withoutStatus() = mapValues { it.value.copy(status = UserStatus.Empty) }
 
     /** A user of [setUsers], else [DomainError.NotFound]. */
@@ -764,6 +813,10 @@ class FakeGroupRepository : GroupRepository {
     override val supergroups: Flow<ImmutableMap<Long, Supergroup>> get() = supergroupMap.map { it.toImmutableMap() }
 
     override fun supergroup(id: Long): Flow<Supergroup?> = supergroupMap.map { it[id] }.distinctUntilChanged()
+
+    override fun knownBasicGroup(id: Long): BasicGroup? = basicGroupMap.value[id]
+
+    override fun knownSupergroup(id: Long): Supergroup? = supergroupMap.value[id]
 }
 
 class FakeChatActionRepository : ChatActionRepository {
@@ -877,7 +930,7 @@ class FakeFileRepository : FileRepository {
     /** The ids every [observeUpload] call asked for, in order. */
     val observedUploads = mutableListOf<Int>()
 
-    /** `download:<id>:<priority>` and `cancel:<id>`, in order. */
+    /** `download:<id>:<priority>`, `downloadFromMessage:<id>:<message id>` and `cancel:<id>`, in order. */
     val calls = mutableListOf<String>()
 
     /** The ids every [observe] call asked for, in order. */
@@ -911,8 +964,22 @@ class FakeFileRepository : FileRepository {
         return onDownload(fileId)
     }
 
+    override suspend fun downloadFromMessage(
+        fileId: Int,
+        chatId: Long,
+        messageId: Long,
+    ): Outcome<Unit> {
+        calls += "downloadFromMessage:$fileId:$messageId"
+        return onDownload(fileId)
+    }
+
     override suspend fun cancelDownload(fileId: Int): Outcome<Unit> {
         calls += "cancel:$fileId"
+        return onCancel(fileId)
+    }
+
+    override suspend fun pauseDownload(fileId: Int): Outcome<Unit> {
+        calls += "pause:$fileId"
         return onCancel(fileId)
     }
 
@@ -934,6 +1001,8 @@ internal class FakeAudioPlayer : AudioPlayer {
     override var durationMillis: Long? = null
 
     override var speed = 1f
+
+    override var onScreen = true
 
     /** `play:<path>:<kind>:<position>`, `pause`, `resume`, `seek:<position>`, `stop` and `release`, in order. */
     val calls = mutableListOf<String>()
@@ -978,6 +1047,51 @@ internal class FakeAudioPlayer : AudioPlayer {
     fun pauseBySystem() = listener?.onPlayingChanged(false)
 
     fun fail() = listener?.onError()
+}
+
+/**
+ * Controls outside the app that show what the playback publishes ([shown], the last in [playing]) and whose buttons
+ * tests press through [listener]; [released] counts their release.
+ */
+internal class FakePlaybackControls : PlaybackControls {
+    override var listener: PlaybackControls.Listener? = null
+
+    val shown = mutableListOf<NowPlaying?>()
+    val playing: NowPlaying? get() = shown.lastOrNull()
+    var released = 0
+
+    override fun show(playing: NowPlaying?) {
+        shown += playing
+    }
+
+    override fun release() {
+        released++
+    }
+}
+
+/** An account that ends when a test says so ([end]), whose messages come from where [account] says. */
+internal class FakePlaybackAccount(
+    files: FileRepository,
+    media: SharedMediaRepository,
+) {
+    private val ends = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Where each message comes from: account 0, sent by `User <sender>` in `Chat <chat>`. */
+    val account =
+        PlaybackAccount(
+            files = { files },
+            media = { media },
+            origin = { message ->
+                val sender = (message.sender as? MessageSender.User)?.userId
+                MessageOrigin(0, sender?.let { UiText.Plain("User $it") }, "Chat ${message.chatId}")
+            },
+            ends = { ends },
+        )
+
+    /** The account logs out, or another one becomes active. */
+    fun end() {
+        ends.tryEmit(Unit)
+    }
 }
 
 private fun unused(): Nothing = throw UnsupportedOperationException("Not used by the conversation")

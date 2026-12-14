@@ -12,9 +12,8 @@
 <g id="slot-line">
   <path class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M160.5,70.3L160.5,123.5A14,14 0 0 1 146.5,137.5L94.5,137.5A14,14 0 0 1 80.5,123.5L80.5,47.5A14,14 0 0 1 94.5,33.5L123.1,33.5"/>
 </g>
-<g id="anim-dart" data-pivot="115.2,85.2">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M132.8,69.2L97.6,82L112,88.4L118.4,102.8Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M130,72L113.2,86.8L114.8,89.6Z"/>
+<g id="anim-dart" data-pivot="117.7,83.4">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M127.3,71L101.2,80.3C99.5,80.9 99.5,83.4 101.3,83.9L109.9,86.6C111.9,87.2 113.4,88.8 113.8,90.8L115.8,99.7C116.2,101.5 118.7,101.7 119.4,100L130.8,74.8C131.8,72.5 129.6,70.1 127.3,71Z"/>
 </g>
 <g id="anim-pencil" data-pivot="172,118">
   <path id="anim-pencil/body" class="slot-tertiary-container" data-paint="fill" d="M156.9,142.9L196.9,102.9A7,7 0 0 0 187.1,93.1L147.1,133.1A7,7 0 0 0 156.9,142.9Z"/>

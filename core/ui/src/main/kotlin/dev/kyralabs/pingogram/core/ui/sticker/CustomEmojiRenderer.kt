@@ -168,8 +168,9 @@ internal suspend fun CustomEmojiRenderer.play(
     val stickers = stickers
     if (sticker.format == StickerFormat.Tgs && stickers != null) {
         val animation = stickers.animation(sticker.file.id)
-        if (animation != null) {
-            show(stickers.firstFrame(sticker.file.id, animation, sizePx, sizePx).asImageBitmap())
+        val first = animation?.let { stickers.firstFrame(sticker.file.id, it, sizePx, sizePx) }
+        if (animation != null && first != null) {
+            show(first.asImageBitmap())
             if (stickers.plays(animation)) {
                 StickerPlayer(stickers, animation, sizePx, sizePx, frames.draws, show)
                     .playOnScreen(windowInfo, frames.requestDraw)

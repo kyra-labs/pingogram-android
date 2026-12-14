@@ -6,4 +6,10 @@ internal class OverlayStages {
     val sponsored = OverlayCopies()
     val search = OverlayCopies()
     val keyword = OverlayCopies()
+    val pendingButtons = OverlayCopies()
+    val transcripts = OverlayCopies()
+    val pollChoices = OverlayCopies()
+    val pollAdding = OverlayCopies()
+    val checklists = OverlayCopies()
+    val richMessages = OverlayCopies()
 }

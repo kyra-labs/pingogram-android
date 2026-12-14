@@ -13,14 +13,14 @@ import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 internal class ChatMessageEvents(
     private val messageActions: ChatMessageActions,
     private val nextChannels: ChatNextChannel,
-    private val playback: ChatPlayback,
+    private val playback: ScreenPlayback,
     private val forwarding: ChatForwarding,
     private val attachEvents: ChatAttachEvents,
 ) {
     /** Hands [event] to the part that handles it. */
     fun onEvent(event: ChatEvent) {
         when (event) {
-            is ChatEvent.ShowMessageActions -> messageActions.show(event.messageId, link = event.link)
+            is ChatEvent.ShowMessageActions -> messageActions.show(event.messageId)
             is ChatEvent.ShowAllReactions -> messageActions.show(event.messageId, showsPicker = true)
             is ChatEvent.ShowInteractions -> messageActions.showInteractions(event.messageId, event.reactions)
             ChatEvent.ExpandReactions -> messageActions.showPicker(true)
@@ -28,6 +28,8 @@ internal class ChatMessageEvents(
             ChatEvent.DismissMessageActions -> messageActions.dismiss()
             is ChatEvent.Reply -> messageActions.reply(event.messageId)
             is ChatEvent.Copy -> messageActions.copy(event.messageId)
+            is ChatEvent.ShowStickerSet -> messageActions.showStickerSet(event.messageId)
+            is ChatEvent.OpenStickerSet -> messageActions.openStickerSet(event.setId)
             is ChatEvent.Edit -> messageActions.edit(event.messageId)
             is ChatEvent.Pin -> messageActions.pin(event.messageId, event.onlyForSelf)
             is ChatEvent.Unpin -> messageActions.unpin(event.messageId)
@@ -60,6 +62,8 @@ internal class ChatAttachEvents(
             is ChatEvent.AttachMedia -> attachments.pickMedia(event.uris)
 
             is ChatEvent.AttachFiles -> attachments.pickFiles(event.uris)
+
+            is ChatEvent.KeyboardFiles -> attachments.receiveFromKeyboard(event)
 
             ChatEvent.TakePhoto -> attachments.takePhoto()
 

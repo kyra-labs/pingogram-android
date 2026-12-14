@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -602,5 +603,49 @@ class ForumTopicsViewModelTest {
                 restored.management.editor,
             )
             assertEquals(TopicDeleteUiState(8, "Chat"), restored.management.deleting)
+        }
+
+    @Test
+    fun `re-subscribing after cache eviction reloads instead of staying stuck loading`() =
+        runTest {
+            chats.setChats(forumChat)
+            topics.onLoadMore = {
+                val name = if (topics.loadRequests.size == 1) "Help" else "Reloaded"
+                topics.setTopics(FORUM_CHAT, forumTopic(7, name))
+                Outcome.Success(Unit)
+            }
+            val viewModel =
+                ForumTopicsViewModel(
+                    chatId = FORUM_CHAT,
+                    chatRepository = chats,
+                    repository = topics,
+                    groupInfoRepository = groups,
+                    userRepository = users,
+                    savedStateHandle = SavedStateHandle(),
+                    clock = FakeWallClock(NOW),
+                    timePatterns = FakeTimePatterns(),
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                    locale = { Locale.US },
+                )
+
+            viewModel.uiState.test {
+                var content = awaitItem().content
+                while (content !is TopicsContent.Content) {
+                    content = awaitItem().content
+                }
+            }
+            assertEquals(1, topics.loadRequests.size)
+
+            advanceTimeBy(5_001L)
+            runCurrent()
+            topics.forums.value = emptyMap()
+
+            viewModel.uiState.test {
+                var content = awaitItem().content
+                while ((content as? TopicsContent.Content)?.topics?.map { it.name } != listOf("Reloaded")) {
+                    content = awaitItem().content
+                }
+            }
+            assertEquals(2, topics.loadRequests.size)
         }
 }

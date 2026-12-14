@@ -6,9 +6,12 @@ import androidx.core.graphics.createBitmap
 import coil3.size.Size
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -32,7 +35,53 @@ class AvatarMaskTest {
     }
 
     @Test
-    fun `cuts the photo's centre square to the polygon, transparent outside it`() =
+    fun `cuts the photo's centre square to the polygon, transparent outside it`() {
+        val photo = createBitmap(WIDTH, HEIGHT).apply { eraseColor(Color.RED) }
+
+        val masked = checkNotNull(AvatarShape.Group.photoMask()).cut(photo)
+
+        assertEquals(HEIGHT, masked.width)
+        assertEquals(HEIGHT, masked.height)
+        assertEquals(Color.RED, masked.getPixel(HEIGHT / 2, HEIGHT / 2))
+        assertEquals(Color.TRANSPARENT, masked.alpha(0, 0))
+        assertEquals(Color.TRANSPARENT, masked.alpha(HEIGHT - 1, HEIGHT - 1))
+    }
+
+    @Test
+    fun `each polygon cuts its own outline`() {
+        val photo = createBitmap(HEIGHT, HEIGHT).apply { eraseColor(Color.RED) }
+
+        val cuts = POLYGONS.map { kind -> checkNotNull(kind.photoMask()).cut(photo).opaque() }
+
+        cuts.forEach { assertNotNull(it) }
+        assertNotEquals(cuts[0], cuts[1])
+    }
+
+    @Test
+    fun `keeps the cut's hardware copy and recycles the cut`() {
+        val mask = checkNotNull(AvatarShape.Group.photoMask())
+        val cut = mask.cut(createBitmap(HEIGHT, HEIGHT).apply { eraseColor(Color.RED) })
+        val hardware = createBitmap(HEIGHT, HEIGHT)
+
+        val kept = mask.kept(cut, hardware)
+
+        assertSame(hardware, kept)
+        assertTrue(cut.isRecycled)
+    }
+
+    @Test
+    fun `keeps the software cut where no hardware copy can be made`() {
+        val mask = checkNotNull(AvatarShape.Group.photoMask())
+        val cut = mask.cut(createBitmap(HEIGHT, HEIGHT).apply { eraseColor(Color.RED) })
+
+        val kept = mask.kept(cut, hardware = null)
+
+        assertSame(cut, kept)
+        assertFalse(cut.isRecycled)
+    }
+
+    @Test
+    fun `transforms the photo to the cut's size`() =
         runTest {
             val photo = createBitmap(WIDTH, HEIGHT).apply { eraseColor(Color.RED) }
 
@@ -40,20 +89,6 @@ class AvatarMaskTest {
 
             assertEquals(HEIGHT, masked.width)
             assertEquals(HEIGHT, masked.height)
-            assertEquals(Color.RED, masked.getPixel(HEIGHT / 2, HEIGHT / 2))
-            assertEquals(Color.TRANSPARENT, masked.alpha(0, 0))
-            assertEquals(Color.TRANSPARENT, masked.alpha(HEIGHT - 1, HEIGHT - 1))
-        }
-
-    @Test
-    fun `each polygon cuts its own outline`() =
-        runTest {
-            val photo = createBitmap(HEIGHT, HEIGHT).apply { eraseColor(Color.RED) }
-
-            val cuts = POLYGONS.map { kind -> checkNotNull(kind.photoMask()).transform(photo, Size.ORIGINAL).opaque() }
-
-            cuts.forEach { assertNotNull(it) }
-            assertNotEquals(cuts[0], cuts[1])
         }
 
     private fun Bitmap.alpha(

@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -24,14 +25,19 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
+import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
+import dev.kyralabs.pingogram.core.domain.model.Wallpaper
+import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.themeColorScheme
 import dev.kyralabs.pingogram.feature.settings.R
@@ -61,6 +67,7 @@ class AppearanceScreenTest {
     private val events = mutableListOf<AppearanceEvent>()
     private var themeOpened = 0
     private var chatAppearanceOpened = 0
+    private var wallpaperOpened = 0
     private val performedHaptics = mutableListOf<HapticFeedbackType>()
     private val haptics =
         object : HapticFeedback {
@@ -78,6 +85,7 @@ class AppearanceScreenTest {
 
     private fun setScreen(
         settings: AppearanceSettings = AppearanceSettings(),
+        wallpapers: AccountWallpapers = AccountWallpapers(),
         wallpaperSchemes: WallpaperSchemes? = wallpaper,
         systemContrast: Contrast? = null,
     ) {
@@ -85,11 +93,15 @@ class AppearanceScreenTest {
             PingogramTheme(dynamicColor = false) {
                 CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                     AppearanceScreen(
-                        state = AppearanceUiState.Content(settings),
+                        state = AppearanceUiState.Content(settings, wallpapers = wallpapers),
                         onEvent = { events += it },
                         onBack = {},
-                        onOpenColorTheme = { themeOpened++ },
-                        onOpenChatAppearance = { chatAppearanceOpened++ },
+                        pages =
+                            AppearancePages(
+                                onOpenColorTheme = { themeOpened++ },
+                                onOpenChatAppearance = { chatAppearanceOpened++ },
+                                onOpenWallpaper = { wallpaperOpened++ },
+                            ),
                         wallpaperSchemes = wallpaperSchemes,
                         systemContrast = systemContrast,
                     )
@@ -211,15 +223,83 @@ class AppearanceScreenTest {
     }
 
     @Test
-    fun `the Chat appearance row sums up the chat settings and opens their page`() {
-        setScreen(AppearanceSettings(chat = ChatAppearance(textScale = 1.2f, wallpaper = ChatWallpaper.Primary)))
+    fun `shouts are on by default, with a preview screen readers skip, and the row turns them off`() {
+        setScreen()
 
-        composeRule.onNodeWithText("120% text", substring = true).performScrollTo().assertExists()
-        composeRule.onNodeWithText(string(R.string.settings_chat_wallpaper_primary), substring = true).assertExists()
+        switchRow(R.string.settings_shouts).performScrollTo().assertIsOn()
+        composeRule.onNodeWithText(string(R.string.settings_shouts_sample)).assertDoesNotExist()
+        composeRule
+            .onNodeWithText(string(R.string.settings_shouts_sample), useUnmergedTree = true)
+            .assertIsDisplayed()
+        switchRow(R.string.settings_shouts).performClick()
+
+        assertEquals(listOf(AppearanceEvent.SetShouts(false)), events)
+        assertEquals(listOf(HapticFeedbackType.ToggleOff), performedHaptics)
+    }
+
+    @Test
+    fun `with shouts off the row is off and its preview shows the word in a bubble`() {
+        setScreen(AppearanceSettings(chat = ChatAppearance(shouts = false)))
+
+        switchRow(R.string.settings_shouts).performScrollTo().assertIsOff().performClick()
+        composeRule
+            .onNodeWithText(string(R.string.settings_shouts_sample), useUnmergedTree = true)
+            .assertIsDisplayed()
+
+        assertEquals(listOf(AppearanceEvent.SetShouts(true)), events)
+    }
+
+    @Test
+    fun `the chat header is compact by default and chosen on the page`() {
+        setScreen()
+
+        node(R.string.settings_chat_header_compact_summary).performScrollTo().assertExists()
+        node(R.string.settings_chat_header_detailed).performScrollTo().performClick()
+
+        assertEquals(listOf(AppearanceEvent.SetChatHeaderStyle(ChatHeaderStyle.Detailed)), events)
+    }
+
+    @Test
+    fun `the Chat appearance row sums up the text size and corners, leaving the wallpaper to its own row`() {
+        setScreen(AppearanceSettings(chat = ChatAppearance(textScale = 1.2f, wallpaper = ChatWallpaper.Primary)))
+        val row = hasText(string(R.string.settings_chat_appearance))
+
+        composeRule.onNode(row and hasText("120% text", substring = true)).performScrollTo().assertExists()
+        composeRule
+            .onNode(row and hasText(string(R.string.settings_chat_wallpaper_primary), substring = true))
+            .assertDoesNotExist()
         node(R.string.settings_chat_appearance).performScrollTo().performClick()
 
         assertEquals(1, chatAppearanceOpened)
         assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `with no account wallpaper the Chat wallpaper row names the theme color and opens the page`() {
+        setScreen(AppearanceSettings(chat = ChatAppearance(wallpaper = ChatWallpaper.Primary)))
+
+        composeRule
+            .onNode(
+                hasText(string(R.string.settings_chat_wallpaper_row)) and
+                    hasText(string(R.string.settings_chat_wallpaper_primary)),
+            ).performScrollTo()
+            .performClick()
+
+        assertEquals(1, wallpaperOpened)
+        assertEquals(0, chatAppearanceOpened)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `the Chat wallpaper row names the account's wallpaper for the theme the page is in`() {
+        setScreen(wallpapers = AccountWallpapers(light = PHOTO, dark = null))
+
+        composeRule
+            .onNode(
+                hasText(string(R.string.settings_chat_wallpaper_row)) and
+                    hasText(string(R.string.settings_wallpaper_summary_photo)),
+            ).performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test
@@ -302,9 +382,12 @@ class AppearanceScreenTest {
             R.string.shown_first_title,
             R.string.settings_folder_tabs,
             R.string.settings_edit_folders_button,
-            R.string.settings_show_feed_tab,
         )) {
             node(moved).assertDoesNotExist()
         }
+    }
+
+    private companion object {
+        val PHOTO = Wallpaper.Photo(1, WallpaperImage(FileRef(10, 0)), isBlurred = false)
     }
 }

@@ -509,15 +509,16 @@ internal class AccountNotificationRenderer(
         notify(groupTag, group.id, notification)
     }
 
-    /** Posts the summary again only when what it says changed, and cancels it once, when nothing is left under it. */
+    /**
+     * Posts the summary again only when what it says changed, and cancels it once, when nothing is left under it. The
+     * locked chats count as the one message their notification says, so that it tells no more of them
+     * (`docs/adr/0029-locked-chats.md`, Counts).
+     */
     private fun updateSummary() {
-        val posted = shown.values.filter { it.visible || it.locked }
-        val next =
-            posted.takeIf { it.isNotEmpty() }?.let {
-                it.sumOf { shown ->
-                    shown.group.totalCount
-                } to accountName
-            }
+        val visible = shown.values.filter { it.visible }
+        val locked = if (shown.values.any { it.locked }) 1 else 0
+        val count = visible.sumOf { it.group.totalCount } + locked
+        val next = (count to accountName).takeIf { visible.isNotEmpty() || locked > 0 }
         if (next == summary) return
         summary = next
         if (next == null) {

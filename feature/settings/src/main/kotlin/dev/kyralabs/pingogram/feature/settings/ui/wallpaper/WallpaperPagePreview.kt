@@ -38,6 +38,7 @@ import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
 import dev.kyralabs.pingogram.core.ui.theme.brush
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.wallpaper.PHONE_SCREEN_ASPECT_RATIO
 import dev.kyralabs.pingogram.core.ui.wallpaper.WallpaperFrame
 import dev.kyralabs.pingogram.core.ui.wallpaper.rememberWallpaperFrame
 import dev.kyralabs.pingogram.core.ui.wallpaper.wallpaperFrame
@@ -168,12 +169,12 @@ private fun ComposerPill() {
 
 /**
  * Sizes the preview like a phone's screen: [PREVIEW_WIDTH] of the page's width up to [maxWidth], and at least as
- * tall as [PREVIEW_ASPECT_RATIO] makes it; taller where large text needs it, so nothing is cut.
+ * tall as [PHONE_SCREEN_ASPECT_RATIO] makes it; taller where large text needs it, so nothing is cut.
  */
 private fun Modifier.previewFrame(maxWidth: Dp): Modifier =
     layout { measurable, constraints ->
         val width = minOf((constraints.maxWidth * PREVIEW_WIDTH).roundToInt(), maxWidth.roundToPx())
-        val minHeight = (width / PREVIEW_ASPECT_RATIO).roundToInt()
+        val minHeight = (width / PHONE_SCREEN_ASPECT_RATIO).roundToInt()
         val maxHeight =
             if (constraints.hasBoundedHeight) {
                 maxOf(
@@ -189,9 +190,6 @@ private fun Modifier.previewFrame(maxWidth: Dp): Modifier =
 
 /** The preview's share of the page's width. */
 private const val PREVIEW_WIDTH = 0.64f
-
-/** A phone screen's width to its height, 9:19.5. */
-private const val PREVIEW_ASPECT_RATIO = 9f / 19.5f
 
 @PingogramPreviews
 @Composable

@@ -166,7 +166,6 @@ internal fun MessageActionsMenu(
             LiftedText(sheet, onQuote = { close(it) }, content = message)
             MenuGroups(
                 actions = sheet.actions,
-                link = sheet.link,
                 onAction = { close(it.eventFor(sheet)) },
                 modifier = Modifier.popIn(motion, lift, TransformOrigin(originX, 0f)),
             )
@@ -216,44 +215,44 @@ private fun LiftedText(
 private data object QuoteMenuKey
 
 /**
- * The bubble of [state]'s open actions where a long press lifted it for the floating menu ([MessageLiftState.anchor]),
- * decided once as they open: not when they open at the reactions picker (a bubble's "+N"), nor for a message no longer
- * in the list, whose actions then show in their sheet.
+ * The bubble of the open [actions] in [items] where a long press lifted it for the floating menu
+ * ([MessageLiftState.anchor]), decided once as they open: not when they open at the reactions picker (a bubble's
+ * "+N"), nor for a message no longer in the list, whose actions then show in their sheet.
  */
 @Composable
 internal fun liftedBubble(
-    state: ChatUiState,
+    actions: MessageActionsSheet?,
+    items: List<ChatItem>?,
     lift: MessageLiftState,
 ): ChatItem.Bubble? {
-    val actions = state.messageActions
     val id = actions?.messageId
     val lifted = remember(id) { actions != null && !actions.showsPicker && lift.anchor?.messageId == id }
-    val items = (state.content as? ChatContent.Content)?.items.takeIf { lifted }
-    return items?.firstOrNull { it is ChatItem.Bubble && it.id == id } as? ChatItem.Bubble
+    return items.takeIf { lifted }?.firstOrNull { it is ChatItem.Bubble && it.id == id } as? ChatItem.Bubble
 }
 
 /**
- * The lifted copy of [bubble], as the list shows it (its file, playback and uploads from [state]); nothing in it acts
- * but the text selection around it, and, while the privacy screen hides it ([privacy], FR-X25), the tap that shows it,
- * as on its row.
+ * The lifted copy of [bubble], as the list shows it (its file and uploads from [transfers], its [playback]); nothing
+ * in it acts but the text selection around it, and, while the privacy screen hides it ([privacy], FR-X25), the tap
+ * that shows it, as on its row.
  */
 @Composable
 internal fun LiftedBubble(
     bubble: ChatItem.Bubble,
-    state: ChatUiState,
+    transfers: ChatTransfers,
+    playback: MessagePlayback?,
     resources: BubbleResources,
     privacy: PrivacyHiding = PrivacyHiding.None,
 ) {
-    val transfers = state.transfers.collect()
-    val fileState = transfers.fileState(bubble.content.downloadableFileId)
-    val playback = state.playback?.takeIf { it.messageId == bubble.id }?.playback ?: Playback.Stopped
+    val transferStates = transfers.collect()
+    val fileState = transferStates.fileState(bubble.content.downloadableFileId)
+    val bubblePlayback = playback?.takeIf { it.messageId == bubble.id }?.playback ?: Playback.Stopped
     BubbleRowContent(
         bubble = bubble,
         fileState = fileState,
-        playback = playback,
+        playback = bubblePlayback,
         resources = resources,
         onEvent = {},
-        uploads = transfers.uploadsOf(bubble),
+        uploads = transferStates.uploadsOf(bubble),
         isSelected = false,
         modifier = Modifier.fillMaxWidth(),
         privacy = privacy,
@@ -353,13 +352,12 @@ private fun ReactionsBar(
 }
 
 /**
- * The actions as expressive menu groups: the pressed [link]'s, under its address, then the everyday ones, then
- * reporting and deleting in `error`; scrolls where the window has no room for all of them.
+ * The actions as expressive menu groups: the everyday ones, then reporting and deleting in `error`; scrolls where the
+ * window has no room for all of them.
  */
 @Composable
 private fun MenuGroups(
     actions: ImmutableList<MessageAction>,
-    link: String?,
     onAction: (MessageAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -376,40 +374,16 @@ private fun MenuGroups(
     ) {
         groups.forEachIndexed { groupIndex, group ->
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(groupIndex, groups.size)) {
-                if (link != null && group.first().isLinkAction) {
-                    // The pressed link's address over its actions, as wide as the actions make the menu.
-                    MenuDefaults.DropdownMenuGroupLabel(modifier = Modifier.then(AddsNoWidth)) {
-                        Text(link, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                    }
-                }
                 group.forEachIndexed { index, action ->
-                    val label = action.labelWith(link)
-                    MenuAction(action, label, MenuDefaults.itemShape(index, group.size).shape) { onAction(action) }
+                    MenuAction(
+                        action,
+                        action.label,
+                        MenuDefaults.itemShape(index, group.size).shape,
+                    ) { onAction(action) }
                 }
             }
         }
     }
-}
-
-/** Takes the width the rest of the menu gives it, adding none: a long address does not widen the menu. */
-private object AddsNoWidth : LayoutModifier {
-    override fun MeasureScope.measure(
-        measurable: Measurable,
-        constraints: Constraints,
-    ): MeasureResult {
-        val placeable = measurable.measure(constraints)
-        return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-    }
-
-    override fun IntrinsicMeasureScope.minIntrinsicWidth(
-        measurable: IntrinsicMeasurable,
-        height: Int,
-    ): Int = 0
-
-    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
-        measurable: IntrinsicMeasurable,
-        height: Int,
-    ): Int = 0
 }
 
 /** One action of the menu: its icon and [label], in `error` for reporting and deleting. */

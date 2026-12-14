@@ -12,14 +12,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
+import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.BarAction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The topic actions of topic [topicId]'s conversation in forum [chatId] (`REQUIREMENTS.md` FR-C9): hoists its
  * [TopicActionsViewModel], keyed by the topic like the conversation's, and handles its effects: a deleted topic leaves
  * the conversation through [onDeleted], a refusal is a snackbar in [snackbarHostState]. The conversation puts
- * [TopicActionsSlot.button] in its top bar and shows the editor and the question over itself
+ * [TopicActionsSlot.action] in its top bar and shows the editor and the question over itself
  * ([TopicManagementDialogs] with [TopicActionsSlot.management]).
  */
 @Composable
@@ -41,15 +44,19 @@ internal fun rememberTopicActions(
     return TopicActionsSlot(state, viewModel::onEvent)
 }
 
-/** What [rememberTopicActions] gives the conversation: the top bar's button, and the editor and the question. */
+/** What [rememberTopicActions] gives the conversation: the top bar's action, and the editor and the question. */
 @Stable
 internal class TopicActionsSlot(
     state: TopicActionsUiState,
     val onEvent: (TopicEvent) -> Unit,
 ) {
-    /** "Manage topic", or null where the user may do nothing with the topic. */
-    val button: (@Composable () -> Unit)? =
-        state.menu?.let { menu -> { TopicActionButton(menu, onEvent) } }
+    /** "Manage topic", which opens the topic's menu, or null where the user may do nothing with the topic. */
+    val action: BarAction? =
+        state.menu?.let { menu ->
+            BarAction(R.string.topic_manage, UiR.drawable.ic_edit) { expanded, onDismiss ->
+                TopicActionsMenu(expanded, menu, onEvent, onDismiss)
+            }
+        }
 
     /** The editor and the question before deleting, while they show. */
     val management: TopicManagementUiState = state.management

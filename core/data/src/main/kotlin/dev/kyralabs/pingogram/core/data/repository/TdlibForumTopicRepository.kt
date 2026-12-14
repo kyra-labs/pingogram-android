@@ -20,6 +20,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.TopicColor
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
+import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -44,8 +45,8 @@ import kotlin.reflect.KClass
 
 /**
  * [ForumTopicRepository] on TDLib's forum topics. Each forum someone observes has its loaded topics in memory
- * ([TopicCache]), dropped once nobody observes it any more. An observation starts from nothing and loads what it shows,
- * so it needs no update from before it: the repository is no `TdlibUpdateCache`.
+ * ([TopicCache]), kept warm for up to [MAX_CACHED_FORUMS] recently viewed unobserved forums so re-entering a forum
+ * on a slow network shows its cached topics at once. Once evicted, a fresh observation loads from page one again.
  *
  * - **Pages** (`getForumTopics`, [PAGE_SIZE] topics from the offsets the page before gave) load one at a time per
  *   forum, shared by the callers that ask meanwhile.
@@ -111,7 +112,7 @@ class TdlibForumTopicRepository
                 if (next == PageOffsets.END) return@withLock Outcome.Success(Unit)
                 val request = TdApi.GetForumTopics(chatId, "", next.date, next.messageId, next.topicId, limit)
                 client.request(request).map { page ->
-                    store.update { cache -> cache.withPage(chatId, page) }
+                    store.update { cache -> cache.withPage(chatId, page, from = next) }
                     // Every forum has General; TDLib may leave a hidden one out of the pages (it shows above the list).
                     val topics =
                         store.state.value.forums[chatId]
@@ -319,6 +320,7 @@ internal data class PageOffsets(
 /** The forums someone observes, by chat id. */
 internal data class TopicCache(
     val forums: PersistentMap<Long, ForumState> = persistentMapOf(),
+    val recentUnobserved: PersistentList<Long> = persistentListOf(),
 ) {
     fun reduce(update: TdApi.Update): TopicCache =
         when (update) {
@@ -378,25 +380,46 @@ internal data class TopicCache(
     /** One more observer of forum [chatId]; its state is created if missing. */
     fun observing(chatId: Long): TopicCache {
         val forum = forums[chatId] ?: ForumState()
-        return copy(forums = forums.putting(chatId, forum.copy(observers = forum.observers + 1)))
+        return copy(
+            forums = forums.putting(chatId, forum.copy(observers = forum.observers + 1)),
+            recentUnobserved = recentUnobserved.removing(chatId),
+        )
     }
 
-    /** One observer of forum [chatId] left; its topics go with the last one. */
+    /**
+     * One observer of forum [chatId] left; the last one drops an empty forum at once and otherwise keeps its loaded
+     * topics in a bounded LRU cache of [MAX_CACHED_FORUMS] unobserved forums.
+     */
     fun releasing(chatId: Long): TopicCache {
         val forum = forums[chatId] ?: return this
-        return if (forum.observers <= 1) {
-            copy(forums = forums.removing(chatId))
-        } else {
-            copy(forums = forums.putting(chatId, forum.copy(observers = forum.observers - 1)))
+        return when {
+            forum.observers > 1 -> {
+                copy(forums = forums.putting(chatId, forum.copy(observers = forum.observers - 1)))
+            }
+
+            forum.topics.isEmpty() && forum.next == null -> {
+                copy(forums = forums.removing(chatId), recentUnobserved = recentUnobserved.removing(chatId))
+            }
+
+            else -> {
+                cacheUnobserved(chatId, forum.copy(observers = 0))
+            }
         }
     }
 
-    /** The topics of [page] added to forum [chatId], with the offsets of the next page, while it is observed. */
+    /**
+     * The topics of [page], requested [from] those offsets, added to forum [chatId], with the offsets of the next page;
+     * retained in the unobserved cache even if every observer left while the request was in flight. A page that no
+     * longer follows the forum's loaded ones is dropped: its forum was evicted meanwhile, and keeping it would leave
+     * out the pages before it.
+     */
     fun withPage(
         chatId: Long,
         page: TdApi.ForumTopics,
+        from: PageOffsets,
     ): TopicCache {
-        val forum = forums[chatId] ?: return this
+        val forum = forums[chatId] ?: ForumState()
+        if ((forum.next ?: PageOffsets.FIRST) != from) return this
         val topics = page.topics.filterNotNull().map { it.toForumTopic() }
         val merged = forum.topics.puttingAll(topics.associateBy { it.id })
         // Where each topic stands in the pages, which list the pinned ones in the forum's pin order.
@@ -411,7 +434,26 @@ internal data class TopicCache(
             } else {
                 PageOffsets(page.nextOffsetDate, page.nextOffsetMessageId, page.nextOffsetForumTopicId)
             }
-        return copy(forums = forums.putting(chatId, forum.copy(topics = merged, next = next, ranks = ranks)))
+        val updated = forum.copy(topics = merged, next = next, ranks = ranks)
+        return if (updated.observers == 0) {
+            cacheUnobserved(chatId, updated)
+        } else {
+            copy(forums = forums.putting(chatId, updated))
+        }
+    }
+
+    private fun cacheUnobserved(
+        chatId: Long,
+        forum: ForumState,
+    ): TopicCache {
+        var nextRecent = recentUnobserved.removing(chatId).adding(chatId)
+        var nextForums = forums.putting(chatId, forum)
+        if (nextRecent.size > MAX_CACHED_FORUMS) {
+            val evicted = nextRecent.first()
+            nextRecent = nextRecent.removingAt(0)
+            nextForums = nextForums.removing(evicted)
+        }
+        return copy(forums = nextForums, recentUnobserved = nextRecent)
     }
 
     /** [topic], fetched, in its forum while it is observed. */
@@ -530,6 +572,9 @@ private fun ForumTopic.withNewMessage(message: Message): ForumTopic {
 /** The updates [TdlibForumTopicRepository] reads a topic again on. */
 private val REFETCH_UPDATES =
     setOf(TdApi.UpdateDeleteMessages::class, TdApi.UpdateForumTopic::class, TdApi.UpdateForumTopicInfo::class)
+
+/** Unobserved forums whose loaded topic lists stay warm for quick re-entry. */
+internal const val MAX_CACHED_FORUMS = 10
 
 /** The updates its store's reducer handles. */
 private val TOPIC_UPDATES: Set<KClass<out TdApi.Update>> =

@@ -100,13 +100,13 @@ internal class RaiseToListen
             handler.postDelayed(stopNow, STOP_GRACE_MILLIS)
         }
 
-        /** The player is gone for good. */
+        /** The player is freed: lets go of the sensor and the earpiece at once, until [start]. */
         fun release() {
             handler.removeCallbacks(stopNow)
+            playing = false
             stopListening()
             settingsJob?.cancel()
             settingsJob = null
-            listener = null
         }
 
         private fun onProximity(

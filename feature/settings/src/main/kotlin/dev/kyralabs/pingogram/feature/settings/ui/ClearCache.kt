@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.feature.settings.R
@@ -25,20 +26,17 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 // The confirmations of the storage card's "Clear cache" and of "Delete cloud drafts" (Privacy and security), and
 // "Delete cloud drafts" itself.
 
-/** The destructive confirmation ([DestructiveDialog]): the files must download again. */
+/** The destructive confirmation ([ConfirmationDialog]): the files must download again. */
 @Composable
 internal fun ClearCacheDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DestructiveDialog(
+    ConfirmationDialog(
         icon = UiR.drawable.ic_delete,
-        texts =
-            DestructiveDialogTexts(
-                title = stringResource(R.string.settings_clear_cache_dialog_title),
-                text = stringResource(R.string.settings_clear_cache_dialog_text),
-                confirm = stringResource(R.string.settings_clear_cache_dialog_confirm),
-            ),
+        title = stringResource(R.string.settings_clear_cache_dialog_title),
+        text = stringResource(R.string.settings_clear_cache_dialog_text),
+        confirm = stringResource(R.string.settings_clear_cache_dialog_confirm),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )
@@ -59,7 +57,6 @@ internal fun DeleteDraftsItem(
     SettingsRow(
         title = stringResource(R.string.settings_delete_drafts),
         shapes = shapes,
-        icon = UiR.drawable.ic_edit_filled,
         supportingContent = { Text(stringResource(R.string.settings_delete_drafts_summary)) },
         trailingContent =
             if (isDeleting) {
@@ -70,24 +67,20 @@ internal fun DeleteDraftsItem(
         onClick = onClick,
         enabled = !isDeleting,
         colors = destructiveItemColors(),
-        iconTone = SettingsIconTone.Error,
     )
 }
 
-/** The destructive confirmation ([DestructiveDialog]): the drafts cannot come back. */
+/** The destructive confirmation ([ConfirmationDialog]): the drafts cannot come back. */
 @Composable
 internal fun DeleteDraftsDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DestructiveDialog(
+    ConfirmationDialog(
         icon = UiR.drawable.ic_delete,
-        texts =
-            DestructiveDialogTexts(
-                title = stringResource(R.string.settings_delete_drafts_dialog_title),
-                text = stringResource(R.string.settings_delete_drafts_dialog_text),
-                confirm = stringResource(R.string.settings_delete_drafts_dialog_confirm),
-            ),
+        title = stringResource(R.string.settings_delete_drafts_dialog_title),
+        text = stringResource(R.string.settings_delete_drafts_dialog_text),
+        confirm = stringResource(R.string.settings_delete_drafts_dialog_confirm),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )

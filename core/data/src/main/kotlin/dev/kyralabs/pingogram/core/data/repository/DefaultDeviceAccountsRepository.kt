@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.domain.model.AuthStep
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.DeviceAccount
 import dev.kyralabs.pingogram.core.domain.model.DeviceAccountLimits
+import dev.kyralabs.pingogram.core.domain.repository.AccountRepositories
 import dev.kyralabs.pingogram.core.domain.repository.DeviceAccountsRepository
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -20,8 +21,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * [DeviceAccountsRepository] over [Accounts]: each signed-in account's user and unread chats from its own graph
- * (`docs/adr/0031-multiple-accounts.md`).
+ * [DeviceAccountsRepository] over [Accounts]: each signed-in account's user and unread chats, without its locked chats,
+ * from its own graph (`docs/adr/0031-multiple-accounts.md`).
  */
 @Singleton
 class DefaultDeviceAccountsRepository
@@ -55,17 +56,8 @@ class DefaultDeviceAccountsRepository
 
         override fun cancelAdding() = devices.cancelAdding()
 
-        /** The account's row, or null while it is not signed in. */
-        private fun Accounts.Account.summary(isActive: Boolean): Flow<DeviceAccount?> {
-            val users = component.userRepository()
-            val me =
-                combine(users.myUserId, users.profiles) { id, all -> id?.let(all::get) }
-            val unread = component.chatRepository().unreadChatCount(ChatListType.Main).map { it.unreadCount }
-            val signedIn = component.authRepository().authStep.map { it == AuthStep.Ready }
-            return combine(signedIn, me, unread) { ready, user, unreadChats ->
-                if (ready) DeviceAccount(slot.index, user, unreadChats, isActive) else null
-            }
-        }
+        private fun Accounts.Account.summary(isActive: Boolean): Flow<DeviceAccount?> =
+            deviceAccountOf(component, slot.index, isActive)
 
         override val canAddAccount: Flow<Boolean> =
             combine(accounts, devices.adding) { signedIn, adding ->
@@ -80,3 +72,18 @@ class DefaultDeviceAccountsRepository
             const val IS_AVAILABLE = true
         }
     }
+
+/** The row of the account in [slot] with these [repositories], or null while it is not signed in. */
+internal fun deviceAccountOf(
+    repositories: AccountRepositories,
+    slot: Int,
+    isActive: Boolean,
+): Flow<DeviceAccount?> {
+    val users = repositories.userRepository()
+    val me = combine(users.myUserId, users.profiles) { id, all -> id?.let(all::get) }
+    val unread = repositories.chatCountRepository().unreadChatCount(ChatListType.Main).map { it.unreadCount }
+    val signedIn = repositories.authRepository().authStep.map { it == AuthStep.Ready }
+    return combine(signedIn, me, unread) { ready, user, unreadChats ->
+        if (ready) DeviceAccount(slot, user, unreadChats, isActive) else null
+    }
+}

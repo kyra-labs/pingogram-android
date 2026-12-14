@@ -44,9 +44,9 @@ import kotlinx.coroutines.launch
  *   pin, the oldest. Before the list reports anything, the newest.
  * - **Cycling** ([PinnedEvent.ShowCurrent]): a tap shows the bar's message in the list ([onShow], the jump a reply
  *   quote makes) and moves the bar on to the next older one, back to the newest after the oldest, as Telegram's apps
- *   do; a message the page jumped to ([PinnedJumps]) becomes the bar's and shows in the list. That choice holds while
- * the list moves to it, until the user
- *   drags the list ([PinnedEvent.ListDragged]) or the message is unpinned; then the bar follows the list again.
+ *   do; a message the page jumped to ([PinnedJumps]) becomes the bar's and shows in the list, then takes what the
+ *   page's menu handed over ([followUp]). That choice holds while the list moves to it, until the user drags the list
+ *   ([PinnedEvent.ListDragged]) or the message is unpinned; then the bar follows the list again.
  * - **Closing** ([PinnedEvent.Close]): where the user may unpin the message (TDLib's `can_be_pinned` of the newest pin,
  *   [MessageActionRepository.properties]) it is unpinned ([MessageActionRepository.unpin]); for others the bar hides on
  *   this device ([HiddenPinsRepository]) until a newer message is pinned, with a snackbar that says so.
@@ -66,6 +66,7 @@ internal class ChatPinnedMessages(
     private val scope: CoroutineScope,
     private val onShow: (messageId: Long) -> Unit,
     private val onEffect: (ChatEffect) -> Unit,
+    private val followUp: PinnedFollowUp? = null,
 ) {
     private val hidden: HiddenPinsRepository = repositories.hiddenPins
 
@@ -156,9 +157,10 @@ internal class ChatPinnedMessages(
         }
     }
 
-    private fun showFromPage(messageId: Long) {
-        chosen.value = messageId
-        onShow(messageId)
+    private fun showFromPage(jump: PinnedJumps.Jump) {
+        chosen.value = jump.messageId
+        onShow(jump.messageId)
+        jump.then?.let { followUp?.after(scope, jump.messageId, it) }
     }
 
     private fun close() {

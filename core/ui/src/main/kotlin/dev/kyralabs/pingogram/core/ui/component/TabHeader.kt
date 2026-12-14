@@ -17,6 +17,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TopAppBarState
 import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -32,7 +33,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 
@@ -43,11 +43,11 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
  * which [scrollBehavior] (`exitUntilCollapsedScrollBehavior`) collapses as the content scrolls, in the layout and draw
  * phases.
  *
- * - **Expanded**: the [title] in `displaySmallWide` (`MaterialTheme.experimentalTypography`, §13.2), and under it
+ * - **Expanded**: the [title] in `displaySmallEmphasized` ([pageTitleStyle], §13.2), and under it
  *   the [subtitle] where there is one (the Chats tab's status line), the bar as tall as both at the current font
  *   scale ([tabHeaderExpandedHeight]), the subtitle's line at least [subtitleMinHeight] tall (the Chats tab's
  *   Catch-up chip).
- * - **Collapsed**: the dense bar's height (`sizes.denseTopAppBar`, §7) with the [title] in `titleLargeWide`; the
+ * - **Collapsed**: the dense bar's height (`sizes.denseTopAppBar`, §7) with the [title] in `titleLargeEmphasized`; the
  *   [subtitle] gets `expanded = false` to say what it shows there, if anything.
  * - [subtitleExtraHeight] makes the expanded bar taller for what the [subtitle] shows below its line (the Chats tab's
  *   Focus pill).
@@ -68,10 +68,8 @@ fun TabHeader(
     actions: @Composable RowScope.() -> Unit = {},
     subtitleExtraHeight: Dp = 0.dp,
 ) {
-    // The wide titles (docs/DESIGN_SYSTEM.md §13.2): the type scale's sizes and line heights.
-    val wide = MaterialTheme.experimentalTypography
-    val expandedStyle = wide.displaySmallWide
-    val collapsedStyle = wide.titleLargeWide
+    val expandedStyle = pageTitleStyle(expanded = true)
+    val collapsedStyle = pageTitleStyle(expanded = false)
     // The bar insets its title by the compact margin itself; on wider windows it moves in with the content's.
     val extraMargin = windowMargin() - MaterialTheme.spacing.windowMarginCompact
     val titles = rememberTwoRowTitles(scrollBehavior)
@@ -186,6 +184,16 @@ fun TabHeaderTitle(
         style = style,
     )
 }
+
+/**
+ * The style of a tab's or a settings page's title (`docs/DESIGN_SYSTEM.md` §13.2, §13.10): `displaySmallEmphasized` on
+ * the [expanded] row, `titleLargeEmphasized` on the collapsed one, at the normal width, with the emphasized roundness
+ * and weight, so a long title or a translation keeps its line.
+ */
+@Composable
+@ReadOnlyComposable
+fun pageTitleStyle(expanded: Boolean): TextStyle =
+    if (expanded) MaterialTheme.typography.displaySmallEmphasized else MaterialTheme.typography.titleLargeEmphasized
 
 /**
  * [TabHeader]'s expanded height: the collapsed row, then the title's line in `displaySmall`'s line height, then

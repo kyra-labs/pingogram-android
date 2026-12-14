@@ -3,6 +3,10 @@ package dev.kyralabs.pingogram.core.ui.theme
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.LocalRippleThemeConfiguration
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +23,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatWallpaperSeeds
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
+import dev.kyralabs.pingogram.core.ui.component.LocalScreenTopInset
 
 /**
  * Root theme of every Pingogram screen (`docs/DESIGN_SYSTEM.md` §1): Material 3 Expressive with the
@@ -70,7 +75,11 @@ fun PingogramTheme(
         )
     val categories =
         remember(targetScheme, dark, effectiveContrast) { categoryPalette(targetScheme, dark, effectiveContrast) }
-    val pingogramColors = remember(colorScheme, dark, categories) { pingogramColors(colorScheme, dark, categories) }
+    val amoledBlack = dark && amoled
+    val pingogramColors =
+        remember(colorScheme, dark, categories, amoledBlack) {
+            pingogramColors(colorScheme, dark, categories, amoledBlack)
+        }
     val settings =
         remember(dynamicColor, palette, contrast, amoled, dark, chat, chatWallpaperSeeds) {
             ThemeSettings(dynamicColor, palette, contrast, amoled, dark && amoled, chat, dark, chatWallpaperSeeds)
@@ -80,6 +89,8 @@ fun PingogramTheme(
     val conversationStyle =
         remember(chat, messageText, colorScheme) { chatStyle(chat, messageText, PingogramShapes, colorScheme) }
     val experimentalTypography = pingogramExperimentalTypography(fontWeightAdjustment, effectiveContrast)
+    // The outermost theme's window covers the screen; a theme applied again inside a dialog keeps its inset.
+    val screenTopInset = LocalScreenTopInset.current ?: WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         motionScheme = ExpressiveMotionScheme,
@@ -94,6 +105,7 @@ fun PingogramTheme(
             LocalThemeSettings provides settings,
             LocalChatStyle provides conversationStyle,
             LocalExperimentalTypography provides experimentalTypography,
+            LocalScreenTopInset provides screenTopInset,
             content = content,
         )
     }

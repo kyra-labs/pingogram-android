@@ -142,7 +142,7 @@ class SettingsListDetailTest {
         setApp()
         openSettings()
         row(SettingsR.string.settings_about).performClick()
-        awaitText(SettingsR.string.settings_about_licenses)
+        awaitPresent(SettingsR.string.settings_about_licenses)
 
         text(SettingsR.string.settings_about_licenses).performScrollTo().performClick()
 
@@ -165,7 +165,7 @@ class SettingsListDetailTest {
         restorationTester.setContent { App() }
         openSettings()
         row(SettingsR.string.settings_about).performClick()
-        awaitText(SettingsR.string.settings_about_licenses)
+        awaitPresent(SettingsR.string.settings_about_licenses)
         text(SettingsR.string.settings_about_licenses).performScrollTo().performClick()
         awaitNode(hasScrollToKeyAction())
 
@@ -255,6 +255,13 @@ class SettingsListDetailTest {
     private fun awaitText(
         @StringRes id: Int,
     ) = awaitNode(hasText(string(id)))
+
+    /** Waits for the text [id] to be on the page, shown or below the window's edge, for a scroll to reach it. */
+    private fun awaitPresent(
+        @StringRes id: Int,
+    ) = composeRule.waitUntil(TIMEOUT_MILLIS) {
+        composeRule.onAllNodes(hasText(string(id))).fetchSemanticsNodes().isNotEmpty()
+    }
 
     /** Waits for [matcher]: the screens get their state from a background dispatcher. */
     private fun awaitNode(matcher: SemanticsMatcher) {

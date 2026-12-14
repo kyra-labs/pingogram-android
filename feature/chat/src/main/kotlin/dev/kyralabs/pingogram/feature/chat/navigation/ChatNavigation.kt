@@ -14,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
@@ -23,9 +22,11 @@ import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXEnter
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXExit
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRoute
+import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
 import dev.kyralabs.pingogram.core.navigation.ChatRoute as ChatDestination
 
 /**
@@ -37,7 +38,8 @@ import dev.kyralabs.pingogram.core.navigation.ChatRoute as ChatDestination
  * [onOpenProfile] a user's profile, from the title of a private chat, a sender's avatar or name, or a mention;
  * [onOpenChatInfo] the info page of a group or channel, from its title; [onOpenThread] pushes a forum topic or a
  * message thread opened from it, a [ChatDestination] too; [onOpenScheduledMessages] the list of the chat's scheduled
- * messages, from their bar (`scheduledMessagesScreen`). [onOpenNextChat] opens the next unread channel, which a read
+ * messages, from their bar (`scheduledMessagesScreen`); [onOpenWallpaper] a private or secret chat's own wallpaper
+ * page, from More options. [onOpenNextChat] opens the next unread channel, which a read
  * channel offers, in the conversation's place ([onOpenChat] without it), and [onOpenNextTopic] the next unread forum
  * topic, which a read topic offers, in its place ([onOpenThread] without it). [onOpenMessage] opens a chat at a
  * message: the original of a post forwarded from a channel ([onOpenChat] without it). [onOpenMiniApp] opens a bot's
@@ -51,6 +53,7 @@ fun NavGraphBuilder.chatScreen(
     onOpenProfile: ((userId: Long) -> Unit)? = null,
     onOpenChatInfo: ((chatId: Long) -> Unit)? = null,
     onOpenScheduledMessages: ((chatId: Long) -> Unit)? = null,
+    onOpenWallpaper: ((chatId: Long) -> Unit)? = null,
     onOpenNextChat: ((chatId: Long) -> Unit)? = null,
     onOpenNextTopic: ((ChatDestination) -> Unit)? = null,
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
@@ -71,6 +74,7 @@ fun NavGraphBuilder.chatScreen(
                 onOpenProfile = onOpenProfile,
                 onOpenChatInfo = onOpenChatInfo,
                 onOpenScheduledMessages = onOpenScheduledMessages,
+                onOpenWallpaper = onOpenWallpaper,
                 onOpenNextChat = onOpenNextChat,
                 onOpenNextTopic =
                     onOpenNextTopic?.let { open ->
@@ -91,16 +95,17 @@ fun NavGraphBuilder.chatScreen(
  * opens a tapped photo, video or GIF in the media viewer, full screen above the whole layout; [onOpenChat] the chat
  * messages were forwarded to; [onOpenProfile] a user's profile and [onOpenChatInfo] a group's or channel's info page,
  * which the layout pushes above itself or shows beside the conversation; [onOpenScheduledMessages] the chat's scheduled
- * messages, which it pushes above itself; [onOpenMessage] a chat at a message, the original of a post forwarded from a
- * channel.
+ * messages, and [onOpenWallpaper] a chat's own wallpaper page, which it pushes above itself; [onOpenMessage] a chat at
+ * a message, the original of a post forwarded from a channel; [onLeft] closes the pane once the user left or deleted
+ * the chat from its More options ([onBack] where not given).
  *
  * Each chat, and each message it is opened at, gets a fresh composition and view model: its own saved UI state (the
  * scroll position), and a [ViewModelStoreOwner][androidx.lifecycle.ViewModelStoreOwner] of its own
- * ([rememberViewModelStoreOwner]), which keeps the view model across rotations and clears it as soon as the pane shows
- * another chat or leaves, closing the chat first. In the store of the Chats tab every chat ever shown would keep its
- * view model, and its messages, until logout (`docs/PERFORMANCE.md` §3). The cost: the view model's `SavedStateHandle`
- * (where the unread divider was) survives rotations but not process death, since the tab's saved state holds only the
- * handles of its own store.
+ * ([rememberConversationViewModelStoreOwner]), which keeps the view model across rotations and clears it once the pane
+ * shows another chat or leaves, closing the chat first: after the frame that disposes of the conversation, never in
+ * it. In the store of the Chats tab every chat ever shown would keep its view model, and its messages, until logout
+ * (`docs/PERFORMANCE.md` §3). The cost: the view model's `SavedStateHandle` (where the unread divider was) survives
+ * rotations but not process death, since the tab's saved state holds only the handles of its own store.
  *
  * A forum topic or message thread opened in the pane (`REQUIREMENTS.md` FR-C9: a topic of the forum's topic list, a
  * post's comments) shows in the pane, in place of what opened it, on Material's shared axis X ([PaneThreads]); back,
@@ -110,6 +115,9 @@ fun NavGraphBuilder.chatScreen(
  * With [focusComposer] (the chat was opened from the list with a hardware keyboard, `docs/DESIGN_SYSTEM.md` §9), the
  * composer's text field takes the focus once it shows, so typing can start at once; a chat without a composer
  * leaves the focus where it was.
+ *
+ * With [savedMessages] (the chat list's row said the chat is the user's own Saved Messages), the conversation shows
+ * from its first frame without finding out what the chat is ([ChatRoute]).
  */
 @Suppress("LongParameterList") // The chat and where in it, what it opens elsewhere, and the composer's focus.
 @Composable
@@ -124,9 +132,12 @@ fun ChatPane(
     onOpenChatInfo: ((chatId: Long) -> Unit)? = null,
     focusComposer: Boolean = false,
     onOpenScheduledMessages: ((chatId: Long) -> Unit)? = null,
+    onOpenWallpaper: ((chatId: Long) -> Unit)? = null,
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     topicId: Int? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
+    onLeft: (() -> Unit)? = onBack,
+    savedMessages: Boolean = false,
 ) {
     key(chatId, messageId, topicId) {
         var threads by rememberSaveable(stateSaver = PaneThreads.Saver) { mutableStateOf(PaneThreads()) }
@@ -150,33 +161,38 @@ fun ChatPane(
             contentKey = { it.lastOrNull() },
         ) { shown ->
             val top = shown.lastOrNull()
-            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
-                ChatRoute(
-                    chatId = top?.chatId ?: chatId,
-                    messageId = messageId.takeIf { top == null },
-                    topic = top?.topic ?: topicId?.let(MessageTopic::Forum),
-                    onBack = if (top == null) onBack else ({ threads = threads.popped() }),
-                    onOpenMedia = onOpenMedia,
-                    modifier = modifier,
-                    onOpenChat = onOpenChat,
-                    onOpenThread = { opened, topic -> threads = threads.pushed(PaneThread(opened, topic)) },
-                    // A read topic's next unread topic takes its place among the threads opened here.
-                    onOpenNextTopic =
-                        if (top != null) {
-                            { opened, topicId ->
-                                threads =
-                                    threads.popped().pushed(PaneThread(opened, MessageTopic.Forum(topicId)))
-                            }
-                        } else {
-                            null
-                        },
-                    onOpenProfile = onOpenProfile,
-                    onOpenChatInfo = onOpenChatInfo,
-                    focusComposer = focusComposer && top == null,
-                    onOpenScheduledMessages = onOpenScheduledMessages,
-                    onOpenMessage = onOpenMessage,
-                    onOpenMiniApp = onOpenMiniApp,
-                )
+            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner()) {
+                tracedDisposal("chat.route.dispose") {
+                    ChatRoute(
+                        chatId = top?.chatId ?: chatId,
+                        messageId = messageId.takeIf { top == null },
+                        topic = top?.topic ?: topicId?.let(MessageTopic::Forum),
+                        onBack = if (top == null) onBack else ({ threads = threads.popped() }),
+                        onOpenMedia = onOpenMedia,
+                        modifier = modifier,
+                        onOpenChat = onOpenChat,
+                        onOpenThread = { opened, topic -> threads = threads.pushed(PaneThread(opened, topic)) },
+                        // A read topic's next unread topic takes its place among the threads opened here.
+                        onOpenNextTopic =
+                            if (top != null) {
+                                { opened, topicId ->
+                                    threads =
+                                        threads.popped().pushed(PaneThread(opened, MessageTopic.Forum(topicId)))
+                                }
+                            } else {
+                                null
+                            },
+                        onOpenProfile = onOpenProfile,
+                        onOpenChatInfo = onOpenChatInfo,
+                        focusComposer = focusComposer && top == null,
+                        onOpenScheduledMessages = onOpenScheduledMessages,
+                        onOpenWallpaper = onOpenWallpaper,
+                        onOpenMessage = onOpenMessage,
+                        onOpenMiniApp = onOpenMiniApp,
+                        onLeft = onLeft,
+                        savedMessages = savedMessages && top == null,
+                    )
+                }
             }
         }
     }
@@ -190,7 +206,7 @@ private val ChatDestination.topic: MessageTopic?
             ?: directMessagesTopicId?.let(MessageTopic::DirectMessages)
 
 /** The destination of [topic] of chat [chatId]. */
-private fun destinationOf(
+internal fun destinationOf(
     chatId: Long,
     topic: MessageTopic,
 ) = when (topic) {

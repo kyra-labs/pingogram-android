@@ -20,6 +20,10 @@ import kotlin.math.min
  * result in its memory cache under the photo's key and [cacheKey]; the avatar then draws it with no clip. Clipping
  * the photo to the polygon's path instead made the GPU rasterise a mask on every draw of a scrolling list
  * (`docs/PERFORMANCE.md` §5). The polygon is placed as Material's `toShape` places it: scaled to the square, centred.
+ *
+ * The cut is drawn in software, then kept as a hardware bitmap, in graphics memory only, as Coil keeps the photos it
+ * decodes: kept in software, its pixels took the app's native heap and, once drawn, a texture of the same size again.
+ * Where a hardware bitmap cannot be made, the software cut is kept.
  */
 internal class AvatarMask(
     kind: AvatarShape,
@@ -30,7 +34,10 @@ internal class AvatarMask(
     override suspend fun transform(
         input: Bitmap,
         size: Size,
-    ): Bitmap {
+    ): Bitmap = kept(cut(input))
+
+    /** [input]'s centre square cut to the polygon, in a software bitmap: transparent outside it. */
+    internal fun cut(input: Bitmap): Bitmap {
         val side = min(input.width, input.height).coerceAtLeast(1)
         val path = polygon.toPath()
         path.transform(Matrix().apply { setScale(side.toFloat(), side.toFloat()) })
@@ -45,6 +52,12 @@ internal class AvatarMask(
         }
         return output
     }
+
+    /** [hardware], [cut]'s copy in graphics memory, with [cut] recycled; [cut] itself where no copy could be made. */
+    internal fun kept(
+        cut: Bitmap,
+        hardware: Bitmap? = cut.copy(Bitmap.Config.HARDWARE, false),
+    ): Bitmap = hardware?.also { cut.recycle() } ?: cut
 
     override fun equals(other: Any?): Boolean = other is AvatarMask && other.cacheKey == cacheKey
 

@@ -172,7 +172,7 @@ internal fun PlayBadge(modifier: Modifier = Modifier) {
 }
 
 /**
- * The badge on a GIF's thumbnail: "GIF" in `labelLargeEmphasized` on `mediaOverlay`, round like [PlayBadge], and a
+ * The badge on a GIF's thumbnail: "GIF" in `labelLarge` on `mediaOverlay`, round like [PlayBadge], and a
  * pill when large fonts make the text wider. Decorative.
  */
 @Composable
@@ -191,7 +191,7 @@ internal fun GifBadge(modifier: Modifier = Modifier) {
             text = stringResource(UiR.string.preview_gif),
             color = colors.onMediaOverlay,
             maxLines = 1,
-            style = MaterialTheme.typography.labelLargeEmphasized,
+            style = MaterialTheme.typography.labelLarge,
         )
     }
 }

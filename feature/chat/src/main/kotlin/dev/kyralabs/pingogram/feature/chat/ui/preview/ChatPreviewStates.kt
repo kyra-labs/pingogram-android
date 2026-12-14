@@ -21,6 +21,7 @@ internal class ChatPreviewStates : PreviewParameterProvider<ChatUiState> {
                 TranslationPreviewData.translated,
                 TranslationPreviewData.rightToLeft,
                 serviceMessages,
+                CallPreviewData.calls,
                 formattedText,
                 BubblePreviewData.groupedBubbles,
                 BubblePreviewData.emojiAndReactions,

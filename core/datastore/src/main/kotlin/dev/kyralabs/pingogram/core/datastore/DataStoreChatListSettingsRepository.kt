@@ -27,6 +27,7 @@ import javax.inject.Singleton
  * defaults.
  */
 @Singleton
+@Suppress("TooManyFunctions") // One setter per setting in ChatListSettingsRepository.
 class DataStoreChatListSettingsRepository
     @Inject
     constructor(
@@ -46,9 +47,12 @@ class DataStoreChatListSettingsRepository
                         showChatTypeIcons = preferences[CHAT_TYPE_ICONS] ?: defaults.showChatTypeIcons,
                         folderTabStyle = folderTabStyleOf(preferences[FOLDER_TAB_STYLE]) ?: defaults.folderTabStyle,
                         catchUpIncludesMuted = preferences[CATCH_UP_INCLUDES_MUTED] ?: defaults.catchUpIncludesMuted,
-                        showFeedTab = preferences[FEED_TAB] ?: defaults.showFeedTab,
                         showFolderTabCounters = preferences[FOLDER_TAB_COUNTERS] ?: defaults.showFolderTabCounters,
+                        folderTabCountersIncludeMuted =
+                            preferences[FOLDER_TAB_COUNTERS_INCLUDE_MUTED] ?: defaults.folderTabCountersIncludeMuted,
+                        folderTabsAtBottom = preferences[FOLDER_TABS_AT_BOTTOM] ?: defaults.folderTabsAtBottom,
                         showDraftsButton = preferences[DRAFTS_BUTTON] ?: defaults.showDraftsButton,
+                        showCatchUp = preferences[CATCH_UP] ?: defaults.showCatchUp,
                     )
                 }.distinctUntilChanged()
 
@@ -78,13 +82,19 @@ class DataStoreChatListSettingsRepository
         override suspend fun setCatchUpIncludesMuted(include: Boolean): Outcome<Unit> =
             dataStore.save { it[CATCH_UP_INCLUDES_MUTED] = include }
 
-        override suspend fun setShowFeedTab(show: Boolean): Outcome<Unit> = dataStore.save { it[FEED_TAB] = show }
-
         override suspend fun setShowFolderTabCounters(show: Boolean): Outcome<Unit> =
             dataStore.save { it[FOLDER_TAB_COUNTERS] = show }
 
+        override suspend fun setFolderTabCountersIncludeMuted(include: Boolean): Outcome<Unit> =
+            dataStore.save { it[FOLDER_TAB_COUNTERS_INCLUDE_MUTED] = include }
+
+        override suspend fun setFolderTabsAtBottom(atBottom: Boolean): Outcome<Unit> =
+            dataStore.save { it[FOLDER_TABS_AT_BOTTOM] = atBottom }
+
         override suspend fun setShowDraftsButton(show: Boolean): Outcome<Unit> =
             dataStore.save { it[DRAFTS_BUTTON] = show }
+
+        override suspend fun setShowCatchUp(show: Boolean): Outcome<Unit> = dataStore.save { it[CATCH_UP] = show }
     }
 
 /**
@@ -112,6 +122,9 @@ private val EDIT_FOLDERS_BUTTON = booleanPreferencesKey("chat_list.edit_folders_
 private val CHAT_TYPE_ICONS = booleanPreferencesKey("chat_list.chat_type_icons")
 private val FOLDER_TAB_STYLE = stringPreferencesKey("chat_list.folder_tab_style")
 private val CATCH_UP_INCLUDES_MUTED = booleanPreferencesKey("chat_list.catch_up_includes_muted")
-private val FEED_TAB = booleanPreferencesKey("chat_list.feed_tab")
 private val FOLDER_TAB_COUNTERS = booleanPreferencesKey("chat_list.folder_tab_counters")
+private val FOLDER_TAB_COUNTERS_INCLUDE_MUTED =
+    booleanPreferencesKey("chat_list.folder_tab_counters_include_muted")
+private val FOLDER_TABS_AT_BOTTOM = booleanPreferencesKey("chat_list.folder_tabs_at_bottom")
 private val DRAFTS_BUTTON = booleanPreferencesKey("chat_list.drafts_button")
+private val CATCH_UP = booleanPreferencesKey("chat_list.catch_up")

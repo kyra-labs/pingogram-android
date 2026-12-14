@@ -98,6 +98,9 @@
     <!-- A bot's "Open app" (its main Mini App) while Settings → Chats → "Mini Apps" is off; its action opens that page -->
     <string name="profile_mini_apps_off">Mini Apps are off</string>
     <string name="profile_mini_apps_settings">Settings</string>
+    <!-- "Open app" while Android System WebView is too old to run Mini Apps; its action opens WebView's app page -->
+    <string name="profile_mini_apps_webview_outdated">Update Android System WebView to open Mini Apps</string>
+    <string name="profile_mini_apps_update_webview">Update</string>
     <!-- The title of the system's share sheet for a username's link. -->
     <string name="profile_share_title">Share link</string>
 
@@ -452,6 +455,8 @@
     <string name="chat_info_permission_react">React to messages</string>
     <string name="chat_info_permission_edit_tag">Set their own tag</string>
     <string name="chat_info_permission_add_members">Add members</string>
+    <string name="chat_info_add_members">Add members</string>
+    <string name="chat_info_add_subscribers">Add subscribers</string>
     <string name="chat_info_permission_pin_messages">Pin messages</string>
     <string name="chat_info_permission_change_info">Change chat info</string>
     <string name="chat_info_slow_mode">Slow mode</string>
@@ -794,7 +799,7 @@
     <string name="statistics_period">%1$s, as Telegram counts it</string>
     <string name="statistics_overview">Overview</string>
     <string name="statistics_top_members">Top members</string>
-    <plurals name="statistics_messages">
+    <plurals name="statistics_messages_count">
         <item quantity="one">%1$d message</item>
         <item quantity="other">%1$d messages</item>
     </plurals>

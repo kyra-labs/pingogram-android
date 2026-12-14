@@ -84,6 +84,38 @@
       "frameOverrunMs.latePercent": 65.2997737556561,
       "frameOverrunMs.stutterPercent": 0.39592760180995473
     },
+    "CloseChatBenchmark.closeChatBaselineProfile": {
+      "closeChatCount.median": 1.0,
+      "closeChatSumMs.median": 46.830234,
+      "frameCount.median": 76.0,
+      "frameDurationCpuMs.P50": 4.819062,
+      "frameDurationCpuMs.P90": 8.2835626,
+      "frameDurationCpuMs.P95": 9.560634799999999,
+      "frameDurationCpuMs.P99": 31.191926679999998,
+      "frameDurationCpuMs.over32msFrames": 8.0,
+      "frameOverrunMs.P50": -0.550182,
+      "frameOverrunMs.P90": 4.4173798,
+      "frameOverrunMs.P95": 6.536416199999991,
+      "frameOverrunMs.P99": 31.315936039999997,
+      "frameOverrunMs.latePercent": 43.812709030100336,
+      "frameOverrunMs.stutterPercent": 3.0100334448160537
+    },
+    "CloseChatBenchmark.closeChatCompilationNone": {
+      "closeChatCount.median": 1.0,
+      "closeChatSumMs.median": 60.9502085,
+      "frameCount.median": 76.5,
+      "frameDurationCpuMs.P50": 5.358282,
+      "frameDurationCpuMs.P90": 9.473978700000002,
+      "frameDurationCpuMs.P95": 11.198423749999995,
+      "frameDurationCpuMs.P99": 45.598667759999955,
+      "frameDurationCpuMs.over32msFrames": 14.0,
+      "frameOverrunMs.P50": 0.33099,
+      "frameOverrunMs.P90": 8.612577,
+      "frameOverrunMs.P95": 11.122336699999995,
+      "frameOverrunMs.P99": 44.637414839999934,
+      "frameOverrunMs.latePercent": 54.51219512195122,
+      "frameOverrunMs.stutterPercent": 3.048780487804878
+    },
     "ConversationScrollBenchmark.scrollBaselineProfile": {
       "frameCount.median": 1263.0,
       "frameDurationCpuMs.P50": 5.343333,

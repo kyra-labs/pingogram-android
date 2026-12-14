@@ -19,6 +19,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.TransferStates
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.content.MessageAnimation
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -60,29 +61,52 @@ class InlineGifBubbleTest {
     }
 
     @Test
+    fun `a GIF keeps its still until the conversation's GIFs are set up, then gets its surface`() {
+        show(gif, FileState.Downloaded(path = PATH, size = SIZE), setUp = false)
+        val before = textureViews()
+
+        val gifs = checkNotNull(shown)
+        composeRule.runOnIdle { gifs.gifs = InlineGifs(cap = 1, recording, checkNotNull(shownScope)) }
+        composeRule.waitForIdle()
+
+        assertEquals(0, before)
+        assertEquals(1, textureViews())
+    }
+
+    @Test
     fun `a GIF under a spoiler keeps its still`() {
         show(gif.copy(hasSpoiler = true), FileState.Downloaded(path = PATH, size = SIZE))
 
         assertEquals(0, textureViews())
     }
 
-    /** [content] in the conversation's GIFs, its file in [state], played by players that record what they play. */
+    /** Players that record what they play. */
+    private val recording =
+        object : GifPlayers {
+            override suspend fun play(
+                path: String,
+                surface: Surface,
+            ) {
+                played += path
+                awaitCancellation()
+            }
+
+            override fun close() = Unit
+        }
+
+    /** The conversation's GIFs [show] composed, and the scope they play in. */
+    private var shown: ChatGifs? = null
+    private var shownScope: CoroutineScope? = null
+
+    /**
+     * [content] in the conversation's GIFs, its file in [state], played by players that record what they play; with
+     * those GIFs set up from the start unless not [setUp].
+     */
     private fun show(
         content: MessageContent.Animation,
         state: FileState,
+        setUp: Boolean = true,
     ) {
-        val players =
-            object : GifPlayers {
-                override suspend fun play(
-                    path: String,
-                    surface: Surface,
-                ) {
-                    played += path
-                    awaitCancellation()
-                }
-
-                override fun close() = Unit
-            }
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 val scope = rememberCoroutineScope()
@@ -90,10 +114,12 @@ class InlineGifBubbleTest {
                     remember {
                         val files = mutableStateOf(persistentMapOf(content.animation.file.id to state))
                         ChatGifs(
-                            InlineGifs(cap = 1, players, scope),
                             TransferStates(files, mutableStateOf(persistentMapOf())),
+                            InlineGifs(cap = 1, recording, scope).takeIf { setUp },
                         )
                     }
+                shown = gifs
+                shownScope = scope
                 CompositionLocalProvider(LocalChatGifs provides gifs) { MessageAnimation(content, onOpen = {}) }
             }
         }

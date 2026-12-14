@@ -16,13 +16,13 @@ import dev.kyralabs.pingogram.feature.chats.ui.SearchSection
 import dev.kyralabs.pingogram.feature.chats.ui.SearchUiState
 import dev.kyralabs.pingogram.feature.chats.ui.TitleBadge
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentList
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Sample states of global search, shared by the previews and the screenshot tests: the suggestions, the hint, results
  * in every section with the query's words highlighted, a section still searching, a section that failed, a query
- * that found nothing, and the Media filter without a query, finding photos and videos or none.
+ * that found nothing, the Media filter without a query, finding photos and videos or none, and the Channels tab.
  */
 internal object SearchPreviewData {
     /** The query of the results. */
@@ -58,6 +58,19 @@ internal object SearchPreviewData {
         count: Int,
         written: String,
     ) = UiText.plural(R.plurals.search_members, count, written)
+
+    /** [count] subscribers, written out as [written] ("3,480"). */
+    private fun subscribers(
+        count: Int,
+        written: String,
+    ) = UiText.plural(R.plurals.search_subscribers, count, written)
+
+    private fun channel(
+        id: Long,
+        title: String,
+        subtitle: UiText,
+        isMuted: Boolean = false,
+    ) = chat(id, title, subtitle, isMuted = isMuted, shape = AvatarShape.Channel)
 
     private fun message(
         chatId: Long,
@@ -170,8 +183,6 @@ internal object SearchPreviewData {
                 global = SearchSection.Items(global),
                 messages = MessageSection(SearchSection.Items(messages), canLoadMore = true),
             ),
-            // Messages counted by this search, photos and videos by an earlier one under Media (999+ on the chip).
-            counts = persistentMapOf(SearchFilter.Messages to 128, SearchFilter.Media to 1_204),
         )
 
     val loading =
@@ -247,6 +258,76 @@ internal object SearchPreviewData {
 
     /** The Media filter without a query, in chats without photos or videos. */
     val noMedia = media(SearchSection.Items(persistentListOf()))
+
+    /** The Contacts tab without a query: every contact, by name. */
+    val allContacts =
+        SearchUiState(
+            content =
+                SearchContent.Results(
+                    query = "",
+                    highlight = MatchHighlight.of(""),
+                    chats = SearchSection.Items(persistentListOf()),
+                    contacts =
+                        SearchSection.Items(
+                            persistentListOf(
+                                chat(4, "Adam Sedgwick", username("sedgwick")),
+                                chat(10, "Alan Turing", username("turing")),
+                                chat(6, "Charles Babbage"),
+                                chat(12, "Emmy Noether", username("noether"), isOnline = true),
+                                chat(8, "Grace Hopper", username("grace"), isOnline = true),
+                                chat(11, "Hedy Lamarr"),
+                                chat(13, "Katherine Johnson", username("katherine")),
+                                chat(9, "Mary Somerville"),
+                            ),
+                        ),
+                    global = SearchSection.Items(persistentListOf()),
+                    messages = MessageSection(SearchSection.Items(persistentListOf())),
+                    filter = SearchFilter.Contacts,
+                ),
+            filter = SearchFilter.Contacts,
+        )
+
+    private fun channels(
+        query: String,
+        mine: List<SearchChatItem>,
+        public: List<SearchChatItem> = persistentListOf(),
+    ) = SearchUiState(
+        content =
+            SearchContent.Results(
+                query = query,
+                highlight = MatchHighlight.of(query),
+                chats = SearchSection.Items(mine.toPersistentList()),
+                contacts = SearchSection.Items(persistentListOf()),
+                global = SearchSection.Items(public.toPersistentList()),
+                messages = MessageSection(SearchSection.Items(persistentListOf())),
+                filter = SearchFilter.Channels,
+            ),
+        filter = SearchFilter.Channels,
+    )
+
+    /** The Channels tab without a query: the channels of the chat lists, in their order. */
+    val allChannels =
+        channels(
+            query = "",
+            mine =
+                persistentListOf(
+                    channel(-100_7, "Analytical Society", subscribers(3_480, "3,480")),
+                    channel(-100_8, "Difference Engine News", username("engine_news"), isMuted = true),
+                    channel(-100_9, "Royal Society Lectures", subscribers(48_215, "48,215")),
+                    channel(-100_10, "Bernoulli Numbers Daily", subscribers(912, "912"), isMuted = true),
+                ),
+        )
+
+    /** The Channels tab with a query: the user's channels, then public ones. */
+    val channelResults =
+        channels(
+            query = QUERY,
+            mine = persistentListOf(channel(-100_11, "Ada & the Engine", subscribers(3_480, "3,480"))),
+            public = global,
+        )
+
+    /** The Channels tab without a query, for a user in no channel. */
+    val noChannels = channels(query = "", mine = persistentListOf())
 
     private fun posts(
         prompt: PostsPrompt,

@@ -77,19 +77,19 @@ fun fadeThroughExit(motionScheme: MotionScheme): ExitTransition = fadeOut(motion
 const val FADE_THROUGH_INITIAL_SCALE = 0.92f
 
 /**
- * The screen a predictive back gesture leaves (§5): it shrinks to 90% on the [motionScheme]'s default spatial spring
- * and dissolves on its slow effects spring, over the screen it goes back to, which shows as it is
- * ([predictiveBackPopEnter]).
+ * The screen a predictive back gesture leaves (§5): it shrinks to 90% on the [motionScheme]'s default spatial spring,
+ * opaque, so the screen it goes back to shows around it rather than through it ([predictiveBackPopEnter]), and fades
+ * only at the end ([predictiveBackFade]).
  *
- * Navigation seeks the transition with the gesture's progress, playing it as far into its springs' time as the gesture
- * has come, and after the release plays the rest at the same pace. So the springs set how it follows the finger: the
- * screen shrinks and fades early in the gesture, and what remains after the release is short and still visible, ending
- * with the screen gone rather than cut. The default effects spring would have faded the screen to a fifth by 30% of
- * the gesture, so the fade takes the slow one.
+ * Navigation seeks the transition with the gesture's progress, playing it as far into its time as the gesture has
+ * come, and after the release plays the rest at the same pace. So the spring sets how the screen shrinks with the
+ * finger, and the fade, held until [PREDICTIVE_BACK_FADE_FROM] of that time, ends the screen once it has let go rather
+ * than cutting it.
  */
-fun predictiveBackPopExit(motionScheme: MotionScheme): ExitTransition =
-    scaleOut(motionScheme.defaultSpatialSpec(), targetScale = PREDICTIVE_BACK_MIN_SCALE) +
-        fadeOut(motionScheme.slowEffectsSpec())
+fun predictiveBackPopExit(motionScheme: MotionScheme): ExitTransition {
+    val scale = motionScheme.defaultSpatialSpec<Float>()
+    return scaleOut(scale, targetScale = PREDICTIVE_BACK_MIN_SCALE) + fadeOut(predictiveBackFade(scale))
+}
 
 /**
  * The screen a predictive back gesture goes back to ([predictiveBackPopExit]): already in place and opaque beneath the
@@ -115,7 +115,7 @@ fun Modifier.predictiveBackScale(progress: () -> Float): Modifier =
         scaleY = scale
     }
 
-private const val PREDICTIVE_BACK_MIN_SCALE = 0.9f
+internal const val PREDICTIVE_BACK_MIN_SCALE = 0.9f
 
 // androidx.compose.material3.internal.PredictiveBack: the curve of Material's predictive back motion. Not a spec
 // but how far a surface scales for how far the gesture has come, which the gesture drives and no spring can express.

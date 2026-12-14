@@ -56,6 +56,16 @@ class ChatListSelectionTest : ChatListViewModelHarness() {
         }
 
     @Test
+    fun `a tap on the user's own Saved Messages opens it as Saved Messages`() =
+        runTest {
+            val viewModel = mainList()
+
+            val open = viewModel.taps.open(ChatListEvent.ChatClicked(3, savedMessages = true))
+
+            assertEquals(ChatListEffect.OpenChat(3, savedMessages = true), open)
+        }
+
+    @Test
     fun `a tap in selection mode opens nothing`() =
         runTest {
             val viewModel = mainList()

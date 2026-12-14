@@ -35,10 +35,22 @@ internal class MediaCodecGifPlayers(
             extractor.setDataSource(path)
             val track = videoTrackOf(extractor) ?: return@withContext
             extractor.selectTrack(track)
-            codec = idleCodec() ?: MediaCodec.createByCodecName(decoderName)
-            codec.configure(extractor.getTrackFormat(track), surface, null, 0)
-            codec.start()
-            loop(extractor, codec)
+            val started =
+                GifTrace.section(GifTrace.START) {
+                    val decoder =
+                        idleCodec() ?: GifTrace.section(GifTrace.CREATE) { MediaCodec.createByCodecName(decoderName) }
+                    // Before it is configured, so one that fails to start is still recycled below.
+                    codec = decoder
+                    decoder.configure(extractor.getTrackFormat(track), surface, null, 0)
+                    decoder.start()
+                    decoder
+                }
+            GifTrace.playing.started()
+            try {
+                loop(extractor, started)
+            } finally {
+                GifTrace.playing.stopped()
+            }
         } catch (_: IOException) {
             // Unplayable: the bubble keeps its still. Nothing to tell the user, and the reason may name the file.
         } catch (_: IllegalStateException) {
@@ -82,8 +94,10 @@ internal class MediaCodecGifPlayers(
             }
             codec.releaseOutputBuffer(index, show)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
-                extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                codec.flush()
+                GifTrace.section(GifTrace.LOOP) {
+                    extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    codec.flush()
+                }
                 inputEnded = false
                 pacer.restart()
             }

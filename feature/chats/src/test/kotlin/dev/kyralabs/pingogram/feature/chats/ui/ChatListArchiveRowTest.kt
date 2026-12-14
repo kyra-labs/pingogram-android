@@ -167,6 +167,29 @@ class ChatListArchiveRowTest : ChatListViewModelHarness() {
         }
 
     @Test
+    fun `marking all mentions as read asks the mention repository`() =
+        runTest {
+            val viewModel = viewModel()
+
+            send(viewModel, ChatListEvent.MarkAllMentionsRead)
+
+            assertEquals(1, mentions.markAllReadCalls)
+        }
+
+    @ParameterizedTest
+    @MethodSource("errors")
+    fun `marking all mentions as read that fails is a snackbar`(error: DomainError) =
+        runTest {
+            mentions.markAllReadResult = Outcome.Failure(error)
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, ChatListEvent.MarkAllMentionsRead)
+
+            assertEquals(listOf(ChatListEffect.ShowError(error)), effects)
+        }
+
+    @Test
     fun `the archive has no tabs to read and no archive row`() =
         runTest {
             archiveRow.style.value = ArchiveRowStyle.Compact

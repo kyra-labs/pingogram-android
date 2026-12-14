@@ -8,12 +8,15 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.TopicColor
 import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.BarAction
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatScreen
 import dev.kyralabs.pingogram.feature.chat.ui.ChatSubtitle
@@ -29,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Goldens of managing a forum's topics (`docs/DESIGN_SYSTEM.md` §6 "Forum topics", `REQUIREMENTS.md` FR-C9) on a
@@ -92,7 +96,9 @@ class TopicManagementScreenshotTest(
             }
 
             "topBarMenu" -> {
-                composeRule.onNodeWithContentDescription("Manage topic").performClick()
+                // The compact header lists it in More options, whose place its menu takes.
+                composeRule.onNodeWithContentDescription("More options").performClick()
+                composeRule.onNodeWithText("Manage topic").performClick()
             }
         }
         composeRule.waitForIdle()
@@ -103,7 +109,7 @@ class TopicManagementScreenshotTest(
         variant: ScreenshotVariant,
         content: @Composable () -> Unit,
     ) {
-        composeRule.setContent { ScreenshotTheme(variant, content) }
+        composeRule.setContent { ScreenshotTheme(variant, content = content) }
         composeRule.waitForIdle()
     }
 
@@ -176,7 +182,10 @@ private fun TopicConversation() {
         state = group.copy(header = header),
         onEvent = {},
         onBack = {},
-        topicAction = { TopicActionButton(TopicsPreviewData.closedMenu, onEvent = {}) },
+        topicAction =
+            BarAction(R.string.topic_manage, UiR.drawable.ic_edit) { expanded, onDismiss ->
+                TopicActionsMenu(expanded, TopicsPreviewData.closedMenu, onEvent = {}, onDismiss = onDismiss)
+            },
     )
 }
 

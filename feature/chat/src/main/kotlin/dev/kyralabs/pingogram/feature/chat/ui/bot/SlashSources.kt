@@ -3,12 +3,14 @@ package dev.kyralabs.pingogram.feature.chat.ui.bot
 import dev.kyralabs.pingogram.core.domain.repository.BotInfoRepository
 import dev.kyralabs.pingogram.core.domain.repository.MiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SnippetRepository
+import dev.kyralabs.pingogram.core.domain.repository.WebViewSupportRepository
 import javax.inject.Inject
 
 /**
  * Where what "/" brings up in the composer comes from: the chat's bots and their commands ([bots]) and the account's
  * snippets (`REQUIREMENTS.md` FR-X2, [snippets]), which [ChatBotCommands] suggests together, the commands first; and
- * whether the bots' Mini Apps open ([miniApps], FR-X30), for their menu and keyboard buttons.
+ * whether the bots' Mini Apps open ([miniApps], FR-X30, and [webView], whether WebView runs them), for their menu and
+ * keyboard buttons.
  */
 class SlashSources
     @Inject
@@ -16,4 +18,5 @@ class SlashSources
         val bots: BotInfoRepository,
         val snippets: SnippetRepository,
         val miniApps: MiniAppSettingsRepository,
+        val webView: WebViewSupportRepository,
     )

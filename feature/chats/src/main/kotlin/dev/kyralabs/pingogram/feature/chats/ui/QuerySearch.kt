@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chats.ui
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatSearchFilter
 import dev.kyralabs.pingogram.core.domain.model.FoundMessage
 import dev.kyralabs.pingogram.core.domain.model.FoundMessages
 import dev.kyralabs.pingogram.core.domain.model.MessageSearchFilter
@@ -32,7 +33,7 @@ internal sealed interface SearchState {
     /** The sections of [query]'s results under [filter]; see [SearchContent.Results]. */
     data class Results(
         val query: String,
-        val filter: SearchFilter = SearchFilter.All,
+        val filter: SearchFilter = SearchFilter.Chats,
         val chats: SearchSection<Chat> = SearchSection.Loading,
         val contacts: SearchSection<Chat> = SearchSection.Loading,
         val global: SearchSection<Chat> = SearchSection.Loading,
@@ -80,8 +81,7 @@ internal data class PostLimits(
 
 /**
  * The pages of messages found so far ([found], every page in order), what the next page starts from ([nextOffset],
- * null once there is none), whether the first page arrived ([hasFirstPage]), about how many match in all as TDLib
- * counted them with the last page ([totalCount], null while it does not know), and the state of the page asked for
+ * null once there is none), whether the first page arrived ([hasFirstPage]), and the state of the page asked for
  * last: [isLoading], or failed with [error].
  */
 internal data class MessagePages(
@@ -90,7 +90,6 @@ internal data class MessagePages(
     val hasFirstPage: Boolean = false,
     val isLoading: Boolean = true,
     val error: DomainError? = null,
-    val totalCount: Int? = null,
 ) {
     /** There is a page after the ones found. */
     val hasNext: Boolean get() = hasFirstPage && nextOffset != null
@@ -104,7 +103,6 @@ internal data class MessagePages(
             nextOffset = page.nextOffset,
             hasFirstPage = true,
             isLoading = false,
-            totalCount = page.totalCount ?: totalCount,
         )
     }
 
@@ -123,7 +121,8 @@ internal data class MessagePages(
  * answers are dropped). Its [state] changes as answers arrive.
  *
  * - **Chats** follow [SearchRepository.searchChats]: the chats on the device, then those the server adds; the chats
- *   whose name on this phone matches ([localChats], `REQUIREMENTS.md` FR-X20) come first.
+ *   whose name on this phone matches ([localChats], `REQUIREMENTS.md` FR-X20) come first. Without a query, the
+ *   Channels tab lists the channels of the chat lists ([SearchRepository.channels]) and no public ones.
  * - **Messages** load a page at a time: the first at once, the next on [loadMore] while there is one, never two at a
  *   time, and never after a page failed until [retry].
  * - **Retry** searches the failed sections again, and loads the failed page of messages again.
@@ -142,12 +141,10 @@ internal class QuerySearch(
     /** Searches every section the filter shows; the others find nothing. */
     fun start() {
         val nothing = SearchSection.Items(persistentListOf<Chat>())
-        if (filter.searchesChats) {
-            searchChats()
-            searchGlobal()
-        } else {
-            mutableState.update { it.copy(chats = nothing, global = nothing) }
-        }
+        val searchesChats = filter.chats != null
+        if (searchesChats) searchChats() else mutableState.update { it.copy(chats = nothing) }
+        // Public chats need a query: without one, the Channels tab lists only the user's channels.
+        if (searchesChats && query.isNotEmpty()) searchGlobal() else mutableState.update { it.copy(global = nothing) }
         if (filter.searchesContacts) searchContacts() else mutableState.update { it.copy(contacts = nothing) }
         if (filter.messages != null) loadMessages() else mutableState.update { it.copy(messages = MessagePages.None) }
         if (filter == SearchFilter.Posts) checkPosts()
@@ -184,10 +181,17 @@ internal class QuerySearch(
     }
 
     private fun searchChats() {
+        val kind = filter.chats ?: return
         mutableState.update { it.copy(chats = SearchSection.Loading) }
         scope.launch {
-            val local = localChats()
-            repository.searchChats(query).collect { found ->
+            if (query.isEmpty()) {
+                val found = repository.channels()
+                mutableState.update { it.copy(chats = found.toSection()) }
+                return@launch
+            }
+            // The names on this phone are contacts' (FR-X20), never a channel's.
+            val local = if (kind == ChatSearchFilter.All) localChats() else emptyList()
+            repository.searchChats(query, kind).collect { found ->
                 mutableState.update { it.copy(chats = found.after(local).toSection()) }
             }
         }
@@ -196,15 +200,17 @@ internal class QuerySearch(
     private fun searchContacts() {
         mutableState.update { it.copy(contacts = SearchSection.Loading) }
         scope.launch {
-            val found = repository.searchContacts(query)
+            // Without a query, the Contacts tab lists every contact.
+            val found = if (query.isEmpty()) repository.contacts() else repository.searchContacts(query)
             mutableState.update { it.copy(contacts = found.toSection()) }
         }
     }
 
     private fun searchGlobal() {
+        val kind = filter.chats ?: return
         mutableState.update { it.copy(global = SearchSection.Loading) }
         scope.launch {
-            val found = repository.searchPublicChats(query)
+            val found = repository.searchPublicChats(query, kind)
             mutableState.update { it.copy(global = found.toSection()) }
         }
     }

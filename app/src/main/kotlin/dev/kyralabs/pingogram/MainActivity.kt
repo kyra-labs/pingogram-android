@@ -43,6 +43,7 @@ import dev.kyralabs.pingogram.core.domain.repository.LockState
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import dev.kyralabs.pingogram.core.domain.repository.PushDistributors
 import dev.kyralabs.pingogram.core.notifications.CatchUpIntents
+import dev.kyralabs.pingogram.core.notifications.DownloadsIntents
 import dev.kyralabs.pingogram.core.notifications.NotificationIntents
 import dev.kyralabs.pingogram.core.ui.component.LocalCallStarter
 import dev.kyralabs.pingogram.core.ui.component.LocalIsDemo
@@ -74,6 +75,7 @@ import dev.kyralabs.pingogram.link.linkOf
 import dev.kyralabs.pingogram.share.isOwnContent
 import dev.kyralabs.pingogram.share.shareOf
 import dev.kyralabs.pingogram.startup.AwaitSettingsTrace
+import dev.kyralabs.pingogram.startup.FirstFrameInputs
 import dev.kyralabs.pingogram.startup.FirstFrameSettings
 import dev.kyralabs.pingogram.startup.StartupTrace
 import dev.kyralabs.pingogram.startup.doOnFirstDraw
@@ -104,8 +106,9 @@ import javax.inject.Inject
  *
  * The theme follows the Appearance settings ([MainActivityViewModel.appearance]), and so do the system bars' icons:
  * light on a dark theme, dark on a light one, whatever the system's own setting. Nothing is composed until the settings
- * are read, so the app never draws in a theme the user did not choose; the splash screen covers that wait. It then
- * fades out over the app as its icon grows ([animateExit]). On Android 13+ the next start's splash screen takes the
+ * are read, so the app never draws in a theme the user did not choose; the splash screen covers that wait. The system
+ * then removes it with its own exit, outside the app, so the app draws nothing after its first frame while TDLib
+ * opens (`docs/DESIGN_SYSTEM.md` §8). On Android 13+ the next start's splash screen takes the
  * background of the theme the settings resolve to ([splashScreenThemeOf]); the system keeps it, so it is set off the
  * main thread whenever it changes.
  *
@@ -168,9 +171,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Whether GIFs play by themselves ([LocalAutoplay]), read once injected; stills until power saving is known, as a
-     * GIF starting and stopping at once would only flicker.
+     * GIF starting and stopping at once would only flicker. Stills throughout where a benchmark starts the app with
+     * them off ([BenchmarkOverrides]).
      */
-    private val autoplay by lazy { powerSaving.inEffect.map { !it.noAutoplay } }
+    private val autoplay by lazy {
+        // A constant false outside the benchmarks' builds, where the compiler leaves the intent's read out.
+        val gifsOff = if (BuildConfig.BENCHMARK_OVERRIDES) BenchmarkOverrides.noInlineGifs(intent) else false
+        powerSaving.inEffect.map { !it.noAutoplay && !gifsOff }
+    }
 
     /** What the call buttons call through ([LocalCallStarter]): `feature:calls`' call screen. */
     @Inject
@@ -246,7 +254,6 @@ class MainActivity : ComponentActivity() {
             // The bound reference creates the view model now, which starts listening to TDLib, reading the settings and
             // the splash time limit.
             splashScreen.setKeepOnScreenCondition(viewModel::keepSplashScreen)
-            splashScreen.setOnExitAnimationListener { it.animateExit(lifecycleScope) }
             enableEdgeToEdge()
             // Hands the intent on, or switches to its account first; opens the app again when the shown one changes.
             accountRestart =
@@ -254,6 +261,11 @@ class MainActivity : ComponentActivity() {
                     start(intent.takeIf { savedInstanceState == null })
                 }
             languageApplied = followAppLanguage()
+            // Ends main.awaitSettings once the first frame's settings, the lock and the language are known: now,
+            // where the process already read them, as on a warm start; else when the last of them is read. Not at the
+            // first composition, which would count creating and resuming the activity as waiting for the settings.
+            FirstFrameInputs(viewModel.appearance, firstFrameSettings.screenPrivacy, viewModel.lock, languageApplied)
+                .whenKnown(lifecycleScope, awaitSettingsTrace::end)
             // None draws while the splash screen holds the frames back.
             window.decorView.doOnFirstDraw(firstFrame::open)
             setContent {
@@ -268,7 +280,6 @@ class MainActivity : ComponentActivity() {
                 val privacy = screenPrivacySetting
                 val lockAndLanguageKnown = lock != LockState.Unknown && inAppLanguage
                 if (settings != null && privacy != null && lockAndLanguageKnown) {
-                    SideEffect(awaitSettingsTrace::end)
                     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                     val hideContent by viewModel.hideContent.collectAsStateWithLifecycle()
                     val locked = lock == LockState.Locked
@@ -382,13 +393,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Opens the chat [intent] names, if it is a notification's or a conversation shortcut's, the Telegram link it
-     * views, what it shares, the Focus page or switcher the Focus tile asks for, Catch-up from the Daily digest, or a
-     * Conversation widget's chat picker or reply sheet.
+     * views, what it shares, the Focus page or switcher the Focus tile asks for, Catch-up from the Daily digest, the
+     * Downloads page from the transfers notification, or a Conversation widget's chat picker or reply sheet.
      */
     private fun handle(intent: Intent?) {
         NotificationIntents.chatIdOf(intent)?.let { viewModel.openChat(it, NotificationIntents.messageIdOf(intent)) }
         if (NotificationIntents.opensLockedChats(intent)) viewModel.setPageToOpen(PageToOpen.LockedChats)
         if (CatchUpIntents.opensCatchUp(intent)) viewModel.setPageToOpen(PageToOpen.CatchUp)
+        if (DownloadsIntents.opensDownloads(intent)) viewModel.setPageToOpen(PageToOpen.Downloads)
         FocusTile.pageOf(intent)?.let { page ->
             if (page == PageToOpen.FocusSwitcher) focusSwitcherRequests.request()
             viewModel.setPageToOpen(page)
@@ -468,20 +480,23 @@ private fun App(
     val pageToOpen by viewModel.pageToOpen.collectAsStateWithLifecycle()
     val linkToOpen by viewModel.linkToOpen.collectAsStateWithLifecycle()
     val shareToOpen by viewModel.shareToOpen.collectAsStateWithLifecycle()
+    // Until TDLib answers, a start from the sign-in hint shows the app but opens nothing another app asked for: the
+    // screens they open need the account, and it may turn out signed out.
+    val loginKnown by viewModel.loginKnown.collectAsStateWithLifecycle()
     // The app's link handler (provided above as LocalUriHandler) for dialog, sheet and popup windows too, which Compose
     // gives the platform's LocalUriHandler.
     ProvideAppUriHandler {
         PingogramApp(
             uiState = uiState,
-            chatToOpen = chatToOpen,
+            chatToOpen = chatToOpen?.takeIf { loginKnown },
             onChatOpened = viewModel::onChatOpened,
-            pageToOpen = pageToOpen,
+            pageToOpen = pageToOpen?.takeIf { loginKnown },
             onPageOpened = { viewModel.setPageToOpen(null) },
             links = links,
-            linkToOpen = linkToOpen,
+            linkToOpen = linkToOpen?.takeIf { loginKnown },
             onLinkOpened = viewModel::onLinkOpened,
             shares = shares,
-            shareToOpen = shareToOpen,
+            shareToOpen = shareToOpen?.takeIf { loginKnown },
             onShareOpened = viewModel::onShareOpened,
             accounts = accountMenu,
         )

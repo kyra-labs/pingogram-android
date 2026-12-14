@@ -274,7 +274,7 @@ internal fun StickerTools(
             if (showsIcon) {
                 Text(
                     stringResource(R.string.make_sticker_text_glyph),
-                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    style = MaterialTheme.typography.titleSmall,
                 )
             }
             ToolLabel(R.string.make_sticker_add_text, showsIcon)

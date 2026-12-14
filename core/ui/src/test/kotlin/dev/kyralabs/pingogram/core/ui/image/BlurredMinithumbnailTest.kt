@@ -5,6 +5,7 @@ import android.graphics.Color
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -37,6 +38,16 @@ class BlurredMinithumbnailTest {
         val copy = Minithumbnail(minithumbnail.width, minithumbnail.height, minithumbnail.jpeg.copyOf())
 
         assertSame(blurredMinithumbnail(minithumbnail), blurredMinithumbnail(copy))
+    }
+
+    @Test
+    fun `is blurred again after a trim, once the app's screens were hidden`() {
+        val minithumbnail = minithumbnail(Color.BLUE)
+        val before = blurredMinithumbnail(minithumbnail)
+
+        trimBlurredMinithumbnails()
+
+        assertNotSame(before, blurredMinithumbnail(minithumbnail))
     }
 
     @Test

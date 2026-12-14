@@ -24,26 +24,13 @@ internal fun MacrobenchmarkScope.waitForChatList(): UiObject2 =
             "No chat list after $TIMEOUT_MS ms. Sign in to Pingogram on the device first (docs/PERFORMANCE.md §9).",
         )
 
-/** Flings the chat list down [FLINGS] times, loading more chats on the way, and back up. */
-internal fun MacrobenchmarkScope.scrollChatList() {
-    fling(Direction.DOWN) { waitForChatList() }
-    fling(Direction.UP) { waitForChatList() }
-}
-
 /**
- * Opens Saved Messages from the chat list and returns its messages. The journeys open no other chat: opening one marks
- * its messages as read.
+ * Flings the chat list down [FLINGS] times, loading more chats on the way, and back up, above the floating navigation
+ * bar ([setTabGestureMargins]).
  */
-internal fun MacrobenchmarkScope.openSavedMessages(): UiObject2 {
-    val list = waitForChatList()
-    list.setGestureMargin(device.displayWidth / GESTURE_MARGIN_FRACTION)
-    val row =
-        device.findObject(By.res(SAVED_MESSAGES))
-            ?: list.scrollUntil(Direction.DOWN, Until.findObject(By.res(SAVED_MESSAGES)))
-            ?: error("Saved Messages is not in the chat list. Send yourself a few messages there first.")
-    row.click()
-    return device.wait(Until.findObject(By.res(MESSAGE_LIST)), TIMEOUT_MS)
-        ?: error("Saved Messages did not open within $TIMEOUT_MS ms.")
+internal fun MacrobenchmarkScope.scrollChatList() {
+    fling(Direction.DOWN, margins = { setTabGestureMargins(it) }) { waitForChatList() }
+    fling(Direction.UP, margins = { setTabGestureMargins(it) }) { waitForChatList() }
 }
 
 /**
@@ -120,43 +107,28 @@ internal fun MacrobenchmarkScope.scrollConversation() {
 /**
  * [FLINGS] flings in [direction] of the list [find] returns, each followed by a wait until the app is idle, inside the
  * [margins] set on it: by default clear of the system's back gesture along the sides. The list is found again before
- * each fling: scrolling can replace its node, and a fling on the old one throws `StaleObjectException`.
+ * each fling: scrolling can replace its node, and a fling on the old one throws `StaleObjectException`. With
+ * [stopAtEnd], the flings stop once the list reports its end, so none lands on a list that no longer scrolls: there a
+ * sideways gesture can reach what holds the list instead.
  */
 internal fun MacrobenchmarkScope.fling(
     direction: Direction,
     margins: (UiObject2) -> Unit = { it.setGestureMargin(device.displayWidth / GESTURE_MARGIN_FRACTION) },
+    stopAtEnd: Boolean = false,
     find: () -> UiObject2,
 ) {
     repeat(FLINGS) {
         val list = find()
         margins(list)
-        list.fling(direction)
+        val scrollsOn = list.fling(direction)
         device.waitForIdle()
+        if (stopAtEnd && !scrollsOn) return
     }
 }
 
-/**
- * Margins for a gesture on the open conversation's [list] that keep it where the messages show. The list starts below
- * the top bar (the sheet it scrolls in does, `ContentSheet`), but reaches the window's bottom: the composer floats over
- * its end, and a gesture starting on it would focus or scroll the field instead of the messages. So the bottom margin
- * clears the composer's field by the side margin, clear of the system's back gesture (or a [COVERED_FRACTION] of the
- * list where it shows none), the sides and the top keep that margin, and at least a [MIN_GESTURE_FRACTION] of the list
- * is left for the gesture.
- */
-private fun MacrobenchmarkScope.setMessageGestureMargins(list: UiObject2) {
-    val side = device.displayWidth / GESTURE_MARGIN_FRACTION
-    val bounds = list.visibleBounds
-    val composerTop = device.findObject(By.res(COMPOSER_FIELD))?.visibleBounds?.top
-    val covered = composerTop?.let { bounds.bottom - it } ?: (bounds.height() / COVERED_FRACTION)
-    val bottom = (covered + side).coerceAtMost(bounds.height() - side - bounds.height() / MIN_GESTURE_FRACTION)
-    list.setGestureMargins(side, side, side, bottom.coerceAtLeast(side))
-}
-
-// The tags in feature:chats (ChatListScreen.kt) and feature:chat (ChatScreen.kt, ComposerField.kt).
+// The tags in feature:chats (ChatListScreen.kt) and feature:chat (ChatScreen.kt).
 private const val CHAT_LIST = "chat_list"
-private const val SAVED_MESSAGES = "saved_messages"
 private const val MESSAGE_LIST = "message_list"
-private const val COMPOSER_FIELD = "composer_field"
 
 /** How long the journeys wait for a screen: TDLib may still be loading after a cold start. */
 private const val TIMEOUT_MS = 10_000L
@@ -165,14 +137,9 @@ private const val TIMEOUT_MS = 10_000L
 private const val BACK_WAIT_MS = 2_000L
 
 private const val FLINGS = 3
+
 private const val BACK_PRESSES = 3
 private const val GESTURE_MARGIN_FRACTION = 5
-
-/** How much of a conversation's list the composer is taken to cover where its field does not show: a quarter. */
-private const val COVERED_FRACTION = 4
-
-/** How much of a list a gesture keeps at least, whatever its margins: a third. */
-private const val MIN_GESTURE_FRACTION = 3
 
 /** How often, and how many times, [settledObject] and the keyboard check (MessageJourneys.kt) look before they act. */
 internal const val SETTLE_STEP_MS = 150L

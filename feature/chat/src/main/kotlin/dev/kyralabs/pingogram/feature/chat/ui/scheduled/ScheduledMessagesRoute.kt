@@ -26,18 +26,23 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /**
- * The scheduled messages of the route's chat (`REQUIREMENTS.md` FR-C5): hoists [ScheduledMessagesViewModel] and the
- * emoji panel's view model ([EmojiPanelViewModel], for the composer while it edits), shows the actions sheet
+ * The scheduled messages of chat [chatId] (`REQUIREMENTS.md` FR-C5): hoists [ScheduledMessagesViewModel] and the
+ * emoji panel's view model ([EmojiPanelViewModel], for the composer while it edits, made for [chatId] as its factory
+ * needs), shows the actions sheet
  * ([ScheduledActionsBottomSheet]), the delete confirmation ([ScheduledDeleteAlert]) and the date and time pickers
  * ([RescheduleDialogHost]) while the view model has them, and turns its [ScheduledEffect]s into snackbars, copies and
  * the composer's focus ([ScheduledEffects]). [onBack] leaves it.
  */
 @Composable
 internal fun ScheduledMessagesRoute(
+    chatId: Long,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ScheduledMessagesViewModel = hiltViewModel(),
-    panelViewModel: EmojiPanelViewModel = hiltViewModel(key = "emoji-panel-scheduled"),
+    panelViewModel: EmojiPanelViewModel =
+        hiltViewModel<EmojiPanelViewModel, EmojiPanelViewModel.Factory>(key = "emoji-panel-scheduled-$chatId") {
+            it.create(chatId)
+        },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

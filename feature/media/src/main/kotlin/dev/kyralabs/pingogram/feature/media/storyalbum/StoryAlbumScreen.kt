@@ -326,7 +326,7 @@ internal fun StoryTile(
         AlbumImage(story.picture, sizePx, Modifier.fillMaxSize())
         Text(
             text = story.date,
-            style = MaterialTheme.typography.labelSmallEmphasized,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.pingogramColors.onMediaOverlay,
             maxLines = 1,
             modifier =

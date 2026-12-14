@@ -21,10 +21,10 @@ import dev.kyralabs.pingogram.core.domain.repository.BotButtonRepository
 import dev.kyralabs.pingogram.core.domain.repository.BotInfoRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallHistoryRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallRepository
-import dev.kyralabs.pingogram.core.domain.repository.ChannelFeedRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionBarRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatBoostRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatCreationRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatEventLogRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatExportRepository
@@ -51,6 +51,8 @@ import dev.kyralabs.pingogram.core.domain.repository.CountryRepository
 import dev.kyralabs.pingogram.core.domain.repository.CustomEmojiRepository
 import dev.kyralabs.pingogram.core.domain.repository.DataOptionsRepository
 import dev.kyralabs.pingogram.core.domain.repository.DirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.domain.repository.DownloadsRepository
+import dev.kyralabs.pingogram.core.domain.repository.EmojiSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileStreamRepository
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
@@ -140,6 +142,9 @@ object ActiveAccountModule {
     fun authRepository(accounts: Accounts): AuthRepository = accounts.active.authRepository()
 
     @Provides
+    fun chatCountRepository(accounts: Accounts): ChatCountRepository = accounts.active.chatCountRepository()
+
+    @Provides
     fun chatLockRepository(accounts: Accounts): ChatLockRepository = accounts.active.chatLockRepository()
 
     @Provides
@@ -221,9 +226,6 @@ object ActiveAccountModule {
 
     @Provides
     fun mentionRepository(accounts: Accounts): MentionRepository = accounts.active.mentionRepository()
-
-    @Provides
-    fun channelFeedRepository(accounts: Accounts): ChannelFeedRepository = accounts.active.channelFeedRepository()
 
     @Provides
     fun unreadPostsRepository(accounts: Accounts): UnreadPostsRepository = accounts.active.unreadPostsRepository()
@@ -431,6 +433,9 @@ object ActiveAccountModule {
     fun callHistoryRepository(accounts: Accounts): CallHistoryRepository = accounts.active.callHistoryRepository()
 
     @Provides
+    fun downloadsRepository(accounts: Accounts): DownloadsRepository = accounts.active.downloadsRepository()
+
+    @Provides
     fun groupCallRepository(accounts: Accounts): GroupCallRepository = accounts.active.groupCallRepository()
 
     @Provides
@@ -449,6 +454,9 @@ object ActiveAccountModule {
 
     @Provides
     fun stickerRepository(accounts: Accounts): StickerRepository = accounts.active.stickerRepository()
+
+    @Provides
+    fun emojiSearchRepository(accounts: Accounts): EmojiSearchRepository = accounts.active.emojiSearchRepository()
 
     @Provides
     fun savedGifRepository(accounts: Accounts): SavedGifRepository = accounts.active.savedGifRepository()

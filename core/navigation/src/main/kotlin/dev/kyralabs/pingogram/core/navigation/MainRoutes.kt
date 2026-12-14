@@ -432,11 +432,11 @@ data object DraftsRoute
 data object UnansweredRoute
 
 /**
- * The Channel feed (`REQUIREMENTS.md` FR-X5), `:feature:chats`: the newest posts of the channels the user follows as
- * one list, pushed above the Chats tab from the Feed tab that starts its folder row.
+ * Downloads (`REQUIREMENTS.md` "Downloads"), `:feature:chats`: the files the user downloaded with a tap, across chats,
+ * pushed above the screen that opens it.
  */
 @Serializable
-data object FeedRoute
+data object DownloadsRoute
 
 /**
  * The archive's settings (`REQUIREMENTS.md` FR-L9): which chats Telegram archives and keeps archived, and how the
@@ -792,6 +792,16 @@ data class ChatInfoRoute(
 data class ChatMembersRoute(
     val chatId: Long,
     val filter: String,
+)
+
+/**
+ * Adding people from the contacts to group or channel [chatId] ([isChannel]), `:feature:chats`, pushed above its info
+ * page or its members, which offer it to those allowed to invite.
+ */
+@Serializable
+data class AddMembersRoute(
+    val chatId: Long,
+    val isChannel: Boolean,
 )
 
 /**

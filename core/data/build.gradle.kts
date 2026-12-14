@@ -14,6 +14,8 @@ dependencies {
     // LocationManagerCompat and ContextCompat (AndroidDeviceLocationRepository, AndroidSharedStorageRepository,
     // AndroidNetworkRepository's Data Saver receiver).
     implementation(libs.androidx.core)
+    // Whether WebView runs Mini Apps' bridge (AndroidWebViewSupportRepository, docs/adr/0044-mini-apps.md point 5).
+    implementation(libs.androidx.webkit)
     // Whether an activity is visible, for TDLib's "online" option (TdlibNetworkTypeReporter).
     implementation(libs.androidx.lifecycle.process)
 

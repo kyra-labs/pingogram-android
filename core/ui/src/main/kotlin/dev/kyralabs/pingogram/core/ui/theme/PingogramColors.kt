@@ -54,9 +54,9 @@ data class PingogramColors(
  * wherever they keep 3:1 against [container]; where they do not, as on `primaryContainer` in the medium and high
  * contrast schemes, they fall back to [content], so every contrast level stays legible (§9).
  *
- * @property container the bubble: incoming `surfaceContainerLow` in dark theme and `surfaceContainerHigh` in light
- *   (where `surfaceContainerLow` is nearly the background's tone), `primaryContainer` outgoing, `secondaryContainer`
- *   selected.
+ * @property container the bubble: incoming `surfaceContainerLow` in dark theme (`surfaceContainer` with AMOLED black,
+ *   the same tone) and `surfaceContainerHigh` in light (where `surfaceContainerLow` is nearly the background's tone),
+ *   `primaryContainer` outgoing, `secondaryContainer` selected.
  * @property content text and icons on [container]: `onSurface` incoming, `onPrimaryContainer` outgoing,
  *   `onSecondaryContainer` selected.
  * @property secondaryContent the time, "edited", "Forwarded from …": `onSurfaceVariant` incoming,
@@ -95,12 +95,14 @@ data class BubbleColors(
 
 /**
  * The [PingogramColors] of [colorScheme]; [categories] from the scheme a theme change ends on, so a crossfade between
- * schemes does not generate them again in every frame.
+ * schemes does not generate them again in every frame. [amoledBlack]: [colorScheme] has AMOLED's true-black surfaces
+ * ([withAmoledSurfaces]), which move the container ladder one step down.
  */
 internal fun pingogramColors(
     colorScheme: ColorScheme,
     dark: Boolean,
     categories: CategoryPalette = categoryPalette(colorScheme, dark),
+    amoledBlack: Boolean = false,
 ): PingogramColors {
     val green = harmonize(if (dark) OnlineDark else OnlineLight, colorScheme.primary)
     return PingogramColors(
@@ -110,7 +112,14 @@ internal fun pingogramColors(
                 colorScheme = colorScheme,
                 roles =
                     BubbleRoles(
-                        container = if (dark) colorScheme.surfaceContainerLow else colorScheme.surfaceContainerHigh,
+                        // With AMOLED black the ladder's step down makes surfaceContainer the tone
+                        // surfaceContainerLow has without it, so the bubble stays apart from the black page.
+                        container =
+                            when {
+                                amoledBlack -> colorScheme.surfaceContainer
+                                dark -> colorScheme.surfaceContainerLow
+                                else -> colorScheme.surfaceContainerHigh
+                            },
                         content = colorScheme.onSurface,
                         secondaryContent = colorScheme.onSurfaceVariant,
                         block = colorScheme.surfaceContainerHighest,

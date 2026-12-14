@@ -1,15 +1,11 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,25 +32,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.max
-import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
+import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import dev.kyralabs.pingogram.core.ui.transition.AvatarTransformKey
-import dev.kyralabs.pingogram.core.ui.transition.avatarTransform
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
-// The conversation's top bar title (`docs/DESIGN_SYSTEM.md` §13.5): a centred block, a group's cluster of the people
-// who wrote last, the online members in the status.
+// The conversation's top bar title (`docs/DESIGN_SYSTEM.md` §13.5): the avatar beside the name, or a centred block
+// with a group's cluster of the people who wrote last; the online members in the status.
 
 /**
- * The centred title: the chat's avatar, or in a group up to five people who wrote last overlapping ([MemberCluster]),
- * over the name in `titleMediumEmphasized` (after a secret chat's lock) and the status line in `bodySmall` (a group's
- * online members after its count, in `pingogramColors.online`). One heading and button for screen readers: it opens
+ * The title: in the [compact] header the chat's avatar at the start beside the name and status; else a centred block
+ * of the chat's avatar, or in a group up to five people who wrote last overlapping ([MemberCluster]), over them. The
+ * name in `titleMediumEmphasized` (after a secret chat's lock, ending in an ellipsis where it is long), the status line
+ * in `bodySmall` (a group's online members after its count, in `pingogramColors.online`). One heading and button for
+ * screen readers: it opens
  * the profile ([onOpenProfile]) or the info page ([onOpenChatInfo]), the avatar growing into it
  * (`docs/DESIGN_SYSTEM.md` §5). While someone is doing something in the chat, or while TDLib is not connected
  * ([connecting], whose state then replaces the status), the heading is a polite live region, so screen readers
@@ -66,6 +63,7 @@ internal fun ChatTitle(
     @StringRes connecting: Int?,
     onOpenProfile: ((userId: Long) -> Unit)?,
     onOpenChatInfo: ((chatId: Long) -> Unit)?,
+    compact: Boolean = false,
 ) {
     val title = header.title.resolve()
     val isAction = header.subtitle is ChatSubtitle.Action
@@ -73,89 +71,74 @@ internal fun ChatTitle(
     val openLabel = stringResource(R.string.chat_open_profile)
     val infoLabel = stringResource(R.string.chat_open_info)
     val openInfo = onOpenChatInfo.takeIf { header.opensChatInfo }
-    Column(
-        modifier =
-            Modifier
-                .testTag(CHAT_TITLE_TEST_TAG)
-                .titleClick(
-                    when {
-                        userId != null && onOpenProfile != null -> openLabel to { onOpenProfile(userId) }
-                        openInfo != null -> infoLabel to { openInfo(header.chatId) }
-                        else -> null
-                    },
-                ).semantics(mergeDescendants = true) {
-                    heading()
-                    if (isAction || connecting != null) liveRegion = LiveRegionMode.Polite
+    val modifier =
+        Modifier
+            .testTag(CHAT_TITLE_TEST_TAG)
+            .titleClick(
+                when {
+                    userId != null && onOpenProfile != null -> openLabel to { onOpenProfile(userId) }
+                    openInfo != null -> infoLabel to { openInfo(header.chatId) }
+                    else -> null
                 },
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (header.members.size > 1) {
-            MemberCluster(header.members)
-        } else {
-            Avatar(
-                photo = header.photo,
-                name = title,
-                id = header.chatId,
-                size = MaterialTheme.sizes.avatarSmall,
-                modifier =
-                    Modifier.avatarTransform(
-                        avatarTransformKey(userId.takeIf { onOpenProfile != null }, openInfo, header),
-                    ),
-                placeholderIcon = header.placeholderIcon,
-                shape = header.avatarShape,
+            ).semantics(mergeDescendants = true) {
+                heading()
+                if (isAction || connecting != null) liveRegion = LiveRegionMode.Polite
+            }
+    val avatar =
+        @Composable {
+            val transformKey = avatarTransformKey(userId.takeIf { onOpenProfile != null }, openInfo, header)
+            TitleAvatar(header, title, cluster = !compact, transformKey)
+        }
+    val spacing = MaterialTheme.spacing
+    if (compact) {
+        Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(spacing.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            avatar()
+            TitleLines(header, title, connecting, Alignment.Start)
+        }
+    } else {
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            avatar()
+            TitleLines(header, title, connecting, Alignment.CenterHorizontally)
+        }
+    }
+}
+
+/** The name (after a secret chat's lock) over the status line, both lined up at [alignment]. */
+@Composable
+private fun TitleLines(
+    header: ChatHeader,
+    title: String,
+    @StringRes connecting: Int?,
+    alignment: Alignment.Horizontal,
+) {
+    Column(horizontalAlignment = alignment) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (header.secret != null) SecretChatLock()
+            Text(
+                text = title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMediumEmphasized.userContent,
             )
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (header.secret != null) SecretChatLock()
-                Text(
-                    text = title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleMediumEmphasized.userContent,
-                )
-            }
-            ChatStatus(header, connecting)
-        }
+        ChatStatus(header, connecting, if (alignment == Alignment.Start) Alignment.CenterStart else Alignment.Center)
     }
 }
 
 /** The title's click, its label for screen readers and what it does; none without one. */
 private fun Modifier.titleClick(click: Pair<String, () -> Unit>?): Modifier =
     if (click == null) this else clickable(onClickLabel = click.first, role = Role.Button, onClick = click.second)
-
-/**
- * Up to five people of a group overlapping by a third, each `sizes.avatarExtraSmall` in a ring of the bar's
- * `surfaceContainer`, the newest first at the start; decorative, as the title names the group.
- */
-@Composable
-private fun MemberCluster(members: List<HeaderMember>) {
-    val sizes = MaterialTheme.sizes
-    val ring = sizes.avatarRing
-    val container = MaterialTheme.colorScheme.surfaceContainer
-    Row(horizontalArrangement = Arrangement.spacedBy(-(sizes.avatarExtraSmall / CLUSTER_OVERLAP))) {
-        members.forEach { member ->
-            Box(
-                modifier = Modifier.background(container, CircleShape).padding(ring),
-                contentAlignment = Alignment.Center,
-            ) {
-                Avatar(
-                    photo = member.photo,
-                    name = member.name.resolve(),
-                    id = member.userId,
-                    size = sizes.avatarExtraSmall,
-                )
-            }
-        }
-    }
-}
-
-/** How much of an avatar the next one in the cluster covers: a third. */
-private const val CLUSTER_OVERLAP = 3
 
 /**
  * The status line: what TDLib is doing while not connected, what someone is doing (with [TypingDots]), else the status,
@@ -165,13 +148,14 @@ private const val CLUSTER_OVERLAP = 3
 private fun ChatStatus(
     header: ChatHeader,
     @StringRes connecting: Int?,
+    alignment: Alignment,
 ) {
     val line = StatusLine(connecting, header.subtitle, header.onlineCount)
     val colors = MaterialTheme.colorScheme
     // The connection's state, an action and the status crossfade in place; a status that changes its words does not.
     StateCrossfade(
         targetState = line,
-        contentAlignment = Alignment.Center,
+        contentAlignment = alignment,
         contentKey = { it.kind },
         label = "ChatStatus",
     ) { shown ->
@@ -261,21 +245,24 @@ private fun StatusText(
 }
 
 /**
- * The top bar's height, also the search field's, which takes the bar's place: the avatar over the two lines of the
- * title, with room above and below, growing with the font scale instead of clipping them.
+ * The top bar's height in [style], also the selection bar's and the search field's, which take the bar's place:
+ * Material's standard 64 dp for the compact bar, the avatar over the two lines of the title with room above and below
+ * for the detailed one; both grow with the font scale instead of clipping the title.
  */
 @Composable
-internal fun titleHeight(): Dp {
+internal fun titleHeight(style: ChatHeaderStyle = MaterialTheme.chatStyle.headerStyle): Dp {
     val typography = MaterialTheme.typography
     val spacing = MaterialTheme.spacing
     val lines =
         with(LocalDensity.current) {
             typography.titleMediumEmphasized.lineHeight.toDp() + typography.bodySmall.lineHeight.toDp()
         }
-    return max(
-        TopAppBarDefaults.TopAppBarExpandedHeight,
-        MaterialTheme.sizes.avatarSmall + lines + spacing.extraSmall + spacing.large,
-    )
+    val content =
+        when (style) {
+            ChatHeaderStyle.Compact -> max(MaterialTheme.sizes.avatarSmall, lines) + spacing.large
+            ChatHeaderStyle.Detailed -> MaterialTheme.sizes.avatarSmall + lines + spacing.extraSmall + spacing.large
+        }
+    return max(TopAppBarDefaults.TopAppBarExpandedHeight, content)
 }
 
 /**
@@ -291,18 +278,6 @@ private fun SecretChatLock() {
         tint = MaterialTheme.colorScheme.primary,
     )
 }
-
-/** The key of the title's avatar transform: into [profileUserId]'s profile, else the info page [openInfo] opens. */
-private fun avatarTransformKey(
-    profileUserId: Long?,
-    openInfo: ((chatId: Long) -> Unit)?,
-    header: ChatHeader,
-): AvatarTransformKey? =
-    when {
-        profileUserId != null -> AvatarTransformKey.profile(profileUserId)
-        openInfo != null -> AvatarTransformKey.chatInfo(header.chatId)
-        else -> null
-    }
 
 /** The conversation's title, which opens the profile, for the Baseline Profile's journeys. */
 internal const val CHAT_TITLE_TEST_TAG = "chat_title"

@@ -33,6 +33,13 @@ internal fun MacrobenchmarkScope.openRecentCalls(): UiObject2? {
     return list
 }
 
+/**
+ * Whether the open Recent calls list scrolls, waiting up to [TIMEOUT_MS] while its next pages load. A list that fits
+ * the screen takes no fling and, as it cannot scroll, shows no overscroll either: flinging it draws no frame at all.
+ */
+internal fun MacrobenchmarkScope.recentCallsScroll(): Boolean =
+    device.wait(Until.hasObject(By.res(RECENT_CALLS_LIST).scrollable(true)), TIMEOUT_MS)
+
 /** Flings the open Recent calls list down and back up, touching no row. */
 internal fun MacrobenchmarkScope.scrollRecentCalls() {
     fling(Direction.DOWN) { recentCallsList() }
@@ -62,10 +69,15 @@ internal fun MacrobenchmarkScope.storyRings(): UiObject2? {
     return device.wait(Until.findObject(By.res(STORY_RINGS)), RINGS_WAIT_MS)
 }
 
-/** Flings the story rings towards their end and back, opening none. */
+/**
+ * Flings the story rings towards their end and back, opening none, and only as far as they scroll. A sideways fling
+ * the row cannot take reaches the chat list under it, which may swipe to another folder tab and leave the row behind:
+ * so a row that fits the screen (only the user's own ring, say) is not flung at all, and the flings stop at each end.
+ */
 internal fun MacrobenchmarkScope.scrollStoryRings() {
-    fling(Direction.RIGHT) { storyRingsRow() }
-    fling(Direction.LEFT) { storyRingsRow() }
+    if (!storyRingsRow().isScrollable) return
+    fling(Direction.RIGHT, stopAtEnd = true) { storyRingsRow() }
+    fling(Direction.LEFT, stopAtEnd = true) { storyRingsRow() }
 }
 
 /** The story rings, found afresh: a row found in an earlier block may be stale. */
@@ -89,9 +101,8 @@ internal fun MacrobenchmarkScope.openOwnStories(): Boolean {
     return shown
 }
 
-// The tags in :app (PingogramNavigationBar.kt), feature:contacts (ContactsScreen.kt), feature:calls
-// (RecentCallsScreen.kt), feature:chats (StoryRings.kt) and feature:media (StoryViewerScreen.kt).
-private const val NAV_CHATS = "nav_chats"
+// The tags in :app (PingogramNavigationBar.kt, as GestureMargins.kt's NAV_CHATS), feature:contacts (ContactsScreen.kt),
+// feature:calls (RecentCallsScreen.kt), feature:chats (StoryRings.kt) and feature:media (StoryViewerScreen.kt).
 private const val NAV_CONTACTS = "nav_contacts"
 private const val RECENT_CALLS_BUTTON = "contacts_recent_calls"
 private const val RECENT_CALLS_LIST = "recent_calls_list"

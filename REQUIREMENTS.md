@@ -121,9 +121,11 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-L4 Must: Swipe actions (archive, mark read / unread, pin, mute, delete) with haptics.
 - FR-L5 Must: Pull-to-refresh is *not* needed (TDLib pushes updates) — show a subtle connection
   state pill ("Connecting…", "Updating…", "Waiting for network") in the app bar instead.
-- FR-L6 Must: Search (global): chats, contacts, messages, via `searchChats`, `searchMessages`,
-  with recent searches, using the M3 search bar, opened from the search button of the Chats tab's header (owner
-  decision 2026-11-06; `docs/DESIGN_SYSTEM.md` §6 "Chat list top bar").
+- FR-L6 Must: Search (global), in tabs swiped between: Chats, Channels, Apps (bots and mini apps), Contacts, Posts,
+  Media, Downloads, Links, Files, Music and Voice, each showing everything of its kind without a query and narrowing as
+  one is typed, with suggested contacts and recent searches on Chats before a query, using the M3 search bar, opened
+  from the search button of the Chats tab's header (owner decisions 2026-11-06, 2026-12-13; `docs/DESIGN_SYSTEM.md`
+  §6 "Global search", §13.4).
 - FR-L7 Must: a "New chat" FAB (beside the floating navigation bar, or in the rail; owner decision 2026-11-06) opening a
   New chat screen with new group / new channel / new contact and the contacts, with a container transform
   (`docs/DESIGN_SYSTEM.md` §6).
@@ -242,7 +244,14 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   when built), with pause, resume, remove and a jump to the message; a folder of the user's choice for "Save to
   Downloads" through the system folder picker (Storage Access Framework); and, for that folder only, a switch that
   keeps its pictures and videos out of the gallery (a `.nomedia` file). TDLib's own files stay private to the app, so
-  they need no such switch.
+  they need no such switch. Owner additions (2026-12-11; `docs/DESIGN_SYSTEM.md` §6 "Downloads"): the page has
+  "Downloading" and "Downloaded" filters; a selection (long press, tap, "Select all") to pause, resume, remove from
+  the list or delete from the phone, the confirmation saying which and the total size; "Clear downloaded" with the
+  same choice; pause all and resume all; a row to Data and storage → Automatic download. The Chats tab's header shows
+  a Downloads button while a download the user started runs, its ring the total progress. In a chat, a selection with
+  files offers "Save to Downloads" and, with photos or videos, "Save to gallery", one snackbar with the count; files
+  not downloaded yet download first; protected content is never offered. Every download or save the user starts shows
+  in the transfers notification, whose tap opens the page.
 
 ### 5.10 Beyond the official app [after v2.3.0]
 
@@ -268,29 +277,8 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   the switch stays in Settings only, as the speed chip is a single tap with no menu to hold it. While one is in the
   player, a speed chip beside its time (on a round video message, at its circle's bottom) cycles 1× → 1.5× → 2×, at
   once and remembered for the app for whatever plays next; music plays at 1×.
-- FR-X5 Should: **Channel feed.** The user's channels as one timeline, newest posts first, each post with its channel
-  and "Open in channel", laid out as the owner's design board shows. Owner decisions of 2026-11-18:
-  - A "Feed" folder tab shows once the user follows 2 or more channels; Settings → Chat folders → "Show Feed tab" (on
-    by default) hides it.
-  - A post counts as read once 60% of it is on screen for 1 second, as in the channel, and is marked read there.
-  - Each channel's sponsored message shows once per feed session, where the channel would show it (after that
-    channel's newest post), looking and acting as in the channel: its label and buttons, its view reported when shown
-    and its click when tapped, never dimmed, shrunk or left out.
-  - "Mark all as read" asks first when it would mark 20 or more posts.
-  Owner decisions of 2026-11-19:
-  - Older posts stay current without opening the channels and without timers or polling: the feed takes whatever
-    updates TDLib sends for its posts (reactions and views, edits, deletions), reads a post again (`getMessages`)
-    right after the user reacts to it from the feed, and reads the posts on screen again, one call per channel,
-    whenever the feed comes back into view or is pulled to refresh. A post `getMessages` no longer returns leaves the
-    feed. A long press offers the reactions bar above the lifted card.
-  - The feed's search button searches posts in the user's channels (`searchMessages` with the channel chat type
-    filter), leaving out channels the feed's channel filter leaves out while it is on; results show as global search's
-    message rows, and a tap opens the post in its channel, as a card does.
-  Owner decision of 2026-11-20:
-  - With a hardware keyboard, the arrow keys move the focus between the cards, the list keeping the focused one in
-    view, and Enter opens the post in its channel, as a tap does; Tab reaches the buttons in a card (its reactions,
-    More, Open in channel), and More or the Menu key (Shift+F10) opens the post's menu. Two panes keep the focus on
-    the card whose channel opened beside the feed; screen readers keep the card's custom actions.
+- FR-X5 Removed: **Channel feed.** The followed channels' posts as one timeline, shipped in v2.4.0 and removed in
+  v2.8.0 (owner's review of 2026-12-08, decided 2026-12-09, `docs/ROADMAP.md`); Catch-up and Mentions & replies stay.
 - FR-X6 Should: **Backup and restore of what Pingogram keeps on the phone** (`docs/adr/0039-local-backup-and-restore.md`,
   owner decisions of 2026-11-17). Settings → On this phone → Backup & restore: a folder the user picks once (Storage
   Access Framework, no permission), "Back up now" into one file encrypted with a password set at the first backup,
@@ -406,9 +394,11 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   uses the same proxies: the first sync adds to each account what it lacks and removes nothing, then each add, edit,
   use, removal and "no proxy" reaches every account, and a new account starts with the list and the proxy in use;
   proxies are the same when their server, port, protocol and its secret or login are. Scanning a proxy's QR code opens
-  its sheet. "Test all" pings every proxy and sorts them by speed. "Switch to a working proxy", off by default: after
-  about 15 seconds of connecting through the proxy in use, Pingogram pings the others and uses the quickest that
-  answers, on every account, and says which; it never turns the proxy off by itself. The setting goes into backups.
+  its sheet. "Paste proxies" adds every proxy link in the clipboard that is not in the list, reading the clipboard
+  only when tapped and connecting through none of them. "Test all" pings every proxy and sorts them by speed. "Switch
+  to a working proxy", off by default: after about 15 seconds of connecting through the proxy in use, Pingogram pings
+  the others and uses the quickest that answers, on every account, and says which; it never turns the proxy off by
+  itself. The setting goes into backups.
 - FR-X28 Should: **Theme and wallpaper as one look** (owner decisions 2026-11-29,
   `docs/adr/0045-theme-and-wallpaper-as-one-look.md`). Settings → Appearance → Theme offers "Chat wallpaper colors"
   beside "Phone wallpaper colors" (Android 12+) and the basic colors; the three exclude each other, and chat wallpaper
@@ -445,7 +435,9 @@ Pingogram must be measurably faster and lighter than the official app on the sam
 Binding budgets and techniques are in `docs/PERFORMANCE.md`; headline targets:
 
 - Cold start → chat list ≤ 1.2 s, warm start ≤ 400 ms (Macrobenchmark, Baseline + Startup Profiles shipped).
-- Chat list / conversation scroll at the display's native rate (60/90/120 Hz): P90 frame ≤ 8–10 ms, jank < 1%.
+- Chat list / conversation scroll at the display's native rate (60/90/120 Hz): stutter ≤ 0.5% (frames > 16 ms
+  late, `docs/adr/0042-stutter-instead-of-late-frames.md`), and for the chat list 0 frames > 32 ms; frame CPU P90
+  is reported, not budgeted (`docs/adr/0051-scroll-p90-informational.md`).
 - Open a cached chat ≤ 150 ms; optimistic send ≤ 50 ms.
 - Memory ≤ 120 MB idle, ≤ 250 MB in a 10k-message media chat; APK ≤ 53 MB arm64-v8a and
   ≤ 128 MB universal (raised from 35 MB for the call engine, owner 2026-10-22; set from the APKs with voice chats plus

@@ -8,7 +8,8 @@ import dev.kyralabs.pingogram.core.domain.model.LinkTarget
 sealed interface LinkEffect {
     /**
      * Opens the screen of [target] (`openLinkTarget`). [fromOutside]: the link came from another app, so a chat opens
-     * above the chat list, as from a notification; a link tapped in the app opens above the screen it was tapped on.
+     * in the Chats tab's pane, as from a notification; a link tapped in the app opens above the screen it was tapped
+     * on.
      */
     data class Open(
         val target: LinkTarget,
@@ -32,6 +33,9 @@ sealed interface LinkNotice {
 
     /** A link to a Mini App while Settings' "Mini Apps" is off (`docs/adr/0044-mini-apps.md`). */
     data object MiniAppsOff : LinkNotice
+
+    /** A link to a Mini App while Android System WebView is too old to run it (ADR 0044 point 5). */
+    data object MiniAppsNeedWebView : LinkNotice
 
     /** What the link names is restricted for the user, for [reason] in Telegram's words. */
     data class Restricted(

@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.repository.ComposerSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.VideoNoteRepository
 import dev.kyralabs.pingogram.core.domain.repository.VoiceNoteRepository
+import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEffect
@@ -146,14 +147,15 @@ internal class ChatRecorder(
     }
 
     /** The view model is cleared: a recording ends and its files are deleted, and the recorders are freed. */
-    fun release() {
-        commands.close()
-        ticker?.cancel()
-        session?.let(::discard)
-        session = null
-        recorder.release()
-        video.release()
-    }
+    fun release() =
+        TeardownTrace.section("chat.recorder.release") {
+            commands.close()
+            ticker?.cancel()
+            session?.let(::discard)
+            session = null
+            recorder.release()
+            video.release()
+        }
 
     private fun switchMode() {
         if (session != null || !hasCamera.value) return

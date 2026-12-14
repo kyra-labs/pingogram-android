@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram
 
 import android.app.Application
+import android.content.Context
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil3.ImageLoader
@@ -26,11 +27,14 @@ import dev.kyralabs.pingogram.core.notifications.ReminderAlarms
 import dev.kyralabs.pingogram.core.notifications.ShareTargetShortcuts
 import dev.kyralabs.pingogram.core.notifications.StorageOptimization
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
+import dev.kyralabs.pingogram.core.ui.image.trimBlurredMinithumbnails
 import dev.kyralabs.pingogram.core.ui.theme.warmUpGoogleSansFlex
 import dev.kyralabs.pingogram.feature.calls.Calls
 import dev.kyralabs.pingogram.feature.miniapp.web.MiniAppProfiles
 import dev.kyralabs.pingogram.startup.FirstFrameSettings
+import dev.kyralabs.pingogram.startup.LoginHint
 import dev.kyralabs.pingogram.startup.StartupTrace
+import dev.kyralabs.pingogram.startup.TdjniPreload
 import dev.kyralabs.pingogram.startup.asyncTraceSection
 import dev.kyralabs.pingogram.ui.NavigationLabelWidths
 import dev.kyralabs.pingogram.widget.ConversationWidgetUpdater
@@ -148,6 +152,10 @@ class PingogramApplication :
     @Inject
     lateinit var firstFrameSettings: dagger.Lazy<FirstFrameSettings>
 
+    /** Whether the start may show the shown account signed in before TDLib has opened its database (ADR 0050). */
+    @Inject
+    lateinit var loginHint: dagger.Lazy<LoginHint>
+
     /** Where work that must not hold up the first frame runs: the `Default` dispatcher. */
     @Inject
     @ApplicationScope
@@ -164,6 +172,16 @@ class PingogramApplication :
         super.onTerminate()
     }
 
+    /** Loads TDLib's native library ahead of TDLib's start. */
+    private val tdjniPreload = TdjniPreload()
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // As early as the app's code runs: TDLib's library loads while the content providers and Hilt's injection do,
+        // rather than when TDLib starts (tdlib.create).
+        tdjniPreload.start()
+    }
+
     override fun onCreate() {
         // Keeps the last crash on the device for "Send feedback", which the user shares themselves; first, so a crash
         // while the app starts is kept too.
@@ -178,6 +196,8 @@ class PingogramApplication :
         // soon as the caches above subscribe to its updates, which have no replay: TDLib opening its database is the
         // longest step of a cold start (docs/PERFORMANCE.md §2), and the work below must not take the dispatcher first.
         StartupTrace.section(StartupTrace.TDLIB_START) { tdlibClient.start() }
+        // Reads the shown account's sign-in hint, a few bytes, so the first frame need not wait for TDLib's database.
+        applicationScope.launch { asyncTraceSection(StartupTrace.READ_LOGIN_HINT) { loginHint.get().read() } }
         // Reads the settings file while the activity is created, once per process: the splash screen waits for it
         // (main.awaitSettings).
         applicationScope.launch {
@@ -251,11 +271,15 @@ class PingogramApplication :
     /**
      * Once the app's screens are out of sight, and whenever Android runs short of memory after that, the history of the
      * chats no screen shows is dropped (docs/PERFORMANCE.md §3); TDLib's database gives it back at once when a chat
-     * opens again. Coil trims its own memory cache.
+     * opens again. So are the blurred minithumbnails. The caches made on demand trim themselves as they are made
+     * (`trimWhenUiHidden`): Coil's memory cache, the animated stickers' caches and the notifications' avatars.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN) messageRepository.get().trimMemory()
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            messageRepository.get().trimMemory()
+            trimBlurredMinithumbnails()
+        }
     }
 
     /**

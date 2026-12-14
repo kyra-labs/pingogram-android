@@ -12,17 +12,15 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -41,14 +39,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
-import dev.kyralabs.pingogram.core.ui.component.VoiceChatBarSlot
+import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.rememberScrollingListState
 import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
@@ -59,12 +55,14 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
+import dev.kyralabs.pingogram.core.ui.trace.tracedMeasure
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaViewport
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachInputs
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachSheets
-import dev.kyralabs.pingogram.feature.chat.ui.birthday.BirthdaySuggestionRow
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotIntroArea
 import dev.kyralabs.pingogram.feature.chat.ui.bot.CommandSuggestions
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotReplyUiState
@@ -77,17 +75,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.rememberComposerFocusState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.withoutCameraUnless
-import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages
-import dev.kyralabs.pingogram.feature.chat.ui.content.downloadableFileId
-import dev.kyralabs.pingogram.feature.chat.ui.content.isBare
-import dev.kyralabs.pingogram.feature.chat.ui.content.isEdgeToEdge
 import dev.kyralabs.pingogram.feature.chat.ui.gif.LocalChatGifs
 import dev.kyralabs.pingogram.feature.chat.ui.gif.rememberChatGifs
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotInput
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotUiState
-import dev.kyralabs.pingogram.feature.chat.ui.keyword.ConversationCards
-import dev.kyralabs.pingogram.feature.chat.ui.muted.MutedMessageRow
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelEvent
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelUiState
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedBarSlot
@@ -111,7 +103,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationSheet
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationWallpaperLayer
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackEvent
-import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackSlot
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackUi
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
@@ -119,7 +110,9 @@ import kotlinx.collections.immutable.toImmutableList
 /**
  * The conversation (`REQUIREMENTS.md` FR-C1–C3, FR-C5, FR-C8; `docs/DESIGN_SYSTEM.md` §5–6): the [ChatTopBar] on
  * `surfaceContainer` over the messages, newest at the bottom, on a rounded `surface` sheet ([ContentSheet]) that they
- * scroll in, and the composer below them ([ChatBottomBar]), above the keyboard and the system bars.
+ * scroll in, and the composer below them ([ChatBottomBar]), above the keyboard and the system bars. Until [state]'s
+ * first value, the top bar shows the chat as memory [known] it from the first frame, and the composer from the second
+ * ([shownComposer]), so each is laid out in a frame of its own rather than with the messages.
  *
  * - **List**: a reverse-layout `LazyColumn` with a key and a content type per entry, each animating to its place on
  *   the motion scheme's springs, so a new message comes in from the bottom. It reports whether the oldest or the
@@ -193,7 +186,7 @@ import kotlinx.collections.immutable.toImmutableList
  * where the app has profiles, is what the title of a private chat opens, [onOpenChatInfo] what that of a group or
  * channel opens; tapped mentions, senders' avatars and names
  * go to the view model ([ChatEvent.OpenMention], [ChatEvent.OpenProfile]). A forum topic's conversation adds
- * [topicAction] ("Manage topic") to the top bar, after search.
+ * [topicAction] ("Manage topic") to the top bar.
  */
 @Composable
 internal fun ChatScreen(
@@ -219,7 +212,7 @@ internal fun ChatScreen(
     search: ChatSearchUiState? = null,
     searchQuery: TextFieldState = remember { TextFieldState() },
     botReply: BotReplyUiState = BotReplyUiState(),
-    topicAction: (@Composable () -> Unit)? = null,
+    topicAction: BarAction? = null,
     connection: ConnectionStatus = ConnectionStatus.Ready,
     onOpenScheduledMessages: (() -> Unit)? = null,
     welcome: WelcomePackUi? = null,
@@ -227,20 +220,20 @@ internal fun ChatScreen(
     nextChannel: NextChannel? = null,
     recordMode: RecordModeUiState = RecordModeUiState(),
     videoNotePreview: SurfaceRequest? = null,
+    known: KnownConversation? = null,
 ) {
-    val content = state.content
     val selectionBack = rememberSelectionBack(enabled = state.selection != null) { onEvent(SelectionEvent.Clear) }
-    LeaveComposerWhileSelecting(selecting = state.selection != null)
     val showJump by remember(listState) { derivedStateOf { listState.canScrollBackward } }
-    val scrollToNewest = rememberJumpToNewest(listState, content, onEvent)
+    val scrollToNewest = rememberJumpToNewest(listState, state.content, onEvent)
     var attachMenuOpen by rememberSaveable { mutableStateOf(false) }
-    val scrollToSent = scrollingToSent(content, scrollToNewest)
+    val scrollToSent = rememberScrollingToSent(state.content, scrollToNewest)
     val bubbleResources = rememberChatBubbleResources(state, jumpState, lift, onEvent)
-    val lifted = liftedBubble(state, lift)
+    val lifted = liftedBubble(state.messageActions, (state.content as? ChatContent.Content)?.items, lift)
     Box(modifier.conversationKeys(state, searching = search != null, onEvent)) {
         PausedUnderMenu(lift) {
             ChatScaffold(
                 state = state,
+                header = state.header ?: known?.header,
                 onEvent = onEvent,
                 onBack = onBack,
                 listState = listState,
@@ -257,6 +250,7 @@ internal fun ChatScreen(
                 bottomBar = {
                     ChatScreenBottomBar(
                         state = state,
+                        known = known,
                         search = search,
                         recording = recording,
                         recordMode = recordMode,
@@ -276,13 +270,13 @@ internal fun ChatScreen(
                 onOpenScheduledMessages = onOpenScheduledMessages,
                 welcome = welcome,
                 onWelcomeEvent = onWelcomeEvent,
-                jumpButton = { JumpButtonSlot(content, showJump, state, scrollToNewest, onEvent) },
+                jumpButton = { JumpButtonSlot(state.content, showJump, state, scrollToNewest, onEvent) },
                 modifier = Modifier.fillMaxSize().blurBehindMenu(lift, MaterialTheme.sizes.messageMenuBlur),
                 // Over the messages, above the composer, while a video message records.
                 overlay = { RoundVideoPreview(recording, videoNotePreview) },
             )
         }
-        if (lifted != null) LiftedMessageMenu(state, lifted, lift, bubbleResources, onEvent)
+        ConversationMenus(state, lifted, lift, bubbleResources, onEvent)
     }
     ChatSheets(state, onEvent, reportComment, actionsInSheet = lifted == null)
     recordMode.rationale?.let { VideoNotePermissionSheet(it, onEvent) }
@@ -298,6 +292,7 @@ internal fun ChatScreen(
 @Composable
 private fun ChatScaffold(
     state: ChatUiState,
+    header: ChatHeader?,
     onEvent: (ChatEvent) -> Unit,
     onBack: (() -> Unit)?,
     listState: LazyListState,
@@ -307,7 +302,7 @@ private fun ChatScaffold(
     onOpenChatInfo: ((chatId: Long) -> Unit)?,
     search: ChatSearchUiState?,
     searchQuery: TextFieldState,
-    topicAction: (@Composable () -> Unit)?,
+    topicAction: BarAction?,
     connection: ConnectionStatus,
     nextChannel: NextChannel?,
     bottomBar: @Composable () -> Unit,
@@ -325,56 +320,54 @@ private fun ChatScaffold(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                ConversationBarSlot { barColor ->
-                    Column {
-                        SearchTopBarSlot(
-                            searching = search != null && selection == null,
-                            query = searchQuery,
-                            height = titleHeight(),
-                            onClose = { onEvent(ChatSearchEvent.Close) },
-                        ) {
-                            ChatTopBar(
-                                header = state.header,
-                                onBack = onBack,
-                                selectedCount = selection?.messageIds?.size,
-                                onClearSelection = { onEvent(SelectionEvent.Clear) },
-                                onOpenProfile = onOpenProfile,
-                                onSecretChatEvent = onEvent,
-                                onOpenChatInfo = onOpenChatInfo,
-                                onSearch = { onEvent(ChatSearchEvent.Open) },
-                                topicAction = topicAction,
-                                connection = connection,
-                                onSetMuted = { onEvent(ChatEvent.SetMuted(it)) },
-                                containerColor = barColor,
-                            )
+                tracedDisposal("chat.topBars.dispose") {
+                    ConversationBarSlot { barColor ->
+                        Column {
+                            SearchTopBarSlot(
+                                searching = search != null && selection == null,
+                                query = searchQuery,
+                                height = titleHeight(),
+                                onClose = { onEvent(ChatSearchEvent.Close) },
+                            ) {
+                                ChatTopBar(
+                                    header = header,
+                                    onBack = onBack,
+                                    selectedCount = selection?.messageIds?.size,
+                                    onClearSelection = { onEvent(SelectionEvent.Clear) },
+                                    onOpenProfile = onOpenProfile,
+                                    onSecretChatEvent = onEvent,
+                                    onOpenChatInfo = onOpenChatInfo,
+                                    onSearch = { onEvent(ChatSearchEvent.Open) },
+                                    topicAction = topicAction,
+                                    connection = connection,
+                                    onSetMuted = { onEvent(ChatEvent.SetMuted(it)) },
+                                    containerColor = barColor,
+                                )
+                            }
+                            // Saved Messages' and a forum's tabs, below its top bar as the folder tabs below the chat
+                            // list's; they grow in once loaded instead of pushing the conversation down at once.
+                            ConversationTabsSlot(LocalConversationTabs.current)
                         }
-                        // Saved Messages' and a forum's tabs, below its top bar as the folder tabs below the chat
-                        // list's; they grow in once loaded instead of pushing the conversation down at once.
-                        ConversationTabsSlot(LocalConversationTabs.current)
                     }
                 }
             },
-            bottomBar = bottomBar,
+            bottomBar = { tracedDisposal("chat.composer.dispose", bottomBar) },
             // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the
             // content keeps the color it had on that container. Over a wallpaper, the sheet and its surround are clear.
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = jumpButton,
+            // Centred on the conversation's pane, "@" stacked above (docs/DESIGN_SYSTEM.md §13.5 "Jump buttons").
+            floatingActionButtonPosition = FabPosition.Center,
         ) { innerPadding ->
             // The messages' sheet on the conversation's wallpaper, which shows blurred around it over a Telegram one.
-            ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { contentPadding ->
+            ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
                 Column(Modifier.fillMaxSize()) {
-                    MessagesArea(state, onEvent, listState, bubbleResources, contentPadding, nextChannel, overlay) {
-                        // What TDLib suggests about a chat someone new started, then a keyword alert's matches (board
-                        // 30).
-                        ConversationCards(contentPadding)
-                        // The chat's voice chat, joined on feature:calls' screen (ADR 0023).
-                        state.header?.let { VoiceChatBarSlot(it.chatId, contentPadding) }
-                        PinnedBarSlot(state.pinnedBar, onEvent, contentPadding)
-                        TranslateBarSlot(state.translateBar, onEvent, contentPadding)
-                        ScheduledBarSlot(state.scheduledBar, onOpenScheduledMessages, contentPadding)
-                        WelcomePackSlot(welcome, onWelcomeEvent, contentPadding)
+                    // The search the top bar's More options opens, outside search and selection mode.
+                    val onSearch = { onEvent(ChatSearchEvent.Open) }.takeIf { search == null && selection == null }
+                    MessagesArea(state, onEvent, listState, bubbleResources, padding, nextChannel, onSearch, overlay) {
+                        ConversationTopBars(state, onEvent, padding, onOpenScheduledMessages, welcome, onWelcomeEvent)
                     }
                 }
             }
@@ -394,6 +387,7 @@ private fun ChatScaffold(
 @Composable
 private fun ChatScreenBottomBar(
     state: ChatUiState,
+    known: KnownConversation?,
     search: ChatSearchUiState?,
     recording: VoiceRecordingUiState?,
     recordMode: RecordModeUiState,
@@ -410,10 +404,14 @@ private fun ChatScreenBottomBar(
     hasCamera: Boolean,
     onAttach: (option: AttachOption?) -> Unit,
 ) {
+    val composerState = shownComposer(state, known)
     // The composer's camera button only where the device has a camera, as the attach menu's.
-    val composer = remember(state.composer, hasCamera) { state.composer.withoutCameraUnless(hasCamera) }
+    val composer = remember(composerState, hasCamera) { composerState.withoutCameraUnless(hasCamera) }
     val bots = rememberBotInput(commandSuggestions, botReply, onEvent, onSent)
-    val inline = rememberInlineInput(inlineResults, state.composer, onEvent, onSent)
+    val inline = rememberInlineInput(inlineResults, composerState, onEvent, onSent)
+    // Remembered, so a new state (its first, say) does not compose the composer again for an equal function.
+    val voice = remember(onEvent, onSent) { voiceEvents(onEvent, onSent = { onSent(SendOptions()) }) }
+    LeaveComposerWhileSelecting(selecting = state.selection != null)
     // Not while selecting: selection mode shows over search, and back leaves it first.
     val searchBack = rememberSearchBack(open = search != null, selecting = state.selection != null, onEvent)
     SelectionBottomBar(
@@ -422,7 +420,7 @@ private fun ChatScreenBottomBar(
         onAction = { onEvent(SelectionEvent.Act(it)) },
     ) {
         SearchBottomBarSlot(search, onEvent, { searchBack.value }) {
-            val editing = (state.composer as? ComposerUiState.Available)?.bar is ComposerBar.Edit
+            val editing = (composerState as? ComposerUiState.Available)?.bar is ComposerBar.Edit
             ChatBottomBar(
                 composer = composer,
                 text = composerText,
@@ -436,9 +434,8 @@ private fun ChatScreenBottomBar(
                 onCloseBar = { onEvent(if (editing) ChatEvent.CancelEdit else ChatEvent.CancelReply) },
                 onReplaceMedia = { onEvent(ReplyEvent.ReplaceMedia) },
                 onAttach = { onAttach(null) },
-                onCamera = { onAttach(AttachOption.Camera) },
                 recording = recording,
-                onVoiceEvent = voiceEvents(onEvent, onSent = { onSent(SendOptions()) }),
+                onVoiceEvent = voice,
                 recordMode = recordMode,
                 onVideoNoteEvent = onEvent,
                 onSendAs = { onEvent(SendAsEvent.Open) },
@@ -456,6 +453,10 @@ private fun ChatScreenBottomBar(
                 onOpenChat = { onEvent(ChatEvent.OpenChat(it)) },
                 bots = bots,
                 inline = inline,
+                onPasteFiles = { uris, isMedia ->
+                    onEvent(if (isMedia) ChatEvent.AttachMedia(uris) else ChatEvent.AttachFiles(uris))
+                },
+                onKeyboardFiles = onEvent,
             )
         }
     }
@@ -464,11 +465,11 @@ private fun ChatScreenBottomBar(
 /**
  * What the sheet shows for [state]'s content: progress, an empty or error state, or the messages; below the newest of
  * a read channel's, once the list reaches it, the pull toward the [nextChannel] ([NextChannelIndicator]). The floating
- * date pill sits [floatingTop] pixels lower, below the stack of top bars.
+ * date pill sits [floatingTop] pixels lower, below the stack of top bars, with a search button where [onSearch] is set.
  */
 @Suppress("LongParameterList") // The state, its list and what the bubbles share, the sheet's padding, the next channel.
 @Composable
-internal fun BoxScope.ChatBody(
+internal fun ChatBody(
     state: ChatUiState,
     onEvent: (ChatEvent) -> Unit,
     listState: LazyListState,
@@ -476,67 +477,64 @@ internal fun BoxScope.ChatBody(
     contentPadding: PaddingValues,
     nextChannel: NextChannel?,
     floatingTop: IntState,
+    onSearch: (() -> Unit)?,
 ) {
     val bodyModifier = Modifier.fillMaxSize().padding(contentPadding)
-    when (val content = state.content) {
-        ChatContent.Loading -> {
-            Box(bodyModifier, contentAlignment = Alignment.Center) { DelayedLoadingIndicator() }
-        }
-
-        ChatContent.Empty -> {
-            val header = state.header
-            val botIntro = state.botIntro
-            if (header?.secret != null) {
-                Box(bodyModifier.padding(MaterialTheme.spacing.medium), contentAlignment = Alignment.Center) {
-                    SecretChatIntro(header.title)
+    // Loading, empty, an error, not found and the messages replace one another with a crossfade; an update within one
+    // (a new message, another error) does not. The list's state lives outside, so the messages keep their place.
+    StateCrossfade(state.content, Modifier.fillMaxSize(), contentKey = { it::class }, label = "ChatBody") { content ->
+        Box(Modifier.fillMaxSize()) {
+            when (content) {
+                ChatContent.Loading -> {
+                    Box(bodyModifier, contentAlignment = Alignment.Center) { DelayedLoadingIndicator() }
                 }
-            } else if (botIntro != null) {
-                BotIntroArea(botIntro, bodyModifier)
-            } else {
-                ChatEmpty(bodyModifier)
-            }
-        }
 
-        is ChatContent.Error -> {
-            ChatError(content, onRetry = { onEvent(ChatEvent.Retry) }, modifier = bodyModifier)
-        }
+                ChatContent.Empty -> {
+                    EmptyChatBody(state, bodyModifier)
+                }
 
-        ChatContent.NotFound -> {
-            ChatNotFound(bodyModifier)
-        }
+                is ChatContent.Error -> {
+                    ChatError(content, onRetry = { onEvent(ChatEvent.Retry) }, modifier = bodyModifier)
+                }
 
-        is ChatContent.Content -> {
-            val pull = rememberNextChannelPull(nextChannel.takeIf { content.reachedEnd }, onEvent)
-            CompositionLocalProvider(LocalChatGifs provides rememberChatGifs(listState, state.transfers)) {
-                MessageList(
-                    state.messageListParts(),
-                    content,
-                    listState,
-                    bubbleResources,
-                    contentPadding,
-                    onEvent,
-                    if (pull != null) Modifier.pullAway(pull) else Modifier,
-                )
+                ChatContent.NotFound -> {
+                    ChatNotFound(bodyModifier)
+                }
+
+                is ChatContent.Content -> {
+                    val pull = rememberNextChannelPull(nextChannel.takeIf { content.reachedEnd }, onEvent)
+                    CompositionLocalProvider(LocalChatGifs provides rememberChatGifs(listState, state.transfers)) {
+                        MessageList(
+                            state.messageListParts(),
+                            content,
+                            listState,
+                            bubbleResources,
+                            contentPadding,
+                            onEvent,
+                            if (pull != null) Modifier.pullAway(pull) else Modifier,
+                        )
+                    }
+                    // At alpha 0 until pulled: composed only while it shows, not under every read channel's end.
+                    if (pull != null && pull.isPulled) {
+                        NextChannelIndicator(
+                            pull = pull,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(
+                                        bottom = contentPadding.calculateBottomPadding() + MaterialTheme.spacing.small,
+                                    ),
+                        )
+                    }
+                    FloatingDatePill(
+                        content.items,
+                        listState,
+                        floatingTop,
+                        Modifier.align(Alignment.TopCenter),
+                        onSearch,
+                    )
+                }
             }
-            // At alpha 0 until pulled: composed only while it shows, not under every read channel's end.
-            if (pull != null && pull.isPulled) {
-                NextChannelIndicator(
-                    pull = pull,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = contentPadding.calculateBottomPadding() + MaterialTheme.spacing.small),
-                )
-            }
-            FloatingDatePill(
-                items = content.items,
-                listState = listState,
-                modifier =
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .offset { IntOffset(0, floatingTop.intValue) }
-                        .padding(top = MaterialTheme.spacing.small),
-            )
         }
     }
 }
@@ -566,35 +564,39 @@ private fun MessageList(
     // Read in layout, not here: the floating pinned bar's height is part of the top (FloatingTopPadding).
     val listPadding =
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
-    LazyColumn(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .anchorPlacement(jumpState, listState, listPadding, margin = spacing.extraExtraLarge)
-                .hideUntilAnchored(content.anchor, content.items, jumpState)
-                .testTag(MESSAGE_LIST_TEST_TAG),
-        state = listState,
-        contentPadding = listPadding,
-        reverseLayout = true,
-    ) {
-        if (showsNewerState) {
-            pagesState(NEWER_KEY, content.isLoadingNewer, content.newerError, R.string.chat_newer_error, onEvent)
-        }
-        items(content.items, key = { it.key }, contentType = { it.contentType }) { item ->
-            val itemModifier = Modifier.entry(this, motionScheme, item.topSpacing(spacing.small, spacing.extraSmall))
-            ChatItemRow(item, transfers, playback, bubbleResources, onEvent, itemModifier, checks)
-        }
-        val secretTitle = parts.secretTitle
-        if (secretTitle != null && content.reachedStart) {
-            item(key = SECRET_INTRO_KEY, contentType = SECRET_INTRO) {
-                SecretChatIntro(
-                    name = secretTitle,
-                    modifier = Modifier.entry(this, motionScheme, spacing.small),
-                )
+    tracedDisposal("chat.messageList.dispose") {
+        LazyColumn(
+            modifier =
+                modifier
+                    .tracedMeasure(OpenChatTrace.MESSAGES_MEASURE)
+                    .fillMaxSize()
+                    .anchorPlacement(jumpState, listState, listPadding, margin = spacing.extraExtraLarge)
+                    .hideUntilAnchored(content.anchor, content.items, jumpState)
+                    .testTag(MESSAGE_LIST_TEST_TAG),
+            state = listState,
+            contentPadding = listPadding,
+            reverseLayout = true,
+        ) {
+            if (showsNewerState) {
+                pagesState(NEWER_KEY, content.isLoadingNewer, content.newerError, R.string.chat_newer_error, onEvent)
             }
-        }
-        if (content.isLoadingOlder || content.olderError != null) {
-            pagesState(OLDER_KEY, content.isLoadingOlder, content.olderError, R.string.chat_older_error, onEvent)
+            items(content.items, key = { it.key }, contentType = { it.contentType }) { item ->
+                val top = item.topSpacing(spacing.small, spacing.extraSmall)
+                val itemModifier = Modifier.entry(this, motionScheme, top)
+                ChatItemRow(item, transfers, playback, bubbleResources, onEvent, itemModifier, checks)
+            }
+            val secretTitle = parts.secretTitle
+            if (secretTitle != null && content.reachedStart) {
+                item(key = SECRET_INTRO_KEY, contentType = SECRET_INTRO) {
+                    SecretChatIntro(
+                        name = secretTitle,
+                        modifier = Modifier.entry(this, motionScheme, spacing.small),
+                    )
+                }
+            }
+            if (content.isLoadingOlder || content.olderError != null) {
+                pagesState(OLDER_KEY, content.isLoadingOlder, content.olderError, R.string.chat_older_error, onEvent)
+            }
         }
     }
     FollowListAnchor(content, listState, jumpState, leadingEntries = if (showsNewerState) 1 else 0)
@@ -604,6 +606,7 @@ private fun MessageList(
         reachedEnd = content.reachedEnd,
         listState = listState,
     )
+    KeepPlaceOnReactions(content.items, listState)
     ReportVisibleMessages(content.items, listState, onEvent)
     ReportListDrags(listState, onEvent)
     ReportSponsoredViews(content.items, listState, onEvent)
@@ -630,142 +633,6 @@ private fun LazyListScope.pagesState(
     )
 }
 
-/**
- * One entry of the list: a message with the state of its file and the uploads of its messages being sent, each read
- * from [transfers] by the bubble alone, and its playback (only the message in the player has one), a service message,
- * a date, the unread divider or a sponsored message. In selection mode ([RowChecks.selectedIds] not null) a bubble
- * shows whether it is selected: an album's when any of its items is.
- */
-@Suppress("LongParameterList") // The entry, the states that change apart from it, and what the bubbles share.
-@Composable
-private fun ChatItemRow(
-    item: ChatItem,
-    transfers: TransferStates,
-    playback: MessagePlayback?,
-    bubbleResources: BubbleResources,
-    onEvent: (ChatEvent) -> Unit,
-    modifier: Modifier = Modifier,
-    checks: RowChecks? = null,
-) {
-    val selectedIds = checks?.selectedIds
-    when (item) {
-        // A message with a muted word shows as a line until tapped (REQUIREMENTS.md FR-X21).
-        is ChatItem.Bubble if item.isMuted -> {
-            MutedMessageRow(item, onShow = { onEvent(MutedMessageEvent.Show(item.id)) }, modifier)
-        }
-
-        is ChatItem.Bubble -> {
-            val fileState = transfers.fileState(item.content.downloadableFileId)
-            val bubblePlayback = playback?.takeIf { it.messageId == item.id }?.playback ?: Playback.Stopped
-            MessageBubbleRow(
-                bubble = item,
-                fileState = fileState,
-                playback = bubblePlayback,
-                resources = bubbleResources,
-                onEvent = onEvent,
-                modifier = modifier,
-                uploads = transfers.uploadsOf(item),
-                selection = selectedIds?.let { ids -> item.selectionIn(ids) },
-                check = checks?.checkedIds?.let { ids -> item.selectionIn(ids) },
-                reveal = checks?.reveal,
-            )
-        }
-
-        is ChatItem.Service if item.birthday != null -> {
-            BirthdaySuggestionRow(item.id, item.birthday, modifier)
-        }
-
-        is ChatItem.Service -> {
-            // "Wave", where the user can write and nothing is being selected (§13.6).
-            val canWave =
-                item.canWave && selectedIds == null && bubbleResources.shortcuts.canReply
-            ServiceMessageRow(
-                item,
-                modifier,
-                canCallBack = selectedIds == null,
-                onWave = if (canWave) ({ onEvent(ChatEvent.Wave(item.id)) }) else null,
-            )
-        }
-
-        is ChatItem.DateSeparator -> {
-            DateSeparatorRow(item, modifier)
-        }
-
-        is ChatItem.UnreadDivider -> {
-            UnreadDividerRow(modifier, item)
-        }
-
-        is ChatItem.Sponsored -> {
-            SponsoredMessageCard(item.card, onEvent, modifier)
-        }
-    }
-}
-
-/** An entry of the list: [top] above it, animating as the list changes on the [motionScheme]'s springs. */
-internal fun Modifier.entry(
-    scope: LazyItemScope,
-    motionScheme: MotionScheme,
-    top: Dp,
-): Modifier =
-    with(scope) {
-        this@entry
-            .padding(top = top)
-            .animateItem(
-                fadeInSpec = motionScheme.defaultEffectsSpec(),
-                placementSpec = motionScheme.defaultSpatialSpec(),
-                fadeOutSpec = motionScheme.fastEffectsSpec(),
-            )
-    }
-
-/** The space above an entry: less between the bubbles of a group, which then read as one stack. */
-internal fun ChatItem.topSpacing(
-    between: Dp,
-    withinGroup: Dp,
-): Dp = if (this is ChatItem.Bubble && position.joinsPrevious) withinGroup else between
-
-/** The content type of an entry, so the list reuses its compositions among entries of one kind. */
-internal val ChatItem.contentType: Any
-    get() =
-        when (this) {
-            is ChatItem.Bubble -> if (isMuted) MUTED else BubbleContentType.of(this)
-            is ChatItem.Service -> if (birthday != null) BIRTHDAY else SERVICE
-            is ChatItem.DateSeparator -> DATE
-            is ChatItem.UnreadDivider -> UNREAD
-            is ChatItem.Sponsored -> SPONSORED
-        }
-
-/** The content types of bubbles: their side and their frame, whose layouts differ the most. */
-private enum class BubbleContentType {
-    IncomingPadded,
-    OutgoingPadded,
-    IncomingMedia,
-    OutgoingMedia,
-    IncomingBare,
-    OutgoingBare,
-    IncomingEmoji,
-    OutgoingEmoji,
-    ;
-
-    companion object {
-        fun of(bubble: ChatItem.Bubble): BubbleContentType {
-            val content = bubble.content
-            val outgoing = bubble.isOutgoing
-            return when {
-                bubble.isEmojiOnly -> if (outgoing) OutgoingEmoji else IncomingEmoji
-                bubble.album == null && content.isBare -> if (outgoing) OutgoingBare else IncomingBare
-                bubble.album != null || content.isEdgeToEdge -> if (outgoing) OutgoingMedia else IncomingMedia
-                else -> if (outgoing) OutgoingPadded else IncomingPadded
-            }
-        }
-    }
-}
-
-private const val SERVICE = "service"
-private const val MUTED = "muted"
-private const val BIRTHDAY = "birthday"
-private const val DATE = "date"
-private const val UNREAD = "unread"
-private const val SPONSORED = "sponsored"
 private const val OLDER_KEY = "older"
 private const val NEWER_KEY = "newer"
 private const val PAGES_STATE = "pages"

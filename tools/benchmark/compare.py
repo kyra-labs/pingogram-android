@@ -6,10 +6,11 @@
 RESULTS are the *-benchmarkData.json files of a run, or directories holding them (searched recursively), e.g.
 benchmark/build/outputs/connected_android_test_additional_output/, or a baseline file (benchmark/baselines/*.json) to
 check its figures against the budgets. It fails (exit code 1) when a benchmark misses a
-budget of benchmark/budgets.json, or when a time or a memory figure (MemoryUsageMetric's kB) is more than 10% above the
+budget of benchmark/budgets.json, or when a time or a memory figure (dumpsys meminfo's kB) is more than 10% above the
 baseline of the same benchmark (default: the baseline in benchmark/baselines/ named after the device of the run, or the
 only one there). --write-baseline writes the run as a new baseline instead of checking regressions; budgets are checked
 either way. A benchmark whose class has budgets but whose test matches no budget key (a renamed test) is a warning.
+The scroll benchmarks' frame CPU P90 is printed but fails nothing (docs/adr/0051-scroll-p90-informational.md).
 
 Only the Python standard library; nothing is sent anywhere.
 """
@@ -34,6 +35,11 @@ LONG_FRAME_MS = 32.0
 # Frames more than this late are stutter, the frames a user sees as a hitch
 # (docs/adr/0042-stutter-instead-of-late-frames.md).
 STUTTER_MS = 16.0
+
+# Reported for the scroll benchmarks, never a failure: it counts the RenderThread's wait for a display buffer
+# (docs/adr/0051-scroll-p90-informational.md).
+SCROLL_CLASS_SUFFIX = "ScrollBenchmark"
+REPORTED_SCROLL_KEY = "frameDurationCpuMs.P90"
 
 
 def result_files(paths):
@@ -108,19 +114,30 @@ def is_time(key):
     return key.split(".")[0].endswith("Ms")
 
 
+def is_reported(name, key):
+    """Whether [key] of benchmark [name] is printed but never fails a run: a scroll benchmark's frame CPU P90."""
+    return key == REPORTED_SCROLL_KEY and name.split(".", 1)[0].endswith(SCROLL_CLASS_SUFFIX)
+
+
 def is_memory(key):
-    """Whether [key] is a memory figure compared for regressions: MemoryUsageMetric's counters, in kB."""
+    """Whether [key] is a memory figure compared for regressions: the App Summary of dumpsys meminfo, in kB."""
     return key.split(".")[0].endswith("Kb")
 
 
 def frame_lines(benchmarks):
-    """Each scrolling benchmark's late and stutter shares, as lines to print: late frames are reported, not budgeted."""
+    """Each scrolling benchmark's late and stutter shares, as lines to print: late frames are reported, not budgeted,
+    and so is a scroll benchmark's frame CPU P90."""
     lines = []
     for name, values in sorted(benchmarks.items()):
         late = values.get("frameOverrunMs.latePercent")
         stutter = values.get("frameOverrunMs.stutterPercent")
         if late is not None and stutter is not None:
-            lines.append("%s: %.1f%% late, %.2f%% stutter (> %g ms late)" % (name, late, stutter, STUTTER_MS))
+            p90 = values.get(REPORTED_SCROLL_KEY)
+            reported = ""
+            if p90 is not None and is_reported(name, REPORTED_SCROLL_KEY):
+                reported = "P90 %.1f ms (reported), " % p90
+            line = "%s: %s%.1f%% late, %.2f%% stutter (> %g ms late)"
+            lines.append(line % (name, reported, late, stutter, STUTTER_MS))
     return lines
 
 
@@ -166,6 +183,9 @@ def check_regressions(benchmarks, baseline):
                 continue
             change = value / before - 1
             line = "%s: %s %.1f -> %.1f (%+.0f%%)" % (name, key, before, value, 100 * change)
+            if is_reported(name, key):
+                compared.append(line + " (reported, not checked)")
+                continue
             compared.append(line)
             if change > REGRESSION:
                 regressions.append(line)

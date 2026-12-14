@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.folder
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -89,11 +90,14 @@ class ChatListViewModelTest : ChatListViewModelHarness() {
         }
 
     @Test
-    fun `the connection status is shown`() =
+    fun `the connection status is shown once it lasted a second`() =
         runTest {
             val viewModel = viewModel()
 
             connection.connectionStatus.value = ConnectionStatus.WaitingForNetwork
+            runCurrent()
+            assertEquals(ConnectionStatus.Ready, viewModel.state.connection)
+            advanceTimeBy(ConnectionPillDelay)
             runCurrent()
 
             assertEquals(ConnectionStatus.WaitingForNetwork, viewModel.state.connection)
@@ -372,29 +376,12 @@ class ChatListViewModelTest : ChatListViewModelHarness() {
 
             assertEquals(
                 listOf(
-                    FolderTab.Folder(1, "Work", unreadCount = 2, iconName = "Custom"),
-                    FolderTab.AllChats(unreadCount = 4),
+                    FolderTab.Folder(1, "Work", unreadCount = 2, iconName = "Custom", allUnreadCount = 3),
+                    FolderTab.AllChats(unreadCount = 4, allUnreadCount = 6),
                     FolderTab.Folder(2, "Family", unreadCount = 0, iconName = "Custom"),
                 ),
                 viewModel().state.folderTabs,
             )
-        }
-
-    @Test
-    fun `the Feed tab counts the channels' unread posts once there are two channels`() =
-        runTest {
-            fun channel(
-                id: Long,
-                unread: Int,
-            ) = chat(id, ChatType.Supergroup(id, isChannel = true), unreadCount = unread)
-            chats.setChats(ChatListType.Main, channel(1, unread = 5), chat(2, unreadCount = 9))
-            val viewModel = viewModel()
-            assertNull(viewModel.state.feedTab)
-
-            chats.setChats(ChatListType.Main, channel(1, unread = 5), chat(2, unreadCount = 9), channel(3, unread = 3))
-            afterCountPace()
-
-            assertEquals(FeedTab(unreadCount = 8, channelCount = 2), viewModel.state.feedTab)
         }
 
     @Test

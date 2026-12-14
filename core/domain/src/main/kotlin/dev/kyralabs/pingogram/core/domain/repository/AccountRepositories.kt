@@ -10,6 +10,8 @@ package dev.kyralabs.pingogram.core.domain.repository
 interface AccountRepositories {
     fun authRepository(): AuthRepository
 
+    fun chatCountRepository(): ChatCountRepository
+
     fun chatLockRepository(): ChatLockRepository
 
     fun connectionRepository(): ConnectionRepository
@@ -61,8 +63,6 @@ interface AccountRepositories {
     fun searchRepository(): SearchRepository
 
     fun mentionRepository(): MentionRepository
-
-    fun channelFeedRepository(): ChannelFeedRepository
 
     fun unreadPostsRepository(): UnreadPostsRepository
 
@@ -192,6 +192,8 @@ interface AccountRepositories {
 
     fun callHistoryRepository(): CallHistoryRepository
 
+    fun downloadsRepository(): DownloadsRepository
+
     fun groupCallRepository(): GroupCallRepository
 
     fun conferenceCallRepository(): ConferenceCallRepository
@@ -203,6 +205,8 @@ interface AccountRepositories {
     fun notificationSettingsRepository(): NotificationSettingsRepository
 
     fun stickerRepository(): StickerRepository
+
+    fun emojiSearchRepository(): EmojiSearchRepository
 
     fun savedGifRepository(): SavedGifRepository
 

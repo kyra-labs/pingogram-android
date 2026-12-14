@@ -114,6 +114,20 @@ class CatchUpViewModelTest {
         }
 
     @Test
+    fun `the header counts nothing while Settings turned Catch-up off, and counts again once it is on`() =
+        runTest {
+            chats.setChats(ChatListType.Main, unread(2), unread(3))
+            val catchUp = CatchUpChats(chats, settings, chatLock)
+            assertEquals(2, catchUp.offeredCount.first())
+
+            settings.setShowCatchUp(false)
+            assertEquals(0, catchUp.offeredCount.first())
+
+            settings.setShowCatchUp(true)
+            assertEquals(2, catchUp.offeredCount.first())
+        }
+
+    @Test
     fun `goes through the unread chats, mentions first, then the most recent`() =
         runTest {
             chats.setChats(ChatListType.Main, unread(2, at = 10), unread(3, at = 30), unread(4, mentions = 1, at = 5))

@@ -160,7 +160,6 @@ private fun Folder(
             SettingsRow(
                 title = stringResource(R.string.backup_folder),
                 shapes = shapes,
-                icon = UiR.drawable.ic_folder_filled,
                 supportingContent = { Text(folderName ?: stringResource(R.string.backup_folder_none)) },
                 trailingContent = {
                     TextButton(onClick = onPickFolder) {

@@ -17,13 +17,12 @@
   <path id="anim-lid/line" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M149.1,61.5L159.5,61.5A11,11 0 0 1 170.5,72.5L170.5,72.5A11,11 0 0 1 159.5,83.5L85.5,83.5A11,11 0 0 1 74.5,72.5L74.5,72.5A11,11 0 0 1 85.5,61.5L138.8,61.5"/>
 </g>
 <g id="slot-line-2">
-  <path id="speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M143.9,44.2L134.5,52.8"/>
-  <path id="speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M145.9,49.8L141.2,54.2"/>
-  <path id="speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M139,41.2L134.9,45"/>
+  <path id="speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M144.2,43.8L134.8,52.4"/>
+  <path id="speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M145.6,49.9L140.9,54.2"/>
+  <path id="speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M138.7,41.3L134.6,45.1"/>
 </g>
-<g id="anim-dart" data-pivot="151.2,37.2">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M168.8,21.2L133.6,34L148,40.4L154.4,54.8Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M166,24L149.2,38.8L150.8,41.6Z"/>
+<g id="anim-dart" data-pivot="153.7,35.4">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M163.3,23L137.2,32.3C135.5,32.9 135.5,35.4 137.3,35.9L145.9,38.6C147.9,39.2 149.4,40.8 149.8,42.8L151.8,51.7C152.2,53.5 154.7,53.7 155.4,52L166.8,26.8C167.8,24.5 165.6,22.1 163.3,23Z"/>
 </g>
 <g id="anim-spark" data-pivot="50,52">
   <path id="anim-spark/sparkle" class="slot-accent" stroke-width="1.5" stroke-linejoin="round" data-paint="fill+stroke" d="M50,46L51,47L51.3,48.9L51.4,49.8L51.8,50.2L52.2,50.6L53.1,50.7L55,51L56,52L55,53L53.1,53.3L52.2,53.4L51.8,53.8L51.4,54.2L51.3,55.1L51,57L50,58L49,57L48.7,55.1L48.6,54.2L48.2,53.8L47.8,53.4L46.9,53.3L45,53L44,52L45,51L46.9,50.7L47.8,50.6L48.2,50.2L48.6,49.8L48.7,48.9L49,47Z"/>

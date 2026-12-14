@@ -32,6 +32,7 @@ import dev.kyralabs.pingogram.core.navigation.StickersRoute
 import dev.kyralabs.pingogram.core.navigation.SwipeActionsRoute
 import dev.kyralabs.pingogram.core.navigation.TranscriptionSettingsRoute
 import dev.kyralabs.pingogram.core.navigation.TwoStepVerificationRoute
+import dev.kyralabs.pingogram.core.navigation.WallpaperRoute
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSubPage
 
 /** The route of the page settings search opens above its parent page, as that parent opens it. */
@@ -40,6 +41,7 @@ internal val SettingsSubPage.route: Any
         when (this) {
             SettingsSubPage.ColorTheme -> ColorThemeRoute
             SettingsSubPage.ChatAppearance -> ChatAppearanceRoute
+            SettingsSubPage.ChatWallpaper -> WallpaperRoute
             SettingsSubPage.DoubleTapReaction -> QuickReactionRoute
             SettingsSubPage.SwipeActions -> SwipeActionsRoute
             SettingsSubPage.ChatsShownFirst -> ChatsShownFirstRoute

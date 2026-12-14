@@ -12,9 +12,12 @@ import dev.kyralabs.pingogram.core.domain.repository.PasscodeRepository
 import dev.kyralabs.pingogram.navigation.ChatToOpen
 import dev.kyralabs.pingogram.share.IncomingShare
 import dev.kyralabs.pingogram.startup.FirstFrameSettings
+import dev.kyralabs.pingogram.startup.LoginHint
 import dev.kyralabs.pingogram.startup.SplashStateTrace
 import dev.kyralabs.pingogram.startup.StartupTrace.APPEARANCE_KNOWN
 import dev.kyralabs.pingogram.startup.StartupTrace.LOCK_KNOWN
+import dev.kyralabs.pingogram.startup.StartupTrace.LOGIN_ASSUMED
+import dev.kyralabs.pingogram.startup.StartupTrace.LOGIN_HINT_WRONG
 import dev.kyralabs.pingogram.startup.StartupTrace.LOGIN_KNOWN
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +51,7 @@ class MainActivityViewModel internal constructor(
     timeSource: TimeSource,
     private val chatLock: Lazy<ChatLockRepository>,
     private val splashTrace: SplashStateTrace = SplashStateTrace.None,
+    loginHint: StateFlow<Boolean?> = MutableStateFlow(false),
 ) : ViewModel() {
     // The locked chats are the shown account's, which the account registry names; asked for when the app first leaves
     // the screen, not while the activity is made, so its creation never waits for the registry's file
@@ -59,6 +63,7 @@ class MainActivityViewModel internal constructor(
         appLockRepository: AppLockRepository,
         passcodeRepository: PasscodeRepository,
         chatLock: dagger.Lazy<ChatLockRepository>,
+        loginHint: LoginHint,
     ) : this(
         authRepository,
         firstFrameSettings.appearance,
@@ -67,14 +72,25 @@ class MainActivityViewModel internal constructor(
         TimeSource.Monotonic,
         lazy { chatLock.get() },
         SplashStateTrace.Platform(),
+        loginHint.signedIn,
     )
 
     private val createdAt = timeSource.markNow()
 
-    private val mutableUiState = MutableStateFlow<MainActivityUiState>(MainActivityUiState.Loading)
+    private val login = MainLoginState(authRepository) { splashTrace.mark(LOGIN_HINT_WRONG) }
 
-    /** Whether the account is logged in, from the login steps or, for the splash screen, TDLib's current step. */
-    val uiState: StateFlow<MainActivityUiState> = mutableUiState.asStateFlow()
+    /**
+     * Whether the account is logged in, from the login steps or, for the splash screen, TDLib's current step; before
+     * TDLib answers, signed in where the shown account's sign-in hint says so ([loginKnown]).
+     */
+    val uiState: StateFlow<MainActivityUiState> = login.uiState
+
+    /**
+     * Whether [uiState] is TDLib's answer: what another app or a notification asked to open waits for it, as the
+     * screens it opens need the account. A start from the sign-in hint shows the app before
+     * (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`).
+     */
+    val loginKnown: StateFlow<Boolean> = login.known
 
     /**
      * The Appearance settings, then every change; null until they are read, once per process ([FirstFrameSettings]),
@@ -93,13 +109,19 @@ class MainActivityViewModel internal constructor(
         listOf(LOGIN_KNOWN, APPEARANCE_KNOWN, LOCK_KNOWN).forEach(splashTrace::begin)
         // Before the activity's first composition, which comes before the splash screen first asks: where TDLib already
         // knows the step, as in a warm start, the first frame shows the app instead of progress.
-        mutableUiState.takeCurrentStep(authRepository)
+        login.takeCurrentStep()
         viewModelScope.launch {
-            authRepository.authStep.mapNotNull { it.toMainActivityUiState() }.collect { mutableUiState.value = it }
+            authRepository.authStep.mapNotNull { it.toMainActivityUiState() }.collect(login::onAnswer)
         }
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            uiState.first { it != MainActivityUiState.Loading }
+            loginKnown.first { it }
             splashTrace.end(LOGIN_KNOWN)
+        }
+        // Undispatched: a hint already read applies before the first composition, which then shows the app.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            splashTrace.begin(LOGIN_ASSUMED)
+            if (loginHint.first { it != null } == true) login.assumeSignedIn()
+            splashTrace.end(LOGIN_ASSUMED)
         }
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             appearance.first { it != null }
@@ -216,7 +238,7 @@ class MainActivityViewModel internal constructor(
      * `Initializing`, which changes nothing, comes before TDLib's first step, so the steps that follow agree with it.
      */
     fun keepSplashScreen(): Boolean {
-        mutableUiState.takeCurrentStep(authRepository)
+        login.takeCurrentStep()
         val unknown =
             uiState.value == MainActivityUiState.Loading || appearance.value == null || lock.value == LockState.Unknown
         return unknown && createdAt.elapsedNow() < SPLASH_SCREEN_TIMEOUT
@@ -227,15 +249,6 @@ class MainActivityViewModel internal constructor(
     }
 }
 
-/**
- * While the login state is unknown, takes [authRepository]'s current step, as [MainActivityViewModel.keepSplashScreen]
- * explains.
- */
-private fun MutableStateFlow<MainActivityUiState>.takeCurrentStep(authRepository: AuthRepository) {
-    if (value != MainActivityUiState.Loading) return
-    authRepository.currentStep().toMainActivityUiState()?.let { compareAndSet(MainActivityUiState.Loading, it) }
-}
-
 /** A page something outside the app asks to open ([MainActivityViewModel.pageToOpen]). */
 sealed interface PageToOpen {
     /** Locked chats, from a locked chat's notification. */
@@ -243,6 +256,9 @@ sealed interface PageToOpen {
 
     /** Catch-up, from the Daily digest's notification (`REQUIREMENTS.md` FR-X23). */
     data object CatchUp : PageToOpen
+
+    /** The Downloads page, from the transfers notification while files download. */
+    data object Downloads : PageToOpen
 
     /** The Chats tab with its Focus switcher, from the Focus tile's long press. */
     data object FocusSwitcher : PageToOpen

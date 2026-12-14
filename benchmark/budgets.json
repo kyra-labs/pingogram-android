@@ -1,5 +1,5 @@
 {
-  "_comment": "The budgets of docs/PERFORMANCE.md §1 that the benchmarks measure, checked by tools/benchmark/compare.py. Change both together. Keys are <benchmark class>.<test> with * for any part of the name; values in ms unless named otherwise. The BaselineProfile tests (the build users get) carry §1's budgets; the CompilationNone tests (no profile, nothing compiled ahead) have looser limits of their own, never stricter than the profiled build's.",
+  "_comment": "The budgets of docs/PERFORMANCE.md §1 that the benchmarks measure, checked by tools/benchmark/compare.py. Change both together. Keys are <benchmark class>.<test> with * for any part of the name; values in ms unless named otherwise. The BaselineProfile tests (the build users get) carry §1's budgets; the CompilationNone tests (no profile, nothing compiled ahead) have looser limits of their own, never stricter than the profiled build's. The scroll benchmarks' frameDurationCpuMs P90 is reported, not budgeted (docs/adr/0051-scroll-p90-informational.md).",
   "StartupBenchmark.coldStartupBaselineProfile": {
     "timeToFullDisplayMs.median": 1200
   },
@@ -13,21 +13,17 @@
     "timeToFullDisplayMs.median": 400
   },
   "ChatListScrollBenchmark.*BaselineProfile": {
-    "frameDurationCpuMs.P90": 8,
     "frameDurationCpuMs.over32msFrames": 0,
     "frameOverrunMs.stutterPercent": 0.5
   },
   "ChatListScrollBenchmark.*CompilationNone": {
-    "frameDurationCpuMs.P90": 11,
     "frameDurationCpuMs.over32msFrames": 5,
     "frameOverrunMs.stutterPercent": 0.5
   },
   "ConversationScrollBenchmark.*BaselineProfile": {
-    "frameDurationCpuMs.P90": 10,
     "frameOverrunMs.stutterPercent": 0.5
   },
   "ConversationScrollBenchmark.*CompilationNone": {
-    "frameDurationCpuMs.P90": 10,
     "frameOverrunMs.stutterPercent": 0.5
   },
   "OpenChatBenchmark.*BaselineProfile": {

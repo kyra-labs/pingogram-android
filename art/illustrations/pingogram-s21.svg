@@ -6,7 +6,7 @@
 <g id="anim-imprint" data-pivot="120,126">
   <path id="anim-imprint/fill" class="slot-secondary-container" data-paint="fill" d="M86,108H154A18,18 0 0 1 172,126V126A18,18 0 0 1 154,144H86A18,18 0 0 1 68,126V126A18,18 0 0 1 86,108Z"/>
   <path id="anim-imprint/line" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M147,105.5L156.5,105.5A18,18 0 0 1 174.5,123.5L174.5,123.5A18,18 0 0 1 156.5,141.5L88.5,141.5A18,18 0 0 1 70.5,123.5L70.5,123.5A18,18 0 0 1 88.5,105.5L137.5,105.5"/>
-  <path id="anim-imprint/print" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M131,116L109,124L118,128L122,137Z"/>
+  <path id="anim-imprint/print" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M127.5,117.1L111.2,122.9C110.2,123.3 110.2,124.8 111.3,125.2L116.7,126.9C117.9,127.3 118.9,128.3 119.1,129.5L120.4,135.1C120.6,136.2 122.2,136.3 122.7,135.3L129.7,119.5C130.4,118.1 129,116.6 127.5,117.1Z"/>
 </g>
 <g id="anim-press" data-pivot="120,92">
   <path id="anim-press/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M84,88L77,94"/>

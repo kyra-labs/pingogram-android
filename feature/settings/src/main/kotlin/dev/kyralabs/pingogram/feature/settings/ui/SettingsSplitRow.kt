@@ -41,7 +41,7 @@ import dev.kyralabs.pingogram.feature.settings.R
 
 /**
  * A setting that is on or off and has a page of its own (`docs/DESIGN_SYSTEM.md` §13.10 "Split row", owner decision
- * 2026-11-19): its [icon] where it has one and [title] over [summary] at the start, then a chevron, a 1 dp divider in
+ * 2026-11-19): its [icon] where it has one and [title] over [summary] at the start, then a 1 dp divider in
  * `outlineVariant` and a [CheckSwitch]. Two touch targets: the text opens the page ([onOpen]; screen readers hear
  * "open [title]"), the switch toggles the setting in place with a `ToggleOn` or `ToggleOff` haptic, read as a switch
  * named [switchLabel].
@@ -83,7 +83,6 @@ internal fun SettingsSplitRow(
                 modifier = Modifier.clearAndSetSemantics {},
                 shapes = shapes,
                 leadingContent = icon?.let { { SettingsItemIcon(it) } },
-                trailingContent = { PageChevron() },
                 supportingContent = summary?.let { { Text(it) } },
                 colors = nestedItemColors(),
             ) { Text(title) }
@@ -110,8 +109,8 @@ internal fun SettingsSplitRow(
 }
 
 /**
- * A split row's end for a row that draws its own switch (a Focus profile's): the chevron, then the 1 dp divider in
- * `outlineVariant`, then [switch].
+ * A split row's end for a row that draws its own switch (a Focus profile's): the 1 dp divider in `outlineVariant`,
+ * then [switch].
  */
 @Composable
 internal fun SplitEnd(switch: @Composable () -> Unit) {
@@ -121,7 +120,6 @@ internal fun SplitEnd(switch: @Composable () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(spacing.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PageChevron()
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         switch()
     }

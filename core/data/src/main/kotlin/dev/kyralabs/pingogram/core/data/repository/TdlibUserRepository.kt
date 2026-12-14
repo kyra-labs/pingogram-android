@@ -58,6 +58,8 @@ class TdlibUserRepository
 
         override fun user(id: Long): Flow<User?> = store.state.map { it.users[id] }.distinctUntilChanged()
 
+        override fun knownUser(id: Long): User? = store.state.value.users[id]
+
         override suspend fun getUser(id: Long): Outcome<User> {
             val cached = store.state.value.users[id]
             if (cached != null) return Outcome.Success(cached)

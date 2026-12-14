@@ -7,7 +7,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.onFailure
+import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
@@ -15,6 +17,7 @@ import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.WallpaperRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,10 +33,14 @@ import javax.inject.Inject
 sealed interface AppearanceUiState {
     data object Loading : AppearanceUiState
 
-    /** The [settings], and how the chat list looks: its story rings and chat type icons ([chatList]). */
+    /**
+     * The [settings], how the chat list looks: its story rings and chat type icons ([chatList]), and the account's
+     * wallpapers for the "Chat wallpaper" row's summary ([wallpapers]).
+     */
     data class Content(
         val settings: AppearanceSettings,
         val chatList: ChatListSettings = ChatListSettings(),
+        val wallpapers: AccountWallpapers = AccountWallpapers(),
     ) : AppearanceUiState
 }
 
@@ -71,6 +78,16 @@ sealed interface AppearanceEvent {
         val bubbles: GroupBubbles,
     ) : AppearanceEvent
 
+    /** How much the conversation's top bar shows (`docs/DESIGN_SYSTEM.md` §13.5). */
+    data class SetChatHeaderStyle(
+        val style: ChatHeaderStyle,
+    ) : AppearanceEvent
+
+    /** "Shouts" turned on or off (`docs/DESIGN_SYSTEM.md` §13.6). */
+    data class SetShouts(
+        val show: Boolean,
+    ) : AppearanceEvent
+
     /** "Reset": the look's settings back to their defaults ([AppearanceSettings]'s). */
     data object Reset : AppearanceEvent
 
@@ -101,12 +118,14 @@ class AppearanceViewModel
     constructor(
         private val appearanceRepository: AppearanceRepository,
         private val chatListSettingsRepository: ChatListSettingsRepository,
+        wallpaperRepository: WallpaperRepository,
     ) : ViewModel() {
         val uiState: StateFlow<AppearanceUiState> =
-            combine<AppearanceSettings, ChatListSettings, AppearanceUiState>(
+            combine<AppearanceSettings, ChatListSettings, AccountWallpapers, AppearanceUiState>(
                 appearanceRepository.appearance,
                 chatListSettingsRepository.settings,
-            ) { settings, chatList -> AppearanceUiState.Content(settings, chatList) }
+                wallpaperRepository.defaults,
+            ) { settings, chatList, wallpapers -> AppearanceUiState.Content(settings, chatList, wallpapers) }
                 .stateIn(viewModelScope, SharingStarted.Eagerly, AppearanceUiState.Loading)
 
         private val effectChannel = Channel<AppearanceEffect>(Channel.BUFFERED)
@@ -131,6 +150,8 @@ class AppearanceViewModel
                 is AppearanceEvent.SetAmoled -> appearanceRepository.setAmoled(event.enabled)
                 is AppearanceEvent.SetContrast -> appearanceRepository.setContrast(event.contrast)
                 is AppearanceEvent.SetGroupBubbles -> appearanceRepository.setGroupBubbles(event.bubbles)
+                is AppearanceEvent.SetChatHeaderStyle -> appearanceRepository.setChatHeaderStyle(event.style)
+                is AppearanceEvent.SetShouts -> appearanceRepository.setShouts(event.show)
                 is AppearanceEvent.SetColorTheme -> saveColorTheme(event.option)
                 else -> null
             }
@@ -183,6 +204,8 @@ class AppearanceViewModel
                     { appearanceRepository.setChatWallpaper(target.chat.wallpaper) },
                     { appearanceRepository.setGroupBubbles(target.chat.groupBubbles) },
                     { appearanceRepository.setWallpaperDimming(target.chat.wallpaperDimming) },
+                    { appearanceRepository.setChatHeaderStyle(target.chat.headerStyle) },
+                    { appearanceRepository.setShouts(target.chat.shouts) },
                 )
             for (write in writes) {
                 val saved = write()

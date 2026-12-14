@@ -9,7 +9,6 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
-import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -74,7 +73,7 @@ class TabHeaderTitlesTest {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-                val expandedSize = MaterialTheme.experimentalTypography.displaySmallWide.fontSize
+                val expandedSize = pageTitleStyle(expanded = true).fontSize
                 TabHeader(
                     scrollBehavior = scrollBehavior,
                     title = { style ->

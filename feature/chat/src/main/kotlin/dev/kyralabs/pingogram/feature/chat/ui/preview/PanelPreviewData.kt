@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.preview
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.EmojiCategory
+import dev.kyralabs.pingogram.core.domain.model.EmojiKeyword
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.model.StickerFormat
@@ -76,6 +77,12 @@ internal object PanelPreviewData {
 
     /** Both tabs with content: recent emoji, two categories; recent stickers, a loaded set and one loading. */
     val content = EmojiPanelUiState(emoji = emoji, stickers = stickers)
+
+    /** The emoji suggested for ":cat", the exact keyword first. */
+    val emojiSuggestions =
+        listOf("😺" to "cat", "🐈" to "cat", "😸" to "cat face", "😹" to "cat joy", "🐱" to "cat face", "🙀" to "catty")
+            .map { (emoji, keyword) -> EmojiKeyword(emoji, keyword) }
+            .toImmutableList()
 
     /** A Telegram Premium subscriber's emoji tab: recent emoji, a loaded emoji pack and one loading, the groups. */
     val emojiPacks =

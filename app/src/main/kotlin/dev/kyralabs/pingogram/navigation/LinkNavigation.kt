@@ -67,12 +67,13 @@ internal fun OpenLinkEffect(
  * Opens the screen of a link's [target] (`docs/adr/0013-deep-links.md`); false for a notice, which has no screen
  * (`LinkViewModel` never hands one over).
  *
- * - A **chat** opens in the Chats tab's detail pane on expanded and wider windows ([besideList], [navigateToChat]),
- *   back on the Chats tab. On others it is pushed above the screen the link was tapped on, or, from another app
- *   ([fromOutside]), above the chat list, as from a notification, so back returns to the chat list. A link to the chat
- *   already open shows nothing new; one to a message of it opens the conversation at the message in its place, as
- *   "Show in chat" does. A **bot's start link** opens the bot's chat the same way, which `LinkViewModel` handed the
- *   start parameter to: its "Start" sends it once tapped, also in the conversation already open.
+ * - A **chat** opens in the Chats tab's pane ([navigateToChat]), back on the Chats tab, on expanded and wider windows
+ *   ([besideList]) and, from another app ([fromOutside]), on every window, over the list with one pane, as from a
+ *   notification, so back returns to the chat list. Otherwise it is pushed above the screen the link was tapped on.
+ *   A link to the chat already open shows nothing new; one to a message of it opens the conversation at the message
+ *   in its place, as "Show in chat" does. A **bot's start link** opens the bot's chat the same way, which
+ *   `LinkViewModel` handed the start parameter to: its "Start" sends it once tapped, also in the conversation already
+ *   open.
  * - A **user's profile** is pushed, and so is a group's or channel's **info** (`ChatInfoRoute`).
  * - **Contacts** and **Settings** switch tabs, a page of Settings is pushed above its tab; **Edit profile** and **New
  *   chat** are pushed; **search** opens with [onOpenSearch], docked or full screen as the window wants.
@@ -127,8 +128,8 @@ internal fun NavHostController.openLinkTarget(
 }
 
 /**
- * Opens the conversation of [target] in the Chats tab's detail pane where [besideList], or pushes it, [fromOutside]
- * above the chat list; nothing if it shows already.
+ * Opens the conversation of [target] in the Chats tab's pane where [besideList] or [fromOutside], or pushes it;
+ * nothing if it shows already.
  */
 private fun NavHostController.openLinkedChat(
     target: LinkTarget.Chat,
@@ -139,14 +140,11 @@ private fun NavHostController.openLinkedChat(
     val openChat = current?.takeIf { it.destination.hasRoute<ChatRoute>() }?.toRoute<ChatRoute>()
     val sameChat = openChat?.chatId == target.chatId
     if (sameChat && target.messageId == null) return
-    if (besideList) {
-        navigateToChat(target.chatId, target.messageId, besideList = true)
+    if (besideList || fromOutside) {
+        navigateToChat(target.chatId, target.messageId, inPane = true)
     } else {
         navigate(ChatRoute(target.chatId, target.messageId)) {
-            when {
-                sameChat -> popUpTo<ChatRoute> { inclusive = true }
-                fromOutside -> popUpTo(TopLevelDestination.Start.route)
-            }
+            if (sameChat) popUpTo<ChatRoute> { inclusive = true }
         }
     }
     // A link's `?t=` to a video plays it from there, above its conversation.

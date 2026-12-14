@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
 
 /**
  * What shows in the toolbar's place while the photo is zoomed in (board 25): the zoom level as a chip ("2.5×",
- * `labelLargeEmphasized` with tabular figures), which fades out a moment after the zoom last changed, above a pill on
+ * `labelLarge` with tabular figures), which fades out a moment after the zoom last changed, above a pill on
  * `mediaOverlay` with a mini-map of the photo, the part on screen outlined, and "Double-tap to fit". Shown while
  * [visible] and [zoom] is zoomed, fading in on the default and out on the fast effects spring. Hidden from screen
  * readers: the page says "Zoomed in", and its zoom actions are theirs. The mini-map is drawn in the draw phase, so
@@ -150,7 +150,7 @@ private fun ZoomLevel(zoom: ZoomState) {
                 .padding(horizontal = MaterialTheme.spacing.medium),
         color = onOverlay,
         maxLines = 1,
-        style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"),
+        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
     )
 }
 

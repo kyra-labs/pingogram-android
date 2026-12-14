@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.data.repository
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatAction
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
 import dev.kyralabs.pingogram.core.tdlib.TdError
@@ -22,7 +23,10 @@ import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-/** [TdlibChatRepository.deleteOptions] and [TdlibChatRepository.deleteChat], which follow [ChatDeletion]. */
+/**
+ * [TdlibChatRepository.deleteOptions], [TdlibChatRepository.abilities] and [TdlibChatRepository.deleteChat], which
+ * follow [ChatDeletion].
+ */
 class ChatDeletionTest {
     private val client = FakeTdlibClient()
 
@@ -48,9 +52,16 @@ class ChatDeletionTest {
         onlyForSelf: Boolean,
         forAll: Boolean,
         status: TdApi.ChatMemberStatus = memberStatus(),
+        canBeReported: Boolean = false,
     ) {
         val chat =
-            chat(id = CHAT_ID, type = type, canBeDeletedOnlyForSelf = onlyForSelf, canBeDeletedForAllUsers = forAll)
+            chat(
+                id = CHAT_ID,
+                type = type,
+                canBeDeletedOnlyForSelf = onlyForSelf,
+                canBeDeletedForAllUsers = forAll,
+                canBeReported = canBeReported,
+            )
         client.on(TdApi.GetChat::class, TdResult.Success(chat))
         client.on(TdApi.GetBasicGroup::class, TdResult.Success(basicGroup(id = BASIC_GROUP_ID, status = status)))
         client.on(TdApi.GetSupergroup::class, TdResult.Success(supergroup(id = SUPERGROUP_ID, status = status)))
@@ -175,6 +186,62 @@ class ChatDeletionTest {
             client.on(TdApi.GetSupergroup::class, failure(TdApiFixtures.floodWait(seconds = 3)))
 
             assertEquals(Outcome.Failure(DomainError.FloodWait(3)), repository().deleteOptions(CHAT_ID))
+        }
+
+    // abilities
+
+    @Test
+    fun `abilities of a reportable group the user can clear and leave`() =
+        runTest {
+            givenChat(supergroupChat, onlyForSelf = true, forAll = false, canBeReported = true)
+
+            assertEquals(
+                Outcome.Success(
+                    ChatAbilities(
+                        canBeReported = true,
+                        canClearHistory = true,
+                        delete = DeleteChatOptions(DeleteChatAction.Leave, canDeleteForEveryone = false),
+                    ),
+                ),
+                repository().abilities(CHAT_ID),
+            )
+        }
+
+    @Test
+    fun `an active secret chat cannot be cleared for self or reported`() =
+        runTest {
+            givenChat(secretChat, onlyForSelf = false, forAll = true)
+
+            assertEquals(
+                Outcome.Success(
+                    ChatAbilities(
+                        canBeReported = false,
+                        canClearHistory = false,
+                        delete = DeleteChatOptions(DeleteChatAction.Delete, canDeleteForEveryone = true),
+                    ),
+                ),
+                repository().abilities(CHAT_ID),
+            )
+        }
+
+    @Test
+    fun `abilities are read from TDLib each time, as no update reports them`() =
+        runTest {
+            givenChat(privateChat, onlyForSelf = true, forAll = true)
+            val repository = repository()
+            repository.abilities(CHAT_ID)
+            givenChat(privateChat, onlyForSelf = true, forAll = true, canBeReported = true)
+
+            assertEquals(true, (repository.abilities(CHAT_ID) as? Outcome.Success)?.value?.canBeReported)
+            assertEquals(listOf("GetChat($CHAT_ID)", "GetChat($CHAT_ID)"), client.sent.map { it.describe() })
+        }
+
+    @Test
+    fun `abilities map a chat TDLib does not know to NotFound`() =
+        runTest {
+            client.on(TdApi.GetChat::class, failure(TdApi.Error(400, "Chat not found")))
+
+            assertEquals(Outcome.Failure(DomainError.NotFound), repository().abilities(CHAT_ID))
         }
 
     // deleteChat: private and secret chats

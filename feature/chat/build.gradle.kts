@@ -12,6 +12,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.savedstate)
     // Plays voice messages and music from TDLib's local files (ui/player); see the catalog entry.
     implementation(libs.media3.exoplayer)
+    // Their media session and notification while they play on in the background (NA-01); see the catalog entry.
+    implementation(libs.media3.session)
     // Records round video messages (ui/videonote, docs/adr/0032-round-video-messages.md): CameraX's VideoCapture and
     // Recorder, its preview in camera-compose's CameraXViewfinder. The same CameraX as feature:scanner's.
     implementation(libs.camerax.camera2)
@@ -26,6 +28,9 @@ dependencies {
         exclude(group = "com.google.j2objc", module = "j2objc-annotations")
         exclude(group = "org.checkerframework", module = "checker-qual")
     }
+
+    // Tapping what plays in its notification opens its chat at the message, as a message's notification does.
+    implementation(projects.core.notifications)
 
     // ChatViewModel is tested against fakes of the domain repositories and a fake clock; core:testing's fakes of the
     // app's language and the device's language detection among them, and assertAccessible for the export page.

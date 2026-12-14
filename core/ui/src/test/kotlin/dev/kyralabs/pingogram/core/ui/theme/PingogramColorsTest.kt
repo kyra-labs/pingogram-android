@@ -135,6 +135,19 @@ class PingogramColorsTest {
     }
 
     @Test
+    fun `with AMOLED black an incoming bubble keeps its dark theme tone, apart from the black page`() {
+        Contrast.entries.forEach { contrast ->
+            val scheme = brandColorScheme(dark = true, contrast)
+            val amoled = scheme.withAmoledSurfaces()
+
+            val bubble = pingogramColors(amoled, dark = true, amoledBlack = true).incomingBubble.container
+
+            assertEquals(pingogramColors(scheme, dark = true).incomingBubble.container, bubble, contrast.name)
+            assertNotEquals(amoled.background, bubble, contrast.name)
+        }
+    }
+
+    @Test
     fun `an outgoing bubble accents with its content color where primary loses contrast`() {
         val scheme = brandColorScheme(dark = false, Contrast.High)
         val outgoing = pingogramColors(scheme, dark = false).outgoingBubble

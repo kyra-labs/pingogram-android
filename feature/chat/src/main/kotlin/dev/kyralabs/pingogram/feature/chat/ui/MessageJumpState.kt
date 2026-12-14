@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Measurable
@@ -69,6 +70,22 @@ internal class MessageJumpState(
         private set
 
     private var takenAnchor: Int = NO_ANCHOR
+
+    /** The anchor [hidesFor] last decided for, and whether the list hides for it. */
+    private var decidedAnchor: Int = NO_ANCHOR
+    private var hides: Boolean = false
+
+    /** Whether the list hides for [anchorId]: [decide] while it waits, then the decision the list moved with. */
+    internal fun hidesFor(
+        anchorId: Int,
+        decide: () -> Boolean,
+    ): Boolean {
+        val moved = Snapshot.withoutReadObservation { movedToAnchor } == anchorId
+        if (moved && decidedAnchor == anchorId) return hides
+        hides = decide()
+        decidedAnchor = anchorId
+        return hides
+    }
 
     /**
      * Takes anchor [anchorId] up, once: the list glides there when its entry is on screen ([onScreen]), otherwise it
@@ -312,7 +329,8 @@ private class AnchorPlacementNode(
 
 /**
  * Hides the list while it waits to move to [anchor] after measuring its items ([FollowListAnchor]): one frame when it
- * first shows them, so it never draws them elsewhere first. Read in the draw phase.
+ * first shows them, so it never draws them elsewhere first. Read in the draw phase. Decided once the list moved to the
+ * anchor ([MessageJumpState.hidesFor]), so an update of the items looks for no unread divider among them.
  */
 internal fun Modifier.hideUntilAnchored(
     anchor: ListAnchor,
@@ -321,8 +339,10 @@ internal fun Modifier.hideUntilAnchored(
 ): Modifier {
     val target = anchor.target
     val waits =
-        target is AnchorTarget.Message ||
-            (target == AnchorTarget.Unread && items.any { it is ChatItem.UnreadDivider })
+        state.hidesFor(anchor.id) {
+            target is AnchorTarget.Message ||
+                (target == AnchorTarget.Unread && items.any { it is ChatItem.UnreadDivider })
+        }
     return if (waits) graphicsLayer { alpha = if (state.movedToAnchor == anchor.id) 1f else 0f } else this
 }
 

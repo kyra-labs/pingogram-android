@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.domain.model.UserStatus
 import dev.kyralabs.pingogram.core.domain.model.UserType
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import java.time.Instant
 
 /** Domain models for the chat list's tests, with defaults for everything a test does not care about. */
@@ -70,6 +71,7 @@ object ChatListFixtures {
         hasProtectedContent = false,
         messageAutoDeleteTime = 0,
         permissions = ChatPermissions.All,
+        lists = lists.toImmutableSet(),
     )
 
     fun message(

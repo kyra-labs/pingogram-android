@@ -44,7 +44,6 @@ internal fun SettingsHomeGroups(
         SettingsGroup(
             title = stringResource(group.title),
             footer = group.footer?.let { stringResource(it) },
-            category = group.category,
         ) {
             entries.forEach { entry ->
                 item(key = entry.title) { shapes ->

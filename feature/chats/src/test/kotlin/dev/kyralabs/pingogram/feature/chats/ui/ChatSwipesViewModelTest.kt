@@ -51,17 +51,6 @@ class ChatSwipesViewModelTest {
         }
 
     @Test
-    fun `follows whether the folder row starts with the Feed tab`() =
-        runTest {
-            ChatSwipesViewModel(settings, compact).swipes.test {
-                assertEquals(true, awaitItem().feedTab)
-
-                settings.settings.value = ChatListSettings(showFeedTab = false)
-                assertEquals(ChatSwipes(feedTab = false), awaitItem())
-            }
-        }
-
-    @Test
     fun `follows whether rows are compact`() =
         runTest {
             ChatSwipesViewModel(settings, compact).swipes.test {
@@ -91,6 +80,28 @@ class ChatSwipesViewModelTest {
 
                 settings.settings.value = ChatListSettings(showFolderTabCounters = false)
                 assertEquals(ChatSwipes(folderCounters = false), awaitItem())
+            }
+        }
+
+    @Test
+    fun `follows whether folder tab counters include muted chats`() =
+        runTest {
+            ChatSwipesViewModel(settings, compact).swipes.test {
+                assertEquals(false, awaitItem().folderCountersIncludeMuted)
+
+                settings.settings.value = ChatListSettings(folderTabCountersIncludeMuted = true)
+                assertEquals(ChatSwipes(folderCountersIncludeMuted = true), awaitItem())
+            }
+        }
+
+    @Test
+    fun `follows whether the folder tabs sit at the bottom`() =
+        runTest {
+            ChatSwipesViewModel(settings, compact).swipes.test {
+                assertEquals(false, awaitItem().folderTabsAtBottom)
+
+                settings.settings.value = ChatListSettings(folderTabsAtBottom = true)
+                assertEquals(ChatSwipes(folderTabsAtBottom = true), awaitItem())
             }
         }
 

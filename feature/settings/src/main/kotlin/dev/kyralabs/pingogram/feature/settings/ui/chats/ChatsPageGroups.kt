@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.domain.model.SendKeys
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
+import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroupScope
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsRow
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSplitRow
 import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
@@ -172,8 +173,8 @@ internal fun VoiceMessagesGroup(
 
 /**
  * "Chat list": the rows of Swipe actions, with the two swipes' actions as its summary, and of Chats shown first, then
- * "Drafts button", Unanswered's rows (`REQUIREMENTS.md` FR-X22), "Compact chat list" (FR-X19), "Notes and names on
- * this phone" (FR-X20), and the rows of Muted words (FR-X21) and Cleanup suggestions (FR-X24).
+ * "Drafts button", "Catch up", Unanswered's rows (`REQUIREMENTS.md` FR-X22), "Compact chat list" (FR-X19), "Notes and
+ * names on this phone" (FR-X20), and the rows of Muted words (FR-X21) and Cleanup suggestions (FR-X24).
  */
 @Composable
 internal fun ChatListBehaviorGroup(
@@ -189,7 +190,6 @@ internal fun ChatListBehaviorGroup(
                 shapes = shapes,
                 supportingContent = { Text(swipeActionsSummary(chatList)) },
                 onClick = pages.onOpenSwipeActions,
-                opensPage = true,
             )
         }
         item { shapes ->
@@ -204,6 +204,7 @@ internal fun ChatListBehaviorGroup(
                 onCheckedChange = { onEvent(ChatsPageEvent.SetShowDraftsButton(it)) },
             )
         }
+        catchUpItem(chatList.showCatchUp, onEvent)
         unansweredItems(state.unanswered, onEvent)
         item { shapes ->
             SwitchItem(
@@ -237,7 +238,23 @@ internal fun ChatListBehaviorGroup(
     }
 }
 
-/** A row that opens another page: its title over its summary, ending in a chevron. */
+/** "Catch up": whether the Chats tab's header offers Catch-up, on by default. */
+private fun SettingsGroupScope.catchUpItem(
+    shown: Boolean,
+    onEvent: (ChatsPageEvent) -> Unit,
+) {
+    item { shapes ->
+        SwitchItem(
+            title = stringResource(R.string.settings_catch_up),
+            summary = stringResource(R.string.settings_catch_up_summary),
+            checked = shown,
+            shapes = shapes,
+            onCheckedChange = { onEvent(ChatsPageEvent.SetShowCatchUp(it)) },
+        )
+    }
+}
+
+/** A row that opens another page: its title over its summary. */
 @Composable
 private fun PageRow(
     title: Int,
@@ -250,7 +267,6 @@ private fun PageRow(
         shapes = shapes,
         supportingContent = { Text(stringResource(summary)) },
         onClick = onClick,
-        opensPage = true,
     )
 }
 

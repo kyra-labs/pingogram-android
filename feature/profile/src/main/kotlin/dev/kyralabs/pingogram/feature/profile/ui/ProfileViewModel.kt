@@ -31,6 +31,7 @@ import dev.kyralabs.pingogram.core.domain.repository.SecretChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserProfileRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.domain.repository.WebViewSupportRepository
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.ProfileRoute
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
@@ -120,6 +121,7 @@ class ProfileViewModel internal constructor(
     private val searchRepository: SearchRepository,
     private val idVisibility: IdVisibilityRepository,
     private val miniAppSettings: MiniAppSettingsRepository,
+    private val webView: WebViewSupportRepository,
     private val clock: WallClock,
     private val timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
@@ -138,6 +140,7 @@ class ProfileViewModel internal constructor(
         searchRepository: SearchRepository,
         idVisibility: IdVisibilityRepository,
         miniAppSettings: MiniAppSettingsRepository,
+        webView: WebViewSupportRepository,
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
@@ -154,6 +157,7 @@ class ProfileViewModel internal constructor(
         searchRepository,
         idVisibility,
         miniAppSettings,
+        webView,
         clock,
         timePatterns,
         dispatcher,
@@ -419,8 +423,9 @@ class ProfileViewModel internal constructor(
 
     /**
      * "Open app" (`docs/adr/0044-mini-apps.md`): the bot's main Mini App in its private chat, only while Settings'
-     * "Mini Apps" is on; a bot restricted for the user shows Telegram's reason, and TDLib is not asked for the Mini
-     * App. Where the bot cannot be read (no network), its error shows and nothing opens.
+     * "Mini Apps" is on and Android System WebView runs them (asked only then); a bot restricted for the user shows
+     * Telegram's reason, and TDLib is not asked for the Mini App. Where the bot cannot be read (no network), its error
+     * shows and nothing opens.
      */
     private fun openMiniApp() {
         val name = (uiState.value as? ProfileUiState.Content)?.actions?.miniAppBotName ?: return
@@ -431,6 +436,7 @@ class ProfileViewModel internal constructor(
             effectChannel.send(
                 when {
                     !miniAppSettings.enabled.first() -> ProfileEffect.MiniAppsOff
+                    !webView.runsMiniApps() -> ProfileEffect.MiniAppsNeedWebView
                     bot is Outcome.Failure -> ProfileEffect.ShowError(bot.error)
                     restriction.isNotEmpty() -> ProfileEffect.MiniAppRestricted(restriction)
                     else -> ProfileEffect.OpenMiniApp(route)

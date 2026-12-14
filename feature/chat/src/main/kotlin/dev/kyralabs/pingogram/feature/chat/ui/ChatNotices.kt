@@ -18,25 +18,36 @@ import dev.kyralabs.pingogram.feature.chat.ui.voice.voiceNoticeActionLabel
  * chat, after saving one file ([SelectionEffect.Saved.open]) it opens the file (a snackbar follows if no app can, the
  * text [onAction] returns), before the storage permission it goes
  * on to ask for it, after a refusal it opens the app's settings; the same for the microphone a voice message needs.
- * "Mini Apps are off" ([ChatEffect.MiniAppsOff]) offers "Settings", which runs [openMiniAppSettings] (Settings →
- * Chats), where the app gives it. A snackbar with an action stays until it is dismissed or replaced (Material's
- * default). Returns once the snackbar is gone.
+ * "Mini Apps are off" ([ChatEffect.MiniAppsOff]) offers "Settings" (Settings → Chats), and an outdated WebView
+ * ([ChatEffect.MiniAppsNeedWebView]) "Update" (its app page), each running [miniAppAction], where the app gives it. A
+ * snackbar with an action stays until it is dismissed or replaced (Material's default). Returns once the snackbar is
+ * gone.
  */
 internal suspend fun SnackbarHostState.showNotice(
     message: String,
     effect: ChatEffect,
     resources: Resources,
-    openMiniAppSettings: (() -> Unit)? = null,
+    miniAppAction: (() -> Unit)? = null,
     onAction: (ChatEffect) -> String,
 ) {
-    // "Mini Apps are off" offers Settings → Chats where the app can open it (LocalMiniAppSettingsLauncher).
-    val settings = openMiniAppSettings.takeIf { effect == ChatEffect.MiniAppsOff }
-    val label = if (settings != null) R.string.bot_mini_apps_settings else actionLabelOf(effect)
+    // Settings → Chats (LocalMiniAppSettingsLauncher) or WebView's app page (LocalWebViewUpdateLauncher).
+    val miniAppLabel = miniAppActionLabel(effect)
+    val miniApp = miniAppAction.takeIf { miniAppLabel != null }
+    val label = if (miniApp != null) miniAppLabel else actionLabelOf(effect)
     val performed = showSnackbar(message, label?.let(resources::getString)) == SnackbarResult.ActionPerformed
-    val next = if (performed && settings == null) onAction(effect) else ""
-    if (performed) settings?.invoke()
+    val next = if (performed && miniApp == null) onAction(effect) else ""
+    if (performed) miniApp?.invoke()
     if (next.isNotEmpty()) showSnackbar(next)
 }
+
+/** The action of a Mini App's snackbar that the app gives: "Settings" or "Update"; null for other effects. */
+@StringRes
+private fun miniAppActionLabel(effect: ChatEffect): Int? =
+    when (effect) {
+        ChatEffect.MiniAppsOff -> R.string.bot_mini_apps_settings
+        ChatEffect.MiniAppsNeedWebView -> R.string.bot_mini_apps_update_webview
+        else -> null
+    }
 
 /** The action of [effect]'s snackbar; null where it has none. */
 @StringRes
@@ -92,16 +103,80 @@ internal fun Context.selectionNotice(
             resources.getString(R.string.save_downloading)
         }
 
+        is SelectionEffect.Saved, is SelectionEffect.SavedToGallery,
+        SelectionEffect.SaveFailed, SelectionEffect.GallerySaveFailed,
+        -> {
+            savedNotice(effect, resources)
+        }
+    }
+
+/**
+ * One snackbar once a save ended (`docs/DESIGN_SYSTEM.md` §6 "Selection mode"): "Saved to Downloads", "5 files saved to
+ * Downloads", "3 photos and videos saved to the gallery", "4 of 5 files saved to Downloads" where some could not be,
+ * that none could be, or that they went into Download/Pingogram instead of an unreachable folder ([fellBackNotice]).
+ */
+private fun savedNotice(
+    effect: SelectionEffect,
+    resources: Resources,
+): String =
+    when (effect) {
         is SelectionEffect.Saved -> {
-            if (effect.count == 1) {
-                resources.getString(R.string.save_done)
-            } else {
-                resources.getQuantityString(R.plurals.save_done_many, effect.count, effect.count)
+            when {
+                effect.unreachableFolder != null -> {
+                    fellBackNotice(effect, effect.unreachableFolder, resources)
+                }
+
+                effect.count < effect.of -> {
+                    resources.getQuantityString(R.plurals.save_done_partial, effect.of, effect.count, effect.of)
+                }
+
+                effect.count == 1 -> {
+                    resources.getString(R.string.save_done)
+                }
+
+                else -> {
+                    resources.getQuantityString(R.plurals.save_done_many, effect.count, effect.count)
+                }
             }
         }
 
-        SelectionEffect.SaveFailed -> {
+        is SelectionEffect.SavedToGallery -> {
+            if (effect.count < effect.of) {
+                resources.getQuantityString(R.plurals.save_gallery_partial, effect.of, effect.count, effect.of)
+            } else {
+                resources.getQuantityString(R.plurals.save_gallery_done, effect.count, effect.count)
+            }
+        }
+
+        SelectionEffect.GallerySaveFailed -> {
+            resources.getString(R.string.save_gallery_failed)
+        }
+
+        else -> {
             resources.getString(R.string.save_failed)
+        }
+    }
+
+/**
+ * "Couldn't reach Holiday; saved to Download/Pingogram" (`docs/DESIGN_SYSTEM.md` §6 "Downloads", "Folder and gallery"):
+ * the files [effect] counts went there because the folder chosen for Downloads, [folder], could not be reached.
+ */
+private fun fellBackNotice(
+    effect: SelectionEffect.Saved,
+    folder: String,
+    resources: Resources,
+): String =
+    when {
+        effect.count < effect.of -> {
+            resources.getQuantityString(R.plurals.save_fell_back_partial, effect.of, folder, effect.count, effect.of)
+        }
+
+        effect.count == 1 -> {
+            resources.getString(R.string.save_fell_back, folder)
+        }
+
+        else -> {
+            resources.getQuantityString(R.plurals.save_fell_back_many, effect.count, folder, effect.count)
         }
     }
 

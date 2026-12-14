@@ -97,7 +97,7 @@ internal fun AccountCard(
                     Text(
                         text = stringResource(R.string.settings_account_username, it),
                         color = colors.onPrimaryContainer,
-                        style = MaterialTheme.typography.bodyMediumEmphasized.userContent,
+                        style = MaterialTheme.typography.bodyMedium.userContent,
                     )
                 }
                 // "Premium" for Telegram Premium subscribers, a status and never an offer (REQUIREMENTS.md §1.2).

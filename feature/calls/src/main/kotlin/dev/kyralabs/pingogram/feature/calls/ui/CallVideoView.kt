@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -42,8 +43,9 @@ internal fun CallVideoView(
     onSink: (VideoFrameSink?) -> Unit,
     modifier: Modifier = Modifier,
     fit: Boolean = false,
+    createRenderer: (String) -> CallVideoRenderer = ::TextureRenderer,
 ) {
-    val renderer = remember(name) { TextureRenderer(name) }
+    val renderer = remember(name) { createRenderer(name) }
     DisposableEffect(renderer) { onDispose(renderer::release) }
     // Only while the screen is started: a call screen in the background (picture-in-picture aside) draws nothing, and
     // without a remote sink the engine does not even receive the other side's video.
@@ -53,12 +55,25 @@ internal fun CallVideoView(
         onSink(renderer)
         onStopOrDispose { if (SinkOwners.release(owner, renderer)) onSink(null) }
     }
-    val aspect = if (fit) renderer.frameAspect.floatValue else 0f
-    AndroidView(
-        factory = { context -> TextureView(context).apply { surfaceTextureListener = renderer.surface } },
-        update = { renderer.setMirror(mirror) },
-        modifier = if (aspect > 0f) modifier.wrapContentSize().aspectRatio(aspect) else modifier,
-    )
+    val aspect = if (fit) renderer.frameAspect else 0f
+    // Switching slots (e.g. Self -> Remote on answer) creates a new renderer, so recreate the TextureView to attach.
+    key(renderer) {
+        AndroidView(
+            factory = { context -> TextureView(context).apply { surfaceTextureListener = renderer.surface } },
+            update = { renderer.setMirror(mirror) },
+            modifier = if (aspect > 0f) modifier.wrapContentSize().aspectRatio(aspect) else modifier,
+        )
+    }
+}
+
+/** Per-view renderer driving a [TextureView] surface and accepting decoded video frames. */
+internal interface CallVideoRenderer : VideoFrameSink {
+    val surface: TextureView.SurfaceTextureListener
+    val frameAspect: Float
+
+    fun setMirror(mirror: Boolean)
+
+    fun release()
 }
 
 /** A video's place on one screen (its activity): views of the same [name] there feed the same sink. */
@@ -72,11 +87,11 @@ private data class SinkOwner(
  * it. Read and written on the main thread, in effects.
  */
 private object SinkOwners {
-    private val holders = HashMap<SinkOwner, TextureRenderer>()
+    private val holders = HashMap<SinkOwner, CallVideoRenderer>()
 
     fun take(
         owner: SinkOwner,
-        renderer: TextureRenderer,
+        renderer: CallVideoRenderer,
     ) {
         holders[owner] = renderer
     }
@@ -84,7 +99,7 @@ private object SinkOwners {
     /** True if [renderer] held [owner]'s sink, which it now gives back. */
     fun release(
         owner: SinkOwner,
-        renderer: TextureRenderer,
+        renderer: CallVideoRenderer,
     ): Boolean {
         if (holders[owner] !== renderer) return false
         holders.remove(owner)
@@ -105,16 +120,18 @@ private object CallEgl {
  */
 private class TextureRenderer(
     name: String,
-) : VideoFrameSink {
+) : CallVideoRenderer {
     private val renderer = EglRenderer(name)
 
     /** Its view's surface, and its setting up and taking down. */
-    val surface = RendererSetup(EglSurfaceRenderer(renderer))
+    override val surface = RendererSetup(EglSurfaceRenderer(renderer))
     private val pool = ConcurrentLinkedQueue<ByteBuffer>()
     private val frameRate = FrameRateCounter(name)
 
     /** The frames' width over height as shown (rotation applied), 0 before the first; written only when it changes. */
-    val frameAspect = mutableFloatStateOf(0f)
+    private val aspect = mutableFloatStateOf(0f)
+
+    override val frameAspect: Float get() = aspect.floatValue
 
     override fun onFrame(
         i420: ByteArray,
@@ -139,9 +156,9 @@ private class TextureRenderer(
                 buffer.plane(lumaSize + chromaSize, chromaSize),
                 chromaWidth,
             ) { pool.offer(buffer) }
-        val aspect =
+        val nextAspect =
             if (rotationDegrees % HALF_TURN == 0) width.toFloat() / height else height.toFloat() / width
-        if (frameAspect.floatValue != aspect) frameAspect.floatValue = aspect
+        if (aspect.floatValue != nextAspect) aspect.floatValue = nextAspect
         val now = System.nanoTime()
         val frame = VideoFrame(planes, rotationDegrees, now)
         renderer.onFrame(frame)
@@ -167,9 +184,9 @@ private class TextureRenderer(
                 limit(offset + size)
             }.slice()
 
-    fun setMirror(mirror: Boolean) = surface.setMirror(mirror)
+    override fun setMirror(mirror: Boolean) = surface.setMirror(mirror)
 
-    fun release() = surface.release()
+    override fun release() = surface.release()
 }
 
 /** WebRTC's [EglRenderer] as [RendererSetup] drives it, drawing with the process's one EGL context ([CallEgl]). */

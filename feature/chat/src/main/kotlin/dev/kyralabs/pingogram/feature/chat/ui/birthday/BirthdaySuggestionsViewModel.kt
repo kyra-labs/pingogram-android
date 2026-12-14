@@ -161,5 +161,5 @@ data class BirthdayAnswers(
     override fun toString() = "BirthdayAnswers(declined=${declined.size}, accepting=$accepting, …)"
 }
 
-/** The conversation's birthday suggestions' answers; null in previews and screenshots, where cards wait for one. */
-internal val LocalBirthdaySuggestions = staticCompositionLocalOf<BirthdaySuggestionsHost?> { null }
+/** Where the conversation's birthday cards get their answers; null in previews and screenshots, where they wait. */
+internal val LocalBirthdaySuggestions = staticCompositionLocalOf<BirthdaySuggestionsSource?> { null }

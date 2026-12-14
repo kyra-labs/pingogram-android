@@ -29,8 +29,9 @@ import org.robolectric.annotation.Config
 /**
  * Goldens of the attach menu on a compact phone, light and dark (`docs/TESTING.md`): the attach sheet, the preview of
  * photos and videos (one still being prepared) and of files, the poll form with a quiz, and photos and a file being
- * uploaded; the files' preview also on an expanded window, and the attach sheet at 200% font scale, where options go
- * into the overflow menu. Inspection mode, so Coil shows solid colors for the images ([PreviewImages]). Brand colors.
+ * uploaded; the files' preview and the attach sheet also on an expanded window, and the attach sheet on a narrow
+ * phone and at 200% font scale, where its options wrap into more rows. Inspection mode, so Coil shows solid colors
+ * for the images ([PreviewImages]). Brand colors.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -52,12 +53,20 @@ class AttachScreenshotTest(
     @Test
     @Config(qualifiers = EXPANDED)
     fun expanded() {
-        // The sheet keeps its maximum width on wide windows; one state shows it.
-        assumeTrue(stateName == "previewFiles")
+        // The sheets keep their maximum width on wide windows; the attach menu's options fit on one row there.
+        assumeTrue(stateName == "previewFiles" || stateName == "attachMenu")
         capture("expanded", ThemeMode.Light)
     }
 
-    /** At 200% font scale the options that do not fit go into the group's overflow menu (`REQUIREMENTS.md` §6.3). */
+    /** On a narrow phone the attach menu's options wrap into more rows, all in sight. */
+    @Test
+    @Config(qualifiers = NARROW)
+    fun narrow() {
+        assumeTrue(stateName == "attachMenu")
+        capture("narrow", ThemeMode.Light)
+    }
+
+    /** At 200% font scale the attach menu's options wrap into more rows, labels whole (`REQUIREMENTS.md` §6.3). */
     @Test
     @Config(fontScale = FONT_SCALE_200)
     fun fontScale200() {

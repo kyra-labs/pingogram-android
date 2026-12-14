@@ -97,13 +97,13 @@ class StickerSetSheetScreenshotTest {
         themeMode: ThemeMode,
         state: StickerSetSheetUiState,
     ) = composeRule.captureScreen(javaClass, name, themeMode) {
-        SheetSurface { StickerSetContent(state, onEvent = {}, onShare = {}, onClose = {}) }
+        SheetSurface { StickerSetContent(state, onEvent = {}, onLink = {}, onClose = {}) }
     }
 
     private fun captureAudit(variant: ScreenshotVariant) =
         composeRule.captureScreen(javaClass, variant.goldenName, variant) {
             SheetSurface {
-                StickerSetContent(StickerSetSheetPreviewStates.notAdded, onEvent = {}, onShare = {}, onClose = {})
+                StickerSetContent(StickerSetSheetPreviewStates.notAdded, onEvent = {}, onLink = {}, onClose = {})
             }
         }
 }

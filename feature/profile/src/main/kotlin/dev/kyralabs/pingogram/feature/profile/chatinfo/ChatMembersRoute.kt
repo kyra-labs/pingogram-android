@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.domain.model.GroupKind
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
@@ -20,7 +21,8 @@ import kotlinx.coroutines.launch
 /**
  * The members page of the route's group or channel: hoists its [ChatMembersViewModel] and handles its effects. A
  * member's profile opens through [onOpenProfile], a chat (a removed channel) through [onOpenChat], the rights page of a
- * member through [onOpenRights]; what was done and errors are snackbars, the newest replacing the one shown.
+ * member through [onOpenRights], adding people through [onAddMembers] (with whether the chat is a channel); what was
+ * done and errors are snackbars, the newest replacing the one shown.
  */
 @Composable
 internal fun ChatMembersRoute(
@@ -29,6 +31,7 @@ internal fun ChatMembersRoute(
     onOpenChat: (chatId: Long) -> Unit,
     onOpenRights: (userId: Long, restrict: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onAddMembers: (isChannel: Boolean) -> Unit = {},
     viewModel: ChatMembersViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -79,5 +82,6 @@ internal fun ChatMembersRoute(
         onBack = onBack,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
+        onAddMembers = { onAddMembers(state.kind == GroupKind.Channel) },
     )
 }

@@ -102,18 +102,18 @@ private fun CheckupCard(
             ) {
                 Text(
                     stringResource(R.string.settings_privacy_checkup),
-                    style = MaterialTheme.typography.labelMediumEmphasized,
+                    style = MaterialTheme.typography.labelMedium,
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(spacing.medium),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (sentence.before.isNotEmpty()) {
-                        Text(sentence.before, style = MaterialTheme.typography.titleMediumEmphasized)
+                        Text(sentence.before, style = MaterialTheme.typography.titleMedium)
                     }
                     Text(sentence.count, style = MaterialTheme.experimentalTypography.displaySmallCondensed)
                     if (sentence.after.isNotEmpty()) {
-                        Text(sentence.after, style = MaterialTheme.typography.titleMediumEmphasized)
+                        Text(sentence.after, style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -174,14 +174,16 @@ internal fun StorageCard(
             Row(
                 modifier = Modifier.semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.spacedBy(spacing.small),
-                verticalAlignment = Alignment.Bottom,
             ) {
+                // The label sits on the size's baseline, not at the bottom of its taller line.
                 Text(
                     Formatter.formatShortFileSize(context, usage.filesSize + usage.databaseSize),
+                    modifier = Modifier.alignByBaseline(),
                     style = MaterialTheme.experimentalTypography.displaySmallCondensed.numericContent,
                 )
                 Text(
                     stringResource(R.string.settings_storage_used_on_device),
+                    modifier = Modifier.alignByBaseline(),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -217,7 +219,7 @@ private fun CheckupTags(open: List<PrivacySetting>) {
                     Modifier
                         .background(colors.onPrimaryContainer.copy(alpha = TAG_ALPHA), CircleShape)
                         .padding(horizontal = spacing.medium, vertical = spacing.extraSmall),
-                style = MaterialTheme.typography.labelMediumEmphasized,
+                style = MaterialTheme.typography.labelMedium,
             )
         }
     }
@@ -257,7 +259,7 @@ private fun StorageParts(parts: List<StoragePart>) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(spacing.medium).background(part.color, MaterialTheme.shapes.extraSmall))
-            Text(part.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMediumEmphasized)
+            Text(part.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Text(part.size, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.numericContent)
         }
     }

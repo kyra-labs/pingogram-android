@@ -368,18 +368,27 @@ sealed interface ProfileEffect {
         val userId: Long,
     ) : ProfileEffect
 
+    /** What a bot's "Open app" leads to: its Mini App, or a snackbar saying why it does not open. */
+    sealed interface MiniApp : ProfileEffect
+
     /** Open the bot's Mini App screen ([route]), which asks before anything loads. */
     data class OpenMiniApp(
         val route: MiniAppRoute,
-    ) : ProfileEffect
+    ) : MiniApp
 
     /** "Open app" while Settings' "Mini Apps" is off: a snackbar says Pingogram can't open it. */
-    data object MiniAppsOff : ProfileEffect
+    data object MiniAppsOff : MiniApp
+
+    /**
+     * "Open app" while Android System WebView is too old to run Mini Apps (`docs/adr/0044-mini-apps.md` point 5):
+     * nothing opens, and a snackbar asks to update WebView, with "Update", which opens its app page.
+     */
+    data object MiniAppsNeedWebView : MiniApp
 
     /** The bot is restricted for the user: a snackbar shows Telegram's [reason], nothing opens. */
     data class MiniAppRestricted(
         val reason: String,
-    ) : ProfileEffect
+    ) : MiniApp
 
     /** An action failed: a snackbar shows the error's text, none for [DomainError.Silent]. Errors are never dialogs. */
     data class ShowError(

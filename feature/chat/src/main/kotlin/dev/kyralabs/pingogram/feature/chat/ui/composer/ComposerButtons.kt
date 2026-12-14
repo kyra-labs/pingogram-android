@@ -171,23 +171,6 @@ private fun Modifier.longPress(
 }
 
 /**
- * The attach button at the start of the composer's pill: a "+" in a 48 dp touch target, whose state layer morphs
- * while pressed. It opens the attach menu ([onAttach]).
- */
-@Composable
-internal fun AttachButton(onAttach: () -> Unit) {
-    IconButton(
-        onClick = onAttach,
-        shapes = IconButtonDefaults.shapes(),
-    ) {
-        Icon(
-            painter = painterResource(UiR.drawable.ic_add),
-            contentDescription = stringResource(R.string.attach),
-        )
-    }
-}
-
-/**
  * The button that saves an edit, in the send button's place and as large: a round filled icon button with a check, in
  * the Expressive shapes that morph as it is pressed.
  */

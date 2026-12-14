@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,10 @@ import dev.kyralabs.pingogram.core.ui.component.folderIconDrawable
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.theme.growInHorizontally
+import dev.kyralabs.pingogram.core.ui.theme.popIn
+import dev.kyralabs.pingogram.core.ui.theme.popOut
+import dev.kyralabs.pingogram.core.ui.theme.shrinkOutHorizontally
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
@@ -77,9 +82,6 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * @param enabled false disables every tab and its menu, e.g. in selection mode.
  * @param onMarkAllAsRead called with the folder's id, or null for "All chats".
  * @param onEditFolder called with the folder's id, or null for "All chats"; null leaves "Edit folder" out.
- * @param feedTab the Channel feed's tab ([FeedTabButton]), first in the row unless Appearance → Chat list turned it
- *   off ([ChatSwipes.feedTab]); null while the user follows fewer than 2 channels.
- * @param onOpenFeed opens the Channel feed.
  */
 @Suppress("LongParameterList") // The tabs and their selection, and their menu's two actions.
 @Composable
@@ -91,8 +93,6 @@ internal fun FolderTabs(
     enabled: Boolean = true,
     onMarkAllAsRead: (Int?) -> Unit = {},
     onEditFolder: ((Int?) -> Unit)? = null,
-    feedTab: FeedTab? = null,
-    onOpenFeed: () -> Unit = {},
 ) {
     val menu = remember { FolderTabMenuState() }
     val canEditFolders = onEditFolder != null
@@ -126,11 +126,6 @@ internal fun FolderTabs(
                 Modifier.padding(horizontal = MaterialTheme.spacing.small, vertical = MaterialTheme.spacing.extraSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The Channel feed's tab starts the row, outside the scrolling folders: it opens a view, not a list.
-            if (feedTab != null && LocalChatSwipes.current.feedTab) {
-                FeedTabButton(feedTab, onOpen = onOpenFeed, enabled = enabled)
-                if (tabs.isNotEmpty()) Spacer(Modifier.width(MaterialTheme.spacing.extraSmall))
-            }
             // As wide as its chips, or the room left beside "Edit folders", then scrolling.
             Box(Modifier.weight(1f, fill = false).folderTabMenuContainer(menu)) {
                 FolderButtonGroup(tabs, selectedFolderId, onSelect, tabMenu, barColor = barColor)
@@ -169,8 +164,8 @@ private fun FolderButtonGroup(
     val enabled = tabMenu.enabled
     val colors = folderButtonColors()
     val labels = tabs.map { it.label() }
-    val counters = LocalChatSwipes.current.folderCounters
-    val descriptions = tabs.map { tabDescription(it, counters) }
+    val swipes = LocalChatSwipes.current
+    val descriptions = tabs.map { tabDescription(it, swipes) }
     val scroll =
         rememberTabScroll(
             tabs.size,
@@ -283,8 +278,9 @@ private fun FolderToggleButton(
     colors: ToggleButtonColors,
     interactionSource: MutableInteractionSource,
 ) {
-    val style = LocalChatSwipes.current.folderTabStyle
-    val unread = if (LocalChatSwipes.current.folderCounters) tab.unreadCount else 0
+    val swipes = LocalChatSwipes.current
+    val style = swipes.folderTabStyle
+    val unread = tab.shownUnreadCount(swipes)
     ToggleButton(
         checked = selected,
         onCheckedChange = { onSelect(tab.folderId) },
@@ -296,10 +292,10 @@ private fun FolderToggleButton(
         val showsLabel = style != FolderTabStyle.Icon || selected
         val badge = tabBadgeColors(selected, colors)
         if (style != FolderTabStyle.Text) {
-            if (showsLabel || unread == 0) {
+            if (showsLabel) {
                 TabIcon(tab)
             } else {
-                BadgedBox(badge = { TabBadge(unread, badge.first, badge.second) }) { TabIcon(tab) }
+                BadgedBox(badge = { TabBadge(unread, badge.first, badge.second, inline = false) }) { TabIcon(tab) }
             }
         }
         if (showsLabel) {
@@ -313,14 +309,7 @@ private fun FolderToggleButton(
                 maxLines = 1,
                 style = if (selected) typography.labelLargeEmphasized else typography.labelLarge,
             )
-            if (unread > 0) {
-                TabBadge(
-                    count = unread,
-                    containerColor = badge.first,
-                    contentColor = badge.second,
-                    modifier = Modifier.padding(start = MaterialTheme.spacing.small),
-                )
-            }
+            TabBadge(count = unread, containerColor = badge.first, contentColor = badge.second, inline = true)
         }
     }
 }
@@ -362,16 +351,38 @@ private fun tabBadgeColors(
 /** TDLib's icon name of the main list, the "All chats" tab's symbol. */
 private const val ALL_CHATS_ICON = "All"
 
+/**
+ * A tab's unread count, [inline] after its name or on its icon (audit MM-07): it pops in and out ([popIn], [popOut]),
+ * beside the name with the tab's width growing and shrinking with it, and the count rolls ([RollingCount]). At rest
+ * it is the badge alone, or nothing at 0 ([AnimatedOnChange]).
+ */
 @Composable
 private fun TabBadge(
     count: Int,
     containerColor: Color,
     contentColor: Color,
-    modifier: Modifier = Modifier,
+    inline: Boolean,
 ) {
-    Badge(modifier = modifier, containerColor = containerColor, contentColor = contentColor) {
-        Text(stringResource(R.string.chat_list_unread_count, count))
+    val badge: @Composable (Int) -> Unit = { shown ->
+        Badge(
+            modifier = if (inline) Modifier.padding(start = MaterialTheme.spacing.small) else Modifier,
+            containerColor = containerColor,
+            contentColor = contentColor,
+        ) { RollingCount(shown) { stringResource(R.string.chat_list_unread_count, it) } }
     }
+    AnimatedOnChange(
+        target = count,
+        key = { it > 0 },
+        animated = { transition ->
+            val motion = MaterialTheme.motionScheme
+            transition.AnimatedVisibility(
+                visible = { it > 0 },
+                // Beside the name the button's width follows the badge; on the icon it pops in place.
+                enter = if (inline) growInHorizontally(motion) + popIn(motion) else popIn(motion),
+                exit = if (inline) shrinkOutHorizontally(motion) + popOut(motion) else popOut(motion),
+            ) { badge(if (transition.targetState > 0) transition.targetState else transition.currentState) }
+        },
+    ) { if (it > 0) badge(it) }
 }
 
 @Composable
@@ -383,16 +394,16 @@ private fun FolderTab.label(): String =
         is FolderTab.KeywordAlerts -> stringResource(R.string.chat_list_keyword_alerts)
     }
 
-/** "Work, 2 unread chats" for screen readers; the name alone without a count or with [counters] off. */
+/** "Work, 2 unread chats" for screen readers; the name alone without a count or with counters off. */
 @Composable
 @ReadOnlyComposable
 private fun tabDescription(
     tab: FolderTab,
-    counters: Boolean,
+    swipes: ChatSwipes,
 ): String {
     val label = tab.label()
-    if (tab.unreadCount == 0 || !counters) return label
-    val count = tab.unreadCount
+    val count = tab.shownUnreadCount(swipes)
+    if (count == 0) return label
     val unread = LocalResources.current.getQuantityString(R.plurals.chat_list_a11y_unread_chats, count, count)
     return stringResource(R.string.chat_list_a11y_tab, label, unread)
 }

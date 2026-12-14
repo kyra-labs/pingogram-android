@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.feature.chat.navigation.pinnedMessagesScreen
 import dev.kyralabs.pingogram.feature.chat.navigation.scheduledMessagesScreen
 import dev.kyralabs.pingogram.feature.miniapp.navigation.navigateToMiniApp
 import dev.kyralabs.pingogram.feature.settings.navigation.chatWallpaperScreen
+import dev.kyralabs.pingogram.feature.settings.navigation.navigateToChatWallpaper
 
 /**
  * The pushed conversation and the pages of a chat pushed above what opens them, with the shared axis on X. The chat
@@ -20,7 +21,8 @@ import dev.kyralabs.pingogram.feature.settings.navigation.chatWallpaperScreen
  * conversation's bar, also in the Chats tab's detail pane) and its pinned messages (from the pinned bar). The next
  * unread channel takes the read one's place, and the next unread forum topic the read topic's
  * ([navigateToChatInPlace]). "Export chat" opens from a profile or an info page
- * (`docs/adr/0021-chat-export.md`). [openMedia] opens a photo, video or GIF of the conversation in the media viewer.
+ * (`docs/adr/0021-chat-export.md`). [openMedia] opens a photo, video or GIF of the conversation, or of its pinned
+ * messages' page, in the media viewer; profiles, chats and threads that pinned messages name open above their page.
  */
 internal fun NavGraphBuilder.chatScreens(
     navController: NavHostController,
@@ -34,6 +36,7 @@ internal fun NavGraphBuilder.chatScreens(
         onOpenProfile = navController::navigateToProfile,
         onOpenChatInfo = navController::navigateToChatInfo,
         onOpenScheduledMessages = navController::navigateToScheduledMessages,
+        onOpenWallpaper = navController::navigateToChatWallpaper,
         onOpenNextChat = { navController.navigateToChatInPlace(it) },
         onOpenNextTopic = { navController.navigateToChatInPlace(it) },
         onOpenMessage = { chatId, messageId -> navController.navigate(ChatRoute(chatId, messageId = messageId)) },
@@ -42,7 +45,12 @@ internal fun NavGraphBuilder.chatScreens(
     chatExportScreen(onBack = { navController.popBackStack() })
     chatWallpaperScreen(onBack = { navController.popBackStack() })
     scheduledMessagesScreen(onBack = { navController.popBackStack() })
-    pinnedMessagesScreen(onBack = { navController.popBackStack() })
+    pinnedMessagesScreen(
+        onBack = { navController.popBackStack() },
+        onOpenMedia = openMedia,
+        onOpenProfile = navController::navigateToProfile,
+        onOpenChat = { route -> navController.navigate(route) },
+    )
     // The bookmarks kept on this phone, from Settings › On this phone and Saved Messages (LocalBookmarksLauncher).
     bookmarksScreen(
         onBack = { navController.popBackStack() },

@@ -22,13 +22,13 @@ import javax.inject.Inject
 /**
  * [AudioPlayer] on Media3's [ExoPlayer], playing files TDLib has downloaded (no network module).
  *
- * The player lives on a thread of its own, started and built there on the first [play], so a conversation nobody
- * plays anything in costs nothing. Every call from the main thread is posted to it and returns at once, [release]
+ * The player lives on a thread of its own, started and built there on the first [play] after [release], so the app
+ * costs nothing while nothing plays. Every call from the main thread is posted to it and returns at once, [release]
  * above all: ExoPlayer's release waits, on the thread that calls it, until its playback thread has released the codec
  * and the audio track, for up to half a second, which on the main thread held up the frames after leaving a
- * conversation; its looper quits once the release's last events are handled ([releaseAndQuitLooper]). What the player
- * does by itself comes back to the main thread for [listener], unless the main thread has put another file in the
- * player, emptied or released it since ([generation]).
+ * conversation (which releases it); its looper quits once the release's last events are handled
+ * ([releaseAndQuitLooper]). What the player does by itself comes back to the main thread for [listener], unless the
+ * main thread has put another file in the player, emptied or released it since ([generation]).
  *
  * The main thread never asks the player where it is: [positionMillis] moves on from the position the player last
  * reported ([PlaybackClock]), which it reports whenever it starts or stops advancing, jumps or learns the file's
@@ -36,9 +36,9 @@ import javax.inject.Inject
  *
  * It holds audio focus while it plays: music ExoPlayer's own, a voice message a transient one ([SpeechFocus]), so the
  * music of another app pauses for it and plays on after it; speech pauses when another app talks over it or a call
- * starts, music only gets quieter. It pauses when headphones are unplugged. It plays only while the conversation is
- * started: playing on in the background would need a media session in a foreground service. Voice messages play at the
- * earpiece while the phone is held to the ear ([RaiseToListen]), and skip their silences where the user chose so
+ * starts, music only gets quieter. It pauses when headphones are unplugged. It plays on in the background, where the
+ * media session keeps the app running (`PlaybackService`). Voice messages play at the earpiece while the phone is held
+ * to the ear and the conversation is [onScreen] ([RaiseToListen]), and skip their silences where the user chose so
  * (Media3's own silence skipping, `REQUIREMENTS.md` FR-X4, [SkipSilence]; never for music), which is Media3's
  * [UnstableApi], hence the opt-in. They play at the [speed] the conversation sets; music at 1×.
  */
@@ -84,6 +84,18 @@ internal class ExoAudioPlayer
                 field = speed
                 onPlayer { if (kind == AudioKind.Speech) it.setPlaybackSpeed(speed) }
             }
+
+        /** The kind of what is in the player, for raise to listen; null while nothing is. */
+        private var playingKind: AudioKind? = null
+
+        override var onScreen = true
+            set(onScreen) {
+                field = onScreen
+                raiseToListen.follow(listensRaised)
+            }
+
+        /** Whether the phone held to the ear plays at the earpiece: a voice message plays, its chat on screen. */
+        private val listensRaised get() = onScreen && playingKind == AudioKind.Speech
 
         override val positionMillis: Long get() = clock.positionAt(SystemClock.elapsedRealtime())
 
@@ -160,12 +172,9 @@ internal class ExoAudioPlayer
         ) {
             val generation = ++generation
             clock = PlaybackClock.startingAt(positionMillis, SystemClock.elapsedRealtime())
-            if (kind == AudioKind.Speech) {
-                raiseToListen.start()
-                skipSilence.follow(onSkipSilenceChanged)
-            } else {
-                raiseToListen.stop()
-            }
+            playingKind = kind
+            raiseToListen.follow(listensRaised)
+            if (kind == AudioKind.Speech) skipSilence.follow(onSkipSilenceChanged)
             val handler =
                 playerHandler
                     ?: Handler(HandlerThread(THREAD_NAME).apply { start() }.looper).also { playerHandler = it }
@@ -210,6 +219,7 @@ internal class ExoAudioPlayer
         override fun stop() {
             val generation = ++generation
             clock = PlaybackClock.Empty
+            playingKind = null
             raiseToListen.stop()
             onPlayer {
                 playerGeneration = generation
@@ -220,7 +230,7 @@ internal class ExoAudioPlayer
         }
 
         override fun release() {
-            listener = null
+            playingKind = null
             raiseToListen.release()
             skipSilence.release()
             generation++
@@ -343,3 +353,6 @@ private val AudioKind.attributes: AudioAttributes
                     AudioKind.Music -> C.AUDIO_CONTENT_TYPE_MUSIC
                 },
             ).build()
+
+/** Watches the phone held to the ear while [listens], else lets go. */
+private fun RaiseToListen.follow(listens: Boolean) = if (listens) start() else stop()

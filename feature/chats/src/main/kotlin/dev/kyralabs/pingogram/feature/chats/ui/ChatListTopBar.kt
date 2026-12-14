@@ -25,7 +25,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -50,12 +49,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -67,12 +69,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.TabHeader
 import dev.kyralabs.pingogram.core.ui.component.tabHeaderActionSize
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.ui.focus.LocalChatListFocus
@@ -101,6 +105,7 @@ internal fun ChatListScreenTopBar(
                 scrollBehavior = scrollBehavior,
                 onClearSelection = clearSelection,
                 onOpenArchive = { onEvent(ChatListEvent.OpenArchive) },
+                onMarkAllMentionsRead = { onEvent(ChatListEvent.MarkAllMentionsRead) },
                 summary = summary,
                 actions = headerActions,
             )
@@ -143,6 +148,7 @@ internal fun ChatListTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
     onClearSelection: () -> Unit,
     onOpenArchive: () -> Unit = {},
+    onMarkAllMentionsRead: () -> Unit = {},
     summary: () -> ChatListSummary = { ChatListSummary() },
     actions: ChatListHeaderActions? = null,
 ) {
@@ -169,6 +175,9 @@ internal fun ChatListTopBar(
         Column(Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth)) {
             TabHeader(
                 scrollBehavior = scrollBehavior,
+                // Room between the status line or the Catch-up chip (expanded), or the actions (collapsed), and the
+                // folder tabs on the list's sheet below.
+                modifier = Modifier.padding(bottom = MaterialTheme.spacing.small),
                 title = { style ->
                     SelectionTitle(
                         title = stringResource(R.string.chat_list_title),
@@ -194,11 +203,12 @@ internal fun ChatListTopBar(
                 actions = {
                     if (selectedCount == null) {
                         state.hiddenArchive?.let { HiddenArchiveButton(it, onOpenArchive) }
-                        HeaderMentionsButton(summary, onClick = { actions?.openMentions?.invoke() })
+                        HeaderMentionsButton(summary, { actions?.openMentions?.invoke() }, onMarkAllMentionsRead)
                         if (LocalChatSwipes.current.draftsButton) {
                             HeaderDraftsButton(summary, onClick = { actions?.openDrafts?.invoke() })
                         }
                         HeaderUnansweredButton(summary, onClick = { actions?.openUnanswered?.invoke() })
+                        HeaderDownloadsButton(onClick = { actions?.openDownloads?.invoke() })
                         HeaderSearchButton(actions)
                         HeaderAccountButton(summary, actions)
                     }
@@ -322,12 +332,10 @@ private fun HiddenArchiveButton(
         },
         badge = {
             if (count > 0) {
-                // The row's muted surfaceVariant would vanish on the button's secondaryContainer: its own secondary
-                // role stays muted beside the unread badges in primary.
-                Badge(
-                    containerColor = MaterialTheme.colorScheme.secondary,
-                    contentColor = MaterialTheme.colorScheme.onSecondary,
-                ) { Text(unreadCountText(count)) }
+                // Muted, as the archive row's badge, on the button's secondaryContainer as on a selected row.
+                val (container, content) =
+                    MaterialTheme.colorScheme.unreadBadgeColors(muted = true, onSelectedRow = true)
+                Badge(containerColor = container, contentColor = content) { Text(unreadCountText(count)) }
             }
         },
     ) { Icon(painterResource(UiR.drawable.ic_archive), contentDescription = null) }
@@ -347,23 +355,31 @@ internal fun TopBarAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     description: (() -> String)? = null,
+    onLongClick: (() -> Unit)? = null,
+    customActions: (() -> List<CustomAccessibilityAction>)? = null,
     badge: (@Composable () -> Unit)? = null,
     icon: @Composable () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
+        enableUserInput = onLongClick == null,
     ) {
         // 48 dp tonal circles (docs/DESIGN_SYSTEM.md §13.2).
         val size = tabHeaderActionSize()
-        Box(modifier) {
+        Box(modifier.longPressAction(onLongClick, haptics)) {
             FilledTonalIconButton(
                 onClick = onClick,
                 modifier =
                     Modifier
                         .size(size)
-                        .semantics { contentDescription = description?.invoke() ?: label },
+                        .semantics {
+                            contentDescription = description?.invoke() ?: label
+                            val extra = customActions?.invoke().orEmpty()
+                            if (extra.isNotEmpty()) this.customActions = extra
+                        },
                 shapes = IconButtonDefaults.shapes(),
                 content = icon,
             )
@@ -397,7 +413,8 @@ private fun ClearSelectionButton(onClick: () -> Unit) {
  * an expressive loading indicator, in the status line's place under the header's title. It grows in and out on the
  * motion scheme's springs, keeping its
  * last text while it leaves, and screen readers announce each change. Connected, it takes no space. Not [animated]
- * (hidden), the indicator's place stays empty, so the pill keeps its size and draws no frames.
+ * (hidden), the indicator's place stays empty, so the pill keeps its size and draws no frames. While the animations
+ * around it are paused (the list under a conversation and on its way out), the indicator holds still.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -432,7 +449,7 @@ internal fun ConnectionPill(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val indicator = Modifier.size(MaterialTheme.sizes.inlineProgressIndicator)
-                    if (animated) LoadingIndicator(indicator) else Spacer(indicator)
+                    if (animated) PausableLoadingIndicator(indicator) else Spacer(indicator)
                     Text(
                         text = stringResource(status.labelRes()),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

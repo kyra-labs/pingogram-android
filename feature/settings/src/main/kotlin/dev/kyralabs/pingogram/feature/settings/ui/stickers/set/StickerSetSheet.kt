@@ -69,6 +69,8 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.account.StepProgress
+import dev.kyralabs.pingogram.feature.settings.ui.stickers.StickerSetLinkActions
+import dev.kyralabs.pingogram.feature.settings.ui.stickers.copyStickerSetLink
 import dev.kyralabs.pingogram.feature.settings.ui.stickers.shareStickerSet
 import dev.kyralabs.pingogram.feature.settings.ui.stickers.stickerCount
 import dev.kyralabs.pingogram.feature.settings.ui.stickers.stickerKindTexts
@@ -78,7 +80,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The destination of a sticker set (`StickerSetRoute`): [StickerSetSheet] for its [StickerSetSheetViewModel], over the
  * screen it was opened from. [onClose] leaves the destination once the sheet closed; [share] hands the set's link to
- * Android's share sheet.
+ * Android's share sheet, and [copy] copies it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,6 +88,7 @@ internal fun StickerSetSheetRoute(
     onClose: () -> Unit,
     viewModel: StickerSetSheetViewModel = hiltViewModel(),
     share: Context.(name: String, kind: StickerSetKind) -> Unit = Context::shareStickerSet,
+    copy: Context.(name: String, kind: StickerSetKind) -> Unit = Context::copyStickerSetLink,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState =
@@ -96,8 +99,13 @@ internal fun StickerSetSheetRoute(
     StickerSetSheet(
         state = state,
         onEvent = viewModel::onEvent,
-        onShare = { name ->
-            context.share(name, (state as? StickerSetSheetUiState.Content)?.kind ?: StickerSetKind.Stickers)
+        onLink = { action ->
+            (state as? StickerSetSheetUiState.Content)?.let { set ->
+                when (action) {
+                    StickerSetLinkAction.Share -> context.share(set.name, set.kind)
+                    StickerSetLinkAction.Copy -> context.copy(set.name, set.kind)
+                }
+            }
         },
         onClose = { scope.launch { sheetState.hide() }.invokeOnCompletion { currentOnClose() } },
         onDismiss = { currentOnClose() },
@@ -112,13 +120,13 @@ internal fun StickerSetSheetRoute(
 internal fun StickerSetSheet(
     state: StickerSetSheetUiState,
     onEvent: (StickerSetSheetEvent) -> Unit,
-    onShare: (name: String) -> Unit,
+    onLink: (StickerSetLinkAction) -> Unit,
     onClose: () -> Unit,
     onDismiss: () -> Unit,
     sheetState: SheetState,
 ) {
     PingogramBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        StickerSetContent(state, onEvent, onShare, onClose)
+        StickerSetContent(state, onEvent, onLink, onClose)
     }
 }
 
@@ -130,7 +138,7 @@ internal fun StickerSetSheet(
 internal fun StickerSetContent(
     state: StickerSetSheetUiState,
     onEvent: (StickerSetSheetEvent) -> Unit,
-    onShare: (name: String) -> Unit,
+    onLink: (StickerSetLinkAction) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -157,7 +165,7 @@ internal fun StickerSetContent(
                 }
 
                 is StickerSetSheetUiState.Content -> {
-                    StickerSetDetails(step, onEvent, onShare)
+                    StickerSetDetails(step, onEvent, onLink)
                 }
 
                 is StickerSetSheetUiState.Failed -> {
@@ -170,13 +178,14 @@ internal fun StickerSetContent(
 
 /**
  * The set: its title (a heading, user content) over how many stickers it has, its stickers in a grid (animated ones
- * playing within the app's limit), then why a change failed, the progress, "Share" and "Add stickers" or "Remove".
+ * playing within the app's limit), then why a change failed, the progress, "Share", "Copy link" and "Add stickers" or
+ * "Remove".
  */
 @Composable
 private fun StickerSetDetails(
     state: StickerSetSheetUiState.Content,
     onEvent: (StickerSetSheetEvent) -> Unit,
-    onShare: (name: String) -> Unit,
+    onLink: (StickerSetLinkAction) -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
     Column(Modifier.fillMaxWidth()) {
@@ -202,7 +211,7 @@ private fun StickerSetDetails(
                         stickerKindTexts(state.kind).run { if (state.isInstalled) sheetRemoving else sheetAdding },
                     ),
             )
-            SetActions(state, onEvent, onShare)
+            SetActions(state, onEvent, onLink)
         }
     }
 }
@@ -255,13 +264,16 @@ private fun SetSticker(sticker: Sticker) {
     }
 }
 
-/** "Share" (a `TextButton`) at the start; "Add stickers" (a default `Button`) or "Remove" (`error`) at the end. */
+/**
+ * "Share" and "Copy link" (`TextButton`s) at the start, for a set with a link; "Add stickers" (a default `Button`) or
+ * "Remove" (`error`) at the end.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SetActions(
     state: StickerSetSheetUiState.Content,
     onEvent: (StickerSetSheetEvent) -> Unit,
-    onShare: (name: String) -> Unit,
+    onLink: (StickerSetLinkAction) -> Unit,
 ) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
@@ -270,31 +282,32 @@ private fun SetActions(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (state.name.isNotEmpty()) {
-            TextButton(onClick = { onShare(state.name) }, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.sticker_set_share), style = MaterialTheme.typography.labelLarge)
-            }
+            StickerSetLinkActions(onLink)
         } else {
             Box {}
         }
-        if (state.isInstalled) {
-            TextButton(
-                onClick = { onEvent(StickerSetSheetEvent.Remove) },
-                enabled = !state.isChanging,
-                shapes = ButtonDefaults.shapes(),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text(stringResource(R.string.sticker_set_remove), style = MaterialTheme.typography.labelLarge)
-            }
-        } else {
-            Button(
-                onClick = { onEvent(StickerSetSheetEvent.Add) },
-                enabled = !state.isChanging,
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Text(
-                    stringResource(stickerKindTexts(state.kind).sheetAdd),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
-                )
+        // At the end of its row, even on a row of its own once the font is large.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            if (state.isInstalled) {
+                TextButton(
+                    onClick = { onEvent(StickerSetSheetEvent.Remove) },
+                    enabled = !state.isChanging,
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(stringResource(R.string.sticker_set_remove), style = MaterialTheme.typography.labelLarge)
+                }
+            } else {
+                Button(
+                    onClick = { onEvent(StickerSetSheetEvent.Add) },
+                    enabled = !state.isChanging,
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(
+                        stringResource(stickerKindTexts(state.kind).sheetAdd),
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                    )
+                }
             }
         }
     }

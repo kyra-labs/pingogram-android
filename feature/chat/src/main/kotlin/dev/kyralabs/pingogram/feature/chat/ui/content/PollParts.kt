@@ -49,6 +49,7 @@ import dev.kyralabs.pingogram.core.domain.model.Poll
 import dev.kyralabs.pingogram.core.domain.model.PollMedia
 import dev.kyralabs.pingogram.core.domain.model.PollOption
 import dev.kyralabs.pingogram.core.domain.model.richMediaId
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.link.appLink
 import dev.kyralabs.pingogram.core.ui.link.rememberAppLinkListener
@@ -123,7 +124,7 @@ internal fun PollPhoto(
 }
 
 /**
- * The kicker ("POLL · MULTIPLE ANSWERS", `labelMediumEmphasized` in the accent), the question (`titleMedium`) and the
+ * The kicker ("POLL · MULTIPLE ANSWERS", `labelMedium` in the accent), the question (`titleMedium`) and the
  * description with its formatting (`bodyMedium`), all as user content but the kicker.
  */
 @Composable
@@ -138,7 +139,7 @@ internal fun PollHeader(
         Text(
             text = pollKickerShown(resources, poll, locale),
             color = colors.accent,
-            style = MaterialTheme.typography.labelMediumEmphasized,
+            style = MaterialTheme.typography.labelMedium,
         )
         Text(
             text = poll.question.text,
@@ -350,7 +351,7 @@ private fun AddOptionConfirm(
     ) { sending ->
         if (sending) {
             Box(Modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
-                LoadingIndicator(
+                PausableLoadingIndicator(
                     modifier = Modifier.size(MaterialTheme.sizes.inlineProgressIndicator),
                     color = colors.accent,
                 )

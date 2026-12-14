@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.domain.model.StickerFormat
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
@@ -45,6 +46,28 @@ class MessageContentInteractionTest {
         composeRule.onNode(hasContentDescription("Photo") and hasClickAction()).performClick()
 
         assertEquals(listOf("open"), calls)
+    }
+
+    @Test
+    fun `tapping a sticker of a set opens the set, which screen readers hear as its action`() {
+        setContent { MessageSticker(ContentPreviewData.sticker(StickerFormat.Webp), onOpenSet = { calls += "set" }) }
+
+        composeRule
+            .onNode(hasContentDescription("🦆 Sticker") and hasClickAction())
+            .assert(SemanticsMatcher("labelled") { it.config[SemanticsActions.OnClick].label == "View sticker set" })
+            .performClick()
+
+        assertEquals(listOf("set"), calls)
+    }
+
+    @Test
+    fun `a sticker outside any set is not clickable`() {
+        setContent { MessageSticker(ContentPreviewData.sticker(StickerFormat.Webp)) }
+
+        composeRule
+            .onNode(
+                hasContentDescription("🦆 Sticker"),
+            ).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
     }
 
     @Test

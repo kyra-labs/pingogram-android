@@ -2,12 +2,18 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.first
 
 /**
  * A view model of the conversation that is made only once the user first asks for what it does: a sheet or dialog most
@@ -37,6 +43,11 @@ internal class OnDemand<E>(
             waiting += event
             requested.value = true
         }
+    }
+
+    /** Asks for the view model with no event for it: something is about to read it ([read]). */
+    fun request() {
+        requested.value = true
     }
 
     /** From now on events go to [to], the waiting ones first; null again once it leaves. */
@@ -73,4 +84,27 @@ internal fun <E, VM : ViewModel> OnDemand<E>.viewModelOrNull(
         onDispose { attach(null) }
     }
     return viewModel
+}
+
+/**
+ * The view model [create] makes, made where something first reads it rather than with the screen: reading it asks for
+ * it, so the screen's own uses of it ([isRequested], [viewModelOrNull]) start from the next frame. [create] gives the
+ * same instance wherever it is called: the same key in the same view model store.
+ */
+@Composable
+internal fun <VM : ViewModel> OnDemand<*>.read(create: @Composable () -> VM): VM {
+    val viewModel = create()
+    SideEffect { request() }
+    return viewModel
+}
+
+/** Asks for the view model once [wanted], read as snapshot state, first holds; at once if it already does. */
+@Composable
+internal fun OnDemand<*>.RequestWhen(wanted: () -> Boolean) {
+    val currentWanted by rememberUpdatedState(wanted)
+    LaunchedEffect(this) {
+        if (isRequested) return@LaunchedEffect
+        snapshotFlow { currentWanted() }.first { it }
+        request()
+    }
 }

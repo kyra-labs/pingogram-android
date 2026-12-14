@@ -66,13 +66,21 @@
     <string name="settings_section_colors">Colors</string>
     <!-- Settings → Appearance → Theme (docs/adr/0016-color-themes.md): the color theme: wallpaper colors or a basic color. -->
     <!-- Settings → Appearance → Chat appearance (REQUIREMENTS.md FR-S1): how conversations look. The row on Appearance shows the
-         text size, the corners and the wallpaper, e.g. "110% text · Very rounded · No wallpaper" -->
+         text size and the corners, e.g. "110% text · Very rounded" (the wallpaper has its own row) -->
     <string name="settings_chat_appearance">Chat appearance</string>
     <string name="settings_section_chats">Chats</string>
-    <string name="settings_chat_appearance_summary">%1$s text · %2$s · %3$s</string>
+    <string name="settings_chat_appearance_summary">%1$s text · %2$s</string>
+    <!-- Settings → Appearance → Chats: the row that opens the account's wallpaper page, its summary what conversations show. -->
+    <string name="settings_chat_wallpaper_row">Chat wallpaper</string>
     <string name="settings_chat_section_messages">Messages</string>
     <!-- Experimental UI only (docs/DESIGN_SYSTEM.md §13.6): how the bubbles of a group's people are colored. -->
     <string name="settings_group_bubbles">Group bubbles</string>
+    <!-- Whether a group message of one short word in capitals ("YES", "SHIP!") shows large, without a bubble
+         (docs/DESIGN_SYSTEM.md §13.6). -->
+    <string name="settings_shouts">Shouts</string>
+    <string name="settings_shouts_summary">A short word in capitals in a group shows large, without a bubble</string>
+    <!-- The sample shout in the setting's preview: one word of at most six characters, in capitals. -->
+    <string name="settings_shouts_sample">YES!</string>
     <!-- Experimental UI's Appearance page (docs/DESIGN_SYSTEM.md §13.10): the top bar's button that puts the look's settings back to their defaults -->
     <string name="settings_appearance_reset">Reset</string>
     <string name="settings_appearance_reset_done">Appearance reset</string>
@@ -83,12 +91,17 @@
     <string name="settings_wallpaper_colors_off">Wallpaper colors are off</string>
     <!-- Opens the Theme page, with every theme and its preview -->
     <string name="settings_color_theme_all">All themes</string>
-    <string name="settings_group_bubbles_automatic">Automatic</string>
-    <string name="settings_group_bubbles_automatic_summary">Colorful in groups of up to 50 members, tinted in bigger ones</string>
-    <string name="settings_group_bubbles_vivid">Vivid</string>
+    <string name="settings_group_bubbles_default">Default</string>
+    <string name="settings_group_bubbles_default_summary">The same bubbles as in private chats, names in color</string>
+    <string name="settings_group_bubbles_vivid">Vibrant</string>
     <string name="settings_group_bubbles_vivid_summary">Each person\'s bubbles in their color, their name above them</string>
     <string name="settings_group_bubbles_tinted">Tinted</string>
     <string name="settings_group_bubbles_tinted_summary">Bubbles barely tinted, names in each person\'s color</string>
+    <string name="settings_chat_header">Chat header</string>
+    <string name="settings_chat_header_compact">Compact</string>
+    <string name="settings_chat_header_compact_summary">The chat\'s name at the start, its actions under More options</string>
+    <string name="settings_chat_header_detailed">Detailed</string>
+    <string name="settings_chat_header_detailed_summary">A taller header with the group\'s people and the chat\'s buttons</string>
     <!-- Screen readers' description of the page's sample conversation -->
     <string name="settings_chat_preview">Preview of a conversation with these settings</string>
     <!-- The sample conversation: two messages from a friend and the user's reply -->
@@ -195,6 +208,31 @@
     <string name="settings_language_android_settings_summary">The same choice, where Android lists every app\'s language</string>
 
     <!-- Data and storage -->
+    <!-- Data and storage's "Downloads" group: where "Save to Downloads" saves files (docs/DESIGN_SYSTEM.md §6) -->
+    <string name="settings_section_downloads">Downloads</string>
+    <!-- The group's first row, which opens the Downloads page; its summary counts the files on that page's list -->
+    <string name="settings_downloads_page">Downloads</string>
+    <!-- Joins the counts of the Downloads row's summary: "3 downloading · 14 downloaded" -->
+    <string name="settings_downloads_counts">%1$s · %2$s</string>
+    <plurals name="settings_downloads_downloading">
+        <item quantity="one">%d downloading</item>
+        <item quantity="other">%d downloading</item>
+    </plurals>
+    <plurals name="settings_downloads_downloaded">
+        <item quantity="one">%d downloaded</item>
+        <item quantity="other">%d downloaded</item>
+    </plurals>
+    <string name="settings_downloads_none">No downloads yet</string>
+    <string name="settings_downloads_folder">Save to Downloads folder</string>
+    <!-- The folder files are saved into until the user chooses one; a folder name, not translated -->
+    <string name="settings_downloads_default_folder" translatable="false">Download/Pingogram</string>
+    <!-- The chosen folder's summary once it is deleted or its access is taken back -->
+    <string name="settings_downloads_folder_unreachable">Can\'t reach this folder</string>
+    <string name="settings_downloads_use_default">Use Download/Pingogram</string>
+    <string name="settings_downloads_keep_out_of_gallery">Keep out of the gallery</string>
+    <string name="settings_downloads_keep_out_of_gallery_summary">Pictures and videos saved to this folder don\'t show in gallery apps</string>
+    <!-- The gallery switch's summary while files go to Download/Pingogram, where it does not apply -->
+    <string name="settings_downloads_choose_folder_first">Choose a folder first</string>
     <string name="settings_section_auto_download">Automatic download</string>
     <string name="settings_auto_download_mobile">Mobile data</string>
     <string name="settings_auto_download_wifi">Wi-Fi</string>
@@ -1010,7 +1048,7 @@
     <!-- Spoken by screen readers for the progress indicator while the page loads. -->
     <string name="settings_chat_folders_loading">Loading your folders</string>
     <string name="settings_chat_folders_section_yours">Your folders</string>
-    <string name="settings_chat_folders_footer">Folders show as tabs above your chats. Touch and hold a folder, or drag its handle, to move it.</string>
+    <string name="settings_chat_folders_footer">Folders show as tabs in your chat list. Touch and hold a folder, or drag its handle, to move it.</string>
     <string name="settings_chat_folders_new">New folder</string>
     <string name="settings_chat_folders_none">No folders yet. Create one, or add one Telegram suggests.</string>
     <string name="settings_chat_folders_section_recommended">Suggested folders</string>
@@ -1083,7 +1121,7 @@
     <string name="folder_invite_title_add">Add the folder “%1$s”?</string>
     <string name="folder_invite_title_new_chats">New chats in “%1$s”</string>
     <string name="folder_invite_title_added">You have “%1$s” already</string>
-    <string name="folder_invite_text_add">The folder shows as a tab above your chats. You join the chats you pick.</string>
+    <string name="folder_invite_text_add">The folder shows as a tab in your chat list. You join the chats you pick.</string>
     <string name="folder_invite_text_new_chats">Chats were added to this folder since you added it. You join the chats you pick.</string>
     <string name="folder_invite_text_added">You are in every chat of this folder.</string>
     <plurals name="folder_invite_new_chats">
@@ -1220,6 +1258,11 @@
     <string name="sticker_set_add">Add stickers</string>
     <string name="sticker_set_remove">Remove</string>
     <string name="sticker_set_share">Share</string>
+    <string name="sticker_set_copy_link">Copy link</string>
+    <!-- Below Android 13, which confirms a copy itself: "Copy link" after it copied. -->
+    <string name="sticker_set_link_copied">Link copied</string>
+    <!-- The clipboard's label of the copied link, which some keyboards show. -->
+    <string name="sticker_set_link_label">Sticker set link</string>
     <string name="sticker_set_close">Close</string>
     <string name="sticker_set_try_again">Try again</string>
     <string name="sticker_set_adding">Adding the stickers</string>
@@ -1259,6 +1302,23 @@
     <string name="settings_proxy_use">Use proxy</string>
     <string name="settings_proxy_use_summary">Connect to Telegram through a proxy server</string>
     <string name="settings_proxy_add">Add proxy</string>
+    <string name="settings_proxy_paste">Paste proxies</string>
+    <!-- Under "Paste proxies": the clipboard is read only when the row is tapped. -->
+    <string name="settings_proxy_paste_summary">Add every proxy link you copied</string>
+    <!-- Snackbar: the clipboard holds no tg://proxy, t.me/proxy or t.me/socks link. -->
+    <string name="settings_proxy_paste_none">No proxy links in the clipboard</string>
+    <!-- Snackbar after "Paste proxies". -->
+    <plurals name="settings_proxy_pasted">
+        <item quantity="one">Added %1$d proxy</item>
+        <item quantity="other">Added %1$d proxies</item>
+    </plurals>
+    <!-- Snackbar after "Paste proxies": links to proxies the list has already. -->
+    <plurals name="settings_proxy_pasted_known">
+        <item quantity="one">%1$d was already in your list</item>
+        <item quantity="other">%1$d were already in your list</item>
+    </plurals>
+    <!-- Snackbar after "Paste proxies": "Added 2 proxies · 1 was already in your list". -->
+    <string name="settings_proxy_pasted_both">%1$s · %2$s</string>
     <string name="settings_proxy_section">Your proxies</string>
     <string name="settings_proxy_footer">Pingogram connects to Telegram through the proxy you pick. The proxy’s owner can see that you use Telegram, and from which address, but not your messages.</string>
     <!-- A proxy's address and port, e.g. "proxy.example.org:1080". -->
@@ -1509,6 +1569,9 @@
     <string name="settings_section_chat_list">Chat list</string>
     <string name="settings_drafts_button">Drafts button</string>
     <string name="settings_drafts_button_summary">Shows a button for your unsent messages at the top of Chats</string>
+    <!-- Whether the top of Chats offers Catch-up, its "Catch up · 12 chats" chip (feature:chats catch_up_chip). -->
+    <string name="settings_catch_up">Catch up</string>
+    <string name="settings_catch_up_summary">Offers to go through your unread chats one at a time, at the top of Chats</string>
     <string name="settings_unanswered_button">Unanswered button</string>
     <!-- Settings → Chats → Cleanup suggestions (FR-X24). -->
     <string name="settings_cleanup">Cleanup suggestions</string>
@@ -1566,10 +1629,12 @@
     <string name="settings_show_stories_summary">Story rings above your chats. Turned off, Pingogram loads no stories there</string>
     <string name="settings_edit_folders_button">Edit folders button</string>
     <string name="settings_edit_folders_button_summary">Shows a button at the end of the folder tabs</string>
-    <string name="settings_show_feed_tab">Show Feed tab</string>
-    <string name="settings_show_feed_tab_summary">Puts the newest posts from the channels you follow first in the folder tabs</string>
     <string name="settings_folder_tab_counters">Unread counters</string>
     <string name="settings_folder_tab_counters_summary">Shows how many chats are unread on each folder tab</string>
+    <string name="settings_folder_tab_counters_include_muted">Include muted chats</string>
+    <string name="settings_folder_tab_counters_include_muted_summary">Count muted chats in each folder tab\'s unread badge</string>
+    <string name="settings_folder_tabs_at_bottom">Show tabs at bottom</string>
+    <string name="settings_folder_tabs_at_bottom_summary">Place the folder tabs above the navigation bar</string>
     <string name="settings_chat_type_icons">Chat type icons</string>
     <string name="settings_chat_type_icons_summary">Shows a symbol before the names of groups and channels</string>
     <!-- Appearance → Chat list: what each folder tab above the chat list shows. -->

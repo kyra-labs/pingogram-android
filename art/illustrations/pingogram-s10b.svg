@@ -34,13 +34,12 @@
   <path id="anim-bubble/code-5" class="slot-line" data-paint="fill" d="M263.8,68A2.2,2.2 0 1 1 268.2,68A2.2,2.2 0 1 1 263.8,68Z"/>
 </g>
 <g id="anim-speed" data-pivot="90,126">
-  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M84.9,130.7L73.1,141.5"/>
-  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M87.4,137.8L81.5,143.2"/>
-  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M78.7,127L73.6,131.7"/>
+  <path id="anim-speed/line-1" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M85.3,130.2L73.5,141.1"/>
+  <path id="anim-speed/line-2" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M87,137.8L81.2,143.3"/>
+  <path id="anim-speed/line-3" class="slot-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-paint="stroke" d="M78.3,127.1L73.2,131.8"/>
 </g>
-<g id="anim-dart" data-pivot="94,122">
-  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M116,102L72,118L90,126L98,144Z"/>
-  <path id="anim-dart/crease" class="slot-primary-container" data-paint="fill" d="M112.5,105.5L91.5,124L93.5,127.5Z"/>
+<g id="anim-dart" data-pivot="97.1,119.7">
+  <path id="anim-dart/body" class="slot-primary" stroke-width="3" stroke-linejoin="round" data-paint="fill+stroke" d="M109.1,104.2L76.5,115.8C74.3,116.6 74.4,119.7 76.6,120.4L87.4,123.7C89.9,124.5 91.7,126.5 92.3,129L94.8,140.1C95.3,142.3 98.4,142.7 99.3,140.6L113.5,109C114.8,106.2 112,103.2 109.1,104.2Z"/>
 </g>
 <g id="slot-accent">
   <path class="slot-accent" stroke-width="1.5" stroke-linejoin="round" data-paint="fill+stroke" d="M98,52A2,2 0 1 1 102,52A2,2 0 1 1 98,52Z"/>

@@ -30,7 +30,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The card about someone not in the contacts who wrote first (the owner's board 24c), above the profile's actions: the
- * add-person symbol in `primary`, "Dev isn't in your contacts" in `titleSmallEmphasized` over how many groups the two
+ * add-person symbol in `primary`, "Dev isn't in your contacts" in `titleSmall` over how many groups the two
  * share in `bodyMedium` `onSurfaceVariant`, one item for screen readers, read before the actions; then "Block" (an
  * `error` `TextButton`, after the profile's question) and "Report" (the report sheet) at the start, and "Add contact"
  * (a `FilledTonalButton`, the contact editor, only with [onAddContact]) at the end, wrapping onto two rows where they
@@ -66,7 +66,7 @@ internal fun ProfileStrangerCard(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.profile_stranger_title, stranger.firstName.bidiIsolated()),
-                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
                         text = groupsInCommonText(stranger.groupsInCommon),

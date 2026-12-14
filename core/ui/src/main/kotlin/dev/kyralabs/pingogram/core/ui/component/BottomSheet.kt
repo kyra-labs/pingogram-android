@@ -13,6 +13,8 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 
 /**
@@ -22,6 +24,10 @@ import androidx.compose.ui.Modifier
  * bar, so a tall sheet's surface reached the top of the screen, the status bar's icons over it. Here the sheet lays
  * out below the status bar (and a display cutout at the top), so expanded it stops there, as it did before. Everything
  * else is Material's, unchanged.
+ *
+ * The status bar is the screen's ([LocalScreenTopInset]), not that of the window the sheet is called from: a dialog
+ * destination's window is only as tall as its content, which is the sheet's own window, so it lies in the middle of
+ * the screen with no inset at all.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,7 +39,7 @@ fun PingogramBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) = PingogramBottomSheet(
     onDismissRequest = onDismissRequest,
-    topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
+    topInset = LocalScreenTopInset.current ?: WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
     modifier = modifier,
     sheetState = sheetState,
     properties = properties,
@@ -61,3 +67,10 @@ internal fun PingogramBottomSheet(
         content = content,
     )
 }
+
+/**
+ * The top of the screen that sheets stay below: the status bar and a display cutout of the activity's window, which
+ * covers the screen. `PingogramTheme` provides it where it is first applied, in the activity's composition, and
+ * windows composed from there (dialogs, sheets) inherit it. Null outside the theme.
+ */
+val LocalScreenTopInset: ProvidableCompositionLocal<WindowInsets?> = staticCompositionLocalOf { null }

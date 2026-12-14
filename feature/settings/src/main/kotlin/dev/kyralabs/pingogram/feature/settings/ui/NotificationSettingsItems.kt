@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.domain.model.NotificationScope
 import dev.kyralabs.pingogram.core.domain.model.ScopeNotificationSettings
 import dev.kyralabs.pingogram.core.domain.model.StoryNotifications
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.UnifiedPushChoices
 import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.UnifiedPushSettingsEvent
@@ -194,20 +195,16 @@ internal fun ResetNotificationsItem(
     )
 }
 
-/** The destructive confirmation ([DestructiveDialog]): every chat's own settings and every default go. */
+/** The destructive confirmation ([ConfirmationDialog]): every chat's own settings and every default go. */
 @Composable
 internal fun ResetNotificationsDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DestructiveDialog(
-        icon = null,
-        texts =
-            DestructiveDialogTexts(
-                title = stringResource(R.string.settings_notifications_reset_dialog_title),
-                text = stringResource(R.string.settings_notifications_reset_dialog_text),
-                confirm = stringResource(R.string.settings_notifications_reset_dialog_confirm),
-            ),
+    ConfirmationDialog(
+        title = stringResource(R.string.settings_notifications_reset_dialog_title),
+        text = stringResource(R.string.settings_notifications_reset_dialog_text),
+        confirm = stringResource(R.string.settings_notifications_reset_dialog_confirm),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )

@@ -28,8 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * A birthday suggestion in the conversation (`docs/DESIGN_SYSTEM.md` §6 "Birthday suggestions", the owner's board 16b):
  * `core:ui`'s [BirthdaySuggestionCard] centred like a service message, its answer and privacy from the conversation's
- * [LocalBirthdaySuggestions]. Only this item reads them, so an answer recomposes its card alone. Without a host
- * (previews, screenshots) it waits for an answer and its buttons do nothing.
+ * [LocalBirthdaySuggestions], whose view model the first card makes. Only this item reads them, so an answer
+ * recomposes its card alone. Without a host (previews, screenshots) it waits for an answer and its buttons do nothing.
  */
 @Composable
 internal fun BirthdaySuggestionRow(
@@ -37,7 +37,7 @@ internal fun BirthdaySuggestionRow(
     birthday: ChatItem.ServiceBirthday,
     modifier: Modifier = Modifier,
 ) {
-    val host = LocalBirthdaySuggestions.current
+    val host = LocalBirthdaySuggestions.current?.host()
     val answers by (host?.answers ?: NoAnswers).collectAsStateWithLifecycle()
     val suggestion =
         BirthdaySuggestion(

@@ -116,13 +116,13 @@ class ChatMediaTest : ChatViewModelHarness() {
         }
 
     @Test
-    fun `download and cancel reach the repository`() =
+    fun `download and pause reach the repository`() =
         runTest {
             val viewModel = showing(chat(), history(message(1, content = document)))
 
             send(viewModel, ChatEvent.DownloadFile(documentFile), ChatEvent.CancelDownload(documentFile))
 
-            assertEquals(listOf("download:$documentFile:Requested", "cancel:$documentFile"), files.calls)
+            assertEquals(listOf("downloadFromMessage:$documentFile:1", "pause:$documentFile"), files.calls)
         }
 
     @Test

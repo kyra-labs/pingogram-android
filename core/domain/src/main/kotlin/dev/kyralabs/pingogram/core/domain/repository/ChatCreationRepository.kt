@@ -57,8 +57,9 @@ interface ChatCreationRepository {
     suspend fun inviteLink(chatId: Long): Outcome<String>
 
     /**
-     * Adds the users [userIds] to channel or supergroup [chatId]: the ids of those Telegram did not add, usually for
-     * their privacy settings.
+     * Adds the users [userIds] to group or channel [chatId]: the ids of those Telegram did not add, usually for their
+     * privacy settings. A failure (a wait, the network, the user's rights, a full group) may come after some were
+     * added.
      */
     suspend fun addMembers(
         chatId: Long,

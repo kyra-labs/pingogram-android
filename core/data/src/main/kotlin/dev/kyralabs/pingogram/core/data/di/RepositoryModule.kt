@@ -38,10 +38,10 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibBotButtonRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibBotInfoRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibCallHistoryRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibCallRepository
-import dev.kyralabs.pingogram.core.data.repository.TdlibChannelFeedRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatActionBarRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatActionRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatBoostRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibChatCountRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatCreationRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatEventLogRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatExportRepository
@@ -64,6 +64,8 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibCountryRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibCustomEmojiRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibDataOptionsRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibDirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibDownloadsRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibEmojiSearchRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileStreamRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibForumTopicRepository
@@ -149,10 +151,10 @@ import dev.kyralabs.pingogram.core.domain.repository.BotButtonRepository
 import dev.kyralabs.pingogram.core.domain.repository.BotInfoRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallHistoryRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallRepository
-import dev.kyralabs.pingogram.core.domain.repository.ChannelFeedRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionBarRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatBoostRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatCreationRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatEventLogRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatExportRepository
@@ -182,7 +184,9 @@ import dev.kyralabs.pingogram.core.domain.repository.DeviceContactsRepository
 import dev.kyralabs.pingogram.core.domain.repository.DeviceLanguageDetector
 import dev.kyralabs.pingogram.core.domain.repository.DeviceLocationRepository
 import dev.kyralabs.pingogram.core.domain.repository.DirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.domain.repository.DownloadsRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiCatalogRepository
+import dev.kyralabs.pingogram.core.domain.repository.EmojiSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileStreamRepository
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
@@ -274,6 +278,9 @@ interface RepositoryModule {
     fun authRepository(repository: TdlibAuthRepository): AuthRepository
 
     @Binds
+    fun chatCountRepository(repository: TdlibChatCountRepository): ChatCountRepository
+
+    @Binds
     fun chatLockRepository(repository: DefaultChatLockRepository): ChatLockRepository
 
     @Binds
@@ -350,9 +357,6 @@ interface RepositoryModule {
 
     @Binds
     fun mentionRepository(repository: TdlibMentionRepository): MentionRepository
-
-    @Binds
-    fun channelFeedRepository(repository: TdlibChannelFeedRepository): ChannelFeedRepository
 
     @Binds
     fun unreadPostsRepository(repository: TdlibUnreadPostsRepository): UnreadPostsRepository
@@ -547,6 +551,9 @@ interface RepositoryModule {
     fun callHistoryRepository(repository: TdlibCallHistoryRepository): CallHistoryRepository
 
     @Binds
+    fun downloadsRepository(repository: TdlibDownloadsRepository): DownloadsRepository
+
+    @Binds
     fun groupCallRepository(repository: TdlibGroupCallRepository): GroupCallRepository
 
     @Binds
@@ -563,6 +570,9 @@ interface RepositoryModule {
 
     @Binds
     fun stickerRepository(repository: TdlibStickerRepository): StickerRepository
+
+    @Binds
+    fun emojiSearchRepository(repository: TdlibEmojiSearchRepository): EmojiSearchRepository
 
     @Binds
     fun savedGifRepository(repository: TdlibSavedGifRepository): SavedGifRepository

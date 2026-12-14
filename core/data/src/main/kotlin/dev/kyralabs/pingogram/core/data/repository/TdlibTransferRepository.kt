@@ -33,9 +33,11 @@ import kotlin.reflect.KClass
  *   video, GIF, document, song, voice or video message) starts one; `updateFile` reports its progress; it ends when
  *   the message is sent, fails or is deleted (a cancelled upload). A forwarded file is on Telegram already and counts
  *   for nothing.
- * - **Downloads**: [download] (`DownloadPriority.Requested`, through `TdlibFileRepository`) starts one, followed before
- *   TDLib is asked so no `updateFile` in between is missed; it ends when the file is complete or its download stops
- *   (cancelled, failed), or when TDLib refuses the request.
+ * - **Downloads**: [download] (`DownloadPriority.Requested`, through `TdlibFileRepository`), [follow] and
+ *   [resuming] (a file put on TDLib's downloads list or resumed there, through `TdlibDownloadsRepository`) start one,
+ *   followed before TDLib is asked so no `updateFile` in between is missed; it ends when the file is complete or its
+ *   download stops (cancelled, paused, taken off the list, failed), or when TDLib refuses the request. TDLib's own
+ *   updates of the list are not used: it sends them only once the list was loaded.
  *
  * - **Stories** the user posts (board 10c, `docs/adr/0036-posting-stories.md`): each one [StoryPostRepository] is still
  *   sending counts as an upload, so a story goes on posting with the app in the background; one TDLib gave up on does
@@ -77,10 +79,20 @@ class TdlibTransferRepository private constructor(
     internal suspend fun download(
         fileId: Int,
         priority: Int,
+    ): Outcome<Unit> =
+        // The whole file (offset 0, no limit), answered at once rather than when the download completes.
+        follow(fileId) { client.request(TdApi.DownloadFile(fileId, priority, 0, 0, false)) }
+
+    /**
+     * Follows file [fileId] as one of the [transfers] while [start] asks TDLib to download it, answering with the
+     * file, until the download ends. Succeeds once TDLib accepted the request.
+     */
+    internal suspend fun follow(
+        fileId: Int,
+        start: suspend () -> Outcome<TdApi.File>,
     ): Outcome<Unit> {
         store.update { it.requesting(fileId) }
-        // The whole file (offset 0, no limit), answered at once rather than when the download completes.
-        val answer = client.request(TdApi.DownloadFile(fileId, priority, 0, 0, false))
+        val answer = start()
         store.update { state ->
             when (answer) {
                 is Outcome.Success -> state.answered(answer.value)
@@ -90,7 +102,21 @@ class TdlibTransferRepository private constructor(
         return answer.map {}
     }
 
-    /** Whether the user's download of file [fileId] ([download]) is still on its way. */
+    /**
+     * Follows files [fileIds] as [transfers] while [start] resumes their paused downloads, until each ends. TDLib
+     * reports each one's progress as it downloads again. Succeeds once TDLib accepted the request.
+     */
+    internal suspend fun resuming(
+        fileIds: Collection<Int>,
+        start: suspend () -> Outcome<Unit>,
+    ): Outcome<Unit> {
+        store.update { state -> fileIds.fold(state, TransferState::requesting) }
+        val answer = start()
+        if (answer is Outcome.Failure) store.update { it.copy(downloads = it.downloads - fileIds) }
+        return answer
+    }
+
+    /** Whether the user's download of file [fileId] ([download], [follow], [resuming]) is still on its way. */
     internal fun isDownloading(fileId: Int): Boolean = fileId in store.state.value.downloads
 
     override suspend fun cancelAll(): Outcome<Unit> {

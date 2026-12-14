@@ -5,7 +5,6 @@ import android.icu.text.ListFormatter
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -21,12 +20,9 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxDefaults
-import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,10 +117,8 @@ internal fun ArchiveRowSwipe(
     modifier: Modifier = Modifier,
     content: @Composable (dragged: Boolean) -> Unit,
 ) {
-    val threshold = SwipeToDismissBoxDefaults.positionalThreshold
-    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, threshold) }
-    val iconScale = remember { Animatable(SWIPE_ICON_RESTING_SCALE) }
-    val dragged by remember(state) { derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled } }
+    val swipe = rememberRowSwipe()
+    val state = swipe.state
     val iconSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     val currentOnHide by rememberUpdatedState(onHide)
@@ -143,12 +137,12 @@ internal fun ArchiveRowSwipe(
     SwipeToDismissBox(
         state = state,
         backgroundContent = {
-            SwipeBackground(state, HideReveal, HideReveal, iconScale, SwipeFeedback(threshold, iconSpec))
+            SwipeBackground(swipe, HideReveal, HideReveal, SwipeFeedback(swipe.threshold, iconSpec))
         },
         modifier = modifier,
         gesturesEnabled = onHide != null && !LocalChatSwipes.current.changesFolder,
         onDismiss = onDismiss,
-    ) { content(dragged) }
+    ) { content(swipe.swiping) }
 }
 
 /** What swiping the archive row reveals on either side. */

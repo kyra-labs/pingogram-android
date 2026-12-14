@@ -4,6 +4,7 @@ import android.app.Application
 import dev.kyralabs.pingogram.core.data.repository.OpenChats
 import dev.kyralabs.pingogram.core.data.repository.SecretChatLinkPreviews
 import dev.kyralabs.pingogram.core.data.repository.TdlibAuthRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibChatCountRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibGroupRepository
@@ -26,6 +27,7 @@ import dev.kyralabs.pingogram.core.testing.FakeLocalChatNamesRepository
 import dev.kyralabs.pingogram.core.testing.FakePasscodeRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chat
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chatNotificationSettings
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chatPosition
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.message
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageText
@@ -100,12 +102,15 @@ class RecentChatsWidgetUpdaterTest {
         client.authState.value = authState
         client.on(TdApi.LoadChats::class, TdResult.Success(TdApi.Ok()))
         val files = TdlibFileRepository(client, TdlibTransferRepository(client, backgroundScope), backgroundScope)
+        val chats = TdlibChatRepository(client, backgroundScope, dispatcher, OpenChats())
+        val chatLock = FakeChatLockRepository(locked = lockedChats)
         return WidgetAccount(
             auth = TdlibAuthRepository(client, backgroundScope, dispatcher),
-            chats = TdlibChatRepository(client, backgroundScope, dispatcher, OpenChats()),
+            chats = chats,
             users = users(TdlibUserRepository(client, backgroundScope)),
             groups = TdlibGroupRepository(client, backgroundScope),
-            chatLock = FakeChatLockRepository(locked = lockedChats),
+            chatLock = chatLock,
+            counts = TdlibChatCountRepository(client, chats, chatLock, backgroundScope),
             avatars =
                 AvatarIcons(
                     context,
@@ -264,6 +269,26 @@ class RecentChatsWidgetUpdaterTest {
 
             val content = updater.currentContent(0) as RecentChatsContent.Chats
             assertEquals(47 to 2, content.unreadMessages to content.mentions)
+        }
+
+    @Test
+    fun `the unread counter leaves out the locked chats' unread messages, even one with no place in the list`() =
+        runTest {
+            val updater = updater(FakeWidgets(0), lockedChats = setOf(LOCKED, HIDDEN, QUIET))
+            chats()
+            client.emit(updateNewChat(chat(id = LOCKED, positions = arrayOf(chatPosition()), unreadCount = 5)))
+            // In the Main list by TDLib's chat_lists, without a position there to show it by.
+            val hidden = chat(id = HIDDEN, positions = emptyArray(), unreadCount = 4)
+            client.emit(updateNewChat(hidden.apply { chatLists = arrayOf(TdApi.ChatListMain()) }))
+            // A muted chat is not in TDLib's unmuted count, so there is nothing to take off for it.
+            val muted = chatNotificationSettings(useDefaultMuteFor = false, muteFor = MUTED_FOR)
+            client.emit(updateNewChat(chat(id = QUIET, unreadCount = 7, notificationSettings = muted)))
+            client.emit(TdApi.UpdateUnreadMessageCount(TdApi.ChatListMain(), 60, 47))
+            runCurrent()
+            settle()
+
+            val content = updater.currentContent(0) as RecentChatsContent.Chats
+            assertEquals(47 - 5 - 4, content.unreadMessages)
         }
 
     @Test
@@ -442,6 +467,10 @@ class RecentChatsWidgetUpdaterTest {
         const val GROUP = -10L
         const val SAVED = ME
         const val SECRET = -20L
+        const val LOCKED = -30L
+        const val HIDDEN = -40L
+        const val QUIET = -50L
+        const val MUTED_FOR = 1_000_000
         val hi = messageText("Hi")
     }
 }

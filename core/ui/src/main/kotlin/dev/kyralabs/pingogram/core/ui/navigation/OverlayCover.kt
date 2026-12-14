@@ -4,11 +4,14 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.navigation.NavBackStackEntry
@@ -48,6 +51,27 @@ internal fun ShownInFullEffect(
     val cover = LocalOverlayCover.current ?: return
     val shown = visible && state.isIdle && state.currentState == EnterExitState.Visible
     SideEffect { cover.shownInFull = shown }
+}
+
+/**
+ * Whether the way out of an overlay no longer [visible] may start: at once, unless its [OverlayCover] hid the screen
+ * below as it left the back stack; then a frame later, so that screen is placed and drawn again in a frame of its own,
+ * not in the way out's first (`docs/audit/m3-expressive-full-audit-2026-12.md`, MV-02). A drag or a back gesture
+ * uncovers it as it begins, so its way out starts at once.
+ */
+@Composable
+internal fun rememberExitReleased(visible: Boolean): Boolean {
+    val cover = LocalOverlayCover.current
+    // Read as it leaves, before ShownInFullEffect says it is no longer shown in full.
+    val held = remember(visible) { !visible && cover?.hidesBelow == true }
+    var released by remember(visible) { mutableStateOf(!held) }
+    if (!released) {
+        LaunchedEffect(Unit) {
+            withFrameNanos {}
+            released = true
+        }
+    }
+    return released
 }
 
 /** Each overlay's [OverlayCover], by back stack entry, while it is composed; main thread only. */

@@ -105,7 +105,7 @@ object ChatInfoPreviewData {
                 ),
             link = ChatLink(url = "https://t.me/rustberlin", text = "t.me/rustberlin", isPublic = true),
             actions = ChatInfoActions(isMuted = false, canLeave = true, canDelete = true, canClearHistory = true),
-            members = MembersPreview(members, totalCount = 1_024),
+            members = MembersPreview(members, totalCount = 1_024, canAdd = true),
             administration =
                 ChatAdministration(
                     canEditInfo = true,
@@ -148,6 +148,7 @@ object ChatInfoPreviewData {
                     MemberFilter.Banned,
                 ),
             list = MembersList.Content(members, totalCount = 1_024, more = MoreMembers.Available),
+            canAdd = true,
         )
 
     val membersEmpty = membersPage.copy(query = "zz", list = MembersList.Empty)

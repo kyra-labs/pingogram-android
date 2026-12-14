@@ -70,7 +70,7 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.calls.R
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -78,8 +78,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * [TopAppBar] with back on `surfaceContainer`, the content on a [ContentSheet]: "All" and "Missed" as [FilterChip]s,
  * then the calls by day under `titleSmallEmphasized` headers ([RecentCallRow]). A tap calls back the way the call went;
  * a long press offers to delete the call from the history. The next page loads [LOAD_MORE_DISTANCE] rows from the
- * end. Loading is a [DelayedLoadingIndicator]; no calls and a failure are [EmptyState]s. "Start a call"
- * ([onStartCall]) floats at the bottom end.
+ * end, and the next again for as long as the end shows. Loading is a [DelayedLoadingIndicator]; no calls and a failure
+ * are [EmptyState]s. "Start a call" ([onStartCall]) floats at the bottom end.
  */
 @Composable
 internal fun RecentCallsScreen(
@@ -229,16 +229,23 @@ private fun CallList(
     contentPadding: PaddingValues,
 ) {
     val event by rememberUpdatedState(onEvent)
-    val nearEnd by remember(listState) {
+    // The number of rows while the end shows, so that each page which still leaves it in view asks for the next: TDLib
+    // may answer with fewer calls than asked, and a list that fits the screen cannot be scrolled to its end again. The
+    // loading row's arrival asks once more, which the ViewModel ignores while a page loads; a failed page keeps the
+    // count, so it is not asked for again until "Try again" or the end shows anew.
+    val rowsWhileEndShows by remember(listState) {
         derivedStateOf {
             val info = listState.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-            info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_MORE_DISTANCE
+            info.totalItemsCount.takeIf { it > 0 && last >= it - LOAD_MORE_DISTANCE }
         }
     }
     LaunchedEffect(listState, content.reachedEnd) {
         if (!content.reachedEnd) {
-            snapshotFlow { nearEnd }.distinctUntilChanged().filter { it }.collect { event(RecentCallsEvent.LoadMore) }
+            snapshotFlow { rowsWhileEndShows }
+                .distinctUntilChanged()
+                .filterNotNull()
+                .collect { event(RecentCallsEvent.LoadMore) }
         }
     }
     val motion = rememberItemMotion()

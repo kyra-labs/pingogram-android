@@ -45,12 +45,13 @@ import java.text.NumberFormat
  * The Appearance page: hoists [AppearanceViewModel], shows in snackbars the changes that could not be saved, and tells
  * the page what this device supports: wallpaper colors from Android 12, and from Android 14 the system's contrast
  * level, which the theme follows instead of the app's. [onOpenColorTheme] opens the Theme page,
- * [onOpenChatAppearance] the Chat appearance page; [onBack] leaves.
+ * [onOpenChatAppearance] the Chat appearance page, [onOpenWallpaper] the account's wallpaper page; [onBack] leaves.
  */
 @Composable
 internal fun AppearanceRoute(
     onOpenColorTheme: () -> Unit,
     onOpenChatAppearance: () -> Unit,
+    onOpenWallpaper: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AppearanceViewModel = hiltViewModel(),
@@ -84,8 +85,7 @@ internal fun AppearanceRoute(
     AppearanceScreen(
         state = state,
         onEvent = viewModel::onEvent,
-        onOpenColorTheme = onOpenColorTheme,
-        onOpenChatAppearance = onOpenChatAppearance,
+        pages = AppearancePages(onOpenColorTheme, onOpenChatAppearance, onOpenWallpaper),
         onBack = onBack,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
@@ -96,8 +96,8 @@ internal fun AppearanceRoute(
 
 /**
  * Appearance (`REQUIREMENTS.md` FR-S2; `docs/DESIGN_SYSTEM.md` §13.10): [AppearanceContent], with "Reset" at the top
- * bar's end. The color themes' row opens the Theme page ([onOpenColorTheme]), the wallpaper's colors first where
- * [wallpaperSchemes] has them; "Chats" opens Chat appearance ([onOpenChatAppearance]).
+ * bar's end. [pages] opens the pages above it: the color themes' row the Theme page, the wallpaper's colors first where
+ * [wallpaperSchemes] has them; "Chats" Chat appearance and the account's wallpaper page.
  * With a [systemContrast] (Android 14+) the contrast follows the system: its buttons show the system's level, disabled.
  * The app's theme follows each change at once, cross-fading its colors (`PingogramTheme`).
  */
@@ -107,8 +107,7 @@ internal fun AppearanceScreen(
     onEvent: (AppearanceEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenColorTheme: () -> Unit = {},
-    onOpenChatAppearance: () -> Unit = {},
+    pages: AppearancePages = AppearancePages(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     systemContrast: Contrast? = null,
     wallpaperSchemes: WallpaperSchemes? = null,
@@ -130,8 +129,7 @@ internal fun AppearanceScreen(
             }
 
             is AppearanceUiState.Content -> {
-                val pages = AppearancePages(onOpenColorTheme, onOpenChatAppearance)
-                AppearanceContent(state.settings, state.chatList, onEvent, pages, wallpaperSchemes, systemContrast)
+                AppearanceContent(state, onEvent, pages, wallpaperSchemes, systemContrast)
             }
         }
     }
@@ -147,8 +145,9 @@ private fun AppearanceLoading() {
 
 /** What opens the pages above Appearance. */
 internal class AppearancePages(
-    val onOpenColorTheme: () -> Unit,
-    val onOpenChatAppearance: () -> Unit,
+    val onOpenColorTheme: () -> Unit = {},
+    val onOpenChatAppearance: () -> Unit = {},
+    val onOpenWallpaper: () -> Unit = {},
 )
 
 @PingogramPreviews

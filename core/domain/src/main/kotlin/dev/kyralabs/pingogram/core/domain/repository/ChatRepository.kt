@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.domain.repository
 
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
@@ -46,6 +47,12 @@ interface ChatRepository {
 
     /** The chat with [id], then every change; null while TDLib has not announced the chat (see [getChat]). */
     fun chat(id: Long): Flow<Chat?>
+
+    /**
+     * The chat with [id] as memory holds it now, read on the caller's thread without waiting: what a screen shows in
+     * its first frame, before [chat] emits. Null while TDLib has not announced it.
+     */
+    fun knownChat(id: Long): Chat? = null
 
     /**
      * The chats of [ids] TDLib has announced, by id, then every change of any of them: one flow for them all, where a
@@ -128,6 +135,9 @@ interface ChatRepository {
 
     /** What deleting chat [chatId] would do and allow, read from TDLib when asked; see [deleteChat]. */
     suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions>
+
+    /** What the user may do with chat [chatId] as a whole, read from TDLib when asked: report, clear or delete it. */
+    suspend fun abilities(chatId: Long): Outcome<ChatAbilities>
 
     /**
      * Removes chat [chatId] from the chat lists as [deleteOptions] describes it: deletes the conversation, or leaves

@@ -24,7 +24,7 @@ import dev.kyralabs.pingogram.feature.media.R
 internal val MediaItem.isLivePhoto: Boolean get() = (media as? ViewerMedia.Image)?.motion != null && !isHidden
 
 /**
- * "LIVE" over a live photo in the viewer (board 25): a ring and the word in `labelSmallEmphasized`, in `onMediaOverlay`
+ * "LIVE" over a live photo in the viewer (board 25): a ring and the word in `labelSmall`, in `onMediaOverlay`
  * on a full `mediaOverlay` pill, as the bubble's badge. Decorative: the page's description says it is a live photo.
  */
 @Composable
@@ -47,7 +47,7 @@ internal fun LiveBadge(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.media_live_badge),
             color = colors.onMediaOverlay,
-            style = MaterialTheme.typography.labelSmallEmphasized,
+            style = MaterialTheme.typography.labelSmall,
         )
     }
 }

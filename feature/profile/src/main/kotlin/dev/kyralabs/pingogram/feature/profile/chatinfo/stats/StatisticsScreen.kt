@@ -210,7 +210,7 @@ internal fun GraphCard(
             Text(
                 text = title,
                 modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleSmallEmphasized,
+                style = MaterialTheme.typography.titleSmall,
             )
             when (state) {
                 GraphState.Loading -> GraphLoading()

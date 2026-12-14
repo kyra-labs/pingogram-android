@@ -30,6 +30,8 @@ internal class ActiveAccountFiles(
 
     override suspend fun cancelDownload(fileId: Int): Outcome<Unit> = active?.cancelDownload(fileId) ?: NO_ACCOUNT
 
+    override suspend fun pauseDownload(fileId: Int): Outcome<Unit> = active?.pauseDownload(fileId) ?: NO_ACCOUNT
+
     override suspend fun cancelShownDownload(fileId: Int): Outcome<Unit> =
         active?.cancelShownDownload(fileId) ?: NO_ACCOUNT
 

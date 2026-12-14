@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.domain.model.TopicColor
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
+import dev.kyralabs.pingogram.core.ui.component.DeleteDialog
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChats
 import kotlinx.collections.immutable.ImmutableList
@@ -36,7 +37,6 @@ data class ChatListUiState(
     val content: ChatListContent = ChatListContent.Loading,
     val connection: ConnectionStatus = ConnectionStatus.Ready,
     val folderTabs: ImmutableList<FolderTab> = persistentListOf(),
-    val feedTab: FeedTab? = null,
     val selectedFolderId: Int? = null,
     val archive: ArchiveEntry? = null,
     val hasLockedChats: Boolean = false,
@@ -66,11 +66,10 @@ internal data class FolderBarState(
     val tabs: ImmutableList<FolderTab>,
     val selectedFolderId: Int?,
     val isSelecting: Boolean,
-    val feedTab: FeedTab?,
 )
 
 internal val ChatListUiState.folderBar: FolderBarState
-    get() = FolderBarState(folderTabs, selectedFolderId, isSelecting = selection != null, feedTab)
+    get() = FolderBarState(folderTabs, selectedFolderId, isSelecting = selection != null)
 
 /**
  * What the Chats tab's header says (`docs/DESIGN_SYSTEM.md` §6 "Chat list top bar"; owner decision 2026-11-06), kept
@@ -182,24 +181,17 @@ data class CommunityEntry(
     override fun toString() = "CommunityEntry(id=$id, chats=${chats.size}, isExpanded=$isExpanded, …)"
 }
 
-/**
- * The Channel feed's tab (`docs/DESIGN_SYSTEM.md` §6 "Channel feed"), first in the folder row while the user follows
- * [channelCount] channels, 2 or more: their [unreadCount] unread posts. It opens the feed rather than a list.
- */
-@Immutable
-data class FeedTab(
-    val unreadCount: Int,
-    val channelCount: Int,
-)
-
 /** The folder id of the "Keyword alerts" tab ([FolderTab.KeywordAlerts]), which no TDLib folder has. */
 internal const val KEYWORD_ALERTS_FOLDER_ID = Int.MIN_VALUE
 
 /** A tab above the chat list. */
 @Immutable
 sealed interface FolderTab {
-    /** Unmuted unread chats in the tab's list, for its badge; 0 shows none. */
+    /** Unmuted unread chats in the tab's list, for its badge by default; 0 shows none. */
     val unreadCount: Int
+
+    /** All unread chats in the tab's list, muted ones included, for when folder counters include muted chats. */
+    val allUnreadCount: Int
 
     /** Any chat of the tab's list is unread, muted ones included: its menu offers "Mark all as read". */
     val hasUnread: Boolean
@@ -211,6 +203,7 @@ sealed interface FolderTab {
     data class AllChats(
         override val unreadCount: Int,
         override val hasUnread: Boolean = unreadCount > 0,
+        override val allUnreadCount: Int = unreadCount,
     ) : FolderTab {
         override val folderId: Int? get() = null
     }
@@ -223,6 +216,7 @@ sealed interface FolderTab {
         val chatCount: Int,
     ) : FolderTab {
         override val unreadCount: Int get() = chatCount
+        override val allUnreadCount: Int get() = chatCount
         override val hasUnread: Boolean get() = false
         override val folderId: Int get() = KEYWORD_ALERTS_FOLDER_ID
     }
@@ -237,6 +231,7 @@ sealed interface FolderTab {
         override val unreadCount: Int,
         override val hasUnread: Boolean = unreadCount > 0,
         val iconName: String = "",
+        override val allUnreadCount: Int = unreadCount,
     ) : FolderTab {
         override val folderId: Int get() = id
 
@@ -408,42 +403,3 @@ data class ChatSelection(
     val chatIds: ImmutableSet<Long>,
     val actions: ImmutableList<ChatRowAction>,
 )
-
-/** The confirmation before chats are deleted or left; confirming sends [ChatListEvent.ConfirmDelete]. */
-@Immutable
-sealed interface DeleteDialog {
-    /**
-     * One chat, [title] as its row shows it: what deleting it does ([kind]) and, where the user may also delete it for
-     * everyone, what that deletes ([forEveryone]).
-     */
-    data class Single(
-        val chatId: Long,
-        val title: UiText,
-        val kind: DeleteKind,
-        val forEveryone: DeleteForEveryone?,
-    ) : DeleteDialog
-
-    /** Several selected chats, each deleted or left for the current user only. */
-    data class Bulk(
-        val chatIds: ImmutableList<Long>,
-    ) : DeleteDialog
-}
-
-/** What deleting a chat does for the current user, for the dialog's title and its confirm button. */
-enum class DeleteKind {
-    DeleteChat,
-    LeaveGroup,
-    LeaveChannel,
-}
-
-/** What deleting a chat for everyone deletes, for the label of the dialog's check box. */
-enum class DeleteForEveryone {
-    /** The conversation for its other user too, named by the chat's title. */
-    OtherUser,
-
-    /** The group, for all of its members; offered to its owner. */
-    AllMembers,
-
-    /** The channel, for all of its subscribers; offered to its owner. */
-    AllSubscribers,
-}

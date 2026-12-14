@@ -33,6 +33,7 @@ class TdlibMentionRepositoryTest {
 
     /** What each chat's search finds, by chat id. */
     private val found = mutableMapOf<Long, TdResult<TdApi.FoundChatMessages>>()
+    private val readMentions = mutableMapOf<Long, TdResult<TdApi.Ok>>()
 
     private val client =
         FakeTdlibClient().apply {
@@ -42,6 +43,9 @@ class TdlibMentionRepositoryTest {
             on(TdApi.GetChats::class) { request -> if (request.chatList is TdApi.ChatListMain) main else archive }
             on(TdApi.SearchChatMessages::class) { request ->
                 found[request.chatId] ?: TdResult.Success(TdApi.FoundChatMessages(0, emptyArray(), 0))
+            }
+            on(TdApi.ReadAllChatMentions::class) { request ->
+                readMentions[request.chatId] ?: TdResult.Success(TdApi.Ok())
             }
         }
 
@@ -161,5 +165,45 @@ class TdlibMentionRepositoryTest {
             found[1] = TdResult.Failure(TdError(429, "Too Many Requests: retry after 30"))
             val failure = repository().mentions() as Outcome.Failure
             assertTrue(failure.error is DomainError.FloodWait)
+        }
+
+    @Test
+    fun `markAllRead marks only chats with unread mentions across main and archive`() =
+        runTest {
+            group(1, unreadMentions = 2)
+            group(2, unreadMentions = 0)
+            group(3, unreadMentions = 1)
+            main = chatIds(1, 2)
+            archive = chatIds(3)
+
+            val result = repository().markAllRead()
+
+            assertTrue(result is Outcome.Success)
+            assertEquals(
+                setOf(1L, 3L),
+                client.sentOf<TdApi.ReadAllChatMentions>().map { it.chatId }.toSet(),
+            )
+        }
+
+    @Test
+    fun `markAllRead sends nothing when no chat has unread mentions`() =
+        runTest {
+            group(1, unreadMentions = 0)
+            main = chatIds(1)
+
+            val result = repository().markAllRead()
+
+            assertTrue(result is Outcome.Success)
+            assertTrue(client.sentOf<TdApi.ReadAllChatMentions>().isEmpty())
+        }
+
+    @Test
+    fun `markAllRead fails when every request fails`() =
+        runTest {
+            group(1, unreadMentions = 1)
+            main = chatIds(1)
+            readMentions[1] = TdResult.Failure(TdError(500, "Request aborted"))
+
+            assertTrue(repository().markAllRead() is Outcome.Failure)
         }
 }

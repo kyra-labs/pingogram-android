@@ -119,7 +119,7 @@ private fun UnlockedPaidMedia(
             text = stringResource(R.string.paid_media_bought, stars),
             containerColor = MaterialTheme.pingogramColors.mediaOverlay,
             contentColor = MaterialTheme.pingogramColors.onMediaOverlay,
-            textStyle = MaterialTheme.typography.labelMediumEmphasized,
+            textStyle = MaterialTheme.typography.labelMedium,
             modifier =
                 Modifier
                     .align(Alignment.TopStart)
@@ -187,7 +187,7 @@ private fun LockedPaidMedia(
                 text = stringResource(R.string.paid_media_price, stars),
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                textStyle = MaterialTheme.typography.titleSmallEmphasized,
+                textStyle = MaterialTheme.typography.titleSmall,
                 leadingIcon = UiR.drawable.ic_lock,
             )
             MediaLabel(count)

@@ -83,7 +83,7 @@ internal fun ActionBarSlot(
 
 /**
  * What TDLib suggests about a chat someone new started (`docs/DESIGN_SYSTEM.md` §6 "Chat action bar"): a card on
- * `surfaceContainerHigh` with `large` corners, its title in `titleSmallEmphasized` (a heading) beside a close
+ * `surfaceContainerHigh` with `large` corners, its title in `titleSmall` (a heading) beside a close
  * `IconButton`, what Telegram tells of the account in `bodySmall` `onSurfaceVariant` ([AccountDetails]), then its
  * actions wrapping as room allows: "Block" (a `TextButton` in `error`), "Report" (a `TextButton`) and "Add contact" or
  * "Share my phone number" (a `FilledTonalButton`), each with `ButtonDefaults.shapes()`.
@@ -106,7 +106,7 @@ internal fun ChatActionBarCard(
                 Text(
                     text = actionBarTitle(bar),
                     modifier = Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 IconButton(onClick = { onEvent(ActionBarEvent.Dismiss) }, shapes = IconButtonDefaults.shapes()) {
                     Icon(painterResource(UiR.drawable.ic_close), stringResource(R.string.action_bar_close))

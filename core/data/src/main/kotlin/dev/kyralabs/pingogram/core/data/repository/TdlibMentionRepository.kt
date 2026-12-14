@@ -48,6 +48,36 @@ class TdlibMentionRepository
                 is Outcome.Failure -> searches
             }
 
+        override suspend fun markAllRead(): Outcome<Unit> =
+            when (val chats = unreadMentionChats()) {
+                is Outcome.Success -> readAll(chats.value)
+                is Outcome.Failure -> chats
+            }
+
+        /**
+         * Distinct chats with unread mentions in the main list and archive; fails when the main list cannot be read.
+         */
+        private suspend fun unreadMentionChats(): Outcome<List<Chat>> =
+            chatsOf(TdApi.ChatListMain()).map { main ->
+                val archived = chatsOf(TdApi.ChatListArchive()).getOrNull().orEmpty()
+                (main + archived).filter { it.unreadMentionCount > 0 }.distinctBy { it.id }
+            }
+
+        /** Sends `ReadAllChatMentions` for each chat in [chats]; fails only when every request fails. */
+        private suspend fun readAll(chats: List<Chat>): Outcome<Unit> {
+            if (chats.isEmpty()) return Outcome.Success(Unit)
+            val gate = Semaphore(PARALLEL_SEARCHES)
+            val results =
+                coroutineScope {
+                    chats
+                        .map { chat ->
+                            async { gate.withPermit { client.request(TdApi.ReadAllChatMentions(chat.id)) } }
+                        }.awaitAll()
+                }
+            val failure = results.firstOrNull { it is Outcome.Failure } as? Outcome.Failure
+            return if (results.none { it is Outcome.Success } && failure != null) failure else Outcome.Success(Unit)
+        }
+
         /** The searches to run: the unread mentions of the chats with any, the newest of the most recent groups. */
         private suspend fun searches(): Outcome<List<TdApi.SearchChatMessages>> {
             val main = chatsOf(TdApi.ChatListMain())

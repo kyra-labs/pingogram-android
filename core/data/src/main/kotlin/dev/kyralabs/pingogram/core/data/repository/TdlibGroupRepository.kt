@@ -48,6 +48,10 @@ class TdlibGroupRepository
 
         override fun supergroup(id: Long): Flow<Supergroup?> =
             store.state.map { it.supergroups[id] }.distinctUntilChanged()
+
+        override fun knownBasicGroup(id: Long): BasicGroup? = store.state.value.basicGroups[id]
+
+        override fun knownSupergroup(id: Long): Supergroup? = store.state.value.supergroups[id]
     }
 
 private data class GroupCache(

@@ -31,6 +31,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatSubtitle
 import dev.kyralabs.pingogram.feature.chat.ui.ThreadRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.ChatPinnedMessages
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedFollowUp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -121,16 +122,17 @@ internal class ChatThread(
 
     /**
      * The pinned messages of the conversation ([ChatPinnedMessages]): of the topic or thread, if any. [actions] unpin
-     * them, [chat] is the chat as the conversation shows it, [people] name their senders, and [onShow] shows a tapped
-     * one in the list.
+     * them, [chat] is the chat as the conversation shows it, [people] name their senders, [onShow] shows a tapped
+     * one in the list, and [followUp] runs what the pinned messages page handed over with a jump.
      */
     fun pinnedMessages(
         actions: MessageActionRepository,
         chat: Flow<Chat>,
         people: Flow<ChatPeople>,
         onShow: (messageId: Long) -> Unit,
+        followUp: PinnedFollowUp? = null,
     ): ChatPinnedMessages =
-        ChatPinnedMessages(chatId, topic, repositories, actions, chat, people, scope, onShow, onEffect)
+        ChatPinnedMessages(chatId, topic, repositories, actions, chat, people, scope, onShow, onEffect, followUp)
 
     /** Opens the thread of message [messageId]: its comments or replies; a snackbar if it has none (any more). */
     fun open(messageId: Long) {

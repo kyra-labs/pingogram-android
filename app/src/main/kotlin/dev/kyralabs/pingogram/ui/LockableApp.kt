@@ -2,13 +2,13 @@ package dev.kyralabs.pingogram.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 
 /**
  * The app behind the passcode lock (`REQUIREMENTS.md` FR-S1): [content] while unlocked, [lockScreen] while [locked].
@@ -35,7 +35,7 @@ internal fun LockableApp(
         AnimatedVisibility(
             visible = locked,
             enter = EnterTransition.None,
-            exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = effectsExit(MaterialTheme.motionScheme),
         ) {
             lockScreen()
         }

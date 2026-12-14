@@ -89,7 +89,7 @@ internal class ChatBotCommands(
 ) {
     private val confirms = confirmsCommands.stateIn(scope, SharingStarted.Eagerly, false)
 
-    private val miniApps = MiniAppOpener(chatId, sources.miniApps, chats, users)
+    private val miniApps = MiniAppOpener(chatId, sources.miniApps, sources.webView, chats, users)
 
     /** The command waiting for "Send" in its question; null while none is. */
     val commandToConfirm: StateFlow<String?> = savedState.getStateFlow(KEY_COMMAND_TO_CONFIRM, null)

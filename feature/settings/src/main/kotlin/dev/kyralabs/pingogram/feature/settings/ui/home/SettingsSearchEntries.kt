@@ -29,12 +29,15 @@ internal val SettingEntries: List<HomeEntry> by lazy {
         setting(SettingsPage.PrivacySecurity, R.string.settings_share_phone_number),
         setting(SettingsPage.PrivacySecurity, R.string.settings_birthdays_row),
         setting(SettingsPage.ChatFolders, R.string.settings_folder_tab_counters),
+        setting(SettingsPage.ChatFolders, R.string.settings_folder_tab_counters_include_muted),
+        setting(SettingsPage.ChatFolders, R.string.settings_folder_tabs_at_bottom),
         setting(SettingsPage.Chats, R.string.settings_send_silently),
         setting(SettingsPage.Chats, R.string.settings_confirm_bot_commands),
         setting(SettingsPage.Chats, R.string.settings_mini_apps),
         setting(SettingsPage.Chats, R.string.settings_undo_redo),
         setting(SettingsPage.Chats, R.string.settings_listen),
         setting(SettingsPage.Chats, R.string.settings_drafts_button),
+        setting(SettingsPage.Chats, R.string.settings_catch_up),
         setting(SettingsPage.Chats, R.string.settings_unanswered_button),
         setting(SettingsPage.Chats, R.string.settings_compact_chat_list),
         setting(SettingsPage.Chats, R.string.settings_notes_and_names),
@@ -42,6 +45,7 @@ internal val SettingEntries: List<HomeEntry> by lazy {
         // foss only: found where the app offers it (SettingsSearchResults).
         setting(SettingsPage.Notifications, R.string.settings_unified_push),
         setting(SettingsPage.Appearance, R.string.settings_color_theme_chat_wallpaper),
+        setting(SettingsPage.Appearance, R.string.settings_shouts),
         setting(SettingsPage.Stickers, R.string.settings_stickers_open_packs),
     )
 }
@@ -92,6 +96,7 @@ private fun subPageTitle(subPage: SettingsSubPage): Int =
     when (subPage) {
         SettingsSubPage.ColorTheme -> R.string.settings_color_theme
         SettingsSubPage.ChatAppearance -> R.string.settings_chat_appearance
+        SettingsSubPage.ChatWallpaper -> R.string.settings_chat_wallpaper_row
         SettingsSubPage.DoubleTapReaction -> R.string.settings_double_tap
         SettingsSubPage.SwipeActions -> R.string.settings_swipe_actions
         SettingsSubPage.ChatsShownFirst -> R.string.shown_first_title

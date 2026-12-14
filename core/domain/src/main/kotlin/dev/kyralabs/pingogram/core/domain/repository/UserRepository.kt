@@ -40,6 +40,9 @@ interface UserRepository {
     /** The user with [id], then every change; null while TDLib has not announced the user (see [getUser]). */
     fun user(id: Long): Flow<User?>
 
+    /** The user with [id] as memory holds it now, without waiting (`ChatRepository.knownChat`); null while unknown. */
+    fun knownUser(id: Long): User? = null
+
     /**
      * The user with [id] from memory, else from TDLib: `DomainError.NotFound` for a user it does not know. A request
      * that gets no answer in time fails with `DomainError.Network`.

@@ -72,4 +72,32 @@ class ChatFilesTest {
 
             assertEquals(emptyList<Int>(), files.observed)
         }
+
+    @Test
+    fun `a tapped file downloads on the downloads list with the loaded message holding it, without one off it`() =
+        runTest {
+            val photo = ContentPreviewData.photo(minithumbnail = null, firstFileId = PHOTO_FILE)
+            val loaded =
+                listOf(message(1, content = document), message(2, content = voice), message(3, content = photo))
+            val chatFiles = ChatFiles(files, backgroundScope) {}
+
+            chatFiles.download(documentFile, loaded.holding(documentFile))
+            chatFiles.download(PHOTO_FILE + 1, loaded.holding(PHOTO_FILE + 1))
+            chatFiles.download(UNKNOWN_FILE, loaded.holding(UNKNOWN_FILE))
+            runCurrent()
+
+            assertEquals(
+                listOf(
+                    "downloadFromMessage:$documentFile:1",
+                    "downloadFromMessage:${PHOTO_FILE + 1}:3",
+                    "download:$UNKNOWN_FILE:Requested",
+                ),
+                files.calls,
+            )
+        }
+
+    private companion object {
+        const val PHOTO_FILE = 900
+        const val UNKNOWN_FILE = 999
+    }
 }

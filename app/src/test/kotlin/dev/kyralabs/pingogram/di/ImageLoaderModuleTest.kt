@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.di
 
+import android.app.ActivityManager
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
 import coil3.ColorImage
 import coil3.ImageLoader
@@ -39,6 +41,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.time.Duration.Companion.seconds
 
@@ -113,6 +116,55 @@ class ImageLoaderModuleTest {
             assertEquals(1, afterLoggingOut)
             assertEquals(0, afterSwitch)
             assertTrue(memoryCache.keys.isEmpty())
+        }
+
+    @Test
+    fun `keeps the most recently used quarter of the memory cache once the app's screens are out of sight`() =
+        runTest {
+            val imageLoader =
+                ImageLoaderModule.imageLoader(
+                    context,
+                    FakeAccountGraphs(persistentListOf()),
+                    backgroundScope,
+                )
+            val memoryCache = checkNotNull(imageLoader.memoryCache)
+            val eighth = memoryCache.maxSize / 8
+            repeat(4) { file ->
+                memoryCache[MemoryCache.Key("tdlib-file:$file")] = MemoryCache.Value(ColorImage(size = eighth))
+            }
+
+            context.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN - 1)
+            val beforeHidden = memoryCache.size
+            context.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+
+            assertEquals(4 * eighth, beforeHidden)
+            assertEquals(2 * eighth, memoryCache.size)
+        }
+
+    @Test
+    fun `the memory cache holds two full-screen pictures, at most a quarter of the memory class`() {
+        // Phones at 1440 × 3120 and 1080 × 2400 with 256 MB; a tablet whose two screens pass a quarter of 64 MB.
+        assertEquals(2L * 4 * 1440 * 3120, memoryCacheBytes(1440, 3120, memoryClassMb = 256))
+        assertEquals(2L * 4 * 1080 * 2400, memoryCacheBytes(1080, 2400, memoryClassMb = 256))
+        assertEquals(64L * 1024 * 1024 / 4, memoryCacheBytes(2960, 1848, memoryClassMb = 64))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-420dpi")
+    fun `sizes the module's memory cache for the largest window, at two of its screens`() =
+        runTest {
+            shadowOf(context.getSystemService(ActivityManager::class.java)).setMemoryClass(256)
+            val imageLoader =
+                ImageLoaderModule.imageLoader(
+                    context,
+                    FakeAccountGraphs(persistentListOf()),
+                    backgroundScope,
+                )
+            val (width, height) = context.largestWindowPx()
+            val display = context.resources.displayMetrics
+
+            assertEquals(display.widthPixels to display.heightPixels, width to height)
+            assertEquals(2L * 4 * width * height, checkNotNull(imageLoader.memoryCache).maxSize)
         }
 
     private fun factoryOf(graphs: FakeAccountGraphs) =

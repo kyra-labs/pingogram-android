@@ -221,6 +221,19 @@ class ChatsPageViewModelTest {
         }
 
     @Test
+    fun `catch-up is offered at first, and turning it off saves and shows`() =
+        runTest {
+            val viewModel = viewModel()
+            assertTrue(viewModel.content.chatList.showCatchUp)
+
+            send(viewModel, ChatsPageEvent.SetShowCatchUp(false))
+            assertFalse(viewModel.content.chatList.showCatchUp)
+
+            send(viewModel, ChatsPageEvent.SetShowCatchUp(true))
+            assertTrue(viewModel.content.chatList.showCatchUp)
+        }
+
+    @Test
     fun `the unanswered button shows after 3 days at first, and changing either saves and shows`() =
         runTest {
             val viewModel = viewModel()

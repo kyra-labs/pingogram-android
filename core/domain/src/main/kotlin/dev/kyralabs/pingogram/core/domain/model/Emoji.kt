@@ -23,3 +23,9 @@ enum class EmojiCategory {
     Symbols,
     Flags,
 }
+
+/** An [emoji] that an emoji search (`EmojiSearchRepository`) found, and the [keyword] it matched. */
+data class EmojiKeyword(
+    val emoji: String,
+    val keyword: String,
+)

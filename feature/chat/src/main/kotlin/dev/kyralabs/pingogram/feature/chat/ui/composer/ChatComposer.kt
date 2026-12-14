@@ -17,6 +17,7 @@ import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.ui.trace.SendMessageTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
+import dev.kyralabs.pingogram.feature.chat.ui.MessageDrafts
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ReplyHandoff
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
@@ -75,7 +76,8 @@ internal class ChatComposer(
     private val messageOf: (Long) -> Message?,
     private val onEffect: (ChatEffect) -> Unit,
     private val log: ChatLog,
-) : ReplyHandoff {
+) : ReplyHandoff,
+    MessageDrafts {
     /** The text the composer edits. */
     val text = ComposerText(restoredText(savedState[KEY_TEXT], savedState[KEY_ENTITIES]) ?: FormattedText.Empty)
 
@@ -119,9 +121,9 @@ internal class ChatComposer(
      * The next message replies to message [messageId] of the chat, quoting [quote] of its text if not null; an edit in
      * progress is cancelled first.
      */
-    fun reply(
+    override fun reply(
         messageId: Long,
-        quote: TextQuote? = null,
+        quote: TextQuote?,
     ) = replyAs(ReplyTarget(messageId, quote))
 
     /**
@@ -166,9 +168,9 @@ internal class ChatComposer(
      * it replaces, if one is in progress), and fills the field with the message's text or caption. Its media can be
      * replaced from [replace]'s picker, if not null.
      */
-    fun edit(
+    override fun edit(
         message: Message,
-        replace: ReplaceMedia? = null,
+        replace: ReplaceMedia?,
     ) {
         val stash =
             when (val current = mode.value) {

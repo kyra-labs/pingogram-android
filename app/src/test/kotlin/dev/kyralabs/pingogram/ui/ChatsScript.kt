@@ -27,6 +27,10 @@ internal object ChatsScript {
 
     const val ADA_TITLE = "Ada Lovelace"
     const val GRACE_TITLE = "Grace Hopper"
+    const val ALAN_TITLE = "Alan Turing"
+
+    /** Every chat's title, in the main list's order: TDLib announces them one by one, so the list fills in steps. */
+    val titles = listOf(ADA_TITLE, GRACE_TITLE, ALAN_TITLE)
 
     /** An older message of each chat: its bubble shows only in the conversation, never in the chat's row. */
     val olderMessage = mapOf(ADA to "The engine computes Bernoulli numbers", GRACE to "Found a moth in relay 70")
@@ -130,7 +134,7 @@ internal object ChatsScript {
         listOf(
             chat(ADA, ADA_TITLE, order = 3, unreadCount = 0),
             chat(GRACE, GRACE_TITLE, order = 2, unreadCount = 1),
-            chat(ALAN, "Alan Turing", order = 1, unreadCount = 0),
+            chat(ALAN, ALAN_TITLE, order = 1, unreadCount = 0),
         )
 
     private fun chat(

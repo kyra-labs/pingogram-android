@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -64,10 +65,10 @@ import dev.kyralabs.pingogram.feature.media.R as MediaR
 
 /**
  * Opening the media viewer from the conversation: a photo tapped in the conversation ([ChatEvent.OpenMedia] in
- * `feature:chat`) pushes [MediaViewerRoute] full screen, without the navigation bar or rail, above the pushed
- * conversation on compact windows and above the whole list-detail layout on expanded ones; back returns. The chats of
- * [ChatsScript], Ada's history with a photo as its newest message, run their real view models and repositories on a
- * [FakeTdlibClient] bound with Hilt, and so does the viewer.
+ * `feature:chat`) pushes [MediaViewerRoute] full screen, without the navigation bar or rail, above the conversation
+ * over the chat list on compact windows and above the whole list-detail layout on expanded ones; back returns. The
+ * chats of [ChatsScript], Ada's history with a photo as its newest message, run their real view models and
+ * repositories on a [FakeTdlibClient] bound with Hilt, and so does the viewer.
  *
  * The `NavHost` is a `SharedTransitionLayout`, so the photo grows out of its bubble and shrinks back into it
  * (`sharedMediaBounds`): opening and every way of closing (the back button, predictive back, a swipe down, a zoomed
@@ -149,8 +150,11 @@ class MediaViewerNavigationTest {
 
     private lateinit var navController: NavHostController
 
+    /** The destination showing Ada's conversation the viewer opens from: the Chats tab's, as it opens over the list. */
+    private var conversation: NavDestination? = null
+
     @Test
-    fun `a photo tapped in a pushed conversation opens the viewer above it`() {
+    fun `a photo tapped in the conversation opens the viewer above it`() {
         setApp()
         openAdaAndTapPhoto()
 
@@ -162,7 +166,7 @@ class MediaViewerNavigationTest {
         awaitNode(hasContentDescription("Photo, 1 of 1, Ada Lovelace", substring = true))
         assertNoNavigation()
         // The viewer is an overlay: the conversation stays composed and started below it, out of screen readers' reach.
-        assertEquals(Lifecycle.State.STARTED, navController.getBackStackEntry<ChatRoute>().lifecycle.currentState)
+        assertEquals(Lifecycle.State.STARTED, navController.previousBackStackEntry?.lifecycle?.currentState)
         composeRule.onAllNodes(photoBubble).assertCountEquals(0)
         // The viewer opens on the photo alone, then searches once on each side of it; the conversation's pinned
         // messages bar searches for the pins.
@@ -173,7 +177,7 @@ class MediaViewerNavigationTest {
 
         composeRule.onNode(hasContentDescription(string(MediaR.string.media_back))).performClick()
         composeRule.waitForIdle()
-        assertTrue(navController.currentDestination?.hasRoute<ChatRoute>() == true)
+        assertEquals(conversation, navController.currentDestination)
     }
 
     @Test
@@ -186,10 +190,10 @@ class MediaViewerNavigationTest {
         awaitNode(hasText(string(MediaR.string.media_show_in_chat)))
         composeRule.onNode(hasText(string(MediaR.string.media_show_in_chat))).performClick()
 
-        awaitConversation()
+        awaitConversation(navController.currentDestination?.takeIf { it.hasRoute<ChatRoute>() })
         assertEquals(ChatRoute(ADA, PHOTO_MESSAGE), navController.currentBackStackEntry?.toRoute<ChatRoute>())
-        // The conversation the viewer was opened from gave way: back goes to the chat list.
-        assertTrue(navController.previousBackStackEntry?.destination?.hasRoute<ChatRoute>() == false)
+        // The viewer gave way; back returns to the Chats tab it was opened from, not to another pushed conversation.
+        assertEquals(conversation, navController.previousBackStackEntry?.destination)
     }
 
     @Test
@@ -249,7 +253,7 @@ class MediaViewerNavigationTest {
         composeRule.waitUntil(TIMEOUT_MILLIS) { navController.currentDestination?.hasRoute<ChatRoute>() == true }
         assertEquals(ChatRoute(GRACE), navController.currentBackStackEntry?.toRoute<ChatRoute>())
         // The viewer gave way; back returns to the conversation it was opened from.
-        assertEquals(ChatRoute(ADA), navController.previousBackStackEntry?.toRoute<ChatRoute>())
+        assertEquals(conversation, navController.previousBackStackEntry?.destination)
     }
 
     @Test
@@ -344,12 +348,12 @@ class MediaViewerNavigationTest {
     private val photoPage = hasContentDescription("Photo, 1 of 1, Ada Lovelace", substring = true)
 
     /**
-     * Back in the conversation once the viewer is gone: its route, its photo bubbles (which offer to open the photo)
-     * on screen, and none of the viewer's pages left.
+     * Back in the conversation once the viewer is gone: the destination it was opened from, its photo bubbles (which
+     * offer to open the photo) on screen, and none of the viewer's pages left.
      */
-    private fun awaitConversation() {
+    private fun awaitConversation(destination: NavDestination? = conversation) {
         composeRule.waitForIdle()
-        assertTrue(navController.currentDestination?.hasRoute<ChatRoute>() == true)
+        assertEquals(destination, navController.currentDestination)
         awaitPhotoBubbles()
         composeRule.onAllNodes(viewerPage).assertCountEquals(0)
     }
@@ -403,6 +407,7 @@ class MediaViewerNavigationTest {
         composeRule.onNode(adaRow).performClick()
         val bubble = photoBubble
         awaitPhotoBubbles()
+        conversation = navController.currentDestination
         val open =
             composeRule
                 .onAllNodes(bubble)

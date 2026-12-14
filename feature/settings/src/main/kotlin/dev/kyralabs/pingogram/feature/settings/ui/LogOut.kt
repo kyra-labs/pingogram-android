@@ -9,10 +9,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import dev.kyralabs.pingogram.core.ui.component.CategoryIconBadge
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
+import dev.kyralabs.pingogram.core.ui.theme.CategoryColors
 import dev.kyralabs.pingogram.feature.settings.R
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // "Log out" at the end of Settings and its confirmation (REQUIREMENTS.md FR-A8); "Leave demo" in its place while the
 // demo shows (docs/adr/0034-demo-mode-for-store-review.md).
@@ -30,7 +35,6 @@ internal fun LogOutItem(
     SettingsRow(
         title = stringResource(if (isDemo) R.string.settings_leave_demo else R.string.settings_log_out),
         shapes = shapes,
-        icon = R.drawable.ic_logout,
         supportingContent = {
             Text(
                 stringResource(if (isDemo) R.string.settings_leave_demo_summary else R.string.settings_log_out_summary),
@@ -45,7 +49,18 @@ internal fun LogOutItem(
         onClick = onClick,
         enabled = !isLoggingOut,
         colors = destructiveItemColors(),
-        iconTone = SettingsIconTone.Error,
+        leading = { LogOutBadge(enabled = !isLoggingOut) },
+    )
+}
+
+/** Log out's icon in Settings home's circle, on `errorContainer` (`docs/DESIGN_SYSTEM.md` §13.9). */
+@Composable
+private fun LogOutBadge(enabled: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    CategoryIconBadge(
+        icon = painterResource(UiR.drawable.ic_logout),
+        colors = CategoryColors(colors.errorContainer, colors.onErrorContainer),
+        enabled = enabled,
     )
 }
 
@@ -68,29 +83,27 @@ internal fun destructiveItemColors(): ListItemColors {
 /** How much of the error role tints a destructive row's container. */
 private const val DESTRUCTIVE_TINT = 0.12f
 
-/** The destructive confirmation ([DestructiveDialog]). */
+/** The destructive confirmation ([ConfirmationDialog]). */
 @Composable
 internal fun LogOutDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     isDemo: Boolean = false,
 ) {
-    DestructiveDialog(
-        icon = R.drawable.ic_logout,
-        texts =
-            if (isDemo) {
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_leave_demo_dialog_title),
-                    text = stringResource(R.string.settings_leave_demo_dialog_text),
-                    confirm = stringResource(R.string.settings_leave_demo_dialog_confirm),
-                )
-            } else {
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_log_out_dialog_title),
-                    text = stringResource(R.string.settings_log_out_dialog_text),
-                    confirm = stringResource(R.string.settings_log_out_dialog_confirm),
-                )
-            },
+    ConfirmationDialog(
+        icon = UiR.drawable.ic_logout,
+        title =
+            stringResource(
+                if (isDemo) R.string.settings_leave_demo_dialog_title else R.string.settings_log_out_dialog_title,
+            ),
+        text =
+            stringResource(
+                if (isDemo) R.string.settings_leave_demo_dialog_text else R.string.settings_log_out_dialog_text,
+            ),
+        confirm =
+            stringResource(
+                if (isDemo) R.string.settings_leave_demo_dialog_confirm else R.string.settings_log_out_dialog_confirm,
+            ),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )

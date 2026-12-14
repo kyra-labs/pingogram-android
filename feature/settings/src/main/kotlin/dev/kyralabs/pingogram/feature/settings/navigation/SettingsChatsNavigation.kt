@@ -38,7 +38,7 @@ internal fun NavGraphBuilder.appearanceAndChatPages(
     chatPages(onOpen, onBack)
 }
 
-/** Appearance and the pages it opens with [onOpen]: the Theme page, Chat appearance and its wallpaper page. */
+/** Appearance and the pages it opens with [onOpen]: the Theme page, Chat appearance and the wallpaper page. */
 private fun NavGraphBuilder.appearancePages(
     onOpen: (route: Any) -> Unit,
     onBack: () -> Unit,
@@ -47,6 +47,7 @@ private fun NavGraphBuilder.appearancePages(
         AppearanceScreenRoute(
             onOpenColorTheme = { onOpen(ColorThemeRoute) },
             onOpenChatAppearance = { onOpen(ChatAppearanceRoute) },
+            onOpenWallpaper = { onOpen(WallpaperRoute) },
             onBack = onBack,
         )
     }

@@ -18,7 +18,6 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
-import dev.kyralabs.pingogram.feature.chat.ui.composer.CameraButton
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
@@ -33,10 +32,10 @@ import org.robolectric.annotation.Config
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The conversation's two ways to the camera app, the composer's camera button and the attach menu's "Camera" (#497):
- * without the camera permission a tap asks for it and launches nothing, with it the camera app opens, and a launch
- * Android refuses says why in a snackbar. The view model's part (a camera file, then `ChatEffect.LaunchCamera`, which
- * the route hands to [AttachLaunchers.takePhoto]) is stood in for by [onEvent].
+ * The conversation's way to the camera app, the attach menu's "Camera" (#497): without the camera permission a tap
+ * asks for it and launches nothing, with it the camera app opens, and a launch Android refuses says why in a snackbar.
+ * The view model's part (a camera file, then `ChatEffect.LaunchCamera`, which the route hands to
+ * [AttachLaunchers.takePhoto]) is stood in for by [onEvent].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -76,19 +75,13 @@ class CameraPermissionTest {
         composeRule.waitForIdle()
     }
 
-    private val cameraButton: @Composable (AttachInputs) -> Unit = { inputs ->
-        CameraButton(onCamera = { inputs.onPick(AttachOption.Camera) })
-    }
-
     private val attachMenu: @Composable (AttachInputs) -> Unit = { inputs ->
         AttachOptions(persistentListOf(AttachOption.Gallery, AttachOption.Camera), onPick = inputs.onPick)
     }
 
-    private fun tapCameraButton() =
-        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.attach_camera)).performClick()
-
     // The tile's label is hidden from screen readers, which hear the button by its icon's description.
-    private fun tapMenuCamera() = tapCameraButton()
+    private fun tapMenuCamera() =
+        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.attach_camera)).performClick()
 
     private fun grantCamera() =
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
@@ -104,32 +97,12 @@ class CameraPermissionTest {
     }
 
     @Test
-    fun `the camera button asks for the camera permission first`() {
-        setContent(cameraButton)
-
-        tapCameraButton()
-
-        assertAskedForThePermissionOnly()
-    }
-
-    @Test
     fun `the attach menu's Camera asks for the camera permission first`() {
         setContent(attachMenu)
 
         tapMenuCamera()
 
         assertAskedForThePermissionOnly()
-    }
-
-    @Test
-    fun `with the permission the camera button opens the camera app`() {
-        grantCamera()
-        setContent(cameraButton)
-
-        tapCameraButton()
-        composeRule.waitForIdle()
-
-        assertEquals(Uri.parse(URI), registry.launchesOf<ActivityResultContracts.TakePicture>().single().input)
     }
 
     @Test
@@ -140,7 +113,7 @@ class CameraPermissionTest {
         tapMenuCamera()
         composeRule.waitForIdle()
 
-        assertEquals(1, registry.launchesOf<ActivityResultContracts.TakePicture>().size)
+        assertEquals(Uri.parse(URI), registry.launchesOf<ActivityResultContracts.TakePicture>().single().input)
     }
 
     @Test
@@ -149,9 +122,9 @@ class CameraPermissionTest {
         registry.beforeLaunch = { launch ->
             if (launch.contract is ActivityResultContracts.TakePicture) throw SecurityException("revoked permission")
         }
-        setContent(cameraButton)
+        setContent(attachMenu)
 
-        tapCameraButton()
+        tapMenuCamera()
         composeRule.waitForIdle()
 
         assertEquals(ChatEvent.PhotoTaken(taken = false), events.last())

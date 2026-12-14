@@ -177,7 +177,7 @@ fun Avatar(
 }
 
 /** Whether an avatar has been selected; a plain field, as nothing observes it. */
-private class SelectionSeen {
+internal class SelectionSeen {
     var value = false
 }
 

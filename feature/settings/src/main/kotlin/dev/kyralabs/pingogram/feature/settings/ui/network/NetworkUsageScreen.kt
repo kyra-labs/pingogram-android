@@ -23,14 +23,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.AutoDownloadNetwork
 import dev.kyralabs.pingogram.core.domain.model.DataAmount
 import dev.kyralabs.pingogram.core.domain.model.DataKind
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.ChoiceRow
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsError
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsLoading
@@ -96,14 +95,10 @@ internal fun NetworkUsageScreen(
         }
     }
     if ((state as? NetworkUsageUiState.Content)?.isResetDialogOpen == true) {
-        DestructiveDialog(
-            icon = null,
-            texts =
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_network_usage_reset_title),
-                    text = stringResource(R.string.settings_network_usage_reset_text),
-                    confirm = stringResource(R.string.settings_network_usage_reset_confirm),
-                ),
+        ConfirmationDialog(
+            title = stringResource(R.string.settings_network_usage_reset_title),
+            text = stringResource(R.string.settings_network_usage_reset_text),
+            confirm = stringResource(R.string.settings_network_usage_reset_confirm),
             onConfirm = { onEvent(NetworkUsageEvent.ConfirmReset) },
             onDismiss = { onEvent(NetworkUsageEvent.DismissReset) },
         )

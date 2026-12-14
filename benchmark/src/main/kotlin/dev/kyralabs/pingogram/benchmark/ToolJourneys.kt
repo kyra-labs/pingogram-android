@@ -40,12 +40,13 @@ internal fun MacrobenchmarkScope.skipCatchUpCards() {
  * ([showAllSavedMessages]), whichever tab it was left on. The card sits in the top bar below the topic tabs and the
  * tags, which grow in above it as they load and push it down: it is tapped once it has stayed still for
  * [CARD_STILL_LOOKS] looks ([settledObject]), at a point below those rows ([tapBelowSavedRows]), and once more, on
- * "All" again, if the page does not open.
+ * "All" again, if the page does not open. The card is waited for up to [cardWaitMs]: briefly where it may not show (the
+ * Baseline Profile), as long as a screen where the journey needs it (BookmarksScrollBenchmark).
  */
-internal fun MacrobenchmarkScope.openBookmarks(): UiObject2? {
+internal fun MacrobenchmarkScope.openBookmarks(cardWaitMs: Long = CHIP_TIMEOUT_MS): UiObject2? {
     openSavedMessages()
     showAllSavedMessages()
-    if (!device.wait(Until.hasObject(By.res(SAVED_BOOKMARKS)), CHIP_TIMEOUT_MS)) return null
+    if (!device.wait(Until.hasObject(By.res(SAVED_BOOKMARKS)), cardWaitMs)) return null
     var page: UiObject2? = null
     var taps = 0
     while (page == null && taps < CARD_TAPS) {
@@ -59,13 +60,14 @@ internal fun MacrobenchmarkScope.openBookmarks(): UiObject2? {
 
 /**
  * Taps [card] in the middle of its visible part below Saved Messages' tabs and tags ([savedRowsBottom]), so never on a
- * tab or a chip, which would show another tab or a tag's messages and take the card away. Nothing where the rows
- * cover all of it.
+ * tab or a chip, which would show another tab or a tag's messages and take the card away. Where the rows' bounds seem
+ * to reach past it, which in their column only a reading taken while they grow in can, its middle is tapped instead
+ * of nothing, so the tap is never lost.
  */
 private fun MacrobenchmarkScope.tapBelowSavedRows(card: UiObject2) {
     val bounds = card.visibleBounds
     val top = maxOf(bounds.top, savedRowsBottom() ?: bounds.top)
-    if (top < bounds.bottom) device.click(bounds.centerX(), (top + bounds.bottom) / 2)
+    if (top < bounds.bottom) device.click(bounds.centerX(), (top + bounds.bottom) / 2) else card.click()
 }
 
 /** The open Bookmarks page's cards, found afresh: a list found in an earlier block may be stale. */
@@ -94,6 +96,12 @@ private const val TIMEOUT_MS = 10_000L
 private const val CHIP_TIMEOUT_MS = 3_000L
 
 private const val CARDS = 3
+
+/**
+ * How long a journey that needs Saved Messages' Bookmarks card waits for it ([openBookmarks]' `cardWaitMs`): after a
+ * cold start, Saved Messages' tabs and tags may still be loading and keep the card from settling.
+ */
+internal const val BOOKMARKS_CARD_WAIT_MS = 10_000L
 
 /** How many times [openBookmarks] taps Saved Messages' card before it gives up. */
 private const val CARD_TAPS = 2

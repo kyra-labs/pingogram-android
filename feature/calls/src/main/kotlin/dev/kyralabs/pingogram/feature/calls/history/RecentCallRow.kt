@@ -150,10 +150,10 @@ private fun TimeAndType(call: RecentCallsItem.Call) {
 @DrawableRes
 private fun RecentCallsItem.Call.directionIcon(): Int =
     when {
-        outcome == CallOutcome.Missed -> R.drawable.ic_call_missed
-        outcome == CallOutcome.Cancelled -> R.drawable.ic_call_missed_outgoing
-        isOutgoing -> R.drawable.ic_call_made
-        else -> R.drawable.ic_call_received
+        outcome == CallOutcome.Missed -> UiR.drawable.ic_call_missed
+        outcome == CallOutcome.Cancelled -> UiR.drawable.ic_call_missed_outgoing
+        isOutgoing -> UiR.drawable.ic_call_made
+        else -> UiR.drawable.ic_call_received
     }
 
 /**

@@ -23,8 +23,9 @@ import javax.inject.Inject
 /**
  * A custom emoji tapped in a message opens its pack (`REQUIREMENTS.md` FR-X29), while Settings → Stickers and emoji
  * allows it ([enabled]): the emoji's sticker names its set (`getCustomEmojiStickers`), whose name makes the set's link,
- * `t.me/addemoji/<name>`, which the app opens as the set's sheet ([EmojiPackEffect.Open]). A view model of its own
- * beside the conversation's, as listening to posts is.
+ * `t.me/addemoji/<name>`, which the app opens as the set's sheet ([EmojiPackEffect.Open]). A sticker's "View sticker
+ * set" opens its set the same way ([openStickerSet], `t.me/addstickers/<name>`), whatever that setting. A view model
+ * of its own beside the conversation's, as listening to posts is.
  */
 @HiltViewModel
 class EmojiPackViewModel
@@ -48,11 +49,19 @@ class EmojiPackViewModel
 
         /** Opens the pack of custom emoji [customEmojiId]; a second tap while one opens is ignored. */
         fun open(customEmojiId: Long) {
-            if (opening?.isActive == true || !enabled.value) return
+            if (!enabled.value) return
+            openLink { linkOf(customEmojiId) }
+        }
+
+        /** Opens the sheet of sticker set [setId]; a second one while one opens is ignored. */
+        fun openStickerSet(setId: Long) = openLink { linkOfSet(setId, STICKERS_LINK) }
+
+        private fun openLink(find: suspend () -> Outcome<String>) {
+            if (opening?.isActive == true) return
             opening =
                 viewModelScope.launch {
                     effectChannel.send(
-                        when (val found = linkOf(customEmojiId)) {
+                        when (val found = find()) {
                             is Outcome.Success -> EmojiPackEffect.Open(found.value)
                             is Outcome.Failure -> EmojiPackEffect.Failed(found.error)
                         },
@@ -63,7 +72,7 @@ class EmojiPackViewModel
         private suspend fun linkOf(customEmojiId: Long): Outcome<String> =
             when (val setId = setIdOf(customEmojiId)) {
                 is Outcome.Failure -> setId
-                is Outcome.Success -> linkOfSet(setId.value)
+                is Outcome.Success -> linkOfSet(setId.value, EMOJI_LINK)
             }
 
         /** The set of custom emoji [customEmojiId]; `NotFound` for one outside any set (set id 0). */
@@ -81,8 +90,11 @@ class EmojiPackViewModel
                 }
             }
 
-        /** The link of set [setId], `t.me/addemoji/<name>`; `NotFound` for a set without a name. */
-        private suspend fun linkOfSet(setId: Long): Outcome<String> =
+        /** The link of set [setId], [prefix] and its name; `NotFound` for a set without a name. */
+        private suspend fun linkOfSet(
+            setId: Long,
+            prefix: String,
+        ): Outcome<String> =
             when (val set = sets.stickerSet(setId).first()) {
                 is Outcome.Failure -> {
                     set
@@ -91,7 +103,7 @@ class EmojiPackViewModel
                 is Outcome.Success -> {
                     set.value.set.name
                         .takeIf { it.isNotEmpty() }
-                        ?.let { LINK_PREFIX + it }
+                        ?.let { prefix + it }
                         .orNotFound()
                 }
             }
@@ -101,7 +113,8 @@ class EmojiPackViewModel
 
         private companion object {
             const val STOP_TIMEOUT_MILLIS = 5_000L
-            const val LINK_PREFIX = "https://t.me/addemoji/"
+            const val EMOJI_LINK = "https://t.me/addemoji/"
+            const val STICKERS_LINK = "https://t.me/addstickers/"
         }
     }
 

@@ -130,8 +130,15 @@ third-party action sees them. Telethon and cryptg are pinned with their hashes i
    python3 tools/benchmark/compare.py benchmark/build/outputs/connected_android_test_additional_output/
    ```
 
+   The benchmarks leave the app compiled as the last of them ran it, so compile it as users get it before reading its
+   memory by hand or testing it:
+
+   ```bash
+   adb shell cmd package compile -m speed-profile -f dev.kyralabs.pingogram
+   ```
+
    Then open Pingogram on the chat list, leave it idle for ten seconds and read its memory (the PSS budgets of
-   `docs/PERFORMANCE.md` §1, which no benchmark metric measures):
+   `docs/PERFORMANCE.md` §1; `ChatListIdleMemoryBenchmark` reads the same App Summary):
 
    ```bash
    adb shell dumpsys meminfo dev.kyralabs.pingogram | grep "TOTAL PSS"
@@ -182,9 +189,11 @@ Store listings read the fastlane metadata in `fastlane/metadata/android/en-US/` 
   MINOR * 10_000 + PATCH * 100`, e.g. `40000.txt` for 0.4.0), a short summary of the CHANGELOG section, in the
   `chore(release)` pull request. Stores install the universal APK or build it; per-ABI version codes (…01–…03) have
   no changelog of their own.
-- **Images**: `tools/fastlane/images.sh` renders the icon and the feature graphic from `art/` with headless Chromium
-  (`CHROMIUM=…` if it is not on the PATH) and copies the light screenshots of `docs/screenshots/`, which
-  `tools/readme/screenshots.sh` makes from the goldens; run both after re-recording the goldens they use.
+- **Images**: `tools/fastlane/images.sh` renders the icon from `art/` with headless Chromium (`CHROMIUM=…` if it is
+  not on the PATH), copies the owner's feature graphic `art/feature_graphic.png` unchanged, and copies the light
+  screenshots of `docs/screenshots/`, which `tools/readme/screenshots.sh` makes from the goldens with an Android 17
+  status bar and gesture bar drawn around them (Node.js with Playwright); run both after re-recording the goldens
+  they use.
 - **F-Droid's main repository** builds from source with its own key. `docs/fdroid/dev.kyralabs.pingogram.yml` drafts
   its recipe for review, in fdroiddata's format; it is not submitted. The build side is ready:
   - `-Ppingogram.unsignedRelease=true` packages release APKs without a signing config (`*-release-unsigned.apk`);

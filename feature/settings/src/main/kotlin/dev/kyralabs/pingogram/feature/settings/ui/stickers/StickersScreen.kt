@@ -239,8 +239,8 @@ internal fun Context.shareStickerSet(
     name: String,
     kind: StickerSetKind = StickerSetKind.Stickers,
 ) {
-    val link = "https://t.me/${stickerKindTexts(kind).linkPath}/$name"
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+    val send =
+        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, stickerSetLink(name, kind))
     try {
         startActivity(Intent.createChooser(send, getString(R.string.settings_stickers_share)))
     } catch (_: ActivityNotFoundException) {

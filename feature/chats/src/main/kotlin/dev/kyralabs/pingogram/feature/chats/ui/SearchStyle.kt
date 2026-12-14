@@ -6,14 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ChipShapes
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarColors
 import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -52,27 +48,6 @@ internal fun searchBarColors(): SearchBarColors {
                 focusedContainerColor = scheme.surfaceContainerHighest,
                 unfocusedContainerColor = scheme.surfaceContainerHighest,
             ),
-    )
-}
-
-/** The filter chips: at rest `medium` corners, pressed `small`, selected a full pill (§13.4). */
-@Composable
-internal fun searchChipShapes() =
-    ChipShapes(
-        shape = MaterialTheme.shapes.medium,
-        selectedShape = CircleShape,
-        pressedShape = MaterialTheme.shapes.small,
-    )
-
-/** The filter chips: selected on `primary` / `onPrimary`, the others outlined on nothing (§13.4). */
-@Composable
-internal fun searchChipColors(): SelectableChipColors {
-    val scheme = MaterialTheme.colorScheme
-    return FilterChipDefaults.filterChipColors(
-        labelColor = scheme.onSurfaceVariant,
-        selectedContainerColor = scheme.primary,
-        selectedLabelColor = scheme.onPrimary,
-        selectedLeadingIconColor = scheme.onPrimary,
     )
 }
 

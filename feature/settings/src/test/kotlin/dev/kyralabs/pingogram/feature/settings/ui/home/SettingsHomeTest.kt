@@ -182,6 +182,30 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds the include muted chats switch by its name`() {
+        show()
+        search("include muted")
+
+        composeRule
+            .onNode(hasText(string(R.string.settings_folder_tab_counters_include_muted)) and hasClickAction())
+            .performClick()
+
+        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+    }
+
+    @Test
+    fun `search finds the show tabs at bottom switch by its name`() {
+        show()
+        search("tabs at bottom")
+
+        composeRule
+            .onNode(hasText(string(R.string.settings_folder_tabs_at_bottom)) and hasClickAction())
+            .performClick()
+
+        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+    }
+
+    @Test
     fun `search finds the send silently switch by its name`() {
         show()
         search("silently")
@@ -222,6 +246,26 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds the catch-up switch by its name`() {
+        show()
+        search("catch up")
+
+        composeRule.onNode(hasText(string(R.string.settings_catch_up)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
+    fun `search finds the shouts switch by its name`() {
+        show()
+        search("shouts")
+
+        composeRule.onNode(hasText(string(R.string.settings_shouts)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Appearance), opened)
+    }
+
+    @Test
     fun `search finds the compact chat list switch by its name`() {
         show()
         search("compact")
@@ -253,6 +297,14 @@ class SettingsHomeTest {
                 .size,
         )
         assertEquals(SettingsSubPage.entries.size, SubPageEntries.map { it.title }.toSet().size)
+    }
+
+    @Test
+    fun `search finds the wallpaper page by its own name`() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val found = searchEntries(SearchEntries, "wallpaper", resources, Locale.US).map { it.destination }
+
+        assertTrue(HomeDestination.SubPage(SettingsSubPage.ChatWallpaper) in found)
     }
 
     @Test
@@ -491,6 +543,7 @@ class SettingsHomeTest {
             SettingsSubPage.SwipeActions to chats,
             SettingsSubPage.ChatsShownFirst to chats,
             SettingsSubPage.ChatAppearance to appearance,
+            SettingsSubPage.ChatWallpaper to appearance,
             SettingsSubPage.ColorTheme to appearance,
         )) {
             val entry = SearchEntries.single { it.destination == HomeDestination.SubPage(subPage) }

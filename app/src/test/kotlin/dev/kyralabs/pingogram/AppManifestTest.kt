@@ -45,7 +45,9 @@ import org.xmlpull.v1.XmlPullParser
  * docs/adr/0026-screen-sharing.md), USE_FULL_SCREEN_INTENT (an incoming call over the lock screen), BLUETOOTH_CONNECT
  * (Bluetooth headsets' names),
  * MODIFY_AUDIO_SETTINGS (the audio mode without Telecom) and WAKE_LOCK on every version (the proximity wake lock); the
- * call screen and the call service are private, Telecom optional.
+ * call screen and the call service are private, Telecom optional. FOREGROUND_SERVICE_MEDIA_PLAYBACK keeps voice
+ * messages and music playing in the background, in their media session's private service of type mediaPlayback
+ * (approved 2026-12-11, NA-01 of `docs/audit/m3-expressive-full-audit-2026-12.md`).
  * WorkManager starts on demand, not through App Startup. The launcher icon is adaptive, with the monochrome layer of
  * themed icons. The locale config lists the shipped languages for Android 13+'s per-app language settings.
  * Telegram links (`tg:`, `t.me`, `telegram.me`, `telegram.dog`) open in the single-task main activity through browsable
@@ -101,6 +103,7 @@ class AppManifestTest {
                 Manifest.permission.USE_FULL_SCREEN_INTENT,
                 Manifest.permission.BLUETOOTH_CONNECT,
                 Manifest.permission.MODIFY_AUDIO_SETTINGS,
+                Manifest.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK,
                 Manifest.permission.WAKE_LOCK,
             ) + FlavorManifest.requestedPermissions,
             requested,
@@ -144,6 +147,8 @@ class AppManifestTest {
                 Manifest.permission.USE_FULL_SCREEN_INTENT to "",
                 Manifest.permission.BLUETOOTH_CONNECT to "",
                 Manifest.permission.MODIFY_AUDIO_SETTINGS to "",
+                // Voice messages and music playing on in the background, on every version.
+                Manifest.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK to "",
                 // WorkManager's, kept on every version for the call's proximity wake lock.
                 Manifest.permission.WAKE_LOCK to "",
                 Manifest.permission.WRITE_EXTERNAL_STORAGE to "28",
@@ -374,6 +379,17 @@ class AppManifestTest {
         assertEquals("phoneCall|microphone|camera|mediaProjection", service.androidAttribute("foregroundServiceType"))
         assertEquals("@style/Theme.Pingogram", activity.androidAttribute("theme"))
         assertEquals("false", telecom.androidAttribute("required"))
+    }
+
+    @Test
+    fun `the playback service is private, of type mediaPlayback`() {
+        val service =
+            mergedManifest()
+                .elements("service")
+                .single { it.androidAttribute("name").endsWith(".PlaybackService") }
+
+        assertEquals("false", service.androidAttribute("exported"))
+        assertEquals("mediaPlayback", service.androidAttribute("foregroundServiceType"))
     }
 
     private companion object {

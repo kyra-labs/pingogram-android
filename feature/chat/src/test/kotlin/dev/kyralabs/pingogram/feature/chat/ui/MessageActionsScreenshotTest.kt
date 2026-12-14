@@ -9,6 +9,7 @@ import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.preview.ReactionPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -78,12 +79,33 @@ class MessageActionsScreenshotTest(
             mapOf(
                 "ownSheet" to (ChatPreviewData.ownActionsSheet to FormattedText.Empty),
                 "incomingSheet" to (ChatPreviewData.incomingActionsSheet to FormattedText.Empty),
+                "stickerSheet" to (stickerActionsSheet to FormattedText.Empty),
                 "reactionPicker" to (ChatPreviewData.reactionPickerSheet to FormattedText.Empty),
                 "deleteDialog" to (ChatPreviewData.deleteConfirmation to FormattedText.Empty),
                 "replyBar" to (ChatPreviewData.replying to FormattedText.Empty),
                 "editBar" to
                     (ChatPreviewData.editing to FormattedText(ChatPreviewData.EDITED_TEXT, persistentListOf())),
             )
+
+        /** [ChatPreviewData.mediaFiles] with the actions sheet of Ada's sticker 62, in a set: "View sticker set". */
+        private val stickerActionsSheet
+            get() =
+                ChatPreviewData.mediaFiles.copy(
+                    messageActions =
+                        MessageActionsSheet(
+                            messageId = 62,
+                            reactionsMessageId = 62,
+                            reactions = ReactionPreviewData.reactionOptions(ReactionPreviewData.topReactions),
+                            actions =
+                                persistentListOf(
+                                    MessageAction.Reply,
+                                    MessageAction.Forward,
+                                    MessageAction.StickerSet,
+                                    MessageAction.Select,
+                                    MessageAction.Report,
+                                ),
+                        ),
+                )
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")

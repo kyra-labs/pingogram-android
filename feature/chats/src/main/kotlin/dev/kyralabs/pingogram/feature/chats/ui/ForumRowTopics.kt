@@ -10,17 +10,18 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * What the forums' rows show of their topics, a part of [ChatListViewModel]: the topics with unread messages, which
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.update
  * load them (`docs/PERFORMANCE.md` §3): a forum far down the list asks TDLib for nothing. A forum the list showed once
  * keeps its topics while it is in the list, so they do not change as it scrolls back.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class ForumRowTopics(
     private val repository: ForumTopicRepository?,
     private val groupRepository: GroupRepository,
@@ -51,29 +51,39 @@ internal class ForumRowTopics(
         val repository = repository ?: return flowOf(emptyMap())
         // The shown forums' unread messages, which say how many of their topics to load.
         val unreadMessages = MutableStateFlow<Map<Long, Int>>(emptyMap())
-        return combine(chats, groupRepository.supergroups, shown) { list, supergroups, seen ->
-            list
-                .filter { it.id in seen && it.isForum(supergroups) }
-                .associate { it.id to it.unreadCount }
-        }.onEach { unreadMessages.value = it }
-            .map { it.keys }
-            .distinctUntilChanged()
-            .flatMapLatest { forums ->
-                if (forums.isEmpty()) {
-                    flowOf(emptyMap())
-                } else {
-                    combine(
-                        forums.map { id ->
+        val forums =
+            combine(chats, groupRepository.supergroups, shown) { list, supergroups, seen ->
+                list
+                    .filter { it.id in seen && it.isForum(supergroups) }
+                    .associate { it.id to it.unreadCount }
+            }.onEach { unreadMessages.value = it }
+                .map { it.keys }
+                .distinctUntilChanged()
+        return channelFlow {
+            val summaries = MutableStateFlow<Map<Long, ForumRowSummary>>(emptyMap())
+            launch { summaries.collect { send(it) } }
+            // Each forum keeps its one observation while it stays: a forum coming on screen starts its own and stops
+            // no other, whose topics TDLib would otherwise load again and the rows show anew.
+            val observations = HashMap<Long, Job>()
+            forums.collect { shownForums ->
+                (observations.keys - shownForums).forEach { id ->
+                    observations.remove(id)?.cancel()
+                    summaries.update { it - id }
+                }
+                (shownForums - observations.keys).forEach { id ->
+                    observations[id] =
+                        launch {
                             repository
                                 .recentTopics(id, unreadMessages.map { it[id] ?: 0 })
-                                .map { topics -> id to topics?.toSummary() }
+                                .map { topics -> topics?.toSummary() }
                                 .distinctUntilChanged()
-                        },
-                    ) { summaries ->
-                        summaries.mapNotNull { (id, summary) -> summary?.let { id to it } }.toMap()
-                    }
+                                .collect { summary ->
+                                    summaries.update { if (summary == null) it - id else it + (id to summary) }
+                                }
+                        }
                 }
-            }.onStart { emit(emptyMap()) }
+            }
+        }.onStart { emit(emptyMap()) }
             .distinctUntilChanged()
     }
 }

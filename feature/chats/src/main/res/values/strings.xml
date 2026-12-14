@@ -95,13 +95,6 @@
         <item quantity="one">%d unread chat</item>
         <item quantity="other">%d unread chats</item>
     </plurals>
-    <!-- The Feed tab, first in the folder row: the Channel feed (REQUIREMENTS.md FR-X5). -->
-    <string name="chat_list_feed_tab">Feed</string>
-    <!-- The Feed tab for screen readers, after its name (chat_list_a11y_tab). -->
-    <plurals name="chat_list_a11y_unread_posts">
-        <item quantity="one">%d unread post from channels</item>
-        <item quantity="other">%d unread posts from channels</item>
-    </plurals>
 
     <!-- A community's entry in the main list (board 19b): its chats show as one entry there. -->
     <plurals name="chat_list_community_chats">
@@ -147,24 +140,6 @@
     <string name="chat_list_clear_selection">Clear selection</string>
     <!-- What long-pressing a row does, for screen readers ("Double-tap and hold to select"). -->
     <string name="chat_list_select">Select</string>
-
-    <!-- Deleting chats (DeleteChatDialog). %1$s is the chat's name. -->
-    <string name="chat_list_delete_title">Delete chat?</string>
-    <string name="chat_list_leave_group_title">Leave group?</string>
-    <string name="chat_list_leave_channel_title">Leave channel?</string>
-    <plurals name="chat_list_delete_chats_title">
-        <item quantity="one">Delete %d chat?</item>
-        <item quantity="other">Delete %d chats?</item>
-    </plurals>
-    <string name="chat_list_delete_body">%1$s will be removed from your chat list.</string>
-    <string name="chat_list_leave_body">You\'ll leave %1$s, and it will be removed from your chat list.</string>
-    <string name="chat_list_delete_chats_body">They will be removed from your chat list, and you\'ll leave the groups and channels among them.</string>
-    <string name="chat_list_delete_for_user">Also delete for %1$s</string>
-    <string name="chat_list_delete_for_members">Delete for all members</string>
-    <string name="chat_list_delete_for_subscribers">Delete for all subscribers</string>
-    <string name="chat_list_delete_confirm">Delete</string>
-    <string name="chat_list_leave_confirm">Leave</string>
-    <string name="chat_list_cancel">Cancel</string>
 
     <!-- The archive (FR-L3, FR-L9): its row at the top of the chat list, and its screen. -->
     <string name="chat_list_archived_chats">Archived chats</string>
@@ -219,30 +194,23 @@
     <string name="search_placeholder">Search chats, people and messages</string>
     <string name="search_back">Back</string>
     <string name="search_clear">Clear search</string>
-    <!-- The filter chips under the search field: everything, or one kind of result. -->
-    <string name="search_filter_all">All</string>
+    <!-- The tabs under the search field, one kind of result each. -->
     <string name="search_filter_chats">Chats</string>
+    <string name="search_filter_channels">Channels</string>
     <string name="search_filter_contacts">Contacts</string>
-    <string name="search_filter_messages">Messages</string>
     <string name="search_filter_media">Media</string>
     <string name="search_filter_links">Links</string>
     <string name="search_filter_posts">Posts</string>
-    <!-- A filter chip with how many messages, photos and videos, or links match the query, for screen readers: "Messages, 42 results". -->
-    <plurals name="search_filter_count">
-        <item quantity="one">%1$s, %2$d result</item>
-        <item quantity="other">%1$s, %2$d results</item>
-    </plurals>
     <!-- Section headers. -->
+    <string name="search_section_suggested">Suggested</string>
     <string name="search_section_recent">Recent</string>
     <string name="search_section_chats">Chats</string>
+    <string name="search_section_your_channels">Your channels</string>
     <string name="search_section_contacts">Contacts</string>
     <!-- Public chats, channels and users found by username, outside the user's chats and contacts. -->
     <string name="search_section_global">Global search</string>
     <string name="search_section_messages">Messages</string>
     <!-- The messages section under the Media and Links filters. -->
-    <string name="search_section_media">Photos and videos</string>
-    <string name="search_section_links">Links</string>
-    <string name="search_section_posts">Posts in public channels</string>
     <!-- Global search's Posts chip, before searching: Telegram allows a few free searches of public posts a day. -->
     <string name="search_posts_title">Search posts in public channels</string>
     <plurals name="search_posts_offer">
@@ -284,6 +252,12 @@
     <string name="search_no_media_body">Photos and videos sent in your chats show up here.</string>
     <string name="search_no_links_title">No links</string>
     <string name="search_no_links_body">Messages with links in your chats show up here.</string>
+    <!-- The Channels tab without a query, when the user is in no channel. -->
+    <string name="search_no_channels_title">No channels</string>
+    <string name="search_no_channels_body">Channels you join show up here.</string>
+    <!-- The Contacts tab without a query, when the user has no contacts. -->
+    <string name="search_no_contacts_title">No contacts yet</string>
+    <string name="search_no_contacts_body">People you add to your contacts show up here.</string>
     <string name="search_retry">Try again</string>
     <!-- A section that is still searching, for screen readers. -->
     <string name="search_searching">Searching…</string>
@@ -306,6 +280,7 @@
     <!-- Mentions & replies (REQUIREMENTS.md FR-X1): the page's title, also the Chats tab header's button. -->
     <string name="mentions_title">Mentions &amp; replies</string>
     <string name="mentions_back">Back</string>
+    <string name="mentions_mark_all_as_read">Mark all mentions as read</string>
     <!-- The Chats tab header's Mentions & replies button for screen readers: how many chats have unread mentions. -->
     <plurals name="mentions_a11y_unread_chats">
         <item quantity="one">%d chat with unread mentions</item>
@@ -335,89 +310,103 @@
     <string name="unanswered_reply">Reply</string>
     <!-- The button at the end of a chat on the Unanswered page; %1$s: the chat's name, read by screen readers -->
     <string name="unanswered_dismiss">Dismiss %1$s</string>
-    <!-- The Channel feed (REQUIREMENTS.md FR-X5): an unread post's time, after its dot. -->
-    <string name="feed_new_at">New · %1$s</string>
-    <string name="feed_open_in_channel">Open in channel</string>
-    <!-- An album card's last picture: how many more the album holds. -->
-    <string name="feed_album_more">+%1$d</string>
-    <!-- A poll option's share of the votes. -->
-    <string name="feed_poll_share">%1$d%%</string>
-    <plurals name="feed_poll_votes">
-        <item quantity="one">%1$s vote</item>
-        <item quantity="other">%1$s votes</item>
+    <!-- The Downloads page (REQUIREMENTS.md "Downloads"): the files the user downloaded with a tap, across chats. -->
+    <string name="downloads_title">Downloads</string>
+    <!-- The Chats header's Downloads button, for its tooltip and screen readers: "Downloads, 3 files, 45%" -->
+    <string name="downloads_header_progress">%1$s, %2$s, %3$d%%</string>
+    <!-- The same while no file's size is known yet: "Downloads, 3 files" -->
+    <string name="downloads_header_files_only">%1$s, %2$s</string>
+    <!-- The same for a few seconds after the last download ended: "Downloads, done" -->
+    <string name="downloads_header_done">%1$s, done</string>
+    <plurals name="downloads_header_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
     </plurals>
-    <string name="feed_poll_anonymous">Anonymous poll · %1$s</string>
-    <string name="feed_title">Feed</string>
-    <string name="feed_back">Back</string>
-    <string name="feed_loading">Loading posts…</string>
-    <!-- How many of the feed's posts are unread, under its title. -->
-    <plurals name="feed_unread">
-        <item quantity="one">%1$d unread</item>
-        <item quantity="other">%1$d unread</item>
+    <string name="downloads_back">Back</string>
+    <string name="downloads_loading">Loading downloads</string>
+    <string name="downloads_pause_all">Pause all</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <string name="downloads_automatic">Automatic download</string>
+    <string name="downloads_automatic_body">What downloads by itself on mobile data, Wi-Fi and roaming</string>
+    <!-- The filter chips; %1$d: how many files each part has -->
+    <string name="downloads_filter_downloading">Downloading %1$d</string>
+    <string name="downloads_filter_downloaded">Downloaded %1$d</string>
+    <string name="downloads_empty_downloading_title">Nothing downloading</string>
+    <string name="downloads_empty_downloading_body">Files you download from chats show here while they download.</string>
+    <string name="downloads_empty_downloaded_title">No downloads yet</string>
+    <string name="downloads_empty_downloaded_body">Files you download from chats show here. Files that download by themselves don\'t.</string>
+    <string name="downloads_error_title">Couldn\'t load downloads</string>
+    <string name="downloads_retry">Try again</string>
+    <!-- A file's name where it has none -->
+    <string name="downloads_kind_photo">Photo</string>
+    <string name="downloads_kind_video">Video</string>
+    <string name="downloads_kind_gif">GIF</string>
+    <string name="downloads_kind_audio">Audio</string>
+    <string name="downloads_kind_voice">Voice message</string>
+    <string name="downloads_kind_video_note">Video message</string>
+    <string name="downloads_kind_file">File</string>
+    <!-- How much of a file came: %1$s and %2$s are sizes, e.g. "1.2 MB of 4.5 MB" -->
+    <string name="downloads_progress">%1$s of %2$s</string>
+    <!-- A paused file's progress on its row; %1$s: how much came, e.g. "1.2 MB of 4.5 MB" -->
+    <string name="downloads_paused_progress">Paused · %1$s</string>
+    <!-- A row's second line: %1$s the chat's name, %2$s the progress or the size, e.g. "Ada · 1.2 MB of 4.5 MB" -->
+    <string name="downloads_detail">%1$s · %2$s</string>
+    <!-- A downloaded file's second line: the chat's name, its size and when it finished -->
+    <string name="downloads_detail_finished">%1$s · %2$s · %3$s</string>
+    <!-- A row for screen readers: the file's name, the chat's name and the progress or the size -->
+    <string name="downloads_a11y_downloading">%1$s, %2$s, %3$s, downloading</string>
+    <string name="downloads_a11y_paused">%1$s, %2$s, %3$s, paused</string>
+    <string name="downloads_a11y_downloaded">%1$s, %2$s, %3$s, downloaded %4$s</string>
+    <string name="downloads_show_in_chat">Show in chat</string>
+    <string name="downloads_pause">Pause</string>
+    <string name="downloads_resume">Resume</string>
+    <!-- Snackbars once files left the list; %1$s: how much space their deletion freed, e.g. "12.4 MB" -->
+    <plurals name="downloads_removed">
+        <item quantity="one">%d file removed</item>
+        <item quantity="other">%d files removed</item>
     </plurals>
-    <plurals name="feed_channels">
-        <item quantity="one">%1$d channel</item>
-        <item quantity="other">%1$d channels</item>
+    <string name="downloads_freed">%1$s freed</string>
+    <!-- The top bar's overflow menu, and a row's actions for screen readers -->
+    <string name="downloads_more">More options</string>
+    <string name="downloads_clear_downloaded">Clear downloaded</string>
+    <string name="downloads_remove_from_downloads">Remove from downloads</string>
+    <string name="downloads_delete_from_phone">Delete from phone</string>
+    <!-- The dialogs asking before files leave the list; %d: how many files, %1$s: their size, e.g. "12.4 MB" -->
+    <plurals name="downloads_remove_title">
+        <item quantity="one">Remove %d file from downloads?</item>
+        <item quantity="other">Remove %d files from downloads?</item>
     </plurals>
-    <!-- The feed's subtitle: "8 unread" (feed_unread), then "14 channels" (feed_channels). -->
-    <string name="feed_summary">%1$s · %2$s</string>
-    <string name="feed_earlier">Earlier · read</string>
-    <string name="feed_caught_up">You\'re all caught up</string>
-    <plurals name="feed_read_here">
-        <item quantity="one">%1$d new post read</item>
-        <item quantity="other">%1$d new posts read</item>
+    <plurals name="downloads_remove_body">
+        <item quantity="one">It stays on this phone (%1$s) and in its chat.</item>
+        <item quantity="other">They stay on this phone (%1$s) and in their chats.</item>
     </plurals>
-    <!-- After feed_read_here ("8 new posts read") when read posts follow. -->
-    <string name="feed_read_here_older">%1$s · older posts below</string>
-    <string name="feed_empty_title">No new posts</string>
-    <string name="feed_empty_body">New posts from the channels you follow show here as they come in.</string>
-    <string name="feed_back_to_chats">Back to chats</string>
-    <string name="feed_show_read">Show read posts</string>
-    <string name="feed_error_title">Couldn\'t load new posts</string>
-    <string name="feed_retry">Try again</string>
-    <!-- The clipboard's label of a copied post link. -->
-    <string name="feed_link_label">Post link</string>
-    <string name="feed_link_copied">Link copied</string>
-    <string name="feed_bookmarked">Bookmarked</string>
-    <!-- A feed post's long-press menu. -->
-    <string name="feed_action_forward">Forward</string>
-    <string name="feed_action_copy_link">Copy link</string>
-    <string name="feed_action_bookmark">Bookmark</string>
-    <string name="feed_action_mark_read">Mark as read</string>
-    <!-- Telegram marks a whole chat unread, never one post: this marks the post's channel. -->
-    <string name="feed_action_mark_channel_unread">Mark channel as unread</string>
-    <!-- The feed's search (REQUIREMENTS.md FR-X5): its top bar button, its field, and what it shows before a query. -->
-    <string name="feed_search">Search posts</string>
-    <string name="feed_search_placeholder">Search posts in your channels</string>
-    <string name="feed_search_close">Close search</string>
-    <string name="feed_search_hint_title">Search your channels</string>
-    <string name="feed_search_hint_body">Find posts in the channels in your feed.</string>
-    <!-- The feed's filter: its top bar button and its sheet (REQUIREMENTS.md FR-X5). -->
-    <string name="feed_post_more">More options</string>
-    <string name="feed_filter">Filter</string>
-    <string name="feed_filter_reset">Reset</string>
-    <!-- A segment of the filter sheet: every followed channel, and how many. -->
-    <string name="feed_filter_all">All channels · %1$d</string>
-    <!-- A segment of the filter sheet: the channels chosen below, and how many. -->
-    <string name="feed_filter_chosen">Chosen · %1$d</string>
-    <string name="feed_filter_only_unread">Only unread</string>
-    <string name="feed_filter_mark_all">Mark all as read</string>
-    <!-- The filter sheet's button that applies it: how many posts the feed will then show. -->
-    <plurals name="feed_filter_show">
-        <item quantity="one">Show %1$d post</item>
-        <item quantity="other">Show %1$d posts</item>
+    <plurals name="downloads_delete_title">
+        <item quantity="one">Delete %d file from this phone?</item>
+        <item quantity="other">Delete %d files from this phone?</item>
     </plurals>
-    <!-- Asked before marking this many unread posts as read. -->
-    <plurals name="feed_mark_all_title">
-        <item quantity="one">Mark %1$d post as read?</item>
-        <item quantity="other">Mark %1$d posts as read?</item>
+    <plurals name="downloads_delete_body">
+        <item quantity="one">Frees %1$s. It stays in its chat and can be downloaded again.</item>
+        <item quantity="other">Frees %1$s. They stay in their chats and can be downloaded again.</item>
     </plurals>
-    <string name="feed_mark_all_body">They\'re marked as read in their channels too.</string>
-    <string name="feed_mark_all_cancel">Cancel</string>
-    <!-- Screen readers, first on a feed ad: who placed it (its sponsor, or the channel without one). -->
-    <string name="feed_ad_from">Sponsored message from %1$s</string>
-    <!-- After a feed ad's label ("Sponsored"): the channel it comes from. -->
-    <string name="feed_ad_in">\u0020· in %1$s</string>
+    <plurals name="downloads_clear_title">
+        <item quantity="one">Clear %d downloaded file?</item>
+        <item quantity="other">Clear %d downloaded files?</item>
+    </plurals>
+    <string name="downloads_clear_keep">Keep the files on this phone</string>
+    <string name="downloads_clear_frees">Frees %1$s</string>
+    <string name="downloads_remove">Remove</string>
+    <string name="downloads_delete">Delete</string>
+    <string name="downloads_cancel">Cancel</string>
+
+    <!-- The Downloads page's selection mode (docs/DESIGN_SYSTEM.md §6 "Downloads", Selection). -->
+    <plurals name="downloads_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="downloads_select">Select</string>
+    <string name="downloads_select_all">Select all</string>
+    <string name="downloads_close_selection">Close selection</string>
+
     <string name="new_chat">New chat</string>
     <string name="new_chat_back">Back</string>
     <string name="new_chat_group">New group</string>
@@ -497,6 +486,7 @@
     <string name="create_link_share">Share</string>
     <string name="create_link_copied">Link copied</string>
     <string name="create_channel_members">Add subscribers</string>
+    <string name="add_members_title">Add members</string>
     <plurals name="create_not_added_title">
         <item quantity="one">%d person wasn\'t added</item>
         <item quantity="other">%d people weren\'t added</item>

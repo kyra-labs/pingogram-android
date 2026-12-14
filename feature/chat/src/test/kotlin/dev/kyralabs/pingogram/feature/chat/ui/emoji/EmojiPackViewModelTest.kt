@@ -29,7 +29,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
-/** A tapped custom emoji's pack (FR-X29): found from its sticker's set, opened by its link, only while it is on. */
+/**
+ * A tapped custom emoji's pack (FR-X29): found from its sticker's set, opened by its link, only while it is on; and a
+ * sticker's set from its message actions, whatever that setting.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class EmojiPackViewModelTest {
     private val settings = FakeStickerSettingsRepository()
@@ -120,6 +123,31 @@ class EmojiPackViewModelTest {
             }
         }
 
+    @Test
+    fun `a sticker's set opens by its stickers link, whatever the emoji packs setting`() =
+        runTest {
+            settings.settings.value = StickerSettings(opensEmojiPacks = false)
+            sets.sets[STICKERS] = Outcome.Success(details(STICKERS, name = "GardenFriends"))
+            val viewModel = viewModel()
+
+            viewModel.effects.test {
+                viewModel.openStickerSet(STICKERS)
+                assertEquals(EmojiPackEffect.Open("https://t.me/addstickers/GardenFriends"), awaitItem())
+            }
+        }
+
+    @Test
+    fun `a sticker set that cannot be read says why`() =
+        runTest {
+            sets.sets[STICKERS] = Outcome.Failure(DomainError.Network)
+            val viewModel = viewModel()
+
+            viewModel.effects.test {
+                viewModel.openStickerSet(STICKERS)
+                assertEquals(EmojiPackEffect.Failed(DomainError.Network), awaitItem())
+            }
+        }
+
     private fun details(
         id: Long,
         name: String,
@@ -132,5 +160,6 @@ class EmojiPackViewModelTest {
         const val EMOJI = 5_000L
         const val OTHER = 5_001L
         const val SET = 77L
+        const val STICKERS = 78L
     }
 }

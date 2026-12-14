@@ -122,6 +122,11 @@ Use a bot with a Mini App in each place it can open from; a page you don't know 
   nothing; "Open" opens it, and that bot is not asked again on this account, but is on another account.
 - **Entry points**: the bot's menu button; a Mini App button in an inline keyboard, a reply keyboard and inline
   results; "Open app" on the bot's profile; a `t.me/bot/app` link and a `?startapp` link. Never in a secret chat.
+- **Outdated WebView**: on a phone or emulator whose Android System WebView is too old for Mini Apps (its updates
+  uninstalled in Settings → Apps, on an old system image), the chat's buttons, "Open app" and a link open nothing; a
+  snackbar says "Update Android System WebView to open Mini Apps", and "Update" opens WebView's page in Google Play
+  (`gms`) or its app info (`foss`). With Mini Apps off, it says they are off instead. Opening Pingogram never loads
+  WebView: the first Mini App tap does.
 - **Screen, theme and viewport**: the top bar shows the bot's name, close and ⋮ ("Reload", the bot's "Settings" where
   it has them, "Privacy policy"); the page's main and secondary buttons sit at the bottom. ⋮ → "Privacy policy" opens
   the same policy as the first-open dialog; for a bot without one, a snackbar says to send `/privacy` to the bot; with

@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -66,7 +67,7 @@ import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.navigation.ChatPane
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListPane
-import dev.kyralabs.pingogram.feature.chats.navigation.FeedPane
+import dev.kyralabs.pingogram.feature.chats.navigation.ChatRowFocus
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
 import dev.kyralabs.pingogram.feature.chats.navigation.SearchPane
 import dev.kyralabs.pingogram.navigation.ChatToShow
@@ -87,24 +88,29 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   third goes to the extra pane only while it shows a page ([ChatsPaneNavigator]).
  * - **Opening a chat**: with two panes, a tap shows the chat in the detail pane, in place of the one shown (the
  *   navigator's history never holds more than the list, one chat and one page beside it), and its row looks selected.
- *   With one pane, [onOpenChat] pushes the conversation full screen, as without this layout. A chat another screen asks
- *   for ([chatToShow]: a deep link, full-screen search, a profile's "Message") opens the same way, then [onChatShown].
- *   A topic a forum's row names opens that topic's conversation the same way, in the detail pane in place of the chat
- *   shown, or pushed with one pane ([onOpenTopic]).
+ *   With one pane, a chat opened from the list covers it ([ChatOverList]), the list staying composed under it, and
+ *   Back closes it; opened from anywhere else, [onOpenChat] pushes it full screen. A chat asked for from elsewhere
+ *   ([chatToShow]: a notification, a conversation shortcut, a chat widget, a share or a link from another app; beside
+ *   the list, a deep link, full-screen search, a profile's "Message") opens in the pane, over the list with one, then
+ *   [onChatShown]; at a cold start ([chatComing], before the request reaches the tab) the list is composed after the
+ *   conversation's first frame. A topic a forum's row names opens that topic's conversation as its chat opens.
  * - **Profiles and info pages**: with three panes, the conversation's title, a sender or a mention opens the profile
  *   ([onOpenProfile]'s user) or the info page ([onOpenChatInfo]'s chat) in the extra pane beside it, in place of the
  *   one shown; with fewer, they are pushed above the whole layout through those callbacks. A page in the extra pane
  *   opens what it links to in the pane itself (another profile, the members), a chat in the detail pane, media in the
  *   viewer, and the contact editor ([onEditContact]) above the layout.
- * - **Resizing**: the navigator keeps the chat and the page. Narrower, the most recent panes show, as pushed: the
- *   floating navigation bar steps aside and the top bars' back buttons return. Wider again, all of them. The history
- *   is saved, so both survive rotation, process death and switching tabs.
+ * - **Resizing** keeps the open chat ([HandOverOnResize]): narrower, the conversation the detail pane showed covers
+ *   the list ([ChatOverList]); wider, the conversation over the list moves to the detail pane. A page in the extra
+ *   pane stays in the navigator: narrower, the most recent panes show, as pushed, the floating navigation bar steps
+ *   aside and the top bars' back buttons return. The history and the chat over the list are saved, so both survive
+ *   rotation, process death and switching tabs.
  * - **Back**: predictive, through the navigator ([BACK_BEHAVIOR]): it closes the extra pane first (once the pages
  *   opened in it are popped), then the conversation, back to the list alone or to [NoChatSelected] beside it.
  *   Selection mode in the list handles back first, and never changes the chat shown.
  * - **Media**: a photo, video or GIF tapped in the conversation opens through [onOpenMedia], which pushes the media
  *   viewer full screen above the whole layout, whichever pane it was tapped in. So do the chat's scheduled messages,
- *   from the conversation's bar ([onOpenScheduledMessages]), and a bot's Mini App ([onOpenMiniApp]).
+ *   from the conversation's bar ([onOpenScheduledMessages]), a chat's own wallpaper from its More options
+ *   ([onOpenWallpaper]), and a bot's Mini App ([onOpenMiniApp]).
  * - **Containers**: with two panes or more, each is its own rounded container on the window's `surfaceContainer`
  *   ([paneContainer], `core:ui`). A drag handle between the list and the conversation resizes the list
  *   ([PaneDragHandle]) between Material's fixed widths and an even split; with three panes, another between the
@@ -148,11 +154,12 @@ internal fun ChatsListDetail(
     onEditFolder: ((folderId: Int?) -> Unit)? = null,
     chatToShow: ChatToShow? = null,
     onChatShown: () -> Unit = {},
+    chatComing: () -> Boolean = { false },
     onOpenScheduledMessages: (chatId: Long) -> Unit = {},
+    onOpenWallpaper: ((chatId: Long) -> Unit)? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
     headerActions: ChatListHeaderActions? = null,
     onOpenTopic: (chatId: Long, topicId: Int) -> Unit = { chatId, _ -> onOpenChat(chatId, null) },
-    onForward: (chatId: Long, messageIds: List<Long>) -> Unit = { _, _ -> },
     prefetch: PrefetchChatHistory? = null,
 ) {
     val navigator = rememberChatsPaneNavigator(chatsPaneScaffoldDirective(currentWindowAdaptiveInfoV2()))
@@ -168,22 +175,23 @@ internal fun ChatsListDetail(
     val listVisible = value[ListDetailPaneScaffoldRole.List] != PaneAdaptedValue.Hidden
     val detailVisible = value[ListDetailPaneScaffoldRole.Detail] != PaneAdaptedValue.Hidden
     val extraVisible = value[ListDetailPaneScaffoldRole.Extra] != PaneAdaptedValue.Hidden
-    // The Channel feed docks in the list pane on two panes, as search does; the Feed tab opens it there.
-    var feedDocked by rememberSaveable { mutableStateOf(false) }
-    val listActions =
-        remember(
-            headerActions,
-            twoPanes,
-        ) { if (twoPanes) headerActions?.withOpenFeed { feedDocked = true } else headerActions }
-    // The conversation shows alone in the floating navigation bar's window, like a pushed one, and so do search and
-    // the docked feed.
-    HideNavigationBar(hidden = !listVisible || ((search.isDocked || feedDocked) && !twoPanes))
+    val keyboard = rememberPaneKeyboard()
+    val rowFocus = remember { ChatRowFocus() }
+    val overList =
+        rememberChatOverList(twoPanes, chatAsked = chatToShow != null, chatComing) { chatId ->
+            keyboard.focusRow(rowFocus, chatId)
+        }
+    // The conversation shows alone in the floating navigation bar's window, like a pushed one, and so does search.
+    HideNavigationBar(hidden = !listVisible || (search.isDocked && !twoPanes))
     val opener =
         rememberPaneOpener(navigator, scope, twoPanes, threePanes = partitions > 2) {
-            PaneCallbacks(onOpenChat, onOpenProfile, onOpenChatInfo, onOpenTopic)
+            PaneCallbacks(onOpenChat, onOpenProfile, onOpenChatInfo, onOpenTopic, overList::open)
         }
+    HandOverOnResize(twoPanes, overList, opener)
     ShowChatEffect(chatToShow, opener, onChatShown)
     val tapChat = rememberChatTap(prefetch, scope, twoPanes, opener)
+    // The chat a row last said is the user's own Saved Messages: its conversation need not find out what it is.
+    var savedMessagesChat by remember { mutableStateOf<Long?>(null) }
     // What was last shown keeps its pane while the pane leaves, so it does not turn empty as it slides out.
     var lastChatId by remember { mutableStateOf<Long?>(null) }
     var lastExtra by remember { mutableStateOf<ChatsPaneContent?>(null) }
@@ -191,11 +199,30 @@ internal fun ChatsListDetail(
         if (shownChatId != null) lastChatId = shownChatId
         if (shownExtra != null) lastExtra = shownExtra
     }
-    val keyboard = rememberPaneKeyboard()
     val paneExpansionState = rememberPaneExpansionState(keyProvider = value, anchors = ListPaneExpansionAnchors)
     val extraWidth = rememberExtraPaneWidth()
     // The window's color between the panes; one pane covers it all, and paints what shows itself.
-    Box(if (twoPanes) modifier.background(MaterialTheme.colorScheme.surfaceContainer) else modifier) {
+    ChatOverListLayout(
+        overList = overList,
+        chat = { chatId ->
+            ChatPane(
+                chatId = chatId,
+                messageId = opener.place.messageIn(chatId),
+                topicId = opener.place.topicIn(chatId),
+                onOpenMedia = onOpenMedia,
+                onOpenChat = opener::openChat,
+                onOpenMessage = opener::openMessage,
+                onOpenProfile = opener::openProfile,
+                onOpenChatInfo = opener::openChatInfo,
+                onBack = overList::close,
+                onOpenScheduledMessages = onOpenScheduledMessages,
+                onOpenWallpaper = onOpenWallpaper,
+                onOpenMiniApp = onOpenMiniApp,
+                savedMessages = chatId == savedMessagesChat,
+            )
+        },
+        modifier = if (twoPanes) modifier.background(MaterialTheme.colorScheme.surfaceContainer) else modifier,
+    ) {
         NavigableListDetailPaneScaffold(
             navigator = navigator,
             listPane = {
@@ -212,41 +239,39 @@ internal fun ChatsListDetail(
                             twoPanes = twoPanes,
                             searchBackEnabled = !navigator.canNavigateBack(BACK_BEHAVIOR),
                         ) {
-                            DockedFeedOrList(
-                                docked = feedDocked,
-                                backEnabled = !navigator.canNavigateBack(BACK_BEHAVIOR),
-                                onClose = { feedDocked = false },
-                                feed = {
-                                    FeedPane(
-                                        onBack = { feedDocked = false },
-                                        onOpenPost = { chatId, messageId ->
-                                            keyboard.opening(chatId, twoPanes) { opener.openMessage(chatId, messageId) }
-                                        },
-                                        onForward = onForward,
-                                        openChatId = shownChatId,
-                                        openMessageId = shownChatId?.let(opener.place::messageIn),
-                                    )
+                            ChatListPane(
+                                onOpenArchive = onOpenArchive,
+                                // Only a tap in the list reads the chat's messages ahead (audit F1).
+                                onOpenChat = { keyboard.opening(it, twoPanes) { tapChat(it) } },
+                                onOpenSavedMessages = {
+                                    savedMessagesChat = it
+                                    keyboard.opening(it, twoPanes) { tapChat(it) }
                                 },
-                            ) {
-                                ChatListPane(
-                                    onOpenArchive = onOpenArchive,
-                                    // Only a tap in the list reads the chat's messages ahead (audit F1).
-                                    onOpenChat = { keyboard.opening(it, twoPanes) { tapChat(it) } },
-                                    onOpenNewChat = onOpenNewChat,
-                                    onOpenStory = onOpenStory,
-                                    onNewStory = onNewStory,
-                                    openChatId = shownChatId,
-                                    onEditFolder = onEditFolder,
-                                    headerActions = listActions,
-                                    onOpenMessage = { chatId, messageId ->
-                                        keyboard.opening(chatId, twoPanes) { opener.openMessage(chatId, messageId) }
-                                    },
-                                    onOpenTopic = { chatId, topicId ->
-                                        keyboard.opening(chatId, twoPanes) { opener.open(chatId, topicId = topicId) }
-                                    },
-                                )
-                            }
+                                onOpenNewChat = onOpenNewChat,
+                                onOpenStory = onOpenStory,
+                                onNewStory = onNewStory,
+                                openChatId = shownChatId,
+                                onEditFolder = onEditFolder,
+                                headerActions = headerActions,
+                                onOpenMessage = { chatId, messageId ->
+                                    keyboard.opening(chatId, twoPanes) {
+                                        opener.open(chatId, messageId, overList = true)
+                                    }
+                                },
+                                onOpenTopic = { chatId, topicId ->
+                                    keyboard.opening(chatId, twoPanes) {
+                                        opener.open(chatId, topicId = topicId, overList = true)
+                                    }
+                                },
+                                rowFocus = rowFocus,
+                            )
                         }
+                        // Beside the rail, what plays at the list's bottom, unless a conversation shows (its own).
+                        LocalRailPill.current?.invoke(
+                            !(detailVisible && shownChatId != null) && overList.chatId == null,
+                            opener::openMessage,
+                            Modifier.align(Alignment.BottomCenter),
+                        )
                     }
                 }
             },
@@ -270,7 +295,11 @@ internal fun ChatsListDetail(
                             modifier = Modifier.escapeToList(keyboard, enabled = listVisible),
                             focusComposer = keyboard.focusesComposerOf(chatId),
                             onOpenScheduledMessages = onOpenScheduledMessages,
+                            onOpenWallpaper = onOpenWallpaper,
                             onOpenMiniApp = onOpenMiniApp,
+                            // Beside the list too, where it has no back button: a chat left or deleted closes.
+                            onLeft = opener::closeChat,
+                            savedMessages = chatId == savedMessagesChat,
                         )
                     } else {
                         NoChatSelected()
@@ -347,9 +376,31 @@ private fun ShowChatEffect(
     val currentOnChatShown by rememberUpdatedState(onChatShown)
     LaunchedEffect(chatToShow, opener) {
         if (chatToShow == null) return@LaunchedEffect
-        val messageId = chatToShow.messageId
-        if (messageId == null) opener.openChat(chatToShow.chatId) else opener.openMessage(chatToShow.chatId, messageId)
+        opener.open(chatToShow.chatId, chatToShow.messageId, overList = true)
         currentOnChatShown()
+    }
+}
+
+/**
+ * Keeps the open chat as the window changes its panes, without a navigation of the app: with two panes, the chat open
+ * over the list moves to the detail pane, beside the list; with one, the chat the detail pane showed (with no page
+ * beside it) covers the list at once, the navigator going back to the list under it.
+ */
+@Composable
+private fun HandOverOnResize(
+    twoPanes: Boolean,
+    overList: ChatOverList,
+    opener: PaneOpener,
+) {
+    LaunchedEffect(twoPanes, overList, opener) {
+        if (!twoPanes) {
+            val chatId = opener.detailChatId() ?: return@LaunchedEffect
+            overList.takeOver(chatId)
+            opener.closeChat()
+            return@LaunchedEffect
+        }
+        val chatId = overList.handOver() ?: return@LaunchedEffect
+        opener.open(chatId, opener.place.messageIn(chatId), opener.place.topicIn(chatId), beginsTrace = false)
     }
 }
 
@@ -427,12 +478,12 @@ private fun rememberChatTap(
         remember(prefetch, scope, opener) {
             prefetch?.let {
                 ChatTap(it, scope, slides = { !currentTwoPanes.value }, OpenChatTrace::begin) { chatId ->
-                    opener.open(chatId, beginsTrace = false)
+                    opener.open(chatId, beginsTrace = false, overList = true)
                 }
             }
         }
     DisposableEffect(tap) { onDispose { tap?.cancel() } }
-    return remember(tap, opener) { tap?.let { it::tap } ?: opener::openChat }
+    return remember(tap, opener) { tap?.let { it::tap } ?: { chatId -> opener.open(chatId, overList = true) } }
 }
 
 /** What the layout hands up when its panes cannot show something: one pane for a chat, two for a profile or info. */
@@ -441,6 +492,7 @@ private class PaneCallbacks(
     val onOpenProfile: (userId: Long) -> Unit,
     val onOpenChatInfo: (chatId: Long) -> Unit,
     val onOpenTopic: (chatId: Long, topicId: Int) -> Unit,
+    val onOpenOverList: (chatId: Long) -> Unit,
 )
 
 /** A [PaneOpener] for [navigator], following the window's panes and the latest [callbacks]. */
@@ -491,19 +543,25 @@ private class PaneOpener(
     ) = open(chatId, messageId)
 
     /**
-     * Opens chat [chatId], at [messageId] or in its forum topic [topicId] if either is given; its open-chat trace
-     * begins here unless it began at the tap ([beginsTrace] false, [ChatTap]).
+     * Opens chat [chatId], at [messageId] or in its forum topic [topicId] if either is given; with one pane, over
+     * the list if it opens from the list or comes to the pane from elsewhere ([overList]), else pushed. Its open-chat
+     * trace begins here unless it began at the tap ([beginsTrace] false, [ChatTap]).
      */
     fun open(
         chatId: Long,
         messageId: Long? = null,
         topicId: Int? = null,
         beginsTrace: Boolean = true,
+        overList: Boolean = false,
     ) {
         if (beginsTrace) OpenChatTrace.begin(chatId)
         if (!twoPanes.value) {
-            place.clear()
             val opened = callbacks.value
+            if (overList) {
+                place.set(chatId, messageId, topicId)
+                opened.onOpenOverList(chatId)
+                return
+            }
             if (topicId == null) opened.onOpenChat(chatId, messageId) else opened.onOpenTopic(chatId, topicId)
             return
         }
@@ -555,6 +613,12 @@ private class PaneOpener(
         show(ListDetailPaneScaffoldRole.Extra, page.key)
     }
 
+    /** The chat the detail pane shows while it is the navigator's current pane; null if not. */
+    fun detailChatId(): Long? =
+        navigator.currentDestination
+            ?.takeIf { it.pane == ListDetailPaneScaffoldRole.Detail }
+            ?.let { ChatsPaneContent.of(it.contentKey)?.chatId }
+
     /** Closes the conversation and what is beside it, back to the list. */
     fun closeChat() {
         repeat(MAX_DEPTH) {
@@ -602,10 +666,6 @@ private class PanePlace(
     ) {
         val none = messageId == null && topicId == null
         saved.value = if (none) null else longArrayOf(chatId, messageId ?: NONE, topicId?.toLong() ?: NONE)
-    }
-
-    fun clear() {
-        saved.value = null
     }
 
     /** The message chat [chatId]'s conversation opens at; null for its usual place. */

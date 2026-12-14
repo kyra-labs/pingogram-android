@@ -39,7 +39,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * Below a post suggested to a channel (`docs/DESIGN_SYSTEM.md` §6 "Suggested posts"), on the bubble's side and at most
  * a bubble's width: a card on `surfaceContainerHigh` with `large` corners, the megaphone in `primary` and "Suggested
- * post" in `titleSmallEmphasized`, then where it stands in `bodyMedium` `onSurfaceVariant` (when it goes out, any time,
+ * post" in `titleSmall`, then where it stands in `bodyMedium` `onSurfaceVariant` (when it goes out, any time,
  * approved or declined) and what its author offers; for an administrator, "Decline" (`FilledTonalButton`) and
  * "Approve" (`Button`) sharing the row, Approve only for a free post (a paid one says to answer in another Telegram
  * app: Pingogram takes no payments). Screen readers hear it in the bubble's description ([suggestedPostDescription])
@@ -72,7 +72,7 @@ internal fun SuggestedPostCard(
                 )
                 Text(
                     stringResource(R.string.suggested_post_title),
-                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    style = MaterialTheme.typography.titleSmall,
                 )
             }
             Text(

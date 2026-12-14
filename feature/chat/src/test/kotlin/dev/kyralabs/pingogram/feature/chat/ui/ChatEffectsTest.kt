@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.kyralabs.pingogram.core.ui.component.LocalMiniAppSettingsLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -63,6 +64,7 @@ class ChatEffectsTest {
         }
 
     private var miniAppSettingsOpened = 0
+    private var webViewUpdates = 0
 
     private fun setEffects(
         result: ExternalFileResult = ExternalFileResult.Started,
@@ -74,6 +76,7 @@ class ChatEffectsTest {
                 CompositionLocalProvider(
                     LocalHapticFeedback provides haptics,
                     LocalMiniAppSettingsLauncher provides { miniAppSettingsOpened++ },
+                    LocalWebViewUpdateLauncher provides { webViewUpdates++ },
                 ) {
                     ChatEffects(
                         effects = remember { effects.receiveAsFlow() },
@@ -265,6 +268,19 @@ class ChatEffectsTest {
         composeRule.waitForIdle()
 
         assertEquals(1, miniAppSettingsOpened)
+    }
+
+    @Test
+    fun `an outdated WebView is a snackbar whose Update opens its app page`() {
+        setEffects()
+
+        effects.trySend(ChatEffect.MiniAppsNeedWebView)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.bot_mini_apps_webview_outdated)).assertExists()
+        composeRule.onNodeWithText(string(R.string.bot_mini_apps_update_webview)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(1, 0), listOf(webViewUpdates, miniAppSettingsOpened))
     }
 
     @Test

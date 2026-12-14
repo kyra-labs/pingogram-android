@@ -16,7 +16,7 @@ class ChatTaps internal constructor(
         var open: ChatListEffect.OpenChat? = null
         selection.tap(event.chatId, shownChatIds()) {
             val messageId = keywordMessages()[event.chatId].takeIf { event.topicId == null }
-            open = ChatListEffect.OpenChat(event.chatId, messageId, event.topicId)
+            open = ChatListEffect.OpenChat(event.chatId, messageId, event.topicId, event.savedMessages)
         }
         return open
     }

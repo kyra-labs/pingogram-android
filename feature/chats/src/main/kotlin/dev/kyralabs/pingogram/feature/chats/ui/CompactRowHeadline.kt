@@ -27,7 +27,7 @@ internal fun CompactRowHeadline(
     ) {
         Box(Modifier.weight(1f, fill = false)) { ChatRowTitle(item, title) }
         Box(Modifier.weight(1f)) {
-            ChatPreviewText(preview, (item.preview as? ChatPreview.Message)?.contentIcon)
+            RowPreviewText(item, preview)
         }
     }
 }
