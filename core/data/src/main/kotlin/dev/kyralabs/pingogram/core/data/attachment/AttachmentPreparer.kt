@@ -137,6 +137,30 @@ internal class AttachmentPreparer(
     }
 
     /**
+     * Whether the image at [uri] has a pixel that is not fully opaque ([MediaProcessor.hasTransparentPixels]), read
+     * from a copy in a new directory of [files], which is deleted at once; false when it cannot be read or decoded, is
+     * empty or is over TDLib's limit.
+     */
+    suspend fun hasTransparency(uri: String): Boolean {
+        val tooLarge = (content.describe(uri).size ?: 0) > MAX_FILE_SIZE
+        val directory = if (tooLarge) null else newDirectoryOrNull()
+        return directory != null &&
+            try {
+                val copy = File(directory, TRANSPARENCY_NAME)
+                copy(uri, copy) is Copy.Done && media.hasTransparentPixels(copy)
+            } finally {
+                directory.deleteRecursively()
+            }
+    }
+
+    private fun newDirectoryOrNull(): File? =
+        try {
+            files.newUploadDirectory()
+        } catch (_: IOException) {
+            null
+        }
+
+    /**
      * [block] with a new directory of [files], which is deleted unless [block] succeeds, also when it throws or is
      * cancelled.
      */
@@ -295,6 +319,7 @@ internal class AttachmentPreparer(
         const val BUFFER_SIZE = 64 * 1024
         const val PHOTO_PREFIX = "photo"
         const val STICKER_NAME = "sticker.webp"
+        const val TRANSPARENCY_NAME = "image"
 
         /** Where a file sent without its metadata is written, so it keeps its own name beside the picked copy. */
         const val ORIGINAL_DIRECTORY = "original"

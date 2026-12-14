@@ -192,6 +192,9 @@ class TdlibAttachmentRepository internal constructor(
         replyTo: ReplyTarget?,
     ): Outcome<Unit> = sendContent(chatId, sticker.toInputMessageSticker(), options, replyTo)
 
+    /** [AttachmentPreparer.hasTransparency] of [uri] on [io]. */
+    override suspend fun isStickerImage(uri: String): Boolean = withContext(io) { preparer.hasTransparency(uri) }
+
     /**
      * [AttachmentPreparer.prepareSticker] of [uri] on [io], then `sendMessage` of an `inputMessageSticker` of the
      * WebP with its size and no emoji, as it is in no set. The copy is then TDLib's (`UploadCleaner`); it is deleted

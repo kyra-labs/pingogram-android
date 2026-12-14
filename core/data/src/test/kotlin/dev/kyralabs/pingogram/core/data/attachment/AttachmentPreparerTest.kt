@@ -74,6 +74,29 @@ class AttachmentPreparerTest {
     }
 
     @Test
+    fun `a keyboard's image is looked at for transparency in a copy, which is deleted at once`() {
+        content.add("content://sticker", "sticker.png", "image/png", bytes = byteArrayOf(PHOTO))
+        content.add("content://screenshot", "screenshot.png", "image/png", bytes = byteArrayOf(VIDEO))
+        media.transparent += PHOTO
+
+        val sticker = runBlocking { preparer().hasTransparency("content://sticker") }
+        val screenshot = runBlocking { preparer().hasTransparency("content://screenshot") }
+
+        assertEquals(listOf(true, false), listOf(sticker, screenshot))
+        assertTrue(media.transparencyChecked.all { it.path.startsWith(uploads.path) })
+        assertEquals(emptyList<String>(), leftFiles())
+    }
+
+    @Test
+    fun `an image that cannot be read is not transparent, and leaves nothing`() {
+        media.transparent += PHOTO
+
+        assertEquals(false, runBlocking { preparer().hasTransparency("content://gone") })
+        assertEquals(emptyList<File>(), media.transparencyChecked)
+        assertEquals(emptyList<String>(), leftFiles())
+    }
+
+    @Test
     fun `what Android cannot decode makes no sticker and leaves nothing`() {
         content.add("content://raw", "IMG_2.dng", "image/x-adobe-dng")
 

@@ -50,6 +50,13 @@ internal interface MediaProcessor {
         target: File,
     ): Boolean
 
+    /**
+     * Whether the image in [file] has a pixel that is not fully opaque, as a keyboard's sticker has and a photo or a
+     * screenshot has not, looked for in the image decoded at about [TRANSPARENCY_SAMPLE_SIDE] pixels on its longer
+     * side. False when it cannot be decoded.
+     */
+    fun hasTransparentPixels(file: File): Boolean
+
     /** The size, rotation and length of the video in [file]; null when Android cannot read it as a video. */
     fun videoInfo(file: File): VideoInfo?
 
@@ -130,6 +137,26 @@ internal class AndroidMediaProcessor : MediaProcessor {
         } finally {
             photo.recycle()
         }
+    }
+
+    override fun hasTransparentPixels(file: File): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        val longer = maxOf(bounds.outWidth, bounds.outHeight)
+        val bitmap =
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                val options = BitmapFactory.Options().apply { inSampleSize = transparencySampleSize(longer) }
+                BitmapFactory.decodeFile(file.path, options)
+            } else {
+                null
+            }
+        return bitmap?.let {
+            try {
+                it.hasAlpha() && hasTransparentPixel(it.pixels())
+            } finally {
+                it.recycle()
+            }
+        } == true
     }
 
     override fun writeSticker(
@@ -338,3 +365,22 @@ private fun Bitmap.writeJpeg(
     }
 
 private const val HALF_TURN = 180
+
+/** The longer side, in pixels, about which an image is decoded to look for transparency. */
+internal const val TRANSPARENCY_SAMPLE_SIDE = 128
+
+/** The power of two an image [longer] pixels on its longer side is decoded at: the largest above the sample side. */
+private fun transparencySampleSize(longer: Int): Int {
+    var sampleSize = 1
+    while (longer / (sampleSize * 2) >= TRANSPARENCY_SAMPLE_SIDE) sampleSize *= 2
+    return sampleSize
+}
+
+/** Whether any of [pixels], as ARGB colors, is not fully opaque. */
+internal fun hasTransparentPixel(pixels: IntArray): Boolean = pixels.any { it ushr ALPHA_SHIFT != OPAQUE_ALPHA }
+
+/** The colors of this bitmap's pixels, row after row. */
+private fun Bitmap.pixels(): IntArray = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+
+private const val ALPHA_SHIFT = 24
+private const val OPAQUE_ALPHA = 0xFF

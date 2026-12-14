@@ -78,6 +78,8 @@ internal class FakeAttachmentRepository : AttachmentRepository {
         replyTo: ReplyTarget?,
     ): Outcome<Unit> = notHere()
 
+    override suspend fun isStickerImage(uri: String): Boolean = notHere()
+
     override suspend fun sendStickerImage(
         chatId: Long,
         uri: String,

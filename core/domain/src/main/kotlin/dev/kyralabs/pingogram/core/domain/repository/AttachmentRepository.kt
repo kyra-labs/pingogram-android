@@ -108,6 +108,13 @@ interface AttachmentRepository {
     ): Outcome<Unit>
 
     /**
+     * Whether the image at [uri], which a keyboard inserted, has transparent pixels, as a keyboard's sticker has and a
+     * photo or a screenshot has not: read once, while the keyboard's grant on [uri] lasts, from a copy in the app's
+     * cache, deleted at once. False when it cannot be read or decoded.
+     */
+    suspend fun isStickerImage(uri: String): Boolean
+
+    /**
      * Sends the image at [uri], which a keyboard committed as a sticker, to chat [chatId] as a sticker of its own (in
      * no set), as [options] say, replying as [replyTo] says if it is not null. The image is copied at once, while the
      * keyboard's grant on [uri] lasts, then written anew, upright, as a WebP whose longer side is 512 pixels, its

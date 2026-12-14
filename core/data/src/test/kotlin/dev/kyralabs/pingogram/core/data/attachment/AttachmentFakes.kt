@@ -88,6 +88,17 @@ internal class FakeMediaProcessor : MediaProcessor {
         return true
     }
 
+    /** The first bytes of the files [hasTransparentPixels] finds transparent. */
+    val transparent = mutableSetOf<Byte>()
+
+    /** The files [hasTransparentPixels] looked at, while they were there. */
+    val transparencyChecked = mutableListOf<File>()
+
+    override fun hasTransparentPixels(file: File): Boolean {
+        transparencyChecked += file
+        return file.firstByte() in transparent
+    }
+
     override fun videoInfo(file: File): VideoInfo? = videos[file.firstByte()]
 
     override fun writeVideoThumbnail(
