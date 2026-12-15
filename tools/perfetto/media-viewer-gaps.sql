@@ -1,6 +1,6 @@
 -- Where the freeze at the start of each opening and closing of the media viewer goes, in a trace recorded with
 -- tools/perfetto/media-viewer.sh (docs/PERFORMANCE.md §9, "Opening and closing media"; ADR 0052). Run each numbered
--- SELECT on its own, after the two views (and, for 6 and 7, the third): trace_processor_shell -q prints only the last
+-- SELECT on its own, after the two views (and, for 6 to 8, the third): trace_processor_shell -q prints only the last
 -- SELECT of a file. Or paste the views and one query at a time into the "Query (SQL)" page of https://ui.perfetto.dev.
 -- "Window" = from the input that started it (the tap's or back's deliverInputEvent on the main thread) until 100 ms
 -- after the first frame of its transform (overlayEnter / overlayExit), so a long first frame of the transform counts.
@@ -131,8 +131,8 @@ ORDER BY g.kind, ms DESC;
 -- 6. The transform's own first frames, aligned on its start rather than on the input: frame 0 is the first main-thread
 --    frame that starts at or after the transform's first (overlayEnter / overlayExit began in frame -1, which set its
 --    target), so the same row compares the same moment of the transform across builds. Per opening and closing: the
---    main thread's doFrame, the RenderThread's longest draw from that frame's start until 8 ms after it ended (as in 2),
---    and the frame timeline's verdict for it (matched by its vsync id; empty before Android 12).
+--    main thread's doFrame, the RenderThread's longest draw from that frame's start until 8 ms after it ended (as in
+--    2), and the frame timeline's verdict for it (matched by its vsync id; empty before Android 12).
 DROP VIEW IF EXISTS mv_transform_frame;
 CREATE VIEW mv_transform_frame AS
 SELECT
@@ -140,6 +140,7 @@ SELECT
   g.kind,
   ROW_NUMBER() OVER (PARTITION BY g.gap_id ORDER BY f.ts) - 2 AS idx,
   f.ts,
+  SUBSTR(f.name, 23) AS vsync,
   f.dur AS main_dur,
   (SELECT MAX(d.dur) FROM mv_slice AS d WHERE NOT d.main AND d.depth = 0 AND d.name GLOB 'DrawFrame*'
      AND d.ts >= f.ts AND d.ts < f.ts + f.dur + 8000000) AS render_dur,
@@ -212,3 +213,22 @@ FROM (
 )
 WHERE rank = 1
 ORDER BY kind, n;
+
+-- 8. What the RenderThread did drawing the transform's frames -1 to 1 (as numbered in 6), summed over all openings
+--    (then closings): bitmap uploads, recording layers, shader compiles and waiting for the GPU. Each draw is matched
+--    to its frame by the vsync id its DrawFrames slice names (Android 12 and later; empty before).
+SELECT
+  t.kind,
+  t.idx AS frame,
+  d.name AS slice,
+  COUNT(*) AS times,
+  ROUND(SUM(d.dur) / 1e6, 1) AS total_ms,
+  ROUND(MAX(d.dur) / 1e6, 1) AS max_ms
+FROM mv_transform_frame AS t
+JOIN mv_slice AS r ON NOT r.main AND r.depth = 0 AND r.name = 'DrawFrames ' || t.vsync
+JOIN mv_slice AS d ON NOT d.main AND d.depth BETWEEN 1 AND 6 AND d.ts >= r.ts AND d.ts < r.ts + r.dur
+WHERE t.idx BETWEEN -1 AND 1
+GROUP BY t.kind, t.idx, d.name
+HAVING total_ms >= 1
+ORDER BY t.kind, t.idx, total_ms DESC
+LIMIT 90;
