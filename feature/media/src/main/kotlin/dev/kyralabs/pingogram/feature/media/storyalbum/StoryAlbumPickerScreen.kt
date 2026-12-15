@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -54,6 +53,7 @@ import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -79,7 +79,10 @@ internal fun StoryAlbumPickerScreen(
     val content = state as? StoryAlbumPickerUiState.Content
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the content
+        // keeps the color it had on that container.
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = { PickerTopBar(content, onClose) },
         bottomBar = { if (content != null && content.stories.isNotEmpty()) ConfirmBar(content, onEvent) },
         snackbarHost = { SnackbarHost(snackbars) },
@@ -146,13 +149,10 @@ private fun PickerBody(
 
         is StoryAlbumPickerUiState.Error -> {
             EmptyState(
-                illustration = MaterialShapes.Cookie4Sided,
-                icon = UiR.drawable.ic_error,
+                scene = Illustrations.s06,
                 title = stringResource(R.string.story_album_picker_error),
                 body = errorText(state.error),
                 modifier = body,
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                iconColor = MaterialTheme.colorScheme.onErrorContainer,
                 action = {
                     Button(onClick = { onEvent(StoryAlbumPickerEvent.Retry) }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(R.string.story_album_try_again))
@@ -164,8 +164,7 @@ private fun PickerBody(
         is StoryAlbumPickerUiState.Content -> {
             if (state.stories.isEmpty()) {
                 EmptyState(
-                    illustration = MaterialShapes.Cookie9Sided,
-                    icon = UiR.drawable.ic_web_stories_filled,
+                    scene = Illustrations.s28,
                     title = stringResource(R.string.story_album_picker_none),
                     body = stringResource(R.string.story_album_picker_none_body),
                     modifier = body,
@@ -244,7 +243,7 @@ private fun PickableStory(
         )
         Text(
             text = story.date,
-            style = MaterialTheme.typography.labelSmallEmphasized,
+            style = MaterialTheme.typography.labelSmall,
             color = overlay.onMediaOverlay,
             maxLines = 1,
             modifier =

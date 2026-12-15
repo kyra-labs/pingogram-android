@@ -67,8 +67,8 @@ internal fun SettingsStatusCard(
                 Icon(painter = painterResource(icon), contentDescription = null, tint = colors.primaryContainer)
             }
             Column(verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
-                Text(kicker, style = MaterialTheme.typography.labelMediumEmphasized)
-                Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(kicker, style = MaterialTheme.typography.labelMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(summary, style = MaterialTheme.typography.bodyMedium)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(spacing.small),
@@ -79,7 +79,7 @@ internal fun SettingsStatusCard(
                             .size(spacing.small)
                             .background(colors.onPrimaryContainer, CircleShape),
                     )
-                    Text(status, style = MaterialTheme.typography.labelLargeEmphasized)
+                    Text(status, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -128,7 +128,7 @@ internal fun SettingsBannerCard(
                     Icon(painter = painterResource(icon), contentDescription = null, tint = colors.errorContainer)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
-                    Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(summary, style = MaterialTheme.typography.bodyMedium)
                 }
             }

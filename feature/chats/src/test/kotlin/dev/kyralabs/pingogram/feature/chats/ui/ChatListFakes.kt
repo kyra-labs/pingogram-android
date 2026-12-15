@@ -8,6 +8,8 @@ import dev.kyralabs.pingogram.core.domain.model.ArchiveSettings
 import dev.kyralabs.pingogram.core.domain.model.ArchiveSettingsAvailability
 import dev.kyralabs.pingogram.core.domain.model.BasicGroup
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
+import dev.kyralabs.pingogram.core.domain.model.ChatAction
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
@@ -18,10 +20,14 @@ import dev.kyralabs.pingogram.core.domain.model.SecretChat
 import dev.kyralabs.pingogram.core.domain.model.SenderAction
 import dev.kyralabs.pingogram.core.domain.model.Supergroup
 import dev.kyralabs.pingogram.core.domain.model.UnreadChatCount
+import dev.kyralabs.pingogram.core.domain.model.UnreadMessageCount
 import dev.kyralabs.pingogram.core.domain.model.User
+import dev.kyralabs.pingogram.core.domain.model.without
 import dev.kyralabs.pingogram.core.domain.repository.ArchiveRowRepository
 import dev.kyralabs.pingogram.core.domain.repository.ArchiveSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.ConnectionRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
@@ -36,6 +42,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -44,6 +51,33 @@ import java.time.ZoneOffset
 import java.util.Locale
 
 // Fakes of the domain repositories the chat list reads, holding their state in flows the tests set.
+
+/**
+ * [ChatCountRepository] as `TdlibChatCountRepository` works it out: [chats]' counts less the locked chats ([chatLock])
+ * among its chats, by the lists each belongs to ([Chat.lists]).
+ */
+class FakeChatCountRepository(
+    private val chats: FakeChatRepository,
+    chatLock: ChatLockRepository,
+) : ChatCountRepository {
+    private val locked: Flow<List<Chat>> =
+        combine(chats.chats, chatLock.lockedChatIds) { lists, ids ->
+            lists.values
+                .flatten()
+                .filter { it.id in ids }
+                .distinctBy { it.id }
+        }
+
+    override fun unreadChatCount(list: ChatListType): Flow<UnreadChatCount> =
+        combine(
+            chats.unreadChatCount(list),
+            locked,
+        ) { count, chats -> count.without(chats, list) }.distinctUntilChanged()
+
+    override fun unreadMessageCount(list: ChatListType): Flow<UnreadMessageCount> =
+        combine(chats.unreadMessageCount(list), locked) { count, chats -> count.without(chats, list) }
+            .distinctUntilChanged()
+}
 
 /**
  * The chats of each list, the folders and their counts; [loadChats] answers with [onLoadChats] and is recorded, and so
@@ -106,9 +140,15 @@ class FakeChatRepository : ChatRepository {
                     .firstOrNull { it.id == id }
             }.distinctUntilChanged()
 
-    /** A chat of any list, as the repository keeps them in memory; [DomainError.NotFound] otherwise. */
-    override suspend fun privateChat(userId: Long): Outcome<Chat> = unused()
+    /** The users whose private chat was made ([privateChat]), in order. */
+    val privateChats = mutableListOf<Long>()
 
+    override suspend fun privateChat(userId: Long): Outcome<Chat> {
+        privateChats += userId
+        return Outcome.Success(ChatListFixtures.chat(userId))
+    }
+
+    /** A chat of any list, as the repository keeps them in memory; [DomainError.NotFound] otherwise. */
     override suspend fun getChat(id: Long): Outcome<Chat> =
         chats.value.values
             .flatten()
@@ -152,6 +192,8 @@ class FakeChatRepository : ChatRepository {
     override suspend fun markAsUnread(chatId: Long): Outcome<Unit> = record(ChatCall.MarkAsUnread(chatId))
 
     override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> = onDeleteOptions(chatId)
+
+    override suspend fun abilities(chatId: Long): Outcome<ChatAbilities> = unused()
 
     override suspend fun deleteChat(
         chatId: Long,
@@ -269,6 +311,12 @@ class FakeChatActionRepository : ChatActionRepository {
         chatId: Long,
         topic: MessageTopic,
     ): Flow<ImmutableList<SenderAction>> = unused()
+
+    override suspend fun send(
+        chatId: Long,
+        topic: MessageTopic?,
+        action: ChatAction?,
+    ): Outcome<Unit> = unused()
 }
 
 class FakeConnectionRepository : ConnectionRepository {

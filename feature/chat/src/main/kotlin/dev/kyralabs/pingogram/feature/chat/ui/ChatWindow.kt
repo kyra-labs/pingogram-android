@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
  *   them. Until then [WindowState.shown] is null, so the conversation never shows the newest messages first and then
  *   jumps. After process death ([KEY_ANCHOR] saved) it opens around the newest message the list last showed
  *   ([KEY_SHOWN_MESSAGE]), without highlight. Where the user left it, that message is at the bottom, as they left it.
- *   The unread divider is fixed first ([ChatViewModel.KEY_UNREAD_AFTER]), where it stays while the screen lives.
+ *   The unread divider is fixed first ([KEY_UNREAD_AFTER]), where it stays while the screen lives.
  * - **Paging**: older pages load for as long as the screen reports that the oldest message is near
  *   ([onNearOldestChanged]), one at a time, until the start; newer ones while the newest loaded message is near
  *   ([onNearNewestChanged]) and the history does not reach the chat's newest message. A failure shows; nothing is
@@ -74,15 +74,23 @@ internal class ChatWindow(
     /** The jump loading its messages. */
     private var jump: Job? = null
 
-    /** Loads the messages the conversation opens at, and shows them with their anchor; again after a failure. */
+    /**
+     * Loads the messages the conversation opens at, and shows them with their anchor, unless a jump asked for first
+     * showed its message; again after a failure.
+     */
     fun open() {
         opening?.cancel()
         opening =
             scope.launch {
                 val chat = chat.first()
                 val unreadAfter =
-                    savedState.get<Long>(ChatViewModel.KEY_UNREAD_AFTER)
-                        ?: chat.unreadAfterId().also { savedState[ChatViewModel.KEY_UNREAD_AFTER] = it }
+                    savedState.get<Long>(KEY_UNREAD_AFTER)
+                        ?: chat.unreadAfterId().also { savedState[KEY_UNREAD_AFTER] = it }
+                // A jump asked for before the conversation opened (the pinned messages page's, when the conversation's
+                // view model was cleared while the page showed) is where it opens; the opening follows only a failed
+                // one.
+                jump?.join()
+                if (mutableState.value.shown != null) return@launch
                 val restored = savedState.get<Long>(KEY_SHOWN_MESSAGE)?.takeIf { KEY_ANCHOR in savedState }
                 // Left at the newest message, it opens at the newest message, whatever came since.
                 val left = place.left?.takeIf { it < (chat.lastMessage?.id ?: Long.MAX_VALUE) }
@@ -236,6 +244,9 @@ internal class ChatWindow(
     }
 
     companion object {
+        /** The last message read when the chat was first shown ([NO_UNREAD_DIVIDER] if nothing was unread). */
+        const val KEY_UNREAD_AFTER = "chat.unreadAfterId"
+
         /** The id of the latest [ListAnchor], which the list keeps too, so neither moves it again after restoring. */
         const val KEY_ANCHOR = "chat.anchor"
 

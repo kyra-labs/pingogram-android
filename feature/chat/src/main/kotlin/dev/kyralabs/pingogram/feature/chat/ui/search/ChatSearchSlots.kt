@@ -68,7 +68,7 @@ internal fun SearchBottomBarSlot(
         modifier = Modifier.fillMaxWidth(),
         transitionSpec = {
             val barIn = slideInVertically(motion.defaultSpatialSpec()) { it } + fadeIn(motion.defaultEffectsSpec())
-            val barOut = slideOutVertically(motion.fastSpatialSpec()) { it } + fadeOut(motion.fastEffectsSpec())
+            val barOut = slideOutVertically(motion.defaultSpatialSpec()) { it } + fadeOut(motion.fastEffectsSpec())
             val transform =
                 if (targetState != null) {
                     barIn togetherWith fadeOut(motion.fastEffectsSpec())

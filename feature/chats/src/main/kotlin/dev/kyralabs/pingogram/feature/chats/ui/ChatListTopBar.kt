@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -25,7 +25,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -39,6 +38,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -49,11 +49,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -61,15 +65,18 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.TabHeader
 import dev.kyralabs.pingogram.core.ui.component.tabHeaderActionSize
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.ui.focus.LocalChatListFocus
@@ -83,7 +90,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  */
 @Composable
 internal fun ChatListScreenTopBar(
-    state: ChatListUiState,
+    state: ChatListTopBarState,
     scrollBehavior: TopAppBarScrollBehavior,
     onEvent: (ChatListEvent) -> Unit,
     onBack: () -> Unit,
@@ -98,6 +105,7 @@ internal fun ChatListScreenTopBar(
                 scrollBehavior = scrollBehavior,
                 onClearSelection = clearSelection,
                 onOpenArchive = { onEvent(ChatListEvent.OpenArchive) },
+                onMarkAllMentionsRead = { onEvent(ChatListEvent.MarkAllMentionsRead) },
                 summary = summary,
                 actions = headerActions,
             )
@@ -105,7 +113,7 @@ internal fun ChatListScreenTopBar(
 
         ChatListKind.Archive -> {
             ArchiveTopBar(
-                selectedCount = state.selection?.chatIds?.size,
+                selectedCount = state.selectedCount,
                 scrollBehavior = scrollBehavior,
                 onBack = onBack,
                 onClearSelection = clearSelection,
@@ -126,7 +134,7 @@ internal fun ChatListScreenTopBar(
  *   the connection pill ([ConnectionPill]) in its place (`REQUIREMENTS.md` FR-L5).
  * - **Collapsed**: "Chats" in `titleLargeEmphasized` on the dense bar's height (`sizes.denseTopAppBar`, §7); the
  *   status line goes, and while not connected one line says the connection's state.
- * - **Actions**: the archive while its row is hidden ([ChatListUiState.hiddenArchive]), Mentions & replies
+ * - **Actions**: the archive while its row is hidden ([ChatListTopBarState.hiddenArchive]), Mentions & replies
  *   ([HeaderMentionsButton]), search ([HeaderSearchButton]) and the signed-in user's avatar
  *   ([HeaderAccountButton]), from [actions].
  *
@@ -136,14 +144,15 @@ internal fun ChatListScreenTopBar(
  */
 @Composable
 internal fun ChatListTopBar(
-    state: ChatListUiState,
+    state: ChatListTopBarState,
     scrollBehavior: TopAppBarScrollBehavior,
     onClearSelection: () -> Unit,
     onOpenArchive: () -> Unit = {},
+    onMarkAllMentionsRead: () -> Unit = {},
     summary: () -> ChatListSummary = { ChatListSummary() },
     actions: ChatListHeaderActions? = null,
 ) {
-    val selectedCount = state.selection?.chatIds?.size
+    val selectedCount = state.selectedCount
     val connection = state.connection
     val focus = LocalChatListFocus.current
     // Room for the Focus pill below the status line, growing and shrinking with it on the scheme's spring: its touch
@@ -156,6 +165,9 @@ internal fun ChatListTopBar(
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "focusPillRoom",
     )
+    // Whether any of the expanded row shows: once the bar is collapsed, the pill there is hidden and its indicator
+    // stops (`docs/PERFORMANCE.md` §4). Composes again only when that flips, not on every scrolled pixel.
+    val expandedRowShows by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.collapsedFraction < 1f } }
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         // Behind the bar: what the user touches there stays the bar's.
         ConnectedAnnouncement(connection, Modifier.matchParentSize())
@@ -163,6 +175,9 @@ internal fun ChatListTopBar(
         Column(Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth)) {
             TabHeader(
                 scrollBehavior = scrollBehavior,
+                // Room between the status line or the Catch-up chip (expanded), or the actions (collapsed), and the
+                // folder tabs on the list's sheet below.
+                modifier = Modifier.padding(bottom = MaterialTheme.spacing.small),
                 title = { style ->
                     SelectionTitle(
                         title = stringResource(R.string.chat_list_title),
@@ -176,6 +191,7 @@ internal fun ChatListTopBar(
                             connection = connection,
                             summary = summary,
                             expanded = expanded,
+                            expandedRowShows = expandedRowShows,
                             focus = focus,
                             onCatchUp = { actions?.openCatchUp?.invoke() },
                         )
@@ -187,7 +203,12 @@ internal fun ChatListTopBar(
                 actions = {
                     if (selectedCount == null) {
                         state.hiddenArchive?.let { HiddenArchiveButton(it, onOpenArchive) }
-                        HeaderMentionsButton(summary, onClick = { actions?.openMentions?.invoke() })
+                        HeaderMentionsButton(summary, { actions?.openMentions?.invoke() }, onMarkAllMentionsRead)
+                        if (LocalChatSwipes.current.draftsButton) {
+                            HeaderDraftsButton(summary, onClick = { actions?.openDrafts?.invoke() })
+                        }
+                        HeaderUnansweredButton(summary, onClick = { actions?.openUnanswered?.invoke() })
+                        HeaderDownloadsButton(onClick = { actions?.openDownloads?.invoke() })
                         HeaderSearchButton(actions)
                         HeaderAccountButton(summary, actions)
                     }
@@ -309,25 +330,23 @@ private fun HiddenArchiveButton(
                 title
             }
         },
-    ) {
-        BadgedBox(
-            badge = {
-                if (count > 0) {
-                    // The row's muted surfaceVariant would vanish on the button's secondaryContainer: its own
-                    // secondary role stays muted beside the unread badges in primary.
-                    Badge(
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary,
-                    ) { Text(unreadCountText(count)) }
-                }
-            },
-        ) { Icon(painterResource(UiR.drawable.ic_archive), contentDescription = null) }
-    }
+        badge = {
+            if (count > 0) {
+                // Muted, as the archive row's badge, on the button's secondaryContainer as on a selected row.
+                val (container, content) =
+                    MaterialTheme.colorScheme.unreadBadgeColors(muted = true, onSelectedRow = true)
+                Badge(containerColor = container, contentColor = content) { Text(unreadCountText(count)) }
+            }
+        },
+    ) { Icon(painterResource(UiR.drawable.ic_archive), contentDescription = null) }
 }
 
 /**
  * An action of a top bar: a `FilledTonalIconButton` showing [icon], named [label] in its plain tooltip (on a long
- * press or hover) and for screen readers, or by [description] for them, built only when they read it.
+ * press or hover) and for screen readers, or by [description] for them, built only when they read it. A [badge] sits
+ * over the button's top end, inside its 48 dp but not inside the button, which clips its content to its shape; its
+ * text grows with the font up to [BADGE_MAX_FONT_SCALE] only, so at large fonts it neither hides the icon nor leaves
+ * the window. Screen readers hear what it counts in the [description].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -336,26 +355,47 @@ internal fun TopBarAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     description: (() -> String)? = null,
+    onLongClick: (() -> Unit)? = null,
+    customActions: (() -> List<CustomAccessibilityAction>)? = null,
+    badge: (@Composable () -> Unit)? = null,
     icon: @Composable () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
+        enableUserInput = onLongClick == null,
     ) {
         // 48 dp tonal circles (docs/DESIGN_SYSTEM.md §13.2).
         val size = tabHeaderActionSize()
-        FilledTonalIconButton(
-            onClick = onClick,
-            modifier =
-                modifier
-                    .size(size)
-                    .semantics { contentDescription = description?.invoke() ?: label },
-            shapes = IconButtonDefaults.shapes(),
-            content = icon,
-        )
+        Box(modifier.longPressAction(onLongClick, haptics)) {
+            FilledTonalIconButton(
+                onClick = onClick,
+                modifier =
+                    Modifier
+                        .size(size)
+                        .semantics {
+                            contentDescription = description?.invoke() ?: label
+                            val extra = customActions?.invoke().orEmpty()
+                            if (extra.isNotEmpty()) this.customActions = extra
+                        },
+                shapes = IconButtonDefaults.shapes(),
+                content = icon,
+            )
+            if (badge != null) {
+                Box(Modifier.align(Alignment.TopEnd).clearAndSetSemantics {}) {
+                    val density = LocalDensity.current
+                    val capped = Density(density.density, density.fontScale.coerceAtMost(BADGE_MAX_FONT_SCALE))
+                    CompositionLocalProvider(LocalDensity provides capped, content = badge)
+                }
+            }
+        }
     }
 }
+
+/** The largest font scale a [TopBarAction]'s badge follows, where it still leaves the button's icon to be seen. */
+private const val BADGE_MAX_FONT_SCALE = 1.3f
 
 /** Leaves selection mode, in the top bar's navigation slot. */
 @Composable
@@ -372,13 +412,16 @@ private fun ClearSelectionButton(onClick: () -> Unit) {
  * "Connecting…" and the like while not connected (`REQUIREMENTS.md` FR-L5): a pill in `surfaceContainerHighest` with
  * an expressive loading indicator, in the status line's place under the header's title. It grows in and out on the
  * motion scheme's springs, keeping its
- * last text while it leaves, and screen readers announce each change. Connected, it takes no space.
+ * last text while it leaves, and screen readers announce each change. Connected, it takes no space. Not [animated]
+ * (hidden), the indicator's place stays empty, so the pill keeps its size and draws no frames. While the animations
+ * around it are paused (the list under a conversation and on its way out), the indicator holds still.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ConnectionPill(
     connection: ConnectionStatus,
     modifier: Modifier = Modifier,
+    animated: Boolean = true,
 ) {
     val motionScheme = MaterialTheme.motionScheme
     AnimatedContent(
@@ -405,7 +448,8 @@ internal fun ConnectionPill(
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LoadingIndicator(Modifier.size(MaterialTheme.sizes.inlineProgressIndicator))
+                    val indicator = Modifier.size(MaterialTheme.sizes.inlineProgressIndicator)
+                    if (animated) PausableLoadingIndicator(indicator) else Spacer(indicator)
                     Text(
                         text = stringResource(status.labelRes()),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

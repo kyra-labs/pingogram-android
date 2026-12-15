@@ -19,11 +19,13 @@ sealed interface ProxiesUiState {
      * @property proxies the proxies the user added, each with how it answered its last check.
      * @property busy a change is on its way to TDLib; the rows wait meanwhile.
      * @property deleting the proxy whose removal waits for the user's confirmation; null when none does.
+     * @property autoSwitch "Switch to a working proxy" is on (`REQUIREMENTS.md` FR-X27).
      */
     data class Content(
         val proxies: ImmutableList<ProxyItem>,
         val busy: Boolean = false,
         val deleting: SavedProxy? = null,
+        val autoSwitch: Boolean = false,
     ) : ProxiesUiState {
         /** A proxy is in use: TDLib connects through it rather than directly. */
         val isProxyOn: Boolean get() = proxies.any { it.proxy.isEnabled }
@@ -58,6 +60,11 @@ sealed interface ProxiesEvent {
         val on: Boolean,
     ) : ProxiesEvent
 
+    /** "Switch to a working proxy" turned on or off. */
+    data class SetAutoSwitch(
+        val on: Boolean,
+    ) : ProxiesEvent
+
     /** A proxy's row: connect through it. */
     data class Use(
         val id: Int,
@@ -72,7 +79,15 @@ sealed interface ProxiesEvent {
 
     data object DismissDelete : ProxiesEvent
 
-    /** Ping every proxy again. */
+    /**
+     * "Paste proxies": adds every proxy link in [text], the clipboard's text read on the tap, that is not in the list
+     * yet, without connecting through any of them.
+     */
+    data class PasteProxies(
+        val text: String,
+    ) : ProxiesEvent
+
+    /** "Test all": ping every proxy again, then list them by speed. */
     data object CheckAgain : ProxiesEvent
 
     data object Retry : ProxiesEvent
@@ -87,4 +102,13 @@ sealed interface ProxiesEffect {
 
     /** The switch was turned on without a proxy to use: the page to add one opens. */
     data object AddProxy : ProxiesEffect
+
+    /** "Paste proxies" added [added] proxies; [known] of the pasted ones were in the list already. */
+    data class Pasted(
+        val added: Int,
+        val known: Int,
+    ) : ProxiesEffect
+
+    /** "Paste proxies" found no proxy link in the clipboard. */
+    data object NoProxyLinks : ProxiesEffect
 }

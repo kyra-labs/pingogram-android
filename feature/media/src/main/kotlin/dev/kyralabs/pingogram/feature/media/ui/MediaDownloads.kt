@@ -60,7 +60,7 @@ internal class MediaDownloads(
             }
         fileIds.getOrNull(currentIndex)?.let(shown::add)
         for ((fileId, priority) in wanted) {
-            if (fileId == streamed || requested[fileId] == priority || !states[fileId].needsDownload) continue
+            if (!needsAsking(fileId, priority, streamed, states)) continue
             requested[fileId] = priority
             scope.launch {
                 files.download(fileId, priority).onFailure { if (priority == DownloadPriority.Visible) onError(it) }
@@ -68,6 +68,38 @@ internal class MediaDownloads(
         }
         val inReach = (currentIndex - KEEP_DISTANCE..currentIndex + KEEP_DISTANCE).mapNotNull(fileIds::getOrNull)
         for (fileId in requested.keys - inReach.toSet() - setOfNotNull(motion)) cancel(fileId, scope)
+    }
+
+    /**
+     * Whether [fileId] is to be asked for at [priority]: not [streamed], not asked for at it already, missing from the
+     * device ([states]), and not saved by the user ([requestForSave]), whose download stays theirs, at its priority.
+     */
+    private fun needsAsking(
+        fileId: Int,
+        priority: DownloadPriority,
+        streamed: Int?,
+        states: Map<Int, FileState>,
+    ): Boolean {
+        val asked = requested[fileId]
+        return fileId != streamed && asked != priority && asked != DownloadPriority.Requested &&
+            states[fileId].needsDownload
+    }
+
+    /**
+     * The user saves the item of message [messageId] in chat [chatId], whose file [fileId] is not on the device yet
+     * ([states]): its download becomes theirs, in the background, on the downloads list and in the transfers
+     * notification ([FileRepository.downloadFromMessage], `REQUIREMENTS.md` "Downloads"). Once per file. Never
+     * cancelled here: a save is of the shown item, whose file [cancel] leaves alone.
+     */
+    fun requestForSave(
+        fileId: Int,
+        chatId: Long,
+        messageId: Long,
+        states: Map<Int, FileState>,
+    ) {
+        if (requested[fileId] == DownloadPriority.Requested || !states[fileId].needsDownload) return
+        requested[fileId] = DownloadPriority.Requested
+        scope.launch { files.downloadFromMessage(fileId, chatId, messageId).onFailure(onError) }
     }
 
     /**

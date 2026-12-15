@@ -8,8 +8,8 @@ import org.gradle.kotlin.dsl.configure
 
 /**
  * Android Lint for app, library and plain JVM modules: fatal rules from `REQUIREMENTS.md` §7 (`MissingTranslation`
- * informational since translations ship at 80%, `docs/adr/0020-translations-on-weblate.md`), and
- * every other warning fails the build too (CLAUDE.md: no new lint warnings). No baseline.
+ * and `UnusedTranslation` informational since translations ship at 80%, `docs/adr/0020-translations-on-weblate.md`),
+ * and every other warning fails the build too (CLAUDE.md: no new lint warnings). No baseline.
  */
 class AndroidLintConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -43,8 +43,9 @@ private fun Lint.configure() {
     warningsAsErrors = true
     fatal += listOf("NewApi", "UnusedResources", "ExtraTranslation")
     // A language ships at 80% translated (docs/TRANSLATING.md): the strings it lacks show in English, so a missing
-    // translation is reported, not fatal. Below 80% a language is not packaged, and Lint does not check it.
-    informational += "MissingTranslation"
+    // translation is reported, not fatal. Below 80% a language is not packaged and left out of the generated
+    // locales_config on purpose, which is all UnusedTranslation can find, since that file comes from the same strings.
+    informational += listOf("MissingTranslation", "UnusedTranslation")
     disable +=
         listOf(
             // Dependency and AGP updates go through Dependabot and `./gradlew dependencyUpdates`, so a new

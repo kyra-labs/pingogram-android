@@ -179,13 +179,298 @@ The owner's decision of 2026-11-19:
 - [x] Arrow keys and Enter between the Channel feed's cards (FR-X5): a hardware keyboard moves between the cards
   and Enter opens the post in its channel
 
+## v2.5.0
+
+The owner's decision of 2026-11-23: no 2.4.1; the fixes from the code and performance review of 2026-11-23, the
+performance work behind 2.4.0's accepted benchmark results and the small features ship together. A serious problem in
+2.4.0 before then is fixed on `hotfix/2.4.1` from the `v2.4.0` tag (`docs/RELEASE.md`, Hotfix).
+
+Fixes:
+- [x] The call service promotes itself to the foreground at once with a minimal notification, then updates it
+- [x] A 1:1 call that ends while it connects closes its native session (the microphone stays open today); a group call
+  join survives its screen closing
+- [x] An account slot is not reused while its old client is still closing
+- [x] Crash hardening: duplicate keys in GIF search, a malformed animated sticker, the scanner's camera start, the order
+  of call signaling packets (check each first)
+- [x] Opening a chat with a photo wallpaper decodes the photo once, not twice
+- [x] Pull requests run the release build's lint, as `release.yml` does
+
+Performance (the accepted results in #876's description, and the review):
+- [x] Cold start: the account registry read off the main thread's path
+- [x] Cold start: the profiles regenerated from a clean install (`tools/benchmark/generate-profiles`), so the startup
+  profile holds startup code only
+- [x] The users map projected per screen, off the main thread
+- [x] Conversation: reply quotes in one update, transfer progress out of the screen's state, a bounded history window
+- [x] Files: a state per file, no `getFile` for a file already on disk
+- [x] Chat list scrolling within its budget (P90 7.5 ms against 8 ms in the release benchmark), the bars' shadows
+  kept
+- [x] Media viewer decode size, sticker frame timing, a cheaper wallpaper blur (minithumbnails stay as they are: cached,
+  one 40 px decode each)
+- [x] The late-frames budget revisited (ADR 0042, a stutter budget); profile and benchmark journeys widened
+- [x] A new benchmark baseline recorded on the release build
+- [x] `docs/PERFORMANCE.md` matches the code (download limit, history window, animated images)
+
+Features:
+- [x] "Typing…" sent to the chat, with a setting to turn it off
+- [x] Incoming bubbles stand out in light theme
+- [x] A compact chat list
+- [x] Drafts: every unsent draft on one page
+- [x] Birthdays: upcoming contacts' birthdays, with "Remind me" and "Add to calendar"
+- [x] Birthday reminders in the backup, like bookmarks and message reminders
+- [x] Composer: silent sending by default, a confirmation before a bot command, undo and redo
+- [x] Selection: save or unpin several messages at once; what a double tap does, for incoming and outgoing messages
+- [x] Folder tabs without unread counters, as an option
+- [x] Incognito keyboard: the keyboard does not learn from what is typed in Pingogram
+- [x] Links without tracking parameters, when sent and opened
+- [x] Adding a contact does not share the phone number unless chosen
+
+## v2.6.0
+
+The owner's decisions of 2026-11-23 and 2026-11-24, in two parts that can go side by side. Every feature can be turned
+off in Settings (`REQUIREMENTS.md` §5.10).
+
+The rest of the review of 2026-11-23, in this order:
+1. [x] `MainActivity` handles rotation, folding, resizing and dark mode without being recreated (`configChanges`, as
+   the call and media activities already do), each screen checked (owner, 2026-11-24)
+2. [x] ntgcalls linked with a version script, `--gc-sections` and packed relocations: about 1–1.5 MB off the arm64 APK
+   (owner, 2026-11-24)
+3. [x] detekt rules for what is banned today only by discipline: `GlobalScope`, `runBlocking`, `composed {}`,
+   `SubcomposeAsyncImage`. The five `runBlocking` calls that remain return a result an API needs before it returns
+   (push, the media data source, call encryption), off the main thread, each suppressed with its reason (2026-12-05)
+4. [x] The Compose stability configuration made true: the plain `List`, `Set` and `Map` properties of
+   `core.domain.model` become immutable collections, or the configuration stops calling them stable
+5. [x] `docs/PERFORMANCE.md` says how budgets are checked (`compare.py` on the owner's phone before each release, not
+   CI); a memory benchmark for "chat list idle"; JankStats added where the doc names it, or removed from the doc
+7. [x] The message menu's blur stops re-rendering while stickers and typing dots animate under it
+9. [x] Rendering: no path clips on scrolling content (polygon avatars, custom emoji; §5); shared-element setup only on
+   the tapped bubble; no hidden emoji text under static stickers; the video player's buffer sized for local files; call
+   video set up off the main thread; the emoji panel's cells cached. By decision (2026-12-05), the connected bot
+   keyboard buttons, the document download button and segmented list rows keep the path clips Material gives them
+11. [x] Chat list: sub-flows shared, not collected several times; one swipe state per row; no exception thrown on each
+    navigation; the widget's chat picker off the main thread
+12. [x] Profile and benchmark journeys for calls and stories
+15. [x] Start: the wait for TDLib's sign-in state (`PG:loginKnown`, about 220 ms of v2.5.0's 612 ms cold start);
+    the first frame starts from the last known sign-in state (ADR 0050)
+16. [x] Start: v2.3.0 measured on the same account, to separate the database's growth from the code (v2.5.0's cold
+    start to the first frame is 456 ms, 2.3.0's baseline 383)
+
+Features, in this order:
+- [x] Notes and names on this phone: a private note on any chat, and a chat's own name for you, both in backups
+- [x] Muted words: group messages with chosen words collapse into a line to tap open; never sponsored messages
+- [x] Unanswered: private chats where the other person wrote last and nothing was answered for a chosen number of days,
+  with Reply and Dismiss; it never sends anything
+- [x] Daily digest: one optional morning notification of the day's unread chats, mentions and reminders, opening
+  Catch-up
+- [x] Cleanup suggestions: chats not opened for a chosen time, with Mute, Archive or Leave decided one by one
+- [x] A Quick Settings tile that blurs message text and photos until tapped
+- [x] Listen to posts: Android's on-device text-to-speech reads a message or a channel's unread posts aloud
+- [x] Proxies: added from a QR code, their speed tested, and a working one chosen when the current one fails
+
+## v2.7.0
+
+v2.6.0 is not released on its own: its work and v2.7.0's ship together in the next release (owner, 2026-11-28).
+
+Platform, each an ADR for the owner first (owner decision 2026-11-28):
+- [x] UnifiedPush for `foss` (ADR 0004, "UnifiedPush for `foss`"): a spike against several distributors, then an ADR;
+  the connector library is a dependency for the owner to approve; a switch, off by default; `gms` keeps Firebase.
+  Built as `docs/adr/0043-unifiedpush-for-foss.md` planned (#1137–#1162, #1183), with Pingogram's own client of the
+  protocol rather than the connector; the phone tests with several distributors remain before the release
+- [x] Mini Apps (bots' web apps): an ADR on TDLib's web app functions, a WebView with Telegram's bridge, what it must
+  not allow (no payments, §1.2), third-party web content under `PRIVACY.md`, and Telegram's terms; a switch, off by
+  default. Built as `docs/adr/0044-mini-apps.md` planned (#1074, #1106–#1256), its last gaps the menu's "Privacy
+  policy" (#1249) and the outdated-WebView check (#1252, #1256); the hand tests on a phone (`docs/TESTING.md`, Mini
+  Apps) remain before the release
+- [x] F-Droid's inclusion policy checked (`docs/adr/0030-calls-in-the-fdroid-build.md`): not pursued for now, as it
+  would make the Telegram API values public, and no engine spike (owner, 2026-11-29); revisited in January 2027
+
+Features (owner decisions 2026-11-28 and 2026-11-29), in this order:
+- [x] Bot reply keyboards (`REQUIREMENTS.md` FR-C11): already shipped; their requirement written down, and the
+  keyboard in forum topics and threads when its message is there (#1087)
+- [x] One look for the theme and the wallpaper (`docs/adr/0045-theme-and-wallpaper-as-one-look.md`, accepted by the
+  owner 2026-11-29): "Chat wallpaper colors" beside the phone's wallpaper colors and the basic colors, from the active
+  account's wallpaper for light and dark, in ADR 0041's scheme; built in three steps (domain and data, the theme root,
+  the Theme page)
+- [x] Emoji packs: Settings → "Stickers and emoji" → "Emoji packs" (the sets' management is already there), a pack's
+  sheet from a tapped custom emoji, then the user's custom emoji in the emoji panel for Telegram Premium subscribers
+- [x] Illustrations (ADR 0046): the 49 scenes of `art/illustrations/` in the empty states,
+  Welcome, three sign-in steps and the feature pages' explainers, drawn by one renderer in `core:ui`, in small pull
+  requests (renderer first, then Set 1, Set 2, sign-in, explainers, the old empty state removed). All six steps are
+  in (#1099–#1130); the explainers for switch rows wait for the owner's "What's this?" sheet (ADR 0046 point 8)
+
+From the second review of 2026-11-26, what is not fixed before v2.6.0 (owner decision 2026-11-26):
+
+- [x] Calls: "Add people" survives its screen closing; starting and answering a call run outside the screen's scope;
+  leaving a conference while it joins leaves it; an outgoing video call gets the camera's service type
+- [x] The rest of the users map's projection: about 20 collectors still take the whole map, the widgets and three
+  contact pickers on the main thread
+- [x] Drafts and Unanswered without loading the whole chat list
+- [x] The notification summary posted only when it changes; keyword alerts without a coroutine per message;
+  `contacts()` without a `CreatePrivateChat` per contact; decoded stickers kept by memory, not by count
+- [x] The link cleaner leaves code untouched and covers captions and edits
+- [x] Birthday reminders follow a contact's changed birthday
+- [x] Unanswered leaves out Telegram's service account; removing an account stops waiting for its client after a
+  timeout
+- [x] detekt's banned-name rules without an import-alias way round, and production sources told by source set, not
+  by the absolute path
+- [x] `ChatViewModel` after its split: one way to read the current history, each state owned once, its internal types
+  in their own files
+- [x] Tests: a backup from an older release restores; the daily digest's and birthdays' schedulers
+
+## v2.8.0
+
+What v2.6.0 planned and v2.7.0 did not finish.
+
+The rest of the review of 2026-11-23, in this order:
+- [x] `ChatViewModel` split into parts, with no change in behaviour, before the features below touch it
+- [x] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
+  rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
+  reporter without work per scroll frame (it reports exactly what it does today)
+- [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
+  allocations, QR scanning cropped to its frame
+- [ ] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
+  warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143)
+
+What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
+the misses for v2.7.0):
+- [ ] Idle chat list memory: 230–267 MB PSS against `docs/PERFORMANCE.md` §1's 120 MB, the first PSS reading. Of the
+  benchmark's 261 MB median: graphics 95, native heap 84, code 38, Java heap 33, system 5. Find what holds the
+  graphics and native memory (buffers and bitmaps; TDLib's caches and decoders), then the owner sets the budget in an
+  ADR
+- [x] Chat list scroll back under budget. Stutter is within budget again (2026-12-12, A/B/A on the S24 Ultra):
+  0.49% → 0.03% with the profile and 1.18% → 0.22% without, frame CPU P99 27–35% lower, no journey regressed by more
+  than 10%, "list at rest" frames 24 → 1 per mode. The cause was forums subscribing to their topics again each time
+  another forum came on screen, each answer a new state, and the crossfade around the list recomposing it for every
+  change of the list's content. A row's own first composition is cheap enough (`AnimatedOnChange` 0.2–1.9 ms, icons
+  under 0.5 ms uncompiled and 0.01 ms cached, the clickable `ListItem`'s colors and transitions 0.09–0.34 ms), so the
+  clickable `ListItem` stays. Frame CPU P90 (8.7 ms with the profile) is reported, not budgeted, as it counts the
+  RenderThread's wait for a display buffer (buffer stuffing on 94–97% of frames;
+  `docs/adr/0051-scroll-p90-informational.md`). Frames over 32 ms in the same run: 0 with the profile (budget 0), 1
+  without (budget 5) (2026-12-13)
+- [ ] `CallsAndStoriesBenchmark.recentCalls` measures frames: its trace had none in either mode
+- [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
+  Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
+
+Translations (the owner, on Weblate):
+- [x] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
+  needs to ship (2026-12-09)
+- [ ] Brazilian Portuguese added
+
+Features, in this order:
+- [ ] Two-line compact chat list rows, if the owner wants them after trying the one-line rows
+
+The Material 3 Expressive audit of 2026-12-08 (`docs/audit/m3-expressive-full-audit-2026-12.md`, finding ids in
+brackets) and the owner's review of the same day, decided by the owner on 2026-12-09.
+
+Fixes, in this order:
+- [x] Settings pages: the expanded title starts lower and further in, as in Android's Settings; the storage page's
+  "used on this device" on the baseline of the size; the colored switch row's start padding and height as Android's;
+  on each page, icons on every group or on none (SP-19)
+- [x] Pinned messages: the page is the conversation itself showing only its pinned messages (owner decision
+  2026-12-10): the chat's top bar, bubbles, wallpaper and message menu, opening at the newest; everything in a message
+  works as in the chat (media, files, playback, polls, reactions, names); a "Jump to message" button beside each pin
+  lands on that message (2026-12-11)
+- [x] Conversation: a new message animates in; a channel or topic without a composer keeps its last message clear of
+  the navigation pill; the body, a sent message's status and the composer area change with motion (MM-01 to MM-03); a
+  cancelled back gesture animates back (PB-02)
+- [x] Chat list: space below the unread and Catch-up counts when the header is expanded, and below its buttons when
+  collapsed; Mentions and Replies open and close with Search's motion, with any other mismatch found on the way; badges,
+  a row's status and preview, the list's states and the folder badges change with motion (MM-04 to MM-07) (2026-12-10)
+- [x] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
+  (2026-12-10)
+- [x] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02 (2026-12-11; #1469,
+  #1473, #1475, #1477). Not yet measured on the phone: it waits on "Bookmarks and opening a photo measured again"
+  above
+- [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
+  AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
+
+Design changes, each shown in before and after screenshots first:
+- [x] Page and tab titles at normal width (`wdth` 100), keeping their roundness and weight (TY-07)
+- [x] Colored icon circles only on the main Settings page; inner pages show plain icons in the text color
+  (`docs/DESIGN_SYSTEM.md` §13.10 changes with it)
+- [x] No trailing chevrons on settings rows
+- [x] No blur or gradient behind the floating navigation bar
+- [x] The predictive back preview keeps the leaving screen opaque and only scales it (PB-01, the audit's small option)
+- [x] Emphasized type only for unread, selected and primary items (TY-03, TY-04)
+
+Ripples stay the platform's own, as overscroll does: One UI draws its own effect.
+
+Settings and features:
+- [x] The Feed removed, with its code; CO-01, DV-01 and the Feed's other findings go with it (2026-12-09)
+- [x] A Chats setting to show or hide Catch-up, on by default (2026-12-09)
+- [x] Group bubble colors: Default (as in private chats, the default for new users), Tinted and Vibrant; Automatic
+  removed (2026-12-11)
+- [x] Shouts: a setting with a one-line explanation and a small preview, on by default
+- [x] Voice messages and music keep playing in the background, with a media session and its controls (NA-01). It adds a
+  foreground-service permission, which the owner approved; the owner merges that PR. Previous and next, the names in
+  the notification, and the player pill in conversations, above the floating bar and beside the rail (2026-12-12)
+- [x] `material3` 1.5.0 stable, once confirmed released (G-01); the owner merges it, as it changes
+  `gradle/libs.versions.toml`
+- [x] After the fixes: a sticker pack's sheet from a sticker in a chat (add, share, copy link, remove); emoji
+  suggestions after a `:` from TDLib's emoji search (2026-12-13; #1528, #1531, #1533–#1535, #1553)
+- [x] Images, GIFs and stickers from the keyboard or the clipboard (NA-03). Pasted into the composer's field or
+  inserted by the keyboard, images, GIFs and files open the attach preview: #1572 delivered that part. A sticker from
+  the keyboard is sent at once as a sticker, its background transparent (#1586, #1589), and a GIF shows its first
+  frame in the attach preview (2026-12-15). The owner's hand tests with Gboard, incognito too, are still to come
+- [ ] Material's letter spacing for scripts Google Sans Flex does not cover (TY-02)
+- [ ] "Open this link?" in the scheduled messages too: a tapped link there that leaves Pingogram still opens at once,
+  as that page shows no menus of a message's parts (owner decision 2026-12-13)
+
+Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a manifest change).
+
+From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and the open GitHub issues):
+- [ ] Play listing: Ads answered "No", as `docs/PLAY_STORE.md` says, with the sponsored-messages note for the reviewer
+  (the owner, in Play Console)
+- [ ] CJK text as bold as the text beside it (#1403; owner decision 2026-12-10), in this order:
+  1. The phone's own CJK fallback font gets each style's weight (no font bundled); done 2026-12-12
+  2. Measured on a Pixel (Noto Sans CJK) and a Samsung (its own CJK font): CJK bold beside Latin bold, in chat names,
+     titles and message text, with screenshots
+  3. Only if it still looks thin: an ADR for Noto Sans CJK as the app's own fallback (`Typeface.CustomFallbackBuilder`,
+     Android 10 and later), bundled as a subset of common characters or downloaded on first use (in `foss` from the
+     GitHub release assets), with measured sizes; it raises the 53 MB arm64 APK budget if bundled and changes
+     `CLAUDE.md` rule 4b and `docs/DESIGN_SYSTEM.md` §3, so the owner decides and merges it
+- [x] The message list does not jump when a reaction is added or a message's reaction row appears or changes (Reddit)
+  (2026-12-11)
+- [ ] Chat list loading and the swipe between folder tabs reproduced, then fixed with the chat list scroll item above,
+  once the reporters say when and where it happens (Reddit, #1392)
+- [x] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
+  (2026-12-12)
+- [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
+- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap (done
+  2026-12-12); a proxy indicator in the Chats header while a proxy is on, opening the list, if the owner approves its
+  design (#1393, #1397)
+- [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
+- [x] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010) (2026-12-13)
+- [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
+
+## Later
+
+- [ ] Refactors from the review of 2026-11-23, each when a feature next touches its area: `CallManager` and
+  `GroupCallManager` share their call binding, camera, hold and finish code; `MainRoutes` split so a route edit stops
+  recompiling every feature; `ChatListViewModel`'s 20 parameters; the code `ProfileViewModel` and `ChatInfoViewModel`
+  duplicate; `StoryViewerViewModel`'s own downloads and ticker; `flowOn` and fewer `SharingStarted.Eagerly` in
+  `feature:settings`; per-chat DataStore keys removed with their chat; `ChatViewModel` under detekt's LargeClass
+  limit
+- [ ] Tall image documents decoded at the width they show, and in regions when zoomed, rather than whole (the review of
+  2026-11-26, moved from v2.7.0)
+- [ ] A native sticker renderer only if a trace shows Lottie's software rendering missing frames after v2.5.0's
+  scheduling fixes; no Rust toolchain (the review of 2026-11-23: the slow paths are mapping and flows, and the APK
+  budget is tight)
+
+Not planned, as they break Telegram's terms or `CLAUDE.md`'s rules (owner, 2026-11-23): appearing offline while online,
+reading without read receipts, keeping deleted or edited messages, hiding or filtering sponsored messages, poll results
+before voting, copying protected content, more accounts than Telegram's apps allow, and translation or speech
+recognition through other companies' services.
+
+Not pursued: IzzyOnDroid (owner, 2026-11-25).
+
 ## Backlog (unscheduled)
 
-Group video calls, Premium features surface, custom emoji packs management, chat themes/wallpapers (images), bot
-reply keyboards and web apps (Mini Apps WebView), payments, business features, Wear OS companion, composing rich messages
-(the rich text editor, owner 2026-11-11: Pingogram shows them, `docs/audit/feature-gaps-telegram-2026.md`).
+Premium features surface, payments, business features, Wear OS companion, composing rich messages (the rich text
+editor, owner 2026-11-11: Pingogram shows them, `docs/audit/feature-gaps-telegram-2026.md`). Video in group calls
+shipped with voice chats (ADR 0024); custom emoji packs, bot reply keyboards and Mini Apps moved to v2.7.0.
 
 - [ ] Reaction notifications, once TDLib handles reaction pushes (owner decision 2026-11-19; `docs/TDLIB.md`,
   "Reaction and poll-vote notifications")
+- [ ] A photo editor before sending (crop, rotate, draw), then perhaps video trimming (#1263)
 
 Features other clients have, with verdicts and priorities: `docs/audit/feature-gaps-octogram.md` (2026-10-24).

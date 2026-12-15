@@ -14,6 +14,9 @@ internal object StartupTrace {
     /** TDLib's client is started (its work runs on a background dispatcher). */
     const val TDLIB_START = "app.tdlibStart"
 
+    /** TDLib's native library loads on a thread of its own, from `attachBaseContext` ([TdjniPreload]). */
+    const val LOAD_TDJNI = "app.loadTdjni"
+
     /** What follows TDLib's state in every process is made and started, in the background. */
     const val STARTERS = "app.starters"
 
@@ -27,10 +30,30 @@ internal object StartupTrace {
     const val AWAIT_SETTINGS = "main.awaitSettings"
 
     /**
-     * The settings file's first read, which `PingogramApplication` starts so the first activity finds the settings in
+     * The settings file's first read, which `PingogramApplication` starts so every activity finds the settings in
      * memory: an async section, as it runs on a background dispatcher.
      */
     const val READ_SETTINGS = "app.readSettings"
+
+    /** The shown account's sign-in hint's read ([LoginHint]) as the application starts: an async section. */
+    const val READ_LOGIN_HINT = "app.readLoginHint"
+
+    /**
+     * From the main view model's creation until each state the splash screen waits for is known: async sections
+     * ([SplashStateTrace]), so a trace shows which one it waited for.
+     */
+    const val LOGIN_KNOWN = "PG:loginKnown"
+    const val APPEARANCE_KNOWN = "PG:appearanceKnown"
+    const val LOCK_KNOWN = "PG:lockKnown"
+
+    /**
+     * From the main view model's creation until it has the sign-in hint, and starts signed in if the hint says so
+     * (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`). [LOGIN_KNOWN] still ends at TDLib's answer.
+     */
+    const val LOGIN_ASSUMED = "PG:loginAssumed"
+
+    /** Marks the moment TDLib reports signed out after the start trusted a "signed in" hint: the wrong first screen. */
+    const val LOGIN_HINT_WRONG = "PG:loginHintWrong"
 
     inline fun <T> section(
         name: String,
@@ -59,7 +82,10 @@ internal suspend inline fun <T> asyncTraceSection(
     }
 }
 
-/** [StartupTrace.AWAIT_SETTINGS] of one activity: [begin] in its `onCreate`, [end] at its first frame with content. */
+/**
+ * [StartupTrace.AWAIT_SETTINGS] of one activity: [begin] in its `onCreate`, [end] once its first frame's inputs are
+ * known ([FirstFrameInputs]).
+ */
 internal class AwaitSettingsTrace {
     private var open = false
 

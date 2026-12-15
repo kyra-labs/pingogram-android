@@ -240,8 +240,18 @@ class ChatInfoViewModel internal constructor(
                 }
             }
 
+    /**
+     * The preview's members as users, their status included: not every other user's change (docs/PERFORMANCE.md). A
+     * basic group's members come with its full info, not in [previewMembers]: without them, every one was unknown.
+     */
+    private val previewUsers =
+        combine(lastGroup, previewMembers) { info, preview -> info?.let { shownMembers(it, preview) }.orEmpty() }
+            .map { it.userIds() }
+            .distinctUntilChanged()
+            .flatMapLatest(userRepository::users)
+
     val uiState: StateFlow<ChatInfoUiState> =
-        combine(chat, group, previewMembers, userRepository.users, userRepository.myUserId) { c, g, m, u, me ->
+        combine(chat, group, previewMembers, previewUsers, userRepository.myUserId) { c, g, m, u, me ->
             Sources(c, g, m, u, me)
         }.combine(clock.minutes) { sources, now -> sources to now }
             .combine(canDeleteForEveryone) { (sources, now), canDelete -> Triple(sources, now, canDelete) }
@@ -291,20 +301,12 @@ class ChatInfoViewModel internal constructor(
                 overlay.update { it.copy(dialog = null) }
             }
 
-            ChatInfoEvent.CopyLink -> {
-                link()?.let { send(ChatInfoEffect.CopyText(it.url, CopiedChatText.Link)) }
+            ChatInfoEvent.CopyLink, ChatInfoEvent.ShareLink, ChatInfoEvent.ShowQrCode -> {
+                onLinkEvent(event)
             }
 
             ChatInfoEvent.CopyId -> {
                 send(ChatInfoEffect.CopyText(chatId.toString(), CopiedChatText.Id))
-            }
-
-            ChatInfoEvent.ShareLink -> {
-                link()?.let { send(ChatInfoEffect.Share(it.url)) }
-            }
-
-            ChatInfoEvent.ShowQrCode -> {
-                link()?.let { showDialog(ChatInfoDialog.QrCode(it.url)) }
             }
 
             ChatInfoEvent.CopyDescription -> {
@@ -323,6 +325,10 @@ class ChatInfoViewModel internal constructor(
                 send(ChatInfoEffect.OpenMembers(event.filter))
             }
 
+            ChatInfoEvent.AddMembers -> {
+                lastGroup.value?.let { send(ChatInfoEffect.AddMembers(it.kind == GroupKind.Channel)) }
+            }
+
             is ChatInfoEvent.Open -> {
                 send(ChatInfoEffect.Open(event.page))
             }
@@ -332,6 +338,17 @@ class ChatInfoViewModel internal constructor(
                     send(ChatInfoEffect.OpenCommunity(it.id))
                 }
             }
+        }
+    }
+
+    /** Copying or sharing the chat's link, or its QR code: nothing while it has none. */
+    private fun onLinkEvent(event: ChatInfoEvent) {
+        val url = link()?.url ?: return
+        when (event) {
+            ChatInfoEvent.CopyLink -> send(ChatInfoEffect.CopyText(url, CopiedChatText.Link))
+            ChatInfoEvent.ShareLink -> send(ChatInfoEffect.Share(url))
+            ChatInfoEvent.ShowQrCode -> showDialog(ChatInfoDialog.QrCode(url))
+            else -> Unit
         }
     }
 
@@ -630,17 +647,17 @@ class ChatInfoViewModel internal constructor(
     ): MembersPreview? {
         val details = info.details ?: return null
         return if (details.canGetMembers) {
-            val members = if (info.kind == GroupKind.BasicGroup) details.members else previewMembers.orEmpty()
             val powers = MemberPowers(info.kind, info.myRights, myUserId)
             val formatter = statusFormatter()
             val items =
-                members.take(MEMBERS_PREVIEW).map { member ->
+                shownMembers(info, previewMembers).map { member ->
                     val userId = (member.sender as? MessageSender.User)?.userId
                     memberItem(member, userId?.let(users::get), null, powers, formatter, now)
                 }
-            MembersPreview(items.toImmutableList(), details.memberCount)
+            MembersPreview(items.toImmutableList(), details.memberCount, canAdd = info.canAddMembers())
         } else {
-            MembersPreview(totalCount = details.memberCount, isHidden = true).takeIf { details.hasHiddenMembers }
+            MembersPreview(totalCount = details.memberCount, isHidden = true, canAdd = info.canAddMembers())
+                .takeIf { details.hasHiddenMembers }
         }
     }
 
@@ -698,3 +715,19 @@ class ChatInfoViewModel internal constructor(
         const val MEMBERS_PREVIEW = 5
     }
 }
+
+/**
+ * The members the info page shows: a basic group's first, from its full info; a supergroup's or channel's from
+ * [preview], loaded apart.
+ */
+private fun shownMembers(
+    info: GroupInfo,
+    preview: List<GroupMember>?,
+): List<GroupMember> {
+    val members = if (info.kind == GroupKind.BasicGroup) info.details?.members else preview
+    return members.orEmpty().take(ChatInfoViewModel.MEMBERS_PREVIEW)
+}
+
+/** The ids of the users among these members (not the chats among them). */
+internal fun List<GroupMember>.userIds(): Set<Long> =
+    mapNotNullTo(HashSet()) { (it.sender as? MessageSender.User)?.userId }

@@ -29,10 +29,10 @@ import org.xmlpull.v1.XmlPullParser
  * (approved 2026-10-20); WorkManager's WAKE_LOCK runs notification actions as a foreground service before Android 12
  * only, so it stops at API 30; FOREGROUND_SERVICE and FOREGROUND_SERVICE_DATA_SYNC run the transfers the user started
  * in WorkManager's foreground service of type dataSync (approved 2026-10-20), and POST_PROMOTED_NOTIFICATIONS lets
- * Android 16 show their progress as a Live Update (approved 2026-10-21); WorkManager's RECEIVE_BOOT_COMPLETED is
- * left out, except in the foss flavor, whose "Keep connected" service needs its
- * type's FOREGROUND_SERVICE_SPECIAL_USE and RECEIVE_BOOT_COMPLETED (approved 2026-10-19; [FlavorManifest] in each
- * flavor's test sources, `KeepConnectedManifestTest` for the service and its receiver), and the gms flavor, whose
+ * Android 16 show their progress as a Live Update (approved 2026-10-21); WorkManager's RECEIVE_BOOT_COMPLETED brings
+ * the Daily digest and birthday reminders' work back after a reboot (approved 2026-11-26), and the foss flavor's "Keep
+ * connected" service after it too, with its type's FOREGROUND_SERVICE_SPECIAL_USE (approved 2026-10-19; [FlavorManifest]
+ * in each flavor's test sources, `KeepConnectedManifestTest` for the service and its receiver); the gms flavor's
  * Firebase Cloud Messaging keeps WAKE_LOCK on every version and adds its c2dm RECEIVE permission
  * (docs/adr/0004-push-delivery.md, `FirebaseMessagingManifestTest`; foss: `GoogleFreeManifestTest`).
  * ACCESS_COARSE_LOCATION and ACCESS_FINE_LOCATION send the device's location from the attach menu (approved
@@ -45,7 +45,9 @@ import org.xmlpull.v1.XmlPullParser
  * docs/adr/0026-screen-sharing.md), USE_FULL_SCREEN_INTENT (an incoming call over the lock screen), BLUETOOTH_CONNECT
  * (Bluetooth headsets' names),
  * MODIFY_AUDIO_SETTINGS (the audio mode without Telecom) and WAKE_LOCK on every version (the proximity wake lock); the
- * call screen and the call service are private, Telecom optional.
+ * call screen and the call service are private, Telecom optional. FOREGROUND_SERVICE_MEDIA_PLAYBACK keeps voice
+ * messages and music playing in the background, in their media session's private service of type mediaPlayback
+ * (approved 2026-12-11, NA-01 of `docs/audit/m3-expressive-full-audit-2026-12.md`).
  * WorkManager starts on demand, not through App Startup. The launcher icon is adaptive, with the monochrome layer of
  * themed icons. The locale config lists the shipped languages for Android 13+'s per-app language settings.
  * Telegram links (`tg:`, `t.me`, `telegram.me`, `telegram.dog`) open in the single-task main activity through browsable
@@ -81,6 +83,8 @@ class AppManifestTest {
                 Manifest.permission.FOREGROUND_SERVICE_DATA_SYNC,
                 Manifest.permission.POST_PROMOTED_NOTIFICATIONS,
                 Manifest.permission.ACCESS_NETWORK_STATE,
+                // The Daily digest's and birthday reminders' work after a reboot, and foss' "Keep connected".
+                Manifest.permission.RECEIVE_BOOT_COMPLETED,
                 // Installing an app file the user tapped in a chat, through Android's package installer.
                 Manifest.permission.REQUEST_INSTALL_PACKAGES,
                 // Contacts sync only, opt-in (docs/adr/0011-contacts-sync.md): read when the user turns it on, opens
@@ -99,6 +103,7 @@ class AppManifestTest {
                 Manifest.permission.USE_FULL_SCREEN_INTENT,
                 Manifest.permission.BLUETOOTH_CONNECT,
                 Manifest.permission.MODIFY_AUDIO_SETTINGS,
+                Manifest.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK,
                 Manifest.permission.WAKE_LOCK,
             ) + FlavorManifest.requestedPermissions,
             requested,
@@ -126,6 +131,7 @@ class AppManifestTest {
                 Manifest.permission.FOREGROUND_SERVICE_DATA_SYNC to "",
                 Manifest.permission.POST_PROMOTED_NOTIFICATIONS to "",
                 Manifest.permission.ACCESS_NETWORK_STATE to "",
+                Manifest.permission.RECEIVE_BOOT_COMPLETED to "",
                 // Installing an app file the user tapped in a chat, on every version.
                 Manifest.permission.REQUEST_INSTALL_PACKAGES to "",
                 // Contacts sync's only permission, on every version.
@@ -141,6 +147,8 @@ class AppManifestTest {
                 Manifest.permission.USE_FULL_SCREEN_INTENT to "",
                 Manifest.permission.BLUETOOTH_CONNECT to "",
                 Manifest.permission.MODIFY_AUDIO_SETTINGS to "",
+                // Voice messages and music playing on in the background, on every version.
+                Manifest.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK to "",
                 // WorkManager's, kept on every version for the call's proximity wake lock.
                 Manifest.permission.WAKE_LOCK to "",
                 Manifest.permission.WRITE_EXTERNAL_STORAGE to "28",
@@ -371,6 +379,17 @@ class AppManifestTest {
         assertEquals("phoneCall|microphone|camera|mediaProjection", service.androidAttribute("foregroundServiceType"))
         assertEquals("@style/Theme.Pingogram", activity.androidAttribute("theme"))
         assertEquals("false", telecom.androidAttribute("required"))
+    }
+
+    @Test
+    fun `the playback service is private, of type mediaPlayback`() {
+        val service =
+            mergedManifest()
+                .elements("service")
+                .single { it.androidAttribute("name").endsWith(".PlaybackService") }
+
+        assertEquals("false", service.androidAttribute("exported"))
+        assertEquals("mediaPlayback", service.androidAttribute("foregroundServiceType"))
     }
 
     private companion object {

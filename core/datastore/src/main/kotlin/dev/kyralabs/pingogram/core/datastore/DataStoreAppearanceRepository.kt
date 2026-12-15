@@ -15,12 +15,16 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.BubbleCorners
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
+import dev.kyralabs.pingogram.core.domain.model.ChatWallpaperSeeds
+import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatAppearanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -38,7 +42,8 @@ class DataStoreAppearanceRepository
     @Inject
     constructor(
         @param:SettingsDataStore private val dataStore: DataStore<Preferences>,
-    ) : AppearanceRepository {
+    ) : AppearanceRepository,
+        ChatAppearanceRepository by DataStoreChatAppearanceRepository(dataStore) {
         override val appearance: Flow<AppearanceSettings> =
             dataStore.data
                 // Unreadable settings must not leave the app without a theme.
@@ -46,47 +51,36 @@ class DataStoreAppearanceRepository
                 .map { it.toAppearanceSettings() }
                 .distinctUntilChanged()
 
-        override suspend fun setThemeMode(themeMode: ThemeMode) = dataStore.save { it[THEME_MODE] = themeMode.name }
+        override suspend fun setThemeMode(themeMode: ThemeMode) =
+            dataStore.saveAppearance {
+                it[THEME_MODE] =
+                    themeMode.name
+            }
 
-        override suspend fun setDynamicColor(enabled: Boolean) = dataStore.save { it[DYNAMIC_COLOR] = enabled }
+        override suspend fun setColorSource(source: ColorSource) =
+            dataStore.saveAppearance {
+                it[COLOR_SOURCE] = source.name
+                // Kept beside it, so a version from before color sources reads the same choice where it can.
+                it[DYNAMIC_COLOR] = source == ColorSource.PhoneWallpaper
+            }
 
         override suspend fun setPalette(palette: ThemePalette) =
-            dataStore.save {
+            dataStore.saveAppearance {
                 it[PALETTE] = palette.name
+                it[COLOR_SOURCE] = ColorSource.Basic.name
                 it[DYNAMIC_COLOR] = false
             }
 
-        override suspend fun setContrast(contrast: Contrast) = dataStore.save { it[CONTRAST] = contrast.name }
+        override suspend fun setContrast(contrast: Contrast) = dataStore.saveAppearance { it[CONTRAST] = contrast.name }
 
-        override suspend fun setAmoled(enabled: Boolean) = dataStore.save { it[AMOLED] = enabled }
-
-        override suspend fun setChatTextScale(scale: Float) =
-            dataStore.save { it[CHAT_TEXT_SCALE] = ChatAppearance.textScaleOf(scale) }
-
-        override suspend fun setBubbleCorners(corners: BubbleCorners) =
-            dataStore.save {
-                it[BUBBLE_CORNERS] =
-                    corners.name
-            }
-
-        override suspend fun setChatWallpaper(wallpaper: ChatWallpaper) =
-            dataStore.save {
-                it[CHAT_WALLPAPER] =
-                    wallpaper.name
-            }
-
-        override suspend fun setWallpaperDimming(percent: Int) =
-            dataStore.save { it[WALLPAPER_DIMMING] = percent.coerceIn(0, ChatAppearance.MAX_WALLPAPER_DIMMING) }
-
-        override suspend fun setGroupBubbles(bubbles: GroupBubbles) =
-            dataStore.save { it[GROUP_BUBBLES] = bubbles.name }
+        override suspend fun setAmoled(enabled: Boolean) = dataStore.saveAppearance { it[AMOLED] = enabled }
     }
 
 /**
  * Applies [change] to the settings file: [Outcome.Failure] when it cannot be written. Outside the repository, which
  * has a setter per setting.
  */
-private suspend fun DataStore<Preferences>.save(change: (MutablePreferences) -> Unit): Outcome<Unit> =
+internal suspend fun DataStore<Preferences>.saveAppearance(change: (MutablePreferences) -> Unit): Outcome<Unit> =
     try {
         edit(change)
         Outcome.Success(Unit)
@@ -98,34 +92,60 @@ private fun Preferences.toAppearanceSettings(): AppearanceSettings {
     val defaults = AppearanceSettings()
     return AppearanceSettings(
         themeMode = enumOrNull<ThemeMode>(this[THEME_MODE]) ?: defaults.themeMode,
-        dynamicColor = this[DYNAMIC_COLOR] ?: defaults.dynamicColor,
+        // Before color sources, the dynamic color switch alone said it: on for the phone's wallpaper, off for basic.
+        colorSource =
+            enumOrNull<ColorSource>(this[COLOR_SOURCE])
+                ?: this[DYNAMIC_COLOR]?.let { if (it) ColorSource.PhoneWallpaper else ColorSource.Basic }
+                ?: defaults.colorSource,
         palette = enumOrNull<ThemePalette>(this[PALETTE]) ?: defaults.palette,
         contrast = enumOrNull<Contrast>(this[CONTRAST]) ?: defaults.contrast,
         amoled = this[AMOLED] ?: defaults.amoled,
-        chat =
-            ChatAppearance(
-                // A value from another version's range or steps reads as the nearest step of this one.
-                textScale = this[CHAT_TEXT_SCALE]?.let(ChatAppearance::textScaleOf) ?: defaults.chat.textScale,
-                bubbleCorners = enumOrNull<BubbleCorners>(this[BUBBLE_CORNERS]) ?: defaults.chat.bubbleCorners,
-                wallpaper = enumOrNull<ChatWallpaper>(this[CHAT_WALLPAPER]) ?: defaults.chat.wallpaper,
-                wallpaperDimming =
-                    this[WALLPAPER_DIMMING]?.coerceIn(0, ChatAppearance.MAX_WALLPAPER_DIMMING)
-                        ?: defaults.chat.wallpaperDimming,
-                groupBubbles = enumOrNull<GroupBubbles>(this[GROUP_BUBBLES]) ?: defaults.chat.groupBubbles,
-            ),
+        chat = toChatAppearance(defaults.chat),
+        chatWallpaperSeeds = ChatWallpaperSeeds(light = this[LIGHT_SEED], dark = this[DARK_SEED]),
     )
 }
+
+private fun Preferences.toChatAppearance(defaults: ChatAppearance) =
+    ChatAppearance(
+        // A value from another version's range or steps reads as the nearest step of this one.
+        textScale = this[CHAT_TEXT_SCALE]?.let(ChatAppearance::textScaleOf) ?: defaults.textScale,
+        bubbleCorners = enumOrNull<BubbleCorners>(this[BUBBLE_CORNERS]) ?: defaults.bubbleCorners,
+        wallpaper = enumOrNull<ChatWallpaper>(this[CHAT_WALLPAPER]) ?: defaults.wallpaper,
+        wallpaperDimming =
+            this[WALLPAPER_DIMMING]?.coerceIn(0, ChatAppearance.MAX_WALLPAPER_DIMMING)
+                ?: defaults.wallpaperDimming,
+        groupBubbles = groupBubblesOf(this[GROUP_BUBBLES]) ?: defaults.groupBubbles,
+        // Users from before the setting get the compact bar too (owner decision 2026-12-04).
+        headerStyle = enumOrNull<ChatHeaderStyle>(this[CHAT_HEADER_STYLE]) ?: defaults.headerStyle,
+        shouts = this[SHOUTS] ?: defaults.shouts,
+    )
+
+/**
+ * The group bubbles saved as [name]. Before 2026-12-11 the options were Automatic, Vivid and Tinted: Automatic reads as
+ * [GroupBubbles.Default] (owner decision 2026-12-11) and Vivid as its new name, [GroupBubbles.Vibrant].
+ */
+private fun groupBubblesOf(name: String?): GroupBubbles? =
+    when (name) {
+        "Automatic" -> GroupBubbles.Default
+        "Vivid" -> GroupBubbles.Vibrant
+        else -> enumOrNull<GroupBubbles>(name)
+    }
 
 private inline fun <reified E : Enum<E>> enumOrNull(name: String?): E? = enumValues<E>().firstOrNull { it.name == name }
 
 // Keys of the settings file; renaming one loses what users saved under it.
 private val THEME_MODE = stringPreferencesKey("appearance.theme_mode")
 private val DYNAMIC_COLOR = booleanPreferencesKey("appearance.dynamic_color")
+private val COLOR_SOURCE = stringPreferencesKey("appearance.color_source")
+internal val LIGHT_SEED = intPreferencesKey("appearance.chat_wallpaper_seeds.light")
+internal val DARK_SEED = intPreferencesKey("appearance.chat_wallpaper_seeds.dark")
 private val PALETTE = stringPreferencesKey("appearance.palette")
 private val CONTRAST = stringPreferencesKey("appearance.contrast")
 private val AMOLED = booleanPreferencesKey("appearance.amoled")
-private val CHAT_TEXT_SCALE = floatPreferencesKey("appearance.chat.text_scale")
-private val BUBBLE_CORNERS = stringPreferencesKey("appearance.chat.bubble_corners")
-private val CHAT_WALLPAPER = stringPreferencesKey("appearance.chat.wallpaper")
-private val GROUP_BUBBLES = stringPreferencesKey("appearance.chat.group_bubbles")
-private val WALLPAPER_DIMMING = intPreferencesKey("appearance.chat.wallpaper_dimming")
+internal val CHAT_TEXT_SCALE = floatPreferencesKey("appearance.chat.text_scale")
+internal val BUBBLE_CORNERS = stringPreferencesKey("appearance.chat.bubble_corners")
+internal val CHAT_WALLPAPER = stringPreferencesKey("appearance.chat.wallpaper")
+internal val GROUP_BUBBLES = stringPreferencesKey("appearance.chat.group_bubbles")
+internal val WALLPAPER_DIMMING = intPreferencesKey("appearance.chat.wallpaper_dimming")
+internal val CHAT_HEADER_STYLE = stringPreferencesKey("appearance.chat.header_style")
+internal val SHOUTS = booleanPreferencesKey("appearance.chat.shouts")

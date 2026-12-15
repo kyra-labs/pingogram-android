@@ -2,12 +2,13 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,9 +19,12 @@ import androidx.compose.ui.res.stringResource
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.bot.BotIntroArea
+import dev.kyralabs.pingogram.feature.chat.ui.secret.SecretChatIntro
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // The conversation without messages to show (docs/DESIGN_SYSTEM.md §6: empty states), and the state of older pages
@@ -50,7 +54,7 @@ internal fun PagesState(
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.chat_retry), style = MaterialTheme.typography.labelLargeEmphasized)
+                Text(stringResource(R.string.chat_retry), style = MaterialTheme.typography.labelLarge)
             }
         } else {
             DelayedLoadingIndicator()
@@ -58,12 +62,30 @@ internal fun PagesState(
     }
 }
 
+/** A chat without messages: a secret chat's intro, a bot's, or the empty state. */
+@Composable
+internal fun EmptyChatBody(
+    state: ChatUiState,
+    modifier: Modifier,
+) {
+    val header = state.header
+    val botIntro = state.botIntro
+    if (header?.secret != null) {
+        Box(modifier.padding(MaterialTheme.spacing.medium), contentAlignment = Alignment.Center) {
+            SecretChatIntro(header.title)
+        }
+    } else if (botIntro != null) {
+        BotIntroArea(botIntro, modifier)
+    } else {
+        ChatEmpty(modifier)
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ChatEmpty(modifier: Modifier = Modifier) {
     EmptyState(
-        illustration = MaterialShapes.Cookie9Sided,
-        icon = UiR.drawable.ic_chat_filled,
+        scene = Illustrations.s02,
         title = stringResource(R.string.chat_empty_title),
         body = stringResource(R.string.chat_empty_body),
         modifier = modifier,
@@ -78,13 +100,10 @@ internal fun ChatError(
     modifier: Modifier = Modifier,
 ) {
     EmptyState(
-        illustration = MaterialShapes.Cookie4Sided,
-        icon = UiR.drawable.ic_error,
+        scene = Illustrations.s06,
         title = stringResource(R.string.chat_error_title),
         body = errorText(content.error),
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        iconColor = MaterialTheme.colorScheme.onErrorContainer,
         action = {
             Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.chat_retry), style = MaterialTheme.typography.labelLargeEmphasized)
@@ -97,12 +116,9 @@ internal fun ChatError(
 @Composable
 internal fun ChatNotFound(modifier: Modifier = Modifier) {
     EmptyState(
-        illustration = MaterialShapes.Pill,
-        icon = UiR.drawable.ic_chat,
+        scene = Illustrations.s03,
         title = stringResource(R.string.chat_not_found_title),
         body = stringResource(R.string.chat_not_found_body),
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
     )
 }

@@ -40,12 +40,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderExcludedType
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderSettings
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.RadioItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroupScope
@@ -347,14 +346,11 @@ internal fun FolderEditActions(
         }
     }
     if (state.confirmingDelete) {
-        DestructiveDialog(
+        ConfirmationDialog(
             icon = UiR.drawable.ic_delete,
-            texts =
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_chat_folder_delete_dialog_title),
-                    text = stringResource(R.string.settings_chat_folder_delete_dialog_text),
-                    confirm = stringResource(R.string.settings_chat_folder_delete_dialog_confirm),
-                ),
+            title = stringResource(R.string.settings_chat_folder_delete_dialog_title),
+            text = stringResource(R.string.settings_chat_folder_delete_dialog_text),
+            confirm = stringResource(R.string.settings_chat_folder_delete_dialog_confirm),
             onConfirm = { onEvent(ChatFolderEditEvent.ConfirmDelete) },
             onDismiss = { onEvent(ChatFolderEditEvent.DismissDelete) },
         )

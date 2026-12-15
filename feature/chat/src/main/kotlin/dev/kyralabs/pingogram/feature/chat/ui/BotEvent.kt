@@ -3,8 +3,8 @@ package dev.kyralabs.pingogram.feature.chat.ui
 /** What the user does with the chat's bots (`REQUIREMENTS.md` FR-C5), sent to [ChatViewModel.onEvent]. */
 sealed interface BotEvent : ChatEvent {
     /**
-     * The bot button at the start of the composer's pill: the commands sheet, or for a bot's Mini App menu button a
-     * snackbar that Pingogram cannot open Mini Apps yet.
+     * The bot button at the start of the composer's pill: the commands sheet, or for a bot's Mini App menu button its
+     * Mini App (`MiniAppOpener`: a snackbar while Mini Apps are off).
      */
     data object OpenMenu : BotEvent
 
@@ -42,4 +42,10 @@ sealed interface BotEvent : ChatEvent {
 
     /** "Start" in an empty bot chat or after a start link: the bot is started, with the link's parameter if any. */
     data object Start : BotEvent
+
+    /** "Send" in the question before a command goes (`REQUIREMENTS.md` FR-X12): the command waiting is sent. */
+    data object ConfirmCommand : BotEvent
+
+    /** "Cancel", or the question dismissed: the command waiting is not sent. */
+    data object CancelCommand : BotEvent
 }

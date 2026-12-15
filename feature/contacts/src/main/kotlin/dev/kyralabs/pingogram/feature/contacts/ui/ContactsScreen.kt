@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
 import dev.kyralabs.pingogram.core.navigation.ContactsRoute
-import dev.kyralabs.pingogram.core.ui.component.BottomFade
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
@@ -71,6 +70,8 @@ import dev.kyralabs.pingogram.core.ui.component.ScrollToTopOnReselect
 import dev.kyralabs.pingogram.core.ui.component.TabHeader
 import dev.kyralabs.pingogram.core.ui.component.TabHeaderTitle
 import dev.kyralabs.pingogram.core.ui.component.animateItem
+import dev.kyralabs.pingogram.core.ui.component.listRowInset
+import dev.kyralabs.pingogram.core.ui.component.plusSides
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.component.screenContentWindowInsets
 import dev.kyralabs.pingogram.core.ui.component.sidesOnly
@@ -123,18 +124,21 @@ internal fun ContactsScreen(
     listState: LazyListState = rememberLazyListState(),
     onOpenMyQrCode: () -> Unit = {},
     onScanQrCode: () -> Unit = {},
+    onOpenBirthdays: () -> Unit = {},
 ) {
     ScrollToTopOnReselect(ContactsRoute, listState)
     val callbacks =
-        remember(onEvent, onAddContact, onEditContact, onSyncEvent) {
-            ContactsCallbacks(onEvent, onAddContact, onEditContact, onSyncEvent)
+        remember(onEvent, onAddContact, onEditContact, onSyncEvent, onOpenBirthdays) {
+            ContactsCallbacks(onEvent, onAddContact, onEditContact, onSyncEvent, onOpenBirthdays)
         }
     val searchFocus = callbacks.searchFocus
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        // The top bar's container; the content sits on a sheet below it (ContentSheet).
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the content
+        // keeps the color it had on that container.
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = {
             ContactsTopBar(state.content, scrollBehavior, searchFocus, onOpenMyQrCode, onScanQrCode) {
                 onEvent(ContactsEvent.Invite)
@@ -145,8 +149,6 @@ internal fun ContactsScreen(
     ) { innerPadding ->
         ContentSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { contentPadding ->
             ContactsBody(state, syncControls, callbacks, listState, contentPadding)
-            // The list's end fades into the sheet behind the floating navigation bar, as the Chats tab's does.
-            BottomFade(Modifier.align(Alignment.BottomCenter))
         }
     }
     state.deleteDialog?.let { dialog ->
@@ -192,7 +194,12 @@ private fun ContactsTopBar(
                     }
                 }
                 onOpenRecentCalls?.let {
-                    TopBarAction(UiR.drawable.ic_call_log, stringResource(R.string.contacts_recent_calls), it)
+                    TopBarAction(
+                        UiR.drawable.ic_call_log,
+                        stringResource(R.string.contacts_recent_calls),
+                        Modifier.testTag(RECENT_CALLS_BUTTON_TEST_TAG),
+                        it,
+                    )
                 }
             },
         )
@@ -209,6 +216,7 @@ private fun ContactsTopBar(
 private fun TopBarAction(
     @DrawableRes icon: Int,
     label: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     TooltipBox(
@@ -219,7 +227,7 @@ private fun TopBarAction(
         val size = tabHeaderActionSize()
         FilledTonalIconButton(
             onClick = onClick,
-            modifier = Modifier.size(size),
+            modifier = modifier.size(size),
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(painterResource(icon), contentDescription = label)
@@ -294,10 +302,11 @@ private fun ContactsList(
     val onEvent = callbacks.onEvent
     val onEditContact = callbacks.onEditContact
     val showsSync = state.sync != ContactSyncUi.Hidden
-    val maxWidth = MaterialTheme.sizes.contentMaxWidth
+    val inset = listRowInset()
+    val maxWidth = MaterialTheme.sizes.contentMaxWidth - inset * 2
     val motionScheme = MaterialTheme.motionScheme
     val itemMotion = rememberItemMotion(motionScheme)
-    val listPadding = remember(contentPadding) { contentPadding.withTop(0.dp) }
+    val listPadding = remember(contentPadding, inset) { contentPadding.withTop(0.dp).plusSides(inset) }
     val showsIndex = content is ContactsContent.Contacts && content.showsIndex
     // The rows end before the index, so their trailing icons and buttons never sit under its letters.
     val indexWidth = LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp }
@@ -359,6 +368,7 @@ internal class ContactsCallbacks(
     val onAddContact: () -> Unit,
     val onEditContact: (userId: Long) -> Unit,
     val onSyncEvent: (ContactSyncEvent) -> Unit,
+    val onOpenBirthdays: () -> Unit = {},
 ) {
     /** The search field, which the header's search button focuses. */
     val searchFocus = FocusRequester()
@@ -366,6 +376,9 @@ internal class ContactsCallbacks(
 
 /** The test tag of the contacts list, for UI and recomposition tests. */
 internal const val CONTACTS_LIST_TEST_TAG = "contacts:list"
+
+/** The top bar's Recent calls button, which the benchmark's journeys open Recent calls with. */
+internal const val RECENT_CALLS_BUTTON_TEST_TAG = "contacts_recent_calls"
 
 @PingogramPreviews
 @Composable

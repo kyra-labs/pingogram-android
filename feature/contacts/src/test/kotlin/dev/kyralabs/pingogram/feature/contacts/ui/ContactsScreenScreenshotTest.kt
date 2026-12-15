@@ -12,9 +12,10 @@ import org.robolectric.annotation.Config
 
 /**
  * Goldens of the Contacts tab (`docs/DESIGN_SYSTEM.md` §12): the list in every look the audit asks for, a medium and an
- * expanded window, the long list with its index, search results, no contacts, an error, and contacts sync: its offer,
- * its paused state, its row with the phone's contacts to invite, and its rationale (the sheet's content, on the
- * sheet's `surfaceContainerLow`). At 200% font: the list, search results and the sync row with the phone's contacts.
+ * expanded window (light and dark), the long list with its index, search results, no contacts, an error, and contacts
+ * sync: its offer, its paused state, its row with the phone's contacts to invite, and its rationale (the sheet's
+ * content, on the sheet's `surfaceContainerLow`). At 200% font: the list (light and dark), search results and the sync
+ * row with the phone's contacts.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -43,8 +44,16 @@ class ContactsScreenScreenshotTest {
     fun expanded() = capture(ScreenshotVariant.Expanded)
 
     @Test
+    @Config(qualifiers = EXPANDED)
+    fun expandedDark() = capture(ScreenshotVariant.Dark)
+
+    @Test
     @Config(qualifiers = COMPACT_TALL, fontScale = FONT_SCALE_200)
     fun fontScale200() = capture(ScreenshotVariant.Light)
+
+    @Test
+    @Config(qualifiers = COMPACT_TALL, fontScale = FONT_SCALE_200)
+    fun fontScale200Dark() = capture(ScreenshotVariant.Dark)
 
     @Test
     @Config(qualifiers = COMPACT_TALL, fontScale = FONT_SCALE_200)
@@ -87,6 +96,17 @@ class ContactsScreenScreenshotTest {
 
     @Test
     fun syncOnDark() = capture(ScreenshotVariant.Dark, ContactsPreviewData.syncOn)
+
+    /** The "Birthdays" row on; [light] is the same list with it off. */
+    @Test
+    fun birthdays() = capture(ScreenshotVariant.Light, ContactsPreviewData.birthdays)
+
+    @Test
+    fun birthdaysDark() = capture(ScreenshotVariant.Dark, ContactsPreviewData.birthdays)
+
+    @Test
+    @Config(qualifiers = COMPACT_TALL, fontScale = FONT_SCALE_200)
+    fun birthdaysFontScale200() = capture(ScreenshotVariant.Light, ContactsPreviewData.birthdays)
 
     @Test
     fun syncRationale() =

@@ -18,13 +18,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.core.os.ConfigurationCompat
+import androidx.core.os.LocaleListCompat
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -80,30 +84,54 @@ internal fun StickerSuggestionsArea(
 }
 
 /**
- * Hands the field's text to the panel's view model ([EmojiPanelEvent.TextChanged]), which suggests stickers for one
- * emoji alone, and shows them ([StickerSuggestionsArea]): a tapped sticker is sent ([onSendSticker]) and the emoji
- * cleared. Not while editing (a sticker cannot replace an edited text) or recording: [enabled] false.
+ * Hands the field's text, its cursor and the user's languages to the panel's view model
+ * ([EmojiPanelEvent.TextChanged]), which suggests stickers for one emoji alone and emoji for a ":" word, and shows
+ * them. A tapped sticker is sent ([onSendSticker]) and the emoji cleared ([StickerSuggestionsArea]); not while editing
+ * (a sticker cannot replace an edited text) or recording: [stickersEnabled] false. A tapped emoji takes the ":" word's
+ * place and joins the recent ones ([EmojiSuggestionsArea]); not while recording: [emojiEnabled] false.
  */
 @Composable
-internal fun StickerSuggestionsInput(
+internal fun PanelSuggestionsInput(
     text: ComposerText,
     panel: EmojiPanelUiState,
     onPanelEvent: (EmojiPanelEvent) -> Unit,
     onSendSticker: (Sticker) -> Unit,
-    enabled: Boolean,
+    stickersEnabled: Boolean,
+    emojiEnabled: Boolean = stickersEnabled,
 ) {
     val currentOnPanelEvent by rememberUpdatedState(onPanelEvent)
-    LaunchedEffect(text) {
-        snapshotFlow { text.state.text.toString() }.collect { currentOnPanelEvent(EmojiPanelEvent.TextChanged(it)) }
+    val configuration = LocalConfiguration.current
+    val languages = remember(configuration) { ConfigurationCompat.getLocales(configuration).languageTags() }
+    LaunchedEffect(text, languages) {
+        snapshotFlow { text.state.text.toString() to text.state.selection }.collect { (typed, selection) ->
+            val cursor = if (selection.collapsed) selection.end else NO_CURSOR
+            currentOnPanelEvent(EmojiPanelEvent.TextChanged(typed, cursor, languages))
+        }
     }
+    EmojiSuggestionsArea(
+        emoji = panel.emojiSuggestions,
+        onPick = { found ->
+            val selection = text.state.selection
+            val query = emojiQueryAt(text.state.text, selection.end)?.takeIf { selection.collapsed }
+            if (query != null) text.replaceRange(query.start, query.end, found.emoji) else text.insert(found.emoji)
+            onPanelEvent(EmojiPanelEvent.EmojiPicked(found.emoji))
+        },
+        enabled = emojiEnabled,
+    )
     StickerSuggestionsArea(
         stickers = panel.suggestions,
         onPick = { sticker ->
             onSendSticker(sticker)
             text.state.clearText()
         },
-        enabled = enabled,
+        enabled = stickersEnabled,
     )
 }
+
+/** The IETF tags of these locales, the preferred first. */
+private fun LocaleListCompat.languageTags(): List<String> = List(size()) { get(it)?.toLanguageTag() }.filterNotNull()
+
+/** A cursor that is a selection: no ":" word ends at it. */
+private const val NO_CURSOR = -1
 
 private const val SUGGESTED_STICKER = "suggested-sticker"

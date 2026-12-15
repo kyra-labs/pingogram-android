@@ -22,7 +22,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import dev.kyralabs.pingogram.MainActivityUiState
-import dev.kyralabs.pingogram.core.navigation.ChatRoute
+import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.ConnectionState
@@ -158,7 +158,7 @@ class MediaViewerTransitionTest {
 
             composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
             closing = frames(CLOSE_FRAMES)
-            assertTrue(navController.currentDestination?.hasRoute<ChatRoute>() == true)
+            assertTrue(navController.currentDestination?.hasRoute<ChatsRoute>() == true)
             composeRule.onAllNodes(viewerPage).fetchSemanticsNodes().let { assertEquals(0, it.size) }
             print("opening", opening)
             print("closing", closing)
@@ -179,8 +179,9 @@ class MediaViewerTransitionTest {
         assertTrue("too few frames of the transform in: ${transformIn.size}", transformIn.size >= TRANSFORM_FRAMES)
         assertEquals("composed in the frames of the transform in", emptyList<String>(), transformIn.composed())
         // Closing composes the overlay's host, the entry and the shared media's own composables in its first frames,
-        // then nothing until the viewer is gone, when the overlay leaves the composition.
-        val transformOut = closing.transformFrames(from = SETTLE_FRAMES)
+        // then nothing until the viewer is gone, when the overlay leaves the composition. Its way out starts a frame
+        // later than the way in, after the frame that places the conversation again (HELD_FRAMES).
+        val transformOut = closing.transformFrames(from = SETTLE_FRAMES + HELD_FRAMES)
         assertTrue("too few frames of the transform out: ${transformOut.size}", transformOut.size >= TRANSFORM_FRAMES)
         assertEquals("composed in the frames of the transform out", emptyList<String>(), transformOut.composed())
         // No bubble row composes either way: only the shared media's own content, in the photo's bubble, and never the
@@ -217,7 +218,8 @@ class MediaViewerTransitionTest {
         composeRule.onNode(hasContentDescription(string(ChatR.string.chat_back))).performClick()
         composeRule.mainClock.advanceTimeByFrame()
 
-        assertTrue(navController.currentDestination?.hasRoute<ChatRoute>() == false)
+        // The conversation leaves, uncovering the chat list.
+        composeRule.onNode(adaRow).assertExists()
     }
 
     /**
@@ -396,6 +398,9 @@ class MediaViewerTransitionTest {
 
         /** Frames after the viewer's or the overlay's composition in which the sides of the transform still compose. */
         const val SETTLE_FRAMES = 4
+
+        /** The frame back waits in while the conversation the viewer hid is placed again (`rememberExitReleased`). */
+        const val HELD_FRAMES = 1
 
         /** A system property with how many times to open and close; 1 unless a profiling run sets it. */
         const val REPEATS_PROPERTY = "pingogram.mediaTransitionRepeats"

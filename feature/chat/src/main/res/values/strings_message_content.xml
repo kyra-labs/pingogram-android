@@ -102,4 +102,6 @@
         <item quantity="one">%1$s answer</item>
         <item quantity="other">%1$s answers</item>
     </plurals>
+    <!-- A sticker's message actions: opens the sheet of its sticker's set. -->
+    <string name="message_action_sticker_set">View sticker set</string>
 </resources>

@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -76,10 +76,14 @@ internal fun AboutHero(
                         Modifier
                             .background(colors.surfaceContainerHighest, CircleShape)
                             .padding(horizontal = spacing.medium, vertical = spacing.extraSmall),
-                    style = MaterialTheme.typography.labelMediumEmphasized.numericContent,
+                    style = MaterialTheme.typography.labelMedium.numericContent,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
+            // Side by side while both fit, else one under the other: neither label wraps, so they keep one height.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.small, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(spacing.small),
+            ) {
                 Button(onClick = { onEvent(AboutEvent.OpenReleaseNotes) }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(R.string.settings_about_whats_new))
                 }

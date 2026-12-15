@@ -29,11 +29,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,11 +43,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.ui.component.HiddenTitle
 import dev.kyralabs.pingogram.core.ui.component.RoundBackButton
+import dev.kyralabs.pingogram.core.ui.component.pageTitleStyle
+import dev.kyralabs.pingogram.core.ui.component.rememberTwoRowTitles
 import dev.kyralabs.pingogram.core.ui.component.topOnly
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.component.withTop
-import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import dev.kyralabs.pingogram.core.ui.theme.isAmoledBlack
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -83,7 +83,7 @@ internal fun SettingsPageScaffold(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    actions: @Composable RowScope.() -> Unit = {},
+    actions: (@Composable RowScope.() -> Unit)? = null,
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -96,7 +96,7 @@ internal fun SettingsPageScaffold(
  * [SettingsPageScaffold] around a [body] of its own, for a page that lays out its content itself, e.g. a lazy list in
  * a [SettingsBody]; [body] gets the `Scaffold`'s inner padding. The back button, a tonal circle ([RoundBackButton],
  * `docs/DESIGN_SYSTEM.md` §13.10), shows unless [LocalSettingsBackButton] says the page sits beside Settings home,
- * where there is nothing to go back to. The page's groups take its category colors in turn ([SettingsGroupOrder]).
+ * where there is nothing to go back to.
  */
 @Composable
 internal fun SettingsPageFrame(
@@ -104,13 +104,12 @@ internal fun SettingsPageFrame(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    actions: @Composable RowScope.() -> Unit = {},
+    actions: (@Composable RowScope.() -> Unit)? = null,
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
     body: @Composable (innerPadding: PaddingValues) -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val backButton = LocalSettingsBackButton.current
-    val groupOrder = rememberSaveable(saver = SettingsGroupOrder.Saver) { SettingsGroupOrder() }
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         // The page's color, which the transparent top bar shares.
@@ -134,7 +133,7 @@ internal fun SettingsPageFrame(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = contentWindowInsets,
     ) { innerPadding ->
-        CompositionLocalProvider(LocalSettingsGroupOrder provides groupOrder) { body(innerPadding) }
+        body(innerPadding)
     }
 }
 
@@ -158,24 +157,35 @@ internal fun SettingsTopBar(
     title: String,
     scrollBehavior: TopAppBarScrollBehavior,
     navigationIcon: @Composable () -> Unit = {},
-    actions: @Composable RowScope.() -> Unit = {},
+    actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     // The bar's own insets match the compact margin; on wider windows it moves in with the content's.
     val extraMargin = windowMargin() - MaterialTheme.spacing.windowMarginCompact
+    val titles = rememberTwoRowTitles(scrollBehavior)
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         TwoRowsTopAppBar(
-            title = { expanded -> SettingsTopBarTitle(title, expanded) },
+            title = { expanded ->
+                if (titles.shows(expanded)) {
+                    SettingsTopBarTitle(title, expanded)
+                } else {
+                    // The style SettingsTopBarTitle takes on that row.
+                    HiddenTitle(pageTitleStyle(expanded))
+                }
+            },
             modifier =
                 Modifier
                     .widthIn(max = MaterialTheme.sizes.contentMaxWidth)
                     .padding(horizontal = extraMargin),
             navigationIcon = navigationIcon,
+            // Nothing at the bar's end on a page without actions, not an empty row that takes the title's room.
             actions = {
-                Row(
-                    modifier = Modifier.padding(end = barEdgeInset()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = actions,
-                )
+                if (actions != null) {
+                    Row(
+                        modifier = Modifier.padding(end = barEdgeInset()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = actions,
+                    )
+                }
             },
             collapsedHeight = TopAppBarDefaults.MediumAppBarCollapsedHeight,
             expandedHeight = settingsTopBarExpandedHeight(),
@@ -191,19 +201,22 @@ internal fun SettingsTopBar(
 
 /**
  * [title] on the bar's [expanded] row or its collapsed one,
- * in the wide styles at the tabs' sizes (`docs/DESIGN_SYSTEM.md` §13.10): `displaySmallWide` on one line,
- * `titleLargeWide` collapsed. At a large font scale a long title gets smaller rather than cut off.
+ * in the tabs' title styles ([pageTitleStyle], `docs/DESIGN_SYSTEM.md` §13.10): `displaySmallEmphasized` on one line,
+ * `titleLargeEmphasized` collapsed. At a large font scale a long title gets smaller rather than cut off.
  */
 @Composable
 internal fun SettingsTopBarTitle(
     title: String,
     expanded: Boolean,
 ) {
-    val wide = MaterialTheme.experimentalTypography
-    val style = if (expanded) wide.displaySmallWide else wide.titleLargeWide
+    val style = pageTitleStyle(expanded)
     Text(
         text = title,
-        modifier = Modifier.semantics { heading() },
+        // Expanded, it starts `spacing.small` in from the window margin, as Android's Settings starts its own.
+        modifier =
+            Modifier
+                .padding(start = if (expanded) MaterialTheme.spacing.small else 0.dp)
+                .semantics { heading() },
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         autoSize = TextAutoSize.StepBased(maxFontSize = style.fontSize),

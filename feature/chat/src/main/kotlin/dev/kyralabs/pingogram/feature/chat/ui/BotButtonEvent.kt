@@ -13,6 +13,9 @@ sealed interface BotButtonEvent : ChatEvent {
     /** The link of the open link question was confirmed: it opens. */
     data object OpenLink : BotButtonEvent
 
+    /** "Copy link" in the open link question: its link is copied, and the question closes. */
+    data object CopyLink : BotButtonEvent
+
     /**
      * The login question was answered: the link opens, with the user logged in to its site if [logIn], letting the
      * bot send them messages if [allowWriteAccess].
@@ -64,7 +67,6 @@ sealed interface BotButtonEffect : ChatEffect {
 
 /** What a button opens that Pingogram does not offer yet (`docs/ROADMAP.md`, Backlog). */
 enum class UnsupportedButton {
-    MiniApp,
     Game,
     Payment,
 

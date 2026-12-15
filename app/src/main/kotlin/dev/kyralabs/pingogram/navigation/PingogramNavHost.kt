@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
@@ -35,6 +34,7 @@ import dev.kyralabs.pingogram.core.navigation.NewChatRoute
 import dev.kyralabs.pingogram.core.navigation.WidgetChatPickerRoute
 import dev.kyralabs.pingogram.core.navigation.WidgetReplyRoute
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
+import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 import dev.kyralabs.pingogram.core.ui.theme.fadeThroughEnter
 import dev.kyralabs.pingogram.core.ui.theme.fadeThroughExit
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackPopEnter
@@ -56,6 +56,7 @@ import dev.kyralabs.pingogram.feature.media.navigation.ReturnFromPictureInPictur
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToNewStory
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToStoryViewer
+import dev.kyralabs.pingogram.feature.miniapp.navigation.miniAppScreen
 import dev.kyralabs.pingogram.ui.ChatsListDetail
 import dev.kyralabs.pingogram.widget.widgetChatPicker
 import dev.kyralabs.pingogram.widget.widgetReply
@@ -75,8 +76,8 @@ import dev.kyralabs.pingogram.widget.widgetReply
  *   `OverlayHost`): the screen below stays composed under it, so a photo grows out of its bubble and shrinks back
  *   into it while nothing below composes anew.
  *
- * A predictive back gesture shrinks and dissolves any other screen it leaves over the one it goes back to
- * ([predictiveBackPopExit]), full-screen ones included; the viewers follow the gesture themselves.
+ * A predictive back gesture shrinks any other screen it leaves, opaque, over the one it goes back to, and fades it at
+ * the end ([predictiveBackPopExit]), full-screen ones included; the viewers follow the gesture themselves.
  *
  * The `NavHost` sits in the app shell's `SharedTransitionLayout`, whose scope comes through
  * `LocalSharedTransitionScope` (`PingogramApp`, [ProvideSharedTransitionScope]), and each destination that shares
@@ -93,8 +94,9 @@ import dev.kyralabs.pingogram.widget.widgetReply
  * ([chatInfo]); on extra-large windows the Chats tab opens both beside the conversation instead. On expanded and wider
  * windows, a chat that search, a deep link or a profile opens shows in the Chats tab's detail pane ([navigateToChat]).
  *
- * [chatToOpen], a chat a notification asked for, opens above the chat list ([navigateToChatAboveList]) once the main
- * graph shows, and is reported to [onChatOpened]; signed out, it is dropped and reported too.
+ * [chatToOpen], a chat a notification asked for, opens in the Chats tab's pane ([navigateToChat]) once the main graph
+ * shows, and is reported to [onChatOpened]; signed out, it is dropped and reported too. While a chat that another
+ * app asked for is on its way to the pane ([chatComing]), the Chats tab composed for it waits with its list.
  *
  * The QR code scanner (from the Contacts tab, the user's QR code, or Active sessions' "Link desktop device") is full
  * screen; a Telegram link it read closes it and opens through [onOpenLinkTarget], the app's link dispatcher, as a
@@ -113,6 +115,7 @@ internal fun PingogramNavHost(
     onPageOpened: () -> Unit = {},
     onOpenLinkTarget: (LinkTarget) -> Unit = {},
     shares: ShareInbox? = null,
+    chatComing: () -> Boolean = { false },
 ) {
     val motionScheme = MaterialTheme.motionScheme
     val axisDistance = with(LocalDensity.current) { SharedAxisDistance.roundToPx() }
@@ -135,7 +138,7 @@ internal fun PingogramNavHost(
         // MainActivityUiState turns SignedIn on the same step, and the effect below leaves the flow then.
         // Navigating here as well could act on a login that a logout has already replaced.
         authScreen(onAuthorized = {})
-        mainGraph(navController, search, besideList, onOpenLinkTarget, headerActions, shares)
+        mainGraph(navController, search, besideList, onOpenLinkTarget, headerActions, shares, chatComing)
     }
     SessionNavigationEffect(navController, uiState)
     OpenChatEffect(navController, uiState, chatToOpen, onChatOpened)
@@ -191,7 +194,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(
     axisDistance: Int,
 ): ExitTransition =
     when {
-        initialState.destination.isFullScreen() -> fadeOut(motionScheme.defaultEffectsSpec())
+        initialState.destination.isFullScreen() -> effectsExit(motionScheme)
         isPop() -> sharedAxisXExit(motionScheme, axisDistance, forward = false)
         else -> fadeThroughExit(motionScheme)
     }
@@ -217,15 +220,23 @@ private fun NavGraphBuilder.mainGraph(
     onOpenLinkTarget: (LinkTarget) -> Unit,
     headerActions: ChatListHeaderActions?,
     shares: ShareInbox? = null,
+    chatComing: () -> Boolean = { false },
 ) {
     navigation<MainGraph>(startDestination = TopLevelDestination.Start.route) {
         val openChat = { chatId: Long -> navController.navigate(ChatRoute(chatId)) { launchSingleTop = true } }
         // Full screen above everything, the list-detail layout too.
         val openMedia = { chatId: Long, messageId: Long -> navController.navigateToMediaViewer(chatId, messageId) }
-        chatsTab(navController, search, headerActions, openChat, openMedia)
+        chatsTab(navController, search, headerActions, openChat, openMedia, chatComing)
         contacts(navController, openChat)
         settings(navController)
         qrScanner(navController, onOpenLinkTarget)
+        // A bot's Mini App, full screen above the screen it was opened from (docs/adr/0044-mini-apps.md).
+        miniAppScreen(
+            onClose = { navController.popBackStack() },
+            onOpenLinkTarget = onOpenLinkTarget,
+            onSwitchInline = { route, chatId -> navController.switchInline(route, chatId, shares) },
+            onOpenPreparedMessage = { navController.navigate(it) },
+        )
         // "Send feedback", from Settings → About (LocalFeedbackLauncher, provided by PingogramApp).
         feedbackScreen(onBack = { navController.popBackStack() })
         // Full-screen search, on compact and medium windows (expanded ones dock it in the Chats tab's list pane):
@@ -234,9 +245,9 @@ private fun NavGraphBuilder.mainGraph(
         searchScreen(
             state = search,
             onBack = { navController.popBackStack() },
-            onOpenChat = { chatId -> navController.navigateToChat(chatId, besideList = besideList.value) },
+            onOpenChat = { chatId -> navController.navigateToChat(chatId, inPane = besideList.value) },
             onOpenMessage = { chatId, messageId ->
-                navController.navigateToChat(chatId, messageId, besideList = besideList.value)
+                navController.navigateToChat(chatId, messageId, inPane = besideList.value)
             },
         )
         archive(navController, openChat)

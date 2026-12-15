@@ -167,7 +167,7 @@ internal val HomeGroups: List<HomeGroup> =
                     SettingsPage.PrivacySecurity,
                     R.string.settings_privacy_security,
                     R.string.settings_privacy_security_summary,
-                    R.drawable.ic_shield_filled,
+                    UiR.drawable.ic_shield_filled,
                 ),
                 page(
                     SettingsPage.ActiveSessions,

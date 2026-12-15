@@ -4,6 +4,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.kyralabs.pingogram.core.data.repository.MirroredProxyRepository
 import dev.kyralabs.pingogram.core.domain.repository.AccentColorRepository
 import dev.kyralabs.pingogram.core.domain.repository.AccountFreezeRepository
 import dev.kyralabs.pingogram.core.domain.repository.AccountRepository
@@ -12,16 +13,18 @@ import dev.kyralabs.pingogram.core.domain.repository.AppLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ArchiveSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.domain.repository.AuthRepository
+import dev.kyralabs.pingogram.core.domain.repository.BirthdayReminderRepository
+import dev.kyralabs.pingogram.core.domain.repository.BirthdayRepository
 import dev.kyralabs.pingogram.core.domain.repository.BlockListRepository
 import dev.kyralabs.pingogram.core.domain.repository.BookmarkRepository
 import dev.kyralabs.pingogram.core.domain.repository.BotButtonRepository
 import dev.kyralabs.pingogram.core.domain.repository.BotInfoRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallHistoryRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallRepository
-import dev.kyralabs.pingogram.core.domain.repository.ChannelFeedRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionBarRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatBoostRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatCreationRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatEventLogRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatExportRepository
@@ -30,6 +33,8 @@ import dev.kyralabs.pingogram.core.domain.repository.ChatFolderRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatJoinRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatMediaRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatNoteRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatOpeningsRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatSettingsRepository
@@ -46,6 +51,8 @@ import dev.kyralabs.pingogram.core.domain.repository.CountryRepository
 import dev.kyralabs.pingogram.core.domain.repository.CustomEmojiRepository
 import dev.kyralabs.pingogram.core.domain.repository.DataOptionsRepository
 import dev.kyralabs.pingogram.core.domain.repository.DirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.domain.repository.DownloadsRepository
+import dev.kyralabs.pingogram.core.domain.repository.EmojiSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileStreamRepository
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
@@ -60,13 +67,18 @@ import dev.kyralabs.pingogram.core.domain.repository.InviteLinkRepository
 import dev.kyralabs.pingogram.core.domain.repository.JoinRequestRepository
 import dev.kyralabs.pingogram.core.domain.repository.KeywordHitRepository
 import dev.kyralabs.pingogram.core.domain.repository.LinkRepository
+import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
 import dev.kyralabs.pingogram.core.domain.repository.LoginEmailRepository
 import dev.kyralabs.pingogram.core.domain.repository.MentionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageInteractionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageThreadRepository
+import dev.kyralabs.pingogram.core.domain.repository.MiniAppConsentRepository
+import dev.kyralabs.pingogram.core.domain.repository.MiniAppRepository
 import dev.kyralabs.pingogram.core.domain.repository.NetworkUsageRepository
+import dev.kyralabs.pingogram.core.domain.repository.NotesAndNamesRepository
+import dev.kyralabs.pingogram.core.domain.repository.NotesLocalChatNamesRepository
 import dev.kyralabs.pingogram.core.domain.repository.NotificationRepository
 import dev.kyralabs.pingogram.core.domain.repository.NotificationSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.OauthLoginRepository
@@ -108,6 +120,8 @@ import dev.kyralabs.pingogram.core.domain.repository.TranscriptRepository
 import dev.kyralabs.pingogram.core.domain.repository.TransferRepository
 import dev.kyralabs.pingogram.core.domain.repository.TranslationRepository
 import dev.kyralabs.pingogram.core.domain.repository.TwoStepVerificationRepository
+import dev.kyralabs.pingogram.core.domain.repository.UnansweredDismissalRepository
+import dev.kyralabs.pingogram.core.domain.repository.UnreadPostsRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserProfileRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.VideoNoteRepository
@@ -126,6 +140,9 @@ import dev.kyralabs.pingogram.core.domain.repository.WelcomeMessageRepository
 object ActiveAccountModule {
     @Provides
     fun authRepository(accounts: Accounts): AuthRepository = accounts.active.authRepository()
+
+    @Provides
+    fun chatCountRepository(accounts: Accounts): ChatCountRepository = accounts.active.chatCountRepository()
 
     @Provides
     fun chatLockRepository(accounts: Accounts): ChatLockRepository = accounts.active.chatLockRepository()
@@ -211,7 +228,7 @@ object ActiveAccountModule {
     fun mentionRepository(accounts: Accounts): MentionRepository = accounts.active.mentionRepository()
 
     @Provides
-    fun channelFeedRepository(accounts: Accounts): ChannelFeedRepository = accounts.active.channelFeedRepository()
+    fun unreadPostsRepository(accounts: Accounts): UnreadPostsRepository = accounts.active.unreadPostsRepository()
 
     @Provides
     fun contactRepository(accounts: Accounts): ContactRepository = accounts.active.contactRepository()
@@ -309,6 +326,9 @@ object ActiveAccountModule {
     fun quickReactionRepository(accounts: Accounts): QuickReactionRepository = accounts.active.quickReactionRepository()
 
     @Provides
+    fun birthdayRepository(accounts: Accounts): BirthdayRepository = accounts.active.birthdayRepository()
+
+    @Provides
     fun connectedWebsiteRepository(accounts: Accounts): ConnectedWebsiteRepository =
         accounts.active.connectedWebsiteRepository()
 
@@ -329,8 +349,9 @@ object ActiveAccountModule {
     fun personalChannelRepository(accounts: Accounts): PersonalChannelRepository =
         accounts.active.personalChannelRepository()
 
+    /** The active account's proxies, each change made on every account too (owner decision 2026-11-27). */
     @Provides
-    fun proxyRepository(accounts: Accounts): ProxyRepository = accounts.active.proxyRepository()
+    fun proxyRepository(repository: MirroredProxyRepository): ProxyRepository = repository
 
     @Provides
     fun networkUsageRepository(accounts: Accounts): NetworkUsageRepository = accounts.active.networkUsageRepository()
@@ -370,6 +391,13 @@ object ActiveAccountModule {
     fun inlineBotRepository(accounts: Accounts): InlineBotRepository = accounts.active.inlineBotRepository()
 
     @Provides
+    fun miniAppRepository(accounts: Accounts): MiniAppRepository = accounts.active.miniAppRepository()
+
+    @Provides
+    fun miniAppConsentRepository(accounts: Accounts): MiniAppConsentRepository =
+        accounts.active.miniAppConsentRepository()
+
+    @Provides
     fun secretChatRepository(accounts: Accounts): SecretChatRepository = accounts.active.secretChatRepository()
 
     @Provides
@@ -405,6 +433,9 @@ object ActiveAccountModule {
     fun callHistoryRepository(accounts: Accounts): CallHistoryRepository = accounts.active.callHistoryRepository()
 
     @Provides
+    fun downloadsRepository(accounts: Accounts): DownloadsRepository = accounts.active.downloadsRepository()
+
+    @Provides
     fun groupCallRepository(accounts: Accounts): GroupCallRepository = accounts.active.groupCallRepository()
 
     @Provides
@@ -423,6 +454,9 @@ object ActiveAccountModule {
 
     @Provides
     fun stickerRepository(accounts: Accounts): StickerRepository = accounts.active.stickerRepository()
+
+    @Provides
+    fun emojiSearchRepository(accounts: Accounts): EmojiSearchRepository = accounts.active.emojiSearchRepository()
 
     @Provides
     fun savedGifRepository(accounts: Accounts): SavedGifRepository = accounts.active.savedGifRepository()
@@ -448,6 +482,27 @@ object ActiveAccountModule {
 
     @Provides
     fun reminderRepository(accounts: Accounts): ReminderRepository = accounts.active.reminderRepository()
+
+    @Provides
+    fun birthdayReminderRepository(accounts: Accounts): BirthdayReminderRepository =
+        accounts.active.birthdayReminderRepository()
+
+    @Provides
+    fun chatNoteRepository(accounts: Accounts): ChatNoteRepository = accounts.active.chatNoteRepository()
+
+    @Provides
+    fun unansweredDismissalRepository(accounts: Accounts): UnansweredDismissalRepository =
+        accounts.active.unansweredDismissalRepository()
+
+    @Provides
+    fun chatOpeningsRepository(accounts: Accounts): ChatOpeningsRepository = accounts.active.chatOpeningsRepository()
+
+    /** The active account's own names for chats, while the setting shows them (`REQUIREMENTS.md` FR-X20). */
+    @Provides
+    fun localChatNamesRepository(
+        accounts: Accounts,
+        notesAndNames: NotesAndNamesRepository,
+    ): LocalChatNamesRepository = NotesLocalChatNamesRepository(accounts.active.chatNoteRepository(), notesAndNames)
 
     @Provides
     fun bookmarkRepository(accounts: Accounts): BookmarkRepository = accounts.active.bookmarkRepository()

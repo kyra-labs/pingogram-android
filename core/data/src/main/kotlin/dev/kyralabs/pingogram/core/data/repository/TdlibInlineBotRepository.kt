@@ -6,9 +6,11 @@ import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
 import dev.kyralabs.pingogram.core.data.mapper.toInlineQueryResults
 import dev.kyralabs.pingogram.core.data.mapper.toInputMessageReplyTo
+import dev.kyralabs.pingogram.core.data.mapper.toPreparedInlineMessage
 import dev.kyralabs.pingogram.core.domain.model.InlineBot
 import dev.kyralabs.pingogram.core.domain.model.InlineQueryResults
 import dev.kyralabs.pingogram.core.domain.model.Location
+import dev.kyralabs.pingogram.core.domain.model.PreparedInlineMessage
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.repository.InlineBotRepository
@@ -34,6 +36,8 @@ class TdlibInlineBotRepository
     @Inject
     constructor(
         private val client: TdlibClient,
+        // Null where options go as given; the app always has one.
+        private val sendDefaults: SendDefaults? = null,
     ) : InlineBotRepository {
         override suspend fun inlineBot(username: String): Outcome<InlineBot?> {
             val name = username.trim().removePrefix("@")
@@ -79,6 +83,14 @@ class TdlibInlineBotRepository
                 .map { it.toInlineQueryResults() }
         }
 
+        override suspend fun preparedMessage(
+            botUserId: Long,
+            preparedMessageId: String,
+        ): Outcome<PreparedInlineMessage?> =
+            client
+                .request(TdApi.GetPreparedInlineMessage(botUserId, preparedMessageId))
+                .map { it.toPreparedInlineMessage() }
+
         override suspend fun send(
             chatId: Long,
             queryId: Long,
@@ -86,12 +98,13 @@ class TdlibInlineBotRepository
             options: SendOptions,
             replyTo: ReplyTarget?,
         ): Outcome<Unit> {
+            val resolved = sendDefaults?.resolve(options) ?: options
             val send =
                 TdApi.SendInlineQueryResultMessage(
                     chatId,
-                    options.tdTopic(),
+                    resolved.tdTopic(),
                     replyTo?.toInputMessageReplyTo(),
-                    options.toTdOptions(),
+                    resolved.toTdOptions(),
                     queryId,
                     resultId,
                     false,

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pingogram's wordmark alone, from art/logo_full_mono.svg (the owner's artwork): its paths without the mark, the group
-     moving them to the viewport's origin. Tinted by the composable that draws it, so it follows the theme. -->
+<!-- Pingogram's wordmark alone, the owner's artwork: the wordmark of art/logo_full_mono.svg at 3.04 times its size,
+     without the mark, the group moving it to the viewport's origin. Tinted by the composable that draws it, so it
+     follows the theme. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="192dp"
     android:height="32.42dp"

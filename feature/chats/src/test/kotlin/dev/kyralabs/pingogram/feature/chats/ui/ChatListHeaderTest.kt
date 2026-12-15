@@ -1,7 +1,16 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -14,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
@@ -74,6 +84,31 @@ class ChatListHeaderTest {
     }
 
     @Test
+    fun `while the animations around it are paused, the pill's indicator is held, moving again the frame they go on`() {
+        var paused by mutableStateOf(true)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            ScreenshotTheme(ScreenshotVariant.Light) {
+                CompositionLocalProvider(LocalAnimationsPaused provides { paused }) {
+                    ConnectionPill(ConnectionStatus.Connecting)
+                }
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNodeWithText("Connecting…").assertExists()
+        composeRule.onNode(loading).assertDoesNotExist()
+        composeRule.onNode(held).assertExists()
+
+        paused = false
+        Snapshot.sendApplyNotifications()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        composeRule.onNode(loading).assertExists()
+        composeRule.onNode(held).assertDoesNotExist()
+    }
+
+    @Test
     fun `search and the account are named buttons with 48 dp targets that do what the shell says`() {
         show()
 
@@ -93,6 +128,63 @@ class ChatListHeaderTest {
         assertEquals(1, searches)
         assertEquals(1, accounts)
     }
+
+    @Test
+    fun `while a chat has a draft the header offers Drafts, unless it is turned off`() {
+        var drafts = 0
+        val withDrafts = ChatListPreviewData.summary.copy(hasDrafts = true)
+        val label = string(R.string.drafts_title)
+
+        show(summary = ChatListPreviewData.summary)
+        composeRule.onNodeWithContentDescription(label).assertDoesNotExist()
+
+        val withOpenDrafts =
+            ChatListHeaderActions(
+                search = GlobalSearchState(),
+                searchOpen = mutableStateOf(false),
+                openSearch = {},
+                openAccount = {},
+                openDrafts = { drafts++ },
+            )
+        show(summary = withDrafts, actions = withOpenDrafts)
+        composeRule.onNodeWithContentDescription(label).assertHasClickAction().performClick()
+        assertEquals(1, drafts)
+
+        show(summary = withDrafts, swipes = ChatSwipes(draftsButton = false))
+        composeRule.onNodeWithContentDescription(label).assertDoesNotExist()
+    }
+
+    @Test
+    fun `while someone waits for an answer the header offers Unanswered`() {
+        var opened = 0
+        val label = string(R.string.unanswered_title)
+
+        show(summary = ChatListPreviewData.summary)
+        composeRule.onNodeWithContentDescription(label).assertDoesNotExist()
+
+        val withOpenUnanswered =
+            ChatListHeaderActions(
+                search = GlobalSearchState(),
+                searchOpen = mutableStateOf(false),
+                openSearch = {},
+                openAccount = {},
+                openUnanswered = { opened++ },
+            )
+        show(summary = ChatListPreviewData.summary.copy(hasUnanswered = true), actions = withOpenUnanswered)
+        composeRule.onNodeWithContentDescription(label).assertHasClickAction().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun draftsButtonLight() = captureExpanded("draftsButton.light", ChatListPreviewData.summary.copy(hasDrafts = true))
+
+    @Test
+    fun draftsButtonOffLight() =
+        captureExpanded(
+            "draftsButtonOff.light",
+            ChatListPreviewData.summary.copy(hasDrafts = true),
+            ChatSwipes(draftsButton = false),
+        )
 
     @Test
     fun `scrolling the list collapses the header to its title and buttons`() {
@@ -124,22 +216,41 @@ class ChatListHeaderTest {
         captureScreenRoboImage(goldenPath(javaClass, name))
     }
 
+    /** The expanded header with [summary] and [swipes], as a golden. */
+    private fun captureExpanded(
+        name: String,
+        summary: ChatListSummary,
+        swipes: ChatSwipes = ChatSwipes(),
+    ) {
+        show(summary = summary, swipes = swipes)
+        captureScreenRoboImage(goldenPath(javaClass, name))
+    }
+
+    private var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+
     private fun show(
         variant: ScreenshotVariant = ScreenshotVariant.Light,
         state: ChatListUiState = ChatListPreviewData.content,
         summary: ChatListSummary = ChatListPreviewData.summary,
+        actions: ChatListHeaderActions = this.actions,
+        swipes: ChatSwipes = ChatSwipes(),
     ) {
-        composeRule.setContent {
+        val shown: @Composable () -> Unit = {
             ScreenshotTheme(variant) {
-                ChatListScreen(
-                    state = state,
-                    onEvent = {},
-                    summary = { summary },
-                    headerActions = actions,
-                    onEditFolder = {},
-                )
+                CompositionLocalProvider(LocalChatSwipes provides swipes) {
+                    ChatListScreen(
+                        state = state,
+                        onEvent = {},
+                        summary = { summary },
+                        headerActions = actions,
+                        onEditFolder = {},
+                    )
+                }
             }
         }
+        // setContent runs once per test: later calls swap what it shows.
+        if (content == null) composeRule.setContent { content?.invoke() }
+        content = shown
         composeRule.waitForIdle()
     }
 
@@ -149,4 +260,14 @@ class ChatListHeaderTest {
     }
 
     private fun string(id: Int) = RuntimeEnvironment.getApplication().getString(id)
+
+    private val loading =
+        SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
+
+    /** A determinate indicator: the held one, which shows where it stands instead of leaving its place empty. */
+    private val held =
+        SemanticsMatcher("held indicator") {
+            val range = it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)
+            range != null && range != ProgressBarRangeInfo.Indeterminate
+        }
 }

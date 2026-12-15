@@ -310,9 +310,10 @@ private fun PinnedMessagesBarFilePreview() {
 }
 
 /**
- * The place of the [PinnedMessagesBar] at the top of the conversation's sheet, inset from its sides and top as its rows
- * are ([padding]: the sheet's content padding). The bar grows in and shrinks away on the default spatial spring,
- * fading on the effects springs, keeping the last bar while it leaves.
+ * The place of the [PinnedMessagesBar] in the stack of top bars floating over the messages, inset from the sheet's
+ * sides and top as its rows are ([padding]: the sheet's content padding); nothing is drawn behind it but its own card.
+ * The bar grows in and shrinks away on the default spatial spring, fading on the effects springs, keeping the last bar
+ * while it leaves.
  */
 @Composable
 internal fun PinnedBarSlot(

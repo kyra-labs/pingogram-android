@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -18,6 +19,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
+import dev.kyralabs.pingogram.core.domain.repository.UnansweredSettings
+import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.COMPACT
@@ -77,6 +80,13 @@ class ChatsPageScreenTest {
     ) = composeRule.onNode(
         hasText(string(title)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch),
     )
+
+    private fun days(count: Int) =
+        RuntimeEnvironment.getApplication().resources.getQuantityString(
+            R.plurals.settings_unanswered_days,
+            count,
+            count,
+        )
 
     private fun open(
         @StringRes title: Int,
@@ -167,5 +177,171 @@ class ChatsPageScreenTest {
             .performClick()
 
         assertEquals(listOf(ChatsPageEvent.SetSkipSilence(true)), events)
+    }
+
+    @Test
+    fun `send silently by default is a switch, off at first, whose tap turns it on`() {
+        setScreen()
+
+        switchRow(R.string.settings_send_silently)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.Off))
+            .assert(hasText(string(R.string.settings_send_silently_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetSendsSilently(true)), events)
+    }
+
+    @Test
+    fun `send silently by default shows on, and a tap turns it off`() {
+        setScreen(ChatsPageUiState.Content(sendsSilently = true))
+
+        switchRow(R.string.settings_send_silently)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.On))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetSendsSilently(false)), events)
+    }
+
+    @Test
+    fun `confirm bot commands is a switch, off at first, whose tap turns it on`() {
+        setScreen()
+
+        switchRow(R.string.settings_confirm_bot_commands)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.Off))
+            .assert(hasText(string(R.string.settings_confirm_bot_commands_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetConfirmsBotCommands(true)), events)
+    }
+
+    @Test
+    fun `confirm bot commands shows on, and a tap turns it off`() {
+        setScreen(ChatsPageUiState.Content(confirmsBotCommands = true))
+
+        switchRow(R.string.settings_confirm_bot_commands)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.On))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetConfirmsBotCommands(false)), events)
+    }
+
+    @Test
+    fun `undo and redo is a switch, on at first, whose tap turns it off`() {
+        setScreen()
+
+        switchRow(R.string.settings_undo_redo)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.On))
+            .assert(hasText(string(R.string.settings_undo_redo_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetShowsUndoRedo(false)), events)
+    }
+
+    @Test
+    fun `undo and redo shows off, and a tap turns it on`() {
+        setScreen(ChatsPageUiState.Content(showsUndoRedo = false))
+
+        switchRow(R.string.settings_undo_redo)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.Off))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetShowsUndoRedo(true)), events)
+    }
+
+    @Test
+    fun `listen to messages is a switch, on at first, whose tap turns it off`() {
+        setScreen()
+
+        switchRow(R.string.settings_listen)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.On))
+            .assert(hasText(string(R.string.settings_listen_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetListens(false)), events)
+    }
+
+    @Test
+    fun `the drafts button row is a switch, on at first, whose tap turns it off`() {
+        setScreen()
+
+        switchRow(R.string.settings_drafts_button)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.On))
+            .assert(hasText(string(R.string.settings_drafts_button_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetShowDraftsButton(false)), events)
+    }
+
+    @Test
+    fun `the catch-up row is a switch, on at first, whose tap turns it off`() {
+        setScreen()
+
+        switchRow(R.string.settings_catch_up)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.On))
+            .assert(hasText(string(R.string.settings_catch_up_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetShowCatchUp(false)), events)
+    }
+
+    @Test
+    fun `the unanswered button row is a switch, on at first, and its days choose when a chat counts`() {
+        setScreen()
+
+        switchRow(R.string.settings_unanswered_button)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.On))
+            .assert(hasText(string(R.string.settings_unanswered_button_summary)))
+            .performClick()
+        composeRule.onNodeWithText(days(7)).performScrollTo()
+        composeRule.assertAccessible()
+        composeRule.onNodeWithText(days(7)).performClick()
+
+        assertEquals(
+            listOf(ChatsPageEvent.SetShowUnansweredButton(false), ChatsPageEvent.SetUnansweredAfterDays(7)),
+            events,
+        )
+    }
+
+    @Test
+    fun `the unanswered days are dimmed while the button is off`() {
+        setScreen(ChatsPageUiState.Content(unanswered = UnansweredSettings(showButton = false)))
+
+        composeRule.onNodeWithText(days(7)).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the compact chat list row is a switch, off at first, whose tap turns it on`() {
+        setScreen()
+
+        switchRow(R.string.settings_compact_chat_list)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.Off))
+            .assert(hasText(string(R.string.settings_compact_chat_list_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetCompactChatList(true)), events)
+    }
+
+    @Test
+    fun `the notes and names row is a switch, on at first, whose tap turns it off`() {
+        setScreen()
+
+        switchRow(R.string.settings_notes_and_names)
+            .performScrollTo()
+            .assert(toggleState(ToggleableState.On))
+            .assert(hasText(string(R.string.settings_notes_and_names_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetNotesAndNames(false)), events)
     }
 }

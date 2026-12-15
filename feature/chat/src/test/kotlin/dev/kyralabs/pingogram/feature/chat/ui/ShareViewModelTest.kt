@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.runtime.snapshots.Snapshot
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.ChatPermissions
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -10,6 +11,7 @@ import dev.kyralabs.pingogram.core.domain.model.SharedContent
 import dev.kyralabs.pingogram.core.domain.model.SharedStory
 import dev.kyralabs.pingogram.core.domain.repository.ShareRepository
 import dev.kyralabs.pingogram.core.navigation.ShareRoute
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.BASIC_GROUP_ID
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.GROUP_CHAT
@@ -62,6 +64,7 @@ class ShareViewModelTest : ChatViewModelHarness() {
         offered: Boolean = true,
         hiddenChats: Set<Long> = emptySet(),
         shownFirst: List<Long> = emptyList(),
+        localNames: Map<Long, String> = emptyMap(),
     ): ShareViewModel {
         users.setUsers(user(ME), user(ADA, firstName = "Ada"))
         val ada = chat(title = "Ada Lovelace")
@@ -82,7 +85,7 @@ class ShareViewModelTest : ChatViewModelHarness() {
                 dispatcher = StandardTestDispatcher(testScheduler),
                 applicationScope = backgroundScope,
                 results = results,
-                targetPreferences = TargetPreferences(flowOf(hiddenChats), flowOf(shownFirst)),
+                targetPreferences = TargetPreferences(flowOf(hiddenChats), flowOf(shownFirst), flowOf(localNames)),
             )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.sheet.collect {} }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { results.results.collect { reported += it } }
@@ -134,6 +137,31 @@ class ShareViewModelTest : ChatViewModelHarness() {
                 viewModel.sheet.value!!
                     .targets
                     .map { it.chatId },
+            )
+        }
+
+    @Test
+    fun `a chat shows its name on this phone, a contact keeps their contact name`() =
+        runViewModelTest {
+            val viewModel = shareViewModel(localNames = mapOf(PRIVATE_CHAT to "Ally", GROUP_CHAT to "Book club"))
+
+            assertEquals(
+                listOf(UiText.Plain("Ally"), UiText.Plain("Book club")),
+                viewModel.sheet.value!!
+                    .targets
+                    .drop(1)
+                    .map { it.title },
+            )
+
+            users.setUsers(user(ME), user(ADA, firstName = "Ada").copy(isContact = true))
+            runCurrent()
+
+            assertEquals(
+                UiText.Plain("Ada Lovelace"),
+                viewModel.sheet.value!!
+                    .targets
+                    .first { it.chatId == PRIVATE_CHAT }
+                    .title,
             )
         }
 
@@ -256,6 +284,24 @@ class ShareViewModelTest : ChatViewModelHarness() {
             runCurrent()
 
             assertEquals(listOf("Ada"), search.chatQueries)
+        }
+
+    @Test
+    fun `a query finds a chat by its name on this phone, first`() =
+        runViewModelTest {
+            search.onSearchChats = { flowOf(Outcome.Success(persistentListOf(groupChat))) }
+            val viewModel = shareViewModel(localNames = mapOf(PRIVATE_CHAT to "Book club"))
+
+            send(viewModel, ShareEvent.QueryChanged("book"))
+            advanceTimeBy(DEBOUNCE + 1)
+            runCurrent()
+
+            assertEquals(
+                listOf(PRIVATE_CHAT, GROUP_CHAT),
+                viewModel.sheet.value!!
+                    .targets
+                    .map { it.chatId },
+            )
         }
 
     @Test

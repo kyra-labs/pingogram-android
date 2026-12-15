@@ -155,7 +155,7 @@ class StatisticsViewModel internal constructor(
             userId = sender.userId,
             name = user?.takeUnless { it.isDeleted }?.fullName() ?: UiText.resource(UiR.string.user_deleted_account),
             photo = user?.profilePhoto,
-            messages = UiText.plural(R.plurals.statistics_messages, sender.messageCount, sender.messageCount),
+            messages = UiText.plural(R.plurals.statistics_messages_count, sender.messageCount, sender.messageCount),
         )
     }
 

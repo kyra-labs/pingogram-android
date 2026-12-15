@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -63,10 +64,16 @@ class DefaultChatLockRepository internal constructor(
 
     override val unlocked: StateFlow<Boolean> = mutableUnlocked.asStateFlow()
 
+    /**
+     * Worked out once for every screen that hides locked chats: the stored ids and the passcode each come from a
+     * preferences store, whose contents every collector would otherwise map again at each change. Shared from the
+     * start, as [hiddenChatIds] keeps it collected from the start anyway.
+     */
     override val lockedChatIds: Flow<Set<Long>> =
         combine(storage.ids, passcodeRepository.settings) { ids, settings ->
             if (settings.isSet) ids else emptySet()
         }.distinctUntilChanged()
+            .shareIn(scope, SharingStarted.Eagerly, replay = 1)
 
     override val hiddenChatIds: StateFlow<Set<Long>?> =
         combine(lockedChatIds, mutableUnlocked) { ids, open -> if (open) emptySet() else ids }

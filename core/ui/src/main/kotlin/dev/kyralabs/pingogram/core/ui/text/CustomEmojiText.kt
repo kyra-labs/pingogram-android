@@ -7,10 +7,8 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorProducer
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -24,6 +22,7 @@ import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -35,6 +34,8 @@ import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.ui.sticker.CustomEmojiFrames
 import dev.kyralabs.pingogram.core.ui.sticker.CustomEmojiRenderer
 import dev.kyralabs.pingogram.core.ui.sticker.repaintFilter
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
+import dev.kyralabs.pingogram.core.ui.transition.focusedUnless
 import kotlin.math.roundToInt
 
 /** The tag of the string annotations over a text's custom emoji; their values are the custom emoji ids. */
@@ -58,14 +59,18 @@ fun AnnotatedString.hasCustomEmoji(): Boolean = hasStringAnnotations(CUSTOM_EMOJ
 
 /**
  * This text without formatting, its custom emoji marked for [customEmoji]: for a text that shows nothing else, as
- * the large emoji of an emoji-only message.
+ * the large emoji of an emoji-only message. With [onCustomEmojiClick], each custom emoji is a link to its pack too
+ * ([customEmojiIdOf]).
  */
-fun FormattedText.customEmojiText(): AnnotatedString =
+fun FormattedText.customEmojiText(onCustomEmojiClick: LinkInteractionListener? = null): AnnotatedString =
     AnnotatedString.Builder(text).run {
         for (entity in entities) {
             val start = entity.offset.coerceIn(0, text.length)
             val end = (entity.offset + entity.length).coerceIn(start, text.length)
-            if (end > start) addCustomEmoji(entity.type, start, end)
+            if (end > start) {
+                addCustomEmoji(entity.type, start, end)
+                addCustomEmojiLink(entity.type, start, end, onCustomEmojiClick)
+            }
         }
         toAnnotatedString()
     }
@@ -207,7 +212,6 @@ private class CustomEmojiTextNode(
     private var syncedPlacements: List<CustomEmojiPlacement>? = null
     private var syncedEmoji: Map<Long, CustomEmoji>? = null
 
-    private val cut = Path()
     private var repaintColor = Color.Unspecified
     private var repaint: ColorFilter? = null
 
@@ -276,7 +280,8 @@ private class CustomEmojiTextNode(
             val side = placement.picture.width.roundToInt()
             sizes[placement.customEmojiId] = maxOf(side, sizes[placement.customEmojiId] ?: 0)
         }
-        return frames.sync(renderer, sizes, emoji, coroutineScope, currentValueOf(LocalWindowInfo))
+        val window = currentValueOf(LocalWindowInfo).focusedUnless(currentValueOf(LocalAnimationsPaused))
+        return frames.sync(renderer, sizes, emoji, coroutineScope, window)
     }
 
     override fun ContentDrawScope.draw() {
@@ -287,13 +292,24 @@ private class CustomEmojiTextNode(
         } else {
             val offset = Offset(0f, -(field?.scrollOffset?.invoke() ?: 0).toFloat())
             val inset = if (field != null) CURSOR_ROOM.toPx() else 0f
-            cut.rewind()
+            // One rect clip per glyph, which the GPU clips analytically; a path of the same rects, even, it turns into
+            // a mask on every draw (docs/PERFORMANCE.md §5).
+            val canvas = drawContext.canvas
+            canvas.save()
             for (placement in placements) {
                 if (frames.frame(placement.customEmojiId) == null) continue
-                val glyph = placement.glyph.translate(offset)
-                cut.addRect(Rect(glyph.left + inset, glyph.top, glyph.right - inset, glyph.bottom))
+                val glyph = placement.glyph
+                val top = glyph.top + offset.y
+                canvas.clipRect(
+                    glyph.left + inset,
+                    top,
+                    glyph.right - inset,
+                    glyph.bottom + offset.y,
+                    ClipOp.Difference,
+                )
             }
-            clipPath(cut, ClipOp.Difference) { this@draw.drawContent() }
+            drawContent()
+            canvas.restore()
             clipRect { drawPictures(placements, offset) }
         }
         frames.drawn()

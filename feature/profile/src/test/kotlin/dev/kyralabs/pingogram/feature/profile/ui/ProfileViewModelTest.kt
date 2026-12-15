@@ -17,7 +17,9 @@ import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeIdVisibilityRepository
+import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
+import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -173,8 +175,10 @@ class ProfileViewModelTest {
                 blockListRepository = TdlibBlockListRepository(client),
                 messageActionRepository = TdlibMessageActionRepository(client),
                 sharedMediaRepository = TdlibSharedMediaRepository(client),
-                searchRepository = TdlibSearchRepository(client, chats),
+                searchRepository = TdlibSearchRepository(client, chats, users),
                 idVisibility = idVisibility,
+                miniAppSettings = FakeMiniAppSettingsRepository(),
+                webView = FakeWebViewSupportRepository(),
                 clock = clock,
                 timePatterns = patterns,
                 dispatcher = StandardTestDispatcher(testScheduler),

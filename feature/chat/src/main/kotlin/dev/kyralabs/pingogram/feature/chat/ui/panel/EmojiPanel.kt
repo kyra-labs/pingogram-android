@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -48,6 +48,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -58,10 +61,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.EmojiCategory
 import dev.kyralabs.pingogram.core.domain.model.Sticker
@@ -70,6 +80,7 @@ import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -78,6 +89,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.preview.PanelPreviewData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -87,8 +99,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * tab. The tab stays across rotations ([initialTab] first); without stickers and GIFs ([showStickers] false, while
  * editing) only emoji show.
  *
- * - **Emoji** ([EmojiTabContent]): a row of category buttons over a grid in sections, recent emoji first. Tapping one
- *   puts it into the text ([onEmoji]) with a keyboard tap haptic.
+ * - **Emoji** ([EmojiTabContent]): a row of category buttons over a grid in sections, recent emoji first, then the
+ *   user's emoji packs for a Telegram Premium subscriber. Tapping one puts it into the text ([onEmoji], a custom one
+ *   [onCustomEmoji]) with a keyboard tap haptic.
  * - **Stickers** ([StickerTabContent]): a row of sections (favorites, recent, each set by its picture) over a grid of
  *   stickers; tapping one sends it ([onSticker]).
  * - **GIFs** ([GifTabContent]): the saved GIFs, or a search's, as stills; tapping one sends it ([onGif]). Whether its
@@ -108,6 +121,7 @@ internal fun EmojiPanel(
     showStickers: Boolean = true,
     initialTab: PanelTab = PanelTab.Emoji,
     gifCaption: GifCaption? = null,
+    onCustomEmoji: (PackEmoji) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     val shownTab = if (showStickers) tab else PanelTab.Emoji
@@ -116,7 +130,7 @@ internal fun EmojiPanel(
         StateCrossfade(shownTab, Modifier.weight(1f).fillMaxWidth(), label = "EmojiPanelTab") { shown ->
             Box(Modifier.fillMaxSize()) {
                 when (shown) {
-                    PanelTab.Emoji -> EmojiTabContent(state.emoji, onEmoji)
+                    PanelTab.Emoji -> EmojiTabContent(state.emoji, onEmoji, onCustomEmoji, onEvent)
                     PanelTab.Stickers -> StickerTabContent(state.stickers, onSticker, onEvent)
                     PanelTab.Gifs -> GifTabContent(state.gifs, onGif, onEvent, onSearchFocus, gifCaption)
                 }
@@ -213,6 +227,8 @@ private val PanelTab.label: Int
 private fun EmojiTabContent(
     tab: EmojiTab,
     onEmoji: (String) -> Unit,
+    onCustomEmoji: (PackEmoji) -> Unit,
+    onEvent: (EmojiPanelEvent) -> Unit,
 ) {
     when (tab) {
         EmojiTab.Loading -> {
@@ -220,68 +236,49 @@ private fun EmojiTabContent(
         }
 
         is EmojiTab.Content -> {
-            val sections = tab.sections
-            val gridState = rememberLazyGridState()
-            val starts = remember(sections) { sectionStarts(sections.map { it.emoji.size }) }
-            val haptics = LocalHapticFeedback.current
-            val emojiStyle = emojiTextStyle(MaterialTheme.sizes.panelEmoji)
-            Column {
-                SectionRow(
-                    count = sections.size,
-                    gridState = gridState,
-                    starts = starts,
-                    description = { stringResource(sections[it].category.label) },
-                ) { index -> PanelIcon(sections[index].category.icon) }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(MaterialTheme.sizes.panelEmoji),
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.small),
-                ) {
-                    sections.forEach { section ->
-                        val key = section.category?.name ?: RECENT_KEY
-                        item(key = "header:$key", span = { GridItemSpan(maxLineSpan) }, contentType = HEADER) {
-                            SectionHeader(stringResource(section.category.label))
-                        }
-                        items(
-                            count = section.emoji.size,
-                            key = { "$key:${section.emoji[it]}" },
-                            contentType = { EMOJI },
-                        ) { index ->
-                            val emoji = section.emoji[index]
-                            EmojiCell(emoji, emojiStyle) {
-                                haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
-                                onEmoji(emoji)
-                            }
-                        }
-                    }
-                }
-            }
+            EmojiSections(tab, onEmoji, onCustomEmoji, onEvent)
         }
     }
 }
 
-/** One emoji, which [onClick] puts into the text; screen readers read the emoji's name, as a button. */
+/**
+ * One emoji, which [onClick] puts into the text; screen readers read the emoji's name, as a button. It is drawn from
+ * [layouts]' kept layout of it, centred as a text in the cell would be, rather than composing and laying out a text of
+ * its own in each cell.
+ */
 @Composable
-private fun EmojiCell(
+internal fun EmojiCell(
     emoji: String,
     style: TextStyle,
+    layouts: TextMeasurer,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Box(
         modifier =
-            Modifier
+            modifier
                 .aspectRatio(1f)
                 .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(text = emoji, style = style, maxLines = 1, softWrap = false)
-    }
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { text = AnnotatedString(emoji) }
+                .drawWithCache {
+                    val cell = IntSize(size.width.roundToInt(), size.height.roundToInt())
+                    val layout =
+                        layouts.measure(
+                            text = emoji,
+                            style = style,
+                            softWrap = false,
+                            maxLines = 1,
+                            constraints = Constraints(maxWidth = cell.width, maxHeight = cell.height),
+                        )
+                    val topLeft = Alignment.Center.align(layout.size, cell, layoutDirection)
+                    onDrawBehind { drawText(layout, topLeft = Offset(topLeft.x.toFloat(), topLeft.y.toFloat())) }
+                },
+    )
 }
 
 /** The title of an emoji section; null is the recent emoji. */
-private val EmojiCategory?.label: Int
+internal val EmojiCategory?.label: Int
     get() =
         when (this) {
             null -> R.string.panel_emoji_recent
@@ -297,7 +294,7 @@ private val EmojiCategory?.label: Int
         }
 
 /** The Material Symbol of an emoji section; null is the recent emoji. */
-private val EmojiCategory?.icon: Int
+internal val EmojiCategory?.icon: Int
     get() =
         when (this) {
             null -> UiR.drawable.ic_history
@@ -317,7 +314,7 @@ private val EmojiCategory?.icon: Int
  * is a picture there, and a larger one would not fit its cell), centred on one line.
  */
 @Composable
-private fun emojiTextStyle(cell: Dp): TextStyle {
+internal fun emojiTextStyle(cell: Dp): TextStyle {
     val style = MaterialTheme.typography.headlineMedium
     val density = LocalDensity.current
     return remember(style, density, cell) {
@@ -329,8 +326,11 @@ private fun emojiTextStyle(cell: Dp): TextStyle {
 // An emoji glyph is about 1.2 times as tall as its font size: at this ratio it fills about 70% of its cell.
 private const val EMOJI_SIZE_RATIO = 0.58f
 
-private const val RECENT_KEY = "recent"
-private const val EMOJI = "emoji"
+internal const val RECENT_KEY = "recent"
+
+/** The emoji layouts kept: a few screens of the grid, whichever way it scrolls. */
+internal const val EMOJI_LAYOUT_CACHE = 512
+internal const val EMOJI = "emoji"
 
 /** Content types of the panel's grids. */
 internal const val HEADER = "header"

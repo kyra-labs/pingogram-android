@@ -7,6 +7,8 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Proxy
 import dev.kyralabs.pingogram.core.domain.model.SavedProxy
+import dev.kyralabs.pingogram.core.domain.repository.LinkRepository
+import dev.kyralabs.pingogram.core.domain.repository.ProxyAutoSwitchRepository
 import dev.kyralabs.pingogram.core.domain.repository.ProxyRepository
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -23,18 +25,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
+import kotlin.time.Duration
 
 /**
  * The Proxy page (`docs/adr/0027-proxies.md`): the proxies TDLib keeps, which one it connects through, and how each
- * answers. Every proxy is pinged once when it first shows, at most [MAX_PINGS] at a time, and again on
- * [ProxiesEvent.CheckAgain]; a ping goes to that proxy only. The list follows [ProxyRepository.proxies], so a proxy
- * added, edited or connected from a link shows at once.
+ * answers. Every proxy is pinged once when it first shows, at most [MAX_PINGS] at a time, and again on "Test all"
+ * ([ProxiesEvent.CheckAgain]), after which the list is sorted by speed once every proxy has answered: the quickest
+ * first, those that did not get through last, in TDLib's order otherwise. A ping goes to that proxy only. The list
+ * follows [ProxyRepository.proxies], so a proxy added, edited or connected from a link shows at once. "Paste proxies"
+ * adds the clipboard's proxy links that are not in the list ([pasteProxies]).
  */
 @HiltViewModel
 class ProxiesViewModel
     @Inject
     constructor(
         private val repository: ProxyRepository,
+        private val autoSwitch: ProxyAutoSwitchRepository,
+        private val links: LinkRepository,
     ) : ViewModel() {
         private val mutableUiState = MutableStateFlow<ProxiesUiState>(ProxiesUiState.Loading)
         val uiState: StateFlow<ProxiesUiState> = mutableUiState.asStateFlow()
@@ -47,9 +54,17 @@ class ProxiesViewModel
         private val pings = Semaphore(MAX_PINGS)
         private var saved: ImmutableList<SavedProxy> = persistentListOf()
         private var loadJob: Job? = null
+        private var sortsBySpeed = false
+        private var autoSwitchOn = false
 
         init {
             load()
+            viewModelScope.launch {
+                autoSwitch.enabled.collect { on ->
+                    autoSwitchOn = on
+                    updateContent { it.copy(autoSwitch = on) }
+                }
+            }
         }
 
         fun onEvent(event: ProxiesEvent) {
@@ -58,12 +73,20 @@ class ProxiesViewModel
                     setProxyOn(event.on)
                 }
 
+                is ProxiesEvent.SetAutoSwitch -> {
+                    viewModelScope.launch {
+                        val error = (autoSwitch.setEnabled(event.on) as? Outcome.Failure)?.error
+                        if (error != null) effectChannel.trySend(ProxiesEffect.ShowError(error))
+                    }
+                }
+
                 is ProxiesEvent.Use -> {
                     if (saved.none { it.id == event.id && it.isEnabled }) change { repository.enable(event.id) }
                 }
 
                 is ProxiesEvent.Delete -> {
-                    askToDelete(event.id)
+                    val proxy = saved.firstOrNull { it.id == event.id }
+                    if (proxy != null) updateContent { it.copy(deleting = proxy) }
                 }
 
                 ProxiesEvent.ConfirmDelete -> {
@@ -72,6 +95,10 @@ class ProxiesViewModel
 
                 ProxiesEvent.DismissDelete -> {
                     updateContent { it.copy(deleting = null) }
+                }
+
+                is ProxiesEvent.PasteProxies -> {
+                    paste(event.text)
                 }
 
                 ProxiesEvent.CheckAgain -> {
@@ -110,7 +137,9 @@ class ProxiesViewModel
         }
 
         private fun show() {
-            val items = saved.map { ProxyItem(it, checks.value[it.proxy] ?: ProxyCheck.Checking) }.toImmutableList()
+            val checked = saved.map { ProxyItem(it, checks.value[it.proxy] ?: ProxyCheck.Checking) }
+            val answered = checked.none { it.check == ProxyCheck.Checking }
+            val items = (if (sortsBySpeed && answered) checked.sortedWith(BY_SPEED) else checked).toImmutableList()
             mutableUiState.update { state ->
                 when (state) {
                     is ProxiesUiState.Content -> {
@@ -121,7 +150,7 @@ class ProxiesViewModel
                     }
 
                     else -> {
-                        ProxiesUiState.Content(items)
+                        ProxiesUiState.Content(items, autoSwitch = autoSwitchOn)
                     }
                 }
             }
@@ -142,6 +171,7 @@ class ProxiesViewModel
 
         private fun checkAgain() {
             if (uiState.value !is ProxiesUiState.Content) return
+            sortsBySpeed = true
             saved
                 .map { it.proxy }
                 .distinct()
@@ -162,9 +192,29 @@ class ProxiesViewModel
             }
         }
 
-        private fun askToDelete(id: Int) {
-            val proxy = saved.firstOrNull { it.id == id } ?: return
-            updateContent { it.copy(deleting = proxy) }
+        private fun paste(text: String) {
+            val content = (uiState.value as? ProxiesUiState.Content)?.takeUnless { it.busy } ?: return
+            val found = proxyLinks(text)
+            if (found.isEmpty()) {
+                effectChannel.trySend(ProxiesEffect.NoProxyLinks)
+                return
+            }
+            mutableUiState.value = content.copy(busy = true)
+            viewModelScope.launch {
+                val pasted = pasteProxies(found, saved.map { it.proxy }.toSet(), links, repository)
+                updateContent { it.copy(busy = false) }
+                val error = pasted.error
+                when {
+                    pasted.added > 0 || pasted.known > 0 -> {
+                        effectChannel.trySend(ProxiesEffect.Pasted(pasted.added, pasted.known))
+                    }
+
+                    error == null -> {
+                        effectChannel.trySend(ProxiesEffect.NoProxyLinks)
+                    }
+                }
+                if (error != null && error != DomainError.Silent) effectChannel.trySend(ProxiesEffect.ShowError(error))
+            }
         }
 
         private fun confirmDelete() {
@@ -192,5 +242,12 @@ class ProxiesViewModel
 
         private companion object {
             const val MAX_PINGS = 4
+
+            /** The quickest first, then those still checking, then those that did not get through; stable otherwise. */
+            val BY_SPEED =
+                compareBy<ProxyItem>(
+                    { (it.check as? ProxyCheck.Available)?.ping ?: Duration.INFINITE },
+                    { it.check == ProxyCheck.Unavailable },
+                )
         }
     }

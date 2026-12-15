@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.domain.repository
 
+import dev.kyralabs.pingogram.core.domain.model.DownloadsSave
 import dev.kyralabs.pingogram.core.domain.model.SharedFile
 
 /**
@@ -17,6 +18,9 @@ interface SharedStorageRepository {
     /** Copies the photo, video or GIF [file] into the gallery, true once it is there; false if it could not be. */
     suspend fun saveToGallery(file: SharedFile): Boolean
 
-    /** Copies [file] into the public Downloads collection, true once it is there; false if it could not be. */
-    suspend fun saveToDownloads(file: SharedFile): Boolean
+    /**
+     * Copies [file] into the folder chosen for Downloads, or into the public Downloads collection (Download/Pingogram)
+     * while none is chosen or it cannot be reached, which the answer says ([DownloadsSave]).
+     */
+    suspend fun saveToDownloads(file: SharedFile): DownloadsSave
 }

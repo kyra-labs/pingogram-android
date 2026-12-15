@@ -31,14 +31,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.PasscodeType
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import kotlinx.coroutines.launch
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The lock screen, which the app shows instead of everything else while it is locked (`REQUIREMENTS.md` FR-S1):
@@ -91,8 +91,8 @@ fun AppLockRoute(
 
 /**
  * The lock screen on `surface`, edge to edge: a [PasscodeEntry] titled "Pingogram is locked", "Forgot passcode?" at
- * its bottom start, which asks to log out first ([DestructiveDialog]), and, where biometric unlock is on, a fingerprint
- * button ([FilledTonalIconButton]) at its bottom end. Nothing of the app shows behind it.
+ * its bottom start, which asks to log out first ([ConfirmationDialog]), and, where biometric unlock is on, a
+ * fingerprint button ([FilledTonalIconButton]) at its bottom end. Nothing of the app shows behind it.
  */
 @Composable
 internal fun LockScreen(
@@ -135,14 +135,11 @@ internal fun LockScreen(
         )
     }
     if (state.showForgetDialog) {
-        DestructiveDialog(
-            icon = R.drawable.ic_logout,
-            texts =
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.lock_forgot_dialog_title),
-                    text = stringResource(R.string.lock_forgot_dialog_text),
-                    confirm = stringResource(R.string.lock_forgot_dialog_confirm),
-                ),
+        ConfirmationDialog(
+            icon = UiR.drawable.ic_logout,
+            title = stringResource(R.string.lock_forgot_dialog_title),
+            text = stringResource(R.string.lock_forgot_dialog_text),
+            confirm = stringResource(R.string.lock_forgot_dialog_confirm),
             onConfirm = { onEvent(LockEvent.ConfirmForget) },
             onDismiss = { onEvent(LockEvent.DismissForget) },
         )

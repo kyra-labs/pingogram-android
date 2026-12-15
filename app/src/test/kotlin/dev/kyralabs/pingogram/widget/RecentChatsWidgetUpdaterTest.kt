@@ -4,30 +4,41 @@ import android.app.Application
 import dev.kyralabs.pingogram.core.data.repository.OpenChats
 import dev.kyralabs.pingogram.core.data.repository.SecretChatLinkPreviews
 import dev.kyralabs.pingogram.core.data.repository.TdlibAuthRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibChatCountRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibGroupRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibMessageRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibTransferRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
+import dev.kyralabs.pingogram.core.domain.keyword.MutedWords
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
+import dev.kyralabs.pingogram.core.domain.model.ColorSource
+import dev.kyralabs.pingogram.core.domain.model.MutedWordSettings
+import dev.kyralabs.pingogram.core.domain.model.User
+import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.notifications.AvatarIcons
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeAppearanceRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeLocalChatNamesRepository
 import dev.kyralabs.pingogram.core.testing.FakePasscodeRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chat
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chatNotificationSettings
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chatPosition
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.message
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messageText
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateNewChat
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateUser
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.user
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -75,29 +86,36 @@ class RecentChatsWidgetUpdaterTest {
     private val client = FakeTdlibClient()
     private val other = FakeTdlibClient()
     private val accounts = MutableStateFlow<Map<Int, WidgetAccount>>(emptyMap())
+    private val localNames = FakeLocalChatNamesRepository()
     private val activeSlot = MutableStateFlow(0)
+    private val mutedWords = MutableStateFlow(MutedWords(MutedWordSettings()))
+    private val privacyScreen = MutableStateFlow(false)
 
     private fun TestScope.account(
         client: FakeTdlibClient,
         authState: AuthState = AuthState.Ready,
         lockedChats: Set<Long> = emptySet(),
+        users: (UserRepository) -> UserRepository = { it },
     ): WidgetAccount {
         val context = RuntimeEnvironment.getApplication()
         val dispatcher = StandardTestDispatcher(testScheduler)
         client.authState.value = authState
         client.on(TdApi.LoadChats::class, TdResult.Success(TdApi.Ok()))
         val files = TdlibFileRepository(client, TdlibTransferRepository(client, backgroundScope), backgroundScope)
+        val chats = TdlibChatRepository(client, backgroundScope, dispatcher, OpenChats())
+        val chatLock = FakeChatLockRepository(locked = lockedChats)
         return WidgetAccount(
             auth = TdlibAuthRepository(client, backgroundScope, dispatcher),
-            chats = TdlibChatRepository(client, backgroundScope, dispatcher, OpenChats()),
-            users = TdlibUserRepository(client, backgroundScope),
+            chats = chats,
+            users = users(TdlibUserRepository(client, backgroundScope)),
             groups = TdlibGroupRepository(client, backgroundScope),
-            chatLock = FakeChatLockRepository(locked = lockedChats),
+            chatLock = chatLock,
+            counts = TdlibChatCountRepository(client, chats, chatLock, backgroundScope),
             avatars =
                 AvatarIcons(
                     context,
                     files,
-                    FakeAppearanceRepository(AppearanceSettings(dynamicColor = false)),
+                    FakeAppearanceRepository(AppearanceSettings(colorSource = ColorSource.Basic)),
                     dispatcher,
                 ),
             messages =
@@ -106,6 +124,9 @@ class RecentChatsWidgetUpdaterTest {
                     backgroundScope,
                     SecretChatLinkPreviews(client, FakeLinkPreviewSettingsRepository()),
                 ),
+            localNames = localNames,
+            mutedWords = mutedWords,
+            hidesText = privacyScreen,
         )
     }
 
@@ -114,8 +135,9 @@ class RecentChatsWidgetUpdaterTest {
         authState: AuthState = AuthState.Ready,
         passcode: String? = null,
         lockedChats: Set<Long> = emptySet(),
+        users: (UserRepository) -> UserRepository = { it },
     ): RecentChatsWidgetUpdater {
-        accounts.value += 0 to account(client, authState, lockedChats)
+        accounts.value += 0 to account(client, authState, lockedChats, users)
         return RecentChatsWidgetUpdater(
             context = RuntimeEnvironment.getApplication(),
             passcodeRepository = FakePasscodeRepository(passcode = passcode),
@@ -218,6 +240,24 @@ class RecentChatsWidgetUpdaterTest {
         }
 
     @Test
+    fun `rows follow users' profiles, not their live status, which no row shows`() =
+        runTest {
+            val widgets = FakeWidgets(0)
+            val noLiveUsers: (UserRepository) -> UserRepository = { real ->
+                object : UserRepository by real {
+                    override val users = flowOf(persistentMapOf<Long, User>())
+                }
+            }
+            val updater = updater(widgets, users = noLiveUsers)
+            chats()
+            runCurrent()
+            settle()
+
+            val content = updater.currentContent(0) as RecentChatsContent.Chats
+            assertEquals("\u2068Alice\u2069: Hi", content.chats[1].preview)
+        }
+
+    @Test
     fun `the unread counter gets TDLib's unread messages and the chats' mentions`() =
         runTest {
             val updater = updater(FakeWidgets(0))
@@ -229,6 +269,26 @@ class RecentChatsWidgetUpdaterTest {
 
             val content = updater.currentContent(0) as RecentChatsContent.Chats
             assertEquals(47 to 2, content.unreadMessages to content.mentions)
+        }
+
+    @Test
+    fun `the unread counter leaves out the locked chats' unread messages, even one with no place in the list`() =
+        runTest {
+            val updater = updater(FakeWidgets(0), lockedChats = setOf(LOCKED, HIDDEN, QUIET))
+            chats()
+            client.emit(updateNewChat(chat(id = LOCKED, positions = arrayOf(chatPosition()), unreadCount = 5)))
+            // In the Main list by TDLib's chat_lists, without a position there to show it by.
+            val hidden = chat(id = HIDDEN, positions = emptyArray(), unreadCount = 4)
+            client.emit(updateNewChat(hidden.apply { chatLists = arrayOf(TdApi.ChatListMain()) }))
+            // A muted chat is not in TDLib's unmuted count, so there is nothing to take off for it.
+            val muted = chatNotificationSettings(useDefaultMuteFor = false, muteFor = MUTED_FOR)
+            client.emit(updateNewChat(chat(id = QUIET, unreadCount = 7, notificationSettings = muted)))
+            client.emit(TdApi.UpdateUnreadMessageCount(TdApi.ChatListMain(), 60, 47))
+            runCurrent()
+            settle()
+
+            val content = updater.currentContent(0) as RecentChatsContent.Chats
+            assertEquals(47 - 5 - 4, content.unreadMessages)
         }
 
     @Test
@@ -280,6 +340,56 @@ class RecentChatsWidgetUpdaterTest {
             settle()
 
             assertEquals(RecentChatsContent.SignedOut, updater.currentContent(0))
+        }
+
+    @Test
+    fun `a chat shows its name on this phone, a contact keeps their contact name`() =
+        runTest {
+            localNames.names.value = persistentMapOf(ALICE to "Ally", GROUP to "Book club")
+            val updater = updater(FakeWidgets(0))
+            chats()
+            runCurrent()
+            settle()
+
+            val content = updater.currentContent(0) as RecentChatsContent.Chats
+            assertEquals(listOf("Ally", "Book club", "Saved Messages", "Alice"), content.chats.map { it.title })
+
+            client.emit(updateUser(user(id = ALICE, firstName = "Alice", isContact = true)))
+            runCurrent()
+            settle()
+
+            val contact = updater.currentContent(0) as RecentChatsContent.Chats
+            assertEquals(listOf("Alice", "Book club", "Saved Messages", "Alice"), contact.chats.map { it.title })
+        }
+
+    @Test
+    fun `a group's last message with a muted word says so, a private chat's does not`() =
+        runTest {
+            mutedWords.value = MutedWords(MutedWordSettings(enabled = true, words = persistentListOf("hi")))
+            val updater = updater(FakeWidgets(0))
+            chats()
+            runCurrent()
+            settle()
+
+            val content = updater.currentContent(0) as RecentChatsContent.Chats
+            assertEquals(
+                listOf("Hi", "\u2068Alice\u2069: Message with a muted word", "", "Secret chat"),
+                content.chats.map { it.preview },
+            )
+        }
+
+    @Test
+    fun `behind the privacy screen chats show their names without their messages`() =
+        runTest {
+            privacyScreen.value = true
+            val updater = updater(FakeWidgets(0))
+            chats()
+            runCurrent()
+            settle()
+
+            val content = updater.currentContent(0) as RecentChatsContent.Chats
+            assertEquals(listOf("Alice", "Climbing", "Saved Messages", "Alice"), content.chats.map { it.title })
+            assertEquals(listOf("", "", "", ""), content.chats.map { it.preview })
         }
 
     @Test
@@ -357,6 +467,10 @@ class RecentChatsWidgetUpdaterTest {
         const val GROUP = -10L
         const val SAVED = ME
         const val SECRET = -20L
+        const val LOCKED = -30L
+        const val HIDDEN = -40L
+        const val QUIET = -50L
+        const val MUTED_FOR = 1_000_000
         val hi = messageText("Hi")
     }
 }

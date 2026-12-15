@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -44,6 +46,7 @@ import coil3.compose.LocalAsyncImagePreviewHandler
 import coil3.compose.LocalPlatformContext
 import coil3.decode.DataSource
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.ui.R
@@ -99,6 +102,8 @@ import kotlinx.coroutines.launch
  * @param selected shows the selected look instead of the avatar.
  * @param onSelection the avatar sits on a selected or open row, whose `secondaryContainer` would swallow a
  *   container-colored placeholder.
+ * @param account the slot of the account whose photo it is, when not the active one's (the account switcher), so it is
+ *   fetched from that account's TDLib (`docs/adr/0031-multiple-accounts.md`).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -115,6 +120,7 @@ fun Avatar(
     shape: AvatarShape = AvatarShape.Circle,
     selected: Boolean = false,
     onSelection: Boolean = false,
+    account: Int? = null,
 ) {
     val fileId = photo?.small?.id
     // From 0 while the photo loads to 1 once it shows; starts over for another photo.
@@ -160,9 +166,9 @@ fun Avatar(
         )
         if (fileId != null && photoAlpha != null) {
             AvatarPhoto(
-                fileId = fileId,
+                image = TdlibFileImage(fileId, account = account),
                 size = size,
-                shape = clipShape,
+                photoShape = rememberAvatarClip(clipShape, shape),
                 alpha = photoAlpha,
                 modifier = Modifier.matchParentSize(),
             )
@@ -171,7 +177,7 @@ fun Avatar(
 }
 
 /** Whether an avatar has been selected; a plain field, as nothing observes it. */
-private class SelectionSeen {
+internal class SelectionSeen {
     var value = false
 }
 
@@ -184,20 +190,22 @@ private fun Modifier.fadingOutAs(photoAlpha: Animatable<Float, AnimationVector1D
 
 @Composable
 private fun AvatarPhoto(
-    fileId: Int,
+    image: TdlibFileImage,
     size: Dp,
-    shape: Shape,
+    photoShape: AvatarClip,
     alpha: Animatable<Float, AnimationVector1D>,
     modifier: Modifier,
 ) {
     val context = LocalPlatformContext.current
     val sizePx = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
+    val mask = photoShape.mask
     val request =
-        remember(context, fileId, sizePx) {
+        remember(context, image, sizePx, mask) {
             ImageRequest
                 .Builder(context)
-                .data(TdlibFileImage(fileId))
+                .data(image)
                 .size(sizePx)
+                .apply { if (mask != null) transformations(mask) }
                 .build()
         }
     val scope = rememberCoroutineScope()
@@ -208,8 +216,10 @@ private fun AvatarPhoto(
         modifier =
             modifier.graphicsLayer {
                 this.alpha = alpha.value
-                this.shape = shape
-                clip = true
+                if (mask == null) {
+                    shape = photoShape.shape
+                    clip = true
+                }
             },
         contentScale = ContentScale.Crop,
         onSuccess = { state ->

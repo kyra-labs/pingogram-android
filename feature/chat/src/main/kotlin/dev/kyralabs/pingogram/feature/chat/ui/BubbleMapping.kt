@@ -45,6 +45,7 @@ internal fun ItemInputs.toItem(): ChatItem {
             groupCallChatId = message.chatId.takeIf { (content.action as? ServiceAction.GroupCall)?.isActive == true },
             canWave = canWave(content.action),
             birthday = (content.action as? ServiceAction.BirthdateSuggested)?.let(::birthday),
+            call = (content.action as? ServiceAction.Call)?.takeIf { kind == ChatKind.Private }?.let(::serviceCall),
         )
     } else {
         toBubble(content)
@@ -66,6 +67,7 @@ private fun ItemInputs.toBubble(content: MessageContent): ChatItem.Bubble {
     val text = content.text.withReaderDates(timeFormatter, relativeNow?.let(Instant::ofEpochSecond))
     return ChatItem.Bubble(
         id = message.id,
+        itemKey = key,
         isOutgoing = message.isOutgoing,
         position = position,
         sender = senderName,
@@ -179,7 +181,7 @@ private fun signed(
 
 /** Null when the preview has nothing to show. */
 private fun linkPreviewCard(preview: LinkPreview): LinkPreviewCard? =
-    LinkPreviewCard(preview.siteName, preview.title, preview.description.text)
+    LinkPreviewCard(preview.url, preview.siteName, preview.title, preview.description.text)
         .takeIf { it.siteName.isNotBlank() || it.title.isNotBlank() || it.description.isNotBlank() }
 
 /** The reactions of this message as chips, in TDLib's order (the most added first). */

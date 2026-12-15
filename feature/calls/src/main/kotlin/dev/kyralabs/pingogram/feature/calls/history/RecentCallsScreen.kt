@@ -45,6 +45,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,7 +70,7 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.calls.R
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -77,8 +78,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * [TopAppBar] with back on `surfaceContainer`, the content on a [ContentSheet]: "All" and "Missed" as [FilterChip]s,
  * then the calls by day under `titleSmallEmphasized` headers ([RecentCallRow]). A tap calls back the way the call went;
  * a long press offers to delete the call from the history. The next page loads [LOAD_MORE_DISTANCE] rows from the
- * end. Loading is a [DelayedLoadingIndicator]; no calls and a failure are [EmptyState]s. "Start a call"
- * ([onStartCall]) floats at the bottom end.
+ * end, and the next again for as long as the end shows. Loading is a [DelayedLoadingIndicator]; no calls and a failure
+ * are [EmptyState]s. "Start a call" ([onStartCall]) floats at the bottom end.
  */
 @Composable
 internal fun RecentCallsScreen(
@@ -92,7 +93,10 @@ internal fun RecentCallsScreen(
 ) {
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the content
+        // keeps the color it had on that container.
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = { RecentCallsTopBar(onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = { StartCallButton(listState, onStartCall) },
@@ -225,20 +229,31 @@ private fun CallList(
     contentPadding: PaddingValues,
 ) {
     val event by rememberUpdatedState(onEvent)
-    val nearEnd by remember(listState) {
+    // The number of rows while the end shows, so that each page which still leaves it in view asks for the next: TDLib
+    // may answer with fewer calls than asked, and a list that fits the screen cannot be scrolled to its end again. The
+    // loading row's arrival asks once more, which the ViewModel ignores while a page loads; a failed page keeps the
+    // count, so it is not asked for again until "Try again" or the end shows anew.
+    val rowsWhileEndShows by remember(listState) {
         derivedStateOf {
             val info = listState.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
-            info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_MORE_DISTANCE
+            info.totalItemsCount.takeIf { it > 0 && last >= it - LOAD_MORE_DISTANCE }
         }
     }
     LaunchedEffect(listState, content.reachedEnd) {
         if (!content.reachedEnd) {
-            snapshotFlow { nearEnd }.distinctUntilChanged().filter { it }.collect { event(RecentCallsEvent.LoadMore) }
+            snapshotFlow { rowsWhileEndShows }
+                .distinctUntilChanged()
+                .filterNotNull()
+                .collect { event(RecentCallsEvent.LoadMore) }
         }
     }
     val motion = rememberItemMotion()
-    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
+    LazyColumn(
+        Modifier.fillMaxSize().testTag(RECENT_CALLS_LIST_TEST_TAG),
+        state = listState,
+        contentPadding = contentPadding,
+    ) {
         items(content.items, key = { it.key }, contentType = { it::class }) { item ->
             when (item) {
                 is RecentCallsItem.Day -> {
@@ -335,3 +350,6 @@ private fun DayHeader(day: RecentCallsItem.Day) {
 /** How many rows from the end the next page starts loading. */
 internal const val LOAD_MORE_DISTANCE = 5
 private const val FOOTER = "footer"
+
+/** The list of calls, which the benchmark's journeys scroll (never a row: a tap calls back). */
+internal const val RECENT_CALLS_LIST_TEST_TAG = "recent_calls_list"

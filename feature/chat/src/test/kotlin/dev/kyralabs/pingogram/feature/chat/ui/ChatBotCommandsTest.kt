@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatBots
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.UserType
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.BASIC_GROUP_ID
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.GROUP_CHAT
@@ -223,15 +224,22 @@ class ChatBotCommandsTest : ChatViewModelHarness() {
             }
 
         @Test
-        fun `a menu button says Mini Apps are not supported yet, and opens no sheet`() =
+        fun `a menu button opens the bot's Mini App while Mini Apps are on, says they are off otherwise, no sheet`() =
             runViewModelTest {
                 val menu = BotMenuButton("Open app", "https://example.org/app")
                 val viewModel = bot(chatBots = ChatBots(botCommands, botInfo(menuButton = menu)))
 
                 viewModel.effects.test {
                     send(viewModel, BotEvent.OpenMenu)
+                    assertEquals(ChatEffect.MiniAppsOff, awaitItem())
 
-                    assertEquals(ChatEffect.MiniAppsUnsupported, awaitItem())
+                    miniAppSettings.setEnabled(true)
+                    send(viewModel, BotEvent.OpenMenu)
+                    val opened = (awaitItem() as ChatEffect.OpenMiniApp).route
+                    // A button's launch from the bot's chat, so the Mini App's inline switches stay here.
+                    assertEquals(MiniAppRoute.SOURCE_BUTTON, opened.source)
+                    assertEquals(BOT, opened.chatId)
+                    assertEquals("https://example.org/app", opened.url)
                 }
                 assertNull(viewModel.botCommandsSheet.value)
             }
@@ -258,6 +266,50 @@ class ChatBotCommandsTest : ChatViewModelHarness() {
 
                 assertEquals(listOf(Triple(BOT, text("/help"), SendOptions())), messages.sent)
                 assertNull(viewModel.botCommandsSheet.value)
+            }
+
+        @Test
+        fun `with confirm bot commands on, a command waits for Send in its question, then goes`() =
+            runViewModelTest {
+                composerSettings.confirm.value = true
+                val viewModel = bot()
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    viewModel.botCommandToConfirm.collect {}
+                }
+
+                send(viewModel, BotEvent.OpenMenu, BotEvent.SendCommand("/help"))
+                assertEquals("/help", viewModel.botCommandToConfirm.value)
+                assertNull(viewModel.botCommandsSheet.value)
+                assertTrue(messages.sent.isEmpty())
+
+                send(viewModel, BotEvent.ConfirmCommand)
+
+                assertEquals(listOf(Triple(BOT, text("/help"), SendOptions())), messages.sent)
+                assertNull(viewModel.botCommandToConfirm.value)
+            }
+
+        @Test
+        fun `with confirm bot commands on, cancel sends nothing`() =
+            runViewModelTest {
+                composerSettings.confirm.value = true
+                val viewModel = bot()
+
+                send(viewModel, BotEvent.SendCommand("/help"), BotEvent.CancelCommand)
+
+                assertNull(viewModel.botCommandToConfirm.value)
+                assertTrue(messages.sent.isEmpty())
+            }
+
+        @Test
+        fun `the command waiting for its question survives process death`() =
+            runViewModelTest {
+                composerSettings.confirm.value = true
+                send(bot(), BotEvent.SendCommand("/help"))
+
+                val restored = bot()
+                assertEquals("/help", restored.botCommandToConfirm.value)
+                send(restored, BotEvent.ConfirmCommand)
+                assertEquals(listOf(Triple(BOT, text("/help"), SendOptions())), messages.sent)
             }
 
         @Test

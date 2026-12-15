@@ -7,11 +7,13 @@ import dev.kyralabs.pingogram.core.navigation.AutoDownloadRoute
 import dev.kyralabs.pingogram.core.navigation.BlockedUsersRoute
 import dev.kyralabs.pingogram.core.navigation.ChatAppearanceRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsShownFirstRoute
+import dev.kyralabs.pingogram.core.navigation.CleanupRoute
 import dev.kyralabs.pingogram.core.navigation.ColorThemeRoute
 import dev.kyralabs.pingogram.core.navigation.ConnectedWebsitesRoute
 import dev.kyralabs.pingogram.core.navigation.DeleteAccountRoute
 import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
 import dev.kyralabs.pingogram.core.navigation.LoginEmailRoute
+import dev.kyralabs.pingogram.core.navigation.MutedWordsRoute
 import dev.kyralabs.pingogram.core.navigation.NetworkUsageRoute
 import dev.kyralabs.pingogram.core.navigation.NewChatPrivacyRoute
 import dev.kyralabs.pingogram.core.navigation.OpenSourceLicensesRoute
@@ -30,6 +32,7 @@ import dev.kyralabs.pingogram.core.navigation.StickersRoute
 import dev.kyralabs.pingogram.core.navigation.SwipeActionsRoute
 import dev.kyralabs.pingogram.core.navigation.TranscriptionSettingsRoute
 import dev.kyralabs.pingogram.core.navigation.TwoStepVerificationRoute
+import dev.kyralabs.pingogram.core.navigation.WallpaperRoute
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSubPage
 
 /** The route of the page settings search opens above its parent page, as that parent opens it. */
@@ -38,9 +41,12 @@ internal val SettingsSubPage.route: Any
         when (this) {
             SettingsSubPage.ColorTheme -> ColorThemeRoute
             SettingsSubPage.ChatAppearance -> ChatAppearanceRoute
+            SettingsSubPage.ChatWallpaper -> WallpaperRoute
             SettingsSubPage.DoubleTapReaction -> QuickReactionRoute
             SettingsSubPage.SwipeActions -> SwipeActionsRoute
             SettingsSubPage.ChatsShownFirst -> ChatsShownFirstRoute
+            SettingsSubPage.MutedWords -> MutedWordsRoute
+            SettingsSubPage.Cleanup -> CleanupRoute
             SettingsSubPage.Snippets -> SnippetsRoute
             SettingsSubPage.Transcription -> TranscriptionSettingsRoute
             SettingsSubPage.RaiseToListen -> RaiseToListenRoute

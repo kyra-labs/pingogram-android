@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.core.data.repository
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatSearchFilter
+import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.FoundMessages
 import dev.kyralabs.pingogram.core.domain.model.MessageSearchFilter
 import dev.kyralabs.pingogram.core.domain.model.PublicPostSearchLimits
@@ -13,6 +15,9 @@ import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chat
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.message
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateNewChat
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateUser
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.user
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,7 +55,7 @@ class TdlibSearchRepositoryTest {
 
     private fun TestScope.repository(): TdlibSearchRepository {
         val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
-        return TdlibSearchRepository(client, chats)
+        return TdlibSearchRepository(client, chats, TdlibUserRepository(client, backgroundScope))
     }
 
     private fun failure(
@@ -59,6 +64,8 @@ class TdlibSearchRepositoryTest {
     ) = TdResult.Failure(TdError(code, message))
 
     private fun chats(vararg ids: Long) = TdResult.Success(TdApi.Chats(ids.size, ids))
+
+    private fun channel(id: Long) = TdApi.ChatTypeSupergroup(id, true)
 
     private fun Outcome<ImmutableList<Chat>>.ids() = (this as Outcome.Success).value.map { it.id }
 
@@ -185,25 +192,23 @@ class TdlibSearchRepositoryTest {
         }
 
     @Test
-    fun `all contacts are their private chats, sorted by name, without the ones that cannot be read`() =
+    fun `contacts are their private chats, sorted by name, none made or asked of TDLib one by one`() =
         runTest {
+            val repository = repository()
+            // Ada's chat TDLib has; Grace and Bea it knows as users only; UNKNOWN_CHAT it never announced.
+            client.emit(updateNewChat(chat(id = 8, title = "ada", type = TdApi.ChatTypePrivate(8))))
+            client.emit(updateUser(user(id = 7, firstName = "Grace")))
+            client.emit(updateUser(user(id = 9, firstName = "Bea", lastName = "Lovelace")))
+            runCurrent()
             client.on(TdApi.GetContacts::class) { TdResult.Success(TdApi.Users(4, longArrayOf(7, 8, 9, UNKNOWN_CHAT))) }
-            client.on(TdApi.CreatePrivateChat::class) { request ->
-                TdResult.Success(chat(id = request.userId, type = TdApi.ChatTypePrivate(request.userId)))
-            }
-            val names = mapOf(7L to "Grace", 8L to "ada", 9L to "Bea")
-            client.on(TdApi.GetChat::class) { request ->
-                names[request.chatId]?.let { TdResult.Success(chat(id = request.chatId, title = it)) }
-                    ?: failure(400, "Chat not found")
-            }
 
-            val contacts = repository().contacts()
+            val contacts = (repository.contacts() as Outcome.Success).value
 
-            assertEquals(listOf(8L, 9L, 7L), contacts.ids())
-            assertEquals(
-                listOf(7L, 8L, 9L, UNKNOWN_CHAT),
-                client.sentOf<TdApi.CreatePrivateChat>().map { it.userId }.sorted(),
-            )
+            assertEquals(listOf(8L, 9L, 7L), contacts.map { it.id })
+            assertEquals(listOf("ada", "Bea Lovelace", "Grace"), contacts.map { it.title })
+            assertEquals(ChatType.Private(userId = 9), contacts[1].type)
+            assertTrue(client.sentOf<TdApi.CreatePrivateChat>().isEmpty())
+            assertTrue(client.sentOf<TdApi.GetChat>().isEmpty())
         }
 
     @Test
@@ -242,6 +247,57 @@ class TdlibSearchRepositoryTest {
             client.on(TdApi.SearchPublicChats::class) { CompletableDeferred<TdResult<TdApi.Chats>>().await() }
 
             assertEquals(Outcome.Failure(DomainError.Network), repository().searchPublicChats("news"))
+        }
+
+    // Channels
+
+    @Test
+    fun `channels are searched with TDLib's channel filter, on the device, on the server and in public`() =
+        runTest {
+            client.on(TdApi.SearchChats::class, chats(1))
+            client.on(TdApi.SearchChatsOnServer::class, chats())
+            client.on(TdApi.SearchPublicChats::class, chats(30))
+            val repository = repository()
+
+            val mine = repository.searchChats("news", ChatSearchFilter.Channels).toList().last()
+            assertEquals(listOf(1L), mine.ids())
+            assertEquals(listOf(30L), repository.searchPublicChats("news", ChatSearchFilter.Channels).ids())
+            val filters =
+                listOf(
+                    client.sentOf<TdApi.SearchChats>().single().typeFilter,
+                    client.sentOf<TdApi.SearchChatsOnServer>().single().typeFilter,
+                    client.sentOf<TdApi.SearchPublicChats>().single().typeFilter,
+                )
+            assertTrue(filters.all { it is TdApi.SearchChatTypeFilterChannel })
+        }
+
+    @Test
+    fun `the channels are the main list's, then the archive's, each in its order`() =
+        runTest {
+            val repository = repository()
+            client.emit(updateNewChat(chat(id = 1, title = "News", type = channel(1))))
+            client.emit(updateNewChat(chat(id = 2, title = "Ada", type = TdApi.ChatTypePrivate(2))))
+            client.emit(updateNewChat(chat(id = 3, title = "Group", type = TdApi.ChatTypeSupergroup(3, false))))
+            client.emit(updateNewChat(chat(id = 4, title = "Old news", type = channel(4))))
+            runCurrent()
+            client.on(TdApi.GetChats::class) { request ->
+                if (request.chatList is TdApi.ChatListMain) chats(3, 1, 2) else chats(4, 1)
+            }
+
+            assertEquals(listOf(1L, 4L), repository.channels().ids())
+            val asked = client.sentOf<TdApi.GetChats>()
+            assertTrue(asked[0].chatList is TdApi.ChatListMain)
+            assertTrue(asked[1].chatList is TdApi.ChatListArchive)
+            assertEquals(listOf(200, 200), asked.map { it.limit })
+            assertTrue(client.sentOf<TdApi.GetChat>().isEmpty())
+        }
+
+    @Test
+    fun `a chat list that cannot be read fails the channels`() =
+        runTest {
+            client.on(TdApi.GetChats::class, failure(429, "Too Many Requests: retry after 4"))
+
+            assertEquals(Outcome.Failure(DomainError.FloodWait(4)), repository().channels())
         }
 
     // Messages
@@ -316,22 +372,6 @@ class TdlibSearchRepositoryTest {
             assertTrue(photos.filter is TdApi.SearchMessagesFilterPhotoAndVideo)
             assertEquals("cat", photos.query)
             assertTrue(links.filter is TdApi.SearchMessagesFilterUrl)
-        }
-
-    @Test
-    fun `channels' posts are searched with TDLib's channel chat type filter`() =
-        runTest {
-            client.on(TdApi.SearchMessages::class) {
-                TdResult.Success(TdApi.FoundMessages(1, arrayOf(message(id = 7, chatId = 1)), ""))
-            }
-
-            val posts = repository().searchMessages("cat", offset = null, inChannels = true).page()
-
-            assertEquals(listOf(7L), posts.messages.map { it.message.id })
-            val search = client.sentOf<TdApi.SearchMessages>().single()
-            assertTrue(search.chatTypeFilter is TdApi.SearchMessagesChatTypeFilterChannel)
-            assertNull(search.filter)
-            assertEquals("cat", search.query)
         }
 
     @Test

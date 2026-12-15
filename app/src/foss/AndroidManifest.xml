@@ -7,12 +7,17 @@
          FOREGROUND_SERVICE, which it needs on every version, comes from the main manifest (transfers).
          FOREGROUND_SERVICE_SPECIAL_USE: its type on Android 14+, specialUse, explained by the service's subtype below. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- Starts the service again after a reboot, only for users who turned "Keep connected" on: the receiver is disabled
-         here and enabled by KeepConnectedController only while the setting is on. Replaces the main manifest's removal
-         of WorkManager's request, which its short-lived work does not need. -->
-    <uses-permission
-        android:name="android.permission.RECEIVE_BOOT_COMPLETED"
-        tools:node="replace" />
+    <!-- RECEIVE_BOOT_COMPLETED, from the main manifest, starts the service again after a reboot, only for users who
+         turned "Keep connected" on: the receiver is disabled here and enabled by KeepConnectedController only while the
+         setting is on. -->
+
+    <!-- "Push through UnifiedPush" (docs/adr/0043-unifiedpush-for-foss.md): Android 11+ shows an app only the packages it
+         says it looks for, here the distributor apps' REGISTER receivers. -->
+    <queries>
+        <intent>
+            <action android:name="org.unifiedpush.android.distributor.REGISTER" />
+        </intent>
+    </queries>
 
     <application>
         <!-- Keeps the process, and so TDLib's connection, running in the background while "Keep connected" is on. -->
@@ -36,6 +41,33 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- "Push through UnifiedPush": the distributor's broadcasts. Exported without a permission because the protocol
+             defines none, so any distributor app can reach it. It acts only on tokens Pingogram issued, so a forged
+             broadcast does nothing (UnifiedPushClient). -->
+        <receiver
+            android:name=".push.UnifiedPushReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.NEW_ENDPOINT" />
+                <action android:name="org.unifiedpush.android.connector.MESSAGE" />
+                <action android:name="org.unifiedpush.android.connector.UNREGISTERED" />
+                <action android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED" />
+                <action android:name="org.unifiedpush.android.connector.TEMP_UNAVAILABLE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The protocol's raise service: a distributor binds it while it sends a message, so Android counts Pingogram
+             as in the foreground for a few seconds. Exported without a permission for the same reason; binding it does
+             nothing else. -->
+        <service
+            android:name=".push.RaiseToForegroundService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.RAISE_TO_FOREGROUND" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

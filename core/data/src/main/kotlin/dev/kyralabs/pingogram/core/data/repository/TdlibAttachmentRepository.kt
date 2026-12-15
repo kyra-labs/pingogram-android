@@ -39,6 +39,7 @@ import dev.kyralabs.pingogram.core.domain.model.NewPoll
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
+import dev.kyralabs.pingogram.core.domain.model.StickerSetLimits
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import kotlinx.coroutines.CoroutineDispatcher
@@ -67,6 +68,10 @@ class TdlibAttachmentRepository internal constructor(
     media: MediaProcessor,
     private val io: CoroutineDispatcher,
     private val scope: CoroutineScope,
+    // Null where options go as given; the app always has one.
+    private val sendDefaults: SendDefaults? = null,
+    // Null where captions go as written; the app always has one.
+    private val outgoingLinks: OutgoingLinkCleaner? = null,
 ) : AttachmentRepository {
     @Inject
     constructor(
@@ -75,7 +80,31 @@ class TdlibAttachmentRepository internal constructor(
         @ApplicationContext context: Context,
         @Dispatcher(IO) io: CoroutineDispatcher,
         @ApplicationScope scope: CoroutineScope,
-    ) : this(client, files, AndroidContentSource(context.contentResolver), AndroidMediaProcessor(), io, scope)
+        outgoing: OutgoingRules,
+    ) : this(
+        client,
+        files,
+        AndroidContentSource(context.contentResolver),
+        AndroidMediaProcessor(),
+        io,
+        scope,
+        outgoing.sendDefaults,
+        outgoing.links,
+    )
+
+    /** This caption as it is sent: without its links' tracking while the setting says so ([OutgoingLinkCleaner]). */
+    private suspend fun FormattedText.cleaned(): FormattedText = outgoingLinks?.clean(this) ?: this
+
+    /** These options with their sound decided ([SendDefaults]). */
+    private suspend fun SendOptions.resolved(): SendOptions = sendDefaults?.resolve(this) ?: this
+
+    /** `sendMessage` of [content] to [chatId] with [options], their sound decided, replying as [replyTo] says. */
+    private suspend fun sendContent(
+        chatId: Long,
+        content: TdApi.InputMessageContent,
+        options: SendOptions,
+        replyTo: ReplyTarget?,
+    ): Outcome<Unit> = client.sendMessage(chatId, content, options.resolved(), replyTo?.toInputMessageReplyTo())
 
     private val preparer = AttachmentPreparer(files, content, media)
 
@@ -134,7 +163,7 @@ class TdlibAttachmentRepository internal constructor(
         options: SendOptions,
         replyTo: ReplyTarget?,
     ): Outcome<Unit> {
-        val result = client.sendAttachments(chatId, attachments, caption, options, replyTo)
+        val result = client.sendAttachments(chatId, attachments, caption.cleaned(), options.resolved(), replyTo)
         result.failure?.let { failure ->
             discard(attachments.drop(result.sent))
             return failure
@@ -147,24 +176,46 @@ class TdlibAttachmentRepository internal constructor(
         contact: Contact,
         options: SendOptions,
         replyTo: ReplyTarget?,
-    ): Outcome<Unit> =
-        client.sendMessage(chatId, contact.toInputMessageContact(), options, replyTo?.toInputMessageReplyTo())
+    ): Outcome<Unit> = sendContent(chatId, contact.toInputMessageContact(), options, replyTo)
 
     override suspend fun sendLocation(
         chatId: Long,
         location: DeviceLocation,
         options: SendOptions,
         replyTo: ReplyTarget?,
-    ): Outcome<Unit> =
-        client.sendMessage(chatId, location.toInputMessageLocation(), options, replyTo?.toInputMessageReplyTo())
+    ): Outcome<Unit> = sendContent(chatId, location.toInputMessageLocation(), options, replyTo)
 
     override suspend fun sendSticker(
         chatId: Long,
         sticker: Sticker,
         options: SendOptions,
         replyTo: ReplyTarget?,
-    ): Outcome<Unit> =
-        client.sendMessage(chatId, sticker.toInputMessageSticker(), options, replyTo?.toInputMessageReplyTo())
+    ): Outcome<Unit> = sendContent(chatId, sticker.toInputMessageSticker(), options, replyTo)
+
+    /** [AttachmentPreparer.hasTransparency] of [uri] on [io]. */
+    override suspend fun isStickerImage(uri: String): Boolean = withContext(io) { preparer.hasTransparency(uri) }
+
+    /**
+     * [AttachmentPreparer.prepareSticker] of [uri] on [io], then `sendMessage` of an `inputMessageSticker` of the
+     * WebP with its size and no emoji, as it is in no set. The copy is then TDLib's (`UploadCleaner`); it is deleted
+     * here if TDLib refuses the message.
+     */
+    override suspend fun sendStickerImage(
+        chatId: Long,
+        uri: String,
+        options: SendOptions,
+        replyTo: ReplyTarget?,
+    ): Outcome<Unit> {
+        val sticker =
+            when (val prepared = withContext(io) { preparer.prepareSticker(uri, StickerSetLimits.STICKER_SIDE_PX) }) {
+                is Outcome.Failure -> return prepared
+                is Outcome.Success -> prepared.value
+            }
+        val input = TdApi.InputSticker(TdApi.InputFileLocal(sticker.path), null, sticker.width, sticker.height)
+        val sent = sendContent(chatId, TdApi.InputMessageSticker(input, ""), options, replyTo)
+        if (sent is Outcome.Failure) scope.launch(io) { files.deleteUploads(listOf(sticker.path)) }
+        return sent
+    }
 
     override suspend fun sendGreetingSticker(
         chatId: Long,
@@ -193,14 +244,14 @@ class TdlibAttachmentRepository internal constructor(
         caption: FormattedText?,
         captionAbove: Boolean,
     ): Outcome<Unit> =
-        client.sendMessage(
+        sendContent(
             chatId,
             animation.toInputMessageAnimation(
                 caption?.takeIf { it.text.isNotBlank() }?.toTdFormattedText(),
                 captionAbove,
             ),
             options,
-            replyTo?.toInputMessageReplyTo(),
+            replyTo,
         )
 
     override suspend fun sendPoll(
@@ -208,15 +259,14 @@ class TdlibAttachmentRepository internal constructor(
         poll: NewPoll,
         options: SendOptions,
         replyTo: ReplyTarget?,
-    ): Outcome<Unit> = client.sendMessage(chatId, poll.toInputMessagePoll(), options, replyTo?.toInputMessageReplyTo())
+    ): Outcome<Unit> = sendContent(chatId, poll.toInputMessagePoll(), options, replyTo)
 
     override suspend fun sendChecklist(
         chatId: Long,
         checklist: NewChecklist,
         options: SendOptions,
         replyTo: ReplyTarget?,
-    ): Outcome<Unit> =
-        client.sendMessage(chatId, checklist.toInputMessageChecklist(), options, replyTo?.toInputMessageReplyTo())
+    ): Outcome<Unit> = sendContent(chatId, checklist.toInputMessageChecklist(), options, replyTo)
 
     /**
      * `editMessageMedia` of [attachment] with [caption], sent in the application [scope] and waited for without a
@@ -230,7 +280,7 @@ class TdlibAttachmentRepository internal constructor(
         caption: FormattedText,
         showCaptionAboveMedia: Boolean,
     ): Outcome<Unit> {
-        val tdCaption = caption.takeIf { it.text.isNotBlank() }?.toTdFormattedText()
+        val tdCaption = caption.takeIf { it.text.isNotBlank() }?.cleaned()?.toTdFormattedText()
         val content = attachment.toInputMessageContent(tdCaption, showCaptionAboveMedia)
         val edit =
             scope.async {

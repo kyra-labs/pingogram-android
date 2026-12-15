@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +35,7 @@ import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.PingogramDarkTheme
+import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.DismissState
 import dev.kyralabs.pingogram.feature.media.ui.ImmersiveSystemBars
@@ -73,6 +75,7 @@ internal fun StoryViewerScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     videoSurface: @Composable (Modifier) -> Unit = {},
 ) {
+    val appDark = isDarkTheme()
     PingogramDarkTheme {
         val dismiss = rememberDismissState()
         // Every way out closes the viewer once, however quickly the next one follows (DismissState.dismiss).
@@ -83,10 +86,10 @@ internal fun StoryViewerScreen(
         PredictiveBackDismiss(dismiss, onClose, leaveAtScale = false) { active ->
             currentOnEvent(StoryViewerEvent.BackGesture(active))
         }
-        ImmersiveSystemBars(hidden = false)
+        ImmersiveSystemBars(hidden = false, appDark = appDark)
         val scrim = MaterialTheme.colorScheme.scrim
         val title = LocalResources.current.getString(R.string.story_viewer_title)
-        BoxWithConstraints(modifier.fillMaxSize().semantics { paneTitle = title }) {
+        BoxWithConstraints(modifier.fillMaxSize().testTag(STORY_VIEWER_TEST_TAG).semantics { paneTitle = title }) {
             val height = constraints.maxHeight.toFloat()
             Box(Modifier.matchParentSize().drawBehind { drawRect(scrim, alpha = 1f - dismiss.fraction(height)) })
             Scaffold(
@@ -230,3 +233,6 @@ private fun StoryViewerScreenPreview(
         PreviewImages { StoryViewerScreen(state = state, onEvent = {}, onClose = {}, replyText = TextFieldState()) }
     }
 }
+
+/** The viewer, which the benchmark's journeys wait for. */
+internal const val STORY_VIEWER_TEST_TAG = "story_viewer"

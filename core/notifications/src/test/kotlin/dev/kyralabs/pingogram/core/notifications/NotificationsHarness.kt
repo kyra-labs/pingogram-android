@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import dev.kyralabs.pingogram.core.common.FirstFrameGate
 import dev.kyralabs.pingogram.core.data.repository.OpenChats
 import dev.kyralabs.pingogram.core.data.repository.SecretChatLinkPreviews
 import dev.kyralabs.pingogram.core.data.repository.TdlibAuthRepository
@@ -18,10 +19,14 @@ import dev.kyralabs.pingogram.core.domain.focus.FocusGate
 import dev.kyralabs.pingogram.core.domain.model.ActiveFocus
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.testing.FakeAppearanceRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
+import dev.kyralabs.pingogram.core.testing.FakeChatNoteRepository
 import dev.kyralabs.pingogram.core.testing.FakeDirectShareRepository
 import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeMutedWordsRepository
+import dev.kyralabs.pingogram.core.testing.FakeNotesAndNamesRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -39,6 +44,8 @@ internal class NotificationsHarness(
     scope: TestScope,
     val client: FakeTdlibClient = FakeTdlibClient(),
     val slot: Int = 0,
+    /** Open, as after the first frame, unless a test holds it shut. */
+    val firstFrame: FirstFrameGate = FirstFrameGate().apply { open() },
 ) {
     val context: Application = RuntimeEnvironment.getApplication()
     private val dispatcher = StandardTestDispatcher(scope.testScheduler)
@@ -64,7 +71,13 @@ internal class NotificationsHarness(
 
     /** What Focus lets alert: everything at first. */
     val focus = FakeFocusGate()
-    val account = NotificationAccount(slot, notifications, auth, chatLock, chats, users, groups, files)
+    val chatNotes = FakeChatNoteRepository()
+    val notesAndNames = FakeNotesAndNamesRepository()
+    val mutedWords = FakeMutedWordsRepository()
+
+    /** The swipes kept on this device, in the file the renderer reads, as [NotificationActionReceiver] records them. */
+    val dismissed = DismissedGroups(context)
+    val account = NotificationAccount(slot, notifications, auth, chatLock, chats, users, groups, files, chatNotes)
 
     /** The device's accounts the renderer follows: this one; tests add others ([NotificationsHarness.account]). */
     val accounts = MutableStateFlow(listOf(account))
@@ -72,9 +85,12 @@ internal class NotificationsHarness(
         AccountNotificationParts(
             builder = builder,
             shortcuts = ConversationShortcutsFactory(context, dispatcher, directShare),
-            appearance = FakeAppearanceRepository(AppearanceSettings(dynamicColor = false)),
+            appearance = FakeAppearanceRepository(AppearanceSettings(colorSource = ColorSource.Basic)),
             ioDispatcher = dispatcher,
             focus = focus,
+            firstFrame = firstFrame,
+            notesAndNames = notesAndNames,
+            mutedWords = mutedWords,
         )
 
     /** Whether each slot shows its notifications ("Notifications from all accounts"); every slot does at first. */

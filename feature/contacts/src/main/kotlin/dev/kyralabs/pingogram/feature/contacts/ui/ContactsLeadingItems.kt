@@ -36,6 +36,8 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.contacts.R
+import dev.kyralabs.pingogram.feature.contacts.ui.birthdays.BIRTHDAYS_ROW
+import dev.kyralabs.pingogram.feature.contacts.ui.birthdays.BirthdaysRow
 import kotlinx.collections.immutable.persistentListOf
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -43,7 +45,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The entries above the contacts (`docs/DESIGN_SYSTEM.md` §13.8): contacts sync (its offer as [SyncOffer], its other
- * states as [ContactSyncItem]), then "Online now" ([OnlineNow]) while someone is. "Add contact" sits beside the
+ * states as [ContactSyncItem]), then "Birthdays" ([BirthdaysRow]) while contacts have one these days and the setting
+ * allows it, then "Online now" ([OnlineNow]) while someone is. "Add contact" sits beside the
  * navigation bar and "Invite" under the header.
  */
 internal fun LazyListScope.leadingItems(
@@ -75,6 +78,15 @@ internal fun LazyListScope.leadingItems(
             }
         }
     }
+    state.birthdays?.let { birthdays ->
+        item(key = BIRTHDAYS_ROW, contentType = BIRTHDAYS_ROW) {
+            BirthdaysRow(
+                entry = birthdays,
+                onClick = callbacks.onOpenBirthdays,
+                modifier = Modifier.row(this, maxWidth, motionScheme).padding(rowInsets()),
+            )
+        }
+    }
     if (online.isNotEmpty()) {
         item(key = ONLINE_ROW, contentType = ONLINE_ROW) {
             OnlineNow(
@@ -89,7 +101,7 @@ internal fun LazyListScope.leadingItems(
 /**
  * The offer of contacts sync: a filled `Card` on `surfaceContainerHigh` with `extraLarge`
  * corners, inset like the rows: the contacts icon on a `MaterialShapes.Flower` badge in `tertiaryContainer`, the title
- * in `titleSmallEmphasized` over the text in `bodyMedium` `onSurfaceVariant`, "Turn on" as a filled `Button`
+ * in `titleSmall` over the text in `bodyMedium` `onSurfaceVariant`, "Turn on" as a filled `Button`
  * ([onTurnOn]) and a dismiss `IconButton` ("Not now", [onDismiss]).
  */
 @Composable
@@ -159,7 +171,7 @@ private fun SyncOfferText(modifier: Modifier) {
             text = stringResource(R.string.contacts_sync_offer_title),
             modifier = Modifier.semantics { heading() },
             color = colors.onSurface,
-            style = MaterialTheme.typography.titleSmallEmphasized,
+            style = MaterialTheme.typography.titleSmall,
         )
         Text(
             text = stringResource(R.string.contacts_sync_offer_body),

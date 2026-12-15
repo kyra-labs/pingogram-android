@@ -11,8 +11,10 @@ import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import java.io.IOException
@@ -30,15 +32,31 @@ import java.io.IOException
  *
  * Cancelling the request, e.g. when the image leaves the screen, stops waiting but lets TDLib's download finish:
  * avatars and thumbnails are about 10 KB, so finishing costs less than cancelling and starting over, and the file is
- * ready the next time it is shown. A file id TDLib does not know is waited for until the request is cancelled.
+ * ready the next time it is shown. A photo's is not ([TdlibFileImage.cancelsWhenGone]): its download stops if a photo's
+ * request started it and no other request still wants the file ([ShownDownloads]), unless the user asked for the file
+ * ([FileRepository.cancelShownDownload]); what came stays, and the next request continues it. A file id TDLib does not
+ * know is waited for until the request is cancelled.
  */
 class TdlibFileFetcher internal constructor(
     private val image: TdlibFileImage,
     private val fileRepository: FileRepository,
+    private val shown: ShownDownloads = ShownDownloads(),
+    /** Whether the account the file was asked of is still the one it belongs to: false once a switch overtook it. */
+    private val stillCurrent: () -> Boolean = { true },
 ) : Fetcher {
     override suspend fun fetch(): FetchResult {
         val download = Download()
-        val path = fileRepository.observe(image.fileId).mapNotNull(download::pathOnceDownloaded).first()
+        if (image.download) shown.want(image.fileId)
+        val path =
+            try {
+                fileRepository.observe(image.fileId).mapNotNull(download::pathOnceDownloaded).first()
+            } finally {
+                if (image.download && shown.release(image.fileId) && !download.completed) {
+                    withContext(NonCancellable) { fileRepository.cancelShownDownload(image.fileId) }
+                }
+            }
+        // The active account changed while it waited: the file is the old account's, not to be cached as the new one's.
+        if (!stillCurrent()) throw TdlibFileImageException(image.fileId, "the active account changed")
         return SourceFetchResult(
             source = ImageSource(file = path.toPath(), fileSystem = FileSystem.SYSTEM),
             // Coil's decoders recognise the format from the file's header.
@@ -57,12 +75,25 @@ class TdlibFileFetcher internal constructor(
         private var started = false
         private var restarted = false
 
+        /** Whether the file has downloaded in full. */
+        var completed = false
+            private set
+
         /** The local path once the file is downloaded; null while waiting for it. */
         suspend fun pathOnceDownloaded(state: FileState): String? {
             when (state) {
-                is FileState.Downloaded -> return state.path.ifEmpty { fail("downloaded without a path") }
-                is FileState.NotDownloaded -> if (!state.canBeDownloaded) fail("cannot be downloaded")
-                is FileState.Downloading -> if (state.isActive) started = true
+                is FileState.Downloaded -> {
+                    completed = true
+                    return state.path.ifEmpty { fail("downloaded without a path") }
+                }
+
+                is FileState.NotDownloaded -> {
+                    if (!state.canBeDownloaded) fail("cannot be downloaded")
+                }
+
+                is FileState.Downloading -> {
+                    if (state.isActive) started = true
+                }
             }
             if (image.download) {
                 // Only an inactive state that follows an active one: right after the request, TDLib may still report
@@ -76,6 +107,8 @@ class TdlibFileFetcher internal constructor(
                 }
                 if (!requested) {
                     requested = true
+                    // Started here unless it was already on its way: someone else's download is theirs to stop.
+                    if (image.cancelsWhenGone && !active) shown.started(image.fileId)
                     fileRepository
                         .download(image.fileId, DownloadPriority.Visible)
                         .onFailure { error -> fail("the download was refused ($error)") }
@@ -87,15 +120,31 @@ class TdlibFileFetcher internal constructor(
         private fun fail(reason: String): Nothing = throw TdlibFileImageException(image.fileId, reason)
     }
 
-    /** Creates a [TdlibFileFetcher] for each [TdlibFileImage]; register it in the app's `ImageLoader`. */
+    /**
+     * Creates a [TdlibFileFetcher] for each [TdlibFileImage], all sharing one [ShownDownloads]; register it in the
+     * app's `ImageLoader`. An image of a named account asks that account's files ([filesOf]); one of the active account
+     * asks the account active as it starts ([activeSlot]), and fails if another is active once the file is there.
+     */
     class Factory(
-        private val fileRepository: FileRepository,
+        private val filesOf: (slot: Int) -> FileRepository?,
+        private val activeSlot: () -> Int,
     ) : Fetcher.Factory<TdlibFileImage> {
+        /** One account's files, for previews and tests. */
+        constructor(fileRepository: FileRepository) : this(filesOf = { fileRepository }, activeSlot = { 0 })
+
+        private val shown = ShownDownloads()
+
         override fun create(
             data: TdlibFileImage,
             options: Options,
             imageLoader: ImageLoader,
-        ): Fetcher = TdlibFileFetcher(data, fileRepository)
+        ): Fetcher {
+            val slot = data.account ?: activeSlot()
+            val files =
+                filesOf(slot) ?: return Fetcher { throw TdlibFileImageException(data.fileId, "no account $slot") }
+            val stillCurrent: () -> Boolean = if (data.account == null) ({ activeSlot() == slot }) else ({ true })
+            return TdlibFileFetcher(data, files, shown, stillCurrent)
+        }
     }
 }
 

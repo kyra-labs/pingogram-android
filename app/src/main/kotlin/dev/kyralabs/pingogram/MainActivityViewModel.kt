@@ -5,20 +5,30 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.repository.AppLockRepository
-import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.AuthRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.LockState
 import dev.kyralabs.pingogram.core.domain.repository.PasscodeRepository
 import dev.kyralabs.pingogram.navigation.ChatToOpen
 import dev.kyralabs.pingogram.share.IncomingShare
+import dev.kyralabs.pingogram.startup.FirstFrameSettings
+import dev.kyralabs.pingogram.startup.LoginHint
+import dev.kyralabs.pingogram.startup.SplashStateTrace
+import dev.kyralabs.pingogram.startup.StartupTrace.APPEARANCE_KNOWN
+import dev.kyralabs.pingogram.startup.StartupTrace.LOCK_KNOWN
+import dev.kyralabs.pingogram.startup.StartupTrace.LOGIN_ASSUMED
+import dev.kyralabs.pingogram.startup.StartupTrace.LOGIN_HINT_WRONG
+import dev.kyralabs.pingogram.startup.StartupTrace.LOGIN_KNOWN
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -34,12 +44,14 @@ import kotlin.time.TimeSource
  */
 @HiltViewModel
 class MainActivityViewModel internal constructor(
-    authRepository: AuthRepository,
-    appearanceRepository: AppearanceRepository,
+    private val authRepository: AuthRepository,
+    appearance: StateFlow<AppearanceSettings?>,
     private val appLockRepository: AppLockRepository,
     passcodeRepository: PasscodeRepository,
     timeSource: TimeSource,
     private val chatLock: Lazy<ChatLockRepository>,
+    private val splashTrace: SplashStateTrace = SplashStateTrace.None,
+    loginHint: StateFlow<Boolean?> = MutableStateFlow(false),
 ) : ViewModel() {
     // The locked chats are the shown account's, which the account registry names; asked for when the app first leaves
     // the screen, not while the activity is made, so its creation never waits for the registry's file
@@ -47,39 +59,79 @@ class MainActivityViewModel internal constructor(
     @Inject
     constructor(
         authRepository: AuthRepository,
-        appearanceRepository: AppearanceRepository,
+        firstFrameSettings: FirstFrameSettings,
         appLockRepository: AppLockRepository,
         passcodeRepository: PasscodeRepository,
         chatLock: dagger.Lazy<ChatLockRepository>,
+        loginHint: LoginHint,
     ) : this(
         authRepository,
-        appearanceRepository,
+        firstFrameSettings.appearance,
         appLockRepository,
         passcodeRepository,
         TimeSource.Monotonic,
         lazy { chatLock.get() },
+        SplashStateTrace.Platform(),
+        loginHint.signedIn,
     )
 
     private val createdAt = timeSource.markNow()
 
-    val uiState: StateFlow<MainActivityUiState> =
-        authRepository.authStep
-            .mapNotNull { it.toMainActivityUiState() }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, MainActivityUiState.Loading)
+    private val login = MainLoginState(authRepository) { splashTrace.mark(LOGIN_HINT_WRONG) }
 
     /**
-     * The Appearance settings, then every change; null until they are read, which takes a few milliseconds on the IO
-     * dispatcher, started when this view model is created. Not part of [uiState]: the theme around the whole app
+     * Whether the account is logged in, from the login steps or, for the splash screen, TDLib's current step; before
+     * TDLib answers, signed in where the shown account's sign-in hint says so ([loginKnown]).
+     */
+    val uiState: StateFlow<MainActivityUiState> = login.uiState
+
+    /**
+     * Whether [uiState] is TDLib's answer: what another app or a notification asked to open waits for it, as the
+     * screens it opens need the account. A start from the sign-in hint shows the app before
+     * (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`).
+     */
+    val loginKnown: StateFlow<Boolean> = login.known
+
+    /**
+     * The Appearance settings, then every change; null until they are read, once per process ([FirstFrameSettings]),
+     * so a view model made after the first already has them. Not part of [uiState]: the theme around the whole app
      * follows it, not one screen.
      */
-    val appearance: StateFlow<AppearanceSettings?> =
-        appearanceRepository.appearance.stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
+    val appearance: StateFlow<AppearanceSettings?> = appearance
 
     /**
      * Whether the passcode lock holds the app: [LockState.Unknown] until its settings are read (with the Appearance
      * settings, from the same file), then whether the lock screen shows instead of the app (`REQUIREMENTS.md` FR-S1).
      */
     val lock: StateFlow<LockState> = appLockRepository.state
+
+    init {
+        listOf(LOGIN_KNOWN, APPEARANCE_KNOWN, LOCK_KNOWN).forEach(splashTrace::begin)
+        // Before the activity's first composition, which comes before the splash screen first asks: where TDLib already
+        // knows the step, as in a warm start, the first frame shows the app instead of progress.
+        login.takeCurrentStep()
+        viewModelScope.launch {
+            authRepository.authStep.mapNotNull { it.toMainActivityUiState() }.collect(login::onAnswer)
+        }
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            loginKnown.first { it }
+            splashTrace.end(LOGIN_KNOWN)
+        }
+        // Undispatched: a hint already read applies before the first composition, which then shows the app.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            splashTrace.begin(LOGIN_ASSUMED)
+            if (loginHint.first { it != null } == true) login.assumeSignedIn()
+            splashTrace.end(LOGIN_ASSUMED)
+        }
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            appearance.first { it != null }
+            splashTrace.end(APPEARANCE_KNOWN)
+        }
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            lock.first { it != LockState.Unknown }
+            splashTrace.end(LOCK_KNOWN)
+        }
+    }
 
     /** Whether the app's content stays out of the recent apps: a passcode is set, with "Hide content" on. */
     val hideContent: StateFlow<Boolean> =
@@ -180,8 +232,13 @@ class MainActivityViewModel internal constructor(
      * unknown, but no longer than [SPLASH_SCREEN_TIMEOUT] after this view model was created (`docs/PERFORMANCE.md` §2).
      * After that, `PingogramApp` shows progress for a login state still unknown, and the window's background stands in
      * for settings still being read. The splash screen asks before every frame it holds back.
+     *
+     * While [AuthRepository.authStep] has not brought the login state, it takes TDLib's current step: the steps come
+     * through the update router and the `Default` dispatcher, which the rest of a cold start keeps busy. Only
+     * `Initializing`, which changes nothing, comes before TDLib's first step, so the steps that follow agree with it.
      */
     fun keepSplashScreen(): Boolean {
+        login.takeCurrentStep()
         val unknown =
             uiState.value == MainActivityUiState.Loading || appearance.value == null || lock.value == LockState.Unknown
         return unknown && createdAt.elapsedNow() < SPLASH_SCREEN_TIMEOUT
@@ -196,6 +253,12 @@ class MainActivityViewModel internal constructor(
 sealed interface PageToOpen {
     /** Locked chats, from a locked chat's notification. */
     data object LockedChats : PageToOpen
+
+    /** Catch-up, from the Daily digest's notification (`REQUIREMENTS.md` FR-X23). */
+    data object CatchUp : PageToOpen
+
+    /** The Downloads page, from the transfers notification while files download. */
+    data object Downloads : PageToOpen
 
     /** The Chats tab with its Focus switcher, from the Focus tile's long press. */
     data object FocusSwitcher : PageToOpen

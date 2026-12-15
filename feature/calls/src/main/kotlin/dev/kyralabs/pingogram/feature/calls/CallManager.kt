@@ -32,9 +32,11 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -153,6 +155,11 @@ class CallManager
         suspend fun startCall(
             userId: Long,
             withVideo: Boolean = false,
+        ) = outlive { placeCall(userId, withVideo) }
+
+        private suspend fun placeCall(
+            userId: Long,
+            withVideo: Boolean,
         ) {
             val call =
                 mutex.withLock {
@@ -201,8 +208,10 @@ class CallManager
         }
 
         /** Answers the incoming call that rings, [withVideo] with the front camera on. */
+        suspend fun answer(withVideo: Boolean = false) = outlive { accept(withVideo) }
+
         @Suppress("ReturnCount") // Guards under the lock: no call, no id yet, or nothing to answer.
-        suspend fun answer(withVideo: Boolean = false) {
+        private suspend fun accept(withVideo: Boolean) {
             val call =
                 mutex.withLock {
                     val call = live ?: return
@@ -237,8 +246,10 @@ class CallManager
          * call's link (the other person's app joins it), then [userIds] get invitations. If the conference call cannot
          * be made, the call ends with the reason.
          */
+        suspend fun upgradeToConference(userIds: List<Long>) = outlive { upgrade(userIds) }
+
         @Suppress("ReturnCount") // Guards under the lock: no call, not connected, not supported, already moving.
-        suspend fun upgradeToConference(userIds: List<Long>) {
+        private suspend fun upgrade(userIds: List<Long>) {
             val call =
                 mutex.withLock {
                     val call = live ?: return
@@ -269,6 +280,9 @@ class CallManager
                 }
             }
         }
+
+        /** Runs [block] in the app's scope, at once: a screen that closes meanwhile cancels only its own wait. */
+        private suspend fun outlive(block: suspend () -> Unit) = scope.launch(start = UNDISPATCHED) { block() }.join()
 
         /** Declines the incoming call that rings, cancels the outgoing one, or hangs up. */
         @Suppress("ReturnCount") // Guards under the lock: no call, already ended, not created yet.
@@ -511,18 +525,26 @@ class CallManager
         ) {
             call.connecting = true
             if (call.phase !is CallPhase.Connected) call.phase = CallPhase.Connecting
-            call.scope.launch {
+            // In the manager's scope, not the call's: the engine connects in native code that a cancelled call does
+            // not stop, and the session it opens (the microphone with it) must be closed if the call ended meanwhile.
+            scope.launch {
                 val session = engine.connect(callId, call.isOutgoing, connection)
-                val early =
+                val kept =
                     mutex.withLock {
                         if (live !== call || call.phase is CallPhase.Ended) {
-                            session.close()
-                            return@launch
+                            false
+                        } else {
+                            call.session = session
+                            earlySignaling.remove(callId)?.forEach { call.signaling.trySend(it) }
+                            true
                         }
-                        call.session = session
-                        earlySignaling.remove(callId).orEmpty()
                     }
-                for (data in early) session.receiveSignalingData(data)
+                if (!kept) {
+                    session.close()
+                    return@launch
+                }
+                // One by one, in the order they came: each the engine's next step.
+                call.scope.launch { for (data in call.signaling) session.receiveSignalingData(data) }
                 if (call.muted) session.setMuted(true)
                 // One collector each, so the engine gets the changes in order and the latest wins.
                 call.scope.launch { call.sinks.collect { session.setVideoSinks(it.local, it.remote) } }
@@ -632,7 +654,7 @@ class CallManager
             val call = live
             val session = call?.session
             if (session != null && call.callId == data.callId) {
-                call.scope.launch { session.receiveSignalingData(data.data()) }
+                call.signaling.trySend(data.data())
             } else if (data.callId !in seen || call?.callId == data.callId) {
                 // Before the engine of the call runs; a few packets at most.
                 val queue = earlySignaling.getOrPut(data.callId) { mutableListOf() }
@@ -788,8 +810,7 @@ class CallManager
                 session?.close()
                 call.scope.cancel()
             }
-            // Stopping the service drops its types, the screen's included.
-            foreground.stop()
+            // The service stops itself, which drops its types, the screen's included.
             publish()
             clearEnded =
                 scope.launch {
@@ -867,6 +888,9 @@ class CallManager
             var videoOffered = false
             var system: SystemCall? = null
             var session: CallSession? = null
+
+            /** The other side's signaling data for [session], in the order it came: the engine takes it one by one. */
+            val signaling = Channel<ByteArray>(Channel.UNLIMITED)
 
             /** The user wants the camera on (it sends once the engine connects, and not while held). */
             var wantsCamera = false
@@ -971,14 +995,3 @@ class CallManager
     }
 
 private fun CallState.isRinging() = this is CallState.Pending
-
-private data class VideoSinks(
-    val local: VideoFrameSink? = null,
-    val remote: VideoFrameSink? = null,
-)
-
-/** The camera a call (or a voice chat) sends and the most it sends. */
-internal data class CameraSource(
-    val camera: CallCamera,
-    val quality: VideoQuality,
-)

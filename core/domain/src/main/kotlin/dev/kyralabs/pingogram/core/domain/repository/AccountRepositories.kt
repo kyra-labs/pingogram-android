@@ -10,6 +10,8 @@ package dev.kyralabs.pingogram.core.domain.repository
 interface AccountRepositories {
     fun authRepository(): AuthRepository
 
+    fun chatCountRepository(): ChatCountRepository
+
     fun chatLockRepository(): ChatLockRepository
 
     fun connectionRepository(): ConnectionRepository
@@ -62,7 +64,7 @@ interface AccountRepositories {
 
     fun mentionRepository(): MentionRepository
 
-    fun channelFeedRepository(): ChannelFeedRepository
+    fun unreadPostsRepository(): UnreadPostsRepository
 
     fun contactRepository(): ContactRepository
 
@@ -124,6 +126,8 @@ interface AccountRepositories {
 
     fun quickReactionRepository(): QuickReactionRepository
 
+    fun birthdayRepository(): BirthdayRepository
+
     fun connectedWebsiteRepository(): ConnectedWebsiteRepository
 
     fun passkeyRepository(): PasskeyRepository
@@ -162,6 +166,10 @@ interface AccountRepositories {
 
     fun inlineBotRepository(): InlineBotRepository
 
+    fun miniAppRepository(): MiniAppRepository
+
+    fun miniAppConsentRepository(): MiniAppConsentRepository
+
     fun secretChatRepository(): SecretChatRepository
 
     fun communityRepository(): CommunityRepository
@@ -184,6 +192,8 @@ interface AccountRepositories {
 
     fun callHistoryRepository(): CallHistoryRepository
 
+    fun downloadsRepository(): DownloadsRepository
+
     fun groupCallRepository(): GroupCallRepository
 
     fun conferenceCallRepository(): ConferenceCallRepository
@@ -195,6 +205,8 @@ interface AccountRepositories {
     fun notificationSettingsRepository(): NotificationSettingsRepository
 
     fun stickerRepository(): StickerRepository
+
+    fun emojiSearchRepository(): EmojiSearchRepository
 
     fun savedGifRepository(): SavedGifRepository
 
@@ -211,6 +223,14 @@ interface AccountRepositories {
     fun transcriptRepository(): TranscriptRepository
 
     fun reminderRepository(): ReminderRepository
+
+    fun birthdayReminderRepository(): BirthdayReminderRepository
+
+    fun chatNoteRepository(): ChatNoteRepository
+
+    fun unansweredDismissalRepository(): UnansweredDismissalRepository
+
+    fun chatOpeningsRepository(): ChatOpeningsRepository
 
     fun bookmarkRepository(): BookmarkRepository
 

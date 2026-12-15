@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -211,52 +212,52 @@ private fun SaveAction(
     }
 }
 
-/** The open confirmation ([DestructiveDialog]): discarding the changes, removing the photo or the username. */
+/** The open confirmation ([ConfirmationDialog]): discarding the changes, removing the photo or the username. */
 @Composable
 private fun EditProfileConfirmation(
     dialog: EditProfileDialog,
     content: EditProfileUiState.Content,
     onEvent: (EditProfileEvent) -> Unit,
 ) {
-    val (icon, texts) =
-        when (dialog) {
-            EditProfileDialog.Discard -> {
-                null to
-                    DestructiveDialogTexts(
-                        title = stringResource(R.string.settings_discard_profile_dialog_title),
-                        text = stringResource(R.string.settings_discard_profile_dialog_text),
-                        confirm = stringResource(R.string.settings_discard_profile_dialog_confirm),
-                    )
-            }
-
-            EditProfileDialog.RemovePhoto -> {
-                UiR.drawable.ic_delete to
-                    DestructiveDialogTexts(
-                        title = stringResource(R.string.settings_remove_photo_dialog_title),
-                        text = stringResource(R.string.settings_remove_photo_dialog_text),
-                        confirm = stringResource(R.string.settings_remove_photo_dialog_confirm),
-                    )
-            }
-
-            EditProfileDialog.RemoveUsername -> {
-                UiR.drawable.ic_alternate_email to
-                    DestructiveDialogTexts(
-                        title = stringResource(R.string.settings_remove_username_dialog_title),
-                        text =
-                            stringResource(
-                                R.string.settings_remove_username_dialog_text,
-                                content.saved.username.bidiIsolated(),
-                            ).bidiIsolated(),
-                        confirm = stringResource(R.string.settings_remove_username_dialog_confirm),
-                    )
-            }
+    val onConfirm = { onEvent(EditProfileEvent.ConfirmDialog) }
+    val onDismiss = { onEvent(EditProfileEvent.DismissDialog) }
+    when (dialog) {
+        EditProfileDialog.Discard -> {
+            ConfirmationDialog(
+                title = stringResource(R.string.settings_discard_profile_dialog_title),
+                text = stringResource(R.string.settings_discard_profile_dialog_text),
+                confirm = stringResource(R.string.settings_discard_profile_dialog_confirm),
+                onConfirm = onConfirm,
+                onDismiss = onDismiss,
+            )
         }
-    DestructiveDialog(
-        icon = icon,
-        texts = texts,
-        onConfirm = { onEvent(EditProfileEvent.ConfirmDialog) },
-        onDismiss = { onEvent(EditProfileEvent.DismissDialog) },
-    )
+
+        EditProfileDialog.RemovePhoto -> {
+            ConfirmationDialog(
+                icon = UiR.drawable.ic_delete,
+                title = stringResource(R.string.settings_remove_photo_dialog_title),
+                text = stringResource(R.string.settings_remove_photo_dialog_text),
+                confirm = stringResource(R.string.settings_remove_photo_dialog_confirm),
+                onConfirm = onConfirm,
+                onDismiss = onDismiss,
+            )
+        }
+
+        EditProfileDialog.RemoveUsername -> {
+            ConfirmationDialog(
+                icon = UiR.drawable.ic_alternate_email,
+                title = stringResource(R.string.settings_remove_username_dialog_title),
+                text =
+                    stringResource(
+                        R.string.settings_remove_username_dialog_text,
+                        content.saved.username.bidiIsolated(),
+                    ).bidiIsolated(),
+                confirm = stringResource(R.string.settings_remove_username_dialog_confirm),
+                onConfirm = onConfirm,
+                onDismiss = onDismiss,
+            )
+        }
+    }
 }
 
 @PingogramPreviews

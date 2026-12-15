@@ -294,16 +294,18 @@ private fun Modifier.keepingSize(kept: KeptSize): Modifier =
 /**
  * Whether New chat shows, anywhere on the back stack, also below a group or channel it is creating: the "New chat"
  * button is away meanwhile, so only New chat's own coming and going moves it. Derived, so that only opening or leaving
- * New chat recomposes the shell.
+ * New chat recomposes the shell. The back stack is asked for New chat's entry only while one may be on it
+ * ([LastRouteEntry]).
  */
 @Composable
 internal fun rememberNewChatOpen(navController: NavController): State<Boolean> {
     val currentEntry = navController.currentBackStackEntryAsState()
-    return remember(navController, currentEntry) {
+    val lastNewChat = remember(navController) { lastRouteEntry<NewChatRoute>() }
+    return remember(navController, currentEntry, lastNewChat) {
         derivedStateOf {
             // Read for every change of the destination, which is when the back stack changes.
-            currentEntry.value
-            runCatching { navController.getBackStackEntry<NewChatRoute>() }.isSuccess
+            lastNewChat.saw(currentEntry.value)
+            lastNewChat.mayBeOnStack() && runCatching { navController.getBackStackEntry<NewChatRoute>() }.isSuccess
         }
     }
 }

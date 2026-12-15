@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ChatReportResult
 import dev.kyralabs.pingogram.core.domain.model.Document
+import dev.kyralabs.pingogram.core.domain.model.DownloadsSave
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -36,6 +37,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
@@ -45,7 +47,7 @@ import org.junit.jupiter.api.Test
  * Selecting, reporting and saving messages in [ChatViewModel] (`REQUIREMENTS.md` FR-C6 "select, report, save to
  * downloads"): entering and leaving selection mode, toggling, albums, the toolbar's actions as TDLib allows them,
  * deleted messages dropping out, process death; TDLib's report flow; saving files to Downloads, with downloads and the
- * storage permission of Android 8–9.
+ * storage permission of Android 8–9, and the selection's photos and videos to the gallery.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatSelectionTest : ChatViewModelHarness() {
@@ -187,6 +189,25 @@ class ChatSelectionTest : ChatViewModelHarness() {
             }
 
         @Test
+        fun `messages the history no longer holds stay selected, and deleting takes every one`() =
+            runViewModelTest {
+                val viewModel = selecting(1, 3)
+
+                // Scrolled on past the history's bound, which keeps the newer messages only.
+                messages.setHistory(
+                    PRIVATE_CHAT,
+                    history(*messages().filter { it.id != 1L }.toTypedArray(), reachedStart = false),
+                )
+                runCurrent()
+                assertEquals(setOf(1L, 3L), viewModel.selectedIds)
+
+                send(viewModel, SelectionEvent.Act(MessageAction.Delete))
+                send(viewModel, ChatEvent.ConfirmDelete(forEveryone = false))
+
+                assertEquals(listOf("delete:$PRIVATE_CHAT:[1, 3]:false"), messageActions.calls)
+            }
+
+        @Test
         fun `selection mode survives process death`() =
             runViewModelTest {
                 val handle = SavedStateHandle()
@@ -211,6 +232,62 @@ class ChatSelectionTest : ChatViewModelHarness() {
                 val viewModel = selecting(2, 3)
 
                 assertEquals(listOf(MessageAction.Copy, MessageAction.Delete), viewModel.selection?.actions)
+            }
+
+        @Test
+        fun `pinned messages offer unpinning, and unpinning unpins each one and ends selection mode`() =
+            runViewModelTest {
+                users.setUsers(user(ADA, firstName = "Ada"), user(ME, firstName = "Me"))
+                chats.setChats(chat(title = "Ada Lovelace"))
+                messages.setHistory(
+                    PRIVATE_CHAT,
+                    history(
+                        message(1, content = MessageContent.Text(text("Hello"), null)).copy(isPinned = true),
+                        message(2, content = MessageContent.Text(text("Again"), null)).copy(isPinned = true),
+                        message(3, content = MessageContent.Text(text("Not pinned"), null)),
+                    ),
+                )
+                val viewModel = viewModel()
+                send(viewModel, SelectionEvent.Select(1))
+                send(viewModel, SelectionEvent.Toggle(2))
+                assertTrue(MessageAction.Unpin in viewModel.selection!!.actions)
+
+                send(viewModel, SelectionEvent.Act(MessageAction.Unpin))
+
+                assertEquals(listOf("unpin:$PRIVATE_CHAT:1", "unpin:$PRIVATE_CHAT:2"), messageActions.calls)
+                assertNull(viewModel.selection)
+            }
+
+        @Test
+        fun `a selection with a message that is not pinned offers no unpinning`() =
+            runViewModelTest {
+                val viewModel = selecting(1, 2)
+
+                assertFalse(MessageAction.Unpin in viewModel.selection!!.actions)
+            }
+
+        @Test
+        fun `messages with files offer saving to Downloads, with a text among them they do not`() =
+            runViewModelTest {
+                val viewModel = selecting(4)
+                assertTrue(MessageAction.SaveToDownloads in viewModel.selection!!.actions)
+
+                send(viewModel, SelectionEvent.Toggle(2))
+
+                assertFalse(MessageAction.SaveToDownloads in viewModel.selection!!.actions)
+            }
+
+        @Test
+        fun `saving the selection saves every file to Downloads and ends selection mode`() =
+            runViewModelTest {
+                files.setFile(PHOTO_FILE + 2, FileState.Downloaded("/files/photos/4.jpg", 1_000))
+                files.setFile(PHOTO_FILE + 12, FileState.Downloaded("/files/photos/5.jpg", 1_000))
+                val viewModel = selecting(4)
+
+                send(viewModel, SelectionEvent.Act(MessageAction.SaveToDownloads))
+
+                assertEquals(2, sharedStorage.savedToDownloads.size)
+                assertNull(viewModel.selection)
             }
 
         @Test
@@ -493,6 +570,21 @@ class ChatSelectionTest : ChatViewModelHarness() {
             }
 
         @Test
+        fun `a document that missed the chosen folder says which folder it could not reach`() =
+            runViewModelTest {
+                files.setFile(DOCUMENT_FILE, FileState.Downloaded(DOCUMENT_PATH, 1_000))
+                sharedStorage.onSaveToDownloads = { DownloadsSave.FellBack("Holiday") }
+                val viewModel = withDocument()
+
+                viewModel.effects.test {
+                    send(viewModel, SelectionEvent.SaveToDownloads(6))
+
+                    val open = ChatEffect.OpenFile(DOCUMENT_PATH, "application/pdf")
+                    assertEquals(SelectionEffect.Saved(1, open, unreachableFolder = "Holiday"), awaitItem())
+                }
+            }
+
+        @Test
         fun `an album saves each photo's largest size, downloading it first`() =
             runViewModelTest {
                 files.setFile(PHOTO_FILE + 2, FileState.Downloaded("/files/photos/4.jpg", 1_000))
@@ -502,7 +594,7 @@ class ChatSelectionTest : ChatViewModelHarness() {
                 viewModel.effects.test {
                     send(viewModel, SelectionEvent.SaveToDownloads(4))
                     assertEquals(SelectionEffect.Saving, awaitItem())
-                    assertEquals(listOf("download:${PHOTO_FILE + 12}:Requested"), files.calls)
+                    assertEquals(listOf("downloadFromMessage:${PHOTO_FILE + 12}:5"), files.calls)
 
                     files.setFile(PHOTO_FILE + 12, FileState.Downloading(500, 1_000, isActive = true))
                     files.setFile(PHOTO_FILE + 12, FileState.Downloaded("/files/photos/5.jpg", 1_000))
@@ -595,6 +687,86 @@ class ChatSelectionTest : ChatViewModelHarness() {
                     send(viewModel, SelectionEvent.StoragePermissionResult(granted = false))
                     assertEquals(SelectionEffect.StoragePermissionDenied, awaitItem())
                 }
+                assertTrue(sharedStorage.savedToDownloads.isEmpty())
+            }
+
+        @Test
+        fun `photos among the selection add saving to the gallery, and a document alone does not`() =
+            runViewModelTest {
+                val viewModel = withDocument()
+                send(viewModel, SelectionEvent.Select(6))
+                assertTrue(MessageAction.SaveToDownloads in viewModel.state.selection!!.actions)
+                assertFalse(MessageAction.SaveToGallery in viewModel.state.selection!!.actions)
+
+                send(viewModel, SelectionEvent.Toggle(4))
+
+                assertTrue(MessageAction.SaveToDownloads in viewModel.state.selection!!.actions)
+                assertTrue(MessageAction.SaveToGallery in viewModel.state.selection!!.actions)
+            }
+
+        @Test
+        fun `saving to the gallery saves only the photos and videos, with one snackbar for them all`() =
+            runViewModelTest {
+                files.setFile(PHOTO_FILE + 2, FileState.Downloaded("/files/photos/4.jpg", 1_000))
+                files.setFile(PHOTO_FILE + 12, FileState.Downloaded("/files/photos/5.jpg", 1_000))
+                files.setFile(DOCUMENT_FILE, FileState.Downloaded(DOCUMENT_PATH, 1_000))
+                val viewModel = withDocument()
+                send(viewModel, SelectionEvent.Select(4))
+                send(viewModel, SelectionEvent.Toggle(6))
+
+                viewModel.effects.test {
+                    send(viewModel, SelectionEvent.Act(MessageAction.SaveToGallery))
+
+                    assertEquals(SelectionEffect.SavedToGallery(2), awaitItem())
+                }
+                assertEquals(
+                    setOf("/files/photos/4.jpg", "/files/photos/5.jpg"),
+                    sharedStorage.savedToGallery.map { it.path }.toSet(),
+                )
+                assertTrue(sharedStorage.savedToDownloads.isEmpty())
+                assertNull(viewModel.state.selection)
+            }
+
+        @Test
+        fun `files that could not be saved are counted in the one snackbar`() =
+            runViewModelTest {
+                files.setFile(PHOTO_FILE + 2, FileState.Downloaded("/files/photos/4.jpg", 1_000))
+                files.setFile(PHOTO_FILE + 12, FileState.Downloaded("/files/photos/5.jpg", 1_000))
+                sharedStorage.onSave = { !it.path.endsWith("5.jpg") }
+                val viewModel = conversation()
+                send(viewModel, SelectionEvent.Select(4))
+
+                viewModel.effects.test {
+                    send(viewModel, SelectionEvent.Act(MessageAction.SaveToDownloads))
+
+                    assertEquals(SelectionEffect.Saved(1, of = 2), awaitItem())
+                }
+            }
+
+        @Test
+        fun `a grant after process death saves to the gallery when the gallery was chosen`() =
+            runViewModelTest {
+                sharedStorage.needsPermission = true
+                files.setFile(PHOTO_FILE + 2, FileState.Downloaded("/files/photos/4.jpg", 1_000))
+                files.setFile(PHOTO_FILE + 12, FileState.Downloaded("/files/photos/5.jpg", 1_000))
+                val handle = SavedStateHandle()
+                val first = conversation(handle)
+                send(first, SelectionEvent.Select(4))
+
+                first.effects.test {
+                    send(first, SelectionEvent.Act(MessageAction.SaveToGallery))
+                    assertEquals(SelectionEffect.RequestStoragePermission, awaitItem())
+                }
+                clear(first)
+
+                sharedStorage.needsPermission = false
+                val restored = conversation(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
+                restored.effects.test {
+                    send(restored, SelectionEvent.StoragePermissionResult(granted = true))
+
+                    assertEquals(SelectionEffect.SavedToGallery(2), awaitItem())
+                }
+                assertEquals(2, sharedStorage.savedToGallery.size)
                 assertTrue(sharedStorage.savedToDownloads.isEmpty())
             }
 

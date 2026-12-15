@@ -1,21 +1,24 @@
 package dev.kyralabs.pingogram.core.domain.model
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** When the experimental look fills a group's bubbles with their senders' hues. */
+/** How a group's bubbles take their senders' hues. */
 class GroupBubblesTest {
     @Test
-    fun `automatic is vivid up to 50 members and while the count is unknown, tinted above`() {
-        assertTrue(GroupBubbles.Automatic.isVivid(50))
-        assertTrue(GroupBubbles.Automatic.isVivid(null))
-        assertFalse(GroupBubbles.Automatic.isVivid(51))
+    fun `new users get the default, which colors no bubble`() {
+        assertEquals(GroupBubbles.Default, ChatAppearance().groupBubbles)
+        assertFalse(GroupBubbles.Default.hasHues)
+        assertFalse(GroupBubbles.Default.isVibrant)
     }
 
     @Test
-    fun `vivid and tinted hold whatever the group's size`() {
-        assertTrue(GroupBubbles.Vivid.isVivid(1_000))
-        assertFalse(GroupBubbles.Tinted.isVivid(3))
+    fun `tinted and vibrant take the hues, only vibrant fills the bubble with them`() {
+        assertTrue(GroupBubbles.Tinted.hasHues)
+        assertFalse(GroupBubbles.Tinted.isVibrant)
+        assertTrue(GroupBubbles.Vibrant.hasHues)
+        assertTrue(GroupBubbles.Vibrant.isVibrant)
     }
 }

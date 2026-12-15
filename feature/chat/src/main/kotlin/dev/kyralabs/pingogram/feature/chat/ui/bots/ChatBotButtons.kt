@@ -6,8 +6,6 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.CallbackAnswer
 import dev.kyralabs.pingogram.core.domain.model.CallbackData
 import dev.kyralabs.pingogram.core.domain.model.CallbackPayload
-import dev.kyralabs.pingogram.core.domain.model.Chat
-import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.InlineKeyboardButton
 import dev.kyralabs.pingogram.core.domain.model.InlineKeyboardButtonType
@@ -18,20 +16,21 @@ import dev.kyralabs.pingogram.core.domain.model.ReplyMarkup
 import dev.kyralabs.pingogram.core.domain.model.SharedContent
 import dev.kyralabs.pingogram.core.domain.model.SwitchInlineTarget
 import dev.kyralabs.pingogram.core.domain.model.User
-import dev.kyralabs.pingogram.core.domain.model.UserType
-import dev.kyralabs.pingogram.core.domain.model.WriteAccess
-import dev.kyralabs.pingogram.core.domain.model.isTelegramLink
 import dev.kyralabs.pingogram.core.domain.repository.BotButtonRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.fullName
 import dev.kyralabs.pingogram.feature.chat.ui.BotButtonEffect
 import dev.kyralabs.pingogram.feature.chat.ui.BotButtonEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
+import dev.kyralabs.pingogram.feature.chat.ui.ReplyEffect
 import dev.kyralabs.pingogram.feature.chat.ui.UnsupportedButton
+import dev.kyralabs.pingogram.feature.chat.ui.asksBeforeOpening
+import dev.kyralabs.pingogram.feature.chat.ui.bot.MiniAppOpener
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
@@ -70,8 +69,9 @@ import kotlinx.coroutines.launch
  * - **Callback with password**: first the 2-step verification password ([BotButtonDialog.Password], typed into
  *   [password], never kept in saved state and cleared when done), sent with the button's data; a wrong one is said in
  *   the question.
- * - **Link**: a Telegram link, or a link the button shows as its text, opens at once ([ChatEffect.OpenUrl]); any other
- *   only once the user confirmed it ([BotButtonDialog.OpenLink]), as its text may hide where it goes.
+ * - **Link**: a Telegram link, which opens in Pingogram, or an e-mail address or a phone number, opens at once
+ *   ([ChatEffect.OpenUrl]); any other only once the user confirmed it ([BotButtonDialog.OpenLink],
+ *   [asksBeforeOpening]), which can copy it instead ([ReplyEffect.CopyLink]).
  * - **Login link**: asks Telegram what it needs ([BotButtonRepository.loginUrlInfo]) with the button's progress: a
  *   link opens as a link does; a login asks the user ([BotButtonDialog.Login]), who may open the link without logging
  *   in, or log in, letting the bot send them messages if they agree.
@@ -100,6 +100,7 @@ internal class ChatBotButtons(
     private val scope: CoroutineScope,
     dispatcher: CoroutineDispatcher,
     private val onEffect: (ChatEffect) -> Unit,
+    private val miniApps: MiniAppOpener,
 ) {
     private val pendingButtons =
         MutableStateFlow<PersistentMap<Long, PersistentSet<BotButtonPosition>>>(persistentMapOf())
@@ -131,7 +132,7 @@ internal class ChatBotButtons(
                 if (request == null) {
                     flowOf(null)
                 } else {
-                    chatTargets.targets { chat, access, user -> request.allows(chat, access, user) }.map { found ->
+                    chatTargets.targets(request.target::allows).map { found ->
                         SwitchInlineSheet(
                             query = request.text,
                             targets = found.targets,
@@ -148,6 +149,7 @@ internal class ChatBotButtons(
         when (event) {
             is BotButtonEvent.Press -> press(event.messageId, event.position)
             BotButtonEvent.OpenLink -> confirmLink()
+            BotButtonEvent.CopyLink -> copyLink()
             is BotButtonEvent.Login -> login(event.logIn, event.allowWriteAccess)
             BotButtonEvent.SubmitPassword -> submitPassword()
             BotButtonEvent.DismissDialog -> dismissDialog()
@@ -177,23 +179,21 @@ internal class ChatBotButtons(
         button: InlineKeyboardButton,
     ) {
         when (val type = button.type) {
-            is InlineKeyboardButtonType.Url -> openLink(type.url, shownText = button.text)
+            is InlineKeyboardButtonType.Url -> openLink(type.url)
             is InlineKeyboardButtonType.LoginUrl -> loginUrl(target, type)
             is InlineKeyboardButtonType.Callback -> callback(target, type.data)
             is InlineKeyboardButtonType.CallbackWithPassword -> askPassword(target, type.data)
             is InlineKeyboardButtonType.SwitchInline -> switchInline(target.message, type)
+            is InlineKeyboardButtonType.WebApp -> openMiniApp(target.message, type.url)
             else -> effectOf(type)?.let(onEffect)
         }
     }
 
-    /** Opens [url] at once where it cannot mislead (a Telegram link, or the text it is shown as); else asks first. */
-    private fun openLink(
-        url: String,
-        shownText: String?,
-    ) {
+    /** Opens [url] at once where it does not leave for another site ([asksBeforeOpening]); else asks first. */
+    private fun openLink(url: String) {
         when {
             url.isBlank() -> onEffect(ChatEffect.ActionUnavailable)
-            isTelegramLink(url) || shownText?.trim() == url.trim() -> onEffect(ChatEffect.OpenUrl(url))
+            !asksBeforeOpening(url) -> onEffect(ChatEffect.OpenUrl(url))
             else -> openDialog.value = BotButtonDialog.OpenLink(url)
         }
     }
@@ -202,6 +202,12 @@ internal class ChatBotButtons(
         val dialog = openDialog.value as? BotButtonDialog.OpenLink ?: return
         openDialog.value = null
         onEffect(ChatEffect.OpenUrl(dialog.url))
+    }
+
+    private fun copyLink() {
+        val dialog = openDialog.value as? BotButtonDialog.OpenLink ?: return
+        openDialog.value = null
+        onEffect(ReplyEffect.CopyLink(dialog.url))
     }
 
     private fun callback(
@@ -277,7 +283,7 @@ internal class ChatBotButtons(
                             if (value.skipConfirmation && value.url.isNotBlank()) {
                                 onEffect(ChatEffect.OpenUrl(value.url))
                             } else {
-                                openLink(value.url, shownText = null)
+                                openLink(value.url)
                             }
                         }
 
@@ -453,25 +459,20 @@ internal class ChatBotButtons(
         ) : Asking
     }
 
+    /** A Mini App button: the bot's Mini App at [url] ([MiniAppOpener]), the bot the message came from or through. */
+    private fun openMiniApp(
+        message: Message,
+        url: String,
+    ) {
+        val botUserId = message.botUserId ?: return
+        scope.launch { onEffect(miniApps.open(botUserId, MiniAppRoute.SOURCE_BUTTON, url)) }
+    }
+
     /** The open chat picker: [text] for the composer of the chat picked among those [target] allows. */
     private class PickerRequest(
         val text: String,
         val target: SwitchInlineTarget.ChosenChat,
-    ) {
-        /** Chats where the user can write, of the kinds the bot allows; never a secret chat. */
-        fun allows(
-            chat: Chat,
-            access: WriteAccess,
-            user: User?,
-        ): Boolean =
-            access == WriteAccess.Allowed &&
-                when (val type = chat.type) {
-                    is ChatType.Private -> if (user?.type == UserType.Bot) target.bots else target.users
-                    is ChatType.BasicGroup -> target.groups
-                    is ChatType.Supergroup -> if (type.isChannel) target.channels else target.groups
-                    is ChatType.Secret -> false
-                }
-    }
+    )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -483,7 +484,6 @@ private fun effectOf(type: InlineKeyboardButtonType): ChatEffect? =
     when (type) {
         is InlineKeyboardButtonType.CopyText -> ChatEffect.CopyText(type.text)
         is InlineKeyboardButtonType.User -> ChatEffect.OpenProfile(type.userId)
-        is InlineKeyboardButtonType.WebApp -> BotButtonEffect.Unsupported(UnsupportedButton.MiniApp)
         InlineKeyboardButtonType.CallbackGame -> BotButtonEffect.Unsupported(UnsupportedButton.Game)
         InlineKeyboardButtonType.Buy -> BotButtonEffect.Unsupported(UnsupportedButton.Payment)
         else -> null

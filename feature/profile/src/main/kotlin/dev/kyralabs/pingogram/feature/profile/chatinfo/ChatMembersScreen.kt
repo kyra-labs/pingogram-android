@@ -28,7 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SnackbarHostState
@@ -55,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import dev.kyralabs.pingogram.core.domain.model.GroupKind
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.animateItem
@@ -62,6 +62,7 @@ import dev.kyralabs.pingogram.core.ui.component.plusBottom
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.component.withTop
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.resolve
@@ -81,8 +82,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * info"): a settings-style page ([InfoPageScaffold]) titled by its filter, the search bar's input field on its
  * container (not for administrators), the filters as `FilterChip`s in a row that scrolls sideways where they do not
  * fit, then the members as one segmented group ([MemberRow]) under their count, more loading as the end comes near.
- * Loading is a delayed indicator, nobody found an [EmptyState] on `Cookie9Sided`, a failure one on `Cookie4Sided` with
- * "Try again". Removing a member asks with an `AlertDialog`; setting a tag opens [MemberTagSheet].
+ * Loading is a delayed indicator; nobody found the no-results scene (s03) after a search, else the contacts scene
+ * (s04); a failure the error scene (s06) with "Try again". Removing a member asks with an `AlertDialog`;
+ * setting a tag opens [MemberTagSheet]. Where the user may add people, the top bar's person-add button opens
+ * [onAddMembers].
  */
 @Composable
 internal fun ChatMembersScreen(
@@ -90,6 +93,7 @@ internal fun ChatMembersScreen(
     onEvent: (ChatMembersEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddMembers: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -98,6 +102,20 @@ internal fun ChatMembersScreen(
         onBack = onBack,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
+        actions = {
+            if (state.canAdd) {
+                val isChannel = state.kind == GroupKind.Channel
+                IconButton(onClick = onAddMembers, shapes = IconButtonDefaults.shapes()) {
+                    Icon(
+                        painter = painterResource(UiR.drawable.ic_person_add),
+                        contentDescription =
+                            stringResource(
+                                if (isChannel) R.string.chat_info_add_subscribers else R.string.chat_info_add_members,
+                            ),
+                    )
+                }
+            }
+        },
     ) { innerPadding ->
         InfoPageBody(innerPadding) { contentPadding ->
             MembersBody(state, onEvent, contentPadding, listState)
@@ -346,45 +364,43 @@ private fun MoreFailed(
     }
 }
 
-/** Nobody matches: an [EmptyState] on `Cookie9Sided`, which says whether a search found nothing. */
+/**
+ * Nobody matches: a search that found nothing shows the no-results scene (s03); no members at all the contacts scene
+ * (s04).
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MembersEmpty(state: ChatMembersUiState) {
-    val searched = state.canSearch && state.query.isNotBlank()
-    EmptyState(
-        illustration = MaterialShapes.Cookie9Sided,
-        icon = UiR.drawable.ic_contacts,
-        title =
-            stringResource(
-                if (searched) R.string.chat_info_members_none_found else R.string.chat_info_members_empty,
-            ),
-        body =
-            if (searched) {
+    if (state.canSearch && state.query.isNotBlank()) {
+        EmptyState(
+            scene = Illustrations.s03,
+            title = stringResource(R.string.chat_info_members_none_found),
+            body =
                 stringResource(
                     R.string.chat_info_members_none_found_body,
                     state.query.trim().bidiIsolated(),
-                ).bidiIsolated()
-            } else {
-                stringResource(R.string.chat_info_members_empty_body)
-            },
-    )
+                ).bidiIsolated(),
+        )
+    } else {
+        EmptyState(
+            scene = Illustrations.s04,
+            title = stringResource(R.string.chat_info_members_empty),
+            body = stringResource(R.string.chat_info_members_empty_body),
+        )
+    }
 }
 
-/** The first page failed: an [EmptyState] on `Cookie4Sided` in `errorContainer`, with "Try again". */
+/** The first page failed: an [EmptyState] with the error scene (s06), with "Try again". */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MembersError(
     error: MembersList.Error,
     onRetry: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     EmptyState(
-        illustration = MaterialShapes.Cookie4Sided,
-        icon = UiR.drawable.ic_error,
+        scene = Illustrations.s06,
         title = stringResource(R.string.chat_info_members_error),
         body = errorText(error.error),
-        containerColor = colors.errorContainer,
-        iconColor = colors.onErrorContainer,
         action = {
             Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.profile_retry), style = MaterialTheme.typography.labelLargeEmphasized)

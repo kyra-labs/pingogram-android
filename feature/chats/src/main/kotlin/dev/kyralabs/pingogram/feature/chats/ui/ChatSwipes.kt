@@ -6,12 +6,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.CompactChatListRepository
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
 import dev.kyralabs.pingogram.core.domain.repository.SwipeAction
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -21,9 +22,13 @@ import javax.inject.Inject
  * [changesFolder], rows do not swipe: swiping the list shows the folder tab beside the selected one ([folderSwipe]).
  * It carries the chat list's other device settings too, as the same settings hold them: whether the folder tabs end
  * in "Edit folders" ([editFoldersButton], Appearance → Chat list → "Edit folders button", on by default), and whether
- * rows show the kind of chat before its name ([chatTypeIcons], "Chat type icons", on by
- * default), what the folder tabs show ([folderTabStyle], "Folder tabs", their names by default), and whether the
- * Channel feed's tab starts them ([feedTab], "Show Feed tab", on by default).
+ * rows show the kind of chat before its name ([chatTypeIcons], "Chat type icons", on by default), what the folder
+ * tabs show ([folderTabStyle], "Folder tabs", their names by default), and whether they show their unread counts
+ * ([folderCounters], "Unread counters", on by default), whether those counters include muted chats
+ * ([folderCountersIncludeMuted], off by default), whether the folder tabs sit at the bottom of the chat list
+ * ([folderTabsAtBottom], off by default), and whether the header offers Drafts ([draftsButton],
+ * Settings → Chats → "Drafts button", on by default), and whether rows are compact ([compact], Settings → Chats →
+ * "Compact chat list", off by default, `REQUIREMENTS.md` FR-X19).
  */
 @Immutable
 data class ChatSwipes(
@@ -33,7 +38,11 @@ data class ChatSwipes(
     val editFoldersButton: Boolean = true,
     val chatTypeIcons: Boolean = true,
     val folderTabStyle: FolderTabStyle = FolderTabStyle.Text,
-    val feedTab: Boolean = true,
+    val folderCounters: Boolean = true,
+    val folderCountersIncludeMuted: Boolean = false,
+    val folderTabsAtBottom: Boolean = false,
+    val draftsButton: Boolean = true,
+    val compact: Boolean = false,
 )
 
 /**
@@ -42,26 +51,33 @@ data class ChatSwipes(
  */
 internal val LocalChatSwipes = staticCompositionLocalOf { ChatSwipes() }
 
-/** The chat list's swipes, read from the device's settings ([ChatListSettingsRepository]) for its route to pass on. */
+/**
+ * The chat list's swipes, read from the device's settings ([ChatListSettingsRepository], and whether rows are compact
+ * from [CompactChatListRepository]) for its route to pass on.
+ */
 @HiltViewModel
 class ChatSwipesViewModel
     @Inject
     constructor(
         repository: ChatListSettingsRepository,
+        compactRepository: CompactChatListRepository,
     ) : ViewModel() {
         val swipes: StateFlow<ChatSwipes> =
-            repository.settings
-                .map {
-                    ChatSwipes(
-                        start = it.startSwipe,
-                        end = it.endSwipe,
-                        changesFolder = it.swipeChangesFolder,
-                        editFoldersButton = it.showEditFoldersButton,
-                        chatTypeIcons = it.showChatTypeIcons,
-                        folderTabStyle = it.folderTabStyle,
-                        feedTab = it.showFeedTab,
-                    )
-                }.distinctUntilChanged()
+            combine(repository.settings, compactRepository.enabled) { settings, compact ->
+                ChatSwipes(
+                    start = settings.startSwipe,
+                    end = settings.endSwipe,
+                    changesFolder = settings.swipeChangesFolder,
+                    editFoldersButton = settings.showEditFoldersButton,
+                    chatTypeIcons = settings.showChatTypeIcons,
+                    folderTabStyle = settings.folderTabStyle,
+                    folderCounters = settings.showFolderTabCounters,
+                    folderCountersIncludeMuted = settings.folderTabCountersIncludeMuted,
+                    folderTabsAtBottom = settings.folderTabsAtBottom,
+                    draftsButton = settings.showDraftsButton,
+                    compact = compact,
+                )
+            }.distinctUntilChanged()
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatSwipes())
 
         private companion object {
@@ -83,6 +99,14 @@ internal fun ChatListItemModel.rowActionFor(swipe: SwipeAction): ChatRowAction? 
         SwipeAction.Mute -> either(ChatRowAction.Unmute, ChatRowAction.Mute)
         SwipeAction.Delete -> ChatRowAction.Delete.takeIf { it in actions }
         SwipeAction.None -> null
+    }
+
+/** Unread count shown on [this] folder tab under [swipes], or 0 while counters are off. */
+internal fun FolderTab.shownUnreadCount(swipes: ChatSwipes): Int =
+    when {
+        !swipes.folderCounters -> 0
+        swipes.folderCountersIncludeMuted -> allUnreadCount
+        else -> unreadCount
     }
 
 /** [first] where the row has it, else [second] where it has that, else nothing. */

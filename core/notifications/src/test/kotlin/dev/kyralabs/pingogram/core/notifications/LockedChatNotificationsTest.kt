@@ -150,6 +150,32 @@ class LockedChatNotificationsTest {
         }
 
     @Test
+    fun `the summary counts the locked chats as the one message their notification says`() =
+        runTest {
+            val harness = started()
+            harness.client.emit(updateNewChat(chat(id = 200, title = "Climbing")))
+            harness.client.emit(updateNewChat(chat(id = 300, title = "Grace Hopper")))
+            harness.chatLock.lock(setOf(100L, 200L))
+            runCurrent()
+
+            listOf(100L to 3, 200L to 4, 300L to 2).forEachIndexed { index, (chatId, unread) ->
+                harness.client.emit(
+                    updateNotificationGroup(
+                        groupId = 7 + index,
+                        chatId = chatId,
+                        added = listOf(messageNotification(id = index + 1, message = message(chatId = chatId))),
+                        totalCount = unread,
+                    ),
+                )
+            }
+            runCurrent()
+
+            // Grace's 2 messages, and 1 for both locked chats: not their 7, nor that two chats are behind them.
+            val summary = checkNotNull(harness.summary())
+            assertEquals("3 new messages", summary.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        }
+
+    @Test
     fun `its tap opens the locked chats, naming no chat`() =
         runTest {
             val harness = started()

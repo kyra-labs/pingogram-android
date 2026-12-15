@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.res.Resources
 import android.os.Build
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -17,10 +18,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
+import dev.kyralabs.pingogram.core.ui.component.LocalMiniAppSettingsLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
+import dev.kyralabs.pingogram.core.ui.link.rememberAppUriHandler
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
 import dev.kyralabs.pingogram.core.ui.sticker.rememberCustomEmojiRenderer
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -28,6 +32,9 @@ import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.feature.profile.R
+import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteDialog
+import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteSlot
+import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -38,7 +45,9 @@ import kotlinx.coroutines.launch
  * shared media's photos, videos and GIFs open in the media viewer through [onOpenMedia], its files, songs and voice
  * messages in the chat at their message through [onOpenMessage], and its links in the browser. The app navigates with
  * these, as features do not know each other. [onEditContact], where given, opens the contact editor for the user;
- * [onExportChat], where given, the export page of the private chat (`docs/adr/0021-chat-export.md`).
+ * [onExportChat], where given, the export page of the private chat (`docs/adr/0021-chat-export.md`); [onChatWallpaper],
+ * where given, the private chat's own wallpaper page (owner decision 2026-11-20); [onOpenMiniApp], where given, a bot's
+ * Mini App screen ("Open app"), which says Pingogram can't open it without.
  * Errors and what was done are snackbars; copied text goes to the clipboard (with a snackbar before Android 13, which
  * confirms copies itself), a phone number to the dialer (`ACTION_DIAL`, no permission), a username's link to the
  * system's share sheet. The dialogs, the note dialog and the report sheet show over the screen while the view model has
@@ -55,17 +64,23 @@ internal fun ProfileRoute(
     modifier: Modifier = Modifier,
     onEditContact: ((userId: Long) -> Unit)? = null,
     onExportChat: ((chatId: Long) -> Unit)? = null,
+    onChatWallpaper: ((chatId: Long) -> Unit)? = null,
     stories: ProfileStoriesSlot? = null,
     profileMusic: ProfileMusicSlot? = null,
     onChatDeleted: (() -> Unit)? = null,
+    onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
     viewModel: ProfileViewModel = hiltViewModel(),
+    notesViewModel: ChatNoteViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val media by viewModel.media.collectAsStateWithLifecycle()
+    val notes by notesViewModel.state.collectAsStateWithLifecycle()
+    // A person's private chat is the one the name and note belong to, once the profile knows it.
+    LaunchedEffect(media.chatId) { media.chatId?.let(notesViewModel::open) }
     val reportSheet by viewModel.reportSheet.collectAsStateWithLifecycle()
     val noteEditor by viewModel.noteEditor.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val uriHandler = LocalUriHandler.current
+    val uriHandler = rememberAppUriHandler()
     val currentOnOpenMedia by rememberUpdatedState(onOpenMedia)
     val currentOnOpenMessage by rememberUpdatedState(onOpenMessage)
     val mediaActions =
@@ -82,6 +97,7 @@ internal fun ProfileRoute(
         onOpenChat = onOpenChat,
         onOpenProfile = onOpenProfile,
         onChatDeleted = onChatDeleted ?: onBack ?: {},
+        onOpenMiniApp = onOpenMiniApp,
     )
     val userId = (state as? ProfileUiState.Content)?.header?.userId
     val exportChatId = (state as? ProfileUiState.Content)?.actions?.exportChatId
@@ -99,20 +115,26 @@ internal fun ProfileRoute(
             modifier = modifier,
             onEditContact = if (onEditContact != null && userId != null) ({ onEditContact(userId) }) else null,
             onExportChat = if (onExportChat != null && exportChatId != null) ({ onExportChat(exportChatId) }) else null,
+            onChatWallpaper =
+                if (onChatWallpaper != null && exportChatId != null) ({ onChatWallpaper(exportChatId) }) else null,
             snackbarHostState = snackbarHostState,
             stories = stories,
             profileMusic = profileMusic,
+            notes = ChatNoteSlot(notes, notesViewModel::onEvent).takeIf { hasLocalNotes(state) },
         )
     }
     ProfileDialogs((state as? ProfileUiState.Content)?.dialog, viewModel::onEvent)
     reportSheet?.let { ReportProfileSheet(it, viewModel.reportComment, viewModel::onEvent) }
     noteEditor?.let { ContactNoteDialog(it, viewModel::onEvent) }
+    notes.editor?.let { ChatNoteDialog(it, notesViewModel::onEvent) }
 }
 
 /**
  * Handles [effects]: chats and profiles open through [onOpenChat] and [onOpenProfile]; copied text goes to the
  * clipboard through [copyText], a phone number to the dialer through [dial], a link to the share sheet through
- * [share]; errors, blocking and reporting are snackbars, the newest replacing the one shown.
+ * [share]; errors, blocking and reporting are snackbars, the newest replacing the one shown; "Mini Apps are off" has
+ * "Settings" (Settings → Chats, `LocalMiniAppSettingsLauncher`), an outdated WebView "Update" (its app page,
+ * `LocalWebViewUpdateLauncher`), where the app gives them.
  */
 @Suppress("LongParameterList") // The effects, the snackbars, the navigation, and the platform actions tests replace.
 @Composable
@@ -122,6 +144,7 @@ internal fun ProfileEffects(
     onOpenChat: (chatId: Long) -> Unit,
     onOpenProfile: (userId: Long) -> Unit,
     onChatDeleted: () -> Unit = {},
+    onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
     copyText: Context.(text: String) -> Unit = Context::copyPlainText,
     dial: Context.(phoneNumber: String) -> Boolean = Context::dial,
     share: Context.(text: String) -> Unit = Context::shareText,
@@ -132,6 +155,9 @@ internal fun ProfileEffects(
     val currentOnOpenChat by rememberUpdatedState(onOpenChat)
     val currentOnOpenProfile by rememberUpdatedState(onOpenProfile)
     val currentOnChatDeleted by rememberUpdatedState(onChatDeleted)
+    val currentOnOpenMiniApp by rememberUpdatedState(onOpenMiniApp)
+    val openSettings by rememberUpdatedState(LocalMiniAppSettingsLauncher.current)
+    val update by rememberUpdatedState(LocalWebViewUpdateLauncher.current)
     LaunchedEffect(effects) {
         var snackbar: Job? = null
         effects.collect { effect ->
@@ -149,6 +175,10 @@ internal fun ProfileEffects(
 
                     is ProfileEffect.ShowError -> {
                         errorMessage(resources, effect.error, showDetails)
+                    }
+
+                    is ProfileEffect.MiniApp -> {
+                        resources.miniApp(effect, currentOnOpenMiniApp)
                     }
 
                     is ProfileEffect.CopyText -> {
@@ -181,7 +211,7 @@ internal fun ProfileEffects(
             if (message.isNotEmpty()) {
                 // Cancelling showSnackbar dismisses its snackbar.
                 snackbar?.cancel()
-                snackbar = launch { snackbarHostState.showSnackbar(message) }
+                snackbar = launch { snackbarHostState.showNotice(message, effect, resources, openSettings, update) }
             }
         }
     }
@@ -211,6 +241,55 @@ private fun Resources.notice(effect: ProfileEffect): String =
             ""
         }
     }
+
+/**
+ * A Mini App's effect: its screen opens through [open] (nothing where the app has none, a preview), with nothing to
+ * say; or a snackbar's text: Telegram's reason for a restricted bot, that Mini Apps are off, or that WebView needs an
+ * update.
+ */
+private fun Resources.miniApp(
+    effect: ProfileEffect,
+    open: ((MiniAppRoute) -> Unit)?,
+): String =
+    when (effect) {
+        is ProfileEffect.MiniAppRestricted -> {
+            effect.reason
+        }
+
+        is ProfileEffect.OpenMiniApp -> {
+            open?.invoke(effect.route)
+            ""
+        }
+
+        ProfileEffect.MiniAppsNeedWebView -> {
+            getString(R.string.profile_mini_apps_webview_outdated)
+        }
+
+        else -> {
+            getString(R.string.profile_mini_apps_off)
+        }
+    }
+
+/**
+ * Shows [message]; "Mini Apps are off" offers "Settings", which runs [openSettings] (Settings → Chats), an outdated
+ * WebView "Update", which runs [updateWebView] (its app page), where the app gives them.
+ */
+private suspend fun SnackbarHostState.showNotice(
+    message: String,
+    effect: ProfileEffect,
+    resources: Resources,
+    openSettings: (() -> Unit)?,
+    updateWebView: (() -> Unit)?,
+) {
+    val (labelId, action) =
+        when (effect) {
+            ProfileEffect.MiniAppsOff -> R.string.profile_mini_apps_settings to openSettings
+            ProfileEffect.MiniAppsNeedWebView -> R.string.profile_mini_apps_update_webview to updateWebView
+            else -> null to null
+        }
+    val label = action?.let { labelId?.let(resources::getString) }
+    if (showSnackbar(message, label) == SnackbarResult.ActionPerformed) action?.invoke()
+}
 
 /** What a snackbar says after copying, before Android 13. */
 private fun Resources.copied(what: CopiedText): String =
@@ -245,4 +324,14 @@ internal fun Context.shareText(text: String) {
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text)
     startActivity(Intent.createChooser(send, getString(R.string.profile_share_title)))
+}
+
+/**
+ * Whether the profile gets "On this phone" (`REQUIREMENTS.md` FR-X20): a bot's, or someone's who is not a contact;
+ * contacts keep Telegram's own name and note, and one's own profile and a deleted account have neither (owner
+ * decision 2026-11-25).
+ */
+internal fun hasLocalNotes(state: ProfileUiState): Boolean {
+    val actions = (state as? ProfileUiState.Content)?.actions ?: return false
+    return actions.isBot || actions.contact == ContactAction.Add
 }

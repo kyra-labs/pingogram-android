@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.calls.service
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,7 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.kyralabs.pingogram.feature.calls.ActiveCall
+import dev.kyralabs.pingogram.feature.calls.ActiveGroupCall
 import dev.kyralabs.pingogram.feature.calls.AudioRouteType
 import dev.kyralabs.pingogram.feature.calls.CallForeground
 import dev.kyralabs.pingogram.feature.calls.CallManager
@@ -26,10 +28,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -63,6 +65,9 @@ class CallService : Service() {
     private var camera = false
     private var screen = false
 
+    /** Whether it has entered the foreground: Android wants that before anything else, stopping included. */
+    private var foreground = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -80,16 +85,13 @@ class CallService : Service() {
             }.first { it }
             stop()
         }
-        // The camera's type comes and goes with the camera: startForeground again with the types it needs.
+        // The camera's type comes and goes with the camera: startForeground again with the types it needs. Before
+        // onStartCommand, whose startForeground has the type already, only noted.
         scope.launch {
-            combine(callManager.call, groupCallManager.call) { call, group ->
-                call?.video?.camera != null || group?.video?.camera != null
-            }.distinctUntilChanged()
-                .drop(1)
-                .collect { on ->
-                    camera = on
-                    promote()
-                }
+            cameraSends(callManager.call, groupCallManager.call).collect { on ->
+                camera = on
+                if (foreground) promote()
+            }
         }
     }
 
@@ -100,14 +102,17 @@ class CallService : Service() {
     ): Int {
         microphone = microphone || intent?.getBooleanExtra(EXTRA_MICROPHONE, false) == true
         if (intent?.hasExtra(EXTRA_SCREEN) == true) screen = intent.getBooleanExtra(EXTRA_SCREEN, false)
+        // At once, before looking anything up: a service started for the foreground that stops or waits first is a
+        // crash on Android 12+.
+        if (!foreground) runInForeground(notifications.immediate())
         scope.launch { promote() }
         return START_NOT_STICKY
     }
 
     /**
-     * Runs in the foreground with the call's notification and the types the call needs now. Android asks for it within
-     * a few seconds: the notification needs the caller's avatar, which TDLib usually has at once; a placeholder-free
-     * notification is never shown.
+     * Runs in the foreground with the call's notification and the types the call needs now, or stops once there is no
+     * call. The notification needs the caller's avatar, which TDLib usually has at once; until it is built, or if it
+     * cannot be, the first one stays.
      */
     private suspend fun promote() {
         val call = callManager.call.value?.takeIf { it.phase !is CallPhase.Ended }
@@ -119,13 +124,15 @@ class CallService : Service() {
         val notification =
             withTimeoutOrNull(BUILD_TIMEOUT) {
                 if (call != null) notifications.build(call) else group?.let { notifications.build(it) }
-            }
-        if (notification == null) {
-            stop()
-            return
-        }
+            } ?: return
+        runInForeground(notification)
+    }
+
+    private fun runInForeground(notification: Notification) {
+        foreground = true
         try {
             ServiceCompat.startForeground(this, CallNotifications.ID, notification, types())
+            CallServiceForeground.running.value = true
             // types() includes mediaProjection from Android 10 on: before, there are no types to wait for.
             ScreenCaptureForeground.running.value = screen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         } catch (
@@ -173,12 +180,16 @@ class CallService : Service() {
     }
 
     private fun stop() {
+        // Started for the foreground, it must have entered it before it stops.
+        if (!foreground) runInForeground(notifications.immediate())
+        CallServiceForeground.running.value = false
         setProximity(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        CallServiceForeground.running.value = false
         ScreenCaptureForeground.running.value = false
         setProximity(false)
         scope.cancel()
@@ -229,11 +240,16 @@ class CallService : Service() {
                     }
                 return reached && withTimeoutOrNull(SCREEN_TIMEOUT) { running.first { it == on } } != null
             }
-
-            override fun stop() {
-                context.stopService(Intent(context, CallService::class.java))
-            }
         }
+}
+
+/**
+ * Whether the call service runs in the foreground now: from the moment it gets there (starting it takes a moment, and
+ * from the background Android may refuse it) until it stops. Only then may [CallNotifications] post a call-style
+ * notification without a full-screen intent; Android refuses one otherwise.
+ */
+internal object CallServiceForeground {
+    val running = MutableStateFlow(false)
 }
 
 /** Whether the call service runs as `mediaProjection` now, which a screen's capture waits for. */
@@ -253,3 +269,15 @@ private fun ActiveCall.wantsProximity(): Boolean {
     val route = audio.route?.type
     return talking && (route == null || route == AudioRouteType.Earpiece)
 }
+
+/**
+ * Whether the camera sends now, in a call or a voice chat, from the first value on: an outgoing video call has it on
+ * before the service starts, and the service needs the `camera` type from the start.
+ */
+internal fun cameraSends(
+    call: Flow<ActiveCall?>,
+    group: Flow<ActiveGroupCall?>,
+): Flow<Boolean> =
+    combine(call, group) { oneToOne, voiceChat ->
+        oneToOne?.video?.camera != null || voiceChat?.video?.camera != null
+    }.distinctUntilChanged()

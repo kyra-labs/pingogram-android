@@ -6,7 +6,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
-import dev.kyralabs.pingogram.core.ui.component.LoadingIndicatorDelay
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -65,6 +64,14 @@ class ChatListScreenScreenshotTest(
         capture(ScreenshotVariant.Light, "fontScale200")
     }
 
+    /** At 200% font scale in the dark theme: the header's buttons keep their badges whole, over their top end. */
+    @Test
+    @Config(fontScale = FONT_SCALE_200)
+    fun fontScale200Dark() {
+        assumeTrue(stateName == "contentWithFolders")
+        capture(ScreenshotVariant.Dark, "fontScale200Dark")
+    }
+
     /** With Appearance → Chat list → "Edit folders button" off, the folder row ends at the tabs (owner, 2026-11-07). */
     @Test
     fun withoutEditFoldersButton() {
@@ -91,6 +98,53 @@ class ChatListScreenScreenshotTest(
     fun folderTabsIconsOnly() {
         assumeTrue(stateName == "contentWithFolders")
         capture(ScreenshotVariant.Dark, "folderTabsIconsOnly", ChatSwipes(folderTabStyle = FolderTabStyle.Icon))
+    }
+
+    /** The folder bar with "Unread counters" off (REQUIREMENTS.md FR-X10): names only, light and dark. */
+    @Test
+    fun folderTabsWithoutCountersLight() {
+        assumeTrue(stateName == "contentWithFolders")
+        capture(ScreenshotVariant.Light, "folderTabsWithoutCountersLight", ChatSwipes(folderCounters = false))
+    }
+
+    @Test
+    fun folderTabsWithoutCountersDark() {
+        assumeTrue(stateName == "contentWithFolders")
+        capture(ScreenshotVariant.Dark, "folderTabsWithoutCountersDark", ChatSwipes(folderCounters = false))
+    }
+
+    /** The folder bar with "Folder tabs" at "Icons" and no counters: no badges on the icons. */
+    @Test
+    fun folderTabsIconsOnlyWithoutCounters() {
+        assumeTrue(stateName == "contentWithFolders")
+        capture(
+            ScreenshotVariant.Light,
+            "folderTabsIconsOnlyWithoutCounters",
+            ChatSwipes(folderTabStyle = FolderTabStyle.Icon, folderCounters = false),
+        )
+    }
+
+    /**
+     * "Compact chat list" on (`REQUIREMENTS.md` FR-X19): smaller avatars on one-line rows, the preview after the name;
+     * the other goldens show it off, its default.
+     */
+    @Test
+    fun compactLight() {
+        assumeTrue(stateName == "content")
+        capture(ScreenshotVariant.Light, "compactLight", ChatSwipes(compact = true))
+    }
+
+    @Test
+    fun compactDark() {
+        assumeTrue(stateName == "content")
+        capture(ScreenshotVariant.Dark, "compactDark", ChatSwipes(compact = true))
+    }
+
+    @Test
+    @Config(fontScale = FONT_SCALE_200)
+    fun compactFontScale200() {
+        assumeTrue(stateName == "content")
+        capture(ScreenshotVariant.Light, "compactFontScale200", ChatSwipes(compact = true))
     }
 
     /** The header's Catch-up chip after the status line, from five chats to catch up on (owner decision 2026-11-15). */
@@ -142,8 +196,8 @@ class ChatListScreenScreenshotTest(
             }
         }
         composeRule.waitForIdle()
-        // A state that is still loading shows its indicator once loading takes a moment; the golden shows it then.
-        composeRule.mainClock.advanceTimeBy(LoadingIndicatorDelay.inWholeMilliseconds)
+        // The list still loading shows its indicator once loading takes a moment; the golden shows it then.
+        composeRule.mainClock.advanceTimeBy(ChatListLoadingDelay.inWholeMilliseconds)
         composeRule.waitForIdle()
         captureScreenRoboImage(goldenPath(javaClass, "$stateName.$name"))
     }

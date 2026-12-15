@@ -8,10 +8,54 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * What settings search looks through (`docs/DESIGN_SYSTEM.md` §13.9): every group's entries, Edit profile and the
- * user's QR code, then the pages above them ([SubPageEntries]).
+ * user's QR code, the pages above them ([SubPageEntries]), then single settings found by their own names
+ * ([SettingEntries]).
  */
 internal val SearchEntries: List<HomeEntry> by lazy {
-    HomeGroups.flatMap { it.entries } + AccountEntries + SubPageEntries
+    HomeGroups.flatMap { it.entries } + AccountEntries + SubPageEntries + SettingEntries
+}
+
+/**
+ * Settings that search finds by their own names, not only by their page's (owner decision 2026-11-23: every toggle of
+ * `REQUIREMENTS.md` §5.10): each with its page's title as its summary (where it is) and its page's icon. A tap opens
+ * the page it is on.
+ */
+internal val SettingEntries: List<HomeEntry> by lazy {
+    listOf(
+        setting(SettingsPage.PrivacySecurity, R.string.settings_incognito_keyboard),
+        setting(SettingsPage.PrivacySecurity, R.string.settings_privacy_screen),
+        setting(SettingsPage.PrivacySecurity, R.string.settings_clean_links),
+        setting(SettingsPage.PrivacySecurity, R.string.settings_send_typing_status),
+        setting(SettingsPage.PrivacySecurity, R.string.settings_share_phone_number),
+        setting(SettingsPage.PrivacySecurity, R.string.settings_birthdays_row),
+        setting(SettingsPage.ChatFolders, R.string.settings_folder_tab_counters),
+        setting(SettingsPage.ChatFolders, R.string.settings_folder_tab_counters_include_muted),
+        setting(SettingsPage.ChatFolders, R.string.settings_folder_tabs_at_bottom),
+        setting(SettingsPage.Chats, R.string.settings_send_silently),
+        setting(SettingsPage.Chats, R.string.settings_confirm_bot_commands),
+        setting(SettingsPage.Chats, R.string.settings_mini_apps),
+        setting(SettingsPage.Chats, R.string.settings_undo_redo),
+        setting(SettingsPage.Chats, R.string.settings_listen),
+        setting(SettingsPage.Chats, R.string.settings_drafts_button),
+        setting(SettingsPage.Chats, R.string.settings_catch_up),
+        setting(SettingsPage.Chats, R.string.settings_unanswered_button),
+        setting(SettingsPage.Chats, R.string.settings_compact_chat_list),
+        setting(SettingsPage.Chats, R.string.settings_notes_and_names),
+        setting(SettingsPage.Notifications, R.string.settings_daily_digest),
+        // foss only: found where the app offers it (SettingsSearchResults).
+        setting(SettingsPage.Notifications, R.string.settings_unified_push),
+        setting(SettingsPage.Appearance, R.string.settings_color_theme_chat_wallpaper),
+        setting(SettingsPage.Appearance, R.string.settings_shouts),
+        setting(SettingsPage.Stickers, R.string.settings_stickers_open_packs),
+    )
+}
+
+private fun setting(
+    page: SettingsPage,
+    @StringRes title: Int,
+): HomeEntry {
+    val parent = parentEntry(page)
+    return HomeEntry(HomeDestination.Page(page), title, parent.title, parent.icon)
 }
 
 /** Edit profile and the user's QR code, which the account card opens rather than a group. */
@@ -52,9 +96,12 @@ private fun subPageTitle(subPage: SettingsSubPage): Int =
     when (subPage) {
         SettingsSubPage.ColorTheme -> R.string.settings_color_theme
         SettingsSubPage.ChatAppearance -> R.string.settings_chat_appearance
+        SettingsSubPage.ChatWallpaper -> R.string.settings_chat_wallpaper_row
         SettingsSubPage.DoubleTapReaction -> R.string.settings_double_tap
         SettingsSubPage.SwipeActions -> R.string.settings_swipe_actions
         SettingsSubPage.ChatsShownFirst -> R.string.shown_first_title
+        SettingsSubPage.MutedWords -> R.string.settings_muted_words
+        SettingsSubPage.Cleanup -> R.string.settings_cleanup
         SettingsSubPage.Snippets -> R.string.settings_snippets
         SettingsSubPage.Transcription -> R.string.settings_transcription
         SettingsSubPage.RaiseToListen -> R.string.settings_raise_to_listen

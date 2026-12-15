@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.navigation.ChatRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.ProfileRoute
 import dev.kyralabs.pingogram.feature.chat.navigation.navigateToChatExport
+import dev.kyralabs.pingogram.feature.chats.navigation.addMembersScreen
 import dev.kyralabs.pingogram.feature.contacts.navigation.navigateToEditContact
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToNewStoryAlbum
@@ -17,11 +18,13 @@ import dev.kyralabs.pingogram.feature.media.navigation.navigateToProfileStoryVie
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToStoryAlbum
 import dev.kyralabs.pingogram.feature.media.profilemusic.ProfileMusicSection
 import dev.kyralabs.pingogram.feature.media.storyalbum.rememberProfileStoriesItems
+import dev.kyralabs.pingogram.feature.miniapp.navigation.navigateToMiniApp
 import dev.kyralabs.pingogram.feature.profile.navigation.chatInfoScreens
 import dev.kyralabs.pingogram.feature.profile.navigation.pollStatisticsScreen
 import dev.kyralabs.pingogram.feature.profile.navigation.popBackStackAfterGroupChange
 import dev.kyralabs.pingogram.feature.profile.navigation.profileScreen
 import dev.kyralabs.pingogram.feature.profile.ui.ProfileStoriesSlot
+import dev.kyralabs.pingogram.feature.settings.navigation.navigateToChatWallpaper
 
 /**
  * A user's profile (`REQUIREMENTS.md` FR-P2), pushed above the screen it is opened from. Its "Message" returns to the
@@ -30,7 +33,8 @@ import dev.kyralabs.pingogram.feature.profile.ui.ProfileStoriesSlot
  * ([besideList], [navigateToChat]) and is pushed above the profile on others, so back returns to the profile. Another
  * profile and a photo, video or GIF in the media viewer are pushed above it. "Add to contacts" and "Edit contact" push
  * the contact editor (`EditContactRoute`, `feature:contacts`) above it, "Export chat" the export page
- * (`ChatExportRoute`, `feature:chat`). Its Stories tab is `feature:media`'s, a story or an album opening above it.
+ * (`ChatExportRoute`, `feature:chat`), "Wallpaper for this chat" the chat's own wallpaper (`ChatWallpaperRoute`,
+ * `feature:settings`). Its Stories tab is `feature:media`'s, a story or an album opening above it.
  */
 internal fun NavGraphBuilder.profile(
     navController: NavHostController,
@@ -42,14 +46,16 @@ internal fun NavGraphBuilder.profile(
         onOpenProfile = { userId -> navController.navigateToProfile(userId) },
         onOpenMedia = { chatId, messageId -> navController.navigateToMediaViewer(chatId, messageId) },
         onOpenMessage = { chatId, messageId ->
-            navController.navigateToChat(chatId, messageId, besideList = besideList.value)
+            navController.navigateToChat(chatId, messageId, inPane = besideList.value)
         },
         onEditContact = { userId -> navController.navigateToEditContact(userId) },
         onExportChat = { chatId -> navController.navigateToChatExport(chatId) },
+        onChatWallpaper = { chatId -> navController.navigateToChatWallpaper(chatId) },
         stories = profileStories(navController),
         profileMusic = { userId, isSelf, modifier -> ProfileMusicSection(userId, isSelf, modifier) },
         // Deleting the chat with a deleted account takes the conversation below with it.
         onChatDeleted = { navController.popBackStackToChats() },
+        onOpenMiniApp = navController::navigateToMiniApp,
     )
 }
 
@@ -68,14 +74,14 @@ private fun NavHostController.openChatFromProfile(
 ) {
     val below = previousBackStackEntry
     val isBelow = below?.destination?.hasRoute<ChatRoute>() == true && below.toRoute<ChatRoute>().chatId == chatId
-    if (isBelow) popBackStack() else navigateToChat(chatId, besideList = besideList)
+    if (isBelow) popBackStack() else navigateToChat(chatId, inPane = besideList)
 }
 
 /**
  * The info page of a group or channel and the pages it opens (`REQUIREMENTS.md` FR-P3, FR-P4), each pushed above the
- * one before. A profile it names is pushed above it; a chat opens as from a profile ([besideList]), and so does the
- * shared media. Once the user left or deleted the chat, the back stack returns to the chat list, as the conversation
- * below is gone.
+ * one before, adding people (`:feature:chats`) among them. A profile it names is pushed above it; a chat opens as from
+ * a profile ([besideList]), and so does the shared media. Once the user left or deleted the chat, the back stack
+ * returns to the chat list, as the conversation below is gone.
  */
 internal fun NavGraphBuilder.chatInfo(
     navController: NavHostController,
@@ -89,10 +95,14 @@ internal fun NavGraphBuilder.chatInfo(
         onOpenProfile = { userId -> navController.navigateToProfile(userId) },
         onOpenMedia = { chatId, messageId -> navController.navigateToMediaViewer(chatId, messageId) },
         onOpenMessage = { chatId, messageId ->
-            navController.navigateToChat(chatId, messageId, besideList = besideList.value)
+            navController.navigateToChat(chatId, messageId, inPane = besideList.value)
         },
         onSaved = { navController.popBackStackAfterGroupChange() },
         stories = profileStories(navController),
+    )
+    addMembersScreen(
+        onBack = { navController.popBackStack() },
+        onDone = { navController.popBackStackAfterGroupChange() },
     )
 }
 

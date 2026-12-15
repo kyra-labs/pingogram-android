@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -21,12 +22,16 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.theme.sizes
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 
 /** Where the row of long-pressed message [messageId] was in the window ([bounds]) when its actions were asked for. */
 @Immutable
 internal data class LiftAnchor(
     val messageId: Long,
     val bounds: Rect,
+    /** Whether the privacy screen hides the message now, read as its row's changes; nothing hidden by default. */
+    val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
 )
 
 /**
@@ -38,6 +43,10 @@ internal data class LiftAnchor(
  * explores by touch (TalkBack), and in windows shorter than `sizes.messageMenuMinWindowHeight` (phones in landscape),
  * where the message, its reactions and its menu would not fit together. Without [accessibility] and [window] (previews,
  * tests), every long press lifts.
+ *
+ * Where it [showsPartMenus] (the conversation and its pinned page), a long press on a link or a bot's button of a
+ * message opens that part's own menu instead ([link]), and a tap on a link of a message's text that would leave
+ * Pingogram asks first ([tappedLink]).
  */
 @Stable
 internal class MessageLiftState(
@@ -45,7 +54,12 @@ internal class MessageLiftState(
     private val accessibility: AccessibilityManager? = null,
     private val window: WindowInfo? = null,
     private val minWindowHeight: Int = 0,
+    val showsPartMenus: Boolean = false,
 ) {
+    /** The link whose menu a long press opened ([showLink]), until it closes; null for none. */
+    var link by mutableStateOf<PressedPart.Link?>(null)
+        private set
+
     /** The lifted message, until its actions close; null when they open in their sheet. */
     var anchor by mutableStateOf(anchor)
         private set
@@ -65,18 +79,47 @@ internal class MessageLiftState(
 
     /**
      * Lifts message [messageId] from [bounds], its row in the window, where the floating menu suits the window. A key
-     * or a mouse asked for it if [takesFocus]; [returnFocus], where a key did, gives the focus back to the message.
+     * or a mouse asked for it if [takesFocus]; [returnFocus], where a key did, gives the focus back to the message. Its
+     * copy stays hidden while its row's [privacy] says so (`REQUIREMENTS.md` FR-X25).
      */
     fun lift(
         messageId: Long,
         bounds: Rect?,
         takesFocus: Boolean = false,
         returnFocus: (() -> Unit)? = null,
+        privacy: () -> PrivacyHiding = { PrivacyHiding.None },
     ) {
-        val lifted = bounds?.takeIf { canLift() }?.let { LiftAnchor(messageId, it) }
+        val lifted = bounds?.takeIf { canLift() }?.let { LiftAnchor(messageId, it, privacy) }
         anchor = lifted
         this.takesFocus = lifted != null && takesFocus
         this.returnFocus = returnFocus.takeIf { lifted != null }
+    }
+
+    /**
+     * The link of a message's text that was tapped, which "Open this link?" asks about ([TappedLinkDialog]) until it
+     * closes; null for none.
+     */
+    var tappedLink by mutableStateOf<String?>(null)
+        private set
+
+    /** Asks whether to open [url], a link of a message's text that was tapped. */
+    fun askToOpen(url: String) {
+        tappedLink = url
+    }
+
+    /** "Open this link?" is gone. */
+    fun closeTappedLink() {
+        tappedLink = null
+    }
+
+    /** Opens the menu of [link], at the link. */
+    fun showLink(link: PressedPart.Link) {
+        this.link = link
+    }
+
+    /** The link's menu is gone. */
+    fun closeLink() {
+        link = null
     }
 
     /** The menu is gone: nothing lifted, nothing blurred, and the focus back where a key had it. */
@@ -96,7 +139,7 @@ internal class MessageLiftState(
     }
 }
 
-/** The conversation's [MessageLiftState], aware of screen readers and of the window's height. */
+/** The conversation's [MessageLiftState], aware of screen readers and of the window's height, with links' menus. */
 @Composable
 internal fun rememberMessageLiftState(): MessageLiftState {
     val context = LocalContext.current
@@ -108,6 +151,7 @@ internal fun rememberMessageLiftState(): MessageLiftState {
             accessibility = context.getSystemService(AccessibilityManager::class.java),
             window = window,
             minWindowHeight = with(density) { minHeight.roundToPx() },
+            showsPartMenus = true,
         )
     }
 }
@@ -131,3 +175,18 @@ internal fun Modifier.blurBehindMenu(
             clip = false
         }
     }
+
+/**
+ * [content] with its endless animations held still while the floating menu shows over it ([LocalAnimationsPaused]):
+ * the blur ([blurBehindMenu]) is then drawn once, not again for every frame of a sticker or the typing dots. A pause
+ * from around it holds them too.
+ */
+@Composable
+internal fun PausedUnderMenu(
+    lift: MessageLiftState,
+    content: @Composable () -> Unit,
+) {
+    val outer = LocalAnimationsPaused.current
+    val paused = remember(lift, outer) { { lift.visibility > 0f || outer() } }
+    CompositionLocalProvider(LocalAnimationsPaused provides paused, content = content)
+}

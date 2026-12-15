@@ -49,7 +49,6 @@ import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
-import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.ui.theme.isDark
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -64,19 +63,18 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The page's groups: the sample conversation ([ChatPreview]), "Light and dark" with the three
  * modes as cards ([ThemeModeCards]) and AMOLED black, "Colors" with every color theme as a chip in a row that scrolls
- * sideways ([ColorThemeRow]) and the contrast, "Chat list" ([ChatListGroup]), and "Chats" with the group bubbles and
- * the Chat appearance row, whose page holds the message text size.
+ * sideways ([ColorThemeRow]) and the contrast, "Chat list" ([ChatListGroup]), and "Chats" with the group bubbles, the
+ * Chat appearance row, whose page holds the message text size, and the Chat wallpaper row ([ChatWallpaperItem]).
  */
-@Suppress("LongParameterList") // The settings, the chat list's, the events, the pages and what the device offers.
 @Composable
 internal fun AppearanceContent(
-    settings: AppearanceSettings,
-    chatList: ChatListSettings,
+    state: AppearanceUiState.Content,
     onEvent: (AppearanceEvent) -> Unit,
     pages: AppearancePages,
     wallpaperSchemes: WallpaperSchemes?,
     systemContrast: Contrast?,
 ) {
+    val settings = state.settings
     SettingsGroup {
         item { shapes -> SettingsSegment(shapes) { ChatPreview(Modifier.clip(shapes.shape)) } }
     }
@@ -115,12 +113,19 @@ internal fun AppearanceContent(
             )
         }
     }
-    ChatListGroup(chatList, onEvent)
+    ChatListGroup(state.chatList, onEvent)
     SettingsGroup(title = stringResource(R.string.settings_section_chats)) {
         item { shapes ->
             GroupBubblesSegment(settings.chat.groupBubbles, shapes) { onEvent(AppearanceEvent.SetGroupBubbles(it)) }
         }
+        item { shapes -> ShoutsItem(settings.chat.shouts, shapes) { onEvent(AppearanceEvent.SetShouts(it)) } }
+        item { shapes ->
+            ChatHeaderSegment(settings.chat.headerStyle, shapes) { onEvent(AppearanceEvent.SetChatHeaderStyle(it)) }
+        }
         item { shapes -> ChatAppearanceItem(settings.chat, shapes, pages.onOpenChatAppearance) }
+        item { shapes ->
+            ChatWallpaperItem(settings.chat.wallpaper, state.wallpapers, shapes, pages.onOpenWallpaper)
+        }
     }
 }
 
@@ -198,7 +203,7 @@ private fun ColorThemeCaption(
         val name = selected.name()
         val status =
             when {
-                !wallpaperAvailable -> null
+                !wallpaperAvailable || selected == ColorThemeOption.ChatWallpaper -> null
                 selected == ColorThemeOption.Wallpaper -> stringResource(R.string.settings_wallpaper_colors_on)
                 else -> stringResource(R.string.settings_wallpaper_colors_off)
             }
@@ -221,7 +226,7 @@ private fun ColorThemeCaption(
 }
 
 /**
- * "Group bubbles" (§13.6) in one segment: its name over what the chosen option does, then Automatic, Vivid and Tinted
+ * "Group bubbles" (§13.6) in one segment: its name over what the chosen option does, then Default, Tinted and Vibrant
  * as a connected button group ([ChoiceRow]).
  */
 @Composable
@@ -253,18 +258,21 @@ private fun GroupBubblesSegment(
     }
 }
 
-private val GroupBubbleOptions = persistentListOf(GroupBubbles.Automatic, GroupBubbles.Vivid, GroupBubbles.Tinted)
+private val GroupBubbleOptions = persistentListOf(GroupBubbles.Default, GroupBubbles.Tinted, GroupBubbles.Vibrant)
 
 private fun GroupBubbles.labelRes(): Int =
     when (this) {
-        GroupBubbles.Automatic -> R.string.settings_group_bubbles_automatic
-        GroupBubbles.Vivid -> R.string.settings_group_bubbles_vivid
+        GroupBubbles.Default -> R.string.settings_group_bubbles_default
         GroupBubbles.Tinted -> R.string.settings_group_bubbles_tinted
+        GroupBubbles.Vibrant -> R.string.settings_group_bubbles_vivid
     }
 
 private fun GroupBubbles.summaryRes(): Int =
     when (this) {
-        GroupBubbles.Automatic -> R.string.settings_group_bubbles_automatic_summary
-        GroupBubbles.Vivid -> R.string.settings_group_bubbles_vivid_summary
+        GroupBubbles.Default -> R.string.settings_group_bubbles_default_summary
+
         GroupBubbles.Tinted -> R.string.settings_group_bubbles_tinted_summary
+
+        // Kept under the old key, so the translations of "Vivid" stay.
+        GroupBubbles.Vibrant -> R.string.settings_group_bubbles_vivid_summary
     }

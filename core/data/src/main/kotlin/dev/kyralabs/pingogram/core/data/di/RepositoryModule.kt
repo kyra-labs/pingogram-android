@@ -16,10 +16,15 @@ import dev.kyralabs.pingogram.core.data.repository.DefaultAppLockRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultAutoDownloadPolicy
 import dev.kyralabs.pingogram.core.data.repository.DefaultChatLockRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultPowerSavingPolicy
+import dev.kyralabs.pingogram.core.data.repository.FileBirthdayReminderRepository
 import dev.kyralabs.pingogram.core.data.repository.FileBookmarkRepository
+import dev.kyralabs.pingogram.core.data.repository.FileChatNoteRepository
+import dev.kyralabs.pingogram.core.data.repository.FileChatOpeningsRepository
+import dev.kyralabs.pingogram.core.data.repository.FileMiniAppConsentRepository
 import dev.kyralabs.pingogram.core.data.repository.FileReminderRepository
 import dev.kyralabs.pingogram.core.data.repository.FileSnippetRepository
 import dev.kyralabs.pingogram.core.data.repository.FileTranscriptRepository
+import dev.kyralabs.pingogram.core.data.repository.FileUnansweredDismissalRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibAccentColorRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibAccountFreezeRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibAccountRepository
@@ -27,15 +32,16 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibAiTextRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibArchiveSettingsRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibAttachmentRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibAuthRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibBirthdayRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibBlockListRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibBotButtonRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibBotInfoRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibCallHistoryRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibCallRepository
-import dev.kyralabs.pingogram.core.data.repository.TdlibChannelFeedRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatActionBarRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatActionRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatBoostRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibChatCountRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatCreationRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatEventLogRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatExportRepository
@@ -58,6 +64,8 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibCountryRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibCustomEmojiRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibDataOptionsRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibDirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibDownloadsRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibEmojiSearchRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileStreamRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibForumTopicRepository
@@ -78,6 +86,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibMessageActionRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibMessageInteractionRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibMessageRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibMessageThreadRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibMiniAppRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibNetworkUsageRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibNotificationRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibNotificationSettingsRepository
@@ -117,6 +126,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibSuggestedPostRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibTransferRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibTranslationRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibTwoStepVerificationRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibUnreadPostsRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserProfileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibVideoNoteRepository
@@ -133,16 +143,18 @@ import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.domain.repository.AuthRepository
 import dev.kyralabs.pingogram.core.domain.repository.AutoDownloadPolicy
 import dev.kyralabs.pingogram.core.domain.repository.BatterySaverRepository
+import dev.kyralabs.pingogram.core.domain.repository.BirthdayReminderRepository
+import dev.kyralabs.pingogram.core.domain.repository.BirthdayRepository
 import dev.kyralabs.pingogram.core.domain.repository.BlockListRepository
 import dev.kyralabs.pingogram.core.domain.repository.BookmarkRepository
 import dev.kyralabs.pingogram.core.domain.repository.BotButtonRepository
 import dev.kyralabs.pingogram.core.domain.repository.BotInfoRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallHistoryRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallRepository
-import dev.kyralabs.pingogram.core.domain.repository.ChannelFeedRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionBarRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatBoostRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatCreationRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatEventLogRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatExportRepository
@@ -151,6 +163,8 @@ import dev.kyralabs.pingogram.core.domain.repository.ChatFolderRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatJoinRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatMediaRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatNoteRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatOpeningsRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatSettingsRepository
@@ -170,7 +184,9 @@ import dev.kyralabs.pingogram.core.domain.repository.DeviceContactsRepository
 import dev.kyralabs.pingogram.core.domain.repository.DeviceLanguageDetector
 import dev.kyralabs.pingogram.core.domain.repository.DeviceLocationRepository
 import dev.kyralabs.pingogram.core.domain.repository.DirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.domain.repository.DownloadsRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiCatalogRepository
+import dev.kyralabs.pingogram.core.domain.repository.EmojiSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileStreamRepository
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
@@ -191,6 +207,8 @@ import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageInteractionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageThreadRepository
+import dev.kyralabs.pingogram.core.domain.repository.MiniAppConsentRepository
+import dev.kyralabs.pingogram.core.domain.repository.MiniAppRepository
 import dev.kyralabs.pingogram.core.domain.repository.NetworkRepository
 import dev.kyralabs.pingogram.core.domain.repository.NetworkUsageRepository
 import dev.kyralabs.pingogram.core.domain.repository.NotificationRepository
@@ -237,6 +255,8 @@ import dev.kyralabs.pingogram.core.domain.repository.TranscriptRepository
 import dev.kyralabs.pingogram.core.domain.repository.TransferRepository
 import dev.kyralabs.pingogram.core.domain.repository.TranslationRepository
 import dev.kyralabs.pingogram.core.domain.repository.TwoStepVerificationRepository
+import dev.kyralabs.pingogram.core.domain.repository.UnansweredDismissalRepository
+import dev.kyralabs.pingogram.core.domain.repository.UnreadPostsRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserProfileRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.VideoNoteRepository
@@ -256,6 +276,9 @@ import dev.kyralabs.pingogram.core.domain.repository.WelcomeMessageRepository
 interface RepositoryModule {
     @Binds
     fun authRepository(repository: TdlibAuthRepository): AuthRepository
+
+    @Binds
+    fun chatCountRepository(repository: TdlibChatCountRepository): ChatCountRepository
 
     @Binds
     fun chatLockRepository(repository: DefaultChatLockRepository): ChatLockRepository
@@ -336,7 +359,7 @@ interface RepositoryModule {
     fun mentionRepository(repository: TdlibMentionRepository): MentionRepository
 
     @Binds
-    fun channelFeedRepository(repository: TdlibChannelFeedRepository): ChannelFeedRepository
+    fun unreadPostsRepository(repository: TdlibUnreadPostsRepository): UnreadPostsRepository
 
     @Binds
     fun contactRepository(repository: TdlibContactRepository): ContactRepository
@@ -429,6 +452,9 @@ interface RepositoryModule {
     fun quickReactionRepository(repository: TdlibQuickReactionRepository): QuickReactionRepository
 
     @Binds
+    fun birthdayRepository(repository: TdlibBirthdayRepository): BirthdayRepository
+
+    @Binds
     fun connectedWebsiteRepository(repository: TdlibConnectedWebsiteRepository): ConnectedWebsiteRepository
 
     @Binds
@@ -486,6 +512,12 @@ interface RepositoryModule {
     fun inlineBotRepository(repository: TdlibInlineBotRepository): InlineBotRepository
 
     @Binds
+    fun miniAppRepository(repository: TdlibMiniAppRepository): MiniAppRepository
+
+    @Binds
+    fun miniAppConsentRepository(repository: FileMiniAppConsentRepository): MiniAppConsentRepository
+
+    @Binds
     fun secretChatRepository(repository: TdlibSecretChatRepository): SecretChatRepository
 
     @Binds
@@ -519,6 +551,9 @@ interface RepositoryModule {
     fun callHistoryRepository(repository: TdlibCallHistoryRepository): CallHistoryRepository
 
     @Binds
+    fun downloadsRepository(repository: TdlibDownloadsRepository): DownloadsRepository
+
+    @Binds
     fun groupCallRepository(repository: TdlibGroupCallRepository): GroupCallRepository
 
     @Binds
@@ -535,6 +570,9 @@ interface RepositoryModule {
 
     @Binds
     fun stickerRepository(repository: TdlibStickerRepository): StickerRepository
+
+    @Binds
+    fun emojiSearchRepository(repository: TdlibEmojiSearchRepository): EmojiSearchRepository
 
     @Binds
     fun savedGifRepository(repository: TdlibSavedGifRepository): SavedGifRepository
@@ -559,6 +597,18 @@ interface RepositoryModule {
 
     @Binds
     fun reminderRepository(repository: FileReminderRepository): ReminderRepository
+
+    @Binds
+    fun birthdayReminderRepository(repository: FileBirthdayReminderRepository): BirthdayReminderRepository
+
+    @Binds
+    fun chatNoteRepository(repository: FileChatNoteRepository): ChatNoteRepository
+
+    @Binds
+    fun unansweredDismissalRepository(repository: FileUnansweredDismissalRepository): UnansweredDismissalRepository
+
+    @Binds
+    fun chatOpeningsRepository(repository: FileChatOpeningsRepository): ChatOpeningsRepository
 
     @Binds
     fun bookmarkRepository(repository: FileBookmarkRepository): BookmarkRepository

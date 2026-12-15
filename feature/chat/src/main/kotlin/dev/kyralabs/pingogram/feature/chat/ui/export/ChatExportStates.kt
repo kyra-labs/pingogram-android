@@ -12,7 +12,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.domain.model.ChatExportError
 import dev.kyralabs.pingogram.core.domain.model.ChatExportResult
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.resolve
@@ -148,8 +148,7 @@ internal fun DoneState(
             }
         }.joinToString("\n")
     EmptyState(
-        illustration = MaterialShapes.Cookie9Sided,
-        icon = UiR.drawable.ic_check,
+        scene = Illustrations.s11,
         title = stringResource(R.string.chat_export_done_title),
         body = body,
         modifier = modifier,
@@ -191,7 +190,7 @@ internal fun FailedState(
     )
 }
 
-/** An error: an [EmptyState] on `Cookie4Sided` in `errorContainer`, with [action]. */
+/** An error: an [EmptyState] with the error scene (s06), with [action]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ErrorState(
@@ -202,13 +201,10 @@ internal fun ErrorState(
     modifier: Modifier = Modifier,
 ) {
     EmptyState(
-        illustration = MaterialShapes.Cookie4Sided,
-        icon = UiR.drawable.ic_error,
+        scene = Illustrations.s06,
         title = title,
         body = body,
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        iconColor = MaterialTheme.colorScheme.onErrorContainer,
         action = {
             Button(onClick = onAction, shapes = ButtonDefaults.shapes()) {
                 Text(action, style = MaterialTheme.typography.labelLargeEmphasized)
@@ -225,8 +221,7 @@ internal fun NotAllowedState(
     modifier: Modifier = Modifier,
 ) {
     EmptyState(
-        illustration = MaterialShapes.Cookie9Sided,
-        icon = UiR.drawable.ic_lock,
+        scene = Illustrations.s41,
         title = stringResource(R.string.chat_export_not_allowed_title),
         body = stringResource(if (isSecretChat) R.string.chat_export_secret_chat else R.string.chat_export_protected),
         modifier = modifier,

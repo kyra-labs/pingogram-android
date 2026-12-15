@@ -46,7 +46,7 @@ internal fun UnreadTopicsBadge(
                 contentDescription = null,
                 modifier = Modifier.size(MaterialTheme.sizes.badgeIcon),
             )
-            Text(unreadCountText(count))
+            RollingCount(count)
         }
     }
 }

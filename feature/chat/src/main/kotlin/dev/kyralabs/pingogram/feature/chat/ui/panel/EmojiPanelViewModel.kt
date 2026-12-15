@@ -11,14 +11,19 @@ import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.domain.model.EmojiGroup
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.model.StickerSetSummary
+import dev.kyralabs.pingogram.core.domain.repository.CustomEmojiRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiCatalogRepository
+import dev.kyralabs.pingogram.core.domain.repository.EmojiSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.InlineBotRepository
 import dev.kyralabs.pingogram.core.domain.repository.RecentEmojiRepository
 import dev.kyralabs.pingogram.core.domain.repository.SavedGifRepository
 import dev.kyralabs.pingogram.core.domain.repository.StickerRepository
+import dev.kyralabs.pingogram.core.domain.repository.StickerSetRepository
 import dev.kyralabs.pingogram.core.domain.repository.StickerSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,7 +48,8 @@ import kotlinx.coroutines.launch
  * - **Opening** ([EmojiPanelEvent.Opened]): nothing loads until the panel first opens, then both tabs load at once,
  *   so switching between them never waits.
  * - **Emoji**: the bundled catalog ([EmojiCatalogRepository], without what the device cannot draw) after the recent
- *   emoji ([RecentEmojiRepository]), which a picked emoji joins first ([EmojiPanelEvent.EmojiPicked]).
+ *   emoji ([RecentEmojiRepository]), which a picked emoji joins first ([EmojiPanelEvent.EmojiPicked]); and the user's
+ *   emoji packs for a Telegram Premium subscriber ([PanelEmojiPacks], loaded as [EmojiPanelEvent.PacksVisible] says).
  * - **Stickers**: the favorite and recent stickers and the installed sets ([StickerRepository]), each following its
  *   changes. A set's stickers load when its section comes near the screen ([EmojiPanelEvent.SetsVisible]), the first
  *   [PRELOADED_SETS] sets at once; meanwhile it shows as many placeholders as it has stickers. A set that fails to
@@ -51,13 +57,14 @@ import kotlinx.coroutines.launch
  *   [EmojiPanelEvent.Retry]) nothing shows; favorites or recent stickers that fail are left out.
  * - **GIFs** ([PanelGifs]): the saved GIFs, and the search through Telegram's GIF bot, as typed in this chat.
  * - **Suggestions** ([StickerSuggestionState]): stickers for an emoji the composer holds alone, panel open or not, as
- *   Settings → Stickers → "Suggest stickers by emoji" asks.
+ *   Settings → Stickers → "Suggest stickers by emoji" asks; and emoji for a ":" word typed before the cursor
+ *   ([EmojiSuggestionState]).
  * - Reading stops [STOP_TIMEOUT_MILLIS] after the screen stops collecting [uiState] (the app went to the background);
  *   loaded sets stay.
  */
 @HiltViewModel(assistedFactory = EmojiPanelViewModel.Factory::class)
 class EmojiPanelViewModel
-    @Suppress("LongParameterList") // The chat, a repository per tab, and the sticker settings the suggestions follow.
+    @Suppress("LongParameterList") // The chat, a repository per tab and per suggestion, its settings, the packs' emoji.
     @AssistedInject
     constructor(
         @Assisted chatId: Long,
@@ -67,6 +74,10 @@ class EmojiPanelViewModel
         savedGifs: SavedGifRepository,
         inlineBots: InlineBotRepository,
         stickerSettings: StickerSettingsRepository,
+        emojiSets: StickerSetRepository,
+        users: UserRepository,
+        customEmoji: CustomEmojiRepository,
+        emojiSearch: EmojiSearchRepository,
     ) : ViewModel() {
         /** Makes the panel of chat [chatId], whose GIF searches are asked as typed in it. */
         @AssistedFactory
@@ -76,6 +87,8 @@ class EmojiPanelViewModel
 
         private val gifs = PanelGifs(viewModelScope, chatId, savedGifs, inlineBots)
         private val suggestions = StickerSuggestionState(chatId, stickers, stickerSettings)
+        private val emojiSuggestions = EmojiSuggestionState(emojiSearch)
+        private val packs = PanelEmojiPacks(viewModelScope, emojiSets, users, customEmoji)
 
         private val opened = MutableStateFlow(false)
         private val attempt = MutableStateFlow(0)
@@ -97,25 +110,57 @@ class EmojiPanelViewModel
                     }
                 },
                 suggestions.stickers,
-            ) { panel, suggested -> panel.copy(suggestions = suggested) }
+                emojiSuggestions.emoji,
+            ) { panel, stickers, emoji -> panel.copy(suggestions = stickers, emojiSuggestions = emoji) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), EmojiPanelUiState())
 
         fun onEvent(event: EmojiPanelEvent) {
             when (event) {
-                EmojiPanelEvent.Opened -> opened.value = true
-                is EmojiPanelEvent.EmojiPicked -> viewModelScope.launch { recentEmoji.addRecent(event.emoji) }
-                is EmojiPanelEvent.SetsVisible -> event.setIds.forEach(::loadSet)
-                EmojiPanelEvent.Retry -> attempt.value++
-                is EmojiPanelEvent.TextChanged -> suggestions.onTextChanged(event.text)
-                is EmojiPanelEvent.GifQueryChanged -> gifs.onQueryChanged(event.query)
-                EmojiPanelEvent.MoreGifs -> gifs.loadMore()
-                EmojiPanelEvent.RetryGifs -> gifs.retry()
-                is EmojiPanelEvent.RemoveSavedGif -> gifs.remove(event.gif)
+                EmojiPanelEvent.Opened -> {
+                    opened.value = true
+                }
+
+                is EmojiPanelEvent.EmojiPicked -> {
+                    viewModelScope.launch { recentEmoji.addRecent(event.emoji) }
+                }
+
+                is EmojiPanelEvent.SetsVisible -> {
+                    event.setIds.forEach(::loadSet)
+                }
+
+                is EmojiPanelEvent.PacksVisible -> {
+                    packs.load(event.setIds)
+                }
+
+                EmojiPanelEvent.Retry -> {
+                    attempt.value++
+                }
+
+                is EmojiPanelEvent.TextChanged -> {
+                    suggestions.onTextChanged(event.text)
+                    emojiSuggestions.onTextChanged(event.text, event.cursor, event.languages)
+                }
+
+                is EmojiPanelEvent.GifQueryChanged -> {
+                    gifs.onQueryChanged(event.query)
+                }
+
+                EmojiPanelEvent.MoreGifs -> {
+                    gifs.loadMore()
+                }
+
+                EmojiPanelEvent.RetryGifs -> {
+                    gifs.retry()
+                }
+
+                is EmojiPanelEvent.RemoveSavedGif -> {
+                    gifs.remove(event.gif)
+                }
             }
         }
 
         private fun emojiTab(): Flow<EmojiTab> =
-            combine(flow { emit(emojiCatalog.catalog()) }, recentEmoji.recentEmoji, ::emojiContent)
+            combine(flow { emit(emojiCatalog.catalog()) }, recentEmoji.recentEmoji, packs.sections, ::emojiContent)
                 .onStart { emit(EmojiTab.Loading) }
 
         @OptIn(ExperimentalCoroutinesApi::class)
@@ -163,17 +208,21 @@ class EmojiPanelViewModel
         }
     }
 
-/** The emoji tab: the [recent] emoji first, when there are any, then the catalog's non-empty [groups]. */
+/**
+ * The emoji tab: the [recent] emoji first, when there are any, then the catalog's non-empty [groups]; and the user's
+ * emoji [packs].
+ */
 internal fun emojiContent(
     groups: List<EmojiGroup>,
     recent: List<String>,
+    packs: ImmutableList<EmojiPackSection> = persistentListOf(),
 ): EmojiTab {
     val sections =
         buildList {
             if (recent.isNotEmpty()) add(EmojiSection(category = null, emoji = recent.toImmutableList()))
             groups.filter { it.emoji.isNotEmpty() }.forEach { add(EmojiSection(it.category, it.emoji)) }
         }
-    return EmojiTab.Content(sections.toImmutableList())
+    return EmojiTab.Content(sections.toImmutableList(), packs)
 }
 
 /**

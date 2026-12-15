@@ -12,8 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
 import dev.kyralabs.pingogram.feature.chat.ui.saved.LocalConversationTabs
 import dev.kyralabs.pingogram.feature.chat.ui.saved.SavedTabs
 
@@ -49,7 +49,7 @@ internal fun ForumTabsConversation(
             },
             label = "forumTabs",
         ) { selected ->
-            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner()) {
                 val topic = selected?.let { MessageTopic.Forum(it.toInt()) }
                 // The message the forum opened at shows in its topic's tab, or in "All".
                 conversation(topic, messageId.takeIf { selected == null || selected == initialTopicId?.toLong() })

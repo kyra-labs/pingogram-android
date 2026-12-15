@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -66,6 +65,7 @@ import dev.kyralabs.pingogram.core.domain.model.EmojiCategory
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
@@ -98,8 +98,7 @@ internal fun StickerTabContent(
 
         StickerTab.Empty -> {
             EmptyState(
-                illustration = MaterialShapes.Cookie9Sided,
-                icon = UiR.drawable.ic_mood,
+                scene = Illustrations.s29,
                 title = stringResource(R.string.panel_stickers_empty_title),
                 body = stringResource(R.string.panel_stickers_empty_body),
             )
@@ -107,12 +106,9 @@ internal fun StickerTabContent(
 
         is StickerTab.Error -> {
             EmptyState(
-                illustration = MaterialShapes.Cookie4Sided,
-                icon = UiR.drawable.ic_error,
+                scene = Illustrations.s06,
                 title = stringResource(R.string.panel_stickers_error_title),
                 body = errorText(tab.error),
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                iconColor = MaterialTheme.colorScheme.onErrorContainer,
             ) {
                 Button(onClick = { onEvent(EmojiPanelEvent.Retry) }, shapes = ButtonDefaults.shapes()) {
                     Text(

@@ -107,12 +107,13 @@ phone number's country picker called places that are regions (Hong Kong, Macau, 
 region", its search "Search countries and regions", and "calling code" rather than "country code" for the "+44". Keep
 that wording in every string and translation (the strings' comments say so for translators).
 
-The `foss` build's two permissions beyond `PLAY_STORE.md` §3, for AppGallery's Privacy Description:
+The `foss` build's permissions beyond `PLAY_STORE.md` §3, and what `RECEIVE_BOOT_COMPLETED` does there too, for
+AppGallery's Privacy Description:
 
 | Permission | Explanation to paste |
 |---|---|
 | `FOREGROUND_SERVICE_SPECIAL_USE` | "Keep connected (Settings → Notifications, off by default): keeps the app's connection to Telegram open while the user has turned the setting on, so new messages arrive and notify at once without a push service. An ongoing notification shows while it runs and turns it off. It never starts unless the user turns it on." (`docs/adr/0003-keep-connected-foreground-service.md`) |
-| `RECEIVE_BOOT_COMPLETED` | "Starts Keep connected again after the phone restarts, only for users who turned it on; the receiver is disabled otherwise." |
+| `RECEIVE_BOOT_COMPLETED` | "After the phone restarts, schedules the daily digest and birthday reminders the user turned on again, and starts Keep connected again only for users who turned it on (its receiver is disabled otherwise)." |
 
 ### 3.1 The reviewer's login
 
@@ -120,13 +121,13 @@ Both stores review signed-in apps with a login the developer gives:
 - **Galaxy Store:** the **Review comment** field, which only the review team sees (Seller Portal's launch guide).
 - **AppGallery:** the **For reviewer** area; account details must not appear in the listing itself (review guidelines §1).
 
-Paste the instructions of `PLAY_STORE.md` §1, "App access", the same for both stores (the demo is in both flavors:
+Paste the instructions of `PLAY_STORE.md` §1, "Sign in details", the same for both stores (the demo is in both flavors:
 Galaxy Store reviews `gms`, AppGallery `foss`, `docs/adr/0034-demo-mode-for-store-review.md`):
 
-> Pingogram is a client for Telegram accounts. Signing in needs a Telegram account and a one-time code Telegram sends to its phone, so we can't share credentials. Reviewers with their own Telegram account can sign in with it. To see the app without an account: on the first screen, press and hold the Pingogram logo for a second, then tap Open. The demo shows sample chats stored on the device and does not connect to Telegram. Every screen works in it with sample data, calls included.
+> Pingogram is a client for Telegram accounts. Signing in needs a Telegram account and a one-time code Telegram sends to its phone, so we can't share credentials. Reviewers with their own Telegram account can sign in with it. To see the app without an account: press and hold the picture at the top of the first screen for a second, then tap Open. The demo shows sample chats stored on the device and does not connect to Telegram. Every screen works in it with sample data, calls included.
 
 The demo is permanent: check before each submission that it still opens (`docs/RELEASE.md`, release checklist), and
-never remove it, move the logo or change the gesture without the owner's decision and these instructions updated in
+never remove it, move the picture or change the gesture without the owner's decision and these instructions updated in
 the same pull request.
 
 ## 4. Listing texts
@@ -178,7 +179,7 @@ Run the screenshot and fastlane scripts first after re-recording goldens.
 | Image | Galaxy Store | AppGallery | File |
 |---|---|---|---|
 | Icon | PNG, 512 × 512, at most 1,024 KB | PNG, WebP or JPG, 216 × 216 or 512 × 512, at most 2 MB, no rounded corners or padding | `galaxy/icon.png`, `appgallery/icon.png`: 512 × 512, full bleed on white, no alpha |
-| Screenshots | 4–8, JPG or PNG, 320–3,840 px a side, at most 2:1 | 3–8, 450 × 800 (9:16) or 800 × 450, 320–3,840 px a side | `*/screenshots/1.png`…`8.png`: 666 × 1184 (9:16), the light phone set in `tools/fastlane/images.sh`'s order (welcome, chats, chat, channel, contacts, search, settings, appearance) |
+| Screenshots | 4–8, JPG or PNG, 320–3,840 px a side, at most 2:1 | 3–8, 450 × 800 (9:16) or 800 × 450, 320–3,840 px a side | `*/screenshots/1.png`…`8.png`: 693 × 1232 or 711 × 1264 (9:16), the light phone set in `tools/fastlane/images.sh`'s order (chats, chat, wallpaper-chat, channel, search, appearance, contacts, settings) |
 | Banner | cover image 1200 × 675, at most 1,024 KB; asked only for some categories and countries (Games) | introduction and promotional images: **Unconfirmed** for Android apps; the Connect API lists an "introduction image" upload without its size | `galaxy/cover.png`: 1200 × 675, the logo on the brand's background, as the feature graphic |
 | Video | a YouTube link only (optional) | optional: 1–3 MP4 or MOV, 1280 × 720 or 720 × 1280, 15 s to 2 min | none yet |
 

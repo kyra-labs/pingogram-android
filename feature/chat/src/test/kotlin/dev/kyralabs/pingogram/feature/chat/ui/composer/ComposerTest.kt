@@ -39,6 +39,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,10 +73,16 @@ class ComposerTest {
         text: ComposerText = ComposerText(),
         composer: ComposerUiState = ComposerUiState.Available(canSchedule = true),
         sendKeys: SendKeys = SendKeys(),
+        sendsSilently: Boolean = false,
+        showsUndoRedo: Boolean = true,
     ): ComposerText {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalSendKeys provides sendKeys) {
+                CompositionLocalProvider(
+                    LocalSendKeys provides sendKeys,
+                    LocalSendsSilently provides sendsSilently,
+                    LocalShowsUndoRedo provides showsUndoRedo,
+                ) {
                     ChatBottomBar(
                         composer,
                         text,
@@ -202,6 +209,50 @@ class ComposerTest {
         assertEquals(emptyList<SendOptions>(), sent)
     }
 
+    private fun fieldActions(): List<String> =
+        field()
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsActions.CustomActions)
+            .orEmpty()
+            .map { it.label }
+
+    private fun performFieldAction(label: String) {
+        val action =
+            field()
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+                .first { it.label == label }
+        composeRule.runOnIdle { action.action() }
+    }
+
+    @Test
+    fun `typing offers undo, which takes it back and offers redo`() {
+        val text = setComposer()
+        assertFalse(string(R.string.composer_undo) in fieldActions())
+
+        field().performTextInput("Hello")
+        assertTrue(string(R.string.composer_undo) in fieldActions())
+        assertFalse(string(R.string.composer_redo) in fieldActions())
+
+        performFieldAction(string(R.string.composer_undo))
+        assertEquals("", text.content.text)
+        assertTrue(string(R.string.composer_redo) in fieldActions())
+
+        performFieldAction(string(R.string.composer_redo))
+        assertEquals("Hello", text.content.text)
+    }
+
+    @Test
+    fun `with undo and redo off, the field offers neither`() {
+        setComposer(showsUndoRedo = false)
+
+        field().performTextInput("Hello")
+
+        assertFalse(string(R.string.composer_undo) in fieldActions())
+        assertFalse(string(R.string.composer_redo) in fieldActions())
+    }
+
     @Test
     fun `the send menu sends without sound`() {
         setComposer()
@@ -211,6 +262,20 @@ class ComposerTest {
         clickText(R.string.composer_send_silently)
 
         assertEquals(listOf(SendOptions(silent = true)), sent)
+    }
+
+    @Test
+    fun `a tap leaves the sound to the default, which the send menu offers to override with sound`() {
+        setComposer(sendsSilently = true)
+        field().performTextInput("Shh")
+        composeRule.onNodeWithContentDescription(string(R.string.composer_send)).performClick()
+        field().performTextInput("Hey!")
+
+        composeRule.onNodeWithContentDescription(string(R.string.composer_send)).performTouchInput { longClick() }
+        composeRule.onNodeWithText(string(R.string.composer_send_silently)).assertDoesNotExist()
+        clickText(R.string.composer_send_with_sound)
+
+        assertEquals(listOf(SendOptions(), SendOptions(silent = false)), sent)
     }
 
     @Test

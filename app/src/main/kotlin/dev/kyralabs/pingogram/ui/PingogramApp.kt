@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.ui
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -18,17 +19,24 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -38,6 +46,7 @@ import androidx.window.core.layout.WindowSizeClass
 import dev.kyralabs.pingogram.MainActivityUiState
 import dev.kyralabs.pingogram.PageToOpen
 import dev.kyralabs.pingogram.account.AccountMenuSource
+import dev.kyralabs.pingogram.core.domain.model.SettingsPage
 import dev.kyralabs.pingogram.core.navigation.ChatRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
@@ -47,17 +56,22 @@ import dev.kyralabs.pingogram.core.navigation.SearchRoute
 import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
 import dev.kyralabs.pingogram.core.ui.component.LocalBookmarksLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalChatLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalDownloadsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalFeedbackLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalLockedChatsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalMessageLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalMiniAppSettingsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarInsets
 import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarVisibility
 import dev.kyralabs.pingogram.core.ui.component.LocalPollStatisticsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalRecentCallsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalTabReselection
+import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.NavigationBarVisibility
 import dev.kyralabs.pingogram.core.ui.component.TabReselection
 import dev.kyralabs.pingogram.core.ui.component.floatingNavigationBarInsets
+import dev.kyralabs.pingogram.core.ui.component.isCompactWindow
+import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
@@ -72,6 +86,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.pinned.LocalPinnedMessagesLauncher
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
+import dev.kyralabs.pingogram.feature.chats.navigation.navigateToDownloads
 import dev.kyralabs.pingogram.feature.chats.navigation.rememberGlobalSearchState
 import dev.kyralabs.pingogram.feature.contacts.navigation.navigateToNewContact
 import dev.kyralabs.pingogram.feature.feedback.navigation.navigateToFeedback
@@ -84,6 +99,7 @@ import dev.kyralabs.pingogram.navigation.isFullScreen
 import dev.kyralabs.pingogram.navigation.isInHierarchy
 import dev.kyralabs.pingogram.navigation.isInMainGraph
 import dev.kyralabs.pingogram.navigation.navigateToTopLevelDestination
+import dev.kyralabs.pingogram.navigation.openSettings
 import dev.kyralabs.pingogram.navigation.screenEntryAsState
 import dev.kyralabs.pingogram.navigation.topLevelDestination
 import dev.kyralabs.pingogram.share.IncomingShare
@@ -119,12 +135,12 @@ import dev.kyralabs.pingogram.share.IncomingShare
  * [SharedTransitionLayout] around the navigation and the `NavHost`, whose scope goes down through
  * [LocalSharedTransitionScope] to both, and the button is away while search shows ([rememberSearchOpen]).
  *
- * [chatToOpen] (from a notification) is opened above the chat list once the account is logged in, then reported to
+ * [chatToOpen] (from a notification) is opened in the Chats tab's pane once the account is logged in, then reported to
  * [onChatOpened]; nobody logged in drops it ([PingogramNavHost]).
  *
  * Telegram links (`docs/adr/0013-deep-links.md`) open through [links]: [linkToOpen], the one another app opened
  * Pingogram with, once the account is logged in (reported to [onLinkOpened]), and every one tapped in the app, which
- * the app's `LocalUriHandler` hands over ([rememberLinkUriHandler], provided by `MainActivity`). What comes of them
+ * the app's link handler hands over ([rememberLinkUriHandler], provided by `MainActivity`). What comes of them
  * ([LinkHandling]) opens a screen or shows a snackbar in the shell's own [SnackbarHost], above the floating navigation
  * bar's place and the keyboard.
  *
@@ -156,6 +172,7 @@ fun PingogramApp(
     shareToOpen: IncomingShare? = null,
     onShareOpened: () -> Unit = {},
     accounts: AccountMenuSource? = null,
+    nowPlayingPill: TabsPill = NowPlayingPill,
 ) {
     val currentEntry = navController.screenEntryAsState()
     val accountMenu = rememberAccountMenu(accounts)
@@ -184,14 +201,19 @@ fun PingogramApp(
     val searchOpen = rememberSearchOpen(navController, search)
     val openSearch = { navController.openSearch(search, docked = windowSizeClass.docksSearch()) }
     val headerActions = rememberChatListHeaderActions(navController, search, searchOpen, openSearch, accountMenu)
+    val chatComing = rememberChatComing(chatToOpen, shareToOpen)
     val newChatOpen by rememberNewChatOpen(navController)
     val openNewChat = remember(navController) { { navController.navigate(NewChatRoute) { launchSingleTop = true } } }
     val openNewContact = remember(navController) { { navController.navigateToNewContact() } }
     val openFeedback = remember(navController) { { navController.navigateToFeedback() } }
     val openRecentCalls = remember(navController) { { navController.navigateToRecentCalls() } }
     val openBookmarks = remember(navController) { { navController.navigateToBookmarks() } }
+    val openDownloads = remember(navController) { { navController.navigateToDownloads() } }
     val openPollStatistics: (Long, Long) -> Unit =
         remember(navController) { { chatId, messageId -> navController.navigateToPollStatistics(chatId, messageId) } }
+    val openMiniAppSettings: () -> Unit = remember(navController) { { navController.openSettings(SettingsPage.Chats) } }
+    val context = LocalContext.current
+    val updateWebView: () -> Unit = remember(context) { { context.openWebViewAppPage() } }
     val openPinnedMessages: (PinnedMessagesRoute) -> Unit =
         remember(navController) { { route -> navController.navigateToPinnedMessages(route) } }
     val openLockedChats =
@@ -201,6 +223,8 @@ fun PingogramApp(
         remember(navController) {
             { chatId: Long, messageId: Long -> navController.navigate(ChatRoute(chatId, messageId = messageId)) }
         }
+    // What plays (NA-01): its pill on the tabs, above the floating bar or at the bottom of a pane beside the rail.
+    val nowPlaying = rememberTabsNowPlaying(nowPlayingPill, openMessage)
     // Before the NavHost sets its graph, whose media viewer is an overlay destination.
     val overlays = rememberOverlayNavigator(navController)
     SharedTransitionLayout(modifier) {
@@ -217,18 +241,24 @@ fun PingogramApp(
                             RailPrimaryActions(adaptiveType, currentTab, newChatOpen, openNewChat, openNewContact)
                         }
                     },
+                    // The window paints the theme's background behind the pages (MainActivity), so the scaffold
+                    // adds no full-screen layer of the same color (docs/PERFORMANCE.md, "Overdraw").
+                    containerColor = Color.Transparent,
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         CompositionLocalProvider(
-                            LocalNavigationBarInsets provides
-                                if (floatingBarSpace) floatingNavigationBarInsets() else WindowInsets(0, 0, 0, 0),
+                            LocalNavigationBarInsets provides nowPlaying.insets(floatingBarSpace, inMainGraph),
+                            LocalRailPill provides nowPlaying.panePill.takeUnless { floatingBar },
                             LocalNavigationBarVisibility provides navigationBarVisibility,
                             LocalTabReselection provides tabReselection,
                             LocalFeedbackLauncher provides openFeedback,
                             LocalRecentCallsLauncher provides openRecentCalls,
                             LocalBookmarksLauncher provides openBookmarks,
+                            LocalDownloadsLauncher provides openDownloads,
                             LocalPollStatisticsLauncher provides openPollStatistics,
                             LocalPinnedMessagesLauncher provides openPinnedMessages,
+                            LocalMiniAppSettingsLauncher provides openMiniAppSettings,
+                            LocalWebViewUpdateLauncher provides updateWebView,
                             // Locked chats (docs/adr/0029-locked-chats.md): the chat list's row, and the chats on
                             // the page.
                             LocalLockedChatsLauncher provides openLockedChats,
@@ -247,13 +277,17 @@ fun PingogramApp(
                                     onPageOpened = onPageOpened,
                                     onOpenLinkTarget = { target -> links?.show(target) },
                                     shares = shares,
+                                    chatComing = chatComing,
                                 )
                             }
                         }
                         // Compact windows only: composed there even while hidden (FloatingNavigationBar).
                         if (floatingBar) {
+                            val barVisible = showNavigation && currentTab != null && !navigationBarVisibility.isHidden
+                            // What plays (NA-01), above the bar while it shows; the tabs' content clears it.
+                            nowPlaying.AboveBar(barVisible, Modifier.align(Alignment.BottomCenter))
                             FloatingNavigationBar(
-                                visible = showNavigation && currentTab != null && !navigationBarVisibility.isHidden,
+                                visible = barVisible,
                                 selected = barTab,
                                 // The bar shows only on a tab itself.
                                 onSelect = { navController.selectTab(it, currentTab, tabReselection) },
@@ -266,6 +300,12 @@ fun PingogramApp(
                                         .align(Alignment.BottomCenter)
                                         .windowInsetsPadding(WindowInsets.navigationBars)
                                         .padding(bottom = FloatingToolbarDefaults.ScreenOffset),
+                            )
+                        } else {
+                            // Beside the rail, at the bottom of the tabs but Chats, which has it in its list pane.
+                            nowPlaying.BesideRail(
+                                tab = currentTab.takeIf { showNavigation },
+                                modifier = Modifier.align(Alignment.BottomCenter),
                             )
                         }
                         LinkHandling(
@@ -303,24 +343,16 @@ private fun AppContent(
 }
 
 /**
- * Whether search shows: docked in the Chats tab's list pane ([GlobalSearchState.isDocked]), or anywhere on the back
- * stack, also below a conversation it opened. The search button is away meanwhile, so it never opens a second search
- * and only search's own coming and going moves it ([SearchButtonSlot]). Derived, so that only opening or leaving search
- * recomposes the shell.
+ * Whether a chat that another app asked for is on its way to the Chats tab's pane: [chatToOpen] (a notification, a
+ * shortcut, a widget) or a Direct Share target's chat ([shareToOpen]). A link's chat is not known until it resolves.
  */
 @Composable
-private fun rememberSearchOpen(
-    navController: NavController,
-    search: GlobalSearchState,
-): State<Boolean> {
-    val currentEntry = navController.currentBackStackEntryAsState()
-    return remember(navController, currentEntry, search) {
-        derivedStateOf {
-            // Read for every change of the destination, which is when the back stack changes.
-            currentEntry.value
-            search.isDocked || runCatching { navController.getBackStackEntry<SearchRoute>() }.isSuccess
-        }
-    }
+private fun rememberChatComing(
+    chatToOpen: ChatToOpen?,
+    shareToOpen: IncomingShare?,
+): () -> Boolean {
+    val coming = rememberUpdatedState(chatToOpen != null || shareToOpen?.chatId != null)
+    return remember { { coming.value } }
 }
 
 /**

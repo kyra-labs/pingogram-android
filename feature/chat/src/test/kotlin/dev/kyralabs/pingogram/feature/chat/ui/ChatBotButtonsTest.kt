@@ -16,6 +16,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.ReplyMarkup
 import dev.kyralabs.pingogram.core.domain.model.SwitchInlineTarget
 import dev.kyralabs.pingogram.core.domain.model.UserType
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.BASIC_GROUP_ID
@@ -93,7 +94,7 @@ class ChatBotButtonsTest : ChatViewModelHarness() {
     @Nested
     inner class Keyboard {
         @Test
-        fun `shows the bot's buttons under the bubble, marked and toned as they act`() =
+        fun `shows the bot's buttons under the bubble, marked and toned as they act, a link's with its address`() =
             runViewModelTest {
                 val viewModel =
                     botConversation(
@@ -110,7 +111,9 @@ class ChatBotButtonsTest : ChatViewModelHarness() {
                         rows =
                             persistentListOf(
                                 persistentListOf(BotKeyboardButton("Vote")),
-                                persistentListOf(BotKeyboardButton("Site", BotButtonMark.Link)),
+                                persistentListOf(
+                                    BotKeyboardButton("Site", BotButtonMark.Link, url = "https://example.org"),
+                                ),
                                 persistentListOf(BotKeyboardButton("Share", BotButtonMark.SwitchInline)),
                                 persistentListOf(BotKeyboardButton("Delete", tone = BotButtonTone.Danger)),
                                 persistentListOf(BotKeyboardButton("Off", isEnabled = false)),
@@ -315,36 +318,60 @@ class ChatBotButtonsTest : ChatViewModelHarness() {
     @Nested
     inner class Links {
         @Test
-        fun `a Telegram link, or one shown as its text, opens at once`() =
+        fun `a Telegram link, an e-mail address and a phone number open at once`() =
             runViewModelTest {
                 val viewModel =
                     botConversation(
                         button("Channel", InlineKeyboardButtonType.Url("https://t.me/material")),
-                        button("https://example.org", InlineKeyboardButtonType.Url("https://example.org")),
+                        button("Write", InlineKeyboardButtonType.Url("mailto:bot@example.org")),
+                        button("Call", InlineKeyboardButtonType.Url("tel:+15550100")),
                     )
 
                 viewModel.effects.test {
                     press(viewModel, row = 0)
                     assertEquals(ChatEffect.OpenUrl("https://t.me/material"), awaitItem())
                     press(viewModel, row = 1)
-                    assertEquals(ChatEffect.OpenUrl("https://example.org"), awaitItem())
+                    assertEquals(ChatEffect.OpenUrl("mailto:bot@example.org"), awaitItem())
+                    press(viewModel, row = 2)
+                    assertEquals(ChatEffect.OpenUrl("tel:+15550100"), awaitItem())
                 }
                 assertNull(viewModel.dialog)
             }
 
         @Test
-        fun `a link its text hides opens only once confirmed`() =
+        fun `any other link opens only once confirmed, even one shown as its text`() =
             runViewModelTest {
                 val viewModel =
-                    botConversation(button("Claim prize", InlineKeyboardButtonType.Url("https://x.example")))
+                    botConversation(
+                        button("Claim prize", InlineKeyboardButtonType.Url("https://x.example")),
+                        button("https://example.org", InlineKeyboardButtonType.Url("https://example.org")),
+                    )
 
-                press(viewModel)
+                press(viewModel, row = 1)
+                assertEquals(BotButtonDialog.OpenLink("https://example.org"), viewModel.dialog)
+                send(viewModel, BotButtonEvent.DismissDialog)
+                press(viewModel, row = 0)
                 assertEquals(BotButtonDialog.OpenLink("https://x.example"), viewModel.dialog)
 
                 viewModel.effects.test {
                     send(viewModel, BotButtonEvent.OpenLink)
 
                     assertEquals(ChatEffect.OpenUrl("https://x.example"), awaitItem())
+                }
+                assertNull(viewModel.dialog)
+            }
+
+        @Test
+        fun `copy link copies the link it asks about, and closes the question`() =
+            runViewModelTest {
+                val viewModel =
+                    botConversation(button("Claim prize", InlineKeyboardButtonType.Url("https://x.example")))
+
+                press(viewModel)
+                viewModel.effects.test {
+                    send(viewModel, BotButtonEvent.CopyLink)
+
+                    assertEquals(ReplyEffect.CopyLink("https://x.example"), awaitItem())
                 }
                 assertNull(viewModel.dialog)
             }
@@ -472,21 +499,54 @@ class ChatBotButtonsTest : ChatViewModelHarness() {
                     botConversation(
                         button("Code", InlineKeyboardButtonType.CopyText("PROMO")),
                         button("Author", InlineKeyboardButtonType.User(ADA)),
-                        button("App", InlineKeyboardButtonType.WebApp("https://app.example")),
                         button("Play", InlineKeyboardButtonType.CallbackGame),
                         button("Pay", InlineKeyboardButtonType.Buy),
                     )
 
                 viewModel.effects.test {
-                    (0..4).forEach { press(viewModel, row = it) }
+                    (0..3).forEach { press(viewModel, row = it) }
 
                     assertEquals(ChatEffect.CopyText("PROMO"), awaitItem())
                     assertEquals(ChatEffect.OpenProfile(ADA), awaitItem())
-                    assertEquals(BotButtonEffect.Unsupported(UnsupportedButton.MiniApp), awaitItem())
                     assertEquals(BotButtonEffect.Unsupported(UnsupportedButton.Game), awaitItem())
                     assertEquals(BotButtonEffect.Unsupported(UnsupportedButton.Payment), awaitItem())
                 }
                 assertTrue(botButtons.answered.isEmpty())
+            }
+
+        @Test
+        fun `a Mini App button opens the bot's Mini App while Mini Apps are on, and says they are off otherwise`() =
+            runViewModelTest {
+                val viewModel = botConversation(button("App", InlineKeyboardButtonType.WebApp("https://app.example")))
+
+                viewModel.effects.test {
+                    press(viewModel)
+                    assertEquals(ChatEffect.MiniAppsOff, awaitItem())
+
+                    miniAppSettings.setEnabled(true)
+                    press(viewModel)
+                    val opened = (awaitItem() as ChatEffect.OpenMiniApp).route
+                    assertEquals(MiniAppRoute.SOURCE_BUTTON, opened.source)
+                    assertEquals("https://app.example", opened.url)
+                }
+            }
+
+        @Test
+        fun `a Mini App button with an outdated WebView asks to update it, checking only once Mini Apps are on`() =
+            runViewModelTest {
+                webView.runsMiniApps = false
+                val viewModel = botConversation(button("App", InlineKeyboardButtonType.WebApp("https://app.example")))
+
+                viewModel.effects.test {
+                    press(viewModel)
+                    assertEquals(ChatEffect.MiniAppsOff, awaitItem())
+                    assertEquals(0, webView.checks)
+
+                    miniAppSettings.setEnabled(true)
+                    press(viewModel)
+                    assertEquals(ChatEffect.MiniAppsNeedWebView, awaitItem())
+                }
+                assertEquals(1, webView.checks)
             }
 
         @Test

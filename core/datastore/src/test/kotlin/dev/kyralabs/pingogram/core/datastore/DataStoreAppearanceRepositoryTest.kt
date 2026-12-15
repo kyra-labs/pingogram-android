@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.datastore
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -14,7 +15,10 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.BubbleCorners
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
+import dev.kyralabs.pingogram.core.domain.model.ChatWallpaperSeeds
+import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
@@ -60,14 +64,14 @@ class DataStoreAppearanceRepositoryTest {
             val repository = repository()
 
             repository.setThemeMode(ThemeMode.Dark)
-            repository.setDynamicColor(false)
+            repository.setColorSource(ColorSource.Basic)
             repository.setContrast(Contrast.High)
             repository.setAmoled(true)
 
             assertEquals(
                 AppearanceSettings(
                     themeMode = ThemeMode.Dark,
-                    dynamicColor = false,
+                    colorSource = ColorSource.Basic,
                     contrast = Contrast.High,
                     amoled = true,
                 ),
@@ -104,13 +108,13 @@ class DataStoreAppearanceRepositoryTest {
             val firstProcess = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
             val first = repository(dataStore(firstProcess))
             first.setContrast(Contrast.Medium)
-            first.setDynamicColor(false)
+            first.setColorSource(ColorSource.Basic)
             // One DataStore per file at a time: the first one goes with its scope.
             firstProcess.coroutineContext[Job]?.cancelAndJoin()
 
             val restarted = repository().appearance.first()
 
-            assertEquals(AppearanceSettings(contrast = Contrast.Medium, dynamicColor = false), restarted)
+            assertEquals(AppearanceSettings(contrast = Contrast.Medium, colorSource = ColorSource.Basic), restarted)
         }
 
     @Test
@@ -123,7 +127,7 @@ class DataStoreAppearanceRepositoryTest {
 
             val restarted = repository().appearance.first()
 
-            assertEquals(AppearanceSettings(dynamicColor = false, palette = ThemePalette.Teal), restarted)
+            assertEquals(AppearanceSettings(colorSource = ColorSource.Basic, palette = ThemePalette.Teal), restarted)
         }
 
     @Test
@@ -132,12 +136,59 @@ class DataStoreAppearanceRepositoryTest {
             val repository = repository()
             repository.setPalette(ThemePalette.Monochrome)
 
-            repository.setDynamicColor(true)
+            repository.setColorSource(ColorSource.PhoneWallpaper)
 
             assertEquals(
-                AppearanceSettings(dynamicColor = true, palette = ThemePalette.Monochrome),
+                AppearanceSettings(colorSource = ColorSource.PhoneWallpaper, palette = ThemePalette.Monochrome),
                 repository.appearance.first(),
             )
+        }
+
+    @Test
+    fun `chat wallpaper colors are a source of their own, which a color theme replaces`() =
+        runTest {
+            val repository = repository()
+
+            repository.setColorSource(ColorSource.ChatWallpaper)
+            assertEquals(ColorSource.ChatWallpaper, repository.appearance.first().colorSource)
+            assertEquals(false, repository.appearance.first().dynamicColor)
+
+            repository.setPalette(ThemePalette.Red)
+            assertEquals(ColorSource.Basic, repository.appearance.first().colorSource)
+        }
+
+    @Test
+    fun `before color sources, the dynamic color switch alone says the source`() =
+        runTest {
+            val off = dataStore()
+            off.edit { it[booleanPreferencesKey("appearance.dynamic_color")] = false }
+            assertEquals(ColorSource.Basic, repository(off).appearance.first().colorSource)
+
+            off.edit { it[booleanPreferencesKey("appearance.dynamic_color")] = true }
+            assertEquals(ColorSource.PhoneWallpaper, repository(off).appearance.first().colorSource)
+        }
+
+    @Test
+    fun `the dynamic color switch is written beside the source, for an older version`() =
+        runTest {
+            val dataStore = dataStore()
+            repository(dataStore).setColorSource(ColorSource.ChatWallpaper)
+
+            assertEquals(false, dataStore.data.first()[booleanPreferencesKey("appearance.dynamic_color")])
+        }
+
+    @Test
+    fun `the chat wallpaper's seeds are kept, and a missing one removed`() =
+        runTest {
+            val dataStore = dataStore()
+            val repository = repository(dataStore)
+            val seeds = DataStoreChatWallpaperSeedsRepository(dataStore)
+
+            assertEquals(Outcome.Success(Unit), seeds.setSeeds(ChatWallpaperSeeds(light = 0x112233, dark = 0x445566)))
+            assertEquals(ChatWallpaperSeeds(0x112233, 0x445566), repository.appearance.first().chatWallpaperSeeds)
+
+            seeds.setSeeds(ChatWallpaperSeeds(light = 0x778899))
+            assertEquals(ChatWallpaperSeeds(light = 0x778899), repository.appearance.first().chatWallpaperSeeds)
         }
 
     @Test
@@ -150,13 +201,90 @@ class DataStoreAppearanceRepositoryTest {
             first.setChatWallpaper(ChatWallpaper.SecondaryToPrimary)
             first.setGroupBubbles(GroupBubbles.Tinted)
             first.setWallpaperDimming(35)
+            first.setChatHeaderStyle(ChatHeaderStyle.Detailed)
+            first.setShouts(false)
             firstProcess.coroutineContext[Job]?.cancelAndJoin()
 
             val restarted = repository().appearance.first()
 
             assertEquals(
-                ChatAppearance(1.2f, BubbleCorners.Large, ChatWallpaper.SecondaryToPrimary, GroupBubbles.Tinted, 35),
+                ChatAppearance(
+                    1.2f,
+                    BubbleCorners.Large,
+                    ChatWallpaper.SecondaryToPrimary,
+                    GroupBubbles.Tinted,
+                    35,
+                    ChatHeaderStyle.Detailed,
+                    shouts = false,
+                ),
                 restarted.chat,
+            )
+        }
+
+    @Test
+    fun `the chat header is compact until the user changes it, also for settings saved before it`() =
+        runTest {
+            val dataStore = dataStore()
+            dataStore.edit { it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Vivid" }
+
+            assertEquals(
+                ChatHeaderStyle.Compact,
+                repository(dataStore)
+                    .appearance
+                    .first()
+                    .chat.headerStyle,
+            )
+        }
+
+    @Test
+    fun `group bubbles are the default for new users and for those who had automatic`() =
+        runTest {
+            val dataStore = dataStore()
+            val repository = repository(dataStore)
+            assertEquals(
+                GroupBubbles.Default,
+                repository
+                    .appearance
+                    .first()
+                    .chat.groupBubbles,
+            )
+            dataStore.edit { it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Automatic" }
+
+            assertEquals(
+                GroupBubbles.Default,
+                repository
+                    .appearance
+                    .first()
+                    .chat.groupBubbles,
+            )
+        }
+
+    @Test
+    fun `group bubbles saved as vivid read as vibrant`() =
+        runTest {
+            val dataStore = dataStore()
+            dataStore.edit { it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Vivid" }
+
+            assertEquals(
+                GroupBubbles.Vibrant,
+                repository(dataStore)
+                    .appearance
+                    .first()
+                    .chat.groupBubbles,
+            )
+        }
+
+    @Test
+    fun `shouts show until the user turns them off, also for settings saved before them`() =
+        runTest {
+            val dataStore = dataStore()
+            dataStore.edit { it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Vivid" }
+
+            assertTrue(
+                repository(dataStore)
+                    .appearance
+                    .first()
+                    .chat.shouts,
             )
         }
 
@@ -231,6 +359,7 @@ class DataStoreAppearanceRepositoryTest {
                 it[stringPreferencesKey("appearance.chat.bubble_corners")] = "Square"
                 it[stringPreferencesKey("appearance.chat.wallpaper")] = "Photo"
                 it[stringPreferencesKey("appearance.chat.group_bubbles")] = "Rainbow"
+                it[stringPreferencesKey("appearance.chat.header_style")] = "Tall"
             }
 
             assertEquals(AppearanceSettings(), repository(dataStore).appearance.first())

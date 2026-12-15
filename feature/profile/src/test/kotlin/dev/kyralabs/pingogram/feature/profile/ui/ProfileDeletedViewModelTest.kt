@@ -15,7 +15,9 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeIdVisibilityRepository
+import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
+import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import kotlinx.coroutines.Dispatchers
@@ -125,8 +127,10 @@ class ProfileDeletedViewModelTest {
                 blockListRepository = TdlibBlockListRepository(client),
                 messageActionRepository = TdlibMessageActionRepository(client),
                 sharedMediaRepository = TdlibSharedMediaRepository(client),
-                searchRepository = TdlibSearchRepository(client, chats),
+                searchRepository = TdlibSearchRepository(client, chats, users),
                 idVisibility = FakeIdVisibilityRepository(),
+                miniAppSettings = FakeMiniAppSettingsRepository(),
+                webView = FakeWebViewSupportRepository(),
                 clock = clock,
                 timePatterns = patterns,
                 dispatcher = StandardTestDispatcher(testScheduler),

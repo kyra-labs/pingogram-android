@@ -47,6 +47,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * What the chat list sends as the user swipes, long-presses, uses screen reader actions, goes back in selection mode
@@ -133,6 +134,23 @@ class ChatListScreenTest {
         row(GRACE).assertHasClickAction().performClick()
 
         assertEquals(listOf(ChatListEvent.ChatClicked(GRACE_ID)), events)
+    }
+
+    @Test
+    fun `a tap on the user's own Saved Messages says it is, and on another chat does not`() {
+        val rows =
+            ChatListPreviewData.items
+                .map { if (it.id == GRACE_ID) it.copy(isSavedMessages = true) else it }
+                .toPersistentList()
+        setScreen(ChatListPreviewData.content.copy(content = ChatListContent.Content(rows)))
+
+        row(GRACE).performClick()
+        row(ADA).performClick()
+
+        assertEquals(
+            listOf(ChatListEvent.ChatClicked(GRACE_ID, savedMessages = true), ChatListEvent.ChatClicked(ADA_ID)),
+            events,
+        )
     }
 
     // Screen readers
@@ -367,9 +385,9 @@ class ChatListScreenTest {
 
         composeRule
             .onNodeWithText(
-                "\u2068" + string(R.string.chat_list_delete_for_user, "\u2068Grace Hopper\u2069") + "\u2069",
+                "\u2068" + string(UiR.string.delete_chat_for_user, "\u2068Grace Hopper\u2069") + "\u2069",
             ).performClick()
-        composeRule.onNodeWithText(string(R.string.chat_list_delete_confirm)).performClick()
+        composeRule.onNodeWithText(string(UiR.string.delete_chat_confirm)).performClick()
 
         assertEquals(listOf(ChatListEvent.ConfirmDelete(forEveryone = true)), events)
     }
@@ -378,7 +396,7 @@ class ChatListScreenTest {
     fun `without the box the chat is deleted for the current user`() {
         setScreen(ChatListPreviewData.deletePrivateChatDialog)
 
-        composeRule.onNodeWithText(string(R.string.chat_list_delete_confirm)).performClick()
+        composeRule.onNodeWithText(string(UiR.string.delete_chat_confirm)).performClick()
 
         assertEquals(listOf(ChatListEvent.ConfirmDelete(forEveryone = false)), events)
     }
@@ -402,7 +420,7 @@ class ChatListScreenTest {
         setScreen(ChatListPreviewData.leaveGroupDialog)
 
         composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.chat_list_leave_confirm)).performClick()
+        composeRule.onNodeWithText(string(UiR.string.delete_chat_leave_confirm)).performClick()
 
         assertEquals(listOf(ChatListEvent.ConfirmDelete(forEveryone = false)), events)
     }
@@ -411,7 +429,7 @@ class ChatListScreenTest {
     fun `cancel dismisses the dialog`() {
         setScreen(ChatListPreviewData.deletePrivateChatDialog)
 
-        composeRule.onNodeWithText(string(R.string.chat_list_cancel)).performClick()
+        composeRule.onNodeWithText(string(UiR.string.delete_chat_cancel)).performClick()
 
         assertEquals(listOf(ChatListEvent.DismissDelete), events)
     }

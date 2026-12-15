@@ -137,7 +137,8 @@ class ChatsListDetailScreenshotTest {
             }
         }
         val row = hasContentDescription(ADA_TITLE, substring = true) and hasClickAction()
-        await(row)
+        // The list fills in as each chat is announced: captured once it shows them all.
+        ChatsScript.titles.forEach { await(hasContentDescription(it, substring = true) and hasClickAction()) }
         if (openChat) {
             composeRule.onNode(row).performClick()
             await(hasContentDescription(ChatsScript.olderMessage.getValue(ADA), substring = true))

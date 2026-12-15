@@ -47,6 +47,15 @@ data class User(
     val profileAccentColorId: Int = -1,
     /** The custom emoji the user shows beside their name (td_api.tl `user.emoji_status`); 0 for none. */
     val emojiStatusId: Long = 0,
+    /**
+     * Why access to the user, or to a bot's Mini Apps, is restricted for the current user, in Telegram's words
+     * (td_api.tl `user.restriction_info.restriction_reason`); empty where it is not.
+     */
+    val restrictionReason: String = "",
+    /** A bot with a main Mini App, which its profile's "Open app" opens (td_api.tl `userTypeBot.has_main_web_app`). */
+    val hasMainMiniApp: Boolean = false,
+    /** A bot with inline mode, which "@bot query" calls in any chat (td_api.tl `userTypeBot.is_inline`). */
+    val isInlineBot: Boolean = false,
 ) {
     override fun toString() = "User(id=$id, type=$type, status=$status, …)"
 }

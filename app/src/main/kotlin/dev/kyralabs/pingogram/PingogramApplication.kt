@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram
 
 import android.app.Application
+import android.content.Context
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import coil3.ImageLoader
@@ -13,31 +14,36 @@ import dev.kyralabs.pingogram.core.common.ApplicationScope
 import dev.kyralabs.pingogram.core.data.backup.SignInRestoreOffer
 import dev.kyralabs.pingogram.core.data.di.Accounts
 import dev.kyralabs.pingogram.core.data.diagnostics.CrashRecorder
-import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
+import dev.kyralabs.pingogram.core.data.repository.ChatWallpaperThemeSeeds
+import dev.kyralabs.pingogram.core.data.repository.ProxyAutoSwitch
+import dev.kyralabs.pingogram.core.data.repository.ProxyMirror
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.notifications.AutomaticBackups
+import dev.kyralabs.pingogram.core.notifications.BirthdayReminderAlarms
+import dev.kyralabs.pingogram.core.notifications.DailyDigestSchedule
 import dev.kyralabs.pingogram.core.notifications.KeywordAlertNotifier
 import dev.kyralabs.pingogram.core.notifications.NotificationRenderer
 import dev.kyralabs.pingogram.core.notifications.ReminderAlarms
 import dev.kyralabs.pingogram.core.notifications.ShareTargetShortcuts
 import dev.kyralabs.pingogram.core.notifications.StorageOptimization
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
+import dev.kyralabs.pingogram.core.ui.image.trimBlurredMinithumbnails
 import dev.kyralabs.pingogram.core.ui.theme.warmUpGoogleSansFlex
 import dev.kyralabs.pingogram.feature.calls.Calls
+import dev.kyralabs.pingogram.feature.miniapp.web.MiniAppProfiles
+import dev.kyralabs.pingogram.startup.FirstFrameSettings
+import dev.kyralabs.pingogram.startup.LoginHint
 import dev.kyralabs.pingogram.startup.StartupTrace
+import dev.kyralabs.pingogram.startup.TdjniPreload
 import dev.kyralabs.pingogram.startup.asyncTraceSection
 import dev.kyralabs.pingogram.ui.NavigationLabelWidths
 import dev.kyralabs.pingogram.widget.ConversationWidgetUpdater
 import dev.kyralabs.pingogram.widget.RecentChatsWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.seconds
 
 @HiltAndroidApp
 class PingogramApplication :
@@ -83,9 +89,33 @@ class PingogramApplication :
     @Inject
     lateinit var reminderAlarms: dagger.Lazy<ReminderAlarms>
 
+    /** Keeps the rings of the birthday reminders scheduled, for every account (`REQUIREMENTS.md` FR-X18). */
+    @Inject
+    lateinit var birthdayReminderAlarms: dagger.Lazy<BirthdayReminderAlarms>
+
+    /** Keeps the Daily digest scheduled while the user has it on (`REQUIREMENTS.md` FR-X23). */
+    @Inject
+    lateinit var dailyDigestSchedule: dagger.Lazy<DailyDigestSchedule>
+
     /** Posts the keyword alerts of muted chats, for every account (the owner's board 30). */
     @Inject
     lateinit var keywordAlertNotifier: dagger.Lazy<KeywordAlertNotifier>
+
+    /** Gives every account the proxies of the active one, and each change to them (docs/adr/0027-proxies.md). */
+    @Inject
+    lateinit var proxyMirror: dagger.Lazy<ProxyMirror>
+
+    /** Switches to a working proxy when the one in use fails, while the user asks it to (REQUIREMENTS.md FR-X27). */
+    @Inject
+    lateinit var proxyAutoSwitch: dagger.Lazy<ProxyAutoSwitch>
+
+    /** Keeps the active account's chat wallpaper seeds for the app's colors (docs/adr/0045). */
+    @Inject
+    lateinit var chatWallpaperThemeSeeds: dagger.Lazy<ChatWallpaperThemeSeeds>
+
+    /** Deletes the Mini Apps' WebView profile of each account that leaves the device (docs/adr/0044 point 7). */
+    @Inject
+    lateinit var miniAppProfiles: dagger.Lazy<MiniAppProfiles>
 
     /** Has the chat list offer to restore a backup after each sign-in (docs/adr/0039-local-backup-and-restore.md). */
     @Inject
@@ -116,11 +146,15 @@ class PingogramApplication :
     lateinit var messageRepository: dagger.Lazy<MessageRepository>
 
     /**
-     * The Appearance settings, read as the app starts: they and the passcode lock's, in the same file, are what the
-     * splash screen waits for, and the first activity finds them in memory (docs/PERFORMANCE.md §2).
+     * The settings the splash screen waits for with the passcode lock's, read as the app starts and kept, so every
+     * activity finds them in memory (docs/PERFORMANCE.md §2). Lazy: made off the main thread.
      */
     @Inject
-    lateinit var appearanceRepository: dagger.Lazy<AppearanceRepository>
+    lateinit var firstFrameSettings: dagger.Lazy<FirstFrameSettings>
+
+    /** Whether the start may show the shown account signed in before TDLib has opened its database (ADR 0050). */
+    @Inject
+    lateinit var loginHint: dagger.Lazy<LoginHint>
 
     /** Where work that must not hold up the first frame runs: the `Default` dispatcher. */
     @Inject
@@ -129,19 +163,23 @@ class PingogramApplication :
 
     /**
      * Never called on a device. Robolectric calls it as each test ends: the work this application started on
-     * [applicationScope] stops with it, rather than running on into the next test against a torn-down context. It is
-     * cancelled and then waited for (at most [TERMINATE_TIMEOUT]), as cancelling cannot stop a call already under way
-     * that does not suspend, such as a repository registering with Android as it is made.
+     * [applicationScope] is cancelled with it. Cancelling cannot stop a call already under way that does not suspend,
+     * such as a repository registering with Android as it is made, so the only tests that run on this application
+     * (`PingogramApplicationTest`) also wait for that work to end; every other test runs on a plain `Application`.
      */
     override fun onTerminate() {
-        if (::applicationScope.isInitialized) {
-            runBlocking {
-                withTimeoutOrNull(
-                    TERMINATE_TIMEOUT,
-                ) { applicationScope.coroutineContext.job.cancelAndJoin() }
-            }
-        }
+        if (::applicationScope.isInitialized) applicationScope.cancel()
         super.onTerminate()
+    }
+
+    /** Loads TDLib's native library ahead of TDLib's start. */
+    private val tdjniPreload = TdjniPreload()
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // As early as the app's code runs: TDLib's library loads while the content providers and Hilt's injection do,
+        // rather than when TDLib starts (tdlib.create).
+        tdjniPreload.start()
     }
 
     override fun onCreate() {
@@ -154,9 +192,20 @@ class PingogramApplication :
             super.onCreate()
             accounts.start()
         }
-        // Reads the settings file while the activity is created: the splash screen waits for it (main.awaitSettings).
+        // Creates the TDLib client and sends its parameters on a background dispatcher; returns immediately. First, as
+        // soon as the caches above subscribe to its updates, which have no replay: TDLib opening its database is the
+        // longest step of a cold start (docs/PERFORMANCE.md §2), and the work below must not take the dispatcher first.
+        StartupTrace.section(StartupTrace.TDLIB_START) { tdlibClient.start() }
+        // Reads the shown account's sign-in hint, a few bytes, so the first frame need not wait for TDLib's database.
+        applicationScope.launch { asyncTraceSection(StartupTrace.READ_LOGIN_HINT) { loginHint.get().read() } }
+        // Reads the settings file while the activity is created, once per process: the splash screen waits for it
+        // (main.awaitSettings).
         applicationScope.launch {
-            asyncTraceSection(StartupTrace.READ_SETTINGS) { appearanceRepository.get().appearance.first() }
+            asyncTraceSection(StartupTrace.READ_SETTINGS) {
+                val settings = firstFrameSettings.get()
+                settings.appearance.first { it != null }
+                settings.screenPrivacy.first { it != null }
+            }
         }
         // Parses the font and makes its typefaces while the activity is created, instead of in the first frame, then
         // measures the navigation bar's labels with them, which the first frame would otherwise do.
@@ -165,9 +214,6 @@ class PingogramApplication :
             NavigationLabelWidths.warmUp(this@PingogramApplication)
         }
         startInBackground()
-        // Creates the TDLib client and sends its parameters on a background dispatcher, so TDLib is ready by the
-        // first frame (docs/PERFORMANCE.md §2); returns immediately.
-        StartupTrace.section(StartupTrace.TDLIB_START) { tdlibClient.start() }
     }
 
     /**
@@ -201,12 +247,23 @@ class PingogramApplication :
                 storageOptimization.get().start()
                 // Schedules the automatic backups as the user chose, a few seconds after the start as well.
                 automaticBackups.get().start()
-                // Schedules the message reminders' rings, a few seconds after the start too.
+                // Schedules the message and birthday reminders' rings, a few seconds after the start too.
                 reminderAlarms.get().start()
+                birthdayReminderAlarms.get().start()
+                // Schedules the Daily digest while it is on, a few seconds after the start as well.
+                dailyDigestSchedule.get().start()
                 // Posts a notification for each new keyword match of a muted chat, while the setting asks for it.
                 keywordAlertNotifier.get().start()
                 // Offers to restore a backup once an account that asked for a login is ready.
                 signInRestoreOffer.get().start()
+                // Brings each account's proxies in step with the active account's, a new account's too.
+                proxyMirror.get().start()
+                // Tries the user's other proxies once the one in use has been connecting for a while, if asked to.
+                proxyAutoSwitch.get().start()
+                // Keeps the active account's chat wallpaper seeds, for the app's colors when they come from it.
+                chatWallpaperThemeSeeds.get().start()
+                // Deletes the Mini Apps' WebView profile of each account that leaves; nothing of WebView at start.
+                miniAppProfiles.get().start()
             }
         }
     }
@@ -214,11 +271,15 @@ class PingogramApplication :
     /**
      * Once the app's screens are out of sight, and whenever Android runs short of memory after that, the history of the
      * chats no screen shows is dropped (docs/PERFORMANCE.md §3); TDLib's database gives it back at once when a chat
-     * opens again. Coil trims its own memory cache.
+     * opens again. So are the blurred minithumbnails. The caches made on demand trim themselves as they are made
+     * (`trimWhenUiHidden`): Coil's memory cache, the animated stickers' caches and the notifications' avatars.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN) messageRepository.get().trimMemory()
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            messageRepository.get().trimMemory()
+            trimBlurredMinithumbnails()
+        }
     }
 
     /**
@@ -231,6 +292,3 @@ class PingogramApplication :
     /** Called by Coil, once, when the first image is shown. */
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader.get()
 }
-
-/** How long [PingogramApplication.onTerminate] waits for the work it cancels: a test's last calls, never hanging it. */
-private val TERMINATE_TIMEOUT = 5.seconds

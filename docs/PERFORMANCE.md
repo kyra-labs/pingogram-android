@@ -2,25 +2,29 @@
 
 Goal: Pingogram should feel faster and lighter than the official Telegram app on the same
 device, while using less battery and data. "Optimized" is measured, not claimed: every budget
-below has a Macrobenchmark, JankStats or Perfetto check, and CI/nightly fails when a budget
-regresses by more than 10%.
+below has a Macrobenchmark, `dumpsys` or Perfetto check (§9). There is no device in CI, so the
+owner runs the benchmarks on their phone before each release (`docs/RELEASE.md`), and
+`tools/benchmark/compare.py` fails the run when a budget is missed or a figure regresses by more
+than 10% against that phone's baseline; a scroll benchmark's frame CPU P90 is printed but fails
+neither (`docs/adr/0051-scroll-p90-informational.md`). Only the APK size budget is checked in CI,
+on every pull request (§8).
 
 ## 1. Budgets (release build, `foss`, Pixel-class 2022 mid-range reference device)
 
-| Metric | Budget | How measured |
-|---|---|---|
-| Cold start → chat list drawn | ≤ 1.2 s (`timeToFullDisplay`) | Macrobenchmark `StartupBenchmark`, `reportFullyDrawn()` after first chat list frame |
-| Warm start | ≤ 400 ms | same |
-| Chat list scroll (1000 chats) | P90 frame ≤ 8 ms @120 Hz, 0 frames > 32 ms | `ScrollBenchmark` + JankStats |
-| Conversation scroll (10k messages, mixed media) | P90 ≤ 10 ms, jank rate < 1% | same |
-| Open chat (tap → first messages visible) | ≤ 150 ms with cached history | `OpenChatBenchmark`: `TraceSectionMetric("openChat")`, an async section from the tap in the chat list (`:app`) to the frame after the first messages (`feature:chat`) |
-| Send text message (tap → bubble shown) | ≤ 50 ms (optimistic) | `SendMessageBenchmark`: `TraceSectionMetric("sendMessage")`, an async section from the composer's send (`feature:chat`'s `ChatComposer`) to the frame after the bubble on its way shows (`SendMessageTraceEffect`), sending to Saved Messages and deleting each message after |
-| Memory, chat list idle | ≤ 120 MB PSS | `adb shell dumpsys meminfo`, nightly |
-| Memory, 10k-message media chat | ≤ 250 MB PSS; no OOM at 2× font scale | nightly |
-| APK size (arm64-v8a) | ≤ 53 MB; universal ≤ 128 MB (raised from 35 / 60 MB for the call engine by the owner, 2026-10-22, `docs/adr/0015-call-media-engine.md`; set from the APKs with voice chats at their size plus a small margin, owner 2026-10-23, `docs/adr/0023-group-voice-chats-and-live-streams.md`; raised by 1 and 2 MB for TDLib 1.8.70 by the owner, 2026-11-11, `docs/adr/0038-apk-budget-for-tdlib-1-8-70.md`; raised by 2 and 3 MB for the features after v2.3.0 by the owner, 2026-11-20, `docs/adr/0040-apk-budget-after-v2-3-0.md`) | CI on every pull request and release (§8) |
-| Battery, 8 h background with 50 active chats | ≤ 1.5% (Battery Historian) | manual weekly |
-| Data, 24 h idle | ≤ 2 MB (TDLib keep-alive only) | TDLib `getNetworkStatistics` |
-| Composition count per frame while scrolling | 0 recompositions of off-screen items | Layout Inspector / compiler reports |
+| Metric | Budget (with the Baseline Profile, the build users get: the `…BaselineProfile` tests) | Without a profile (the `…CompilationNone` tests; set by the owner, 2026-12-01, `docs/adr/0047-budgets-by-compilation-mode.md`) | How measured |
+|---|---|---|---|
+| Cold start → chat list drawn | ≤ 1.2 s (`timeToFullDisplay`) | ≤ 1.2 s | Macrobenchmark `StartupBenchmark`, `reportFullyDrawn()` after first chat list frame |
+| Warm start | ≤ 400 ms | ≤ 400 ms | same |
+| Chat list scroll (1000 chats) | 0 frames > 32 ms, stutter ≤ 0.5% (frames > 16 ms late; `docs/adr/0042-stutter-instead-of-late-frames.md`); frame CPU P90 reported, not budgeted (`docs/adr/0051-scroll-p90-informational.md`) | ≤ 5 frames > 32 ms, stutter ≤ 0.5% | `ChatListScrollBenchmark` (frame timing) |
+| Conversation scroll (10k messages, mixed media) | stutter ≤ 0.5% (frames > 16 ms late; ADR 0042); frame CPU P90 reported (ADR 0051) | stutter ≤ 0.5% | same |
+| Open chat (tap → first messages visible) | ≤ 150 ms with cached history | ≤ 250 ms | `OpenChatBenchmark`: `TraceSectionMetric("openChat")`, an async section from the tap in the chat list (`:app`) to the frame after the first messages (`feature:chat`) |
+| Send text message (tap → bubble shown) | ≤ 50 ms (optimistic) | ≤ 55 ms | `SendMessageBenchmark`: `TraceSectionMetric("sendMessage")`, an async section from the composer's send (`feature:chat`'s `ChatComposer`) to the frame after the bubble on its way shows (`SendMessageTraceEffect`), sending to Saved Messages and deleting each message after |
+| Memory, chat list idle | ≤ 120 MB PSS | — | `ChatListIdleMemoryBenchmark` (`dumpsys meminfo` on the chat list left idle, §9), on the owner's phone before each release |
+| Memory, 10k-message media chat | ≤ 250 MB PSS; no OOM at 2× font scale | — | `dumpsys meminfo` on the owner's phone before each release |
+| APK size (arm64-v8a) | ≤ 53 MB; universal ≤ 128 MB (raised from 35 / 60 MB for the call engine by the owner, 2026-10-22, `docs/adr/0015-call-media-engine.md`; set from the APKs with voice chats at their size plus a small margin, owner 2026-10-23, `docs/adr/0023-group-voice-chats-and-live-streams.md`; raised by 1 and 2 MB for TDLib 1.8.70 by the owner, 2026-11-11, `docs/adr/0038-apk-budget-for-tdlib-1-8-70.md`; raised by 2 and 3 MB for the features after v2.3.0 by the owner, 2026-11-20, `docs/adr/0040-apk-budget-after-v2-3-0.md`) | — | CI on every pull request and release (§8) |
+| Battery, 8 h background with 50 active chats | ≤ 1.5% (Battery Historian) | — | manual weekly |
+| Data, 24 h idle | ≤ 2 MB (TDLib keep-alive only) | — | TDLib `getNetworkStatistics` |
+| Composition count per frame while scrolling | 0 recompositions of off-screen items | — | Layout Inspector / compiler reports |
 
 The memory budgets are for one account. Each further account signed in (`docs/adr/0031-multiple-accounts.md`) keeps
 its own TDLib client, connection and caches running; how much that adds is not measured yet, and its budget is set
@@ -28,10 +32,31 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 
 ## 2. Startup
 
-- `SplashScreen` API; keep the splash until `TdlibClient` reaches `Ready`/`WaitPhoneNumber` and the
-  Appearance settings are read from DataStore (a few ms), **or** 300 ms, whichever is first; then
-  render cached chats immediately. The splash's exit animation (`docs/DESIGN_SYSTEM.md` §8) runs over the app's first
-  frame and holds nothing back; the splash theme for the next start is handed to the system off the main thread.
+- `SplashScreen` API; keep the splash until the login state is known (the shown account's sign-in hint, or
+  `TdlibClient` reaching `Ready`/`WaitPhoneNumber`, below) and the Appearance settings
+  are read from DataStore (a few ms), **or** 300 ms, whichever is first; then render cached chats immediately. With
+  "Chat wallpaper colors" chosen (`docs/adr/0045-theme-and-wallpaper-as-one-look.md`), the read also makes the kept
+  seeds' schemes, light and dark at each contrast the system may ask (a few ms each, on `Default`), so the first frame
+  has its colors; the startup budget is measured with that choice on too. Those
+  settings, with Privacy and security's that the whole app follows on screen, are read once per process and kept
+  (`FirstFrameSettings`, started by `PingogramApplication`): an activity created again, as in a warm start, finds them
+  in memory and composes in its first frame. The main view model as it is made, and the splash screen at each frame it
+  holds, read TDLib's current step (`AuthRepository.currentStep`), so a warm start's first composition shows the app,
+  not progress; the client sets it as TDLib reports it, rather than waiting for the login steps' flow, which comes
+  through the update router (§3) and `Default`, both busy at a cold start. Each state the splash waits for has an async
+  trace section from the main view model's creation until it is known (`PG:loginKnown`, `PG:appearanceKnown`,
+  `PG:lockKnown`), which `StartupBenchmark` reports. The login state waits for TDLib's start in the first account, whose
+  steps have async sections too (`TdlibStartTrace`), which cold starts report: the client's creation with `libtdjni`'s
+  load (`tdlib.create`), the parameters with the database key's unwrap (`tdlib.parameters`, at the same time), TDLib
+  opening its database until it reports the login step (`tdlib.open`), and that step's wait in the update queue until
+  `authState` holds it (`tdlib.stepQueued`). The app sets no splash exit animation (`docs/DESIGN_SYSTEM.md` §8): it
+  drew a frame on every vsync while it ran, which since the first frame comes before TDLib is open (ADR 0050) is
+  inside `tdlib.open`, where the owner's trace (2026-12-06) shows TDLib's threads waiting for a core (runnable 151 ms,
+  was 34). `tools/perfetto/startup.sql` counts the frames drawn inside `tdlib.open`. The splash theme for the next start is
+  handed to the system off the main thread.
+- Start-up binder calls the first frame does not need wait until the window drew it (`FirstFrameGate`; 3 s in a
+  process that shows no activity): deleting the notification channels of accounts that left the device, and posting
+  again, with its conversation shortcut, a restored notification Android no longer shows.
 - Hilt: `@Singleton` only for `TdlibClient`, repositories and DataStore; everything else
   scoped. No heavy work in `Application.onCreate()`; use `App Startup` initializers that are
   lazy except TDLib. WorkManager starts on demand (its App Startup initializer is removed; `PingogramApplication` is
@@ -39,11 +64,69 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   when `StorageOptimization` schedules the weekly clean-up of the accounts logged in (§3; owner decision 2026-10-27),
   well after the first frame and the chat list's first page.
 - Baseline Profiles + Startup Profiles generated by `benchmark/` and shipped (`profileinstaller`).
-  Regenerate on every minor release.
+  Regenerate on every minor release from a clean install: uninstall Pingogram from the device, install
+  `nonMinifiedRelease` and sign in again (§9). During collection the first speed-profile compile seeds the profile from
+  the one Android keeps next to the installed app (`base.apk.prof`, from earlier installs and runs); clearing the app's
+  profiles and reinstalling over it leave that file in place, and only an uninstall removes it. Without the clean
+  install every regeneration carried the last profile forward: until v2.5.0 the Startup Profile held 98% of the
+  Baseline Profile, conversation and settings code that no start runs, and dex layout optimization had nothing to order
+  (the owner's runs of 2026-11-25). Regenerate with `tools/benchmark/generate-profiles.sh` (`generate-profiles.ps1` on
+  Windows, §9), which also builds the APK under test without the committed profiles; the app's part of the new Startup
+  Profile should be about what a cold start runs, and much smaller than the Baseline Profile's.
 - R8 full mode, `-allowaccessmodification`, resource shrinking, `isDebuggable=false`,
   `android.enableR8.fullMode=true`; keep rules minimal and documented.
 - TDLib: create the client on a background thread immediately; send `SetTdlibParameters` before
   the first frame; `getChats(limit = 20)` first, then `loadChats` in pages of 50 while idle.
+- TDLib opening its database is the cold start's largest step: about 340 ms on the owner's account (`tdlib.open`
+  337 ms, 240–465, of `PG:loginKnown`'s 385; `tdlib.create` 65, `tdlib.parameters` 32 alongside it, `tdlib.stepQueued`
+  0.2; Galaxy S24 Ultra, 2026-11-26, medians of 10). It grows with the account's database, not with the code (§9), and
+  TDLib documents no option that shortens it without losing its caches (`td_api.tl` at the pinned commit,
+  core.telegram.org/tdlib/options):
+  - **The three databases** `SetTdlibParameters` asks for are caches kept between restarts: files downloaded and
+    uploaded (`use_file_database`); users, groups and channels (`use_chat_info_database`); chats and messages
+    (`use_message_database`, which implies the other two). Without them every start fetches the chats and messages
+    again, so none are cached to render at once (above) or to open in 150 ms (`REQUIREMENTS.md`). TDLib documents no
+    start-up cost for any of them.
+  - **No database maintenance:** TDLib documents no function that compacts or cleans its databases.
+    `optimizeStorage` and the `use_storage_optimizer` option delete files, not database records (the app already runs
+    it weekly, §3); `getDatabaseStatistics` returns "an unspecified human-readable format".
+  - **The options that "significantly reduce disk usage"** say nothing about the start, and each costs something:
+    `disable_persistent_network_statistics` loses Data usage across restarts, and
+    `disable_time_adjustment_protection` TDLib's protection from clock changes.
+
+  So the start hides what it can instead: `PingogramApplication` starts TDLib first, as soon as the caches subscribe
+  to its updates (`accounts.start()`; updates have no replay, `docs/TDLIB.md`), before the settings read, the font
+  warm-up and `app.starters` take the `Default` dispatcher. It cannot start earlier: Hilt's injection makes the caches
+  (`app.inject`, 8 ms), and the app's first code before it runs only that long before. What can start earlier does:
+  `PingogramApplication.attachBaseContext` loads TDLib's native library on a thread of its own (`TdjniPreload`,
+  `app.loadTdjni`), while the content providers and Hilt's injection run. Most of `tdlib.create` (41.9 ms before, on
+  the owner's S24) was that load, which `Client`'s static initializer now finds done, or waits for. A library that
+  fails to load is left to `Client`, which fails as before. Expected: `tdlib.open` starts 20–40 ms sooner, and
+  `PG:loginKnown` and the time to full display end that much sooner. **Acceptance** (the owner's phone): the time to
+  full display and `PG:loginKnown` fall; the time to initial display and `app.inject` no more than 10% worse.
+- **The start from the last known sign-in state** (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`): the
+  first frame no longer waits for `tdlib.open`. Each account keeps whether TDLib last reported it signed in, in a file
+  of a few bytes (`SignInHintFiles`), which `PingogramApplication` reads as it starts (`app.readLoginHint`). Where it
+  says signed in, the main view model shows the tabs once the settings and the lock are known
+  (`PG:loginAssumed`, from its creation until the hint is applied), and the requests that need TDLib open wait for it
+  (`requestWhenReady`, `docs/TDLIB.md`) while the screens show their loading state. `PG:loginKnown` still ends at
+  TDLib's answer, and what another app or a notification asked to open waits for it. Where TDLib answers signed out,
+  the login flow replaces the tabs, and the trace marks the wrong start (`PG:loginHintWrong`). No file (a first start,
+  a backup restored on another phone), signed out, or the demo: the start waits for TDLib as before.
+  - **Before** (Galaxy S24, `main` at d35d5f2fe, 10 cold starts, from `bindApplication`, medians): `app.tdlibStart`
+    55.5 ms; `tdlib.create` 41.9 ms, ending at 98.8; 6.3 ms in the queue; `tdlib.parameters` 21.0 ms, ending at 77.4;
+    `tdlib.open` 211.3 ms (mean 255.6), from 105.0 to 316.3; `PG:loginKnown` 245.1 ms, ending at 317.4, while the
+    appearance and the lock were known by 71.4 (`main.awaitSettings` 69.3 to 129.4). First frame at 380.4, time to
+    initial display 453.1 ms, to full display 630.6 ms. TDLib's busiest thread during the open: 86 ms running, 68 ms of
+    I/O in about 600 reads of about 0.1 ms, 17 ms runnable, 40 ms asleep. The account took 372 MB of storage, its
+    database 73 MB: the open is bound by how TDLib reads as it starts, not by the database's size.
+  - **Expected:** the first frame right after the settings and the lock (about 130–150 ms), about 200 ms off the time
+    to initial display. **Acceptance** (the owner's phone): the times to initial and full display fall;
+    `PG:loginKnown` no more than about 100 ms later, as `tdlib.open` shares the CPUs with the first frame.
+  - **After** (Galaxy S24 Ultra, cache kept): time to initial display 274.5 ms (−178.6), to full display 558.4 ms
+    (−72.2), `PG:loginKnown` 322.9 ms (+77.8). `tdlib.open` grew 55–85 ms, all of it waiting for a CPU (runnable 17 ms
+    before, 69–91 after), mostly to `system_server` and `surfaceflinger` drawing the first window; TDLib's running,
+    I/O and sleep times did not change. Accepted by the owner (ADR 0050, Results).
 - On the way to the first frame and the first login step (review of 2026-10-22, all off the main thread unless said):
   - `DefaultTdlibClient` builds TDLib's parameters while TDLib's library loads and its client starts. The database
     key's Keystore unwrap takes most of that time, and the two used to run one after the other.
@@ -54,7 +137,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     two styles, which made it slower without a baseline profile after #494 (`StartupBenchmark` with
     `CompilationMode.None`: cold +19%, the warm first frame +18–22%). The width is kept for the process, so a warm start
     measures nothing; a first frame that asks for other labels or styles (high contrast, another language before
-    Android 13) measures them itself, the same way, so the tabs never switch between names and icons after.
+    Android 13) measures them itself, the same way, so the tabs never switch between names and icons after. Both
+    measure without emoji support (the labels hold none): Compose's emoji status makes its snapshot state on the first
+    paragraph that asks for it, on that paragraph's thread, and a composition that took its snapshot before cannot read
+    it, so the warm-up must make no snapshot state the first frame reads.
   - `TdlibNetworkTypeReporter` creates the network repository where it collects, on `Default`. Its binder calls used
     to run on the main thread in `Application.onCreate`.
   - The home screen widget's first redraw of a process waits 5 s (`RecentChatsWidgetUpdater.START_UPDATE_DELAY`).
@@ -130,12 +216,18 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `am start -W` reports for each.
   A warm start keeps the process and starts the activity with `NEW_TASK | CLEAR_TASK`, which destroys it and creates it
   again. `startup.sql` summarizes the trace: each start's time to first frame
-  and to full display, the app's sections (`app.inject`, `app.tdlibStart`, `app.starters`, `app.readSettings`,
-  `main.onCreate`, `main.awaitSettings`), the main thread's longest framework slices and states, and the emoji font's load. The trace
+  and to full display, the app's sections (`app.inject`, `app.loadTdjni`, `app.tdlibStart`, `app.starters`,
+  `app.readSettings`, `main.onCreate`, `main.awaitSettings`), the main thread's longest framework slices and states, and
+  the emoji font's load. The trace
   runs to hundreds of MB (300 MB on a Galaxy S24 Ultra before CPU idle states and binder transactions were left out),
   too large to send: `summarize.py` runs `startup.sql` on it with Perfetto's Python package (`pip install perfetto`)
   into `summary.txt`, a few KB of numbers, which the scripts write themselves where the package is installed.
   `StartupBenchmark` reports `app.inject`, `main.onCreate` and `main.awaitSettings` beside the start times.
+  `main.awaitSettings` runs from the activity's `onCreate` until the first frame's settings, the lock and the language
+  are known (`FirstFrameInputs`, 2026-12-11): it ends in `onCreate` where the process has already read them, as on a
+  warm start since v2.7.0 keeps them per process (`FirstFrameSettings`). It used to end at the first composition, so
+  it also counted creating the activity and setting its content, on top of the read that v2.3.0's 38 ms and v2.5.0's
+  56 ms warm starts still made; runs from before and after the change do not compare on it.
 
 ## 3. TDLib usage patterns
 
@@ -145,18 +237,33 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   to 60 s (`total_timeout_limit`) before answering, and giving up earlier makes a retry worsen the flood.
 - `openChat` on enter / `closeChat` on leave so TDLib can prioritize; `viewMessages` batched
   (max once per 300 ms) with `forceRead=false`.
-- History paging: `getChatHistory(limit=50, onlyLocal=true)` first, then network fill; prefetch
-  the next page when the user is 20 items from the end, in both directions. A chat with unread
+- History paging: `getChatHistory(limit=50, onlyLocal=true)` first, then network
+  fill; prefetch the next page when the user is 20 items from the end, in both directions. A chat with unread
   messages opens around the first unread one (`from_message_id = last_read_inbox_message_id`,
   `offset = -30`), a jump to a message far back loads the page around it, never every page up to
-  it; the conversation shows nothing until that page is there, so it never jumps.
+  it; the conversation shows nothing until that page is there, so it never jumps. A history holds at most 300
+  messages (six pages, `HistoryCache`'s `MAX_WINDOW_MESSAGES`): a page loaded past that drops as many from the other
+  end, which loads again as pages when the list comes back to it.
+- A tap on a chat in the chat list reads its opening page ahead of the conversation (`prefetchOpening`): the same load
+  the conversation joins, history only (no `openChat`, no `viewMessages`), its local reads continued until about a
+  screenful (20 messages) since TDLib's first local answer often holds one. Only it stops when its caller leaves.
+  With one pane the tap pushes the conversation once that page is ready, or after `CHAT_PREFETCH_TIMEOUT` (150 ms),
+  so its messages compose before the slide; beside the list it opens at once. A conversation whose messages were not
+  in memory as it opened (the timeout, a notification, a link) shows them once its enter has settled. The `openChat`
+  trace begins at the tap, before the wait, and ends when the messages are drawn, so `OpenChatBenchmark` measures both.
 - Files: `downloadFile(priority)` — 32 for visible media, 16 for prefetch, 1 for background;
-  `cancelDownloadFile` when the item leaves the viewport by more than one screen; limit
-  concurrent downloads to 4 (TDLib `setOption("…")` not needed — managed in `FileRepository`).
+  `cancelDownloadFile` when the item leaves the screen: a message's photo stops the download its image started once
+  no image shows the file (`TdlibFileFetcher`, counted across rows and the media viewer), unless the user asked for
+  the file, and the row coming back continues it; avatars and thumbnails finish. Pingogram does not limit how many
+  downloads run at once: TDLib schedules them itself, by priority, over its own connections. Each observed file has
+  a state of its own in `TdlibFileRepository`, so an `updateFile` wakes only that file's observers, and the last 1,000
+  files seen downloaded in full show again without a `getFile`.
 - Streaming (`docs/adr/0028-streaming-media.md`): a video that plays as it downloads downloads from where it plays at
   32, as visible media, and only while the player reads it: closing the viewer, turning the page or seeking elsewhere
-  stops it (`cancelDownloadFile`, what came stays). It holds Media3's default buffer (50 s of media at most) and no copy
-  of the file; each read that waits costs a `getFile` and, when it moves, a `downloadFile`.
+  stops it (`cancelDownloadFile`, what came stays). Its buffer is sized as a file on the phone is (`PlayerBuffers.kt`):
+  time first, at least a second ahead, then about 19 MB at most, where Media3 would size `tdlib-file://` as a server's
+  stream, 50 s and up to 131 MB of video; it keeps no copy of the file. Each read that waits costs a `getFile` and,
+  when it moves, a `downloadFile`. A video decoder that fails to start gives way to the device's next one.
 - Auto-download rules per network type (the default network from `ConnectivityManager`'s callback: Wi-Fi, mobile,
   roaming, metered; `TdlibNetworkTypeReporter` sends each new network to TDLib with `setNetworkType`); respect Android
   Data Saver (nothing downloads by itself on a metered network while it is on) and Battery Saver. Only the media of
@@ -193,9 +300,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   account's whole graph on `FakeTdlibClient`, then collects every flow its repositories offer, and fails if anything but
   the router subscribes to `updates`.
 - Chat lists: `ChatRepository.chatList(list)` is one shared flow per list (`shareIn`, while anyone collects it), so
-  the main list is sorted once per change however many follow it: the selected tab, the Feed tab's count, the header's
-  mention count, the channel feed, widgets and share shortcuts. Before, each sorted its own copy; the Feed tab's count
-  (#696) added a second sort of the main list on every chat change.
+  the main list is sorted once per change however many follow it: the selected tab, the header's mention count,
+  widgets and share shortcuts. Before, each sorted its own copy; the Feed tab's count (#696, removed in v2.8.0) had
+  added a second sort of the main list on every chat change.
 - Always on in the background (audited 2026-11-20): the update caches and what is derived from them with
   `SharingStarted.Eagerly` (the user's id, transfers, custom emoji, the quick reaction, a frozen account, the chat
   lock: each a small map of one cache's state), keyword alerts, the upload cleaner, the network reporter, the share
@@ -206,6 +313,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Never keep more than the visible chat's messages in memory; evict other chats' message
   caches with an LRU of 3 chats; `onTrimMemory` (`PingogramApplication`, from `TRIM_MEMORY_UI_HIDDEN` on: the running
   levels are deprecated since Android 14 and no longer sent) drops the history of every chat no screen observes.
+  From the same level the in-memory picture caches shrink (`core:ui`'s `trimWhenUiHidden`, which each cache made on
+  demand registers as it is made, so none is made only to be trimmed): Coil's memory cache and the animated stickers'
+  decoded animations and first frames keep their most recently used quarter, so the screen last shown comes back at
+  once, and the notifications' avatars (`AvatarIcons`) and the blurred minithumbnails go. Coil empties its cache itself
+  at `TRIM_MEMORY_BACKGROUND`.
 
 ## 4. Compose performance
 
@@ -213,13 +325,16 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `ImmutableList`/`ImmutableMap`; no `List<T>` in UI state.
 - `LazyColumn`: stable `key`, `contentType` per message kind, `reverseLayout` for chat,
   `rememberLazyListState` saved in `SavedStateHandle`, `LazyListPrefetchStrategy` default. The chat list and the
-  conversation take `core:ui`'s `rememberScrollingListState`, a list state with a cache window
-  (`LazyLayoutCacheWindow`, half a viewport ahead and one behind): rows near the viewport compose and measure ahead in
-  the frames' idle time instead of one at a time in the frame that shows them, and rows prefetched there stay composed
-  for a screen behind, so a fling back does not compose them again. On the JVM (`*ScrollCostTest`, §9) it took the
-  P90 of a scroll frame's CPU time 2–7% and its P99 2–9% lower in the chat list, and 11–12% and 15–21% lower in the
-  conversation, for 5–9% more at the median, where it prefetches; Robolectric runs that prefetch inside the frames,
-  so a phone, where it runs between them, gains more.
+  conversation take `core:ui`'s `rememberScrollingListState`, a list state with its own prefetch strategy
+  (`AheadPrefetchStrategy`): while the list scrolls, the rows within half a viewport beyond it, at most 8, nearest
+  first, compose and measure ahead in the frames' idle time instead of one at a time in the frame that shows them.
+  It replaced a cache window (`LazyLayoutCacheWindow`, half a viewport ahead and one behind), whose
+  `keepAroundItems` composes in the measure pass every row of the window not composed yet, up to 60 rows in one
+  frame on the owner's phone after a change to the list (below, "The cache window's one long frame"). The strategy
+  keeps no row behind the viewport, so a fling back composes those rows again, in idle time too. On the JVM
+  (`*ScrollCostTest`, §9) the cache window took the P90 of a scroll frame's CPU time 2–7% and its P99 2–9% lower in
+  the chat list, and 11–12% and 15–21% lower in the conversation, for 5–9% more at the median, where it prefetches;
+  Robolectric runs prefetch inside the frames, so those figures do not compare the two on a phone.
 - Per-item rules: no `LaunchedEffect`/`collectAsState` inside items; derive everything in the
   ViewModel. Timestamps formatted once in the mapper (recompute on minute tick through a single
   shared `StateFlow<Instant>` consumed by the ViewModel, not by composables).
@@ -228,11 +343,36 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Text: `BasicText` with precomputed `AnnotatedString` from entities (cached per message id);
   `TextLayoutResult` cache for bubble sizing; avoid `AnnotatedString` rebuilds on recomposition.
 - Images: Coil 3 `AsyncImage` with explicit `size`, `crossfade` via motion scheme, hardware
-  bitmaps, memory cache 25% of app memory class, disk cache delegated to TDLib (no second copy).
+  bitmaps, memory cache of two full-screen pictures (at most 25% of app memory class), disk cache delegated to TDLib
+  (no second copy). Never `SubcomposeAsyncImage`, which subcomposes each image's states in layout (detekt
+  `PingogramSubcomposeAsyncImage`).
+- The memory cache's limit (`memoryCacheBytes` in `ImageLoaderModule`) is what one screen of the chat list and one
+  open conversation show at once, at 4 bytes a pixel: a photo wallpaper a screen in size (1 screen), a screen of media
+  under it, at most `mediaMaxWidth` (320 dp) wide and the window high (0.75 of a screen on a 411–425 dp wide phone),
+  and the list's avatars, about 31 composed rows at their 160 px source (0.2 of a screen). That is about 2 screens:
+  34.3 MiB at 1440 × 3120 (542 dpi), 19.8 MiB at 1080 × 2400 (420 dpi), against the 64 MiB of a quarter of a 256 MB
+  memory class before. A 2560 × 1600 tablet (320 dpi) showing the list beside a chat needs about 1.3 screens of its
+  31.3 MiB: the wallpaper at the window's size (15.6 MiB), a 320 dp media column (3.9 MiB) and about 27 rows of 96 px
+  avatars (0.9 MiB). The size is that of the largest window the app can have (its maximum window metrics, or before
+  Android 11 the display's resolution), read once when the loader is made: multi-window, rotation and folding change
+  the window after, never past those bounds. It never exceeds a quarter of the memory class.
+- A sharp photo wallpaper is decoded, from Android 10 on, to only the centre columns a box can show
+  (`WallpaperPhotoDecoder`): Coil's own size for the window, never enlarged, then all its rows and a centred width of
+  max(window's shape, 9 : 19.5) × its height, 1% more for boxes sized in whole pixels, cut evenly on both sides. A
+  conversation, its pane and a tile cover the window's height, and the widest box is the window or the wallpaper
+  page's phone-shaped preview. At 1440 × 3120 a 4000 × 3000 photo takes 16.0 MiB rather than 45.8 MiB, and a
+  3000 × 4000 one 17.3 MiB rather than 27.9 MiB. The layer draws a photo scaled as a whole, never at a size rounded to
+  whole pixels, so each kept pixel lands where the whole photo puts it (`WallpaperPhotoDrawnTest`). Before Android 10
+  Coil decodes with `BitmapFactory`, which cannot cut after scaling, so the whole photo is decoded. A pattern stays
+  whole: an ALPHA_8 mask drawn to cover, about 4.3 MB at 1440 × 3120.
 - The media viewer's first and last frames (`docs/audit/performance-review-2026-11.md`, M2): the video player is built
   off the main thread and freed a second after the viewer closes, its bottom bar (caption, toolbar and tooltips)
   composes once the opening transform settled, and the overlay's entry is destroyed (its view models cleared) a frame
-  after its content left the composition. `MediaViewerTransitionTest` checks the bottom bar's timing.
+  after its content left the composition. `MediaViewerTransitionTest` checks the bottom bar's timing. The player's
+  surface (a `TextureView`) and the pages beside the shown one (`beyondViewportPageCount = 1`) also wait for the
+  transform to settle, the thumbnail covering the video meanwhile; only the shown page shares its bounds with its
+  bubble, and the pager takes the pages' state without the toolbar's actions (`docs/audit/smoothness-audit-2026-12.md`,
+  F8, F10, F11; `ViewerEnterTest`).
 - No blur effects on media: a placeholder's minithumbnail is blurred once on its 40 px bitmap and drawn scaled up
   (`core:ui`'s `BlurredMinithumbnail`), and is not drawn under an image that has faded in. A `Modifier.blur` there
   re-rendered a layer the size of the media in every frame, under every media bubble while scrolling and on both sides
@@ -243,8 +383,24 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   rendering off the main thread, with a frame cache keyed by (sticker, size) that holds each sticker's first frame
   (8 MB LRU; whole animations would take ~17 MB each) and two bitmaps per playing sticker; max 8 concurrently
   animating items at ≤ 30 fps; pause everything off-screen (a frame not drawn within 250 ms) and when the window
-  loses focus; a new frame invalidates only the sticker's own layer; GIF/WebP via Coil's animated decoder with
-  frame-rate cap 30 fps.
+  loses focus; a new frame invalidates only the sticker's own layer. There is no animated WebP decoder: WebP stickers
+  are still images that Coil decodes with the platform's decoder.
+- Video (WebM) stickers (`docs/adr/0048-animated-content-plays-in-the-chat.md`) play in messages only, through the
+  same player: `c2.android.vp9.decoder` from API 29 (a still below, or without it), each plane copied once from the
+  decoder's buffers and converted on the CPU from the copies, never from the buffers (76.5 ms a frame against about
+  19). At most 2 play at once, on two threads of their own, so TGS stickers keep their pace; a late frame is skipped,
+  never queued, and only the frame shown is converted; one that runs late on 6 of its last 30 frames drops to 15 fps.
+  A sticker's decoders are freed whenever it stops playing. Power saving's stickers and autoplay parts hold them still.
+- GIFs: Telegram sends them as MP4 animations, which play muted and looping in their bubbles
+  (`docs/adr/0048-animated-content-plays-in-the-chat.md`): on the device's hardware H.264 decoder, never a software
+  one, at most min(4, its concurrent hardware H.264 decoders − 2) at once; only once automatic download has fetched the
+  file (playing never downloads); one `MediaCodec` loop each, no player library, built, played and released off the
+  main thread, its decoder kept for the next GIF; the hardware decoder looked up once per process, and the players set
+  up once the conversation's way in has ended, given to the bubbles as state so only GIF bubbles recompose; none starts
+  while the list scrolls, so a GIF starts once its bubble rests; ≤ 30 fps; paused while less than a fifth of the bubble
+  is in the window, while the window has no focus (or the message menu holds animations still), under reduced motion
+  and power saving's "Stop autoplay". The others show their still and GIF badge; the media viewer plays them with
+  Media3.
 - Custom emoji (`docs/adr/0022-custom-emoji-rendering.md`) go through the same pipeline: animated ones are decoded,
   cached (first frames by sticker and size) and played by `AnimatedStickers`, and each custom emoji that plays counts
   as one of the 8 animating items, sharing them with stickers (the same id twice in one text is one); still ones come
@@ -263,7 +419,7 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Composition tracing enabled in benchmark builds; compiler metrics (`-P …reportsDestination`)
   reviewed in PRs that touch `feature:chat`; any unstable class in UI state is a build error
   (custom `compose_compiler_config.conf` stability file).
-- Use `Modifier.Node` for custom modifiers; avoid `composed {}`.
+- Use `Modifier.Node` for custom modifiers, never `composed {}` (detekt `PingogramComposedModifier`).
 - Avoid `Box`-with-many-children layouts for bubbles; one custom `Layout` per bubble type. A text bubble and a media
   bubble are each one multi-content `Layout` (`feature:chat` `BubbleLayouts.kt`: header, content, text, link preview,
   meta; a media bubble's media and overlay meta between its header and caption) with a measure policy remembered once
@@ -283,7 +439,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   most 500 ms), as the media viewer's first page did: a search of the chat's media (`searchChatMessages`) could take
   long enough that the photo faded in over a black screen and then popped, and the bubble's media followed a transition
   of its own, so the way back snapped in one frame (a screen recording on the owner's phone, 2026-11-06). The viewer now
-  opens on the message alone (`getMessage`), and both sides move on the viewer's transition.
+  opens on the message alone (`getMessage`), and both sides move on the viewer's transition. On one pane, a
+  conversation opened from the Chats tab's list is not pushed either: it is drawn over the list (`:app`'s
+  `ChatOverList`, on `core:ui`'s `CoveringPanes`; `docs/adr/0049-chat-list-under-the-conversation.md`), which stays
+  composed under it, held at CREATED and laid out under an alpha of 0, never drawn. Back then composes nothing in the
+  tab and lays out none of it.
 - A `Scaffold` composes its content lambda again whenever it measures it anew, e.g. in every frame of a
   collapsing top app bar: put the body in its own skippable composable, so those frames stop there.
 - Opening a screen: nothing composes a loading indicator for the first 150 ms (`DelayedLoadingIndicator`,
@@ -299,9 +459,57 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 ## 5. Rendering
 
 - 120 Hz: no work on the main thread > 4 ms per frame; emoji and avatar initial rendering use
-  cached `ImageBitmap`s.
+  cached `ImageBitmap`s. The emoji panel's cells draw each emoji from one kept layout of it (the tab's
+  `rememberTextMeasurer`, 512 kept), composing no text of their own, so a cell that scrolls in again lays out nothing.
 - `WindowInsets` handled by `Scaffold` once; no per-item inset reads.
-- Blur (reactions sheet, media viewer) via `RenderEffect` on API 31+, tonal scrim below.
+- Blur (reactions sheet, media viewer) via `RenderEffect` on API 31+, tonal scrim below. A blur is drawn again
+  whenever what it covers changes: endless animations under one hold still while it shows (`LocalAnimationsPaused`,
+  `core:ui`; the conversation behind the floating message menu), stickers and custom emoji on their frame.
+- No path clips on scrolling content: the GPU clips rects and round rects analytically but turns a path into a mask
+  on every draw. A group's, channel's, Saved Messages' or community's avatar photo is cut to its polygon once, off the
+  main thread, and kept in Coil's memory cache as a hardware bitmap (`AvatarMask`), then drawn unclipped; circles and
+  forums' rounded squares keep their clip. Custom emoji are cut out of their text with one rect clip per glyph. A
+  media bubble is not clipped: its container is painted in its shape, and its photos, videos, GIFs and album cells,
+  whose corners differ (grouped bubbles, a square side under a header or above a caption), clip to the intersection of
+  up to three round rects with one radius each (`feature:chat`'s `clipCorners`; `MediaBubbleClipTest` checks every
+  clip on screen).
+- Shared elements only where something moves: a media bubble sets up its side of the container transform to the media
+  viewer (`sharedMediaBounds`) only once its media is asked to open (`SharedMediaShapes.opening`, before the viewer
+  composes) and while a viewer's page shows it; the others only publish their corners. A still sticker's emoji leaves
+  the composition once its picture has faded in over it.
+- Overscroll keeps the platform stretch, Compose's default `AndroidEdgeEffectOverscrollEffect` (owner decision
+  2026-12-08), so a list's end feels native. On Android 12 and later the renderer draws the stretch through an
+  offscreen layer, which it allocates the first time a list hits its end. Measured on the owner's phone (S24 Ultra,
+  API 37), with the chat list flung against its top, and the official Telegram app doing the same:
+  - Pingogram: a 1640×2467 layer (the list's canvas, plus the 30 dp a side that Compose adds), 16.7 MB;
+    `vkAllocateMemory` 8.36 ms inside `flush layers`; `DrawFrames` 23.7 ms, the only App Deadline Missed frame of
+    the three hits.
+  - The official app: a 1440×3288 layer, 19.7 MB; `vkAllocateMemory` 6.65 ms; `DrawFrames` 15.1 ms. It shows a
+    short stretch with no glow (rows about 1.7% further apart in a capture).
+  - On later hits neither app allocates: Pingogram's longest frames were 7.3 and 8.2 ms, the official app's 16.4
+    and 14.3 ms.
+
+  A stretch of our own, drawn without a layer, was considered and not taken. Revisit when users report a stutter as
+  a list reaches its end, or when a later Compose or Android version changes the layer (its size, or an allocation
+  on every hit).
+
+### Overdraw
+
+- One opaque full-screen layer per screen. The window paints the theme's `background`
+  (`MainActivity`); the navigation scaffold is transparent. A page adds a full-screen color only
+  where it differs from what is under it, and a layer that another opaque one covers completely is
+  transparent or goes.
+- Targets in "Debug GPU overdraw": an empty page's background at most 2× (blue), rows and cards one
+  layer above it (at most 3×), the system bars' areas no deeper than the page.
+- Over a photo wallpaper the photo is the page's layer, painted once per pixel: its dark-theme dim
+  and the top bar's wash are a color filter in its draw (`dimAndWashMatrix`), never rects over it, so
+  the messages' area and the bar are each the window plus one layer (blue). The bar's blurred copy
+  shows only behind the bar and the sheet's two rounded corners; under the opaque sheet it is clipped
+  out with rect clips (never a path, which the GPU turns into a mask every frame).
+- Nothing hidden keeps room or work: no empty slot laid out, no node at alpha 0, zero size or behind
+  an opaque surface that still composes, measures, draws or animates.
+- Making a layer transparent keeps the pixels: goldens do not change. If one does, the layer showed
+  somewhere; find where instead of re-recording.
 
 ## 6. Battery & background
 
@@ -325,7 +533,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Respect Doze and App Standby buckets; never request battery-optimization exemptions by default.
 - Power saving (Settings → Power saving, with Battery Saver by default): while on, animated stickers and custom emoji
   hold their first frame (no rendering thread work, no frame draws), videos and GIFs in the media viewer wait for a tap,
-  and the call screens' ringing avatar and speaking rings stand still. Each part can be left on.
+  GIFs in the conversation show their still, and the call screens' ringing avatar and speaking rings stand still. Each
+  part can be left on.
 
 ## 7. Network & data
 
@@ -404,34 +613,68 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 ## 9. Measurement & tooling
 
 - `benchmark/` module: `StartupBenchmark`, `ChatListScrollBenchmark`,
-  `ConversationScrollBenchmark`, `OpenChatBenchmark`, `SendMessageBenchmark`, `OpenMediaBenchmark`,
-  `CatchUpBenchmark`, `BookmarksScrollBenchmark`; generates Baseline Profiles.
+  `ConversationScrollBenchmark`, `OpenChatBenchmark`, `CloseChatBenchmark`, `SendMessageBenchmark`,
+  `OpenMediaBenchmark`, `CatchUpBenchmark`, `BookmarksScrollBenchmark`, `CallsAndStoriesBenchmark`,
+  `ChatListIdleMemoryBenchmark`, `VideoStickerBenchmark` (frame timing with two video stickers playing, no budget;
+  needs two video stickers as the latest messages in Saved Messages);
+  generates Baseline Profiles.
   It drives `:app`'s `foss` flavor in two build types the Baseline Profile plugin adds:
   `benchmarkRelease` (R8 like `release`) for benchmarks and `nonMinifiedRelease` for profile
   generation. Both are non-debuggable and profileable, and are signed with the debug key, so they
   need no release credentials. They keep the release `applicationId` but not its signature:
   uninstall a release-signed Pingogram from the device first.
-- Regenerate the Baseline + Startup Profile with `./gradlew :app:generateBaselineProfile` (device on
-  API 33+, or rooted on API 28+) and commit `app/src/main/generated/baselineProfiles/`; both
-  flavors ship it. Do this before benchmarking: the `*BaselineProfile` benchmarks require a profile.
+- Benchmark overrides: launch extras that only these two build types read (`BuildConfig.BENCHMARK_OVERRIDES`; in
+  every other build the read is compiled out), each turning one thing off for an A/B without a setting on the
+  device. `NO_INLINE_GIFS` (`:app`'s `BenchmarkOverrides`) turns off the GIFs that play in a conversation's bubbles
+  and nothing else (video stickers keep playing); `ConversationScrollBenchmark.scrollNoGifsBaselineProfile` starts
+  with it, the other arm of `scrollBaselineProfile`. The `*BaselineProfile` budgets apply to it; no baseline
+  records it.
+- Regenerate the Baseline + Startup Profile with `tools/benchmark/generate-profiles.sh` (or
+  `powershell -ExecutionPolicy Bypass -File tools\benchmark\generate-profiles.ps1`; device on API 33+, or rooted on
+  API 28+) and commit `app/src/main/generated/baselineProfiles/`; both flavors ship it. Do this before benchmarking:
+  the `*BaselineProfile` benchmarks require a profile. The script deletes the committed profiles, so the APK under
+  test embeds none, and the plugin's per-test files (`benchmark/build/intermediates/baselineprofiles/`,
+  `benchmark/build/outputs/connected_android_test_additional_output/`), which `mergeIntoMain` would otherwise merge
+  into the new profile; then it runs `./gradlew :app:generateBaselineProfile` with the arguments given (below), and
+  restores the committed profiles if the run fails.
 - The journeys (`benchmark/.../Journeys.kt`) need a signed-in app: past the start they scroll the
   chat list and open and scroll Saved Messages. They open no other chat, because opening one marks its
-  messages as read, so give Saved Messages a few screens of messages with media. Sign in once:
-  `./gradlew :app:installFossNonMinifiedRelease`, open Pingogram on the device, sign in and wait for
-  the chats. Then pass `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` to the
+  messages as read, so give Saved Messages a few screens of messages with media. Before each regeneration (§2), start
+  from a clean install: `adb uninstall dev.kyralabs.pingogram`, then `./gradlew :app:installFossNonMinifiedRelease`,
+  open Pingogram on the device, sign in and wait for the chats (restore a backup if the journeys need its bookmarks). Then pass `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` to the
   generate and benchmark commands; without it Gradle uninstalls the app after the run and the next
   one starts signed out. `nonMinifiedRelease` and `benchmarkRelease` share their signature, so
   installing one over the other keeps the session. The screens are found by test tags, which
-  `MainActivity` shows as resource ids (`testTagsAsResourceId`).
+  `MainActivity` shows as resource ids (`testTagsAsResourceId`). Whatever state the app was left in, the journeys
+  run the same: they show Saved Messages on "All" (its "All" tab and tag chip, `SavedJourneys.kt`) before they
+  scroll it or tap its Bookmarks card, fling a conversation only where its messages show (clear of the composer
+  floating over the list's end), tap the card below the tabs and tags that grow in above it, tap Saved Messages'
+  row again only while no conversation has started to show (a tap on a list still gliding after a fling only stops
+  it), and never press back while the chat list shows.
 - Catch-up and the Bookmarks page (`benchmark/.../ToolJourneys.kt`, 2026-11-16) read no chat either: Catch-up shows
   the unread chats without marking them, and the journeys step through its cards with "Skip" only (never "Mark as
   read", "Reply in place" or "Open chat"); the Bookmarks page opens from Saved Messages' card. The Baseline Profile's
   `catchUpAndBookmarks` takes each where it shows and skips it otherwise. The benchmarks need them: Catch-up's chip
   shows from five unread chats that are not muted, so leave as many unread on the account (the benchmark fails
   otherwise, saying so), and Saved Messages' card shows once a message is bookmarked, so bookmark a few screens of
-  messages, some with notes and tags. `CatchUpBenchmark` measures the frames of three cards skipped one after
-  another, `BookmarksScrollBenchmark` those of the page's cards flung down and back up; no budget yet: the first run
-  on the owner's phone sets one.
+  messages, some with notes and tags; `BookmarksScrollBenchmark` waits up to 10 s for the card after its cold start,
+  and fails with a screenshot where it does not show. `CatchUpBenchmark` measures the frames of three cards skipped
+  one after another, `BookmarksScrollBenchmark` those of the page's cards flung down and back up; no budget yet: the
+  first run on the owner's phone sets one.
+- Recent calls and the story rings (`benchmark/.../CallStoryJourneys.kt`, 2026-11-25) place no call and post no
+  story. Recent calls opens from the Contacts tab's top bar and is only scrolled, as a tap on a row calls back. The
+  story rings above the chat list are scrolled sideways, and the only stories opened are the user's own (from their
+  ring, while they have one): no one is told they were seen, and the viewer is closed as soon as it is idle, before
+  the first story ends and well before it goes on to another chat's stories. The Baseline Profile's `callsAndStories`
+  takes each where it shows and skips it otherwise; on a window with the navigation rail, the journeys find no
+  Contacts tab and skip Recent calls. `CallsAndStoriesBenchmark` measures the frames of Recent calls flung down and
+  back up and of the rings flung to their end and back. It needs more calls on the account than one screen holds (a
+  list that fits cannot scroll, nor stretch past its end, so a fling draws no frame), and stories from its contacts
+  or channels; each test fails saying so where they are missing, Recent calls with a screenshot. Until 2026-12-13
+  the list could fit one screen with calls still to load: it asked for its next page only as its end came into
+  view, so after a page that left the end in view (TDLib may answer `searchCallMessages` with fewer calls than
+  asked) it asked for none again, and the v2.7.0 traces had no frame in either mode. It now asks again after each
+  such page. No budget yet: the first run on the owner's phone sets one.
 - Each run skips the other kind of test (Macrobenchmark's rules check `androidx.benchmark.enabledRules`), and the
   connected test task counts those skips as failures. So run only the kind each command is for:
   `./gradlew :app:generateBaselineProfile -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
@@ -451,6 +694,33 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 
   Send back the `*-benchmarkData.json` file under that folder and what `compare.py` printed. The budget is
   `sendMessageSumMs.median` ≤ 50 ms (`benchmark/budgets.json`).
+- Two versions on the account and database already on the phone, to tell the code's share of a slower start from the
+  database's growth (for instance v2.3.0 against v2.5.0), with `tools/benchmark/compare-versions.ps1` on Windows:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File tools\benchmark\compare-versions.ps1 -Old v2.3.0 -New v2.5.0
+  ```
+
+  It builds each tag's `benchmarkRelease` in a git worktree beside the repository and runs that tag's own
+  `StartupBenchmark`, in the order New, Old, New; the second run of New shows how much the phone drifted while Old ran.
+  - **No uninstall, no new sign-in.** Builds without `-Pversion` are all versionCode 1 and signed with the computer's
+    debug key, so each installs over the one before as a replacement, keeping the session and TDLib's database. That
+    holds while both versions have the same TDLib (v2.3.0 to v2.5.0: TDLib 1.8.70) and read each other's settings
+    files; the app keeps no database of its own.
+  - **Nothing of the account leaves the phone.** Only the `*-benchmarkData.json` files (times, the device's model, the
+    benchmark names) are kept, in `benchmark\build\versions`, with `comparison.txt`: `compare.py`'s report of each run
+    of New against Old's. The worktrees, with the traces Gradle pulled into them, are deleted after Gradle's daemons
+    stop, with git's `core.longpaths` (Gradle's outputs go past Windows' 260 characters); the script fails, naming
+    them, if one is left. It asks the phone only about its current user, as other profiles (Secure Folder, Dual
+    Messenger) refuse the shell.
+  - v2.3.0's benchmark has no `PG:` sections, so the start times, `app.inject`, `main.onCreate` and
+    `main.awaitSettings` compare. Afterwards the phone runs New; `.\gradlew.bat :app:installFossBenchmarkRelease`
+    puts `main` back, keeping the session.
+  - **v2.3.0 against v2.5.0** (the owner's Galaxy S24 Ultra, 2026-11-26, the account as it is that day; cold starts,
+    medians of 10): the first frame 494 ms against 496, the chat list 666 ms against 674. The code starts as fast as it
+    did, so v2.5.0's distance from the old v2.3.0 baseline (456 ms to the first frame against 383) is the account's
+    database growth: TDLib opening its database (`tdlib.open`, §2). The script's third run was thermal (its v2.5.0 went
+    from 674 to 866 ms to the chat list), so it compares only as a check of the phone's drift.
 - Baseline (2026-10-22, `benchmarkRelease`, Galaxy S24 Ultra on Android 17 at 120 Hz, clocks not locked; medians of
   10 starts, frame percentiles over 5 runs; "profile" is `BaselineProfileMode.Require` with the shipped profile, "none"
   is `CompilationMode.None`). The phone is far faster than §1's reference device, so meeting a budget here is not
@@ -492,11 +762,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `closeMedia` (back, a swipe or the back button until the viewer has left the composition) and `overlayExit` (the
   transform out). `OpenMediaBenchmark` opens the newest photo of Saved Messages 10 times per compilation mode, with the
   frame times and the four sections (`openMediaSumMs.median` and the others in `compare.py`'s terms; no budget yet: the
-  first run on the owner's phone sets one). Each closing presses back and waits until the way out has ended
-  (`OverlayHost`'s `overlay` tag is gone), not only until the viewer left the screen readers' view, which it does in
-  the way out's first frame: a trace keeps only the sections that ended before the iteration did. It needs a photo
-  without a caption among Saved Messages' newest messages, sent by yourself. To run it alone, as `SendMessageBenchmark`
-  above, with
+  first run on the owner's phone sets one). Each opening waits until the way in has ended (the bottom bar, which waits
+  for it, carries `media_viewer_settled`), so `overlayEnter` is measured at full length. Each closing presses back and
+  waits until the way out has ended (`OverlayHost`'s `overlay` tag is gone), not only until the viewer left the screen
+  readers' view, which it does in the way out's first frame: a trace keeps only the sections that ended before the
+  iteration did. It needs a photo without a caption among Saved Messages' newest messages, sent by yourself. To run it
+  alone, as `SendMessageBenchmark` above, with
   `-Pandroid.testInstrumentationRunnerArguments.class=dev.kyralabs.pingogram.benchmark.OpenMediaBenchmark`.
   `tools/perfetto/media-viewer.sh` (`media-viewer.ps1` in PowerShell) records one Perfetto trace
   (`media-viewer.pbtxt`: the frames of the main thread and the RenderThread, SurfaceFlinger's frame timeline, the
@@ -504,11 +775,15 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `media-viewer.sql` summarizes it: each section's frames, the longest and the 90th percentile on both threads, the
   frames SurfaceFlinger presented late, the main thread's longest slices inside the sections (relayouts, semantics,
   Compose's phases), the RenderThread's (time waiting for the GPU is the cost of offscreen layers and blur effects) and
-  the CPU time per thread. On the JVM, `:app`'s `MediaViewerTransitionTest` steps the opening and the closing frame by
-  frame above a conversation and prints what composed in each with the main thread's CPU time per frame; with
-  `-Ppingogram.jfr` its printed times place the recording's samples, and the system property
-  `pingogram.mediaTransitionRepeats` (set through a Gradle init script's `systemProperty` on the test task) repeats
-  the opening for more of them.
+  the CPU time per thread. `media-viewer-gaps.sql` looks at the start of each opening and closing (ADR 0052): the
+  time from the tap or back to the transform's first frame, the frames drawn before it, and each frame of the first
+  100 ms on both threads, with what the main thread and the RenderThread did in it, and the transform's own first
+  frames counted from its start (both threads and the frame timeline's jank), so builds whose transforms start after
+  a different number of frames compare the same moment; run its numbered queries one at a time. On the JVM, `:app`'s
+  `MediaViewerTransitionTest` steps the opening and the closing frame by frame above a conversation and prints what
+  composed in each with the main thread's CPU time per frame; with `-Ppingogram.jfr` its printed times place the
+  recording's samples, and the system property `pingogram.mediaTransitionRepeats` (set through a Gradle init script's
+  `systemProperty` on the test task) repeats the opening for more of them.
   - **Before and after the review's fixes, on the JVM** (2026-11-07, `MediaViewerTransitionTest`, six openings and
     closings in one JVM, the mean of repeats 2–6 over two runs each, the shared build machine). Main thread CPU per
     frame:
@@ -558,12 +833,64 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     which M5 caps. The RenderThread still spends about 5 ms on each frame of the way out ("Drawing", "flush
     commands", "dequeueBuffer"). `media-viewer.sql` counted no RenderThread draws on this phone, which names them
     with their vsync id ("DrawFrames 162342341"); it matches those now.
-- Checking a run: `tools/benchmark/compare.py <results>` reads the run's `*-benchmarkData.json` files and fails on a
-  budget of §1 missed (`benchmark/budgets.json`, which mirrors the table) or a time more than 10% above the last
-  baseline of the device (`benchmark/baselines/`, one file per device, such as `galaxy-s24-ultra.json`; its `commit`
-  names the release it was recorded on). Times are the start times' medians, the frame time percentiles and the trace
-  sections' medians; a time the baseline holds as 0 (a section the run did not record) is not compared; the share of
-  late frames is checked against its budget only. `--write-baseline` records a run as the new baseline. `docs/RELEASE.md` runs it before each release, on the owner's phone, as there is no device in CI.
+- The chat list's rows in a trace: the counters `chatList.firstVisible`, `chatList.lastVisible` and `chatList.items`
+  (`feature:chats`' `ShownRowsTrace`) follow the rows the list shown has on screen and how many it has, set at each
+  change once the frame that laid it out is over. Read around a long frame of `ChatListScrollBenchmark`, they show
+  whether the rows jumped or the number of rows changed just before it. Like the sections below, they cost a check of
+  a flag while no trace records the app, and record only on Android 10 and later.
+- `ChatListScrollBenchmark` did not scroll the list down until 2026-12-07, at least since v2.0.0. Its flings used the
+  side margin (a fifth of the width) as their bottom margin, and the list reaches the window's bottom behind the
+  floating navigation bar, so each fling down began on the bar, which took the touch. The counters above showed it on
+  the owner's phone: `chatList.firstVisible` stayed 0 through every fling. The flings up only stretched the list at
+  its top. Every chat list figure before then, its baseline and the A/Bs that used it included, measured the first
+  pages loading and that stretch, not a scroll. The journey now starts its flings above the bar
+  (`setTabGestureMargins`, also used to find Saved Messages), with the same three flings each way. The Baseline
+  Profile generator's Settings page (`browseSettings`), the only other list flung on a tab (the story rings fling
+  sideways at the top), had the same fault and has the same fix: Baseline Profiles generated before both fixes
+  recorded neither list scrolling. The journeys' other gestures are on screens pushed above a tab, which do not place
+  the bar, and clear of what floats there (Recent calls' "Start a call" sits at the end, away from the gesture's
+  centre line; the composer has its own margin).
+- A conversation's GIFs in a trace (`feature:chat`'s `GifTrace`): the counter `chat.gifs.playing` follows how many
+  hardware decoders play a GIF on its bubble's surface, in every conversation open. Sections on the decoder's thread
+  mark a GIF's start, `chat.gifDecoder.start` (a decoder configured for the bubble's new surface and started, one
+  kept from an earlier GIF included), with `chat.gifDecoder.create` inside it when none was kept, and each loop,
+  `chat.gifDecoder.loop` (the decoder flushed to play the GIF from its first frame). Read around a long frame of
+  `ConversationScrollBenchmark` next to the RenderThread's state, they show whether a decoder had just started on a
+  new surface and how many played. They cost a check of a flag while no trace records the app, at a GIF's start, end
+  and loop, never at each frame, and record only on Android 10 and later.
+- Measure first (the review of 2026-11-23, v2.6.0): three costs the review suspected but no one has measured are
+  traced, to be fixed only where the owner's numbers show them slow. Sync trace sections, on the thread that does the
+  work: `passcodeHash` (one PBKDF2-HMAC-SHA512 hash of the passcode lock at 210,000 rounds, `PasscodeTrace`, when a
+  passcode is set, changed or entered), `speechPcm` (one decoded chunk of a voice or video message mixed to one
+  channel and resampled to 16 kHz for the speech recognizer, `TranscriptionTrace`) and `qrDecode` (one camera frame,
+  or a picked image, searched for a QR code as it is and inverted, `ScannerTrace`). Each costs a check of a flag
+  while no trace records the app, and records only on Android 10 and later.
+  - **To measure on the phone**: install `fossBenchmarkRelease` (profileable) and sign in, open Pingogram, then run
+    `tools/perfetto/measure-first.sh` (`powershell -ExecutionPolicy Bypass -File tools\perfetto\measure-first.ps1`).
+    It records one Perfetto trace for 120 s (`measure-first.pbtxt`; `-Seconds` or a third argument changes it) and
+    prints what to do meanwhile: with Auto-lock "Immediately", leave the app and enter the passcode 3 times;
+    transcribe a voice message of 30 s or more; scan a QR code from Contacts' Scan with the camera for 10 s, then one
+    from an image. Send back `device.txt` and `summary.txt` (`measure-first.sql`: each section's count, median, 90th
+    percentile, longest and total, the threads it ran on, and how long it waited for a core).
+  - **What would be slow**: a `passcodeHash` over about 500 ms (the lock screen waits for it; the hash runs on a
+    background dispatcher, so it stalls no frame), a voice message whose `speechPcm` total is more than a tenth of its
+    length (the recognizer waits for it), and a `qrDecode` median over 200 ms (the scanner reads at most five frames
+    a second, and skips frames while one decodes). Any of them on the main thread is a bug whatever its time.
+- Checking a run: `tools/benchmark/compare.py <results>` reads the run's `*-benchmarkData.json` files (or a baseline
+  file, to check its figures against the budgets) and fails on a budget of §1 missed (`benchmark/budgets.json`, which
+  mirrors the table: the `…BaselineProfile` tests against its budgets, the `…CompilationNone` ones against their own
+  column; a test of a class that has budgets but matches none, such as a renamed one, is a warning) or a time or a
+  memory figure more than 10% above the last baseline of the device (`benchmark/baselines/`, one file per device, such
+  as `galaxy-s24-ultra.json`; its `commit` names the release it was recorded on). Times are the start times' medians,
+  the frame time percentiles and the trace sections' medians; memory figures are `ChatListIdleMemoryBenchmark`'s medians
+  in kB, read from the App Summary of `dumpsys meminfo` 10 s after the chat list is drawn (`MeminfoMetric`: the TOTAL
+  line's `meminfoTotalPssKb`, `meminfoTotalRssKb` and `meminfoTotalSwapPssKb`, and the PSS of the Java heap, native
+  heap, code, graphics and System; a missing row fails the run rather than reading as 0); a time the baseline holds as
+  0 (a section the run did not record) is not compared; the share of frames more than 16 ms late
+  (`frameOverrunMs.stutterPercent`) is checked against its budget only, and the share of late frames (`latePercent`,
+  any overrun at all) is printed for each scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a
+  run as the new baseline. `docs/RELEASE.md` runs it before each release, on the owner's phone, as there is no device
+  in CI.
 - Scroll benchmarks start the app cold in their setup block (`coldStart`: `killProcess()`, then the launcher
   activity), never with `StartupMode.COLD`, which kills the process again after setup, so the measured block would
   find the app gone.
@@ -766,15 +1093,22 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     (code not compiled yet, first text layouts, shaders), so the window stays as it is until a trace says which rows
     it composed. `chat-list-scroll.sql` now lists every `keepAroundItems` over 2 ms with when it ran and what ran
     inside it.
-- JankStats in debug builds logging frames > 16 ms with the current screen route.
-- `androidx.tracing` sections: `openChat`, `applyUpdates`, `buildBubble`, `decodeSticker`.
+- `androidx.tracing` sections: `openChat`, `closeChat`, `applyUpdates`, `buildBubble`, `decodeSticker`. Inside
+  `openChat`, `OpenChatTrace` names what a long frame of the open holds: the tap's wait for the prefetch and the
+  pane's enter (`openChat.prefetchWait`, `openChat.enter`, async); the view models made (`saved.viewModels`,
+  `chat.viewModels` async, `chat.vm.chat`) and what the main one starts (`chat.vm.start`); the state's first value
+  (`chat.uiState.first`, async); the message list's measures (`chat.messages.measure`) and the bubble texts built
+  (`chat.bubble.annotate`); and marks where what the chat opens as is known (`chat.opening.resolve`), its first
+  content composes (`chat.content.first`), its GIFs and wallpaper colors arrive (`chat.gifs.ready`,
+  `chat.theme.scheme`), and Saved Messages' tabs come (`saved.tabs.first`, then `saved.tabs.grow`, async).
 - Perfetto config committed under `tools/perfetto/`; `docs/adr/` records every budget change.
 - Video calls (`docs/adr/0019-video-and-group-calls-scope.md`): every remote frame crosses JNI as a new `byte[]`, about
   1.4 MB at 720p, 30 a second, and is copied once more into a direct buffer for WebRTC's renderer. The frame path has
   trace sections and counters (`feature:calls`' `CallTrace`): `callFrames` (a batch handed over from NTgCalls' thread
   to the sinks), `callFrameCopy` (one frame copied and queued for its `EglRenderer`), and the frame rates `Remote.fps`
   and `Self.fps`, set once a second; the renderers draw on their own threads (`RemoteEglRenderer`,
-  `SelfEglRenderer`). `tools/perfetto/video-call.pbtxt` records them for 5 minutes with every thread's CPU time,
+  `SelfEglRenderer`) and are set up, given their surface and taken down on `CallVideoSetup` (`RendererSetup`): making
+  the EGL context and waiting for a renderer's thread never block the main thread, where the call screen composes. `tools/perfetto/video-call.pbtxt` records them for 5 minutes with every thread's CPU time,
   Pingogram's memory (RSS, anonymous, swap) once a second and the battery's current; `tools/perfetto/video-call.sh`
   runs it and adds `dumpsys meminfo` (PSS) once a minute; `tools/perfetto/video-call.sql` summarizes the trace with
   Perfetto's trace processor or in https://ui.perfetto.dev, which reads the file in the browser. The trace holds
@@ -837,3 +1171,4 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - [ ] Images request explicit sizes; stickers respect the concurrency cap
 - [ ] TDLib calls are suspendable, batched, and cancel when the screen leaves
 - [ ] Macrobenchmark for the affected screen unchanged or improved
+- [ ] No new full-screen opaque layer under another one (§5, "Overdraw")

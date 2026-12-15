@@ -8,7 +8,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.ui.illustration.LocalIllustrationStill
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import org.junit.rules.ExternalResource
 import org.robolectric.RuntimeEnvironment
@@ -16,6 +19,9 @@ import org.robolectric.Shadows.shadowOf
 
 /** A compact phone in portrait (`docs/TESTING.md`). */
 const val COMPACT = "w411dp-h891dp-xxhdpi"
+
+/** A narrow phone, 320 dp wide: the smallest width phones commonly have. */
+const val NARROW = "w320dp-h891dp-xxhdpi"
 
 /** An expanded window, e.g. a tablet or an unfolded foldable. */
 const val EXPANDED = "w840dp-h891dp-xxhdpi"
@@ -72,10 +78,14 @@ enum class ScreenshotVariant(
     val goldenName: String get() = name.replaceFirstChar { it.lowercase() }
 }
 
-/** Shows [content] in [PingogramTheme] as [variant] asks. */
+/**
+ * Shows [content] in [PingogramTheme] as [variant] asks, illustrations on their still frame, a group's bubbles as
+ * [groupBubbles] (Vibrant, unless a test is about the option).
+ */
 @Composable
 fun ScreenshotTheme(
     variant: ScreenshotVariant,
+    groupBubbles: GroupBubbles = GroupBubbles.Vibrant,
     content: @Composable () -> Unit,
 ) {
     if (variant.highContrast) {
@@ -83,7 +93,16 @@ fun ScreenshotTheme(
         // before the theme reads it.
         shadowOf(LocalContext.current.getSystemService(UiModeManager::class.java)).setContrast(1f)
     }
-    PingogramTheme(themeMode = variant.themeMode, dynamicColor = false, amoled = variant.amoled) {
-        CompositionLocalProvider(LocalLayoutDirection provides variant.layoutDirection, content = content)
+    PingogramTheme(
+        themeMode = variant.themeMode,
+        dynamicColor = false,
+        amoled = variant.amoled,
+        chat = ChatAppearance(groupBubbles = groupBubbles),
+    ) {
+        CompositionLocalProvider(
+            LocalLayoutDirection provides variant.layoutDirection,
+            LocalIllustrationStill provides true,
+            content = content,
+        )
     }
 }

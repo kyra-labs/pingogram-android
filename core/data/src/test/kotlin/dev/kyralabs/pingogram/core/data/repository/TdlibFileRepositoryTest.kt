@@ -140,6 +140,48 @@ class TdlibFileRepositoryTest {
         }
 
     @Test
+    fun `a file last seen downloaded shows again at once, without asking TDLib`() =
+        runTest {
+            client.on(TdApi.GetFile::class, TdResult.Success(downloaded()))
+            val repository = repository()
+            repository.observe(FILE_ID).first()
+
+            val again = repository.observe(FILE_ID).first()
+
+            assertEquals(FileState.Downloaded(path = PATH, size = SIZE), again)
+            assertEquals(1, client.sentOf<TdApi.GetFile>().size)
+        }
+
+    @Test
+    fun `a file last seen downloaded that TDLib reports deleted is asked for again`() =
+        runTest {
+            client.on(TdApi.GetFile::class, TdResult.Success(downloaded()))
+            val repository = repository()
+            repository.observe(FILE_ID).first()
+
+            // Nobody observes it now; the storage clean-up deleted it.
+            client.emit(updateFile(file(id = FILE_ID, size = SIZE)))
+            client.on(TdApi.GetFile::class, TdResult.Success(file(id = FILE_ID, size = SIZE)))
+            val again = repository.observe(FILE_ID).first()
+
+            assertEquals(FileState.NotDownloaded(size = SIZE, canBeDownloaded = true), again)
+            assertEquals(2, client.sentOf<TdApi.GetFile>().size)
+        }
+
+    @Test
+    fun `files last seen downloaded are forgotten when TDLib closes`() =
+        runTest {
+            client.on(TdApi.GetFile::class, TdResult.Success(downloaded()))
+            val repository = repository()
+            repository.observe(FILE_ID).first()
+
+            client.emitAuthorizationState(TdApiFixtures.closed())
+            repository.observe(FILE_ID).first()
+
+            assertEquals(2, client.sentOf<TdApi.GetFile>().size)
+        }
+
+    @Test
     fun `observe emits nothing for a file TDLib does not know`() =
         runTest {
             client.on(TdApi.GetFile::class, TdResult.Failure(TdError(404, "Not Found")))
@@ -238,9 +280,99 @@ class TdlibFileRepositoryTest {
             assertEquals(listOf<Any>(FILE_ID, false), listOf(sent.fileId, sent.onlyIfPending))
         }
 
+    @Test
+    fun `pauseDownload pauses the file on the downloads list, which a cancel does not reach, and cancels it`() =
+        runTest {
+            client.on(TdApi.ToggleDownloadIsPaused::class, TdResult.Success(TdApi.Ok()))
+            client.on(TdApi.CancelDownloadFile::class, TdResult.Success(TdApi.Ok()))
+
+            val result = repository().pauseDownload(FILE_ID)
+
+            assertEquals(Outcome.Success(Unit), result)
+            assertEquals(
+                listOf(FILE_ID to true),
+                client.sentOf<TdApi.ToggleDownloadIsPaused>().map { it.fileId to it.isPaused },
+            )
+            assertEquals(listOf(FILE_ID), client.sentOf<TdApi.CancelDownloadFile>().map { it.fileId })
+        }
+
+    @Test
+    fun `pauseDownload of a file not on the downloads list only cancels it`() =
+        runTest {
+            client.on(TdApi.ToggleDownloadIsPaused::class, TdResult.Failure(TdError(400, "File not found")))
+            client.on(TdApi.CancelDownloadFile::class, TdResult.Success(TdApi.Ok()))
+
+            val result = repository().pauseDownload(FILE_ID)
+
+            assertEquals(Outcome.Success(Unit), result)
+            assertEquals(listOf(FILE_ID), client.sentOf<TdApi.CancelDownloadFile>().map { it.fileId })
+        }
+
+    @Test
+    fun `cancelShownDownload stops a download the user did not ask for`() =
+        runTest {
+            client.on(TdApi.CancelDownloadFile::class, TdResult.Success(TdApi.Ok()))
+            client.on(TdApi.DownloadFile::class) { TdResult.Success(downloading(downloadedSize = SIZE / 2)) }
+            val repository = repository()
+            repository.download(FILE_ID, DownloadPriority.Visible)
+
+            val result = repository.cancelShownDownload(FILE_ID)
+
+            assertEquals(Outcome.Success(Unit), result)
+            assertEquals(listOf(FILE_ID), client.sentOf<TdApi.CancelDownloadFile>().map { it.fileId })
+        }
+
+    @Test
+    fun `cancelShownDownload leaves a download the user asked for running`() =
+        runTest {
+            client.on(TdApi.CancelDownloadFile::class, TdResult.Success(TdApi.Ok()))
+            client.on(TdApi.DownloadFile::class) { TdResult.Success(downloading(downloadedSize = SIZE / 2)) }
+            val repository = repository()
+            repository.download(FILE_ID, DownloadPriority.Requested)
+
+            val result = repository.cancelShownDownload(FILE_ID)
+
+            assertEquals(Outcome.Success(Unit), result)
+            assertEquals(emptyList<TdApi.CancelDownloadFile>(), client.sentOf<TdApi.CancelDownloadFile>())
+        }
+
+    @Test
+    fun `downloadFromMessage puts the file on the downloads list with its message, as the user's download`() =
+        runTest {
+            client.on(TdApi.CancelDownloadFile::class, TdResult.Success(TdApi.Ok()))
+            client.on(TdApi.AddFileToDownloads::class) { TdResult.Success(downloading(downloadedSize = 0)) }
+            val repository = repository()
+
+            val result = repository.downloadFromMessage(FILE_ID, CHAT_ID, MESSAGE_ID)
+            repository.cancelShownDownload(FILE_ID)
+
+            val sent = client.sentOf<TdApi.AddFileToDownloads>().single()
+            assertEquals(Outcome.Success(Unit), result)
+            assertEquals(
+                listOf<Any>(FILE_ID, CHAT_ID, MESSAGE_ID, 32),
+                listOf(sent.fileId, sent.chatId, sent.messageId, sent.priority),
+            )
+            assertEquals(emptyList<TdApi.DownloadFile>(), client.sentOf<TdApi.DownloadFile>())
+            assertEquals(emptyList<TdApi.CancelDownloadFile>(), client.sentOf<TdApi.CancelDownloadFile>())
+        }
+
+    @Test
+    fun `a file TDLib does not take on the downloads list downloads all the same`() =
+        runTest {
+            client.on(TdApi.AddFileToDownloads::class, TdResult.Failure(TdError(400, "Invalid message")))
+            client.on(TdApi.DownloadFile::class) { TdResult.Success(downloading(downloadedSize = 0)) }
+
+            val result = repository().downloadFromMessage(FILE_ID, CHAT_ID, MESSAGE_ID)
+
+            assertEquals(Outcome.Success(Unit), result)
+            assertEquals(listOf(FILE_ID), client.sentOf<TdApi.DownloadFile>().map { it.fileId })
+        }
+
     private companion object {
         const val FILE_ID = 7
         const val OTHER_FILE_ID = 8
+        const val CHAT_ID = 42L
+        const val MESSAGE_ID = 1_048_576L
         const val SIZE = 2_048L
         const val PATH = "/files/photos/7.jpg"
     }

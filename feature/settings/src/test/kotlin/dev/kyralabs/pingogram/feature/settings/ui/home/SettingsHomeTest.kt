@@ -36,6 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.Locale
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Settings home (`docs/DESIGN_SYSTEM.md` §13.9): settings search finds pages by their titles
@@ -121,6 +122,170 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds a single setting by its name and opens its page`() {
+        show()
+        search("incognito")
+
+        composeRule.onNode(hasText(string(R.string.settings_incognito_keyboard)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.PrivacySecurity), opened)
+    }
+
+    @Test
+    fun `search finds the typing status switch by a word of its name`() {
+        show()
+        search("typing")
+
+        composeRule.onNode(hasText(string(R.string.settings_send_typing_status)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.PrivacySecurity), opened)
+    }
+
+    @Test
+    fun `search finds the link cleaning switch by a word of its name`() {
+        show()
+        search("tracking")
+
+        composeRule.onNode(hasText(string(R.string.settings_clean_links)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.PrivacySecurity), opened)
+    }
+
+    @Test
+    fun `search finds the phone number sharing switch by its name`() {
+        show()
+        search("new contacts")
+
+        composeRule.onNode(hasText(string(R.string.settings_share_phone_number)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.PrivacySecurity), opened)
+    }
+
+    @Test
+    fun `search finds the Birthdays switch by its name`() {
+        show()
+        search("birthdays")
+
+        composeRule.onNode(hasText(string(R.string.settings_birthdays_row)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.PrivacySecurity), opened)
+    }
+
+    @Test
+    fun `search finds the folder tabs' unread counters switch by its name`() {
+        show()
+        search("unread counters")
+
+        composeRule.onNode(hasText(string(R.string.settings_folder_tab_counters)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+    }
+
+    @Test
+    fun `search finds the include muted chats switch by its name`() {
+        show()
+        search("include muted")
+
+        composeRule
+            .onNode(hasText(string(R.string.settings_folder_tab_counters_include_muted)) and hasClickAction())
+            .performClick()
+
+        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+    }
+
+    @Test
+    fun `search finds the show tabs at bottom switch by its name`() {
+        show()
+        search("tabs at bottom")
+
+        composeRule
+            .onNode(hasText(string(R.string.settings_folder_tabs_at_bottom)) and hasClickAction())
+            .performClick()
+
+        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+    }
+
+    @Test
+    fun `search finds the send silently switch by its name`() {
+        show()
+        search("silently")
+
+        composeRule.onNode(hasText(string(R.string.settings_send_silently)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
+    fun `search finds the confirm bot commands switch by its name`() {
+        show()
+        search("bot commands")
+
+        composeRule.onNode(hasText(string(R.string.settings_confirm_bot_commands)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
+    fun `search finds the undo and redo switch by its name`() {
+        show()
+        search("undo")
+
+        composeRule.onNode(hasText(string(R.string.settings_undo_redo)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
+    fun `search finds the drafts button switch by its name`() {
+        show()
+        search("drafts button")
+
+        composeRule.onNode(hasText(string(R.string.settings_drafts_button)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
+    fun `search finds the catch-up switch by its name`() {
+        show()
+        search("catch up")
+
+        composeRule.onNode(hasText(string(R.string.settings_catch_up)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
+    fun `search finds the shouts switch by its name`() {
+        show()
+        search("shouts")
+
+        composeRule.onNode(hasText(string(R.string.settings_shouts)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Appearance), opened)
+    }
+
+    @Test
+    fun `search finds the compact chat list switch by its name`() {
+        show()
+        search("compact")
+
+        composeRule.onNode(hasText(string(R.string.settings_compact_chat_list)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
+    fun `search finds the notes and names switch by its name`() {
+        show()
+        search("notes")
+
+        composeRule.onNode(hasText(string(R.string.settings_notes_and_names)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
     fun `every page above a page has its own entry and route`() {
         val entries = SubPageEntries.map { (it.destination as HomeDestination.SubPage).subPage }
         assertEquals(SettingsSubPage.entries.toList(), entries)
@@ -132,6 +297,14 @@ class SettingsHomeTest {
                 .size,
         )
         assertEquals(SettingsSubPage.entries.size, SubPageEntries.map { it.title }.toSet().size)
+    }
+
+    @Test
+    fun `search finds the wallpaper page by its own name`() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val found = searchEntries(SearchEntries, "wallpaper", resources, Locale.US).map { it.destination }
+
+        assertTrue(HomeDestination.SubPage(SettingsSubPage.ChatWallpaper) in found)
     }
 
     @Test
@@ -251,7 +424,7 @@ class SettingsHomeTest {
                 SettingsPage.Appearance,
                 R.string.settings_appearance,
                 R.string.settings_appearance_summary,
-                R.drawable.ic_shield,
+                UiR.drawable.ic_shield_filled,
             )
         val onThisPhone = OnThisPhoneGroup
         val groups = listOf(HomeGroup(onThisPhone.title, listOf(tool), onThisPhone.category, onThisPhone.footer))
@@ -304,8 +477,17 @@ class SettingsHomeTest {
         val resources = RuntimeEnvironment.getApplication().resources
         val found = searchEntries(SearchEntries, "PRÍVACY security", resources, Locale.US)
         assertEquals(HomeDestination.Page(SettingsPage.PrivacySecurity), found.first().destination)
-        // The pages above Privacy and security, whose summary names it, follow it.
-        val above = found.drop(1).map { (it.destination as HomeDestination.SubPage).subPage.parent }.toSet()
+        // The pages above Privacy and security and its settings found by name, whose summary names it, follow it.
+        val above =
+            found
+                .drop(1)
+                .map { entry ->
+                    when (val destination = entry.destination) {
+                        is HomeDestination.SubPage -> destination.subPage.parent
+                        is HomeDestination.Page -> destination.page
+                        else -> null
+                    }
+                }.toSet()
         assertEquals(setOf(SettingsPage.PrivacySecurity), above)
         assertEquals(emptyList<HomeEntry>(), searchEntries(SearchEntries, "  ", resources, Locale.US))
     }
@@ -361,6 +543,7 @@ class SettingsHomeTest {
             SettingsSubPage.SwipeActions to chats,
             SettingsSubPage.ChatsShownFirst to chats,
             SettingsSubPage.ChatAppearance to appearance,
+            SettingsSubPage.ChatWallpaper to appearance,
             SettingsSubPage.ColorTheme to appearance,
         )) {
             val entry = SearchEntries.single { it.destination == HomeDestination.SubPage(subPage) }

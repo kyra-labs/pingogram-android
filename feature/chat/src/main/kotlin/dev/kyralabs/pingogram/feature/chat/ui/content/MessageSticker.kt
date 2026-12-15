@@ -1,12 +1,16 @@
 package dev.kyralabs.pingogram.feature.chat.ui.content
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +32,7 @@ import dev.kyralabs.pingogram.core.ui.sticker.AnimatedSticker
 import dev.kyralabs.pingogram.core.ui.sticker.AnimatedStickers
 import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
 import dev.kyralabs.pingogram.core.ui.theme.sizes
+import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -35,18 +40,21 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * keeping its aspect ratio, on the chat's background.
  *
  * - **Still (WebP)** stickers are loaded by Coil at that size.
- * - **Animated (TGS)** stickers play once their file is downloaded ([StickerImage]), their thumbnail before, when it
- *   is a picture; **video (WebM)** stickers show their thumbnail.
+ * - **Animated (TGS)** and **video (WebM)** stickers play once their file is downloaded ([StickerImage]), their
+ *   thumbnail before, when it is a picture. Video stickers play only where the device can
+ *   (`docs/adr/0048-animated-content-plays-in-the-chat.md`), and keep their thumbnail elsewhere.
  * - Until the picture shows, and when there is none, the sticker's emoji stands in for it, or, for a sticker without
  *   one, a rounded tonal shape ([StickerStandIn]); it fades out as the picture fades in. Stickers have transparent
  *   backgrounds, so nothing else is drawn behind them, and they are never dimmed in dark theme: they are artwork.
  *
- * Screen readers hear "😀 Sticker".
+ * Tapping a sticker of a set calls [onOpenSet], which opens the set's sheet; screen readers hear "😀 Sticker", with
+ * "View sticker set" as its action.
  */
 @Composable
 internal fun MessageSticker(
     content: MessageContent.Sticker,
     modifier: Modifier = Modifier,
+    onOpenSet: (() -> Unit)? = null,
 ) {
     val sticker = content.sticker
     val description =
@@ -58,7 +66,17 @@ internal fun MessageSticker(
     StickerImage(
         sticker = sticker,
         displaySize = fitInSquare(sticker.width, sticker.height, MaterialTheme.sizes.sticker),
-        modifier = modifier.imageSemantics(description),
+        modifier =
+            modifier
+                .then(
+                    onOpenSet?.let {
+                        Modifier.clickable(
+                            onClickLabel = stringResource(R.string.message_action_sticker_set),
+                            onClick = it,
+                        )
+                    } ?: Modifier,
+                ).imageSemantics(description),
+        playVideo = true,
     )
 }
 
@@ -98,11 +116,13 @@ internal fun MessageDice(
 }
 
 /**
- * [sticker] fitted into [displaySize]: its picture (the sticker itself if it is a still, else its thumbnail if that
- * is a picture) over its emoji, which fades out as the picture fades in. An animated (TGS) sticker plays through the
- * app's [AnimatedStickers] ([LocalAnimatedStickers]; none in previews) once its file is downloaded: its first frame
- * replaces the picture and the emoji at once, as they show the same artwork (unless [animate] is false, as for a set's
- * picture in the sticker panel). Video (WebM) stickers keep their thumbnail.
+ * [sticker] fitted into [displaySize]: its picture (the sticker itself if it is a still, else its thumbnail if that is
+ * a picture) over its emoji, which fades out as the picture fades in and is gone once it has. An animated (TGS) sticker
+ * plays through the app's [AnimatedStickers] ([LocalAnimatedStickers]; none in previews) once its file is downloaded:
+ * its first frame replaces the picture and the emoji at once, as they show the same artwork (unless [animate] is false,
+ * as for a set's picture in the sticker panel). A video (WebM) sticker plays the same way when [playVideo] is true and
+ * the device can play it ([AnimatedStickers.playsVideo]), as in messages; elsewhere, as in the sticker panel, it keeps
+ * its thumbnail.
  */
 @Composable
 internal fun StickerImage(
@@ -110,6 +130,7 @@ internal fun StickerImage(
     displaySize: DpSize,
     modifier: Modifier = Modifier,
     animate: Boolean = true,
+    playVideo: Boolean = false,
 ) {
     val pictureId =
         when (sticker.format) {
@@ -124,25 +145,34 @@ internal fun StickerImage(
                     ?.id
             }
         }
-    val animated = LocalAnimatedStickers.current?.takeIf { animate && sticker.format == StickerFormat.Tgs }
+    val stickers = LocalAnimatedStickers.current
+    val video = playVideo && sticker.format == StickerFormat.Webm
+    val videoPlays by produceState(false, stickers, video) { value = video && stickers?.playsVideo() == true }
+    val animated = stickers?.takeIf { animate && (sticker.format == StickerFormat.Tgs || videoPlays) }
     // 1 once the animation shows its first frame; read in the draw phase.
     val animationShown = remember(sticker.file.id) { mutableFloatStateOf(0f) }
     val hiddenByAnimation = Modifier.graphicsLayer { alpha = 1f - animationShown.floatValue }
+    // The emoji and the thumbnail go once the animation covers them, not kept at alpha 0 under it.
+    val standInsShow by remember(animationShown) { derivedStateOf { animationShown.floatValue < 1f } }
     Box(modifier.size(displaySize), contentAlignment = Alignment.Center) {
-        if (pictureId == null) {
-            StickerStandIn(sticker.emoji, displaySize, hiddenByAnimation)
-        } else {
-            val alpha = rememberImageAlpha(pictureId)
-            StickerStandIn(sticker.emoji, displaySize, hiddenByAnimation.fadingOutAs(alpha))
-            val density = LocalDensity.current
-            TdlibImage(
-                fileId = pictureId,
-                widthPx = with(density) { displaySize.width.roundToPx() },
-                heightPx = with(density) { displaySize.height.roundToPx() },
-                alpha = alpha,
-                modifier = hiddenByAnimation.matchParentSize(),
-                contentScale = ContentScale.Fit,
-            )
+        if (standInsShow) {
+            if (pictureId == null) {
+                StickerStandIn(sticker.emoji, displaySize, hiddenByAnimation)
+            } else {
+                val alpha = rememberImageAlpha(pictureId)
+                // The emoji goes once the picture has faded in over it, not kept laid out at alpha 0 under it.
+                val pictureShown by remember(alpha) { derivedStateOf { alpha.value >= 1f } }
+                if (!pictureShown) StickerStandIn(sticker.emoji, displaySize, hiddenByAnimation.fadingOutAs(alpha))
+                val density = LocalDensity.current
+                TdlibImage(
+                    fileId = pictureId,
+                    widthPx = with(density) { displaySize.width.roundToPx() },
+                    heightPx = with(density) { displaySize.height.roundToPx() },
+                    alpha = alpha,
+                    modifier = hiddenByAnimation.matchParentSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
         }
         if (animated != null) {
             AnimatedSticker(

@@ -26,9 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,6 +63,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
 import dev.kyralabs.pingogram.navigation.TopLevelDestination
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -91,6 +95,17 @@ internal fun FloatingNavigationBar(
     val position = remember { Animatable(if (visible) 1f else 0f) }
     val alpha = remember { Animatable(if (visible) 1f else 0f) }
     val placed = remember { derivedStateOf { alpha.value > 0f } }
+    // The same modifier whether shown or not, reading [visible] where it places the bar: coming back only places it
+    // again, and measures nothing, in the frame that shows it (Back's second frame, which draws the list for the first
+    // time).
+    val shown = rememberUpdatedState(visible)
+    val placement = remember { Modifier.placedWhile { shown.value || placed.value } }
+    // Read as the composition applies, so the mark lands in the frame that shows the bar again, not in a later one.
+    val wasVisible = remember { booleanArrayOf(visible) }
+    SideEffect {
+        if (visible && !wasVisible[0]) CloseChatTrace.mark(CloseChatTrace.NAV_BAR_SHOW)
+        wasVisible[0] = visible
+    }
     LaunchedEffect(visible) {
         val target = if (visible) 1f else 0f
         launch {
@@ -108,7 +123,7 @@ internal fun FloatingNavigationBar(
         newChat = newChat,
         modifier =
             modifier
-                .placedWhile { visible || placed.value }
+                .then(placement)
                 .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})
                 .graphicsLayer {
                     translationY = (1f - position.value) * size.height
@@ -271,6 +286,8 @@ private fun NavigationTab(
     Row(
         modifier =
             modifier
+                // "nav_chats", "nav_contacts"…: the benchmark's journeys switch tabs by it (docs/PERFORMANCE.md §2).
+                .testTag("nav_${destination.name.lowercase()}")
                 .selectable(
                     selected = selected,
                     onClick = onClick,

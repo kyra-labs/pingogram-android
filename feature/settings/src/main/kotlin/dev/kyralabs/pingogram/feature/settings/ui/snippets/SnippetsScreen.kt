@@ -19,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -44,11 +43,13 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.Snippet
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.dragAfterLongPress
 import dev.kyralabs.pingogram.core.ui.component.dragHandle
 import dev.kyralabs.pingogram.core.ui.component.rememberListReorderState
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
@@ -57,8 +58,6 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsBody
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsFooter
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsListItem
@@ -100,7 +99,7 @@ internal fun SnippetsRoute(
  * offers them, each "/" and its name over the start of its text, moved by dragging its handle or after a long press
  * (screen readers: "Move up", "Move down"), opened in the editor ([SnippetEditorSheet]) by a tap; "New snippet"
  * first, while there are fewer than the most; without any, an [EmptyState] says what they are for, with "New
- * snippet". Deleting from the editor asks first ([DestructiveDialog]).
+ * snippet". Deleting from the editor asks first ([ConfirmationDialog]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -129,8 +128,7 @@ internal fun SnippetsScreen(
 
                 state is SnippetsUiState.Content && state.snippets.isEmpty() -> {
                     EmptyState(
-                        illustration = MaterialShapes.Cookie9Sided,
-                        icon = UiR.drawable.ic_description,
+                        scene = Illustrations.s21,
                         title = stringResource(R.string.settings_snippets_empty_title),
                         body = stringResource(R.string.settings_snippets_empty_body),
                         modifier = Modifier.padding(contentPadding),
@@ -151,14 +149,11 @@ internal fun SnippetsScreen(
     val content = state as? SnippetsUiState.Content ?: return
     content.draft?.let { SnippetEditorSheet(it, onEvent) }
     content.deleting?.let { snippet ->
-        DestructiveDialog(
+        ConfirmationDialog(
             icon = UiR.drawable.ic_delete,
-            texts =
-                DestructiveDialogTexts(
-                    title = stringResource(R.string.settings_snippets_delete_title, snippet.name),
-                    text = stringResource(R.string.settings_snippets_delete_text),
-                    confirm = stringResource(R.string.settings_snippets_delete),
-                ),
+            title = stringResource(R.string.settings_snippets_delete_title, snippet.name),
+            text = stringResource(R.string.settings_snippets_delete_text),
+            confirm = stringResource(R.string.settings_snippets_delete),
             onConfirm = { onEvent(SnippetsEvent.ConfirmDelete) },
             onDismiss = { onEvent(SnippetsEvent.CancelDelete) },
         )

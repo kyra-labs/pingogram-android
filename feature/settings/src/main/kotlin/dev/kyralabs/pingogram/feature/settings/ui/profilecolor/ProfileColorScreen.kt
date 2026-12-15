@@ -149,7 +149,7 @@ private fun ColorPreview(state: ProfileColorUiState.Content) {
                 color = hue.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelLargeEmphasized.userContent,
+                style = MaterialTheme.typography.labelLarge.userContent,
             )
             Text(
                 text = stringResource(R.string.settings_profile_color_sample),

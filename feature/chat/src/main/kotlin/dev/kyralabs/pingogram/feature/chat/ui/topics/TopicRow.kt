@@ -38,6 +38,7 @@ import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.insetContentPadding
 import dev.kyralabs.pingogram.feature.chat.ui.senderPreview
@@ -102,7 +103,7 @@ internal fun TopicRowItem(
                 },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TopicMeta(topic)
+                    TopicMeta(topic, raised = menuOpen)
                     if (reorder != null) {
                         // Screen readers move the topic with the row's custom actions instead.
                         Box(
@@ -261,9 +262,15 @@ private fun TopicName(
     }
 }
 
-/** The time over the pin, the mention badge and the unread count; nothing for screen readers, the row says it. */
+/**
+ * The time over the pin, the mention badge and the unread count, in the selected row's colors while [raised]; nothing
+ * for screen readers, the row says it.
+ */
 @Composable
-private fun TopicMeta(topic: TopicRow) {
+private fun TopicMeta(
+    topic: TopicRow,
+    raised: Boolean,
+) {
     Column(
         modifier = Modifier.clearAndSetSemantics {},
         horizontalAlignment = Alignment.End,
@@ -292,9 +299,11 @@ private fun TopicMeta(topic: TopicRow) {
                 )
             }
             // A muted topic's counts in the muted colors, as the chat list's rows.
-            val colors = MaterialTheme.colorScheme
-            val container = if (topic.isMuted) colors.surfaceVariant else colors.primary
-            val content = if (topic.isMuted) colors.onSurfaceVariant else colors.onPrimary
+            val (container, content) =
+                MaterialTheme.colorScheme.unreadBadgeColors(
+                    topic.isMuted,
+                    onSelectedRow = raised,
+                )
             if (topic.unreadMentionCount > 0) {
                 Badge(containerColor = container, contentColor = content) { Text("@") }
             }

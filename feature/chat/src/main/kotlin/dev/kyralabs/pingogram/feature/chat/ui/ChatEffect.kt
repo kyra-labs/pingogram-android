@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.interactions.MessageInteractionsRequest
@@ -115,8 +116,30 @@ sealed interface ChatEffect {
     /** The pinned messages bar was hidden on this device: a snackbar says it returns with a newer pinned message. */
     data object PinnedHidden : ChatEffect
 
-    /** A bot's menu button opens a Mini App, which Pingogram cannot open yet: a snackbar says so, never a WebView. */
+    /**
+     * A bot's Mini App can't open here: the chat is secret (TDLib refuses), or the app has no Mini App screen (a
+     * preview). A snackbar says so, never a WebView.
+     */
     data object MiniAppsUnsupported : ChatEffect
+
+    /** A bot's Mini App while Settings → Chats → "Mini Apps" is off: a snackbar says so, with "Settings". */
+    data object MiniAppsOff : ChatEffect
+
+    /**
+     * A bot's Mini App while Android System WebView is too old to run it (`docs/adr/0044-mini-apps.md` point 5):
+     * nothing opens, and a snackbar asks to update WebView, with "Update", which opens its app page.
+     */
+    data object MiniAppsNeedWebView : ChatEffect
+
+    /** A bot's Mini App is restricted for the user: a snackbar shows Telegram's [reason], nothing opens. */
+    data class MiniAppRestricted(
+        val reason: String,
+    ) : ChatEffect
+
+    /** A bot's button opens its Mini App ([route], `docs/adr/0044-mini-apps.md`): the app shows it full screen. */
+    data class OpenMiniApp(
+        val route: MiniAppRoute,
+    ) : ChatEffect
 
     /** An inline bot's result is a game, which Pingogram cannot play yet: a snackbar says so, nothing is sent. */
     data object GamesUnsupported : ChatEffect
@@ -130,6 +153,11 @@ sealed interface ChatEffect {
     /** Open the page of every pinned message of the conversation, [route] (`LocalPinnedMessagesLauncher`). */
     data class OpenPinnedMessages(
         val route: PinnedMessagesRoute,
+    ) : ChatEffect
+
+    /** Open the sheet of sticker set [setId] (`emoji.EmojiPackViewModel.openStickerSet`). */
+    data class OpenStickerSet(
+        val setId: Long,
     ) : ChatEffect
 
     /** Open the statistics of the poll of message [messageId] in chat [chatId] (`LocalPollStatisticsLauncher`). */
@@ -195,10 +223,12 @@ sealed interface ChatEffect {
 
     /**
      * Open [url], a sponsored message's link, a bot's button's or a long-pressed one's, with the app's link handler
-     * (Telegram links open in Pingogram, others in the platform's handler); a snackbar if no app on the device can.
+     * (Telegram links open in Pingogram, others in the platform's handler); a snackbar if no app on the device can. A
+     * [sponsored] message's opens exactly as Telegram sent it, never cleaned of tracking parameters (FR-X8).
      */
     data class OpenUrl(
         val url: String,
+        val sponsored: Boolean = false,
     ) : ChatEffect {
         override fun toString() = "OpenUrl(…)"
     }

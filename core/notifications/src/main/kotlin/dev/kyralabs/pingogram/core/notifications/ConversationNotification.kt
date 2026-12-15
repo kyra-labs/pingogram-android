@@ -5,6 +5,7 @@ import androidx.core.app.Person
 import androidx.core.graphics.drawable.IconCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.kyralabs.pingogram.core.common.result.getOrNull
+import dev.kyralabs.pingogram.core.domain.keyword.MutedWords
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatNotification
 import dev.kyralabs.pingogram.core.domain.model.ChatType
@@ -19,7 +20,10 @@ import dev.kyralabs.pingogram.core.domain.model.messageIds
 import dev.kyralabs.pingogram.core.domain.model.writeAccess
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
+import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
+import dev.kyralabs.pingogram.core.domain.repository.MutedWordsRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.domain.repository.shownName
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.fullName
 import dev.kyralabs.pingogram.core.ui.text.messagePreviewText
@@ -29,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * What one notification of a chat shows (`REQUIREMENTS.md` FR-N2): a conversation in Android's terms, built from a
@@ -78,8 +83,9 @@ internal class NotificationMessage(
  * group or channel, the senders and their avatars ([AvatarIcons]). A text or a caption shows as it was written
  * ([notificationText]: its lines and formatting kept, spoilers hidden), other messages as the chat list's previews
  * ([messagePreviewText]: "Photo", "Voice message", what a service message reports), shown only where TDLib allows a
- * preview (`showPreview`, the chat's notification setting); otherwise "New message". One per account, from its own
- * repositories, the account's [slot] in what it builds.
+ * preview (`showPreview`, the chat's notification setting); otherwise "New message". A group's message with a muted
+ * word ([mutedWords], `REQUIREMENTS.md` FR-X21) says "Message with a muted word" instead. One per account, from its
+ * own repositories, the account's [slot] in what it builds.
  */
 internal class ConversationNotificationFactory(
     private val context: Context,
@@ -88,6 +94,8 @@ internal class ConversationNotificationFactory(
     private val groupRepository: GroupRepository,
     private val avatars: AvatarIcons,
     private val slot: Int = 0,
+    private val localNames: LocalChatNamesRepository? = null,
+    private val mutedWords: MutedWordsRepository? = null,
 ) {
     private val resources get() = context.resources
 
@@ -96,10 +104,16 @@ internal class ConversationNotificationFactory(
         val chat = chatRepository.getChat(group.chatId).getOrNull()
         val users = userRepository.users.first()
         val senders = Senders(chat, users, userRepository.myUserId.value)
-        val title = chat?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.notification_unknown_chat)
-        val chatIcon = avatars.icon(chat?.photo, group.chatId, title)
         val partner = chat?.partnerId?.let(users::get)
-        val messages = group.notifications.map { notification -> message(notification, chat, senders) }
+        // The name given on this phone (FR-X20), unless the chat is a contact's, whose contact name shows.
+        val localName = localNames?.names?.first()?.shownName(group.chatId, isContact = partner?.isContact == true)
+        val title =
+            localName ?: chat?.title?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.notification_unknown_chat)
+        val chatIcon = avatars.icon(chat?.photo, group.chatId, title)
+        val muted = mutedWords?.settings?.first()?.let(::MutedWords)
+        val mentions = group.type == NotificationGroupType.Mentions
+        val messages = group.notifications.map { notification -> message(notification, chat, senders, muted, mentions) }
         val isGroupConversation = chat?.isGroup == true
         return ConversationNotification(
             groupId = group.id,
@@ -124,6 +138,8 @@ internal class ConversationNotificationFactory(
         notification: ChatNotification,
         chat: Chat?,
         senders: Senders,
+        muted: MutedWords?,
+        mentions: Boolean,
     ): NotificationMessage {
         val content = notification.content
         val (sender, text) =
@@ -131,14 +147,7 @@ internal class ConversationNotificationFactory(
                 is NotificationContent.NewMessage -> {
                     val message = content.message
                     val sender = if (message.isOutgoing) null else person(message.sender, senders)
-                    val text =
-                        if (content.showPreview) {
-                            notificationText(message.content, resources)
-                                ?: messagePreviewText(message, senders.myUserId, senders::shortName).resolve(resources)
-                        } else {
-                            context.getString(R.string.notification_new_message)
-                        }
-                    sender to text
+                    sender to newMessageText(content, chat, senders, muted)
                 }
 
                 is NotificationContent.NewPushMessage -> {
@@ -149,7 +158,7 @@ internal class ConversationNotificationFactory(
                             content.sender?.let { person(it, senders) }
                                 ?: Person.Builder().setName(content.senderName).build()
                         }
-                    sender to (content.text ?: context.getString(R.string.notification_new_message))
+                    sender to pushText(content, chat, muted, mentions)
                 }
 
                 NotificationContent.NewSecretChat -> {
@@ -161,6 +170,48 @@ internal class ConversationNotificationFactory(
                 }
             }
         return NotificationMessage(text, notification.date.seconds.inWholeMilliseconds, sender)
+    }
+
+    /**
+     * What a push-only message says: its text, "Message with a muted word" for a group's with one ([muted],
+     * `REQUIREMENTS.md` FR-X21; never in a group of [mentions]), or "New message" for one without text.
+     */
+    private fun pushText(
+        content: NotificationContent.NewPushMessage,
+        chat: Chat?,
+        muted: MutedWords?,
+        mentions: Boolean,
+    ): CharSequence {
+        val text = content.text ?: return context.getString(R.string.notification_new_message)
+        val isMuted = chat != null && muted?.mutesPush(chat, text, content.isOutgoing, mentions) == true
+        return if (isMuted) resources.getString(UiR.string.preview_muted_word) else text
+    }
+
+    /**
+     * What a new message says: "New message" where TDLib allows no preview, "Message with a muted word" for a group's
+     * message with one ([muted]), else its text, or its preview as the chat list's.
+     */
+    private fun newMessageText(
+        content: NotificationContent.NewMessage,
+        chat: Chat?,
+        senders: Senders,
+        muted: MutedWords?,
+    ): CharSequence {
+        val message = content.message
+        return when {
+            !content.showPreview -> {
+                context.getString(R.string.notification_new_message)
+            }
+
+            chat != null && muted?.mutes(chat, message, senders.myUserId?.let(senders.users::get)) == true -> {
+                resources.getString(UiR.string.preview_muted_word)
+            }
+
+            else -> {
+                notificationText(message.content, resources)
+                    ?: messagePreviewText(message, senders.myUserId, senders::shortName).resolve(resources)
+            }
+        }
     }
 
     /** The user of a private or secret chat; for a group or an unknown chat, nobody in particular. */

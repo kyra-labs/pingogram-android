@@ -13,6 +13,12 @@ import java.util.regex.Pattern
  * Journeys.kt's: they need a signed-in app whose open conversation shows a photo.
  */
 
+/** Whether the open conversation shows a photo, which [openNewestPhoto] can open. */
+internal fun MacrobenchmarkScope.photoOnScreen(): Boolean {
+    val list = messageList()
+    return device.findObjects(By.desc(PHOTO_ROW)).any { list.visibleBounds.contains(it.visibleBounds) }
+}
+
 /**
  * Opens the newest photo of the open conversation in the media viewer, as a tap on its bubble does, and waits for the
  * viewer. The bubbles' semantics are merged, so the photo is found through its row: the lowest row whose description
@@ -32,6 +38,15 @@ internal fun MacrobenchmarkScope.openNewestPhoto(): UiObject2 {
     device.click(bounds.right - inset, bounds.top + bounds.height() / PHOTO_TAP_HEIGHT_FRACTION)
     return device.wait(Until.findObject(By.res(MEDIA_VIEWER)), TIMEOUT_MS)
         ?: error("The media viewer did not open within $TIMEOUT_MS ms.")
+}
+
+/**
+ * Waits until the media viewer's way in has ended: its bottom bar, which waits for it, shows. Until then the overlay's
+ * `overlayEnter` section is open, and back would start the way out from the middle of the transform.
+ */
+internal fun MacrobenchmarkScope.waitForViewerSettled() {
+    device.wait(Until.findObject(By.res(MEDIA_VIEWER_SETTLED)), TIMEOUT_MS)
+        ?: error("The media viewer's way in did not end within $TIMEOUT_MS ms.")
 }
 
 /**
@@ -59,6 +74,9 @@ private fun UiDevice.displayDensity(): Float =
 
 // The tag in feature:media (MediaViewerScreen.kt).
 private const val MEDIA_VIEWER = "media_viewer"
+
+// The tag of the viewer's bottom bar, shown once its way in has ended (feature:media, OpenMediaTraceEffect.kt).
+private const val MEDIA_VIEWER_SETTLED = "media_viewer_settled"
 
 // The tag of core:ui's OverlayHost while an overlay is drawn, until its way out ended (OverlayNavigator.kt).
 private const val OVERLAY = "overlay"

@@ -18,10 +18,16 @@ import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.navigation.ChatToOpen
 import dev.kyralabs.pingogram.share.IncomingShare
+import dev.kyralabs.pingogram.startup.FirstFrameSettings
+import dev.kyralabs.pingogram.startup.SplashStateTrace
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -63,15 +69,37 @@ class MainActivityViewModelTest {
     // Through the real TDLib repository on FakeTdlibClient, as the app wires it.
     private fun TestScope.viewModel(
         appearanceRepository: FakeAppearanceRepository = appearance,
+        authRepository: TdlibAuthRepository =
+            TdlibAuthRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), TimeSource.Monotonic),
+        trace: SplashStateTrace = SplashStateTrace.None,
     ): MainActivityViewModel =
         MainActivityViewModel(
-            TdlibAuthRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), TimeSource.Monotonic),
-            appearanceRepository,
+            authRepository,
+            kept(appearanceRepository),
             appLock,
             passcodes,
             timeSource,
             lazyOf(chatLock),
+            trace,
         ).also { runCurrent() }
+
+    /** [appearanceRepository]'s settings as the app keeps them, read once per process ([FirstFrameSettings]). */
+    private fun TestScope.kept(appearanceRepository: FakeAppearanceRepository): StateFlow<AppearanceSettings?> =
+        appearanceRepository.appearance.stateIn(backgroundScope, SharingStarted.Eagerly, initialValue = null)
+
+    /** The sections still open, and those ended, in order. */
+    private class RecordingSplashStateTrace : SplashStateTrace {
+        val open = mutableSetOf<String>()
+        val ended = mutableListOf<String>()
+
+        override fun begin(name: String) {
+            open += name
+        }
+
+        override fun end(name: String) {
+            if (open.remove(name)) ended += name
+        }
+    }
 
     private suspend fun TestScope.tdlib(state: TdApi.AuthorizationState) {
         client.emitAuthorizationState(state)
@@ -89,6 +117,18 @@ class MainActivityViewModelTest {
             tdlib(TdApiFixtures.waitTdlibParameters())
 
             assertEquals(MainActivityUiState.Loading, viewModel.state)
+        }
+
+    @Test
+    fun `knows the login only once TDLib answers`() =
+        runTest {
+            val viewModel = viewModel()
+            tdlib(TdApiFixtures.waitTdlibParameters())
+            assertFalse(viewModel.loginKnown.value)
+
+            tdlib(TdApiFixtures.waitPhoneNumber())
+
+            assertTrue(viewModel.loginKnown.value)
         }
 
     @Test
@@ -187,6 +227,61 @@ class MainActivityViewModelTest {
         }
 
     @Test
+    fun `knows the login from TDLib's current step without waiting for the login steps`() =
+        runTest {
+            // The login steps' dispatcher never gets to run, as Default busy with the start's other work.
+            val busy = StandardTestDispatcher(TestCoroutineScheduler())
+            val viewModel = viewModel(authRepository = TdlibAuthRepository(client, backgroundScope, busy, timeSource))
+            assertTrue(viewModel.keepSplashScreen())
+
+            // TDLib reported Ready; its update has not reached the login steps.
+            client.authState.value = AuthState.Ready
+
+            assertFalse(viewModel.keepSplashScreen())
+            assertEquals(MainActivityUiState.SignedIn, viewModel.state)
+        }
+
+    @Test
+    fun `stays signed in as the login steps catch up with TDLib's current step`() =
+        runTest {
+            val viewModel = viewModel()
+            client.authState.value = AuthState.Ready
+            assertFalse(viewModel.keepSplashScreen())
+
+            viewModel.uiState.test {
+                assertEquals(MainActivityUiState.SignedIn, awaitItem())
+                // The steps TDLib reported before Ready, then Ready itself, arrive late.
+                client.emit(TdApi.UpdateAuthorizationState(TdApiFixtures.waitTdlibParameters()))
+                client.emit(TdApi.UpdateAuthorizationState(TdApiFixtures.ready()))
+                runCurrent()
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `traces when each state the splash screen waits for becomes known`() =
+        runTest {
+            val trace = RecordingSplashStateTrace()
+            val unread = FakeAppearanceRepository()
+            appLock.setState(LockState.Unknown)
+            viewModel(unread, trace = trace)
+            assertEquals(setOf("PG:loginKnown", "PG:appearanceKnown", "PG:lockKnown"), trace.open)
+
+            appLock.setState(LockState.Unlocked)
+            runCurrent()
+            tdlib(TdApiFixtures.ready())
+            unread.save(AppearanceSettings())
+            runCurrent()
+
+            // With no sign-in hint, which the view model has at once here, nothing is assumed.
+            assertEquals(
+                listOf("PG:loginAssumed", "PG:lockKnown", "PG:loginKnown", "PG:appearanceKnown"),
+                trace.ended,
+            )
+            assertEquals(emptySet<String>(), trace.open)
+        }
+
+    @Test
     fun `has no appearance until the settings are read`() =
         runTest {
             val unread = FakeAppearanceRepository()
@@ -204,6 +299,31 @@ class MainActivityViewModelTest {
             runCurrent()
 
             assertEquals(AppearanceSettings(themeMode = ThemeMode.Dark, amoled = true), viewModel.appearance.value)
+        }
+
+    @Test
+    fun `a view model made after the settings were read has them at once`() =
+        runTest {
+            val read = kept(appearance)
+            runCurrent()
+
+            val viewModel =
+                MainActivityViewModel(
+                    TdlibAuthRepository(
+                        client,
+                        backgroundScope,
+                        StandardTestDispatcher(testScheduler),
+                        TimeSource.Monotonic,
+                    ),
+                    read,
+                    appLock,
+                    passcodes,
+                    timeSource,
+                    lazyOf(chatLock),
+                )
+
+            // Nothing ran since: the activity's first composition finds them (main.awaitSettings).
+            assertEquals(AppearanceSettings(), viewModel.appearance.value)
         }
 
     @Test
@@ -244,6 +364,33 @@ class MainActivityViewModelTest {
 
             assertEquals(MainActivityUiState.SignedIn, viewModel.state)
             assertFalse(viewModel.keepSplashScreen())
+        }
+
+    @Test
+    fun `knows a step TDLib already reported as it is made, before the splash screen asks`() =
+        runTest {
+            client.authState.value = AuthState.Ready
+            val trace = RecordingSplashStateTrace()
+
+            val viewModel =
+                MainActivityViewModel(
+                    TdlibAuthRepository(
+                        client,
+                        backgroundScope,
+                        StandardTestDispatcher(testScheduler),
+                        TimeSource.Monotonic,
+                    ),
+                    kept(appearance),
+                    appLock,
+                    passcodes,
+                    timeSource,
+                    lazyOf(chatLock),
+                    trace,
+                )
+
+            // Nothing ran since: a warm start's first composition shows the app, not progress.
+            assertEquals(MainActivityUiState.SignedIn, viewModel.state)
+            assertTrue("PG:loginKnown" in trace.ended)
         }
 
     @Test
@@ -338,7 +485,7 @@ class MainActivityViewModelTest {
                         StandardTestDispatcher(testScheduler),
                         TimeSource.Monotonic,
                     ),
-                    appearance,
+                    kept(appearance),
                     appLock,
                     passcodes,
                     timeSource,
@@ -383,7 +530,7 @@ class MainActivityViewModelTest {
                         StandardTestDispatcher(testScheduler),
                         TimeSource.Monotonic,
                     ),
-                    appearance,
+                    kept(appearance),
                     appLock,
                     withoutPasscode,
                     timeSource,

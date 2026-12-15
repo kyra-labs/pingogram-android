@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.di
 
+import android.app.ActivityManager
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
 import coil3.ColorImage
 import coil3.ImageLoader
@@ -17,7 +19,10 @@ import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FileUpload
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
+import dev.kyralabs.pingogram.core.testing.FakeAccountGraphs
+import dev.kyralabs.pingogram.core.ui.image.TdlibFileFetcher
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -36,10 +41,14 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.time.Duration.Companion.seconds
 
-/** The app's Coil image loader: TDLib files through the fetcher, cached in memory only, until TDLib closes. */
+/**
+ * The app's Coil image loader: TDLib files through the fetcher, from the account each image names or the active one,
+ * cached in memory only, until another account becomes active or a TDLib closes.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class ImageLoaderModuleTest {
@@ -58,7 +67,10 @@ class ImageLoaderModuleTest {
         val files = DownloadedFiles(mapOf(FILE_ID to image.path))
         // Coil resumes requests on the main thread, which this test blocks under Robolectric.
         val imageLoader =
-            tdlibImageLoader(context, files).newBuilder().mainCoroutineContext(Dispatchers.Unconfined).build()
+            tdlibImageLoader(context, TdlibFileFetcher.Factory(files))
+                .newBuilder()
+                .mainCoroutineContext(Dispatchers.Unconfined)
+                .build()
 
         val first = imageLoader.load(FILE_ID)
         val second = imageLoader.load(FILE_ID)
@@ -70,23 +82,96 @@ class ImageLoaderModuleTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `clears the memory cache when TDLib closes, and only then`() =
+    fun `clears the memory cache when another account becomes active or any account's TDLib closes, and only then`() =
         runTest {
-            val authSteps = MutableSharedFlow<AuthStep>()
-            val imageLoader = tdlibImageLoader(context, DownloadedFiles(emptyMap()))
-            imageLoader.clearMemoryCacheWhenTdlibCloses(authSteps, backgroundScope)
+            val firstSteps = MutableSharedFlow<AuthStep>()
+            val secondSteps = MutableSharedFlow<AuthStep>()
+            val graphs =
+                FakeAccountGraphs(
+                    persistentListOf(
+                        account(0, DownloadedFiles(emptyMap()), firstSteps),
+                        account(1, DownloadedFiles(emptyMap()), secondSteps),
+                    ),
+                )
+            val imageLoader = tdlibImageLoader(context, factoryOf(graphs))
+            imageLoader.clearMemoryCacheOn(graphs.staleAccountFiles(), backgroundScope)
             runCurrent()
             val memoryCache = checkNotNull(imageLoader.memoryCache)
-            memoryCache[MemoryCache.Key("tdlib-file:$FILE_ID")] = MemoryCache.Value(ColorImage())
 
-            authSteps.emit(AuthStep.LoggingOut)
-            runCurrent()
-            assertEquals(1, memoryCache.keys.size)
+            fun cacheOne() {
+                memoryCache[MemoryCache.Key("tdlib-file:$FILE_ID")] = MemoryCache.Value(ColorImage())
+            }
 
-            authSteps.emit(AuthStep.Closed)
+            cacheOne()
+            secondSteps.emit(AuthStep.LoggingOut)
             runCurrent()
+            val afterLoggingOut = memoryCache.keys.size
+            graphs.active.value = 1
+            runCurrent()
+            val afterSwitch = memoryCache.keys.size
+            cacheOne()
+            firstSteps.emit(AuthStep.Closed)
+            runCurrent()
+
+            assertEquals(1, afterLoggingOut)
+            assertEquals(0, afterSwitch)
             assertTrue(memoryCache.keys.isEmpty())
         }
+
+    @Test
+    fun `keeps the most recently used quarter of the memory cache once the app's screens are out of sight`() =
+        runTest {
+            val imageLoader =
+                ImageLoaderModule.imageLoader(
+                    context,
+                    FakeAccountGraphs(persistentListOf()),
+                    backgroundScope,
+                )
+            val memoryCache = checkNotNull(imageLoader.memoryCache)
+            val eighth = memoryCache.maxSize / 8
+            repeat(4) { file ->
+                memoryCache[MemoryCache.Key("tdlib-file:$file")] = MemoryCache.Value(ColorImage(size = eighth))
+            }
+
+            context.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN - 1)
+            val beforeHidden = memoryCache.size
+            context.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+
+            assertEquals(4 * eighth, beforeHidden)
+            assertEquals(2 * eighth, memoryCache.size)
+        }
+
+    @Test
+    fun `the memory cache holds two full-screen pictures, at most a quarter of the memory class`() {
+        // Phones at 1440 × 3120 and 1080 × 2400 with 256 MB; a tablet whose two screens pass a quarter of 64 MB.
+        assertEquals(2L * 4 * 1440 * 3120, memoryCacheBytes(1440, 3120, memoryClassMb = 256))
+        assertEquals(2L * 4 * 1080 * 2400, memoryCacheBytes(1080, 2400, memoryClassMb = 256))
+        assertEquals(64L * 1024 * 1024 / 4, memoryCacheBytes(2960, 1848, memoryClassMb = 64))
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-420dpi")
+    fun `sizes the module's memory cache for the largest window, at two of its screens`() =
+        runTest {
+            shadowOf(context.getSystemService(ActivityManager::class.java)).setMemoryClass(256)
+            val imageLoader =
+                ImageLoaderModule.imageLoader(
+                    context,
+                    FakeAccountGraphs(persistentListOf()),
+                    backgroundScope,
+                )
+            val (width, height) = context.largestWindowPx()
+            val display = context.resources.displayMetrics
+
+            assertEquals(display.widthPixels to display.heightPixels, width to height)
+            assertEquals(2L * 4 * width * height, checkNotNull(imageLoader.memoryCache).maxSize)
+        }
+
+    private fun factoryOf(graphs: FakeAccountGraphs) =
+        TdlibFileFetcher.Factory(
+            filesOf = { slot -> graphs.repositories(slot)?.fileRepository() },
+            activeSlot = { graphs.active.value },
+        )
 
     private fun ImageLoader.load(fileId: Int): SuccessResult =
         runBlocking {
@@ -112,11 +197,15 @@ class ImageLoaderModuleTest {
 }
 
 /** Files that are on the device already, at the given paths. */
-private class DownloadedFiles(
+internal class DownloadedFiles(
     private val paths: Map<Int, String>,
 ) : FileRepository {
-    override fun observe(fileId: Int): Flow<FileState> =
-        paths[fileId]?.let { path -> flowOf(FileState.Downloaded(path, size = 0)) } ?: flowOf()
+    val observed = mutableListOf<Int>()
+
+    override fun observe(fileId: Int): Flow<FileState> {
+        observed += fileId
+        return paths[fileId]?.let { path -> flowOf(FileState.Downloaded(path, size = 0)) } ?: flowOf()
+    }
 
     override fun observeUpload(fileId: Int): Flow<FileUpload> = flowOf()
 
@@ -126,4 +215,6 @@ private class DownloadedFiles(
     ): Outcome<Unit> = error("Already downloaded: $fileId")
 
     override suspend fun cancelDownload(fileId: Int): Outcome<Unit> = error("Not downloading: $fileId")
+
+    override suspend fun cancelShownDownload(fileId: Int): Outcome<Unit> = error("Not downloading: $fileId")
 }

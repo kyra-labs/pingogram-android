@@ -6,15 +6,18 @@ import dev.kyralabs.pingogram.core.testing.FakeAppLanguageRepository
 import dev.kyralabs.pingogram.core.testing.FakeComposerSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeCustomEmojiRepository
 import dev.kyralabs.pingogram.core.testing.FakeDeviceLanguageDetector
+import dev.kyralabs.pingogram.core.testing.FakeDeviceLocationRepository
 import dev.kyralabs.pingogram.core.testing.FakeDeviceTextFinder
 import dev.kyralabs.pingogram.core.testing.FakeDirectMessagesTopicRepository
-import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeSavedMessagesTopicRepository
 import dev.kyralabs.pingogram.core.testing.FakeShownChatListRepository
 import dev.kyralabs.pingogram.core.testing.FakeSnippetRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeTypingStatusRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
+import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.GRACE
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
@@ -25,7 +28,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineLocationConsent
-import dev.kyralabs.pingogram.feature.chat.ui.location.FakeDeviceLocationRepository
 import dev.kyralabs.pingogram.feature.chat.ui.search.ChatSearchRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.search.FakeChatSearchRepository
 import dev.kyralabs.pingogram.feature.chat.ui.search.FakeGroupInfoRepository
@@ -101,7 +103,7 @@ class ChatViewModelFactoryTest : ChatViewModelHarness() {
                 clock = clock,
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
-                audioPlayer = player,
+                chatPlayback = chatPlayback,
                 voiceRecorder = FakeVoiceRecorder(),
                 voiceNoteRepository = FakeVoiceNoteRepository(),
                 videoNotes =
@@ -117,7 +119,7 @@ class ChatViewModelFactoryTest : ChatViewModelHarness() {
                 threadRepositories = threadRepositories(),
                 shareInbox = ShareInbox(),
                 botButtonRepository = FakeBotButtonRepository(),
-                slashSources = SlashSources(FakeBotInfoRepository(), FakeSnippetRepository()),
+                slashSources = slashSources(),
                 botStartInbox = BotStartInbox(),
                 inlineBotRepositories = inlineBotRepositories(),
                 translationRepositories = translationRepositories(),
@@ -132,13 +134,21 @@ class ChatViewModelFactoryTest : ChatViewModelHarness() {
                 transcriptionRepositories = transcriptionRepositories(),
                 places = ChatPlaces(),
                 textFinder = FakeDeviceTextFinder(),
-                playbackSettings = FakePlaybackSettingsRepository(),
+                typingStatus = FakeTypingStatusRepository(),
                 applicationScope = backgroundScope,
             )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         runCurrent()
         return viewModel
     }
+
+    private fun slashSources() =
+        SlashSources(
+            FakeBotInfoRepository(),
+            FakeSnippetRepository(),
+            FakeMiniAppSettingsRepository(),
+            FakeWebViewSupportRepository(),
+        )
 
     private fun threadRepositories() =
         ThreadRepositories(

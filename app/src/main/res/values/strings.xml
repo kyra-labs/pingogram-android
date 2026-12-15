@@ -55,6 +55,8 @@
     <string name="widget_conversation_failed">Can\'t update right now</string>
     <string name="widget_conversation_retry">Tap to retry</string>
     <string name="widget_conversation_empty">No messages yet</string>
+    <!-- The Conversation widget while the privacy screen keeps message text off the home screen (FR-X25). -->
+    <string name="widget_privacy_screen">Messages are hidden by the privacy screen</string>
     <!-- The reply field's placeholder -->
     <string name="widget_conversation_reply">Reply…</string>
     <!-- Spoken by screen readers for the reply button: "Reply to Trip" -->
@@ -101,6 +103,8 @@
     <string name="link_not_yet">Pingogram can\'t open this link yet</string>
     <string name="link_open_in_browser">Open in browser</string>
     <string name="link_no_browser">No app on this device opens this link</string>
+    <!-- REQUIREMENTS.md FR-X27: the proxy in use stopped connecting; %1$s is the new proxy's name or address. -->
+    <string name="proxy_switched">Switched to %1$s</string>
     <!-- A link with a login code (t.me/login/…): Pingogram never enters it, as someone may be logging in with it -->
     <string name="link_login_code">Pingogram never uses login codes from links. Don\'t share this code with anyone.</string>
     <string name="link_not_found_username">No one has this username</string>
@@ -108,6 +112,14 @@
     <string name="link_not_found_user_token">This contact link has expired</string>
     <string name="link_not_found_message">This message isn\'t available</string>
     <string name="link_not_found_chat">This channel or group isn\'t available</string>
+    <!-- A link to a bot's Mini App (t.me/bot/app) that the bot does not have -->
+    <string name="link_not_found_mini_app">This bot has no such Mini App</string>
+    <!-- A link to a bot's Mini App while Settings → Chats → "Mini Apps" is off; its action opens that page -->
+    <string name="link_mini_apps_off">Mini Apps are off</string>
+    <string name="link_mini_apps_settings">Settings</string>
+    <!-- A Mini App's link while Android System WebView is too old to run it; its action opens WebView's app page -->
+    <string name="link_mini_apps_webview_outdated">Update Android System WebView to open Mini Apps</string>
+    <string name="link_mini_apps_update_webview">Update</string>
     <!-- The banner above every screen of the demo for app store reviewers (sample chats on the phone, without a Telegram account). The label starts it, then the separator and the text. -->
     <string name="demo_banner_label">Demo</string>
     <string name="demo_banner_separator" translatable="false">" · "</string>
@@ -115,6 +127,10 @@
 
     <!-- Quick Settings tiles (docs/DESIGN_SYSTEM.md §13.13, boards 31 and 33): their labels at most about 15 characters -->
     <string name="tile_focus">Focus</string>
+    <!-- The privacy screen's Quick Settings tile (REQUIREMENTS.md FR-X25) and its state below its name. -->
+    <string name="tile_privacy_screen">Privacy screen</string>
+    <string name="tile_privacy_screen_on">On</string>
+    <string name="tile_privacy_screen_off">Off</string>
     <string name="tile_focus_off">Off</string>
     <!-- The Focus tile's subtitle while a profile is on: its name (%1$s) and when it ends (%2$s, a time such as 18:00) -->
     <string name="tile_focus_until">%1$s · until %2$s</string>

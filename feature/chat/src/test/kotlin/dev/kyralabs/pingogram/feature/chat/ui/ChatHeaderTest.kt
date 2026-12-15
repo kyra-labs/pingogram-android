@@ -26,7 +26,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
@@ -50,6 +52,17 @@ class ChatHeaderTest : ChatViewModelHarness() {
     fun `a user online now is online`() =
         runTest {
             val viewModel = privateChat(UserStatus.Online(expiresAtEpochSeconds = NOW.epochSecond + 60))
+
+            assertEquals(status(res(UiR.string.user_status_online)), viewModel.subtitle)
+        }
+
+    @Test
+    fun `the other side going online shows at once`() =
+        runTest {
+            val viewModel = privateChat(UserStatus.Recently)
+
+            users.setUsers(user(ADA, firstName = "Ada", status = UserStatus.Online(NOW.epochSecond + 60)))
+            runCurrent()
 
             assertEquals(status(res(UiR.string.user_status_online)), viewModel.subtitle)
         }
@@ -163,6 +176,7 @@ class ChatHeaderTest : ChatViewModelHarness() {
             assertEquals(res(UiR.string.user_deleted_account), header.title)
             assertEquals(UiR.drawable.ic_person_filled, header.placeholderIcon)
             assertNull(header.subtitle)
+            assertFalse(header.canMute)
         }
 
     @Test
@@ -177,6 +191,15 @@ class ChatHeaderTest : ChatViewModelHarness() {
             assertEquals(UiR.drawable.ic_bookmark_filled, header.placeholderIcon)
             assertNull(header.photo)
             assertNull(header.subtitle)
+            assertFalse(header.canMute)
+        }
+
+    @Test
+    fun `a chat with a person, a group or a channel can be muted`() =
+        runTest {
+            val viewModel = showing(chat(), history(message(1)))
+
+            assertTrue(viewModel.state.header!!.canMute)
         }
 
     @Test
@@ -201,6 +224,18 @@ class ChatHeaderTest : ChatViewModelHarness() {
                 ChatSubtitle.Action(res(UiR.string.named_action_typing, UiText.Plain("\u2068Grace\u2069"))),
                 viewModel.subtitle,
             )
+        }
+
+    @Test
+    fun `a private chat can have its own wallpaper, a deleted account's and a group's cannot`() =
+        runTest {
+            assertTrue(showing(chat(), history(message(1))).state.header!!.canSetWallpaper)
+
+            users.setUsers(user(ADA, type = UserType.Deleted))
+            assertFalse(showing(chat(), history(message(1))).state.header!!.canSetWallpaper)
+
+            val group = showing(groupChat, history(message(1, chatId = groupChat.id)))
+            assertFalse(group.state.header!!.canSetWallpaper)
         }
 
     @Test

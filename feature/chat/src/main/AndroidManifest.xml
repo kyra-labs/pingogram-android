@@ -9,4 +9,14 @@
             <data android:scheme="geo" />
         </intent>
     </queries>
+
+    <!-- Voice messages, round video messages and songs playing on in the background (NA-01): the
+         media session's service, of type mediaPlayback (its permission is declared, with its reason, in :app's
+         manifest). Private: the app starts it, and Android's media controls reach the session without binding it. -->
+    <application>
+        <service
+            android:name=".ui.player.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+    </application>
 </manifest>

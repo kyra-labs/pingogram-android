@@ -5,20 +5,25 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.kyralabs.pingogram.core.common.ApplicationScope
 import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
+import dev.kyralabs.pingogram.core.domain.keyword.MutedWords
 import dev.kyralabs.pingogram.core.domain.model.AuthStep
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatType
+import dev.kyralabs.pingogram.core.domain.model.MutedWordSettings
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.domain.model.Supergroup
 import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
 import dev.kyralabs.pingogram.core.domain.repository.AccountRepositories
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.AuthRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
+import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
+import dev.kyralabs.pingogram.core.domain.repository.NotesLocalChatNamesRepository
 import dev.kyralabs.pingogram.core.domain.repository.PasscodeRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.notifications.AvatarIcons
@@ -215,15 +220,18 @@ class RecentChatsWidgetUpdater
                     combine(chatRepository.chatList(ChatListType.Main), account.chatLock.lockedChatIds) { all, locked ->
                         if (locked.isEmpty()) all else all.filterNot { it.id in locked }
                     }
-                val unread = chatRepository.unreadMessageCount(ChatListType.Main).map { it.unreadUnmutedCount }
+                val unread = account.counts.unreadMessageCount(ChatListType.Main).map { it.unreadUnmutedCount }
                 combine(
                     combine(chats, unread, ::Pair),
-                    account.users.users,
+                    // Names and contact marks only: profiles, which no one going online changes.
+                    combine(account.users.profiles, account.localNames.names, account.texts(), ::Triple),
                     account.users.myUserId,
                     account.groups.supergroups,
                     loaded,
-                ) { (list, unreadMessages), users, me, supergroups, done ->
-                    val rows = widgetChats(list, users, me, context.resources, MAX_CHATS, slot)
+                ) { (list, unreadMessages), (users, localNames, texts), me, supergroups, done ->
+                    val rows =
+                        widgetChats(list, users, me, context.resources, MAX_CHATS, slot, localNames, texts.muted)
+                            .map { if (texts.hidden) it.copy(preview = "") else it }
                     val shown = list.take(MAX_CHATS)
                     if (rows.isEmpty() && !done) {
                         null
@@ -288,7 +296,9 @@ class RecentChatsWidgetUpdater
 
 /**
  * What the widgets read of one account: its login, chats, users, groups (which supergroups are forums, and where the
- * user may write), locked chats, avatars from its files, and a chat's messages for the Conversation widget.
+ * user may write), locked chats, unread counts without them, avatars from its files, a chat's messages for the
+ * Conversation widget, and the names given on this phone (`REQUIREMENTS.md` FR-X20), muted words (FR-X21), and whether
+ * the privacy screen keeps message text off the home screen ([hidesText], FR-X25).
  */
 internal data class WidgetAccount(
     val auth: AuthRepository,
@@ -296,9 +306,26 @@ internal data class WidgetAccount(
     val users: UserRepository,
     val groups: GroupRepository,
     val chatLock: ChatLockRepository,
+    val counts: ChatCountRepository,
     val avatars: AvatarIcons,
     val messages: MessageRepository,
+    val localNames: LocalChatNamesRepository,
+    val mutedWords: Flow<MutedWords> = flowOf(MutedWords(MutedWordSettings())),
+    val hidesText: Flow<Boolean> = flowOf(false),
 )
+
+/** How a widget words its messages: their [muted] words, and whether the privacy screen [hidden] their text. */
+internal data class WidgetTexts(
+    val muted: MutedWords,
+    val hidden: Boolean,
+)
+
+/** The messages [messages] makes, unless the privacy screen keeps their text off the home screen (FR-X25): none. */
+internal fun WidgetTexts.shown(messages: () -> List<WidgetMessage>): List<WidgetMessage> =
+    if (hidden) emptyList() else messages()
+
+/** The account's [WidgetTexts], as they change. */
+internal fun WidgetAccount.texts(): Flow<WidgetTexts> = combine(mutedWords, hidesText, ::WidgetTexts)
 
 /** Whether this chat is a forum, whose avatar is a rounded square. */
 private fun Chat.isForumIn(supergroups: Map<Long, Supergroup>): Boolean =
@@ -313,6 +340,7 @@ internal class WidgetAccounts
         graphs: AccountGraphs,
         private val appearance: AppearanceRepository,
         @param:Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
+        private val texts: WidgetTextSettings,
     ) {
         private val made = ConcurrentHashMap<AccountRepositories, WidgetAccount>()
 
@@ -332,8 +360,15 @@ internal class WidgetAccounts
                     users = repositories.userRepository(),
                     groups = repositories.groupRepository(),
                     chatLock = repositories.chatLockRepository(),
+                    counts = repositories.chatCountRepository(),
                     avatars = AvatarIcons(context, repositories.fileRepository(), appearance, ioDispatcher),
                     messages = repositories.messageRepository(),
+                    localNames = NotesLocalChatNamesRepository(repositories.chatNoteRepository(), texts.notesAndNames),
+                    mutedWords =
+                        texts.mutedWords.settings
+                            .distinctUntilChanged()
+                            .map(::MutedWords),
+                    hidesText = texts.privacyScreen.enabled.distinctUntilChanged(),
                 )
             }
     }

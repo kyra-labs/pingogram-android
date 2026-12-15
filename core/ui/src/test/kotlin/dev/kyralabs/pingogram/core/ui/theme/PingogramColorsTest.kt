@@ -111,7 +111,10 @@ class PingogramColorsTest {
             val scheme = brandColorScheme(dark, Contrast.Standard)
             val colors = pingogramColors(scheme, dark)
 
-            assertEquals(scheme.surfaceContainerHigh, colors.incomingBubble.container)
+            // Owner decisions: near-black, barely tinted in dark theme (2026-11-22); a step deeper than the
+            // background in light theme, where surfaceContainerLow nearly matches it (2026-11-23).
+            val incoming = if (dark) scheme.surfaceContainerLow else scheme.surfaceContainerHigh
+            assertEquals(incoming, colors.incomingBubble.container)
             assertEquals(scheme.onSurface, colors.incomingBubble.content)
             assertEquals(scheme.onSurfaceVariant, colors.incomingBubble.secondaryContent)
             assertEquals(scheme.surfaceContainerHighest, colors.incomingBubble.block)
@@ -128,6 +131,19 @@ class PingogramColorsTest {
                 assertEquals(scheme.onPrimary, bubble.onAccent)
                 assertEquals(scheme.error, bubble.wrong)
             }
+        }
+    }
+
+    @Test
+    fun `with AMOLED black an incoming bubble keeps its dark theme tone, apart from the black page`() {
+        Contrast.entries.forEach { contrast ->
+            val scheme = brandColorScheme(dark = true, contrast)
+            val amoled = scheme.withAmoledSurfaces()
+
+            val bubble = pingogramColors(amoled, dark = true, amoledBlack = true).incomingBubble.container
+
+            assertEquals(pingogramColors(scheme, dark = true).incomingBubble.container, bubble, contrast.name)
+            assertNotEquals(amoled.background, bubble, contrast.name)
         }
     }
 

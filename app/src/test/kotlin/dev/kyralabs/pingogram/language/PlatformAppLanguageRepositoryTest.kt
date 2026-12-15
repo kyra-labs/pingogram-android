@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.LocaleManager
 import android.os.LocaleList
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.kyralabs.pingogram.R
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.datastore.DataStoreLanguagePreference
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,10 +57,17 @@ class PlatformAppLanguageRepositoryTest {
 
     private fun localeManager() = context.getSystemService(LocaleManager::class.java)
 
+    // Which languages ship changes with translations alone (80% of the strings, docs/TRANSLATING.md), so this checks
+    // the list's shape rather than naming the languages.
     @Test
-    fun `ships the languages of the locale config`() =
+    fun `ships the languages of the locale config, English first`() =
         runTest {
-            assertEquals(listOf("en"), repository().supportedLanguages())
+            val languages = repository().supportedLanguages()
+
+            assertEquals(readLocaleConfig(context, R.xml.locales_config), languages)
+            assertEquals("en", languages.first())
+            assertEquals(languages.distinct(), languages)
+            languages.forEach { assertEquals(it, Locale.forLanguageTag(it).toLanguageTag()) }
         }
 
     @Test
@@ -125,6 +133,17 @@ class PlatformAppLanguageRepositoryTest {
 
         assertEquals(Locale.forLanguageTag("es-ES"), system.resources.configuration.locales[0])
         assertEquals(Locale.forLanguageTag("es-ES"), Locale.getDefault())
+    }
+
+    @Test
+    @Config(sdk = [26, 28, 30, 32])
+    fun `before Android 13, the activity's context in the chosen language keeps the system's font scale`() {
+        RuntimeEnvironment.setFontScale(2f)
+
+        val french = contextInLanguage(context, InAppLanguage("fr"))
+
+        assertEquals(2f, french.resources.configuration.fontScale, 0f)
+        assertEquals(Locale.FRENCH, french.resources.configuration.locales[0])
     }
 
     @Test

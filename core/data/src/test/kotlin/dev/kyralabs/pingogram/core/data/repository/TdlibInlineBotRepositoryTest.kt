@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.domain.model.Location
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
+import dev.kyralabs.pingogram.core.domain.model.SwitchInlineTarget
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
@@ -199,7 +200,47 @@ class TdlibInlineBotRepositoryTest {
             assertEquals(Location(1.0, 2.0), (page.results[3] as InlineResult.Location).location)
             assertEquals("cats.pdf", (page.results[4] as InlineResult.Document).document.fileName)
             assertEquals("Chess", (page.results[5] as InlineResult.Game).title)
-            assertEquals(InlineResultsButtonType.WebApp, page.button?.type)
+            assertEquals(InlineResultsButtonType.WebApp("https://x"), page.button?.type)
+        }
+
+    @Test
+    fun `a prepared message is its result, its query and the kinds of chats it may go to`() =
+        runTest {
+            val result = TdApi.InlineQueryResultArticle("ar", "", "Pizza", "Order shared", null)
+            client.on(
+                TdApi.GetPreparedInlineMessage::class,
+                TdResult.Success(
+                    TdApi.PreparedInlineMessage(QUERY_ID, result, TdApi.TargetChatTypes(true, false, true, false)),
+                ),
+            )
+
+            val prepared = (repository.preparedMessage(BOT, "msg-1") as Outcome.Success).value
+
+            assertEquals(QUERY_ID, prepared?.queryId)
+            assertEquals("Order shared", (prepared?.result as InlineResult.Article).description)
+            assertEquals(
+                SwitchInlineTarget.ChosenChat(users = true, bots = false, groups = true, channels = false),
+                prepared.targets,
+            )
+            val asked = client.sentOf<TdApi.GetPreparedInlineMessage>().single()
+            assertEquals(BOT to "msg-1", asked.botUserId to asked.preparedMessageId)
+        }
+
+    @Test
+    fun `a prepared message Pingogram cannot show is none, and a failure stays a failure`() =
+        runTest {
+            val unknownSticker = TdApi.InlineQueryResultSticker("s", sticker().also { it.format = null })
+            client.on(
+                TdApi.GetPreparedInlineMessage::class,
+                TdResult.Success(TdApi.PreparedInlineMessage(QUERY_ID, unknownSticker, TdApi.TargetChatTypes())),
+            )
+            assertEquals(Outcome.Success(null), repository.preparedMessage(BOT, "msg-1"))
+
+            client.on(TdApi.GetPreparedInlineMessage::class, TdResult.Failure(TdError(400, "MESSAGE_ID_INVALID")))
+            assertEquals(
+                Outcome.Failure(DomainError.Unknown(400, "MESSAGE_ID_INVALID")),
+                repository.preparedMessage(BOT, "msg-1"),
+            )
         }
 
     @Test

@@ -130,10 +130,24 @@ third-party action sees them. Telethon and cryptg are pinned with their hashes i
    python3 tools/benchmark/compare.py benchmark/build/outputs/connected_android_test_additional_output/
    ```
 
-   A budget miss or a time more than 10% above the baseline stops the release until it is fixed, or until the owner
-   accepts it in the release PR (a budget change is an ADR, `docs/PERFORMANCE.md` §9). After the release, record the
-   run as the new baseline: `compare.py … --write-baseline benchmark/baselines/<device>.json --commit vX.Y.Z`, committed
-   with the next change.
+   The benchmarks leave the app compiled as the last of them ran it, so compile it as users get it before reading its
+   memory by hand or testing it:
+
+   ```bash
+   adb shell cmd package compile -m speed-profile -f dev.kyralabs.pingogram
+   ```
+
+   Then open Pingogram on the chat list, leave it idle for ten seconds and read its memory (the PSS budgets of
+   `docs/PERFORMANCE.md` §1; `ChatListIdleMemoryBenchmark` reads the same App Summary):
+
+   ```bash
+   adb shell dumpsys meminfo dev.kyralabs.pingogram | grep "TOTAL PSS"
+   ```
+
+   A budget miss, or a time or memory figure more than 10% above the baseline, stops the release until it is fixed,
+   or until the owner accepts it in the release PR (a budget change is an ADR, `docs/PERFORMANCE.md` §9). After the
+   release, record the run as the new baseline: `compare.py … --write-baseline benchmark/baselines/<device>.json
+   --commit vX.Y.Z`, committed with the next change.
 3. Open a PR `chore(release): vX.Y.Z` that:
    - moves `Unreleased` items under `## [X.Y.Z] - YYYY-MM-DD`,
    - updates the comparison links at the bottom of `CHANGELOG.md`.
@@ -147,18 +161,22 @@ third-party action sees them. Telethon and cryptg are pinned with their hashes i
    history clean by releasing a patch instead of re-tagging).
 7. Announce (README "Download" badge updates automatically via shields.io "latest release").
 8. Before each store upload (Google Play, Galaxy Store, AppGallery): on a phone signed out of Pingogram, press and hold
-   the Welcome screen's logo for a second, tap Open, and check that the demo starts with its sample chats and the
-   "Demo" banner. Then go through it as a reviewer would, since App access says every screen works in it: the chat
+   the picture at the top of the Welcome screen for a second, tap Open, and check that the demo starts with its sample chats and the
+   "Demo" banner. Then go through it as a reviewer would, since Sign in details says every screen works in it: the chat
    list, a chat (send a message and a photo), a call (call Ada, wait for the answer, turn the camera on, hang up) and
    Settings; then leave it from Settings. The stores' reviewers sign in that way (`docs/PLAY_STORE.md` §1,
    `docs/adr/0034-demo-mode-for-store-review.md`): a release whose demo does not open is not uploaded.
+9. With the first release whose Welcome shows the illustration (v2.7.0, `docs/adr/0046-illustrations.md`), the owner
+   updates the review instructions in every store's console before submitting it: Play Console's Sign in details
+   (`docs/PLAY_STORE.md` §1), and the Galaxy Store and AppGallery notes (`docs/STORES.md`). Reviewers read those, not
+   this repository: "press and hold the picture at the top of the first screen for a second, then tap Open".
 
 ## Hotfix
 
 Branch from the tag (`git checkout -b hotfix/X.Y.Z+1 vX.Y.Z`), fix, PR to `main`, cherry-pick
 if `main` has diverged, tag from the hotfix branch.
 
-## F-Droid and IzzyOnDroid
+## F-Droid
 
 Store listings read the fastlane metadata in `fastlane/metadata/android/en-US/` (F-Droid's
 [descriptions and graphics](https://f-droid.org/docs/All_About_Descriptions_Graphics_and_Screenshots/)):
@@ -171,11 +189,11 @@ Store listings read the fastlane metadata in `fastlane/metadata/android/en-US/` 
   MINOR * 10_000 + PATCH * 100`, e.g. `40000.txt` for 0.4.0), a short summary of the CHANGELOG section, in the
   `chore(release)` pull request. Stores install the universal APK or build it; per-ABI version codes (…01–…03) have
   no changelog of their own.
-- **Images**: `tools/fastlane/images.sh` renders the icon and the feature graphic from `art/` with headless Chromium
-  (`CHROMIUM=…` if it is not on the PATH) and copies the light screenshots of `docs/screenshots/`, which
-  `tools/readme/screenshots.sh` makes from the goldens; run both after re-recording the goldens they use.
-- **IzzyOnDroid** ships the APKs of the GitHub releases as they are, signed by the owner, and reads this metadata: it
-  needs nothing else from the repository.
+- **Images**: `tools/fastlane/images.sh` renders the icon from `art/` with headless Chromium (`CHROMIUM=…` if it is
+  not on the PATH), copies the owner's feature graphic `art/feature_graphic.png` unchanged, and copies the light
+  screenshots of `docs/screenshots/`, which `tools/readme/screenshots.sh` makes from the goldens with an Android 17
+  status bar and gesture bar drawn around them (Node.js with Playwright); run both after re-recording the goldens
+  they use.
 - **F-Droid's main repository** builds from source with its own key. `docs/fdroid/dev.kyralabs.pingogram.yml` drafts
   its recipe for review, in fdroiddata's format; it is not submitted. The build side is ready:
   - `-Ppingogram.unsignedRelease=true` packages release APKs without a signing config (`*-release-unsigned.apk`);
@@ -183,7 +201,11 @@ Store listings read the fastlane metadata in `fastlane/metadata/android/en-US/` 
   - `-Ppingogram.tdlib.aar=…` takes a TDLib built from source instead of the release asset (`docs/TDLIB.md`).
 
   Still open, in the recipe as TODOs:
-  - **Telegram API values.** They would sit in clear text in the public recipe (owner decision).
+  - **Telegram API values.** F-Droid's policy puts them in clear text in the source or the public recipe, which
+    `CLAUDE.md` rule 1 forbids, so F-Droid is not pursued for now (owner, 2026-11-29; revisited in January 2027,
+    `docs/adr/0030-calls-in-the-fdroid-build.md`, "Decision on the submission").
+  - **Anti-features** `NonFreeNet` and `Ads` (Telegram's sponsored messages), a `VercodeOperation` for automatic
+    updates, and `fdroid scanner` and `fdroid build` run locally before submitting (the same section).
   - **TDLib.** Its AAR has to be packaged in the recipe as `.github/workflows/tdlib.yml` does.
   - **NTgCalls (voice calls).** Its build downloads prebuilt WebRTC, which F-Droid does not accept. Calls stay in
     F-Droid's build, as in Telegram FOSS's and Telegram X's: the call engine and WebRTC will be built from source
@@ -193,7 +215,7 @@ Store listings read the fastlane metadata in `fastlane/metadata/android/en-US/` 
 ## Reproducible builds
 
 A build is reproducible when the same commit, built again, gives the same APK apart from its signature, which lets a
-store (F-Droid's "reproducible builds", IzzyOnDroid's checks) verify that a signed release came from this source.
+store (F-Droid's "reproducible builds") verify that a signed release came from this source.
 
 - **Pinned inputs**: the Gradle wrapper with its checksum (`distributionSha256Sum`), every dependency at an exact
   version (`gradle/libs.versions.toml`), JDK 17 (Temurin in CI), the TDLib AAR by commit and SHA-256 (`docs/TDLIB.md`),

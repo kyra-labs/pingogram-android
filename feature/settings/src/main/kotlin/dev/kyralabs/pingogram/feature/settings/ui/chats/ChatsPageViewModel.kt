@@ -10,11 +10,11 @@ import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionSettings
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
-import dev.kyralabs.pingogram.core.domain.repository.ChatListSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.ComposerSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
 import dev.kyralabs.pingogram.core.domain.repository.TranscriptionSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.UnansweredSettings
 import dev.kyralabs.pingogram.core.domain.repository.VoiceTranscriber
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -32,10 +32,15 @@ sealed interface ChatsPageUiState {
     data object Loading : ChatsPageUiState
 
     /**
-     * Which Enter sends the composer's messages ([sendKeys]), how voice messages play at the ear ([raiseToListen]),
-     * whether they skip their silences ([skipSilence]), the chat list's swipes, which the Swipe actions row sums up
-     * ([chatList]), and whether voice messages are transcribed as they show ([transcribeAutomatically]; null where
-     * the phone cannot transcribe).
+     * Which Enter sends the composer's messages ([sendKeys]), whether they go without sound unless chosen
+     * ([sendsSilently], `REQUIREMENTS.md` FR-X11), whether a bot command asks before it goes ([confirmsBotCommands],
+     * FR-X12), whether the message box's menu offers Undo and Redo ([showsUndoRedo], FR-X13), how voice messages
+     * play at the ear ([raiseToListen]), whether they skip their silences ([skipSilence]), the chat list's swipes,
+     * which the Swipe actions row sums up ([chatList]), whether voice messages are transcribed as they show
+     * ([transcribeAutomatically]; null where the phone cannot transcribe), whether the chat list is compact
+     * ([compactChatList], FR-X19), whether the user's notes and names for chats show ([notesAndNames], FR-X20),
+     * whether the header offers Unanswered and after how many days ([unanswered], FR-X22), whether messages can be
+     * listened to ([listens], FR-X26), and whether bots' Mini Apps open ([miniApps], FR-X30, off by default).
      */
     data class Content(
         val sendKeys: SendKeys = SendKeys(),
@@ -43,6 +48,14 @@ sealed interface ChatsPageUiState {
         val skipSilence: Boolean = false,
         val chatList: ChatListSettings = ChatListSettings(),
         val transcribeAutomatically: Boolean? = null,
+        val sendsSilently: Boolean = false,
+        val confirmsBotCommands: Boolean = false,
+        val showsUndoRedo: Boolean = true,
+        val compactChatList: Boolean = false,
+        val notesAndNames: Boolean = true,
+        val unanswered: UnansweredSettings = UnansweredSettings(),
+        val listens: Boolean = true,
+        val miniApps: Boolean = false,
     ) : ChatsPageUiState
 }
 
@@ -51,6 +64,61 @@ sealed interface ChatsPageEvent {
     /** "Send with Enter" turned on or off for a keyboard or the screen keyboard. */
     data class SetSendKeys(
         val keys: SendKeys,
+    ) : ChatsPageEvent
+
+    /** "Send silently by default" turned on or off. */
+    data class SetSendsSilently(
+        val enabled: Boolean,
+    ) : ChatsPageEvent
+
+    /** "Confirm bot commands" turned on or off. */
+    data class SetConfirmsBotCommands(
+        val enabled: Boolean,
+    ) : ChatsPageEvent
+
+    /** "Undo and redo" turned on or off. */
+    data class SetShowsUndoRedo(
+        val enabled: Boolean,
+    ) : ChatsPageEvent
+
+    /** "Drafts button" turned on or off. */
+    data class SetShowDraftsButton(
+        val show: Boolean,
+    ) : ChatsPageEvent
+
+    /** "Catch up" turned on or off: whether the chat list's header offers Catch-up. */
+    data class SetShowCatchUp(
+        val show: Boolean,
+    ) : ChatsPageEvent
+
+    /** "Compact chat list" turned on or off. */
+    data class SetCompactChatList(
+        val enabled: Boolean,
+    ) : ChatsPageEvent
+
+    /** "Notes and names on this phone" turned on or off. */
+    data class SetNotesAndNames(
+        val enabled: Boolean,
+    ) : ChatsPageEvent
+
+    /** "Unanswered button" turned on or off. */
+    data class SetShowUnansweredButton(
+        val show: Boolean,
+    ) : ChatsPageEvent
+
+    /** "Unanswered after" set to [days], one of `UnansweredSettings.DAYS`. */
+    data class SetUnansweredAfterDays(
+        val days: Int,
+    ) : ChatsPageEvent
+
+    /** "Listen to messages" turned on or off. */
+    data class SetListens(
+        val enabled: Boolean,
+    ) : ChatsPageEvent
+
+    /** "Mini Apps" turned on or off. */
+    data class SetMiniApps(
+        val enabled: Boolean,
     ) : ChatsPageEvent
 
     /** "Raise to listen" turned on or off. */
@@ -81,7 +149,8 @@ sealed interface ChatsPageEffect {
  * The Chats page (`REQUIREMENTS.md` FR-S2, owner decision 2026-11-19): how chats behave, apart from how they look.
  * It shows what is saved, so a change that cannot be saved does not show, and says so in a snackbar. The settings keep
  * the keys they had on Appearance ([ComposerSettingsRepository], [PlaybackSettingsRepository],
- * [TranscriptionSettingsRepository], whose switch the transcription page shares where [VoiceTranscriber] can work).
+ * [TranscriptionSettingsRepository], whose switch the transcription page shares where [VoiceTranscriber] can work);
+ * Listen to messages and Mini Apps have their own ([MessageOptions]).
  */
 @HiltViewModel
 class ChatsPageViewModel
@@ -89,27 +158,53 @@ class ChatsPageViewModel
     constructor(
         private val composerSettingsRepository: ComposerSettingsRepository,
         private val playbackSettingsRepository: PlaybackSettingsRepository,
-        chatListSettingsRepository: ChatListSettingsRepository,
+        private val messageOptions: MessageOptions,
+        private val chatListOptions: ChatListOptions,
         private val transcriptionSettingsRepository: TranscriptionSettingsRepository,
         private val transcriber: VoiceTranscriber,
     ) : ViewModel() {
         val uiState: StateFlow<ChatsPageUiState> =
             combine<
-                SendKeys,
+                ComposerChoices,
                 RaiseToListenSettings,
-                Boolean,
-                ChatListSettings,
+                Triple<Boolean, Boolean, Boolean>,
+                ChatListChoices,
                 TranscriptionSettings,
                 ChatsPageUiState,
             >(
-                composerSettingsRepository.sendKeys,
+                combine(
+                    composerSettingsRepository.sendKeys,
+                    composerSettingsRepository.sendsSilently,
+                    composerSettingsRepository.confirmsBotCommands,
+                    composerSettingsRepository.showsUndoRedo,
+                    ::ComposerChoices,
+                ),
                 playbackSettingsRepository.raiseToListen,
-                playbackSettingsRepository.skipSilence,
-                chatListSettingsRepository.settings,
+                combine(
+                    playbackSettingsRepository.skipSilence,
+                    messageOptions.listen.enabled,
+                    messageOptions.miniApps.enabled,
+                    ::Triple,
+                ),
+                chatListOptions.choices,
                 transcriptionSettingsRepository.settings,
-            ) { keys, raise, skipSilence, chatList, transcription ->
+            ) { composer, raise, (skipSilence, listens, miniApps), chatList, transcription ->
                 val automatic = transcription.automatic.takeIf { transcriber.isAvailable }
-                ChatsPageUiState.Content(keys, raise, skipSilence, chatList, automatic)
+                ChatsPageUiState.Content(
+                    composer.sendKeys,
+                    raise,
+                    skipSilence,
+                    chatList.settings,
+                    automatic,
+                    composer.sendsSilently,
+                    composer.confirmsBotCommands,
+                    composer.showsUndoRedo,
+                    chatList.compact,
+                    chatList.notesAndNames,
+                    chatList.unanswered,
+                    listens,
+                    miniApps,
+                )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatsPageUiState.Loading)
 
         private val effectChannel = Channel<ChatsPageEffect>(Channel.BUFFERED)
@@ -127,6 +222,50 @@ class ChatsPageViewModel
                     composerSettingsRepository.setSendKeys(event.keys)
                 }
 
+                is ChatsPageEvent.SetSendsSilently -> {
+                    composerSettingsRepository.setSendsSilently(event.enabled)
+                }
+
+                is ChatsPageEvent.SetConfirmsBotCommands -> {
+                    composerSettingsRepository.setConfirmsBotCommands(event.enabled)
+                }
+
+                is ChatsPageEvent.SetShowsUndoRedo -> {
+                    composerSettingsRepository.setShowsUndoRedo(event.enabled)
+                }
+
+                is ChatsPageEvent.SetShowDraftsButton -> {
+                    chatListOptions.settings.setShowDraftsButton(event.show)
+                }
+
+                is ChatsPageEvent.SetShowCatchUp -> {
+                    chatListOptions.settings.setShowCatchUp(event.show)
+                }
+
+                is ChatsPageEvent.SetCompactChatList -> {
+                    chatListOptions.compact.setEnabled(event.enabled)
+                }
+
+                is ChatsPageEvent.SetNotesAndNames -> {
+                    chatListOptions.notesAndNames.setEnabled(event.enabled)
+                }
+
+                is ChatsPageEvent.SetShowUnansweredButton -> {
+                    chatListOptions.unanswered.setShowButton(event.show)
+                }
+
+                is ChatsPageEvent.SetUnansweredAfterDays -> {
+                    chatListOptions.unanswered.setAfterDays(event.days)
+                }
+
+                is ChatsPageEvent.SetListens -> {
+                    messageOptions.listen.setEnabled(event.enabled)
+                }
+
+                is ChatsPageEvent.SetMiniApps -> {
+                    messageOptions.miniApps.setEnabled(event.enabled)
+                }
+
                 is ChatsPageEvent.SetRaiseToListen -> {
                     playbackSettingsRepository.setRaiseToListen(event.enabled)
                 }
@@ -140,3 +279,11 @@ class ChatsPageViewModel
                 }
             }
     }
+
+/** The composer's settings the Chats page shows, read together. */
+private data class ComposerChoices(
+    val sendKeys: SendKeys,
+    val sendsSilently: Boolean,
+    val confirmsBotCommands: Boolean,
+    val showsUndoRedo: Boolean,
+)

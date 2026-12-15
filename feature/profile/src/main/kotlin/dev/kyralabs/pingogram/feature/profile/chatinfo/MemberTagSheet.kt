@@ -68,7 +68,7 @@ import dev.kyralabs.pingogram.feature.profile.R
 import kotlinx.coroutines.flow.drop
 
 /**
- * A member's tag after their name (`docs/DESIGN_SYSTEM.md` §6 "Member tags"): `labelMediumEmphasized` on a full pill,
+ * A member's tag after their name (`docs/DESIGN_SYSTEM.md` §6 "Member tags"): `labelMedium` on a full pill,
  * an administrator's in the accent color (`primaryContainer` / `onPrimaryContainer`), a member's tonal
  * (`surfaceContainerHighest` / `onSurfaceVariant`), one line, as user content.
  */
@@ -91,7 +91,7 @@ internal fun MemberTagPill(
         color = if (isAdministrator) colors.onPrimaryContainer else colors.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        style = MaterialTheme.typography.labelMediumEmphasized.userContent,
+        style = MaterialTheme.typography.labelMedium.userContent,
     )
 }
 
@@ -120,7 +120,7 @@ internal fun MemberTagSheet(
  * - the tag in a filled [TextField] labelled "Tag" (user content, one line), with where it shows or why a change failed
  *   (a polite live region) at the start below it and the counter ("11 / 16", tabular figures, read as "11 of 16
  *   characters") at the end; the keyboard's Done saves;
- * - a preview on `surface` with `large` corners: "Preview" in `labelMediumEmphasized` `onSurfaceVariant`, then a
+ * - a preview on `surface` with `large` corners: "Preview" in `labelMedium` `onSurfaceVariant`, then a
  *   sample incoming bubble (`surfaceContainerHigh`, the conversation's group shape) with the member's avatar, their
  *   name in `primary` and the tag as [MemberTagPill], and which tags show in the accent color in `bodySmall`;
  *   decorative for screen readers, who hear the field;
@@ -277,7 +277,7 @@ private fun TagPreview(editor: MemberTagEditor) {
         Text(
             text = stringResource(R.string.chat_info_tag_preview),
             color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMediumEmphasized,
+            style = MaterialTheme.typography.labelMedium,
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(spacing.small),
@@ -325,7 +325,7 @@ private fun PreviewBubble(
                 color = colors.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelLargeEmphasized.userContent,
+                style = MaterialTheme.typography.labelLarge.userContent,
             )
             editor.text
                 .trim()

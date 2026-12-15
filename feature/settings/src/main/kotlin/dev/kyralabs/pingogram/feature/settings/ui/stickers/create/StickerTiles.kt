@@ -286,7 +286,7 @@ private fun AddStickerTile(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall, Alignment.CenterVertically),
     ) {
         Icon(painter = painterResource(UiR.drawable.ic_add), contentDescription = null)
-        Text(label, style = MaterialTheme.typography.labelMediumEmphasized)
+        Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }
 

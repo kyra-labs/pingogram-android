@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.contacts.R
@@ -52,13 +52,10 @@ internal fun NoContacts(
     modifier: Modifier = Modifier,
 ) {
     EmptyState(
-        illustration = MaterialShapes.Clover8Leaf,
-        icon = UiR.drawable.ic_contacts_filled,
+        scene = Illustrations.s04,
         title = stringResource(R.string.contacts_empty_title),
         body = stringResource(R.string.contacts_empty_body),
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
         action = {
             Button(onClick = onAddContact, shapes = ButtonDefaults.shapes()) {
                 Text(
@@ -79,14 +76,11 @@ internal fun ContactsError(
     modifier: Modifier = Modifier,
 ) {
     EmptyState(
+        scene = Illustrations.s06,
         // A soft shape: errors are no alarm (`docs/DESIGN_SYSTEM.md` §4).
-        illustration = MaterialShapes.Cookie4Sided,
-        icon = UiR.drawable.ic_error,
         title = stringResource(R.string.contacts_error_title),
         body = errorText(content.error),
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        iconColor = MaterialTheme.colorScheme.onErrorContainer,
         action = {
             Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                 Text(

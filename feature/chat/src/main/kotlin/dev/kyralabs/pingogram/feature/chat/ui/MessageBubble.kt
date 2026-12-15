@@ -19,7 +19,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -69,6 +68,12 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.showsNoteBelowMedia
 import dev.kyralabs.pingogram.feature.chat.ui.drop.rememberBubbleDragOut
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayActions
 import dev.kyralabs.pingogram.feature.chat.ui.poll.pollActions
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyReveal
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.rememberPrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.reminders.LocalReminderChips
 import dev.kyralabs.pingogram.feature.chat.ui.reminders.reminderActions
 import dev.kyralabs.pingogram.feature.chat.ui.rich.RichMessageBody
@@ -158,8 +163,8 @@ internal fun MessageBubbleRow(
     reveal: SelectionReveal? = null,
 ) {
     val strings = LocalResources.current
-    val highlight = rememberJumpHighlightStyle()
-    val showActions = rememberActionsOpener(bubble.id, onEvent, resources.lift)
+    val privacy = rememberPrivacyHiding(bubble, selecting = selection != null)
+    val showActions = rememberActionsOpener(bubble.id, onEvent, resources.lift, privacy)
     val focus = remember { MutableInteractionSource() }
     val isSelected = selection?.isSelected == true
     val toggle = rememberSelectionToggle(bubble.id, isSelected, onEvent)
@@ -171,11 +176,11 @@ internal fun MessageBubbleRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .jumpHighlight(resources.jump, bubble, highlight)
+                .jumpHighlight(resources.jump, bubble, rememberJumpHighlightStyle())
                 .bubbleGestures(selecting = selection != null, toggle, showActions, swipe, isRtl, dragOut)
                 .bubbleKeys(focus, selecting = selection != null, toggle, showActions)
                 .clearAndSetSemantics {
-                    contentDescription = bubbleDescription(strings, bubble, reminder)
+                    contentDescription = privacy.spoken(strings, bubble) ?: bubbleDescription(strings, bubble, reminder)
                     if (selection != null) {
                         selectionSemantics(strings, isSelected, toggle)
                     } else {
@@ -184,23 +189,21 @@ internal fun MessageBubbleRow(
                             true
                         }
                         customActions =
+                            privacy.actions(strings) +
                             bubbleActions(
                                 resources = strings,
                                 bubble = bubble,
                                 fileState = fileState,
                                 isPlaying = playback.isPlaying,
-                                shortcuts = resources.shortcuts,
+                                style = resources,
                                 uploads = uploads,
                                 onEvent = onEvent,
-                                canTranscribe = resources.canTranscribe,
                             ) + reminderActions(strings, bubble, reminder, resources.shortcuts, onEvent)
                     }
                 },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (check != null) {
-            SelectionCheck(check.isSelected, if (reveal != null) Modifier.selectionReveal(reveal) else Modifier)
-        }
+        check?.let { SelectionCheck(it.isSelected, reveal?.let { r -> Modifier.selectionReveal(r) } ?: Modifier) }
         BubbleRowContent(
             bubble = bubble,
             fileState = fileState,
@@ -211,7 +214,8 @@ internal fun MessageBubbleRow(
             isSelected = isSelected,
             modifier = Modifier.weight(1f).then(if (swipe != null) Modifier.swipeOffset(swipe) else Modifier),
             focus = focus,
-            showsShare = selection == null && bubble.showsShareButton(resources.shortcuts),
+            showsShare = selection == null && bubble.showsSideButton(resources.share, resources.shortcuts),
+            privacy = privacy,
         )
     }
 }
@@ -250,9 +254,10 @@ internal fun BubbleRowContent(
     modifier: Modifier = Modifier,
     focus: MutableInteractionSource? = null,
     showsShare: Boolean = false,
-) {
+    privacy: PrivacyHiding = PrivacyHiding.None,
+) = CompositionLocalProvider(LocalPrivacyHidden provides privacy.hidden) {
     Row(
-        modifier = modifier,
+        modifier = modifier.privacyReveal(privacy),
         horizontalArrangement = if (bubble.isOutgoing) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -271,30 +276,38 @@ internal fun BubbleRowContent(
             )
         }
         val aligned = Modifier.alignBy { it.bubbleBottom() }
-        if (resources.theme.namesAbove(bubble) && !showsShare) {
-            // Vivid bubbles have their sender's name above them (docs/DESIGN_SYSTEM.md §13.6).
-            WithNameAbove(
-                modifier = aligned,
-                name = { SenderNameAbove(bubble, resources.theme, onEvent) },
-                bubble = { messageBubble(Modifier) },
-            )
-        } else if (showsShare) {
+        // Vivid bubbles have their sender's name above them (docs/DESIGN_SYSTEM.md §13.6), with the button beside
+        // them too where there is one, as on the pinned page.
+        val named: @Composable (Modifier) -> Unit =
+            if (resources.theme.namesAbove(bubble)) {
+                { namedModifier ->
+                    WithNameAbove(
+                        modifier = namedModifier,
+                        name = { SenderNameAbove(bubble, resources.theme, onEvent) },
+                        bubble = { messageBubble(Modifier) },
+                    )
+                }
+            } else {
+                messageBubble
+            }
+        if (showsShare) {
             WithShareButton(
                 isOutgoing = bubble.isOutgoing,
                 style = resources.share,
-                onShare = { onEvent(ChatEvent.Forward(bubble.id)) },
+                onShare = { onEvent(resources.share.eventFor(bubble)) },
                 modifier = aligned,
-                bubble = { messageBubble(Modifier) },
+                bubble = { named(Modifier) },
             )
         } else {
-            messageBubble(aligned)
+            named(aligned)
         }
     }
 }
 
 /**
  * The screen reader's custom actions of [bubble], sending their events: [replyAction], [profileAction],
- * [forwardSourceAction], [threadAction], [shareAction], [contentActions], [messageShortcuts], showing the original of
+ * [forwardSourceAction], [threadAction], [shareAction], [contentActions], [messageShortcuts], opening the link preview
+ * ([linkPreviewAction]), showing the original of
  * a translated text, voting in a poll ([pollActions]), the buttons a bot attached ([botButtonActions]), a toggle per
  * reaction but the paid one, all reactions where the bubble shows "+N", and the selecting it, then the actions sheet,
  * last. Cancelling the [uploads] comes first, while there are some.
@@ -306,10 +319,9 @@ private fun bubbleActions(
     bubble: ChatItem.Bubble,
     fileState: FileState?,
     isPlaying: Boolean,
-    shortcuts: MessageShortcuts,
+    style: BubbleResources,
     uploads: ImmutableMap<Long, MessageUpload>,
     onEvent: (ChatEvent) -> Unit,
-    canTranscribe: Boolean = false,
 ): List<CustomAccessibilityAction> {
     fun action(
         label: String,
@@ -325,17 +337,21 @@ private fun bubbleActions(
             profileAction(bubble),
             forwardSourceAction(bubble),
             threadAction(bubble),
-            shareAction(bubble, shortcuts),
+            shareAction(bubble, style.share, style.shortcuts),
         ) +
             contentActions(bubble, fileState, isPlaying) + suggestedPostActions(bubble.suggestedPost) +
-            messageShortcuts(bubble, shortcuts)
+            messageShortcuts(bubble, style.shortcuts)
+    val preview = listOfNotNull(linkPreviewAction(resources, bubble, style.onLinkClick))
     val original = listOfNotNull(originalTextAction(resources, bubble)?.let { (label, event) -> action(label, event) })
     val buttons =
         bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty().map { (label, event) ->
             action(label, event)
         }
     val poll = pollActions(resources, bubble).map { (label, event) -> action(label, event) }
-    val transcript = transcriptActions(resources, bubble, canTranscribe).map { (label, event) -> action(label, event) }
+    val transcript =
+        transcriptActions(resources, bubble, style.canTranscribe).map { (label, event) ->
+            action(label, event)
+        }
     val checklist = checklistActions(resources, bubble).map { (label, event) -> action(label, event) }
     val giveaway = giveawayActions(resources, bubble).map { (label, event) -> action(label, event) }
     val rich =
@@ -362,7 +378,7 @@ private fun bubbleActions(
             resources.getString(it.label),
             it.event,
         )
-    } + original + transcript + poll + checklist + giveaway + rich + buttons + reactions + allReactions +
+    } + preview + original + transcript + poll + checklist + giveaway + rich + buttons + reactions + allReactions +
         select +
         action(resources.getString(R.string.message_actions), ChatEvent.ShowMessageActions(bubble.id))
 }
@@ -385,7 +401,7 @@ private fun MessageBubble(
     val shape = resources.theme.shapes.of(bubble.isOutgoing, position.joinsPrevious, position.joinsNext)
     val sizes = MaterialTheme.sizes
     val bubbleModifier = modifier.maxWidthFraction(sizes.bubbleMaxWidthFraction, sizes.bubbleMaxWidth)
-    val frameKind = frameKindOf(bubble)
+    val frameKind = frameKindOf(bubble, MaterialTheme.chatStyle.shouts)
     val bare = frameKind.isBare
     val bareShape = MaterialTheme.shapes.large
     // A message that mentions the user is ringed in `primary` (docs/DESIGN_SYSTEM.md §13.6), the keyword alert match
@@ -408,7 +424,7 @@ private fun MessageBubble(
             }
 
             FrameKind.Bare -> {
-                BareBubble(bubble, style.colors, onEvent, modifier, canTranscribe = resources.canTranscribe)
+                BareBubble(bubble, playback, style.colors, onEvent, modifier, canTranscribe = resources.canTranscribe)
             }
 
             FrameKind.Media -> {
@@ -482,7 +498,9 @@ private fun PaddedBubble(
                     }
                 },
                 { if (bubble.text.text.isNotEmpty()) BubbleText(bubble, style, resources, onEvent, textLayout) },
-                { bubble.linkPreview?.let { LinkPreviewBlock(it, style.colors) } },
+                {
+                    bubble.linkPreview?.let { BubbleLinkPreview(it, style.colors, resources.onLinkClick) }
+                },
                 { if (bubble.showsTime) BubbleMeta(bubble, style.colors) },
             ),
         modifier = modifier.background(style.colors.container, shape),
@@ -491,10 +509,12 @@ private fun PaddedBubble(
 }
 
 /**
- * Edge-to-edge media in a bubble as wide as the media and clipped to the bubble's [shape], one layout
+ * Edge-to-edge media in a bubble as wide as the media, on the bubble's [shape], one layout
  * ([rememberMediaBubbleMeasurePolicy]): the name, forward and reply above it with the usual padding; below it the
  * caption and link preview with the meta; without either, the meta (where it shows) on a pill over the media's bottom
- * end. The media's own corners ([mediaCorners]) are where the media viewer's container transform starts and ends.
+ * end. The media's own corners ([mediaCorners]) are where the media viewer's container transform starts and ends. The
+ * bubble is not clipped: its container is painted in its shape, the media clips itself to those corners without a path
+ * (`clipCorners`), and the rest keeps clear of the corners in the bubble's padding.
  */
 @Suppress("LongParameterList") // The bubble, its look, and what it passes on to its content.
 @Composable
@@ -531,14 +551,15 @@ private fun MediaBubble(
                 },
                 { if (captionless && bubble.showsTime) OverlayMeta(bubble) },
                 { if (bubble.text.text.isNotEmpty()) BubbleText(bubble, style, resources, onEvent, textLayout) },
-                { bubble.linkPreview?.let { LinkPreviewBlock(it, colors) } },
+                {
+                    bubble.linkPreview?.let { BubbleLinkPreview(it, colors, resources.onLinkClick) }
+                },
                 { if (!captionless && bubble.showsTime) BubbleMeta(bubble, colors) },
             ),
         modifier =
             modifier
                 .width(edgeToEdgeWidth(bubble.content, isAlbum = bubble.album != null))
-                .clip(shape)
-                .background(colors.container),
+                .background(colors.container, shape),
         measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout),
     )
 }
@@ -557,6 +578,7 @@ internal fun BubbleHeader(
     val hueTheme = LocalHueTheme.current
     // A vivid bubble's name is above it (SenderNameAbove).
     if (bubble.showsSenderName && !hueTheme.isVivid(colors)) {
+        val nameColor = hueNameColor(bubble.senderHue, bubble.senderId, colors)
         Row(
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
             verticalAlignment = Alignment.CenterVertically,
@@ -566,14 +588,13 @@ internal fun BubbleHeader(
                 // Its touch target reaches past the line, without moving what is around it; in the list, the bubble's
                 // own semantics offer the profile to screen readers.
                 modifier = Modifier.openProfileTarget(bubble.senderUserId, MaterialTheme.shapes.extraSmall, onEvent),
-                color = hueNameColor(bubble.senderHue, bubble.senderId, colors),
+                color = nameColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge.userContent,
             )
-            val ink = hueTheme?.inkOf(bubble.senderHue)
-            val role = bubble.senderRole
-            if (ink != null && role != null) RolePill(role, ink, colors.container)
+            // Without hues (Default group bubbles) the role's pill takes the name's color.
+            bubble.senderRole?.let { RolePill(it, hueTheme?.inkOf(bubble.senderHue) ?: nameColor, colors.container) }
         }
     }
     bubble.forwardedFrom?.let { forwarded ->
@@ -623,8 +644,7 @@ private fun BubbleText(
 ) {
     val onSpoilerClick =
         remember(bubble.id, onEvent) { LinkInteractionListener { onEvent(ChatEvent.RevealSpoilers(bubble.id)) } }
-    val formatted =
-        resources.texts.get(bubble, style.text, onSpoilerClick, resources.onLinkClick, resources.onMentionClick)
+    val formatted = resources.textOf(bubble, style.text, onSpoilerClick)
     val text = shownText(bubble, formatted)
     val customEmoji = LocalCustomEmoji.current?.takeIf { text.hasCustomEmoji() }
     val hasBlocks = text.hasTextBlocks()
@@ -657,7 +677,12 @@ private fun BubbleText(
         Text(
             text = text,
             // Behind the text the blocks, then the custom emoji over it, in a layer of their own.
-            modifier = blocksModifier.customEmoji(customEmoji, blocks, tint).linkTarget(textLayout),
+            modifier =
+                Modifier
+                    .privacyCover(currentPrivacyCover())
+                    .then(blocksModifier)
+                    .customEmoji(customEmoji, blocks, tint)
+                    .linkTarget(textLayout),
             color = content,
             style = MaterialTheme.chatStyle.messageText.userContent,
             onTextLayout = onLayout,
@@ -665,7 +690,7 @@ private fun BubbleText(
     } else {
         Text(
             text = text,
-            modifier = Modifier.linkTarget(textLayout),
+            modifier = Modifier.privacyCover(currentPrivacyCover()).linkTarget(textLayout),
             color = style.colors.content,
             style = MaterialTheme.chatStyle.messageText.userContent,
             onTextLayout = { textLayout.result = it },

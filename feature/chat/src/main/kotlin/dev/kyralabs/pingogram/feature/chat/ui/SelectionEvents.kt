@@ -85,16 +85,28 @@ sealed interface SelectionEffect : ChatEffect {
     data object Saving : SelectionEffect
 
     /**
-     * [count] files are in Downloads now: a snackbar says so, with an action that opens the one file saved if there is
-     * one ([open]).
+     * [count] files of the [of] asked for are in Downloads now: a snackbar says so, with an action that opens the one
+     * file saved if there is one ([open]), and that they went into Download/Pingogram because the folder chosen for
+     * Downloads, [unreachableFolder], could not be reached.
      */
     data class Saved(
         val count: Int,
         val open: ChatEffect.OpenFile? = null,
+        val of: Int = count,
+        val unreachableFolder: String? = null,
     ) : SelectionEffect
 
     /** No file could be saved: a snackbar says so. */
     data object SaveFailed : SelectionEffect
+
+    /** [count] photos and videos of the [of] asked for are in the gallery now: a snackbar says so. */
+    data class SavedToGallery(
+        val count: Int,
+        val of: Int = count,
+    ) : SelectionEffect
+
+    /** No photo or video could be saved to the gallery: a snackbar says so. */
+    data object GallerySaveFailed : SelectionEffect
 }
 
 /** A message's text as copied with others: under its [sender] and when it was sent ([date], Unix time in seconds). */

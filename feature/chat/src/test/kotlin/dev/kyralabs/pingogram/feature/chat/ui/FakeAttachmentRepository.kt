@@ -42,6 +42,9 @@ class FakeAttachmentRepository : AttachmentRepository {
 
     /** The contact and reply of every [sendContact] call. */
     val sentContacts = mutableListOf<Pair<Contact, Long?>>()
+
+    /** The options of every [sendContact] call. */
+    val sentContactOptions = mutableListOf<SendOptions>()
     var onSendContact: suspend (Contact) -> Outcome<Unit> = { Outcome.Success(Unit) }
 
     /** The location, options and reply of every [sendLocation] call. */
@@ -127,6 +130,7 @@ class FakeAttachmentRepository : AttachmentRepository {
         replyTargets += replyTo
         val replyToMessageId = replyTo?.messageId
         sentContacts += contact to replyToMessageId
+        sentContactOptions += options
         return onSendContact(contact)
     }
 
@@ -167,6 +171,33 @@ class FakeAttachmentRepository : AttachmentRepository {
         val replyToMessageId = replyTo?.messageId
         sentStickers += Triple(sticker, options, replyToMessageId)
         return onSendSticker(sticker)
+    }
+
+    /** The URIs whose image [isStickerImage] finds transparent. */
+    val stickerImages = mutableSetOf<String>()
+
+    /** The URIs [isStickerImage] was asked about, in order. */
+    val checkedImages = mutableListOf<String>()
+
+    override suspend fun isStickerImage(uri: String): Boolean {
+        checkedImages += uri
+        return uri in stickerImages
+    }
+
+    /** The URI, options and reply of every [sendStickerImage] call. */
+    val sentStickerImages = mutableListOf<Triple<String, SendOptions, Long?>>()
+
+    /** What [sendStickerImage] answers. */
+    var stickerImageResult: Outcome<Unit> = Outcome.Success(Unit)
+
+    override suspend fun sendStickerImage(
+        chatId: Long,
+        uri: String,
+        options: SendOptions,
+        replyTo: ReplyTarget?,
+    ): Outcome<Unit> {
+        sentStickerImages += Triple(uri, options, replyTo?.messageId)
+        return stickerImageResult
     }
 
     override suspend fun sendAnimation(

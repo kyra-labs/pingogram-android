@@ -24,7 +24,9 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
-import dev.kyralabs.pingogram.feature.chat.ui.MediaDownloads
+import dev.kyralabs.pingogram.feature.chat.ui.BubbleDownloads
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
+import dev.kyralabs.pingogram.feature.chat.ui.requestedState
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -57,7 +59,7 @@ internal fun MessagePhoto(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
     maxWidth: Dp = MaterialTheme.sizes.mediaMaxWidth,
-    downloads: MediaDownloads = MediaDownloads(),
+    downloads: BubbleDownloads = BubbleDownloads.Automatic,
     onDownload: (fileId: Int) -> Unit = {},
     onCancelDownload: (fileId: Int) -> Unit = {},
 ) {
@@ -72,14 +74,14 @@ internal fun MessagePhoto(
             maxHeight = sizes.mediaMaxHeight,
             minSize = sizes.mediaMinSize,
         )
-    val hidden = content.hasSpoiler || content.isSecret
+    val hidden = content.hasSpoiler || content.isSecret || LocalPrivacyHidden.current
     val isLive = content.motion != null
     val description = stringResource(if (isLive) R.string.content_live_photo else UiR.string.preview_photo)
     Box(
         modifier =
             modifier
                 .size(displaySize)
-                .clip(shape)
+                .clipCorners(shape)
                 .clickable(onClickLabel = stringResource(R.string.content_open), onClick = onOpen)
                 .semantics { contentDescription = description },
     ) {
@@ -108,7 +110,7 @@ internal fun MessagePhoto(
  *
  * Where [downloads] leave photos for a tap, the size shows only once downloaded, and until then a
  * [MediaDownloadButton] in the middle calls [onDownload] with its file id, or, while that downloads (in
- * [MediaDownloads.requested]), [onCancelDownload].
+ * [BubbleDownloads.isRequested]), [onCancelDownload].
  *
  * Both are tinted by [colorFilter]: dimmed in dark theme by default (`docs/DESIGN_SYSTEM.md` §10); null for a photo
  * that is no media, such as a sponsor's avatar.
@@ -121,7 +123,7 @@ internal fun PhotoImage(
     hidden: Boolean,
     modifier: Modifier = Modifier,
     colorFilter: ColorFilter? = MaterialTheme.pingogramColors.mediaColorFilter,
-    downloads: MediaDownloads = MediaDownloads(),
+    downloads: BubbleDownloads = BubbleDownloads.Automatic,
     onDownload: (fileId: Int) -> Unit = {},
     onCancelDownload: (fileId: Int) -> Unit = {},
 ) {
@@ -148,11 +150,12 @@ internal fun PhotoImage(
                 modifier = Modifier.matchParentSize(),
                 colorFilter = colorFilter,
                 download = downloads.photos,
+                cancelsWhenGone = true,
             )
             // Until the image shows: once it is loaded, its fade-in's target is 1.
             if (!downloads.photos && alpha.targetValue < 1f) {
                 MediaDownloadButton(
-                    isDownloading = fileId in downloads.requested,
+                    isDownloading = downloads.requestedState(fileId).value,
                     onDownload = { onDownload(fileId) },
                     onCancel = { onCancelDownload(fileId) },
                     modifier = Modifier.align(Alignment.Center),

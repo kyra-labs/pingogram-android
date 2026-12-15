@@ -150,8 +150,7 @@ class ComposerMorphTest {
                 "Decoration",
                 "ComposerPillRow",
                 "Appearing",
-                "CameraButton",
-                "PrimaryAttachButton",
+                "AttachButton",
                 "PanelButton",
             )
     }

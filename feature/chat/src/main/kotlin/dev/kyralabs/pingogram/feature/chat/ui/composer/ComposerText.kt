@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
@@ -25,7 +26,8 @@ import kotlinx.collections.immutable.toImmutableList
  *   pasting, the keyboard's corrections), from the exact changes of the edit ([afterReplace]). An edit it does not see
  *   (an undo, a text set from code) is reconciled when the text is next read ([afterChange]).
  * - **Formatting**: [toggle] applies or removes a type over a selection, [setLink] links it.
- * - **Emoji panel**: [insert] puts an emoji at the cursor, [deleteBackward] deletes what is before it.
+ * - **Emoji panel**: [insert] puts an emoji at the cursor, [insertCustomEmoji] a custom emoji from the user's packs,
+ *   [deleteBackward] deletes what is before it.
  * - **Reading**: [content] is the text with its entities, both snapshot state, so readers in composition or a
  *   `snapshotFlow` follow every change.
  *
@@ -42,6 +44,13 @@ class ComposerText(
 
     /** The entities and the text they were last made for: the text can be ahead, by an edit not seen here. */
     private var formatting by mutableStateOf(Formatting(initial.text, initial.entities.toList()))
+
+    /**
+     * How many edits the user made: typing, pasting, the emoji panel, a command or snippet put in; never a text set
+     * from code ([setContent]). The conversation tells the chat the user is typing from it.
+     */
+    var userEdits by mutableIntStateOf(0)
+        private set
 
     /** Moves the entities with each of the user's edits, for the text field's `inputTransformation`. */
     val inputTransformation: InputTransformation = InputTransformation { followEdit() }
@@ -78,6 +87,21 @@ class ComposerText(
     fun insert(text: String) {
         val selection = state.selection
         replace(selection.min, selection.max, text)
+    }
+
+    /**
+     * Puts custom emoji [customEmojiId] in place of the selection, or at the cursor, the cursor after it: its fallback
+     * [emoji] in the text, which a custom emoji entity over it names, so it is sent, saved as a draft and drawn as the
+     * picture. Formatting around it moves as it does for typed text.
+     */
+    fun insertCustomEmoji(
+        emoji: String,
+        customEmojiId: Long,
+    ) {
+        val start = state.selection.min
+        insert(emoji)
+        val custom = TextEntity(start, emoji.length, TextEntityType.CustomEmoji(customEmojiId))
+        changeEntities { entities -> (entities + custom).sortedBy { it.offset } }
     }
 
     /**
@@ -153,6 +177,7 @@ class ComposerText(
             selection = TextRange(start + replacement.length)
         }
         formatting = Formatting(state.text.toString(), entities)
+        userEdits++
     }
 
     private inline fun changeEntities(change: (List<TextEntity>) -> List<TextEntity>) {
@@ -173,6 +198,7 @@ class ComposerText(
             entities = entities.afterReplace(original.min, original.max, changes.getRange(index).length)
         }
         formatting = Formatting(asCharSequence().toString(), entities)
+        if (changes.changeCount > 0) userEdits++
     }
 
     private data class Formatting(

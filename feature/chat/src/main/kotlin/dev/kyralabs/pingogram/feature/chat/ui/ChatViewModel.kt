@@ -15,19 +15,16 @@ import dev.kyralabs.pingogram.core.common.ApplicationScope
 import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
 import dev.kyralabs.pingogram.core.common.result.DomainError
-import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.model.BasicGroup
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
-import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.CustomEmoji
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
-import dev.kyralabs.pingogram.core.domain.model.ReplyTo
 import dev.kyralabs.pingogram.core.domain.model.SecretChat
 import dev.kyralabs.pingogram.core.domain.model.SenderAction
 import dev.kyralabs.pingogram.core.domain.model.Supergroup
@@ -50,7 +47,6 @@ import dev.kyralabs.pingogram.core.domain.repository.GiveawayRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
-import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.PollRepository
 import dev.kyralabs.pingogram.core.domain.repository.ScheduledMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
@@ -58,12 +54,13 @@ import dev.kyralabs.pingogram.core.domain.repository.SecretChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.SendAsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.SponsoredMessageRepository
+import dev.kyralabs.pingogram.core.domain.repository.TypingStatusRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.VoiceNoteRepository
-import dev.kyralabs.pingogram.core.ui.text.messagePreviewText
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
+import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
+import dev.kyralabs.pingogram.core.ui.trace.tracedUntilFirstValue
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
-import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachPreview
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ChatAttachments
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ChecklistEditor
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollEditor
@@ -85,7 +82,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.bots.ChatBotKeyboard
 import dev.kyralabs.pingogram.feature.chat.ui.bots.KeyboardShareSheet
 import dev.kyralabs.pingogram.feature.chat.ui.bots.SwitchInlineSheet
 import dev.kyralabs.pingogram.feature.chat.ui.bots.withPendingButtons
-import dev.kyralabs.pingogram.feature.chat.ui.checklist.ChatChecklists
 import dev.kyralabs.pingogram.feature.chat.ui.checklist.ChecklistSheet
 import dev.kyralabs.pingogram.feature.chat.ui.checklist.withChecklists
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
@@ -96,15 +92,12 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.composerState
 import dev.kyralabs.pingogram.feature.chat.ui.content.opensInViewer
-import dev.kyralabs.pingogram.feature.chat.ui.dates.ChatDateTimes
 import dev.kyralabs.pingogram.feature.chat.ui.dates.DateTimeSheet
 import dev.kyralabs.pingogram.feature.chat.ui.directmessages.messageChannelButton
 import dev.kyralabs.pingogram.feature.chat.ui.directmessages.withMessageChannel
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatForwarding
-import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ForwardSheet
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
-import dev.kyralabs.pingogram.feature.chat.ui.giveaway.ChatGiveaways
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.GiveawayInfoSheet
 import dev.kyralabs.pingogram.feature.chat.ui.inline.ChatInlineBots
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotRepositories
@@ -112,9 +105,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotUiState
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineLocationSheet
 import dev.kyralabs.pingogram.feature.chat.ui.keyword.KeywordShown
 import dev.kyralabs.pingogram.feature.chat.ui.keyword.withKeywordMatch
-import dev.kyralabs.pingogram.feature.chat.ui.player.AudioPlayer
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedFollowUp
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
-import dev.kyralabs.pingogram.feature.chat.ui.poll.PollOptionAdding
 import dev.kyralabs.pingogram.feature.chat.ui.poll.PollVotersSheet
 import dev.kyralabs.pingogram.feature.chat.ui.poll.StopPollDialog
 import dev.kyralabs.pingogram.feature.chat.ui.poll.withPollAdding
@@ -122,7 +114,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.poll.withPollChoices
 import dev.kyralabs.pingogram.feature.chat.ui.reply.ChatMediaReplacement
 import dev.kyralabs.pingogram.feature.chat.ui.reply.ChatReplyElsewhere
 import dev.kyralabs.pingogram.feature.chat.ui.reply.ReplyChatsSheet
-import dev.kyralabs.pingogram.feature.chat.ui.rich.ChatRichMessages
 import dev.kyralabs.pingogram.feature.chat.ui.rich.richMediaToOpen
 import dev.kyralabs.pingogram.feature.chat.ui.rich.withRichMessages
 import dev.kyralabs.pingogram.feature.chat.ui.scheduled.ChatScheduledMessages
@@ -144,10 +135,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.thread.ThreadState
 import dev.kyralabs.pingogram.feature.chat.ui.thread.composer
 import dev.kyralabs.pingogram.feature.chat.ui.thread.header
 import dev.kyralabs.pingogram.feature.chat.ui.thread.inThread
-import dev.kyralabs.pingogram.feature.chat.ui.transcription.ChatTranscripts
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.TranscriptionRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.withTranscripts
-import dev.kyralabs.pingogram.feature.chat.ui.translation.ChatSummaries
 import dev.kyralabs.pingogram.feature.chat.ui.translation.ChatTranslation
 import dev.kyralabs.pingogram.feature.chat.ui.translation.TranslationRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.translation.withSummaries
@@ -159,12 +148,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.voice.VoiceRecorder
 import dev.kyralabs.pingogram.feature.chat.ui.voice.VoiceRecordingUiState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -190,11 +178,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.concurrent.TimeUnit.SECONDS
@@ -230,16 +216,16 @@ import java.util.concurrent.TimeUnit.SECONDS
  * - **Times** follow the zone, the language and the 12- or 24-hour setting ([TimePatterns]), checked at every emission.
  *   A group of messages shows its time on its last bubble; a bubble tapped shows its own ([ChatEvent.ToggleTime]).
  * - **Files** ([ChatFiles]): the files of the loaded voice messages, songs and documents are followed through
- *   [FileRepository.observe] into [ChatUiState.fileStates], on [dispatcher], for as long as they are loaded. Documents
+ *   [FileRepository.observe] into [transfers], on [dispatcher], for as long as they are loaded. Documents
  *   download and cancel on request. Failures go out as [ChatEffect.ShowError] snackbars.
  * - **Automatic download** ([ChatAutoDownloads], `docs/PERFORMANCE.md` §7): under the rules of the current network
  *   ([AutoDownloadPolicy]), the files of the messages on screen download by themselves, and photos download in their
  *   bubbles or wait for a tap on their download button ([ChatUiState.mediaDownloads]).
  * - **Custom emoji** ([ChatCustomEmoji]): those of the messages on screen and of the composer's text are loaded, for
  *   the bubbles, reactions and composer to draw ([customEmoji], kept out of [uiState] like the forward sheet).
- * - **Playback** ([ChatPlayback]): voice messages and songs play one at a time on the [AudioPlayer], downloading their
- *   file first if needed, into [ChatUiState.playback]; the position moves in snapshot state, so it re-emits nothing.
- *   Stopping the screen pauses, and the player is released with the view model.
+ * - **Playback** ([ScreenPlayback]): voice messages and songs play one at a time in the app ([ChatPlayback]),
+ *   downloading their file first if needed, into [ChatUiState.playback]; the position moves in snapshot state, so it
+ *   re-emits nothing. Stopping the screen pauses what it played, and leaving it stops that.
  * - **Composer** ([ChatComposer]): shown where the user can write ([composerState], from the chat's permissions and the
  *   user's membership), it sends the text ([ChatEvent.Send]) and keeps the chat's draft in step with it: filled from
  *   the draft, saved a second after typing stops and when the screen stops, kept across process death. It replies and
@@ -263,7 +249,7 @@ import java.util.concurrent.TimeUnit.SECONDS
  *   ([ChatUiState.attachPreview]) with its caption ([attachCaption]), a photo from the camera, a contact, the device's
  *   location (found by the sheet's own `ShareLocationViewModel`) and a poll ([ChatUiState.poll], [pollEditor]), each
  *   taking the composer's reply along. The uploads of the messages being sent
- *   ([ChatUiState.uploads]) come from [FileRepository.observeUpload], and can be cancelled.
+ *   ([transfers]) come from [FileRepository.observeUpload], and can be cancelled.
  * - **Shared into the chat** ([ChatShares], `REQUIREMENTS.md` FR-N2, direct share): what another app shared to this
  *   chat, through a Direct Share target or the share sheet, goes into the composer once the conversation is on screen,
  *   a text into the field, files into the attach preview; the user sends it.
@@ -326,15 +312,17 @@ import java.util.concurrent.TimeUnit.SECONDS
  *
  * It takes one repository per kind of data the screen combines or changes, plus the player, clock, dispatcher,
  * language, time patterns and log that tests replace, hence `LongParameterList` is suppressed. Each part of the
- * conversation is a class of its own (the list above); what is left here wires them into one state and one event
- * handler, which grows by a few lines with each part, hence `LargeClass` is suppressed. The conversation destination
- * and the detail pane of the Chats tab create it with their [chatId] (and the destination with its route's
- * [initialMessageId]) through [Factory].
+ * conversation is a class of its own (the list above), mapped into one state by [ChatStateMapper]; what is left here
+ * makes the parts and wires them into that state and one event handler, hence `LargeClass` is suppressed. The
+ * conversation destination and the detail pane of the Chats tab create it with their [chatId] (and the destination
+ * with its route's [initialMessageId]) through [Factory].
  */
 @Suppress(
     "LongParameterList",
-    // One part per feature of the conversation, each its own class (ChatSendAs, ChatBotCommands, ChatBotButtons,
-    // ChatInlineBots…); what is left here wires them into one state and one event handler.
+    // One part per feature of the conversation, each its own class; the state mapping, the event routing, the replied
+    // messages, the lookups, and the message features', bots', composer's and message actions' parts are held in
+    // holders over ChatPartContext. What stays is the wiring of those holders, the state chain and the screen's
+    // lifecycle. The two constructors' parameter lists stay: tests use one, Hilt the other.
     "LargeClass",
 )
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -354,10 +342,10 @@ class ChatViewModel internal constructor(
     private val searchRepository: SearchRepository,
     sharedStorageRepository: SharedStorageRepository,
     private val clock: WallClock,
-    private val timePatterns: TimePatterns,
+    timePatterns: TimePatterns,
     private val dispatcher: CoroutineDispatcher,
     private val locale: () -> Locale,
-    audioPlayer: AudioPlayer,
+    chatPlayback: ChatPlayback,
     voiceRecorder: VoiceRecorder,
     voiceNoteRepository: VoiceNoteRepository,
     videoNotes: VideoNoteRecording,
@@ -383,13 +371,14 @@ class ChatViewModel internal constructor(
     recordingClock: () -> Long = SystemClock::elapsedRealtime,
     private val topic: MessageTopic? = null,
     sendsPhotosInOriginalQuality: Flow<Boolean> = flowOf(false),
+    confirmsBotCommands: Flow<Boolean> = flowOf(false),
+    sendsTypingStatus: Flow<Boolean> = flowOf(false),
     targetPreferences: TargetPreferences = TargetPreferences(),
     private val cleanupScope: CoroutineScope? = null,
-    private val appInfo: AppInfo = AppInfo(versionName = ""),
+    appInfo: AppInfo = AppInfo(versionName = ""),
     transcriptionRepositories: TranscriptionRepositories? = null,
     places: ChatPlaces = ChatPlaces(),
     private val textFinder: DeviceTextFinder? = null,
-    playbackSettings: PlaybackSettingsRepository,
 ) : ViewModel() {
     @AssistedInject
     constructor(
@@ -410,7 +399,7 @@ class ChatViewModel internal constructor(
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
-        audioPlayer: AudioPlayer,
+        chatPlayback: ChatPlayback,
         voiceRecorder: VoiceRecorder,
         voiceNoteRepository: VoiceNoteRepository,
         videoNotes: VideoNoteRecording,
@@ -436,7 +425,7 @@ class ChatViewModel internal constructor(
         transcriptionRepositories: TranscriptionRepositories,
         places: ChatPlaces,
         textFinder: DeviceTextFinder,
-        playbackSettings: PlaybackSettingsRepository,
+        typingStatus: TypingStatusRepository,
         @ApplicationScope applicationScope: CoroutineScope,
         @Assisted("messageId") messageId: Long? = null,
         @Assisted("topic") topic: MessageTopic? = null,
@@ -458,7 +447,7 @@ class ChatViewModel internal constructor(
         timePatterns,
         dispatcher,
         Locale::getDefault,
-        audioPlayer,
+        chatPlayback,
         voiceRecorder,
         voiceNoteRepository,
         videoNotes,
@@ -483,13 +472,14 @@ class ChatViewModel internal constructor(
         messageId,
         topic = topic,
         sendsPhotosInOriginalQuality = composerSettings.sendPhotosInOriginalQuality,
+        confirmsBotCommands = composerSettings.confirmsBotCommands,
+        sendsTypingStatus = typingStatus.enabled,
         targetPreferences = targetPreferences,
         cleanupScope = applicationScope,
         appInfo = appInfo,
         transcriptionRepositories = transcriptionRepositories,
         places = places,
         textFinder = textFinder,
-        playbackSettings = playbackSettings,
     )
 
     /**
@@ -515,8 +505,15 @@ class ChatViewModel internal constructor(
     /** The history and the texts sent: the topic's, in a topic's conversation. */
     private val messageRepository: MessageRepository = thread.messages(messages)
 
-    /** The replied messages fetched for messages whose replied message is not loaded, by replying message id. */
-    private val replies = MutableStateFlow<PersistentMap<Long, ReplyState>>(persistentMapOf())
+    /**
+     * Whether the messages the conversation opens at were in memory as it opened (prefetched at the tap, or opened
+     * recently): its list then composes as soon as they show, at the start of the enter; otherwise it waits for the
+     * enter to settle (`ChatRoute`, `docs/audit/smoothness-audit-2026-12.md`, F1).
+     */
+    val opensWithMessages: Boolean = messages.holdsHistory(chatId, topic)
+
+    /** The replied messages fetched for messages whose replied message is not loaded ([RepliedMessages]). */
+    private val replies = RepliedMessages(chatId, messageRepository, viewModelScope)
 
     private val revealedSpoilers = MutableStateFlow<PersistentSet<Long>>(persistentSetOf())
 
@@ -524,24 +521,68 @@ class ChatViewModel internal constructor(
     private val shownTimes = MutableStateFlow<PersistentSet<Long>>(persistentSetOf())
 
     /**
-     * Whether the chat is open in TDLib ([ChatEvent.Started]): set on the main thread, read where the history is
-     * watched for failed sends too ([SendFailures]).
+     * Whether the chat is open in TDLib ([ChatEvent.Started]), as it changes: set on the main thread, read where the
+     * history is watched for failed sends ([SendFailures]) and by what waits for the conversation to be on screen
+     * ([ChatShares]).
      */
-    @Volatile
-    private var isOpen = false
-
-    /** [isOpen] as it changes, for what waits for the conversation to be on screen ([ChatShares]). */
     private val onScreen = MutableStateFlow(false)
 
     private val sendFailures = SendFailures()
 
-    private val mapper = ChatItemMapper()
-    private var timeFormatter: ChatTimeFormatter? = null
+    private val stateMapper = ChatStateMapper(clock, timePatterns, locale, appInfo, inThread = topic != null)
+
+    /** What the screen shows until [uiState]'s first value ([knownConversation]); none in a topic, which it needs. */
+    internal val known: KnownConversation? =
+        stateMapper.takeIf { topic == null }?.knownConversation(chatId, chatRepository, userRepository, groupRepository)
 
     private val effectChannel = Channel<ChatEffect>(Channel.BUFFERED)
 
     /** One-off effects for the screen: snackbars and opening a location. */
     val effects: Flow<ChatEffect> = effectChannel.receiveAsFlow()
+
+    /**
+     * The history as the screen shows it, for what follows it while the screen collects. A snapshot is
+     * [currentHistory], or [loadedMessage] for one message without suspending.
+     */
+    private val history: SharedFlow<ChatHistory> =
+        messageRepository
+            .history(chatId)
+            .onEach(replies::fetchMissing)
+            // A `Reject` haptic when a message being sent fails while the screen is shown (SendFailures).
+            .onEach { if (sendFailures.failedSince(it) && onScreen.value) effectChannel.trySend(ChatEffect.SendFailed) }
+            .flowOn(dispatcher)
+            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
+
+    /** What the parts of the conversation share ([ChatPartContext]). */
+    private val parts =
+        ChatPartContext(
+            chatId = chatId,
+            savedState = savedStateHandle,
+            scope = viewModelScope,
+            onEffect = { effectChannel.trySend(it) },
+            history = history,
+            messageOf = ::loadedMessage,
+        )
+
+    /** The chat, or why it is not there (yet), as the conversation shows it ([lookup]). */
+    private val chat: Flow<ChatLookup> =
+        chatRepository
+            .lookup(chatId, chatAttempts, thread.state)
+            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
+
+    /** The chat once found, then every change: what the parts that need the chat itself follow. */
+    private val foundChat: Flow<Chat> = chat.mapNotNull { (it as? ChatLookup.Found)?.chat }
+
+    /** What most parts of the conversation reach ([ConversationRepositories]). */
+    private val repositories =
+        ConversationRepositories(
+            users = userRepository,
+            chats = chatRepository,
+            search = searchRepository,
+            groups = groupRepository,
+            messages = messageRepository,
+            attachments = thread.attachments(attachmentRepository),
+        )
 
     private val files = ChatFiles(fileRepository, viewModelScope) { effectChannel.trySend(ChatEffect.ShowError(it)) }
 
@@ -554,6 +595,11 @@ class ChatViewModel internal constructor(
      * [uiState], so a newly loaded one recomposes nothing.
      */
     val customEmoji: StateFlow<ImmutableMap<Long, CustomEmoji>> get() = customEmojis.customEmoji
+
+    private val shownMessages = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** The messages the list shows now ([ChatEvent.MessagesVisible]): the player pill gives way to its own message. */
+    val visibleMessageIds: StateFlow<Set<Long>> = shownMessages.asStateFlow()
 
     private val nextChannels =
         ChatNextChannel(chatId, topic, threadRepositories, viewModelScope) { effectChannel.trySend(it) }
@@ -579,110 +625,60 @@ class ChatViewModel internal constructor(
         )
 
     private val playback =
-        ChatPlayback(
-            player = audioPlayer,
-            files = fileRepository,
-            settings = playbackSettings,
-            scope = viewModelScope,
-            history = { messageRepository.history(chatId).first() },
-            onError = { effectChannel.trySend(ChatEffect.ShowError(it)) },
-            onPlaybackFailed = { effectChannel.trySend(ChatEffect.PlaybackFailed) },
-            log = log,
+        ScreenPlayback(
+            playback = chatPlayback,
+            chatId = chatId,
+            topic = topic,
+            loaded = ::currentHistory,
+            showError = { effectChannel.trySend(ChatEffect.ShowError(it)) },
+            showPlaybackFailed = { effectChannel.trySend(ChatEffect.PlaybackFailed) },
         )
 
     /** Where the round video message playing shows its picture: the surface its bubble draws; null when it has none. */
     var videoNoteSurface: Surface? by playback::videoSurface
 
-    private val composer: ChatComposer =
-        ChatComposer(
-            chatId = chatId,
-            repository = messageRepository,
-            actions = messageActionRepository,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            drafts = thread.drafts(chatRepository.chat(chatId)),
-            messageOf = { id ->
-                history.replayCache
-                    .firstOrNull()
-                    ?.messages
-                    ?.findById(id) ?: composerTargets[id]
-            },
-            onEffect = { effectChannel.trySend(it) },
-            log = log,
-        )
-
-    /** Whether picked photos and videos go without compression by default (Data and storage). */
-    private val originalQualityByDefault =
-        sendsPhotosInOriginalQuality.stateIn(viewModelScope, SharingStarted.Eagerly, false)
-
-    private val attachments =
-        ChatAttachments(
-            chatId = chatId,
-            repository = thread.attachments(attachmentRepository),
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            replies = composer,
-            onEffect = { effectChannel.trySend(it) },
-            originalByDefault = { originalQualityByDefault.value },
-            pollLimits = { pollRepository.limits() },
-            now = { clock.now().epochSecond },
-        )
-
-    private val recorder =
-        ChatRecorder(
-            chatId = chatId,
-            recorder = voiceRecorder,
-            repository = thread.voiceNotes(voiceNoteRepository),
-            video = videoNotes.recorder,
-            videoNotes = thread.videoNotes(videoNotes.repository),
-            settings = videoNotes.settings,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            replies = composer,
-            clock = recordingClock,
-            onStart = { playback.pause() },
-            onEffect = { effectChannel.trySend(it) },
-            log = log,
-        )
-
-    private val shares =
-        ChatShares(chatId, shareInbox, onScreen.asStateFlow(), composer, attachments, viewModelScope) {
-            effectChannel.trySend(ChatEffect.RecordVoiceNow)
-        }
-
-    /** Replying to a message in another chat, both ways ([ChatReplyElsewhere]). */
-    private val replyElsewhere =
-        ChatReplyElsewhere(
-            chatId = chatId,
-            targets = ChatTargets(chatRepository, searchRepository, userRepository, groupRepository, viewModelScope),
-            inbox = shareInbox,
-            onScreen = onScreen.asStateFlow(),
-            composer = composer,
-            previewOf = { id ->
-                history.replayCache
-                    .firstOrNull()
-                    ?.messages
-                    ?.findById(id)
-                    ?.let { messagePreviewText(it, userRepository.myUserId.value) { null } }
-            },
-            scope = viewModelScope,
+    /** The composer and what it sends, records and replies with ([ChatComposerParts]). */
+    private val composerParts =
+        ChatComposerParts(
+            parts = parts,
+            repositories = repositories,
+            sources =
+                ComposerSources(
+                    actions = messageActionRepository,
+                    recording =
+                        ComposerRecording(
+                            voice = voiceRecorder,
+                            voiceNotes = thread.voiceNotes(voiceNoteRepository),
+                            video = videoNotes,
+                            videoNotes = thread.videoNotes(videoNotes.repository),
+                            clock = recordingClock,
+                        ),
+                    sendAs = sendAsRepository,
+                    shareInbox = shareInbox,
+                    polls = pollRepository,
+                ),
+            conversation =
+                ComposerConversation(
+                    drafts = thread.drafts(chatRepository.chat(chatId)),
+                    onScreen = onScreen.asStateFlow(),
+                    originalByDefault = sendsPhotosInOriginalQuality,
+                    now = { clock.now().epochSecond },
+                    onRecordStart = { playback.pause() },
+                ),
             dispatcher = dispatcher,
-            onEffect = { effectChannel.trySend(it) },
+            log = log,
         )
+    private val composer = composerParts.composer
+    private val composerTargets = composerParts.targets
+    private val attachments = composerParts.attachments
+    private val recorder = composerParts.recorder
+    private val shares = composerParts.shares
+    private val replyElsewhere = composerParts.replyElsewhere
+    private val mediaReplacement = composerParts.mediaReplacement
+    private val sendAs = composerParts.sendAs
 
     /** The chat picker of "Reply in another chat"; null while it is closed. Kept out of [uiState]. */
     val replyChatsSheet: StateFlow<ReplyChatsSheet?> get() = replyElsewhere.sheet
-
-    /** Replacing the media of the message being edited ([ChatMediaReplacement]). */
-    private val mediaReplacement =
-        ChatMediaReplacement(
-            chatId = chatId,
-            repository = thread.attachments(attachmentRepository),
-            composer = composer,
-            attachments = attachments,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
 
     /** The voice or video message being recorded in the composer; null while there is none. */
     val voiceRecording: StateFlow<VoiceRecordingUiState?> get() = recorder.state
@@ -693,49 +689,49 @@ class ChatViewModel internal constructor(
     /** The camera's preview while a video message records, for the round preview; null otherwise. */
     val videoNotePreview: StateFlow<SurfaceRequest?> = videoNotes.recorder.preview
 
-    private val sendAs =
-        ChatSendAs(
-            chatId = chatId,
-            chats = chatRepository,
-            users = userRepository,
-            repository = sendAsRepository,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
     private val joining = ChatJoining(chatId, chatJoinRepository, viewModelScope) { effectChannel.trySend(it) }
 
-    private val bots =
-        ChatBotCommands(
-            chatId = chatId,
-            sources = slashSources,
-            users = userRepository,
-            chats = chatRepository,
-            messages = messageRepository,
-            composer = composer,
-            inbox = botStartInbox,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
+    /** The bots' commands, inline bots, buttons and keyboard ([ChatBotParts]). */
+    private val botParts =
+        ChatBotParts(
+            parts = parts,
+            bots =
+                BotRepositories(
+                    slash = slashSources,
+                    starts = botStartInbox,
+                    inline = inlineBotRepositories,
+                    inlineBots = thread.inlineBots(inlineBotRepositories.bots),
+                    buttons = botButtonRepository,
+                    shareInbox = shareInbox,
+                ),
+            repositories = repositories,
+            conversation =
+                BotConversation(
+                    composer = composer,
+                    topic = topic,
+                    chat = foundChat,
+                    canWrite = { uiState.value.composer is ComposerUiState.Available },
+                    // uiState is made below: read once collected.
+                    writable = flowOf(Unit).flatMapLatest { uiState.map { it.composer is ComposerUiState.Available } },
+                    onOpenPoll = attachments::openPoll,
+                ),
+            dispatcher = dispatcher,
             log = log,
+            confirmsCommands = confirmsBotCommands,
         )
+    private val bots = botParts.commands
+    private val inlineBots = botParts.inlineBots
+    private val botButtons = botParts.buttons
+    private val botKeyboard = botParts.keyboard
 
     /** The bots' commands sheet; null while it is closed. Kept out of [uiState], like the forward sheet. */
     val botCommandsSheet: StateFlow<BotCommandsSheet?> get() = bots.sheet
 
+    /** The bot command waiting for "Send" in its question (FR-X12); null while none is. Kept out of [uiState]. */
+    val botCommandToConfirm: StateFlow<String?> get() = bots.commandToConfirm
+
     /** The commands suggested above the composer while one is typed; null while none is. Kept out of [uiState]. */
     val commandSuggestions: StateFlow<CommandSuggestions?> get() = bots.suggestions
-
-    private val inlineBots =
-        ChatInlineBots(
-            chatId = chatId,
-            repositories = inlineBotRepositories,
-            bots = thread.inlineBots(inlineBotRepositories.bots),
-            composer = composer,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-            log = log,
-        )
 
     /** The inline bot and its results while the field holds an inline query; null while not. Kept out of [uiState]. */
     val inlineResults: StateFlow<InlineBotUiState?> get() = inlineBots.state
@@ -745,28 +741,6 @@ class ChatViewModel internal constructor(
 
     /** The send-as picker; null while it is not open. Kept out of [uiState], like the forward sheet. */
     val sendAsSheet: StateFlow<SendAsSheet?> get() = sendAs.sheet
-
-    private val botButtons =
-        ChatBotButtons(
-            chatId = chatId,
-            repository = botButtonRepository,
-            users = userRepository,
-            chats = chatRepository,
-            search = searchRepository,
-            groups = groupRepository,
-            composer = composer,
-            shareInbox = shareInbox,
-            messageOf = { id ->
-                history.replayCache
-                    .firstOrNull()
-                    ?.messages
-                    ?.findById(id)
-            },
-            canWrite = { uiState.value.composer is ComposerUiState.Available },
-            scope = viewModelScope,
-            dispatcher = dispatcher,
-            onEffect = { effectChannel.trySend(it) },
-        )
 
     /** The alert or question after a bot's button was tapped; null while none shows. Kept out of [uiState]. */
     val botButtonDialog: StateFlow<BotButtonDialog?> get() = botButtons.dialog
@@ -790,97 +764,65 @@ class ChatViewModel internal constructor(
     /** The self-destruct timer or encryption key sheet of a secret chat; null while none is open. */
     val secretChatSheet: StateFlow<SecretChatSheet?> get() = secret.sheet
 
-    /** The messages the composer's bars show that are not loaded. */
-    private val composerTargets = ComposerTargets(chatId, messageRepository, viewModelScope, composer::onMessageGone)
-
     /** The latest chat, history, user and composer, for the message actions; null while the chat is not known. */
-    private val actionContext: suspend () -> ActionContext? = {
-        (chat.first() as? ChatLookup.Found)?.chat?.let { chat ->
-            ActionContext(
-                chat = chat,
-                history = history.first(),
-                myUserId = userRepository.myUserId.first(),
-                canWrite = uiState.value.composer is ComposerUiState.Available,
-                users = userRepository.users.first(),
-            )
-        }
-    }
+    private val actionContext =
+        actionContextOf(chat, ::currentHistory, userRepository) { uiState.value.composer is ComposerUiState.Available }
 
-    private val messageActions =
-        ChatMessageActions(
-            chatId = chatId,
-            repository = messageActionRepository,
-            composer = composer,
-            scope = viewModelScope,
-            current = actionContext,
-            onEffect = { effectChannel.trySend(it) },
-            onForward = { forwarding.open(it) },
-            onSelect = { selection.select(it) },
-            onReport = { reporting.start(it) },
-            onReplyElsewhere = { replyElsewhere.open(it) },
-            inThread = topic != null,
-            onSave = { saving.save(it) },
-            onSelectionDeleted = { selection.clear() },
-            translationAction = { message ->
-                // A bubble showing its summary offers its full text back, not a translation of the summary.
-                val summary = summaries.actionFor(message)
-                listOfNotNull(translation.actionFor(message).takeIf { summary != MessageAction.ShowFullText }, summary)
-            },
-            onRetractVote = { polls.retract(it) },
-            onStopPoll = { polls.askStop(it) },
-            findInText = { message ->
-                textFinder?.find(message.content.textOrCaption.text, SECONDS.toMillis(message.date))
-                    ?: TextFindings.None
-            },
-        )
-
-    private val selection =
-        ChatSelection(
-            chatId = chatId,
-            repository = messageActionRepository,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            current = actionContext,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val reporting =
-        ChatReporting(
-            chatId = chatId,
-            repository = messageActionRepository,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-            onReported = { selection.clear() },
-        )
-
-    private val saving =
-        ChatSaving(
-            files = fileRepository,
-            storage = sharedStorageRepository,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val forwarding =
-        ChatForwarding(
-            fromChatId = chatId,
-            chats = chatRepository,
-            search = searchRepository,
-            users = userRepository,
-            groups = groupRepository,
-            actions = messageActionRepository,
-            scope = viewModelScope,
+    /** The message actions, selection, reports, saving and forwarding ([ChatMessageActionParts]). */
+    private val actionParts =
+        ChatMessageActionParts(
+            parts = parts,
+            repositories = repositories,
+            sources =
+                MessageActionSources(
+                    actions = messageActionRepository,
+                    files = fileRepository,
+                    storage = sharedStorageRepository,
+                    targetPreferences = targetPreferences,
+                ),
+            conversation =
+                MessageActionConversation(
+                    composer = composer,
+                    current = actionContext,
+                    history = ::currentHistory,
+                    inThread = topic != null,
+                    onReplyElsewhere = { replyElsewhere.open(it) },
+                ),
+            features =
+                MessageActionFeatures(
+                    translationAction = { message ->
+                        // A bubble showing its summary offers its full text back, not a translation of the summary.
+                        val summary = summaries.actionFor(message)
+                        listOfNotNull(
+                            translation.actionFor(message).takeIf { summary != MessageAction.ShowFullText },
+                            summary,
+                        )
+                    },
+                    findInText = { message ->
+                        textFinder?.find(message.content.textOrCaption.text, SECONDS.toMillis(message.date))
+                            ?: TextFindings.None
+                    },
+                    onRetractVote = { polls.retract(it) },
+                    onStopPoll = { polls.askStop(it) },
+                ),
             dispatcher = dispatcher,
-            targetPreferences = targetPreferences,
-            onEffect = { effectChannel.trySend(it) },
         )
+    private val messageActions = actionParts.messageActions
+    private val selection = actionParts.selection
+    private val reporting = actionParts.reporting
+    private val saving = actionParts.saving
+    private val forwarding = actionParts.forwarding
+    private val selectionEvents = actionParts.selectionEvents
 
-    /** The events of selection mode, reporting and saving. */
-    private val selectionEvents =
-        ChatSelectionEvents(selection, reporting, saving, messageActions, forwarding) {
-            messageRepository.history(chatId).first()
-        }
+    /** The events of the message actions, the reactions, the forward sheet and the attach menu. */
+    private val messageEvents =
+        ChatMessageEvents(
+            messageActions = messageActions,
+            nextChannels = nextChannels,
+            playback = playback,
+            forwarding = forwarding,
+            attachEvents = ChatAttachEvents(attachments, composer) { uiState.value.poll?.isChannel == true },
+        )
 
     /** The forward sheet; null while none is open. */
     val forwardSheet: StateFlow<ForwardSheet?> get() = forwarding.sheet
@@ -903,157 +845,42 @@ class ChatViewModel internal constructor(
     /** What the form of a new checklist holds, for its fields; kept like [composerText]. */
     val checklistEditor: ChecklistEditor get() = attachments.checklist
 
-    private val chat: Flow<ChatLookup> =
-        chatAttempts
-            .flatMapLatest {
-                chatRepository.chat(chatId).transformLatest { chat ->
-                    if (chat != null) {
-                        emit(ChatLookup.Found(chat))
-                    } else {
-                        emit(ChatLookup.Pending)
-                        // Found, TDLib announces it too, and chat() follows.
-                        when (val found = chatRepository.getChat(chatId)) {
-                            is Outcome.Success -> emit(ChatLookup.Found(found.value))
-                            is Outcome.Failure -> emit(ChatLookup.Failed(found.error))
-                        }
-                    }
-                }
-            }.combine(thread.state, ::inThread)
-            .distinctUntilChanged()
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
-
-    private val history: SharedFlow<ChatHistory> =
-        messageRepository
-            .history(chatId)
-            .onEach(::fetchMissingReplies)
-            // A `Reject` haptic when a message being sent fails while the screen is shown (SendFailures).
-            .onEach { if (sendFailures.failedSince(it) && isOpen) effectChannel.trySend(ChatEffect.SendFailed) }
-            .flowOn(dispatcher)
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
-
-    private val translation =
-        ChatTranslation(
-            chatId = chatId,
-            repositories = translationRepositories,
-            chat = chat.mapNotNull { (it as? ChatLookup.Found)?.chat },
-            history = history,
-            messageOf = { id ->
-                history.replayCache
-                    .firstOrNull()
-                    ?.messages
-                    ?.findById(id)
-            },
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val summaries =
-        ChatSummaries(
-            chatId = chatId,
-            repositories = translationRepositories,
-            history = history,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    /** Voice message transcription on the device; none where tests leave it out. */
-    private val transcripts =
-        transcriptionRepositories?.let { repositories ->
-            ChatTranscripts(
-                chatId = chatId,
-                repositories = repositories,
-                history = history,
-                savedState = savedStateHandle,
-                scope = viewModelScope,
-                onEffect = { effectChannel.trySend(it) },
-            )
-        }
-
-    private val polls =
-        ChatPolls(
-            chatId = chatId,
-            repository = pollRepository,
+    /** What single messages hold: translations, transcripts, polls, checklists, giveaways and dates. */
+    private val features =
+        ChatMessageFeatures(
+            parts = parts,
+            repositories =
+                MessageFeatureRepositories(
+                    messages = messageRepository,
+                    translation = translationRepositories,
+                    transcription = transcriptionRepositories,
+                    polls = pollRepository,
+                    checklists = checklistRepository,
+                    giveaways = giveawayRepository,
+                ),
             users = userRepository,
             chats = chatRepository,
-            history = history,
-            messageOf = { id ->
-                history.replayCache
-                    .firstOrNull()
-                    ?.messages
-                    ?.findById(id)
-            },
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val pollOptions =
-        PollOptionAdding(
-            chatId = chatId,
-            repository = pollRepository,
-            messageOf = { id ->
-                history.replayCache
-                    .firstOrNull()
-                    ?.messages
-                    ?.findById(id)
-            },
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val checklists =
-        ChatChecklists(
-            chatId = chatId,
-            repository = checklistRepository,
-            messageOf = { id ->
-                history.replayCache
-                    .firstOrNull()
-                    ?.messages
-                    ?.findById(id)
-            },
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val richMessages =
-        ChatRichMessages(
-            chatId = chatId,
-            messages = messageRepository,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val giveaways =
-        ChatGiveaways(
-            chatId = chatId,
-            repository = giveawayRepository,
-            chats = chatRepository,
-            history = history,
-            savedState = savedStateHandle,
-            scope = viewModelScope,
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    /** A giveaway's details ("Learn more"); null while the sheet is closed. Kept out of [uiState]. */
-    val giveawayInfoSheet: StateFlow<GiveawayInfoSheet?> get() = giveaways.sheet
-
-    private val dateTimes =
-        ChatDateTimes(
-            describe = { unixTime ->
+            chat = foundChat,
+            describeDate = { unixTime ->
                 DateTimeSheet(
                     unixTime = unixTime,
-                    text = timeFormatter().dates.full(unixTime),
+                    text = stateMapper.timeFormatter().dates.full(unixTime),
                     zoneName = clock.zone().getDisplayName(TextStyle.FULL, locale()),
                 )
             },
-            savedState = savedStateHandle,
-            onEffect = { effectChannel.trySend(it) },
         )
+    private val translation = features.translation
+    private val summaries = features.summaries
+    private val transcripts = features.transcripts
+    private val polls = features.polls
+    private val pollOptions = features.pollOptions
+    private val checklists = features.checklists
+    private val richMessages = features.richMessages
+    private val giveaways = features.giveaways
+    private val dateTimes = features.dateTimes
+
+    /** A giveaway's details ("Learn more"); null while the sheet is closed. Kept out of [uiState]. */
+    val giveawayInfoSheet: StateFlow<GiveawayInfoSheet?> get() = giveaways.sheet
 
     /** A tapped date in a message, in the reader's time zone; null while its sheet is closed. Kept out of [uiState]. */
     val dateTimeSheet: StateFlow<DateTimeSheet?> get() = dateTimes.sheet
@@ -1071,35 +898,11 @@ class ChatViewModel internal constructor(
             repository = messageRepository,
             savedState = savedStateHandle,
             scope = viewModelScope,
-            chat = chat.mapNotNull { (it as? ChatLookup.Found)?.chat },
+            chat = foundChat,
             history = history,
             content = { uiState.value.content },
             initialMessageId = initialMessageId,
             place = places.place(chatId, topic, savedStateHandle),
-            onEffect = { effectChannel.trySend(it) },
-        )
-
-    private val botKeyboard =
-        ChatBotKeyboard(
-            chatId = chatId,
-            enabled = topic == null,
-            chat = chat.mapNotNull { (it as? ChatLookup.Found)?.chat },
-            history = history,
-            messages = messageRepository,
-            attachments = attachmentRepository,
-            repository = botButtonRepository,
-            users = userRepository,
-            chats = chatRepository,
-            search = searchRepository,
-            groups = groupRepository,
-            composer = composer,
-            savedState = savedStateHandle,
-            canWrite = { uiState.value.composer is ComposerUiState.Available },
-            // uiState is made below: read once collected.
-            writable = flowOf(Unit).flatMapLatest { uiState.map { it.composer is ComposerUiState.Available } },
-            onOpenPoll = attachments::openPoll,
-            scope = viewModelScope,
-            dispatcher = dispatcher,
             onEffect = { effectChannel.trySend(it) },
         )
 
@@ -1116,36 +919,14 @@ class ChatViewModel internal constructor(
      * The basic group or supergroup of a group or channel: its member count, and the user's membership; the secret
      * chat of a secret chat: its state.
      */
-    private val group: Flow<ChatGroup> =
-        chat
-            .map { (it as? ChatLookup.Found)?.chat?.type }
-            .distinctUntilChanged()
-            .flatMapLatest { type ->
-                when (type) {
-                    is ChatType.BasicGroup -> {
-                        groupRepository.basicGroup(type.basicGroupId).map { ChatGroup(basicGroup = it) }
-                    }
-
-                    is ChatType.Supergroup -> {
-                        groupRepository.supergroup(type.supergroupId).map { ChatGroup(supergroup = it) }
-                    }
-
-                    is ChatType.Secret -> {
-                        secret.secretChat.map { ChatGroup(secretChat = it) }
-                    }
-
-                    else -> {
-                        flowOf(ChatGroup())
-                    }
-                }
-            }.distinctUntilChanged()
+    private val group: Flow<ChatGroup> = groupRepository.groupOf(chat, secret.secretChat)
 
     /** "Message channel" of a channel whose subscribers write to its administrators; null for other chats. */
     private val messageChannel = messageChannelButton(group.map { it.supergroup }, chatJoinRepository, groupRepository)
 
     /** The chats the messages name, by id: their titles and photos, which change far less often than the chats. */
     private val referencedChats: Flow<ImmutableMap<Long, ChatRef>> =
-        combine(history, replies, composer.mode) { history, replies, mode ->
+        combine(history, replies.state, composer.mode) { history, replies, mode ->
             referencedChatIds(chatId, history, replies) + setOfNotNull(mode.replyTo?.chatId)
         }.distinctUntilChanged()
             .flatMapLatest { ids ->
@@ -1164,7 +945,7 @@ class ChatViewModel internal constructor(
             group,
             // A topic's or thread's conversation shows only what is done in it (TDLib reports it for the chat too).
             topic?.let { chatActionRepository.actions(chatId, it) } ?: chatActionRepository.actions(chatId),
-            savedStateHandle.getStateFlow<Long?>(KEY_UNREAD_AFTER, null),
+            savedStateHandle.getStateFlow<Long?>(ChatWindow.KEY_UNREAD_AFTER, null),
             thread.state,
             ::ChatSources,
         )
@@ -1173,36 +954,37 @@ class ChatViewModel internal constructor(
     private val tapped: Flow<Pair<Set<Long>, Set<Long>>> = combine(revealedSpoilers, shownTimes, ::Pair)
 
     private val messageSources: Flow<MessageSources> =
-        combine(history, replies, tapped, window.state) { history, replies, (spoilers, times), load ->
+        combine(history, replies.state, tapped, window.state) { history, replies, (spoilers, times), load ->
             MessageSources(MessageState(load.historyFor(history), replies, spoilers, times), load)
         }
 
     private val people: Flow<ChatPeople> =
         combine(
-            userRepository.users,
+            shownUsers(chat.map { (it as? ChatLookup.Found)?.chat?.userId }, userRepository),
             userRepository.myUserId,
             referencedChats,
-            senderRoles(chat.mapNotNull { (it as? ChatLookup.Found)?.chat }, searchRepositories.members),
+            senderRoles(foundChat, searchRepositories.members),
             ::ChatPeople,
         )
 
     private val pinned =
         thread.pinnedMessages(
             actions = messageActionRepository,
-            chat = chat.mapNotNull { (it as? ChatLookup.Found)?.chat },
+            chat = foundChat,
             people = people,
             onShow = window::showMessage,
+            followUp = PinnedFollowUp(history, ::onEvent),
         )
 
     private val scheduled =
         ChatScheduledMessages(
             chatId = chatId,
             repository = scheduledMessageRepository,
-            chat = chat.mapNotNull { (it as? ChatLookup.Found)?.chat },
+            chat = foundChat,
             enabled = topic == null,
             // "When online" without the name: the bar has room for little.
             next = { schedule ->
-                val formatter = timeFormatter()
+                val formatter = stateMapper.timeFormatter()
                 formatter.nextText(schedule, clock.now().atZone(formatter.zone).toLocalDate(), user = null)
             },
         )
@@ -1227,7 +1009,7 @@ class ChatViewModel internal constructor(
             repositories = searchRepositories,
             users = userRepository,
             chats = chatRepository,
-            chat = chat.mapNotNull { (it as? ChatLookup.Found)?.chat },
+            chat = foundChat,
             savedState = savedStateHandle,
             scope = viewModelScope,
             zone = clock::zone,
@@ -1271,12 +1053,37 @@ class ChatViewModel internal constructor(
             Overlays(composerTargetState, sheet, deleteDialog, preview, pollOpen, checklistOpen)
         }
 
+    /**
+     * The downloads and uploads of the loaded messages, apart from [uiState] so that their ticks recompose only the
+     * bubbles they belong to ([ChatTransfers], `docs/PERFORMANCE.md`); followed while the screen reads them.
+     */
+    internal val transfers =
+        ChatTransfers(
+            fileStates =
+                files
+                    .statesOf(history)
+                    .flowOn(dispatcher)
+                    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), persistentMapOf()),
+            uploads =
+                files
+                    .uploadsOf(history)
+                    .flowOn(dispatcher)
+                    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), persistentMapOf()),
+        )
+
+    /** What the user does in the chat, told to it while "Send typing status" is on. */
+    private val chatActions =
+        ChatActionSender(
+            enabled = sendsTypingStatus.stateIn(viewModelScope, SharingStarted.Eagerly, false),
+            scope = viewModelScope,
+            now = recordingClock,
+        ) { action -> chatActionRepository.send(chatId, topic, action) }
+
     val uiState: StateFlow<ChatUiState> =
-        combine(chatSources, messageSources, people, clock.minutes, overlays, ::state)
-            .combine(files.statesOf(history)) { state, fileStates -> state.copy(fileStates = fileStates) }
-            .combine(files.uploadsOf(history)) { state, uploads -> state.copy(uploads = uploads) }
+        combine(chatSources, messageSources, people, clock.minutes, overlays, stateMapper::state)
+            .map { state -> state.copy(transfers = transfers) }
             .combine(playback.state) { state, playback -> state.copy(playback = playback) }
-            .combine(sponsored.state(history)) { state, ads -> state.withSponsored(ads) }
+            .combine(sponsored.state(history)) { state, ads -> state.withSponsored(ads, features.overlays.sponsored) }
             .combine(selection.state(history)) { state, selection -> state.copy(selection = selection) }
             .combine(reporting.sheet) { state, report -> state.copy(report = report) }
             .combine(sendAs.button) { state, sendAs -> state.withSendAs(sendAs) }
@@ -1285,20 +1092,25 @@ class ChatViewModel internal constructor(
             .combine(joining.isJoining) { state, isJoining -> state.withJoining(isJoining) }
             .combine(messageChannel) { state, button -> state.withMessageChannel(button) }
             .combine(pinned.bar) { state, bar -> state.copy(pinnedBar = bar) }
-            .combine(botButtons.pending) { state, pending -> state.withPendingButtons(pending) }
-            .combine(translation.bubbles.combine(summaries.bubbles, ::withSummaries)) { state, translations ->
-                state.withTranslations(translations)
+            .combine(botButtons.pending) { state, pending ->
+                state.withPendingButtons(pending, features.overlays.pendingButtons)
+            }.combine(translation.bubbles.combine(summaries.bubbles, ::withSummaries)) { state, translations ->
+                state.withTranslations(translations, features.overlays.translations)
             }.combine(translation.bar) { state, bar -> state.copy(translateBar = bar) }
             .combine(scheduled.bar) { state, bar -> state.copy(scheduledBar = bar) }
             .combine(transcripts?.bubbles ?: flowOf(persistentMapOf())) { state, transcripts ->
-                state.withTranscripts(transcripts, canTranscribe = this.transcripts?.isAvailable == true)
-            }.combine(search.highlight) { state, highlight -> state.withSearchMatch(highlight) }
-            .combine(keywordShown) { state, shown -> state.withKeywordMatch(shown) }
-            .combine(polls.choices) { state, choices -> state.withPollChoices(choices) }
-            .combine(pollOptions.adding) { state, adding -> state.withPollAdding(adding) }
-            .combine(checklists.changes) { state, changes -> state.withChecklists(changes) }
-            .combine(richMessages.state) { state, rich -> state.withRichMessages(rich) }
-            .flowOn(dispatcher)
+                val canTranscribe = this.transcripts?.isAvailable == true
+                state.withTranscripts(transcripts, canTranscribe, features.overlays.transcripts)
+            }.combine(search.highlight) { state, terms -> state.withSearchMatch(terms, features.overlays.search) }
+            .combine(keywordShown) { state, shown -> state.withKeywordMatch(shown, features.overlays.keyword) }
+            .combine(polls.choices) { state, choices -> state.withPollChoices(choices, features.overlays.pollChoices) }
+            .combine(pollOptions.adding) { state, adding -> state.withPollAdding(adding, features.overlays.pollAdding) }
+            .combine(checklists.changes) { state, changes ->
+                state.withChecklists(changes, features.overlays.checklists)
+            }.combine(richMessages.state) { state, rich ->
+                state.withRichMessages(rich, features.overlays.richMessages)
+            }.flowOn(dispatcher)
+            .tracedUntilFirstValue(OpenChatTrace.UI_STATE_FIRST)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
 
     init {
@@ -1309,26 +1121,34 @@ class ChatViewModel internal constructor(
         // Leaving the chat stops the automatic downloads still on their way (docs/audit/performance-review-2026-11.md,
         // W3): they would hold the connection the next chat needs. What came stays; the media viewer asks for its own.
         addCloseable { cleanupScope?.let(autoDownloads::cancelStarted) }
+        // Leaving the chat ends at once what the user was doing in it, rather than leaving the others' indicator on.
+        addCloseable { cleanupScope?.let(chatActions::leave) }
         // The screen creates the view model in the frame that first composes it. What it starts runs once that frame is
         // done (dispatched, not at once as the main thread's immediate dispatcher would), so the frame does not wait.
         viewModelScope.launch(Dispatchers.Main) {
-            composer.start()
-            attachments.start()
-            if (attachments.isPollOpen.value) attachments.loadPollLimits()
-            shares.start()
-            replyElsewhere.start()
-            bots.start()
-            search.start()
-            botKeyboard.start()
-            recorder.start()
-            views.start()
-            autoDownloads.start()
-            customEmojis.start(composer.text)
-            translation.start()
-            summaries.start()
-            giveaways.restore()
-            window.open()
-            sponsored.start(chat.mapNotNull { (it as? ChatLookup.Found)?.chat }, userRepository.users)
+            OpenChatTrace.section(OpenChatTrace.VM_START) {
+                composer.start()
+                attachments.start()
+                if (attachments.isPollOpen.value) attachments.loadPollLimits()
+                shares.start()
+                replyElsewhere.start()
+                bots.start()
+                search.start()
+                botKeyboard.start()
+                recorder.start()
+                chatActions.start(
+                    composer.text.writing(composer.mode),
+                    ongoingAction(recorder.state, history, transfers.uploads).flowOn(dispatcher),
+                )
+                views.start()
+                autoDownloads.start()
+                customEmojis.start(composer.text)
+                translation.start()
+                summaries.start()
+                giveaways.restore()
+                window.open()
+                sponsored.start(foundChat, userRepository.users)
+            }
         }
     }
 
@@ -1350,9 +1170,9 @@ class ChatViewModel internal constructor(
             is ChatEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
             is ChatEvent.ToggleTime -> shownTimes.update { it.toggling(event.messageId) }
             is ChatEvent.OpenMedia -> uiState.value.mediaToOpen(event.messageId)?.let(effectChannel::trySend)
-            is ChatEvent.DownloadFile -> autoDownloads.download(event.fileId)
+            is ChatEvent.DownloadFile -> autoDownloads.download(event.fileId, loadedMessages().holding(event.fileId))
             is ChatEvent.CancelDownload -> autoDownloads.cancelDownload(event.fileId)
-            is ChatEvent.OpenFile -> uiState.value.fileToOpen(event)?.let(effectChannel::trySend)
+            is ChatEvent.OpenFile -> uiState.value.fileToOpen(event, transfers)?.let(effectChannel::trySend)
             is ChatEvent.OpenLocation -> uiState.value.locationOf(event.messageId)?.let(effectChannel::trySend)
             is ChatEvent.OpenProfile -> effectChannel.trySend(ChatEffect.OpenProfile(event.userId))
             is ChatEvent.OpenChat -> effectChannel.trySend(ChatEffect.OpenChat(event.chatId))
@@ -1382,120 +1202,30 @@ class ChatViewModel internal constructor(
             is SummaryEvent -> summaries.onEvent(event)
             is TranscriptionEvent -> transcripts?.onEvent(event)
             is ReplyEvent -> event.dispatch(messageActions, mediaReplacement, replyElsewhere)
-            is PollEvent -> onPollEvent(event)
+            is PollEvent -> event.dispatch(chatId, messageActions, polls) { effectChannel.trySend(it) }
             is GiveawayEvent -> giveaways.onEvent(event)
             is DateTimeEvent -> dateTimes.onEvent(event)
             is ChecklistEvent -> checklists.onEvent(event)
             is PollOptionEvent -> pollOptions.onEvent(event)
             is RichMessageEvent -> richMessages.onEvent(event)
-            else -> onMessageEvent(event)
-        }
-    }
-
-    /** The events of polls: taking a vote back and stopping a poll go through the message actions' checks. */
-    private fun onPollEvent(event: PollEvent) {
-        when (event) {
-            is PollEvent.RetractVote -> messageActions.retractVote(event.messageId)
-            is PollEvent.StopPoll -> messageActions.stopPoll(event.messageId)
-            is PollEvent.OpenStatistics -> effectChannel.trySend(ChatEffect.OpenPollStatistics(chatId, event.messageId))
-            else -> polls.onEvent(event)
-        }
-    }
-
-    /** The events of the message actions, the reactions and the forward sheet, which [onEvent] hands on. */
-    private fun onMessageEvent(event: ChatEvent) {
-        when (event) {
-            is ChatEvent.ShowMessageActions -> messageActions.show(event.messageId, link = event.link)
-            is ChatEvent.ShowAllReactions -> messageActions.show(event.messageId, showsPicker = true)
-            is ChatEvent.ShowInteractions -> messageActions.showInteractions(event.messageId, event.reactions)
-            ChatEvent.ExpandReactions -> messageActions.showPicker(true)
-            ChatEvent.CollapseReactions -> messageActions.showPicker(false)
-            ChatEvent.DismissMessageActions -> messageActions.dismiss()
-            is ChatEvent.Reply -> messageActions.reply(event.messageId)
-            is ChatEvent.Copy -> messageActions.copy(event.messageId)
-            is ChatEvent.Edit -> messageActions.edit(event.messageId)
-            is ChatEvent.Pin -> messageActions.pin(event.messageId, event.onlyForSelf)
-            is ChatEvent.Unpin -> messageActions.unpin(event.messageId)
-            is ChatEvent.Delete -> messageActions.delete(event.messageId)
-            is ChatEvent.ConfirmDelete -> messageActions.confirmDelete(event.forEveryone)
-            ChatEvent.DismissDelete -> messageActions.dismissDelete()
-            is ChatEvent.Resend -> messageActions.resend(event.messageId)
-            is ChatEvent.ToggleReaction -> messageActions.toggleReaction(event.messageId, event.label)
-            is ChatEvent.Forward -> messageActions.forward(event.messageId)
-            is ChatEvent.OpenNextChannel -> nextChannels.open(event.next)
-            ChatEvent.ChangePlaybackSpeed -> playback.changeSpeed()
-            is ForwardEvent -> forwarding.onEvent(event)
-            else -> onAttachEvent(event)
-        }
-    }
-
-    /** The events of the attach menu, its previews and the poll form, which [onMessageEvent] hands on. */
-    private fun onAttachEvent(event: ChatEvent) {
-        when (event) {
-            is ChatEvent.AttachMedia -> attachments.pickMedia(event.uris)
-
-            is ChatEvent.AttachFiles -> attachments.pickFiles(event.uris)
-
-            ChatEvent.TakePhoto -> attachments.takePhoto()
-
-            is ChatEvent.PhotoTaken -> attachments.photoTaken(event.taken)
-
-            is ChatEvent.AttachContact -> attachments.sendContact(event.uri)
-
-            is ChatEvent.SendLocation -> attachments.sendLocation(event.location, event.options)
-
-            is ChatEvent.SendSticker -> attachments.sendSticker(event.sticker)
-
-            is ChatEvent.Wave -> attachments.wave(event.messageId)
-
-            is ChatEvent.SendAnimation -> attachments.sendAnimation(event, composer)
-
-            is ChatEvent.RemoveAttachment -> attachments.remove(event.key)
-
-            is ChatEvent.SetOriginalQuality -> attachments.setOriginal(event.original)
-
-            ChatEvent.DismissAttachments -> attachments.dismissPreview()
-
-            is ChatEvent.SendAttachments -> attachments.sendPreview(event.options)
-
-            ChatEvent.OpenPoll -> attachments.openPoll()
-
-            ChatEvent.DismissPoll -> attachments.dismissPoll()
-
-            is ChatEvent.PickPollPhoto -> attachments.pickPollPhoto(event.uri)
-
-            ChatEvent.RemovePollPhoto -> attachments.removePollPhoto()
-
-            // A poll goes out anonymous in a channel.
-            is ChatEvent.SendPoll -> attachments.sendPoll(event.options, uiState.value.poll?.isChannel == true)
-
-            ChatEvent.OpenChecklist -> attachments.openChecklist()
-
-            ChatEvent.DismissChecklist -> attachments.dismissChecklist()
-
-            is ChatEvent.SendChecklist -> attachments.sendChecklist(event.options)
-
-            is ChatEvent.CancelUpload -> attachments.cancelUpload(event.messageIds)
-
-            // The other events are handled by onEvent and onMessageEvent.
-            else -> Unit
+            else -> messageEvents.onEvent(event)
         }
     }
 
     /**
      * Opens or closes the chat in TDLib when that changes. Undispatched, so the request is sent before this returns:
      * a close as the screen leaves, right before the view model's scope is cancelled, still reaches TDLib. A failure
-     * changes nothing: TDLib then just does not prioritize the chat. Stopping also pauses what plays: nothing plays in
-     * the background; locks and pauses a voice recording, as the microphone is not the app's in the background; and it
-     * saves the composer's draft at once, also before the scope is cancelled.
+     * changes nothing: TDLib then just does not prioritize the chat. Stopping also pauses a round video message (a
+     * voice message or song plays on in the background); locks and pauses a voice recording, as the microphone is not
+     * the app's in the background; and it saves the composer's draft at once, also before the scope is cancelled.
      */
     private fun setOpen(open: Boolean) {
-        if (open == isOpen) return
-        isOpen = open
+        if (open == onScreen.value) return
         onScreen.value = open
         if (!open) {
+            chatActions.pause()
             composer.flush()
-            playback.pause()
+            playback.onStopped()
             recorder.onStopped()
             views.setOpen(false)
         }
@@ -1504,6 +1234,8 @@ class ChatViewModel internal constructor(
         }
         // Once openChat is sent: TDLib reads the messages viewed in an open chat only.
         if (open) {
+            chatActions.resume()
+            playback.onStarted()
             views.setOpen(true)
             sponsored.onStarted()
         }
@@ -1517,6 +1249,7 @@ class ChatViewModel internal constructor(
      * ([ChatPlaces.Place.shown]).
      */
     private fun onMessagesVisible(messageIds: Set<Long>) {
+        shownMessages.value = messageIds
         views.setVisible(messageIds)
         pinned.setVisible(messageIds)
         translation.setVisible(messageIds)
@@ -1527,7 +1260,8 @@ class ChatViewModel internal constructor(
                 .firstOrNull()
                 ?.messages
                 .orEmpty()
-        val shown = messages.filter { it.id in messageIds }
+        // Looked up by id (the history is sorted), newest first as in the history: not a pass over all of it.
+        val shown = messageIds.sortedDescending().mapNotNull(messages::findById)
         autoDownloads.setVisible(shown.map { it.content })
         customEmojis.setVisible(shown)
     }
@@ -1538,117 +1272,26 @@ class ChatViewModel internal constructor(
     }
 
     /**
-     * Asks once for each replied message that is not in [history], for messages of this chat: the quote shows it
-     * once it is there. A failure is kept, and shown; it is not asked for again.
+     * The history as the repository has it now: also while the screen does not collect [history], whose last value
+     * may then be old (a voice note that ends in the background plays the next one from it).
      */
-    private fun fetchMissingReplies(history: ChatHistory) {
-        val missing =
-            history.messages.filter { message ->
-                val replyTo = message.replyTo as? ReplyTo.Message
-                val loaded = replyTo?.chatId == chatId && history.messages.findById(replyTo.messageId) != null
-                replyTo != null && replyTo.messageId != 0L && !loaded && message.id !in replies.value
-            }
-        for (message in missing) {
-            var added = false
-            replies.update { replies ->
-                added = message.id !in replies
-                if (added) replies.putting(message.id, ReplyState.Pending) else replies
-            }
-            if (added) {
-                viewModelScope.launch {
-                    val state =
-                        when (val replied = messageRepository.repliedMessage(chatId, message.id)) {
-                            is Outcome.Success -> ReplyState.Loaded(replied.value)
-                            is Outcome.Failure -> ReplyState.Failed(replied.error)
-                        }
-                    replies.update { it.putting(message.id, state) }
-                }
-            }
-        }
-    }
+    private suspend fun currentHistory(): ChatHistory = messageRepository.history(chatId).first()
 
-    /** Runs on [dispatcher]: maps the header, the items, the composer and what shows over them. */
-    private fun state(
-        chatSources: ChatSources,
-        messages: MessageSources,
-        people: ChatPeople,
-        now: Instant,
-        overlays: Overlays,
-    ): ChatUiState {
-        val lookup = chatSources.chat
-        val chat = (lookup as? ChatLookup.Found)?.chat
-        val unreadAfterId = chatSources.unreadAfterId
-        if (chat == null || unreadAfterId == null) {
-            return ChatUiState(content = (lookup as? ChatLookup.Failed)?.error.toContent())
-        }
-        val formatter = timeFormatter()
-        val group = chatSources.group
-        val header =
-            HeaderSources(
-                chat = chat,
-                memberCount = group.memberCount,
-                secretChat = group.secretChat,
-                actions = chatSources.actions,
-                people = people,
-                now = now,
-                timeFormatter = formatter,
-                isForum = group.supergroup?.isForum == true,
-                recentSenders = if (chat.isGroup) recentSenders(messages.state.history.messages) else emptyList(),
-            ).toHeader()
-                .let { chatSources.thread.header(it, chat) }
-        val history = messages.state.history
-        val user = chat.userId?.let(people.users::get)
-        val composer =
-            composerState(chat, user, group.basicGroup, group.supergroup, group.secretChat)
-                .let { chatSources.thread.composer(it, group.supergroup) }
-        val canWrite = composer is ComposerUiState.Available
-        val premium = people.myUserId?.let(people.users::get)?.isPremium == true
-        val options = attachOptions(chat, user, people.myUserId, isPremium = premium)
-        val canSchedule = (composer as? ComposerUiState.Available)?.canSchedule == true
-        val bar = overlays.bar(chat, history, people)
-        return ChatUiState(
-            header = header,
-            content = mapper.content(chat, messages, people, unreadAfterId, now, formatter),
-            unreadCount = chat.unreadCount,
-            unreadMentionCount = chat.unreadMentionCount,
-            showsUpdateLink = !appInfo.isFromAppStore,
-            groupMemberCount = group.memberCount.takeIf { chat.isGroup },
-            typing = if (chat.isGroup) typingBubble(chatSources.actions, people, header) else null,
-            composer = if (canWrite) composer.withBar(bar, options, premium) else composer,
-            // A message deleted meanwhile takes its sheet with it.
-            messageActions = overlays.sheet?.takeIf { history.messages.findById(it.messageId) != null },
-            deleteDialog = overlays.deleteDialog,
-            shortcuts = chat.shortcuts(canWrite, inThread = topic != null),
-            // What was picked or written stays while the user may not write; it shows again when they may.
-            attachPreview =
-                overlays.preview?.takeIf { canWrite }?.let { preview ->
-                    AttachPreview(
-                        preview.kind,
-                        preview.items,
-                        canSchedule,
-                        preview.offersOriginal,
-                        preview.original,
-                        isReplacement = preview.replacing != null,
-                    )
-                },
-            poll = overlays.pollSheet(chat, canWrite, canSchedule, options),
-            checklistForm = overlays.checklistSheet(canWrite, canSchedule, options),
-        )
-    }
+    /** Message [id] as the history last came; null while it is not loaded. */
+    private fun loadedMessage(id: Long): Message? =
+        history.replayCache
+            .firstOrNull()
+            ?.messages
+            ?.findById(id)
 
-    /** The formatter for the current time zone, language and clock setting, which can change while the app runs. */
-    private fun timeFormatter(): ChatTimeFormatter {
-        val zone: ZoneId = clock.zone()
-        val locale = locale()
-        val is24HourClock = timePatterns.is24HourClock()
-        return timeFormatter?.takeIf { it.isFor(zone, locale, is24HourClock) }
-            ?: ChatTimeFormatter(zone, locale, is24HourClock, timePatterns).also { timeFormatter = it }
-    }
+    /** The messages as the history last came; none while it is not loaded. */
+    private fun loadedMessages(): List<Message> =
+        history.replayCache
+            .firstOrNull()
+            ?.messages
+            .orEmpty()
 
     internal companion object {
-        /** The last message read when the chat was first shown ([NO_UNREAD_DIVIDER] if nothing was unread). */
-        const val KEY_UNREAD_AFTER = "chat.unreadAfterId"
-
         /** Where "Update Pingogram" leads from a message this version cannot show: the latest GitHub release. */
         const val LATEST_RELEASE_URL = "https://github.com/kyra-labs/pingogram-android/releases/latest"
 
@@ -1656,22 +1299,9 @@ class ChatViewModel internal constructor(
     }
 }
 
-/** The chat, or why it is not there (yet). */
-private sealed interface ChatLookup {
-    data object Pending : ChatLookup
-
-    data class Found(
-        val chat: Chat,
-    ) : ChatLookup
-
-    data class Failed(
-        val error: DomainError,
-    ) : ChatLookup
-}
-
 /** The messages of [messages] as items mapped by this mapper, or why there are none. */
 @Suppress("LongParameterList") // What the items are made from, passed on to the mapper.
-private fun ChatItemMapper.content(
+internal fun ChatItemMapper.content(
     chat: Chat,
     messages: MessageSources,
     people: ChatPeople,
@@ -1727,109 +1357,6 @@ private fun ChatItemMapper.content(
     }
 }
 
-private class MessageSources(
-    val state: MessageState,
-    val pageLoad: WindowState,
-)
-
-/**
- * The composer's mode with the bar messages fetched for it, the actions sheet, the delete confirmation, the attach
- * preview and whether the poll form is open.
- */
-private class Overlays(
-    val composerTargets: ComposerTargetState,
-    val sheet: MessageActionsSheet?,
-    val deleteDialog: DeleteMessagesDialog?,
-    val preview: PreviewDraft?,
-    val pollOpen: Boolean,
-    val checklistOpen: Boolean,
-) {
-    val mode: ComposerMode get() = composerTargets.mode
-
-    /** The poll form while it is open, where the user may write and the chat takes polls. */
-    fun pollSheet(
-        chat: Chat,
-        canWrite: Boolean,
-        canSchedule: Boolean,
-        options: ImmutableList<AttachOption>,
-    ): PollSheet? =
-        PollSheet(chat.isChannel, canSchedule).takeIf { canWrite && pollOpen && AttachOption.Poll in options }
-
-    /** The checklist form while it is open, where the user may write and the chat takes checklists. */
-    fun checklistSheet(
-        canWrite: Boolean,
-        canSchedule: Boolean,
-        options: ImmutableList<AttachOption>,
-    ): ChecklistSheet? =
-        ChecklistSheet(canSchedule).takeIf {
-            canWrite && checklistOpen &&
-                AttachOption.Checklist in options
-        }
-
-    fun bar(
-        chat: Chat,
-        history: ChatHistory,
-        people: ChatPeople,
-    ): ComposerBar? = composerBar(mode, chat, history, composerTargets.targets, people, composerTargets.elsewhere)
-}
-
-/** The composer's mode with the messages fetched for its bar: of this chat by id, and of another chat. */
-private class ComposerTargetState(
-    val mode: ComposerMode,
-    val targets: Map<Long, Message?>,
-    val elsewhere: Message?,
-)
-
-private class ChatSources(
-    val chat: ChatLookup,
-    val group: ChatGroup,
-    val actions: List<SenderAction>,
-    /** Null until the chat was first shown. */
-    val unreadAfterId: Long?,
-    val thread: ThreadState,
-)
-
-/**
- * The chat as the conversation of [thread] shows it ([ThreadState.inThread]): pending while a forum topic is on its
- * way, not found when the topic cannot be found.
- */
-private fun inThread(
-    lookup: ChatLookup,
-    thread: ThreadState,
-): ChatLookup =
-    when {
-        lookup !is ChatLookup.Found -> lookup
-        thread == ThreadState.Missing -> ChatLookup.Failed(DomainError.NotFound)
-        thread is ThreadState.Failed -> ChatLookup.Failed(thread.error)
-        else -> ChatLookup.Found(thread.inThread(lookup.chat))
-    }
-
-/**
- * The basic group or supergroup of a group or channel chat, the secret chat of a secret chat; none for other chats,
- * nor while unknown.
- */
-private data class ChatGroup(
-    val basicGroup: BasicGroup? = null,
-    val supergroup: Supergroup? = null,
-    val secretChat: SecretChat? = null,
-) {
-    /** Null while unknown, and for other chats. */
-    val memberCount: Int? get() = basicGroup?.memberCount ?: supergroup?.memberCount
-}
-
-/** The composer with [bar], and the [attachOptions] of the chat unless it edits: an edit sends no attachments. */
-private fun ComposerUiState.Available.withBar(
-    bar: ComposerBar?,
-    attachOptions: ImmutableList<AttachOption>,
-    canRepeat: Boolean,
-): ComposerUiState.Available =
-    copy(
-        bar = bar,
-        attachOptions = if (bar is ComposerBar.Edit) persistentListOf() else attachOptions,
-        // A Telegram Premium subscriber may repeat what they schedule; an edit schedules nothing.
-        canRepeat = canRepeat && canSchedule && bar !is ComposerBar.Edit,
-    )
-
 /** The state with [sendAs] on the composer, where the user can write and is not editing: an edit keeps its sender. */
 private fun ChatUiState.withSendAs(sendAs: SendAsChoice?): ChatUiState {
     val available = composer as? ComposerUiState.Available ?: return this
@@ -1845,20 +1372,7 @@ private fun ChatUiState.locationOf(messageId: Long): ChatEffect.OpenLocation? {
         (content as? ChatContent.Content)
             ?.items
             ?.firstOrNull { it is ChatItem.Bubble && it.id == messageId } as? ChatItem.Bubble
-    return when (val message = bubble?.content) {
-        is MessageContent.Location -> {
-            ChatEffect.OpenLocation(message.location.latitude, message.location.longitude, label = null)
-        }
-
-        is MessageContent.Venue -> {
-            val venue = message.venue
-            ChatEffect.OpenLocation(venue.location.latitude, venue.location.longitude, venue.title.ifBlank { null })
-        }
-
-        else -> {
-            null
-        }
-    }
+    return bubble?.content?.openLocation()
 }
 
 /**
@@ -1866,10 +1380,13 @@ private fun ChatUiState.locationOf(messageId: Long): ChatEffect.OpenLocation? {
  * app; null for other messages and for files not on the device. Documents of chats that protect their content open
  * too: Telegram lets them be viewed, only not saved (`has_protected_content`), and Pingogram offers no saving here.
  */
-private fun ChatUiState.fileToOpen(event: ChatEvent.OpenFile): ChatEffect? {
+private fun ChatUiState.fileToOpen(
+    event: ChatEvent.OpenFile,
+    transfers: ChatTransfers,
+): ChatEffect? {
     val bubble = items.firstOrNull { it is ChatItem.Bubble && it.id == event.messageId } as? ChatItem.Bubble
     val document = (bubble?.content as? MessageContent.Document)?.document?.takeIf { it.file.id == event.fileId }
-    val path = (fileStates[event.fileId] as? FileState.Downloaded)?.path ?: return null
+    val path = (transfers.fileStates.value[event.fileId] as? FileState.Downloaded)?.path ?: return null
     return when {
         document == null -> null
 
@@ -1909,14 +1426,6 @@ internal fun ChatRepository.chatRef(id: Long): Flow<ChatRef?> =
     chat(id)
         .map { chat -> chat?.let { ChatRef(it.id, it.title, it.photo) } }
         .distinctUntilChanged()
-
-/** Not found for a chat TDLib does not know, an error with a retry for other failures; loading without a failure. */
-private fun DomainError?.toContent(): ChatContent =
-    when (this) {
-        null -> ChatContent.Loading
-        DomainError.NotFound -> ChatContent.NotFound
-        else -> ChatContent.Error(this)
-    }
 
 /** This set without [id] if it holds it, else with it. */
 private fun PersistentSet<Long>.toggling(id: Long): PersistentSet<Long> = if (id in this) removing(id) else adding(id)

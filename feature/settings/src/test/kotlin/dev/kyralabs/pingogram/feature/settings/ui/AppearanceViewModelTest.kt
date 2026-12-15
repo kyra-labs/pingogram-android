@@ -3,14 +3,21 @@ package dev.kyralabs.pingogram.feature.settings.ui
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
+import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
+import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
+import dev.kyralabs.pingogram.core.domain.model.Wallpaper
+import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
 import dev.kyralabs.pingogram.core.testing.FakeAppearanceRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeWallpaperRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -43,7 +50,10 @@ class AppearanceViewModelTest {
 
     private val chatListSettings = FakeChatListSettingsRepository()
 
-    private fun TestScope.viewModel() = AppearanceViewModel(repository, chatListSettings).also { runCurrent() }
+    private val wallpapers = FakeWallpaperRepository()
+
+    private fun TestScope.viewModel() =
+        AppearanceViewModel(repository, chatListSettings, wallpapers).also { runCurrent() }
 
     private fun TestScope.effectsOf(viewModel: AppearanceViewModel): List<AppearanceEffect> {
         val effects = mutableListOf<AppearanceEffect>()
@@ -82,24 +92,66 @@ class AppearanceViewModelTest {
         }
 
     @Test
+    fun `shows the account's wallpapers as TDLib announces them`() =
+        runTest {
+            repository.save(AppearanceSettings())
+            val viewModel = viewModel()
+
+            wallpapers.announce(light = PHOTO, dark = null)
+            runCurrent()
+
+            val content = viewModel.state as AppearanceUiState.Content
+            assertEquals(PHOTO, content.wallpapers.forTheme(dark = false))
+            assertEquals(null, content.wallpapers.forTheme(dark = true))
+        }
+
+    @Test
     fun `a color theme and the group bubbles picked on the page are saved and shown`() =
         runTest {
             repository.save(AppearanceSettings())
             val viewModel = viewModel()
 
             send(viewModel, AppearanceEvent.SetColorTheme(ColorThemeOption.Palette(ThemePalette.Teal)))
-            send(viewModel, AppearanceEvent.SetGroupBubbles(GroupBubbles.Vivid))
+            send(viewModel, AppearanceEvent.SetGroupBubbles(GroupBubbles.Vibrant))
 
             val settings = (viewModel.state as AppearanceUiState.Content).settings
             assertEquals(ThemePalette.Teal, settings.palette)
             assertEquals(false, settings.dynamicColor)
-            assertEquals(ChatAppearance(groupBubbles = GroupBubbles.Vivid), settings.chat)
+            assertEquals(ChatAppearance(groupBubbles = GroupBubbles.Vibrant), settings.chat)
+        }
+
+    @Test
+    fun `choosing the chat header saves it`() =
+        runTest {
+            val viewModel = viewModel()
+
+            send(viewModel, AppearanceEvent.SetChatHeaderStyle(ChatHeaderStyle.Detailed))
+
+            val settings = (viewModel.state as AppearanceUiState.Content).settings
+            assertEquals(ChatAppearance(headerStyle = ChatHeaderStyle.Detailed), settings.chat)
+        }
+
+    @Test
+    fun `shouts show at first, and turning them off saves it`() =
+        runTest {
+            repository.save(AppearanceSettings())
+            val viewModel = viewModel()
+            assertTrue((viewModel.state as AppearanceUiState.Content).settings.chat.shouts)
+
+            send(viewModel, AppearanceEvent.SetShouts(false))
+
+            assertFalse((viewModel.state as AppearanceUiState.Content).settings.chat.shouts)
+            assertFalse(
+                repository.appearance
+                    .first()
+                    .chat.shouts,
+            )
         }
 
     @Test
     fun `picking the wallpaper's colors turns dynamic color back on, keeping the theme`() =
         runTest {
-            repository.save(AppearanceSettings(dynamicColor = false, palette = ThemePalette.Pink))
+            repository.save(AppearanceSettings(colorSource = ColorSource.Basic, palette = ThemePalette.Pink))
             val viewModel = viewModel()
 
             send(viewModel, AppearanceEvent.SetColorTheme(ColorThemeOption.Wallpaper))
@@ -115,11 +167,18 @@ class AppearanceViewModelTest {
             val custom =
                 AppearanceSettings(
                     themeMode = ThemeMode.Dark,
-                    dynamicColor = false,
+                    colorSource = ColorSource.Basic,
                     palette = ThemePalette.Teal,
                     contrast = Contrast.High,
                     amoled = true,
-                    chat = ChatAppearance(textScale = 1.2f, groupBubbles = GroupBubbles.Tinted, wallpaperDimming = 30),
+                    chat =
+                        ChatAppearance(
+                            textScale = 1.2f,
+                            groupBubbles = GroupBubbles.Tinted,
+                            wallpaperDimming = 30,
+                            headerStyle = ChatHeaderStyle.Detailed,
+                            shouts = false,
+                        ),
                 )
             repository.save(custom)
             val viewModel = viewModel()
@@ -249,4 +308,8 @@ class AppearanceViewModelTest {
             assertFalse(chatListSettings.settings.value.showChatTypeIcons)
             assertFalse((viewModel.state as AppearanceUiState.Content).chatList.showChatTypeIcons)
         }
+
+    private companion object {
+        val PHOTO = Wallpaper.Photo(1, WallpaperImage(FileRef(10, 0)), isBlurred = false)
+    }
 }

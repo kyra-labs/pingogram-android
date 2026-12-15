@@ -2,14 +2,19 @@ package dev.kyralabs.pingogram.feature.chats.ui
 
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.UnreadChatCount
+import dev.kyralabs.pingogram.core.domain.repository.UnansweredSettings
 import dev.kyralabs.pingogram.core.ui.text.fullName
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.ME
+import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.NOW
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.chat
+import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.draft
+import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.message
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.user
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -17,6 +22,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Duration
 
 /** The Chats tab header's summary ([ChatListViewModel.summary]): the status line's counts and the account's avatar. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -48,7 +54,7 @@ class ChatListSummaryTest : ChatListViewModelHarness() {
 
             chats.setChats(ChatListType.Main, chat(id = 2), chat(id = 3, unreadMentionCount = 1))
             chats.unreadCounts.value = mapOf(ChatListType.Main to unread(unreadUnmuted = 0))
-            runCurrent()
+            afterCountPace()
 
             assertEquals(0, summary().unreadChats)
             assertEquals(1, summary().mentionChats)
@@ -73,6 +79,67 @@ class ChatListSummaryTest : ChatListViewModelHarness() {
             chatLock.lock(setOf(3L))
 
             assertEquals(1, summaryOf(createViewModel())().mentionChats)
+        }
+
+    @Test
+    fun `offers Drafts while a main or archived chat has a draft, reply-only drafts and locked chats left out`() =
+        runTest {
+            chats.setChats(ChatListType.Main, chat(id = 2), chat(id = 3, draft = draft("")))
+            val summary = summaryOf(createViewModel())
+            assertFalse(summary().hasDrafts)
+
+            chats.setChats(ChatListType.Archive, chat(id = 4, draft = draft("later")))
+            afterCountPace()
+            assertTrue(summary().hasDrafts)
+
+            chatLock.lock(setOf(4L))
+            afterCountPace()
+            assertFalse(summary().hasDrafts)
+        }
+
+    @Test
+    fun `offers Unanswered while someone has waited for an answer, unless its button is off`() =
+        runTest {
+            users.setUsers(user(2), user(ME))
+            val waiting = message(chatId = 2, id = 20, date = NOW.minus(Duration.ofDays(4)))
+            chats.setChats(ChatListType.Main, chat(id = 2, lastMessage = waiting.copy(date = NOW.epochSecond)))
+            val summary = summaryOf(createViewModel())
+            assertFalse(summary().hasUnanswered)
+
+            chats.setChats(ChatListType.Main, chat(id = 2, lastMessage = waiting))
+            afterCountPace()
+            assertTrue(summary().hasUnanswered)
+
+            unanswered.settings.value = UnansweredSettings(showButton = false)
+            afterCountPace()
+            assertFalse(summary().hasUnanswered)
+        }
+
+    @Test
+    fun `still offers Unanswered when the header collects again after a pause, never dropping it meanwhile`() =
+        runTest {
+            users.setUsers(user(2), user(ME))
+            val waiting = message(chatId = 2, id = 20, date = NOW.minus(Duration.ofDays(4)))
+            chats.setChats(ChatListType.Main, chat(id = 2, lastMessage = waiting))
+            val viewModel = createViewModel()
+            val header =
+                backgroundScope.launch(
+                    UnconfinedTestDispatcher(testScheduler),
+                ) { viewModel.summary.collect {} }
+            afterCountPace()
+            assertTrue(viewModel.summary.value.hasUnanswered)
+
+            // The list is covered past the summary's stop timeout, so its upstream stops, then Back resumes it.
+            header.cancel()
+            advanceTimeBy(PAUSE_MILLIS)
+            runCurrent()
+            val offered = mutableListOf<Boolean>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.summary.collect { offered += it.hasUnanswered }
+            }
+            afterCountPace()
+
+            assertEquals(listOf(true), offered.distinct())
         }
 
     @Test
@@ -132,7 +199,7 @@ class ChatListSummaryTest : ChatListViewModelHarness() {
             assertFalse(summary().offersCatchUp)
 
             chats.setChats(ChatListType.Main, *(2L..6L).map { chat(id = it, unreadCount = 1) }.toTypedArray())
-            runCurrent()
+            afterCountPace()
 
             assertEquals(5, summary().catchUpChats)
             assertTrue(summary().offersCatchUp)
@@ -149,7 +216,7 @@ class ChatListSummaryTest : ChatListViewModelHarness() {
             assertEquals(0, summary().catchUpChats)
 
             chatListSettings.setCatchUpIncludesMuted(true)
-            runCurrent()
+            afterCountPace()
 
             assertTrue(summary().offersCatchUp)
         }
@@ -159,6 +226,11 @@ class ChatListSummaryTest : ChatListViewModelHarness() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.summary.collect {} }
         runCurrent()
         return { viewModel.summary.value }
+    }
+
+    private companion object {
+        /** Longer than the summary's stop timeout (5 s), so its upstream stops. */
+        const val PAUSE_MILLIS = 6_000L
     }
 
     private fun unread(unreadUnmuted: Int) =

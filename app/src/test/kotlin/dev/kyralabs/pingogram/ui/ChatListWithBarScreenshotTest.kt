@@ -90,9 +90,12 @@ class ChatListWithBarScreenshotTest {
                 PingogramApp(uiState = MainActivityUiState.SignedIn)
             }
         }
-        // The chat list gets its state from a background dispatcher: wait for the row the fade lies over.
-        val row = hasContentDescription(NAMES[UNDER_THE_FADE], substring = true) and hasClickAction()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        // The chat list gets its state from a background dispatcher, one chat after another, which waitForIdle does
+        // not wait for: wait for each row the phone shows below the fade, down to the one its bottom edge cuts.
+        for (index in UNDER_THE_FADE..LAST_SHOWN) {
+            val row = hasContentDescription(NAMES[index], substring = true) and hasClickAction()
+            composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        }
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage()
     }
@@ -104,6 +107,9 @@ class ChatListWithBarScreenshotTest {
 
         /** The ninth row, which a 891 dp phone shows behind the fade above the bar. */
         const val UNDER_THE_FADE = 8
+
+        /** The tenth row, the last the phone shows, cut by its bottom edge. */
+        const val LAST_SHOWN = 9
         const val MESSAGE_IDS = 1_000L
         const val MINUTE_SECONDS = 60
 

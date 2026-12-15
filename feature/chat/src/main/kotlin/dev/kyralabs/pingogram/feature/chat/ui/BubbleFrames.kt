@@ -45,6 +45,7 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotKeyboard
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotKeyboardButtons
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
+import dev.kyralabs.pingogram.feature.chat.ui.emoji.rememberEmojiPackLinks
 import dev.kyralabs.pingogram.feature.chat.ui.suggested.SuggestedPostCard
 import dev.kyralabs.pingogram.feature.chat.ui.suggested.SuggestedPostUi
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.VideoNoteTranscript
@@ -224,7 +225,8 @@ internal fun WithFooter(
 /**
  * Emoji only: the 1 to 3 emoji in `displaySmall`, without a bubble, the sender's name above them in group chats, the
  * time and state below them where [ChatItem.Bubble.showsTime] says. Custom emoji show their pictures that large over
- * their fallback emoji ([customEmoji]), repainted in `onSurface` where they take the text's color.
+ * their fallback emoji ([customEmoji]), repainted in `onSurface` where they take the text's color, each opening its
+ * pack when tapped ([rememberEmojiPackLinks]).
  */
 @Composable
 internal fun EmojiBubble(
@@ -247,7 +249,8 @@ internal fun EmojiBubble(
                 style = MaterialTheme.typography.displaySmall,
             )
         } else {
-            val text = remember(bubble.text) { bubble.text.customEmojiText() }
+            val packLinks = rememberEmojiPackLinks()
+            val text = remember(bubble.text, packLinks) { bubble.text.customEmojiText(packLinks) }
             val layout = remember { TextBlocksLayout() }
             val color = MaterialTheme.colorScheme.onSurface
             val tint = remember(color) { ColorProducer { color } }
@@ -265,11 +268,12 @@ internal fun EmojiBubble(
 
 /**
  * Bare content: no bubble, the name, forward and reply above it, the meta on a pill over its bottom end where
- * [ChatItem.Bubble.showsTime] says.
+ * [ChatItem.Bubble.showsTime] says. A round video message plays as [playback] says.
  */
 @Composable
 internal fun BareBubble(
     bubble: ChatItem.Bubble,
+    playback: Playback,
     colors: BubbleColors,
     onEvent: (ChatEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -285,7 +289,7 @@ internal fun BareBubble(
             MessageContentBody(
                 bubble,
                 fileState = null,
-                Playback.Stopped,
+                playback,
                 colors,
                 onEvent,
                 canTranscribe = canTranscribe,

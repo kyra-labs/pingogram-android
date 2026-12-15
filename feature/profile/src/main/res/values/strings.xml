@@ -95,6 +95,12 @@
     <string name="profile_id_copied">ID copied</string>
     <string name="profile_bio_copied">Copied</string>
     <string name="profile_no_dialer">No app on this device can make calls</string>
+    <!-- A bot's "Open app" (its main Mini App) while Settings → Chats → "Mini Apps" is off; its action opens that page -->
+    <string name="profile_mini_apps_off">Mini Apps are off</string>
+    <string name="profile_mini_apps_settings">Settings</string>
+    <!-- "Open app" while Android System WebView is too old to run Mini Apps; its action opens WebView's app page -->
+    <string name="profile_mini_apps_webview_outdated">Update Android System WebView to open Mini Apps</string>
+    <string name="profile_mini_apps_update_webview">Update</string>
     <!-- The title of the system's share sheet for a username's link. -->
     <string name="profile_share_title">Share link</string>
 
@@ -121,6 +127,7 @@
     <string name="profile_phone_hidden">Hidden by %1$s\'s privacy settings</string>
     <!-- Opens the export page of the chat (Export chat): its history into a folder the user picks. -->
     <string name="profile_export_chat">Export chat</string>
+    <string name="profile_chat_wallpaper">Wallpaper for this chat</string>
 
     <!-- Block confirmation. %1$s is the person's name. -->
     <string name="profile_block_title">Block %1$s?</string>
@@ -448,6 +455,8 @@
     <string name="chat_info_permission_react">React to messages</string>
     <string name="chat_info_permission_edit_tag">Set their own tag</string>
     <string name="chat_info_permission_add_members">Add members</string>
+    <string name="chat_info_add_members">Add members</string>
+    <string name="chat_info_add_subscribers">Add subscribers</string>
     <string name="chat_info_permission_pin_messages">Pin messages</string>
     <string name="chat_info_permission_change_info">Change chat info</string>
     <string name="chat_info_slow_mode">Slow mode</string>
@@ -617,6 +626,10 @@
     </plurals>
     <!-- The profile's call pill (REQUIREMENTS.md FR-V1). -->
     <string name="profile_action_share">Share</string>
+    <!-- A bot's profile pill that opens its main Mini App (its website inside the app) -->
+    <string name="profile_action_open_app">Open app</string>
+    <!-- What screen readers say for the "Open app" pill; %1$s is the bot's name -->
+    <string name="profile_action_open_app_description">Open app, %1$s</string>
     <string name="profile_action_call">Call</string>
     <!-- The one action on a deleted account's profile: deletes the private chat with it. -->
     <string name="profile_action_delete_chat">Delete chat</string>
@@ -786,7 +799,7 @@
     <string name="statistics_period">%1$s, as Telegram counts it</string>
     <string name="statistics_overview">Overview</string>
     <string name="statistics_top_members">Top members</string>
-    <plurals name="statistics_messages">
+    <plurals name="statistics_messages_count">
         <item quantity="one">%1$d message</item>
         <item quantity="other">%1$d messages</item>
     </plurals>
@@ -863,4 +876,17 @@
     <string name="welcome_plain_text">Formatting isn\'t kept when you change the text.</string>
     <string name="welcome_cancel">Cancel</string>
     <string name="welcome_save">Save</string>
+    <!-- Notes and names on this phone (FR-X20): the user's own name and private note for a group, channel, bot or someone who is not a contact, kept only on the phone. -->
+    <string name="chat_note_section">On this phone</string>
+    <string name="chat_note_name">Name on this phone</string>
+    <string name="chat_note_name_add">Add a name</string>
+    <string name="chat_note_note">Note</string>
+    <string name="chat_note_note_add">Add a note</string>
+    <!-- What screen readers hear a tap on the name or note row does. -->
+    <string name="chat_note_edit">Edit name and note</string>
+    <string name="chat_note_title">Name and note</string>
+    <string name="chat_note_text">Only this phone keeps them, and your backups. Telegram never sees them.</string>
+    <string name="chat_note_failed">Couldn\'t save. Try again.</string>
+    <!-- A field's counter: %1$d characters typed of %2$d at most. -->
+    <string name="chat_note_counter">%1$d / %2$d</string>
 </resources>

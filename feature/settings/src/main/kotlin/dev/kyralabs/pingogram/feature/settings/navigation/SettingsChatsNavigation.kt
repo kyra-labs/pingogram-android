@@ -4,19 +4,25 @@ import androidx.navigation.NavGraphBuilder
 import dev.kyralabs.pingogram.core.navigation.AppearanceRoute
 import dev.kyralabs.pingogram.core.navigation.ChatAppearanceRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsShownFirstRoute
+import dev.kyralabs.pingogram.core.navigation.CleanupRoute
 import dev.kyralabs.pingogram.core.navigation.ColorThemeRoute
+import dev.kyralabs.pingogram.core.navigation.MutedWordsRoute
 import dev.kyralabs.pingogram.core.navigation.QuickReactionRoute
 import dev.kyralabs.pingogram.core.navigation.RaiseToListenRoute
 import dev.kyralabs.pingogram.core.navigation.SettingsChatsRoute
 import dev.kyralabs.pingogram.core.navigation.SnippetsRoute
 import dev.kyralabs.pingogram.core.navigation.SwipeActionsRoute
 import dev.kyralabs.pingogram.core.navigation.TranscriptionSettingsRoute
+import dev.kyralabs.pingogram.core.navigation.WallpaperRoute
 import dev.kyralabs.pingogram.feature.settings.ui.chats.ChatsPagePages
 import dev.kyralabs.pingogram.feature.settings.ui.chats.ChatsPageRoute
+import dev.kyralabs.pingogram.feature.settings.ui.wallpaper.WallpaperPageRoute
 import dev.kyralabs.pingogram.feature.settings.ui.AppearanceRoute as AppearanceScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.ChatAppearanceRoute as ChatAppearanceScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.ColorThemeRoute as ColorThemeScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.chatlist.SwipeActionsRoute as SwipeActionsScreenRoute
+import dev.kyralabs.pingogram.feature.settings.ui.cleanup.CleanupRoute as CleanupScreenRoute
+import dev.kyralabs.pingogram.feature.settings.ui.mutedwords.MutedWordsRoute as MutedWordsScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.raisetolisten.RaiseToListenRoute as RaiseToListenScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.reactions.QuickReactionRoute as QuickReactionScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.shownfirst.ChatsShownFirstRoute as ChatsShownFirstScreenRoute
@@ -32,7 +38,7 @@ internal fun NavGraphBuilder.appearanceAndChatPages(
     chatPages(onOpen, onBack)
 }
 
-/** Appearance and the pages it opens with [onOpen]: the Theme page and Chat appearance. */
+/** Appearance and the pages it opens with [onOpen]: the Theme page, Chat appearance and the wallpaper page. */
 private fun NavGraphBuilder.appearancePages(
     onOpen: (route: Any) -> Unit,
     onBack: () -> Unit,
@@ -41,16 +47,20 @@ private fun NavGraphBuilder.appearancePages(
         AppearanceScreenRoute(
             onOpenColorTheme = { onOpen(ColorThemeRoute) },
             onOpenChatAppearance = { onOpen(ChatAppearanceRoute) },
+            onOpenWallpaper = { onOpen(WallpaperRoute) },
             onBack = onBack,
         )
     }
     settingsPage<ColorThemeRoute> { ColorThemeScreenRoute(onBack = onBack) }
-    settingsPage<ChatAppearanceRoute> { ChatAppearanceScreenRoute(onBack = onBack) }
+    settingsPage<ChatAppearanceRoute> {
+        ChatAppearanceScreenRoute(onOpenWallpaper = { onOpen(WallpaperRoute) }, onBack = onBack)
+    }
+    settingsPage<WallpaperRoute> { WallpaperPageRoute(chatId = null, onBack = onBack) }
 }
 
 /**
  * The Chats page and the pages it opens with [onOpen]: Double-tap to react, Snippets, voice message transcription,
- * Raise to listen, Swipe actions and Chats shown first.
+ * Raise to listen, Swipe actions, Chats shown first, Muted words and Cleanup suggestions.
  */
 private fun NavGraphBuilder.chatPages(
     onOpen: (route: Any) -> Unit,
@@ -66,6 +76,8 @@ private fun NavGraphBuilder.chatPages(
                     onOpenSwipeActions = { onOpen(SwipeActionsRoute) },
                     onOpenShownFirst = { onOpen(ChatsShownFirstRoute) },
                     onOpenRaiseToListen = { onOpen(RaiseToListenRoute) },
+                    onOpenMutedWords = { onOpen(MutedWordsRoute) },
+                    onOpenCleanup = { onOpen(CleanupRoute) },
                 ),
             onBack = onBack,
         )
@@ -76,4 +88,6 @@ private fun NavGraphBuilder.chatPages(
     settingsPage<ChatsShownFirstRoute> { ChatsShownFirstScreenRoute(onBack = onBack) }
     settingsPage<TranscriptionSettingsRoute> { TranscriptionSettingsScreenRoute(onBack = onBack) }
     settingsPage<SnippetsRoute> { SnippetsScreenRoute(onBack = onBack) }
+    settingsPage<MutedWordsRoute> { MutedWordsScreenRoute(onBack = onBack) }
+    settingsPage<CleanupRoute> { CleanupScreenRoute(onBack = onBack) }
 }

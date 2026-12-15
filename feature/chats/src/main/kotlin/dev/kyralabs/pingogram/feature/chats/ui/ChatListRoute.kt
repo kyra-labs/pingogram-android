@@ -23,6 +23,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
+import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
+import dev.kyralabs.pingogram.core.ui.trace.MarkFirstChangeAfterStop
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.ui.focus.ChatListFocus
@@ -55,7 +57,8 @@ import kotlinx.coroutines.launch
  * [onEditFolder] with its folder (null for "All chats"), and offers "Edit folder" only where it is given. The header's
  * search and account buttons do what [headerActions] says; its status line reads [ChatListViewModel.summary]. A row
  * of the "Keyword alerts" tab opens its chat at its match through [onOpenMessage], or as any row without it. A topic a
- * forum's row names opens through [onOpenTopic], or the forum without it.
+ * forum's row names opens through [onOpenTopic], or the forum without it. The user's own Saved Messages opens through
+ * [onOpenSavedMessages], which knows it is (as any chat without it).
  */
 @Composable
 internal fun ChatListRoute(
@@ -70,12 +73,15 @@ internal fun ChatListRoute(
     headerActions: ChatListHeaderActions? = null,
     onOpenMessage: ((chatId: Long, messageId: Long) -> Unit)? = null,
     onOpenTopic: ((chatId: Long, topicId: Int) -> Unit)? = null,
+    onOpenSavedMessages: (chatId: Long) -> Unit = onOpenChat,
     viewModel: ChatListViewModel =
         hiltViewModel<ChatListViewModel, ChatListViewModel.Factory> { it.create(ChatListKind.Chats) },
     storyRings: StoryRingsViewModel = hiltViewModel(),
     focusSwitch: FocusSwitchViewModel = hiltViewModel(),
+    downloadsViewModel: HeaderDownloadsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    MarkFirstChangeAfterStop(CloseChatTrace.LIST_FIRST_STATE, state)
     // Read by the header alone: a count changing recomposes nothing else.
     val summary = viewModel.summary.collectAsStateWithLifecycle()
     ReportDrawnWhen { state.content is ChatListContent.Content || state.content is ChatListContent.Empty }
@@ -99,7 +105,10 @@ internal fun ChatListRoute(
             ChatListFocus(pill = { focusState.value.pill }, onOpen = { focusSwitch.onEvent(FocusSwitchEvent.Open) })
         }
     FocusSwitcherHost(focusState, focusSwitch::onEvent, onManage = { headerActions?.openFocus?.invoke() })
-    CompositionLocalProvider(LocalChatListFocus provides focus) {
+    // Read by the header's Downloads button alone.
+    val downloadsState = downloadsViewModel.downloads.collectAsStateWithLifecycle()
+    val downloads = remember(downloadsState) { { downloadsState.value } }
+    CompositionLocalProvider(LocalChatListFocus provides focus, LocalHeaderDownloads provides downloads) {
         ChatListDestination(
             state = state,
             viewModel = viewModel,
@@ -111,6 +120,7 @@ internal fun ChatListRoute(
                     onBack = {},
                     onOpenMessage = onOpenMessage ?: { chatId, _ -> onOpenChat(chatId) },
                     onOpenTopic = onOpenTopic ?: { chatId, _ -> onOpenChat(chatId) },
+                    onOpenSavedMessages = onOpenSavedMessages,
                 ),
             modifier = modifier,
             openChatId = openChatId,
@@ -192,7 +202,7 @@ internal fun ArchivedChatsRoute(
 /**
  * Where a chat list leads: the archive, a chat (at a message: a keyword alert's match, or the chat where [onOpenMessage]
  * is not given; a forum's topic, or the forum where [onOpenTopic] is not given), the New chat screen, back, and the
- * archive's settings.
+ * archive's settings. The user's own Saved Messages opens through [onOpenSavedMessages], which knows it is.
  */
 private class ChatListNavigation(
     val onOpenArchive: () -> Unit,
@@ -202,6 +212,7 @@ private class ChatListNavigation(
     val onOpenArchiveSettings: () -> Unit = {},
     val onOpenMessage: (chatId: Long, messageId: Long) -> Unit = { chatId, _ -> onOpenChat(chatId) },
     val onOpenTopic: (chatId: Long, topicId: Int) -> Unit = { chatId, _ -> onOpenChat(chatId) },
+    val onOpenSavedMessages: (chatId: Long) -> Unit = onOpenChat,
 ) {
     /** Opens [effect]'s chat, at its message or in its topic if it names one. */
     fun open(effect: ChatListEffect.OpenChat) {
@@ -210,6 +221,7 @@ private class ChatListNavigation(
         when {
             messageId != null -> onOpenMessage(effect.chatId, messageId)
             topicId != null -> onOpenTopic(effect.chatId, topicId)
+            effect.savedMessages -> onOpenSavedMessages(effect.chatId)
             else -> onOpenChat(effect.chatId)
         }
     }
@@ -238,10 +250,22 @@ private fun ChatListDestination(
         if (swipes.changesFolder) viewModel.neighbourLists.collectAsStateWithLifecycle() else null
     val neighbours = remember(neighbourLists) { { neighbourLists?.value ?: FolderNeighbourLists() } }
     ChatListEffects(viewModel.effects, snackbarHostState, navigation, onEvent = viewModel::onEvent)
+    val currentNavigation by rememberUpdatedState(navigation)
+    // A tap on a chat opens it in the tap's own frame, not through the effects a dispatch later (audit F12).
+    val onEvent: (ChatListEvent) -> Unit =
+        remember(viewModel) {
+            { event ->
+                if (event is ChatListEvent.ChatClicked) {
+                    viewModel.taps.open(event)?.let(currentNavigation::open)
+                } else {
+                    viewModel.onEvent(event)
+                }
+            }
+        }
     CompositionLocalProvider(LocalChatSwipes provides swipes) {
         ChatListScreen(
             state = state,
-            onEvent = viewModel::onEvent,
+            onEvent = onEvent,
             modifier = modifier,
             snackbarHostState = snackbarHostState,
             onBack = navigation.onBack,

@@ -12,6 +12,19 @@
     <string name="chat_channel_info">Channel info</string>
     <!-- A channel's notifications toggle, read with its state ("on", "off"). -->
     <string name="chat_notifications">Notifications</string>
+    <string name="chat_mute">Mute</string>
+    <string name="chat_unmute">Unmute</string>
+    <!-- "More options" of a private or secret chat: opens the chat's own wallpaper page. -->
+    <string name="chat_wallpaper">Chat wallpaper</string>
+    <!-- The end of "More options", in the error role (docs/DESIGN_SYSTEM.md §13.5 "Top bar actions"). -->
+    <string name="chat_menu_clear_history">Clear history</string>
+    <string name="chat_menu_leave_group">Leave group</string>
+    <string name="chat_menu_leave_channel">Leave channel</string>
+    <string name="chat_menu_delete">Delete chat</string>
+    <string name="chat_menu_clear_history_title">Clear history?</string>
+    <string name="chat_menu_clear_history_text">The messages of this chat will be deleted for you. Others in it still see them.</string>
+    <string name="chat_menu_clear_history_confirm">Clear</string>
+    <string name="chat_menu_history_cleared">History cleared</string>
     <!-- Between the member count and the online members: "1,248 members · 36 online". -->
     <string name="chat_subtitle_separator">" · "</string>
     <plurals name="chat_subtitle_online">
@@ -104,9 +117,9 @@
     <!-- The same in a read forum topic: the next unread topic's name. -->
     <string name="chat_next_topic_action">Next topic: %1$s</string>
     <string name="chat_jump_to_bottom">Scroll to newest messages</string>
-    <!-- The unread count in the badge of the button that scrolls to the newest messages. -->
+    <!-- The unread count in the capsule of the button that scrolls to the newest messages. -->
     <string name="chat_unread_badge">%1$d</string>
-    <!-- An unread count above the badge's limit: %1$d is the limit, 999. -->
+    <!-- An unread count above the capsule's limit: %1$d is the limit, 99. -->
     <string name="chat_unread_badge_overflow">%1$d+</string>
     <!-- On a bubble's corner after its first reaction badges: %1$d more kinds of reaction. -->
     <string name="chat_reactions_more">+%1$d</string>
@@ -143,6 +156,14 @@
     <string name="composer_placeholder">Message</string>
     <string name="composer_send">Send</string>
     <string name="composer_send_silently">Send without sound</string>
+    <string name="composer_send_with_sound">Send with sound</string>
+    <!-- The question before a bot command is sent (Settings → Chats → "Confirm bot commands"); %1$s is the command, "/help". -->
+    <string name="bot_command_confirm_title">Send %1$s?</string>
+    <string name="bot_command_confirm_body">The command goes to the chat as a message, and the bot answers it.</string>
+    <string name="bot_command_confirm_send">Send</string>
+    <string name="bot_command_confirm_cancel">Cancel</string>
+    <string name="composer_undo">Undo</string>
+    <string name="composer_redo">Redo</string>
     <!-- The button at the end of the empty message field that opens the system photo picker. -->
     <string name="composer_schedule">Schedule message</string>
     <!-- Instead of the composer, where the user may not write. -->
@@ -213,7 +234,13 @@
     <!-- Bots (REQUIREMENTS.md FR-C5): commands, the menu button, Start and the empty chat. -->
     <string name="bot_commands_button">Bot commands</string>
     <string name="bot_mini_app_button">%1$s, Mini App</string>
-    <string name="bot_mini_apps_unsupported">Pingogram can\'t open Mini Apps yet</string>
+    <string name="bot_mini_apps_unsupported">Mini Apps can\'t open here</string>
+    <!-- A bot's Mini App while Settings → Chats → "Mini Apps" is off; its action opens that page -->
+    <string name="bot_mini_apps_off">Mini Apps are off</string>
+    <string name="bot_mini_apps_settings">Settings</string>
+    <!-- A bot's Mini App while Android System WebView is too old to run it; its action opens WebView's app page -->
+    <string name="bot_mini_apps_webview_outdated">Update Android System WebView to open Mini Apps</string>
+    <string name="bot_mini_apps_update_webview">Update</string>
     <string name="bot_commands_title">Commands</string>
     <string name="bot_commands_search">Search commands</string>
     <string name="bot_commands_none_found">No commands found</string>
@@ -368,8 +395,6 @@
     <string name="attach_location">Location</string>
     <string name="attach_contact">Contact</string>
     <string name="attach_poll">Poll</string>
-    <!-- The button of the attach menu that shows the options that do not fit. -->
-    <string name="attach_more">More options</string>
     <!-- Snackbars when no app on the device opens for an attach option. -->
     <string name="attach_no_camera_app">No camera app found</string>
     <string name="attach_no_picker_app">No app found to pick that</string>
@@ -399,6 +424,7 @@
     <string name="attach_item_photo">Photo %1$d of %2$d</string>
     <!-- %3$s is the video's length, "0:42". -->
     <string name="attach_item_video">Video %1$d of %2$d, %3$s</string>
+    <string name="attach_item_gif">GIF %1$d of %2$d</string>
     <string name="attach_item_preparing">Preparing item %1$d of %2$d</string>
     <!-- A file among photos and videos: %1$s is its name. -->
     <string name="attach_item_file">File %1$s</string>
@@ -474,6 +500,7 @@
     <string name="message_action_resend">Send again</string>
     <string name="message_action_reply">Reply</string>
     <string name="message_action_copy">Copy text</string>
+    <string name="message_action_listen">Listen</string>
     <!-- Opens the forward sheet, to send the message on to other chats. -->
     <string name="message_action_forward">Forward</string>
     <!-- The share button beside a channel post, and its screen readers' action; the actions sheet keeps "Forward". -->
@@ -554,16 +581,15 @@
     <string name="bookmark_tag_delete">Delete %1$s</string>
     <string name="bookmark_tag_move_up">Move up</string>
     <string name="bookmark_tag_move_down">Move down</string>
-    <string-array name="bookmark_tag_colors">
-        <item>Color: Red</item>
-        <item>Color: Orange</item>
-        <item>Color: Violet</item>
-        <item>Color: Green</item>
-        <item>Color: Teal</item>
-        <item>Color: Blue</item>
-        <item>Color: Pink</item>
-        <item>Color: Gold</item>
-    </string-array>
+    <!-- The tag color swatches' names, spoken by screen readers, in the order of res/values/arrays.xml. -->
+    <string name="bookmark_tag_color_red">Color: Red</string>
+    <string name="bookmark_tag_color_orange">Color: Orange</string>
+    <string name="bookmark_tag_color_violet">Color: Violet</string>
+    <string name="bookmark_tag_color_green">Color: Green</string>
+    <string name="bookmark_tag_color_teal">Color: Teal</string>
+    <string name="bookmark_tag_color_blue">Color: Blue</string>
+    <string name="bookmark_tag_color_pink">Color: Pink</string>
+    <string name="bookmark_tag_color_gold">Color: Gold</string>
     <!-- The question before deleting a tag: %1$s is its name. -->
     <string name="bookmark_tag_delete_title">Delete “%1$s”?</string>
     <!-- What deleting a tag does to the bookmarks that have other tags too. -->
@@ -706,6 +732,10 @@
     <!-- The field for a message sent before the shared one to several chats. -->
     <string name="share_comment">Add a comment</string>
     <string name="share_send">Send</string>
+    <!-- A Mini App's prepared message, above how its bot (%1$s) describes it: the bot writes the message sent. -->
+    <string name="prepared_message_via">via %1$s</string>
+    <!-- Beside "Send" once a chat is picked for a Mini App's prepared message. -->
+    <string name="prepared_message_hint">The bot writes the message that is sent</string>
     <!-- Snackbars after sending to several chats: to %d chats; or, when some refused, %1$d of %2$d and %3$s why. -->
     <plurals name="share_done">
         <item quantity="one">Sent to %d chat</item>
@@ -719,6 +749,16 @@
     <string name="chat_call">Call</string>
     <!-- What tapping a call's service message does, for screen readers. -->
     <string name="chat_call_back">Call back</string>
+    <!-- How a call shown as a bubble went, after its direction's symbol, where it has no length. -->
+    <string name="chat_call_missed">Missed</string>
+    <string name="chat_call_declined">Declined</string>
+    <string name="chat_call_cancelled">Cancelled</string>
+    <!-- A call bubble's line: how the call went or its length, then the time: "1:05 · 9:30 AM". -->
+    <string name="chat_call_status_and_time">%1$s · %2$s</string>
+    <!-- A group message collapsed for a muted word (REQUIREMENTS.md FR-X21); %1$s: its sender's name -->
+    <string name="chat_muted_message">Message from %1$s · muted word · Tap to show</string>
+    <!-- What tapping a collapsed message does, read by screen readers -->
+    <string name="chat_muted_show">Show message</string>
     <string name="chat_join_group_call">Join</string>
 
     <!-- Bots' buttons under messages (docs/DESIGN_SYSTEM.md §6 "Bot buttons"). %1$s is the button's text. -->
@@ -728,13 +768,13 @@
         <item quantity="one">%d button</item>
         <item quantity="other">%d buttons</item>
     </plurals>
-    <string name="bot_unsupported_mini_app">Pingogram can\'t open Mini Apps yet</string>
     <string name="bot_unsupported_game">Pingogram can\'t open games yet</string>
     <string name="bot_unsupported_payment">Pingogram can\'t make payments yet</string>
     <string name="bot_unsupported_inline_link">Pingogram can\'t open this button yet</string>
     <string name="bot_alert_ok">OK</string>
     <string name="bot_link_title">Open this link?</string>
     <string name="bot_link_open">Open</string>
+    <string name="link_dialog_close">Close</string>
     <string name="bot_dialog_cancel">Cancel</string>
     <!-- %1$s is the site's domain, e.g. "example.org". -->
     <string name="bot_login_title">Open %1$s?</string>
@@ -886,6 +926,8 @@
     <string name="chat_wave">Wave</string>
     <!-- Screen readers: the pane of stickers suggested above the composer for the emoji typed alone. -->
     <string name="panel_sticker_suggestions">Sticker suggestions</string>
+    <!-- Screen readers: the pane of emoji suggested above the composer for the word typed after a ":". -->
+    <string name="panel_emoji_suggestions">Emoji suggestions</string>
 
     <!-- The welcome pack a new member of a group sees (the owner's board 6). -->
     <string name="welcome_pack_label">Welcome message · only you see this</string>
@@ -985,7 +1027,35 @@
     <string name="keyword_match_position">%1$d of %2$d</string>
     <string name="keyword_match_position_spoken">Match %1$d of %2$d</string>
     <string name="keyword_match_pane">Keyword matches</string>
+
+    <!-- Listen to posts (REQUIREMENTS.md FR-X26) -->
+    <string name="listen_pane">Listening</string>
+    <string name="listen_position">Listening · %1$d of %2$d</string>
+    <string name="listen_position_spoken">Post %1$d of %2$d</string>
+    <string name="listen_pause">Pause</string>
+    <string name="listen_resume">Play</string>
+    <string name="listen_next">Next post</string>
+    <string name="listen_stop">Stop listening</string>
+    <string name="listen_unread">Listen to unread posts</string>
+    <string name="listen_no_offline_voice">No voice on this phone reads this language offline</string>
+    <string name="listen_voices">Voices</string>
+    <string name="listen_unavailable">This phone can’t read aloud right now</string>
+    <string name="listen_nothing">Nothing to read aloud</string>
+    <string name="listen_not_loaded">Couldn’t load the posts</string>
     <string name="keyword_match_older">Older match</string>
     <string name="keyword_match_newer">Newer match</string>
     <string name="keyword_match_close">Close keyword matches</string>
+    <!-- A message the privacy screen hides (REQUIREMENTS.md FR-X25), as screen readers hear it. %1$s: its sender. -->
+    <string name="chat_privacy_hidden">Message from %1$s, hidden by the privacy screen</string>
+    <!-- The action that shows a message the privacy screen hides. -->
+    <string name="chat_privacy_show">Show</string>
+    <!-- The notification channel of what plays on in the background (NA-01), in Android's settings -->
+    <string name="playback_channel">Voice messages and music</string>
+    <string name="now_playing_pane">Now playing</string>
+    <string name="now_playing_play">Play</string>
+    <string name="now_playing_pause">Pause</string>
+    <string name="now_playing_previous">Previous</string>
+    <string name="now_playing_next">Next</string>
+    <string name="now_playing_stop">Stop playing</string>
+    <string name="now_playing_open">Open in chat</string>
 </resources>

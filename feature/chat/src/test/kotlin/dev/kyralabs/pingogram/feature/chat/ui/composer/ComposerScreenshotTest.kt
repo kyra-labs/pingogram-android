@@ -1,7 +1,10 @@
 package dev.kyralabs.pingogram.feature.chat.ui.composer
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -28,7 +31,7 @@ import org.robolectric.annotation.Config
  * Goldens of the composer in the conversation on a compact phone, light and dark (`docs/TESTING.md`): empty, with
  * three lines of text (the field grows, and the send button is in), with every kind of formatting it applies, the
  * label where the user cannot write, and "Join" in a public channel the user is not in; the formatted one also on an
- * expanded window, and the long text at 200% font scale. Brand colors.
+ * expanded window, the long text at 200% font scale, and the empty one right to left. Brand colors.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -55,6 +58,13 @@ class ComposerScreenshotTest(
         capture("expanded", ThemeMode.Light)
     }
 
+    /** Right to left, the emoji button sits at the pill's right and attach at its left. */
+    @Test
+    fun rtl() {
+        assumeTrue(stateName == "empty")
+        capture("rtl", ThemeMode.Light, LayoutDirection.Rtl)
+    }
+
     /** At 200% font scale the field and the send button grow instead of clipping (`REQUIREMENTS.md` §6.3). */
     @Test
     @Config(fontScale = FONT_SCALE_200)
@@ -67,11 +77,14 @@ class ComposerScreenshotTest(
     private fun capture(
         variant: String,
         themeMode: ThemeMode,
+        direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         val (state, text) = STATES.getValue(stateName)
         composeRule.setContent {
-            PingogramTheme(themeMode = themeMode, dynamicColor = false) {
-                ChatScreen(state = state, onEvent = {}, onBack = {}, composerText = ComposerText(text))
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                PingogramTheme(themeMode = themeMode, dynamicColor = false) {
+                    ChatScreen(state = state, onEvent = {}, onBack = {}, composerText = ComposerText(text))
+                }
             }
         }
         composeRule.waitForIdle()

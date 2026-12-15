@@ -16,9 +16,9 @@ import org.junit.runner.RunWith
  * and closing media"): the frames of the container transform both ways, and the app's `openMedia` section (the tap
  * until the viewer has drawn the photo's page) and `closeMedia` section (back until the viewer is gone). Each iteration
  * opens the newest photo of Saved Messages, the one chat the benchmarks open (opening a chat marks its messages as
- * read), waits for the viewer, presses back and waits for the viewer to go; the next one starts on the same
- * conversation. Needs a signed-in app on the device whose Saved Messages has a photo, without a caption, among its
- * newest messages (§9).
+ * read), waits for the viewer and for its way in to end (the `overlayEnter` section ends with it), presses back and
+ * waits for the viewer to go; the next one starts on the same conversation. Needs a signed-in app on the device whose
+ * Saved Messages has a photo, without a caption, among its newest messages (§9).
  */
 @RunWith(AndroidJUnit4::class)
 class OpenMediaBenchmark {
@@ -53,6 +53,7 @@ class OpenMediaBenchmark {
             },
         ) {
             openNewestPhoto()
+            waitForViewerSettled()
             closeMediaViewer()
         }
     }

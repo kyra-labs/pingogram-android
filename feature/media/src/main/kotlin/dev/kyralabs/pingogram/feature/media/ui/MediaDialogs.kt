@@ -43,7 +43,7 @@ internal fun StorageRationaleDialog(onAnswer: (proceed: Boolean) -> Unit) {
             TextButton(onClick = { onAnswer(true) }, shapes = ButtonDefaults.shapes()) {
                 Text(
                     text = stringResource(R.string.media_storage_rationale_continue),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },
@@ -51,7 +51,7 @@ internal fun StorageRationaleDialog(onAnswer: (proceed: Boolean) -> Unit) {
             TextButton(onClick = { onAnswer(false) }, shapes = ButtonDefaults.shapes()) {
                 Text(
                     text = stringResource(R.string.media_storage_rationale_not_now),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },
@@ -99,7 +99,7 @@ internal fun DeleteMediaDialog(
             ) {
                 Text(
                     stringResource(R.string.media_delete_confirm),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },
@@ -107,7 +107,7 @@ internal fun DeleteMediaDialog(
             TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(
                     stringResource(R.string.media_delete_cancel),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         },

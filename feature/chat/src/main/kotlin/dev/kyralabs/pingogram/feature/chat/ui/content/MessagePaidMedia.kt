@@ -45,7 +45,7 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
-import dev.kyralabs.pingogram.feature.chat.ui.MediaDownloads
+import dev.kyralabs.pingogram.feature.chat.ui.BubbleDownloads
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayNumber
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.toPluralCount
 import kotlinx.collections.immutable.toImmutableList
@@ -73,7 +73,7 @@ internal fun MessagePaidMedia(
     onOpen: (mediaId: Long) -> Unit,
     modifier: Modifier = Modifier,
     shape: CornerBasedShape = MaterialTheme.shapes.large,
-    downloads: MediaDownloads = MediaDownloads(),
+    downloads: BubbleDownloads = BubbleDownloads.Automatic,
     onDownload: (fileId: Int) -> Unit = {},
     onCancelDownload: (fileId: Int) -> Unit = {},
 ) {
@@ -94,7 +94,7 @@ private fun UnlockedPaidMedia(
     messageId: Long,
     onOpen: (mediaId: Long) -> Unit,
     shape: CornerBasedShape,
-    downloads: MediaDownloads,
+    downloads: BubbleDownloads,
     onDownload: (fileId: Int) -> Unit,
     onCancelDownload: (fileId: Int) -> Unit,
 ) {
@@ -119,7 +119,7 @@ private fun UnlockedPaidMedia(
             text = stringResource(R.string.paid_media_bought, stars),
             containerColor = MaterialTheme.pingogramColors.mediaOverlay,
             contentColor = MaterialTheme.pingogramColors.onMediaOverlay,
-            textStyle = MaterialTheme.typography.labelMediumEmphasized,
+            textStyle = MaterialTheme.typography.labelMedium,
             modifier =
                 Modifier
                     .align(Alignment.TopStart)
@@ -152,7 +152,7 @@ private fun LockedPaidMedia(
     val description = stringResource(R.string.paid_media_locked_description, count, spokenStars)
     Box(
         Modifier
-            .clip(shape)
+            .clipCorners(shape)
             .semantics(mergeDescendants = true) { contentDescription = description },
     ) {
         Layout(
@@ -166,7 +166,7 @@ private fun LockedPaidMedia(
                     BlurredMinithumbnail(
                         minithumbnail = (item as? PaidMediaItem.Preview)?.minithumbnail,
                         fallback = fallback,
-                        modifier = Modifier.clip(itemShape),
+                        modifier = Modifier.clipCorners(itemShape),
                         colorFilter = dim,
                     )
                 }
@@ -187,7 +187,7 @@ private fun LockedPaidMedia(
                 text = stringResource(R.string.paid_media_price, stars),
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                textStyle = MaterialTheme.typography.titleSmallEmphasized,
+                textStyle = MaterialTheme.typography.titleSmall,
                 leadingIcon = UiR.drawable.ic_lock,
             )
             MediaLabel(count)

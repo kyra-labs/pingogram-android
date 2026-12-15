@@ -21,7 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -35,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -47,6 +47,7 @@ import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
@@ -55,7 +56,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatTopBar
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatSearchField
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A channel's direct messages as its administrators see them (the owner's board 7b, `docs/DESIGN_SYSTEM.md` §6
@@ -91,7 +91,10 @@ internal fun DirectMessagesScreen(
         modifier = modifier,
         topBar = { DirectTopBar(state.header, onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the content
+        // keeps the color it had on that container.
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
         ContentSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { contentPadding ->
             Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
@@ -184,30 +187,25 @@ private fun DirectBodyContent(
         }
 
         is DirectContent.Empty -> {
+            val filtered = content.isFiltered
             EmptyState(
-                illustration = MaterialShapes.Cookie9Sided,
-                icon = UiR.drawable.ic_mark_chat_unread,
+                scene = if (filtered) Illustrations.s03 else Illustrations.s02,
                 title =
                     stringResource(
-                        if (content.isFiltered) R.string.direct_empty_filtered_title else R.string.direct_empty_title,
+                        if (filtered) R.string.direct_empty_filtered_title else R.string.direct_empty_title,
                     ),
                 body =
-                    stringResource(
-                        if (content.isFiltered) R.string.direct_empty_filtered_body else R.string.direct_empty_body,
-                    ),
+                    stringResource(if (filtered) R.string.direct_empty_filtered_body else R.string.direct_empty_body),
                 modifier = modifier,
             )
         }
 
         is DirectContent.Failed -> {
             EmptyState(
-                illustration = MaterialShapes.Cookie4Sided,
-                icon = UiR.drawable.ic_error,
+                scene = Illustrations.s06,
                 title = stringResource(R.string.direct_error_title),
                 body = errorText(content.error),
                 modifier = modifier,
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                iconColor = MaterialTheme.colorScheme.onErrorContainer,
                 action = {
                     Button(onClick = { onEvent(DirectMessagesEvent.Retry) }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(R.string.chat_retry), style = MaterialTheme.typography.labelLargeEmphasized)

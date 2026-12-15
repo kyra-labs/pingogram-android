@@ -3,14 +3,17 @@ package dev.kyralabs.pingogram.feature.chat.ui.preview
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.EmojiCategory
+import dev.kyralabs.pingogram.core.domain.model.EmojiKeyword
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.model.StickerFormat
+import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPackSection
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelUiState
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiSection
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiTab
 import dev.kyralabs.pingogram.feature.chat.ui.panel.GifSearch
 import dev.kyralabs.pingogram.feature.chat.ui.panel.GifTab
+import dev.kyralabs.pingogram.feature.chat.ui.panel.PackEmoji
 import dev.kyralabs.pingogram.feature.chat.ui.panel.StickerSection
 import dev.kyralabs.pingogram.feature.chat.ui.panel.StickerSectionKind
 import dev.kyralabs.pingogram.feature.chat.ui.panel.StickerTab
@@ -75,6 +78,39 @@ internal object PanelPreviewData {
     /** Both tabs with content: recent emoji, two categories; recent stickers, a loaded set and one loading. */
     val content = EmojiPanelUiState(emoji = emoji, stickers = stickers)
 
+    /** The emoji suggested for ":cat", the exact keyword first. */
+    val emojiSuggestions =
+        listOf("😺" to "cat", "🐈" to "cat", "😸" to "cat face", "😹" to "cat joy", "🐱" to "cat face", "🙀" to "catty")
+            .map { (emoji, keyword) -> EmojiKeyword(emoji, keyword) }
+            .toImmutableList()
+
+    /** A Telegram Premium subscriber's emoji tab: recent emoji, a loaded emoji pack and one loading, the groups. */
+    val emojiPacks =
+        content.copy(
+            emoji =
+                emoji.copy(
+                    packs =
+                        persistentListOf(
+                            EmojiPackSection(
+                                id = 1,
+                                title = "Pixel faces",
+                                emoji =
+                                    "🙂 😎 😴 🤓 🥳 😺"
+                                        .split(' ')
+                                        .mapIndexed { index, glyph ->
+                                            PackEmoji(customEmojiId = PACK_EMOJI_IDS + index, emoji = glyph)
+                                        }.toImmutableList(),
+                            ),
+                            EmojiPackSection(
+                                id = 2,
+                                title = "Tiny flags",
+                                emoji = persistentListOf(),
+                                placeholders = 4,
+                            ),
+                        ),
+                ),
+        )
+
     /** The installed sets could not be read. */
     val stickersError = EmojiPanelUiState(emoji = emoji, stickers = StickerTab.Error(DomainError.Network))
 
@@ -126,6 +162,7 @@ internal object PanelPreviewData {
     private const val GIF_SECONDS = 2
     private const val GIF_WIDTH = 320
     private const val GIF_HEIGHT = 240
+    private const val PACK_EMOJI_IDS = 9_000L
     private const val GIF_IDS = 9_400
     private const val RECENT_IDS = 9_100
     private const val SET_IDS = 9_200

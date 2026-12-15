@@ -169,7 +169,7 @@ private fun PlayerRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = track.title,
-                style = MaterialTheme.typography.titleSmallEmphasized.userContent,
+                style = MaterialTheme.typography.titleSmall.userContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },

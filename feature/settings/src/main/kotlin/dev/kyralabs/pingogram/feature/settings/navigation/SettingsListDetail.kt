@@ -3,7 +3,6 @@ package dev.kyralabs.pingogram.feature.settings.navigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -44,6 +43,7 @@ import dev.kyralabs.pingogram.core.ui.component.PaneDragHandle
 import dev.kyralabs.pingogram.core.ui.component.SchemeAnimatedPane
 import dev.kyralabs.pingogram.core.ui.component.paneContainer
 import dev.kyralabs.pingogram.core.ui.component.showInDetailPane
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
@@ -153,7 +153,8 @@ internal fun SettingsListDetail(
                 )
             }
         },
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer),
+        // The window's color between the panes; one pane covers it all, and paints what shows itself.
+        modifier = if (twoPanes) modifier.background(MaterialTheme.colorScheme.surfaceContainer) else modifier,
         defaultBackBehavior = BACK_BEHAVIOR,
         paneExpansionDragHandle = { state -> PaneDragHandle(state) },
         paneExpansionState = paneExpansionState,
@@ -327,13 +328,10 @@ internal val LocalSettingsPageWithoutBack = staticCompositionLocalOf<KClass<*>?>
 internal fun NoSettingsPageSelected(modifier: Modifier = Modifier) {
     Scaffold(modifier = modifier, containerColor = settingsPageColor()) { innerPadding ->
         EmptyState(
-            illustration = MaterialShapes.Cookie9Sided,
-            icon = UiR.drawable.ic_settings,
+            scene = Illustrations.s03,
             title = stringResource(R.string.settings_no_page_selected_title),
             body = stringResource(R.string.settings_no_page_selected_body),
             modifier = Modifier.padding(innerPadding),
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
     }
 }

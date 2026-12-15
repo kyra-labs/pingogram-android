@@ -16,7 +16,13 @@ import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.domain.model.NotificationScope
 import dev.kyralabs.pingogram.core.domain.model.ScopeNotificationSettings
 import dev.kyralabs.pingogram.core.domain.model.StoryNotifications
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.feature.settings.R
+import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.UnifiedPushChoices
+import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.UnifiedPushSettingsEvent
+import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.UnifiedPushSettingsUiState
+import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.UnifiedPushTestResult
+import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.unifiedPushItems
 
 // The rows of the Notifications page: the defaults of a kind of chats, "Keep
 // connected", and "Reset all notification settings" with its confirmation.
@@ -126,25 +132,42 @@ private fun SettingsGroupScope.scopeSwitches(
 }
 
 /**
- * "Keep connected" (`foss` only), with what it costs right under the switch: the battery a connection kept open uses,
- * and the notification Android shows while it runs (`docs/PERFORMANCE.md` §6).
+ * The "Background" group (`foss` only): "Push through UnifiedPush" where the build offers it
+ * (`docs/adr/0043-unifiedpush-for-foss.md`), with its footer, then "Keep connected", with what it costs right under the
+ * switch: the battery a connection kept open uses, and the notification Android shows while it runs
+ * (`docs/PERFORMANCE.md` §6). Once push works, "Keep connected" says it is not needed; both may stay on.
  */
 @Composable
-internal fun KeepConnectedGroup(
-    enabled: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+internal fun BackgroundGroup(
+    keepConnected: Boolean,
+    onKeepConnectedChange: (Boolean) -> Unit,
+    unifiedPush: UnifiedPushSettingsUiState,
+    onUnifiedPushEvent: (UnifiedPushSettingsEvent) -> Unit,
 ) {
-    SettingsGroup(title = stringResource(R.string.settings_notifications_section_background)) {
+    SettingsGroup(
+        title = stringResource(R.string.settings_notifications_section_background),
+        footer = if (unifiedPush.isOffered) stringResource(R.string.settings_unified_push_footer) else null,
+    ) {
+        if (unifiedPush.isOffered) unifiedPushItems(unifiedPush, onUnifiedPushEvent)
         item { shapes ->
             SwitchItem(
                 title = stringResource(R.string.settings_keep_connected),
-                summary = stringResource(R.string.settings_keep_connected_summary),
-                checked = enabled,
+                summary =
+                    stringResource(
+                        if (unifiedPush.isRegistered) {
+                            R.string.settings_keep_connected_not_needed
+                        } else {
+                            R.string.settings_keep_connected_summary
+                        },
+                    ),
+                checked = keepConnected,
                 shapes = shapes,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = onKeepConnectedChange,
             )
         }
     }
+    UnifiedPushChoices(unifiedPush, onUnifiedPushEvent)
+    UnifiedPushTestResult(unifiedPush, onUnifiedPushEvent)
 }
 
 /** "Reset all notification settings": destructive, so in the error role; disabled with progress while resetting. */
@@ -172,20 +195,16 @@ internal fun ResetNotificationsItem(
     )
 }
 
-/** The destructive confirmation ([DestructiveDialog]): every chat's own settings and every default go. */
+/** The destructive confirmation ([ConfirmationDialog]): every chat's own settings and every default go. */
 @Composable
 internal fun ResetNotificationsDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DestructiveDialog(
-        icon = null,
-        texts =
-            DestructiveDialogTexts(
-                title = stringResource(R.string.settings_notifications_reset_dialog_title),
-                text = stringResource(R.string.settings_notifications_reset_dialog_text),
-                confirm = stringResource(R.string.settings_notifications_reset_dialog_confirm),
-            ),
+    ConfirmationDialog(
+        title = stringResource(R.string.settings_notifications_reset_dialog_title),
+        text = stringResource(R.string.settings_notifications_reset_dialog_text),
+        confirm = stringResource(R.string.settings_notifications_reset_dialog_confirm),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )

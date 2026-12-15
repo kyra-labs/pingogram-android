@@ -5,13 +5,20 @@ import dagger.Module
 import dagger.hilt.migration.DisableInstallInCheck
 import dagger.multibindings.IntoSet
 import dev.kyralabs.pingogram.core.data.attachment.UploadCleaner
+import dev.kyralabs.pingogram.core.data.repository.ChatOpeningRecorder
+import dev.kyralabs.pingogram.core.data.repository.FileBirthdayReminderRepository
 import dev.kyralabs.pingogram.core.data.repository.FileBookmarkRepository
+import dev.kyralabs.pingogram.core.data.repository.FileChatNoteRepository
+import dev.kyralabs.pingogram.core.data.repository.FileChatOpeningsRepository
+import dev.kyralabs.pingogram.core.data.repository.FileMiniAppConsentRepository
 import dev.kyralabs.pingogram.core.data.repository.FileReminderRepository
 import dev.kyralabs.pingogram.core.data.repository.FileSnippetRepository
 import dev.kyralabs.pingogram.core.data.repository.FileTranscriptRepository
+import dev.kyralabs.pingogram.core.data.repository.FileUnansweredDismissalRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibAccentColorRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibAccountFreezeRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibAiTextRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibBirthdayRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibCallRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatActionRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
@@ -108,6 +115,36 @@ interface UpdateCacheModule {
     @IntoSet
     fun reminderCache(repository: FileReminderRepository): TdlibUpdateCache
 
+    /** Not a cache of TDLib's state: it deletes the account's birthday reminders when it logs out. */
+    @Binds
+    @IntoSet
+    fun birthdayReminderCache(repository: FileBirthdayReminderRepository): TdlibUpdateCache
+
+    /** Not a cache of TDLib's state: it deletes the account's chat notes and names when it logs out. */
+    @Binds
+    @IntoSet
+    fun chatNoteCache(repository: FileChatNoteRepository): TdlibUpdateCache
+
+    /** Not a cache of TDLib's state: it forgets the account's dismissed unanswered chats when it logs out. */
+    @Binds
+    @IntoSet
+    fun unansweredDismissalCache(repository: FileUnansweredDismissalRepository): TdlibUpdateCache
+
+    /** Not a cache of TDLib's state: it forgets the bots whose Mini Apps the account agreed to when it logs out. */
+    @Binds
+    @IntoSet
+    fun miniAppConsentCache(repository: FileMiniAppConsentRepository): TdlibUpdateCache
+
+    /** Not a cache of TDLib's state: it forgets when the account's chats were opened when it logs out. */
+    @Binds
+    @IntoSet
+    fun chatOpeningsCache(repository: FileChatOpeningsRepository): TdlibUpdateCache
+
+    /** Not a cache of TDLib's state: it records chats as their conversation shows, from the account's start. */
+    @Binds
+    @IntoSet
+    fun chatOpeningRecorder(recorder: ChatOpeningRecorder): TdlibUpdateCache
+
     /** Not a cache of TDLib's state: it deletes the account's bookmarks when it logs out. */
     @Binds
     @IntoSet
@@ -190,6 +227,11 @@ interface UpdateCacheModule {
     @Binds
     @IntoSet
     fun quickReactionCache(repository: TdlibQuickReactionRepository): TdlibUpdateCache
+
+    /** For the contacts with a close birthday, which TDLib announces at start and cannot be asked for. */
+    @Binds
+    @IntoSet
+    fun birthdayCache(repository: TdlibBirthdayRepository): TdlibUpdateCache
 
     /** Not a repository, but it follows the messages being sent from their first update on, to delete their copies. */
     @Binds

@@ -120,7 +120,7 @@ private fun LevelSegment(status: ChatBoostStatus) {
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
         ) {
             Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
-                Text(level, Modifier.weight(1f), style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(level, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Text(boosts, style = MaterialTheme.typography.titleMedium)
             }
             // A level, not work under way: the wave stands still, so the page draws no frames while it shows.

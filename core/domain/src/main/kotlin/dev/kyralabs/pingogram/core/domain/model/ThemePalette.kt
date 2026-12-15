@@ -6,7 +6,7 @@ package dev.kyralabs.pingogram.core.domain.model
  * §2.1). Used whenever the wallpaper's colors are off or not available. Stored by name, so reordering keeps choices.
  */
 enum class ThemePalette {
-    /** The brand blue of the app icon, #2156C4. */
+    /** The brand blue of the app icon, #2563EB. */
     Pingogram,
     Blue,
     Teal,

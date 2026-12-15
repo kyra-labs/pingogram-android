@@ -4,6 +4,7 @@ import android.app.Application
 import dev.kyralabs.pingogram.core.data.repository.OpenChats
 import dev.kyralabs.pingogram.core.data.repository.SecretChatLinkPreviews
 import dev.kyralabs.pingogram.core.data.repository.TdlibAuthRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibChatCountRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibGroupRepository
@@ -11,6 +12,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibMessageRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibTransferRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
+import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.notifications.AvatarIcons
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdError
@@ -18,6 +20,7 @@ import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeAppearanceRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeLocalChatNamesRepository
 import dev.kyralabs.pingogram.core.testing.FakePasscodeRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chat
@@ -27,6 +30,7 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messages
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateNewChat
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateUser
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.user
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -72,22 +76,27 @@ class ConversationWidgetUpdaterTest {
 
     private val client = FakeTdlibClient()
     private val accounts = MutableStateFlow<Map<Int, WidgetAccount>>(emptyMap())
+    private val localNames = FakeLocalChatNamesRepository()
+    private val privacyScreen = MutableStateFlow(false)
 
     private fun TestScope.account(lockedChats: Set<Long>): WidgetAccount {
         val context = RuntimeEnvironment.getApplication()
         val dispatcher = StandardTestDispatcher(testScheduler)
         val files = TdlibFileRepository(client, TdlibTransferRepository(client, backgroundScope), backgroundScope)
+        val chats = TdlibChatRepository(client, backgroundScope, dispatcher, OpenChats())
+        val chatLock = FakeChatLockRepository(locked = lockedChats)
         return WidgetAccount(
             auth = TdlibAuthRepository(client, backgroundScope, dispatcher),
-            chats = TdlibChatRepository(client, backgroundScope, dispatcher, OpenChats()),
+            chats = chats,
             users = TdlibUserRepository(client, backgroundScope),
             groups = TdlibGroupRepository(client, backgroundScope),
-            chatLock = FakeChatLockRepository(locked = lockedChats),
+            chatLock = chatLock,
+            counts = TdlibChatCountRepository(client, chats, chatLock, backgroundScope),
             avatars =
                 AvatarIcons(
                     context,
                     files,
-                    FakeAppearanceRepository(AppearanceSettings(dynamicColor = false)),
+                    FakeAppearanceRepository(AppearanceSettings(colorSource = ColorSource.Basic)),
                     dispatcher,
                 ),
             messages =
@@ -96,6 +105,8 @@ class ConversationWidgetUpdaterTest {
                     backgroundScope,
                     SecretChatLinkPreviews(client, FakeLinkPreviewSettingsRepository()),
                 ),
+            localNames = localNames,
+            hidesText = privacyScreen,
         )
     }
 
@@ -177,6 +188,35 @@ class ConversationWidgetUpdaterTest {
             assertTrue(content.canReply)
             assertNotNull(content.avatar)
             assertTrue(widgets.updates > 0)
+        }
+
+    @Test
+    fun `titles the chat with its name on this phone`() =
+        runTest {
+            localNames.names.value = persistentMapOf(ALICE to "Ally")
+            history()
+            val updater = updater(FakeWidgets(KEY))
+            chat()
+            runCurrent()
+            settle()
+
+            assertEquals("Ally", (updater.currentContent(KEY) as ConversationContent.Chat).title)
+        }
+
+    @Test
+    fun `behind the privacy screen no message text reaches the home screen, and it says so`() =
+        runTest {
+            privacyScreen.value = true
+            history()
+            val updater = updater(FakeWidgets(KEY))
+            chat()
+            runCurrent()
+            settle()
+
+            val content = updater.currentContent(KEY) as ConversationContent.Chat
+            assertEquals("Alice", content.title)
+            assertTrue(content.isHidden)
+            assertEquals(emptyList<WidgetMessage>(), content.messages)
         }
 
     @Test

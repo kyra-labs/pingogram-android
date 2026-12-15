@@ -24,15 +24,39 @@ interface StickerAnimation {
     val frameCount: Int
     val frameRate: Float
 
+    /** About how much memory the decoded animation holds, in bytes: what the decoded cache counts it as. */
+    val byteCount: Int
+
+    /**
+     * A video sticker, whose frames cost far more to draw: it plays under the limits of
+     * `docs/adr/0048-animated-content-plays-in-the-chat.md` ([AnimatedStickers.MAX_VIDEO_PLAYING]).
+     */
+    val isVideo: Boolean get() = false
+
     /** A renderer for one player: renderers are not thread-safe, the animation is. */
     fun newRenderer(): StickerFrameRenderer
 }
 
 /** Draws the frames of a [StickerAnimation]. Used by one thread at a time. */
 fun interface StickerFrameRenderer {
-    /** Erases [bitmap] and draws frame [frame] (0 until `frameCount`) into it, scaled to fit and centred. */
+    /**
+     * Erases [bitmap] and draws frame [frame] (0 until `frameCount`) into it, scaled to fit and centred. False where
+     * the sticker cannot be drawn (a malformed file that parsed): [bitmap] stays blank, and so would the other frames.
+     */
     fun render(
         frame: Int,
         bitmap: Bitmap,
-    )
+    ): Boolean
+
+    /**
+     * Frees what it holds between frames, such as a video sticker's decoders, until it next renders: called when its
+     * sticker stops playing. Nothing for a renderer that holds nothing.
+     */
+    fun release() {}
+
+    /**
+     * Why the last [render] drew nothing when the file is at fault, as its other frames would be: sizes and lengths
+     * only, for a debug log. Null after a frame drawn, or one not drawn for a passing reason, such as no decoder free.
+     */
+    val problem: String? get() = null
 }

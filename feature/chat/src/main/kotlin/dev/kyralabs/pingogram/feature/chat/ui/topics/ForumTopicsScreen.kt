@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -60,6 +59,7 @@ import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.dragHandle
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.component.rememberListReorderState
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.preview.PingogramVariantPreviews
@@ -69,6 +69,7 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.BarAction
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTopBar
 import dev.kyralabs.pingogram.feature.chat.ui.insetContentPadding
 import dev.kyralabs.pingogram.feature.chat.ui.preview.TopicsPreviewStates
@@ -88,10 +89,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   topic, a loading indicator while the next page loads, or its error with "Try again".
  * - A tap opens the topic's conversation through [onOpenTopic]; [onBack] is the top bar's back button, none beside the
  *   chat list.
- * - **Managing** (events to [onTopicEvent]): "New topic" in the top bar where the user may create one
- *   ([NewTopicButton]), a topic's menu on its long press ([TopicRowItem]), the pinned topics' drag handles where they
- *   may be reordered ([ForumTopicsEvent.Reorder]), and the editor and the question before deleting
- *   ([TopicManagementDialogs]); snackbars in [snackbarHostState].
+ * - **Managing** (events to [onTopicEvent]): "New topic" in the top bar where the user may create one, a topic's menu
+ *   on its long press ([TopicRowItem]), the pinned topics' drag handles where they may be reordered
+ *   ([ForumTopicsEvent.Reorder]), and the editor and the question before deleting ([TopicManagementDialogs]);
+ *   snackbars in [snackbarHostState].
  */
 @Suppress("LongParameterList") // The state, its two kinds of events, where a topic opens, back and the hoisted states.
 @Composable
@@ -111,11 +112,23 @@ internal fun ForumTopicsScreen(
             ChatTopBar(
                 header = state.header,
                 onBack = onBack,
-                topicAction = if (state.canCreate) ({ NewTopicButton { onTopicEvent(TopicEvent.NewTopic) } }) else null,
+                topicAction =
+                    if (state.canCreate) {
+                        BarAction(
+                            R.string.topics_new,
+                            UiR.drawable.ic_add,
+                            onClick = { onTopicEvent(TopicEvent.NewTopic) },
+                        )
+                    } else {
+                        null
+                    },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the content
+        // keeps the color it had on that container.
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
         ContentSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { contentPadding ->
             TopicsBody(state.content, onEvent, onTopicEvent, onOpenTopic, listState, contentPadding)
@@ -250,8 +263,7 @@ private fun MoreTopics(
 @Composable
 private fun TopicsEmpty(modifier: Modifier = Modifier) {
     EmptyState(
-        illustration = MaterialShapes.Cookie9Sided,
-        icon = UiR.drawable.ic_mode_comment_filled,
+        scene = Illustrations.s20,
         title = stringResource(R.string.topics_empty_title),
         body = stringResource(R.string.topics_empty_body),
         modifier = modifier,
@@ -267,13 +279,10 @@ private fun TopicsError(
     modifier: Modifier = Modifier,
 ) {
     EmptyState(
-        illustration = MaterialShapes.Cookie4Sided,
-        icon = UiR.drawable.ic_error,
+        scene = Illustrations.s06,
         title = stringResource(R.string.topics_error_title),
         body = errorText(content.error),
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        iconColor = MaterialTheme.colorScheme.onErrorContainer,
         action = {
             Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.chat_retry), style = MaterialTheme.typography.labelLargeEmphasized)

@@ -15,8 +15,10 @@ import dev.kyralabs.pingogram.core.testing.FakeAppLanguageRepository
 import dev.kyralabs.pingogram.core.testing.FakeComposerSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeCustomEmojiRepository
 import dev.kyralabs.pingogram.core.testing.FakeDeviceLanguageDetector
+import dev.kyralabs.pingogram.core.testing.FakeDeviceLocationRepository
 import dev.kyralabs.pingogram.core.testing.FakeDeviceTextFinder
 import dev.kyralabs.pingogram.core.testing.FakeDirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeSavedMessagesTopicRepository
 import dev.kyralabs.pingogram.core.testing.FakeShownChatListRepository
@@ -24,7 +26,9 @@ import dev.kyralabs.pingogram.core.testing.FakeSnippetRepository
 import dev.kyralabs.pingogram.core.testing.FakeSponsoredMessageRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeTypingStatusRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
+import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ME
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.NOW
@@ -32,7 +36,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.bot.BotStartInbox
 import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineLocationConsent
-import dev.kyralabs.pingogram.feature.chat.ui.location.FakeDeviceLocationRepository
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedJumps
 import dev.kyralabs.pingogram.feature.chat.ui.search.ChatSearchRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.search.FakeChatSearchRepository
@@ -42,6 +45,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.transcription.TranscriptionReposit
 import dev.kyralabs.pingogram.feature.chat.ui.translation.TranslationRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.VideoNoteRecording
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -96,7 +100,19 @@ abstract class ChatViewModelHarness {
     /** What the device finds in messages' texts: nothing unless a test says so. */
     protected val textFinder = FakeDeviceTextFinder()
     protected val playbackSettings = FakePlaybackSettingsRepository()
+    protected val typingStatus = FakeTypingStatusRepository()
+
+    /** The app's scope the view models get, where clearing one finishes its work; none unless a test sets it. */
+    protected var appScope: CoroutineScope? = null
     internal val player = FakeAudioPlayer()
+    internal val sharedMedia = FakeSharedMediaRepository(messages)
+
+    internal val controls = FakePlaybackControls()
+    internal val playbackAccount = FakePlaybackAccount(files, sharedMedia)
+
+    /** The app's one playback, which every view model of a test shares, as in the app. */
+    internal val chatPlayback =
+        ChatPlayback(player, controls, playbackAccount.account, playbackSettings) { logged += it }
     internal val recorder = FakeVoiceRecorder()
     internal val camera = FakeVideoNoteRecorder()
     protected val autoDownloads = FakeAutoDownloadPolicy()
@@ -127,6 +143,8 @@ abstract class ChatViewModelHarness {
     protected val botButtons = FakeBotButtonRepository()
     protected val bots = FakeBotInfoRepository()
     protected val snippets = FakeSnippetRepository()
+    protected val miniAppSettings = FakeMiniAppSettingsRepository()
+    protected val webView = FakeWebViewSupportRepository()
     protected val botStarts = BotStartInbox()
     protected val inlineBots = FakeInlineBotRepository()
     internal val deviceLocation = FakeDeviceLocationRepository()
@@ -196,10 +214,11 @@ abstract class ChatViewModelHarness {
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
                 locale = { Locale.US },
-                audioPlayer = player,
+                chatPlayback = chatPlayback,
                 voiceRecorder = recorder,
                 voiceNoteRepository = voiceNotes,
                 videoNotes = VideoNoteRecording(camera, videoNotes, composerSettings),
+                confirmsBotCommands = composerSettings.confirmsBotCommands,
                 sendAsRepository = sendAs,
                 secretChatRepository = secretChats,
                 autoDownloadPolicy = autoDownloads,
@@ -207,7 +226,7 @@ abstract class ChatViewModelHarness {
                 threadRepositories = threadRepositories(),
                 shareInbox = shareInbox,
                 botButtonRepository = botButtons,
-                slashSources = SlashSources(bots, snippets),
+                slashSources = SlashSources(bots, snippets, miniAppSettings, webView),
                 botStartInbox = botStarts,
                 inlineBotRepositories = InlineBotRepositories(inlineBots, deviceLocation, locationConsent, botStarts),
                 translationRepositories =
@@ -223,22 +242,39 @@ abstract class ChatViewModelHarness {
                 recordingClock = { testScheduler.currentTime },
                 topic = topic,
                 sendsPhotosInOriginalQuality = flowOf(originalQuality),
+                sendsTypingStatus = typingStatus.enabled,
+                cleanupScope = appScope,
                 appInfo = appInfo,
                 transcriptionRepositories = transcription,
                 places = chatPlaces,
                 textFinder = textFinder,
-                playbackSettings = playbackSettings,
             )
-        created += viewModel
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-        runCurrent()
+        opened(viewModel)
         return viewModel
+    }
+
+    /** Keeps [viewModel] for [runViewModelTest] and collects it as the screen does. */
+    private fun TestScope.opened(viewModel: ChatViewModel) {
+        created += viewModel
+        collectAsTheScreen(viewModel)
+        runCurrent()
+    }
+
+    /**
+     * Collects what the screen collects of [viewModel]: its state, and the transfers that the list reads apart from it
+     * ([ChatTransfers.collect]).
+     */
+    private fun TestScope.collectAsTheScreen(viewModel: ChatViewModel) {
+        val screen = UnconfinedTestDispatcher(testScheduler)
+        backgroundScope.launch(screen) { viewModel.uiState.collect {} }
+        backgroundScope.launch(screen) { viewModel.transfers.fileStates.collect {} }
+        backgroundScope.launch(screen) { viewModel.transfers.uploads.collect {} }
     }
 
     /**
      * [runTest] that clears every view model the test made once [testBody] ends, which stops what still runs in their
-     * scopes: [runTest] runs every task left before it returns, and the progress ticker of something playing never
-     * runs out.
+     * scopes, then stops what still plays, as its notification's dismissal does: [runTest] runs every task left before
+     * it returns, and the progress ticker of something playing, which outlives its screen, never runs out.
      */
     protected fun runViewModelTest(testBody: suspend TestScope.() -> Unit) =
         runTest {
@@ -246,6 +282,7 @@ abstract class ChatViewModelHarness {
                 testBody()
             } finally {
                 created.forEach(::clear)
+                controls.listener?.onStop()
             }
         }
 
@@ -284,6 +321,10 @@ abstract class ChatViewModelHarness {
     }
 
     protected val ChatViewModel.state get() = uiState.value
+
+    protected val ChatViewModel.fileStates get() = transfers.fileStates.value
+
+    protected val ChatViewModel.uploads get() = transfers.uploads.value
 
     protected val ChatViewModel.content get() = state.content as ChatContent.Content
 

@@ -140,18 +140,8 @@ private fun ActionsContent(
                 .padding(bottom = MaterialTheme.spacing.large),
     ) {
         if (sheet.reactions.isNotEmpty() || sheet.picker != null) QuickReactions(sheet, choose, onExpand)
-        sheet.link?.let { link ->
-            Text(
-                text = link,
-                modifier = Modifier.padding(horizontal = MaterialTheme.spacing.large),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
         sheet.actions.forEach { action ->
-            ActionItem(action, action.labelWith(sheet.link), onClick = { choose(action.eventFor(sheet)) })
+            ActionItem(action, action.label, onClick = { choose(action.eventFor(sheet)) })
         }
     }
 }
@@ -247,8 +237,6 @@ internal val MessageAction.isDestructive: Boolean
 internal val MessageAction.label: Int
     @StringRes get() =
         when (this) {
-            MessageAction.OpenLink -> R.string.message_action_open_link
-            MessageAction.CopyPressedLink -> R.string.message_action_copy_link
             MessageAction.SeenBy -> R.string.message_action_seen_by
             MessageAction.Reactions -> R.string.message_action_reactions
             MessageAction.Resend -> R.string.message_action_resend
@@ -256,6 +244,7 @@ internal val MessageAction.label: Int
             MessageAction.ReplyElsewhere -> R.string.message_action_reply_elsewhere
             MessageAction.RemindMe -> R.string.message_action_remind
             MessageAction.Copy -> R.string.message_action_copy
+            MessageAction.Listen -> R.string.message_action_listen
             MessageAction.CopyLink -> R.string.message_action_copy_link
             MessageAction.CopyThreadLink -> R.string.message_action_copy_thread_link
             MessageAction.Translate -> R.string.message_action_translate
@@ -273,7 +262,9 @@ internal val MessageAction.label: Int
             MessageAction.RetractVote -> R.string.message_action_retract_vote
             MessageAction.StopPoll -> R.string.message_action_stop_poll
             MessageAction.PollStatistics -> R.string.message_action_poll_statistics
+            MessageAction.StickerSet -> R.string.message_action_sticker_set
             MessageAction.SaveToDownloads -> R.string.message_action_save_to_downloads
+            MessageAction.SaveToGallery -> R.string.message_action_save_to_gallery
             MessageAction.Select -> R.string.message_action_select
             MessageAction.Report -> R.string.message_action_report
             MessageAction.Delete -> R.string.message_action_delete
@@ -282,8 +273,6 @@ internal val MessageAction.label: Int
 internal val MessageAction.icon: Int
     @DrawableRes get() =
         when (this) {
-            MessageAction.OpenLink -> R.drawable.ic_open_in_new
-            MessageAction.CopyPressedLink -> UiR.drawable.ic_content_copy
             MessageAction.SeenBy -> UiR.drawable.ic_done_all
             MessageAction.Reactions -> UiR.drawable.ic_favorite
             MessageAction.Resend -> UiR.drawable.ic_refresh
@@ -291,6 +280,7 @@ internal val MessageAction.icon: Int
             MessageAction.ReplyElsewhere -> R.drawable.ic_chat_paste_go
             MessageAction.RemindMe -> UiR.drawable.ic_alarm
             MessageAction.Copy -> UiR.drawable.ic_content_copy
+            MessageAction.Listen -> UiR.drawable.ic_graphic_eq
             MessageAction.CopyLink, MessageAction.CopyThreadLink -> UiR.drawable.ic_link
             MessageAction.Translate, MessageAction.ShowOriginal -> R.drawable.ic_translate
             MessageAction.AddToCalendar -> UiR.drawable.ic_edit_calendar
@@ -304,7 +294,9 @@ internal val MessageAction.icon: Int
             MessageAction.RetractVote -> UiR.drawable.ic_undo
             MessageAction.StopPoll -> R.drawable.ic_block
             MessageAction.PollStatistics -> UiR.drawable.ic_bar_chart
+            MessageAction.StickerSet -> UiR.drawable.ic_mood
             MessageAction.SaveToDownloads -> UiR.drawable.ic_download
+            MessageAction.SaveToGallery -> UiR.drawable.ic_photo_library_filled
             MessageAction.Select -> UiR.drawable.ic_check_circle
             MessageAction.Report -> UiR.drawable.ic_error
             MessageAction.Delete -> UiR.drawable.ic_delete
@@ -316,8 +308,6 @@ private val UNKNOWN_TIME = FoundEvent(startMillis = null, isAllDay = false)
 /** The event of choosing [this] in [sheet], for its message or the link pressed. */
 internal fun MessageAction.eventFor(sheet: MessageActionsSheet): ChatEvent =
     when (this) {
-        MessageAction.OpenLink -> ReplyEvent.OpenUrl(sheet.link.orEmpty())
-        MessageAction.CopyPressedLink -> ReplyEvent.CopyUrl(sheet.link.orEmpty())
         MessageAction.SeenBy -> ChatEvent.ShowInteractions(sheet.messageId, reactions = false)
         MessageAction.Reactions -> ChatEvent.ShowInteractions(sheet.messageId, reactions = true)
         MessageAction.Resend -> ChatEvent.Resend(sheet.messageId)
@@ -325,6 +315,7 @@ internal fun MessageAction.eventFor(sheet: MessageActionsSheet): ChatEvent =
         MessageAction.ReplyElsewhere -> ReplyEvent.ReplyElsewhere(sheet.messageId)
         MessageAction.RemindMe -> ReminderEvent.Open(sheet.messageId)
         MessageAction.Copy -> ChatEvent.Copy(sheet.messageId)
+        MessageAction.Listen -> ListenEvent.Message(sheet.messageId)
         MessageAction.CopyLink, MessageAction.CopyThreadLink -> ReplyEvent.CopyLink(sheet.messageId)
         MessageAction.Translate -> TranslationEvent.Translate(sheet.messageId)
         MessageAction.ShowOriginal -> TranslationEvent.ShowOriginal(sheet.messageId)
@@ -341,7 +332,9 @@ internal fun MessageAction.eventFor(sheet: MessageActionsSheet): ChatEvent =
         MessageAction.RetractVote -> PollEvent.RetractVote(sheet.messageId)
         MessageAction.StopPoll -> PollEvent.StopPoll(sheet.messageId)
         MessageAction.PollStatistics -> PollEvent.OpenStatistics(sheet.messageId)
+        MessageAction.StickerSet -> ChatEvent.ShowStickerSet(sheet.messageId)
         MessageAction.SaveToDownloads -> SelectionEvent.SaveToDownloads(sheet.messageId)
+        MessageAction.SaveToGallery -> SelectionEvent.Act(this)
         MessageAction.Select -> SelectionEvent.Select(sheet.messageId)
         MessageAction.Report -> SelectionEvent.Report(sheet.messageId)
         MessageAction.Delete -> ChatEvent.Delete(sheet.messageId)
@@ -360,19 +353,6 @@ private fun MessageActionsOwnPreview() {
 private fun MessageActionsIncomingPreview() {
     PingogramPreview {
         MessageActionsBottomSheet(ChatPreviewData.incomingMessageActions, onEvent = {})
-    }
-}
-
-@PingogramPreviews
-@Composable
-private fun MessageActionsLinkPreview() {
-    val sheet = ChatPreviewData.incomingMessageActions
-    val actions = listOf(MessageAction.OpenLink, MessageAction.CopyPressedLink) + sheet.actions
-    PingogramPreview {
-        MessageActionsBottomSheet(
-            sheet.copy(link = "https://developer.android.com/jetpack/compose", actions = actions.toImmutableList()),
-            onEvent = {},
-        )
     }
 }
 

@@ -1,10 +1,16 @@
 package dev.kyralabs.pingogram.core.notifications
 
 import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.graphics.Typeface
 import android.text.Spanned
 import android.text.style.StyleSpan
 import androidx.core.app.NotificationCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import dev.kyralabs.pingogram.core.common.FirstFrameGate
+import dev.kyralabs.pingogram.core.domain.model.ChatNote
+import dev.kyralabs.pingogram.core.domain.model.MutedWordSettings
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.testing.NotificationFixtures.messageNotification
 import dev.kyralabs.pingogram.core.testing.NotificationFixtures.notificationGroup
@@ -23,8 +29,10 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateNewChat
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateSupergroup
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateUser
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.user
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
@@ -38,6 +46,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** From TDLib's notification updates to the notifications Android shows ([NotificationRenderer]). */
 @RunWith(RobolectricTestRunner::class)
@@ -196,6 +205,149 @@ class NotificationRendererTest {
         }
 
     @Test
+    fun `a group's notification takes the name given on this phone, and its title with the setting off`() =
+        runTest {
+            val harness = started()
+            harness.client.emit(updateBasicGroup(basicGroup(id = 5)))
+            harness.client.emit(updateNewChat(chat(id = 200, type = TdApi.ChatTypeBasicGroup(5), title = "Team")))
+            harness.chatNotes.set(ChatNote(200, name = "Launch crew"))
+            runCurrent()
+
+            harness.client.emit(groupWith(id = 9, chatId = 200, notificationId = 1))
+            runCurrent()
+            assertEquals("Launch crew", conversationTitleOf(checkNotNull(harness.posted(9))))
+
+            harness.notesAndNames.enabled.value = false
+            harness.client.emit(groupWith(id = 10, chatId = 200, notificationId = 2))
+            runCurrent()
+            assertEquals("Team", conversationTitleOf(checkNotNull(harness.posted(10))))
+        }
+
+    @Test
+    fun `turning names on this phone off posts the notification again under the title, its shortcut too`() =
+        runTest {
+            val harness = started()
+            harness.client.emit(updateBasicGroup(basicGroup(id = 5)))
+            harness.client.emit(updateNewChat(chat(id = 200, type = TdApi.ChatTypeBasicGroup(5), title = "Team")))
+            harness.chatNotes.set(ChatNote(200, name = "Launch crew"))
+            harness.client.emit(groupWith(id = 9, chatId = 200, notificationId = 1))
+            runCurrent()
+            assertEquals("Launch crew", shortcutLabel(harness, 200))
+
+            harness.notesAndNames.enabled.value = false
+            runCurrent()
+
+            assertEquals("Team", conversationTitleOf(checkNotNull(harness.posted(9))))
+            assertEquals("Team", shortcutLabel(harness, 200))
+        }
+
+    private fun shortcutLabel(
+        harness: NotificationsHarness,
+        chatId: Long,
+    ): String? {
+        val flags = ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or ShortcutManagerCompat.FLAG_MATCH_CACHED
+        return ShortcutManagerCompat
+            .getShortcuts(harness.context, flags)
+            .firstOrNull { it.id == NotificationIntents.shortcutId(chatId) }
+            ?.shortLabel
+            ?.toString()
+    }
+
+    @Test
+    fun `a group's message with a muted word says so, and a channel's post shows its text`() =
+        runTest {
+            val harness = started()
+            harness.mutedWords.settings.value = MutedWordSettings(enabled = true, words = persistentListOf("spoiler"))
+            harness.client.emit(updateBasicGroup(basicGroup(id = 5)))
+            harness.client.emit(updateNewChat(chat(id = 200, type = TdApi.ChatTypeBasicGroup(5), title = "Team")))
+            runCurrent()
+
+            harness.client.emit(
+                updateNotificationGroup(
+                    groupId = 9,
+                    chatId = 200,
+                    added =
+                        listOf(
+                            messageNotification(
+                                id = 1,
+                                message = message(id = 11, chatId = 200, content = messageText("Big spoiler ahead")),
+                            ),
+                        ),
+                ),
+            )
+            runCurrent()
+
+            assertEquals(
+                listOf("Message with a muted word"),
+                checkNotNull(harness.posted(9)).messages().map { it.text.toString() },
+            )
+        }
+
+    @Test
+    fun `a push-only message with a muted word says so too, unless it mentions the user`() =
+        runTest {
+            val harness = started()
+            harness.mutedWords.settings.value = MutedWordSettings(enabled = true, words = persistentListOf("spoiler"))
+            harness.client.emit(updateBasicGroup(basicGroup(id = 5)))
+            harness.client.emit(updateNewChat(chat(id = 200, type = TdApi.ChatTypeBasicGroup(5), title = "Team")))
+            runCurrent()
+
+            fun push(id: Int) =
+                TdApi.Notification(
+                    id,
+                    0,
+                    false,
+                    TdApi.NotificationTypeNewPushMessage(
+                        10L + id,
+                        TdApi.MessageSenderUser(42),
+                        "Ada",
+                        false,
+                        TdApi.PushMessageContentText("Big spoiler ahead", false),
+                    ),
+                )
+            harness.client.emit(updateNotificationGroup(groupId = 9, chatId = 200, added = listOf(push(1))))
+            harness.client.emit(
+                updateNotificationGroup(
+                    groupId = 10,
+                    chatId = 200,
+                    type = TdApi.NotificationGroupTypeMentions(),
+                    added = listOf(push(2)),
+                ),
+            )
+            runCurrent()
+
+            assertEquals(
+                listOf("Message with a muted word"),
+                checkNotNull(harness.posted(9)).messages().map { it.text.toString() },
+            )
+            assertEquals(
+                listOf("Big spoiler ahead"),
+                checkNotNull(harness.posted(10)).messages().map { it.text.toString() },
+            )
+        }
+
+    private fun groupWith(
+        id: Int,
+        chatId: Long,
+        notificationId: Int,
+    ) = updateNotificationGroup(
+        groupId = id,
+        chatId = chatId,
+        added =
+            listOf(
+                messageNotification(
+                    id = notificationId,
+                    message = message(id = 10L + notificationId, chatId = chatId, content = messageText("Hi")),
+                ),
+            ),
+    )
+
+    private fun conversationTitleOf(notification: Notification): String =
+        checkNotNull(NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification))
+            .conversationTitle
+            .toString()
+
+    @Test
     fun `a private chat's messages each keep their lines, not one paragraph`() =
         runTest {
             val harness = started()
@@ -303,6 +455,30 @@ class NotificationRendererTest {
         }
 
     @Test
+    fun `the summary is posted again only when what it says changes`() =
+        runTest {
+            val harness = started()
+            harness.client.emit(updateNotificationGroup(added = listOf(messageNotification(id = 1))))
+            runCurrent()
+            val summary = harness.summary()
+
+            // The chat's notification changes, and the count under the summary stays 1.
+            harness.client.emit(
+                updateNotificationGroup(
+                    added = listOf(messageNotification(id = 2)),
+                    removed = listOf(1),
+                    totalCount = 1,
+                ),
+            )
+            runCurrent()
+            assertSame(summary, harness.summary())
+
+            harness.client.emit(updateNotificationGroup(added = listOf(messageNotification(id = 3)), totalCount = 2))
+            runCurrent()
+            assertNotSame(summary, harness.summary())
+        }
+
+    @Test
     fun `a group TDLib removes is cancelled, and the summary with the last one`() =
         runTest {
             val harness = started()
@@ -402,6 +578,96 @@ class NotificationRendererTest {
 
             assertNotSame(shown, next.posted(7))
             assertEquals(Notification.GROUP_ALERT_SUMMARY, next.posted(7)!!.groupAlertBehavior)
+        }
+
+    @Test
+    fun `a restored group that changed is posted again only after the first frame`() =
+        runTest {
+            val earlier = started()
+            earlier.client.emit(updateActiveNotifications(notificationGroup(groupId = 7, chatId = 100)))
+            runCurrent()
+            val shown = earlier.posted(7)!!
+
+            val firstFrame = FirstFrameGate()
+            val next = started(NotificationsHarness(this, firstFrame = firstFrame))
+            val changed = notificationGroup(groupId = 7, chatId = 100).apply { totalCount = 3 }
+            next.client.emit(updateActiveNotifications(changed))
+            runCurrent()
+            assertSame(shown, next.posted(7))
+
+            firstFrame.open()
+            runCurrent()
+            assertNotSame(shown, next.posted(7))
+        }
+
+    @Test
+    fun `groups swiped away stay away at a cold start, though TDLib restores them before it hears of the swipe`() =
+        runTest {
+            // The user swiped the summary away while no process ran: Android started one for the swipes, whose
+            // receiver kept them before their work began to wait for TDLib.
+            val harness = NotificationsHarness(this)
+            harness.dismissed.record(slot = 0, groupId = 7, maxNotificationId = 1)
+            harness.dismissed.record(slot = 0, groupId = 8, maxNotificationId = 2)
+            started(harness)
+
+            // TDLib, started for the work, restores every group it still counts as active.
+            harness.client.emit(
+                updateActiveNotifications(
+                    notificationGroup(groupId = 7, chatId = 100, notifications = listOf(messageNotification(id = 1))),
+                    notificationGroup(groupId = 8, chatId = 300, notifications = listOf(messageNotification(id = 2))),
+                ),
+            )
+            runCurrent()
+
+            assertNull(harness.posted(7))
+            assertNull(harness.posted(8))
+            assertNull(harness.summary())
+
+            // The swipes reach TDLib, which removes the groups: nothing showed, and nothing is held back any more.
+            harness.client.emit(updateNotificationGroup(groupId = 7, chatId = 100, removed = listOf(1)))
+            harness.client.emit(updateNotificationGroup(groupId = 8, chatId = 300, removed = listOf(2)))
+            runCurrent()
+
+            assertEquals(0, harness.count())
+            assertFalse(harness.dismissed.has(slot = 0, groupId = 7))
+            assertFalse(harness.dismissed.has(slot = 0, groupId = 8))
+        }
+
+    @Test
+    fun `restored groups Android no longer shows are posted apart, not all at once`() =
+        runTest {
+            val harness = started()
+            harness.client.emit(
+                updateActiveNotifications(
+                    notificationGroup(groupId = 7, chatId = 100, notifications = listOf(messageNotification(id = 1))),
+                    notificationGroup(groupId = 8, chatId = 300, notifications = listOf(messageNotification(id = 2))),
+                ),
+            )
+            runCurrent()
+            assertEquals(1, listOfNotNull(harness.posted(7), harness.posted(8)).size)
+
+            advanceTimeBy(AccountNotificationRenderer.RESTORED_POST_SPACING)
+            runCurrent()
+            assertNotNull(harness.posted(7))
+            assertNotNull(harness.posted(8))
+        }
+
+    @Test
+    fun `channels nothing posts to any more go only after the first frame`() =
+        runTest {
+            val firstFrame = FirstFrameGate()
+            val harness = NotificationsHarness(this, firstFrame = firstFrame)
+            val manager = harness.context.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(
+                NotificationChannel("calls", "Calls", NotificationManager.IMPORTANCE_HIGH),
+            )
+            started(harness)
+            assertFalse(shadowOf(manager).isChannelDeleted("calls"))
+
+            firstFrame.open()
+            runCurrent()
+
+            assertTrue(shadowOf(manager).isChannelDeleted("calls"))
         }
 
     @Test

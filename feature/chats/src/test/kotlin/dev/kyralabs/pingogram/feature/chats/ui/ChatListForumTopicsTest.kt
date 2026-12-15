@@ -7,6 +7,10 @@ import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.chat
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.supergroup
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -156,6 +160,49 @@ class ChatListForumTopicsTest : ChatListViewModelHarness() {
 
             assertTrue(forumTopics.requested.isEmpty())
         }
+
+    @Test
+    fun `a forum coming on screen asks for its own topics and leaves the other forums' as they are`() =
+        runTest {
+            setForums(FORUM, OTHER_FORUM)
+            chats.setChats(ChatListType.Main, forum(FORUM, unreadCount = 5), forum(OTHER_FORUM, unreadCount = 5))
+            forumTopics.unreadTopics.value = mapOf(FORUM to 2, OTHER_FORUM to 1)
+            val viewModel = viewModel()
+            send(viewModel, ChatListEvent.RowsShown(setOf(FORUM)))
+            val states = statesOf(viewModel)
+
+            send(viewModel, ChatListEvent.RowsShown(setOf(OTHER_FORUM)))
+
+            // TDLib keeps a forum's topics only while it is observed: observed again, it loads them again.
+            assertEquals(listOf(FORUM, OTHER_FORUM), forumTopics.requested)
+            assertTrue(states.all { it.itemOf(FORUM).unreadTopicCount == 2 })
+            assertEquals(1, viewModel.item(OTHER_FORUM).unreadTopicCount)
+        }
+
+    @Test
+    fun `a forum coming on screen changes no state until its topics come`() =
+        runTest {
+            setForums(FORUM, OTHER_FORUM)
+            chats.setChats(ChatListType.Main, forum(FORUM, unreadCount = 5), forum(OTHER_FORUM, unreadCount = 5))
+            forumTopics.unreadTopics.value = mapOf(FORUM to 2)
+            val viewModel = viewModel()
+            send(viewModel, ChatListEvent.RowsShown(setOf(FORUM)))
+            val states = statesOf(viewModel)
+
+            send(viewModel, ChatListEvent.RowsShown(setOf(OTHER_FORUM)))
+
+            // The state as it was, and nothing new for the screen to compose.
+            assertEquals(1, states.size)
+        }
+
+    /** The states [viewModel] holds from now on, the current one first. */
+    private fun TestScope.statesOf(viewModel: ChatListViewModel): List<ChatListUiState> {
+        val states = mutableListOf<ChatListUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.toList(states) }
+        return states
+    }
+
+    private fun ChatListUiState.itemOf(id: Long) = (content as ChatListContent.Content).items.single { it.id == id }
 
     private companion object {
         const val FORUM = 7L

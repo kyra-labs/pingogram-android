@@ -4,10 +4,13 @@
     python3 tools/benchmark/compare.py RESULTS... [--baseline FILE] [--budgets FILE] [--write-baseline FILE]
 
 RESULTS are the *-benchmarkData.json files of a run, or directories holding them (searched recursively), e.g.
-benchmark/build/outputs/connected_android_test_additional_output/. It fails (exit code 1) when a benchmark misses a
-budget of benchmark/budgets.json, or when a time is more than 10% above the baseline of the same benchmark (default:
-the baseline in benchmark/baselines/ named after the device of the run, or the only one there). --write-baseline writes the
-run as a new baseline instead of checking regressions; budgets are checked either way.
+benchmark/build/outputs/connected_android_test_additional_output/, or a baseline file (benchmark/baselines/*.json) to
+check its figures against the budgets. It fails (exit code 1) when a benchmark misses a
+budget of benchmark/budgets.json, or when a time or a memory figure (dumpsys meminfo's kB) is more than 10% above the
+baseline of the same benchmark (default: the baseline in benchmark/baselines/ named after the device of the run, or the
+only one there). --write-baseline writes the run as a new baseline instead of checking regressions; budgets are checked
+either way. A benchmark whose class has budgets but whose test matches no budget key (a renamed test) is a warning.
+The scroll benchmarks' frame CPU P90 is printed but fails nothing (docs/adr/0051-scroll-p90-informational.md).
 
 Only the Python standard library; nothing is sent anywhere.
 """
@@ -28,6 +31,15 @@ REGRESSION = 0.10
 
 # Frames whose CPU time is above this count against "0 frames > 32 ms" (docs/PERFORMANCE.md §1).
 LONG_FRAME_MS = 32.0
+
+# Frames more than this late are stutter, the frames a user sees as a hitch
+# (docs/adr/0042-stutter-instead-of-late-frames.md).
+STUTTER_MS = 16.0
+
+# Reported for the scroll benchmarks, never a failure: it counts the RenderThread's wait for a display buffer
+# (docs/adr/0051-scroll-p90-informational.md).
+SCROLL_CLASS_SUFFIX = "ScrollBenchmark"
+REPORTED_SCROLL_KEY = "frameDurationCpuMs.P90"
 
 
 def result_files(paths):
@@ -57,6 +69,7 @@ def flatten(benchmark):
             values[metric + ".over32msFrames"] = float(sum(1 for v in samples if v > LONG_FRAME_MS))
         if samples and metric == "frameOverrunMs":
             values[metric + ".latePercent"] = 100.0 * sum(1 for v in samples if v > 0) / len(samples)
+            values[metric + ".stutterPercent"] = 100.0 * sum(1 for v in samples if v > STUTTER_MS) / len(samples)
     return values
 
 
@@ -67,6 +80,11 @@ def read_run(files):
     for path in files:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
+        if isinstance(data.get("benchmarks"), dict):
+            # A baseline written by --write-baseline: its figures are already flat.
+            benchmarks.update(data["benchmarks"])
+            devices.add(data.get("device") or "unknown device")
+            continue
         build = data.get("context", {}).get("build", {})
         devices.add(" ".join(filter(None, [build.get("brand"), build.get("model")])) or "unknown device")
         for benchmark in data.get("benchmarks", []):
@@ -91,9 +109,36 @@ def default_baseline(devices):
 def is_time(key):
     """Whether [key] is a time compared for regressions: start times, frame time percentiles and trace sections."""
     statistic = key.rsplit(".", 1)[-1]
-    if key.startswith("frameOverrunMs") or statistic in ("over32msFrames", "latePercent"):
+    if key.startswith("frameOverrunMs") or statistic in ("over32msFrames", "latePercent", "stutterPercent"):
         return False
     return key.split(".")[0].endswith("Ms")
+
+
+def is_reported(name, key):
+    """Whether [key] of benchmark [name] is printed but never fails a run: a scroll benchmark's frame CPU P90."""
+    return key == REPORTED_SCROLL_KEY and name.split(".", 1)[0].endswith(SCROLL_CLASS_SUFFIX)
+
+
+def is_memory(key):
+    """Whether [key] is a memory figure compared for regressions: the App Summary of dumpsys meminfo, in kB."""
+    return key.split(".")[0].endswith("Kb")
+
+
+def frame_lines(benchmarks):
+    """Each scrolling benchmark's late and stutter shares, as lines to print: late frames are reported, not budgeted,
+    and so is a scroll benchmark's frame CPU P90."""
+    lines = []
+    for name, values in sorted(benchmarks.items()):
+        late = values.get("frameOverrunMs.latePercent")
+        stutter = values.get("frameOverrunMs.stutterPercent")
+        if late is not None and stutter is not None:
+            p90 = values.get(REPORTED_SCROLL_KEY)
+            reported = ""
+            if p90 is not None and is_reported(name, REPORTED_SCROLL_KEY):
+                reported = "P90 %.1f ms (reported), " % p90
+            line = "%s: %s%.1f%% late, %.2f%% stutter (> %g ms late)"
+            lines.append(line % (name, reported, late, stutter, STUTTER_MS))
+    return lines
 
 
 def check_budgets(benchmarks, budgets):
@@ -113,6 +158,17 @@ def check_budgets(benchmarks, budgets):
     return misses
 
 
+def unbudgeted(benchmarks, budgets):
+    """The benchmarks no budget key matches although their class has budgets: a test renamed, or a mode left out."""
+    patterns = [p for p in budgets if not p.startswith("_")]
+    classes = {p.split(".", 1)[0] for p in patterns}
+    return [
+        name
+        for name in sorted(benchmarks)
+        if name.split(".", 1)[0] in classes and not any(fnmatch.fnmatchcase(name, p) for p in patterns)
+    ]
+
+
 def check_regressions(benchmarks, baseline):
     """The regressions of the run against [baseline], as lines to print, and the comparisons made."""
     regressions = []
@@ -123,10 +179,13 @@ def check_regressions(benchmarks, baseline):
             continue
         for key, value in sorted(values.items()):
             before = recorded.get(key)
-            if before is None or not is_time(key) or before <= 0:
+            if before is None or not (is_time(key) or is_memory(key)) or before <= 0:
                 continue
             change = value / before - 1
             line = "%s: %s %.1f -> %.1f (%+.0f%%)" % (name, key, before, value, 100 * change)
+            if is_reported(name, key):
+                compared.append(line + " (reported, not checked)")
+                continue
             compared.append(line)
             if change > REGRESSION:
                 regressions.append(line)
@@ -148,10 +207,17 @@ def main(argv):
         return 2
     benchmarks, devices = read_run(files)
     print("Run: %d benchmarks from %d files, on %s." % (len(benchmarks), len(files), ", ".join(devices)))
+    frames = frame_lines(benchmarks)
+    if frames:
+        print("\nFrames:")
+        for line in frames:
+            print("  " + line)
 
     with open(args.budgets, encoding="utf-8") as f:
         budgets = json.load(f)
     misses = check_budgets(benchmarks, budgets)
+    for name in unbudgeted(benchmarks, budgets):
+        print("\nWarning: %s matches no budget key, though its class has budgets." % name)
 
     failed = False
     if misses:

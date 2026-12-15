@@ -5,20 +5,30 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatType
+import dev.kyralabs.pingogram.core.domain.model.FoundMessage
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.SendingState
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
+import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
+import dev.kyralabs.pingogram.core.domain.repository.MentionRepository
+import dev.kyralabs.pingogram.core.domain.repository.UnansweredDismissalRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeKeywordAlertsRepository
 import dev.kyralabs.pingogram.core.testing.FakeKeywordHitRepository
+import dev.kyralabs.pingogram.core.testing.FakeLocalChatNamesRepository
+import dev.kyralabs.pingogram.core.testing.FakeMutedWordsRepository
 import dev.kyralabs.pingogram.core.testing.FakeShownChatListRepository
+import dev.kyralabs.pingogram.core.testing.FakeUnansweredDismissalRepository
+import dev.kyralabs.pingogram.core.testing.FakeUnansweredSettingsRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.ME
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.NOW
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.message
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChats
 import dev.kyralabs.pingogram.feature.chats.ui.keyword.KeywordAlertChats
+import dev.kyralabs.pingogram.feature.chats.ui.unanswered.UnansweredChats
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.setMain
@@ -51,6 +62,7 @@ abstract class ChatListViewModelHarness {
     protected val chatLock = FakeChatLockRepository()
     protected val archiveRow = FakeArchiveRowRepository()
     protected val archiveSettings = FakeArchiveSettingsRepository()
+    protected val mentions = FakeChatMentionRepository()
     protected val communities = FakeCommunityRepository()
     protected val forumTopics = FakeForumTopicRepository()
     protected val chatListSettings = FakeChatListSettingsRepository()
@@ -58,7 +70,17 @@ abstract class ChatListViewModelHarness {
     protected val keywordAlerts = FakeKeywordAlertsRepository()
     protected val clock = FakeWallClock(NOW)
     protected val timePatterns = FakeTimePatterns()
+    protected val localNames = FakeLocalChatNamesRepository()
+    protected val mutedWords = FakeMutedWordsRepository()
+    protected val unanswered = FakeUnansweredSettingsRepository()
+    protected val unansweredDismissals = FakeUnansweredDismissalRepository()
     protected val savedState = SavedStateHandle()
+
+    /** Where [createViewModel] reads the names on this phone: [localNames], unless a test holds them back. */
+    protected open val localChatNames: LocalChatNamesRepository get() = localNames
+
+    /** Where [createViewModel] reads Unanswered's dismissals: [unansweredDismissals], unless a test holds them back. */
+    protected open val dismissals: UnansweredDismissalRepository get() = unansweredDismissals
 
     @BeforeEach
     fun setUp() {
@@ -88,6 +110,7 @@ abstract class ChatListViewModelHarness {
         kind = kind,
         savedStateHandle = handle,
         chatRepository = chats,
+        chatCounts = FakeChatCountRepository(chats, chatLock),
         userRepository = users,
         groupRepository = groups,
         secretChatRepository = secretChats,
@@ -96,16 +119,26 @@ abstract class ChatListViewModelHarness {
         chatLock = chatLock,
         archiveRowRepository = archiveRow,
         archiveSettingsRepository = archiveSettings,
+        mentionRepository = mentions,
         communityRepository = communities,
         forumTopicRepository = forumTopics,
         catchUpChats = CatchUpChats(chats, chatListSettings, chatLock),
+        unansweredChats = UnansweredChats(chats, users, chatLock, dismissals, unanswered, clock),
         keywordChats = KeywordAlertChats(chats, keywordHits, keywordAlerts, chatLock),
         shownLists = shownLists,
+        localChatNames = localChatNames,
+        mutedWords = mutedWords,
         clock = clock,
         timePatterns = timePatterns,
         dispatcher = StandardTestDispatcher(testScheduler),
         locale = { Locale.US },
     )
+
+    /** Runs what is due once the counts' pace ([COUNT_PACE]) has passed, so the last count changed shows. */
+    protected fun TestScope.afterCountPace() {
+        advanceTimeBy(COUNT_PACE)
+        runCurrent()
+    }
 
     protected fun TestScope.send(
         viewModel: ChatListViewModel,
@@ -163,5 +196,17 @@ abstract class ChatListViewModelHarness {
         const val GROUP = 50L
         const val OTHER_GROUP = 51L
         val BASIC_GROUP = ChatType.BasicGroup(basicGroupId = 8)
+    }
+
+    protected class FakeChatMentionRepository : MentionRepository {
+        var markAllReadCalls = 0
+        var markAllReadResult: Outcome<Unit> = Outcome.Success(Unit)
+
+        override suspend fun mentions() = Outcome.Success(persistentListOf<FoundMessage>())
+
+        override suspend fun markAllRead(): Outcome<Unit> {
+            markAllReadCalls++
+            return markAllReadResult
+        }
     }
 }

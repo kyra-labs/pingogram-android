@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -66,6 +65,7 @@ import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.component.topOnly
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.component.withTop
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.preview.PingogramVariantPreviews
@@ -73,6 +73,8 @@ import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.profile.R
+import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteGroup
+import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteSlot
 import dev.kyralabs.pingogram.feature.profile.ui.preview.ProfilePreviewData
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -110,11 +112,13 @@ internal fun ProfileScreen(
     modifier: Modifier = Modifier,
     onEditContact: (() -> Unit)? = null,
     onExportChat: (() -> Unit)? = null,
+    onChatWallpaper: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     twoPanes: Boolean = rememberTwoPanes(),
     gridState: LazyGridState = rememberLazyGridState(),
     stories: ProfileStoriesSlot? = null,
     profileMusic: ProfileMusicSlot? = null,
+    notes: ChatNoteSlot? = null,
 ) {
     val person = (state as? ProfileUiState.Content)?.takeUnless { it.actions.isBot || it.isDeletedAccount }
     // Bots and deleted accounts keep no stories.
@@ -128,8 +132,10 @@ internal fun ProfileScreen(
             mediaActions,
             onEditContact,
             onExportChat,
+            onChatWallpaper,
             storiesTab,
             profileMusic,
+            notes,
         )
     if (twoPanes) {
         ProfilePanes(page, onBack, snackbarHostState, modifier, gridState)
@@ -147,8 +153,11 @@ internal class ProfilePageParts(
     val mediaActions: SharedMediaActions,
     val onEditContact: (() -> Unit)?,
     val onExportChat: (() -> Unit)? = null,
+    val onChatWallpaper: (() -> Unit)? = null,
     val stories: StoriesTab? = null,
     val profileMusic: ProfileMusicSlot? = null,
+    /** "On this phone" (`REQUIREMENTS.md` FR-X20); the route gives it to bots and people who are not contacts. */
+    val notes: ChatNoteSlot? = null,
 )
 
 /**
@@ -332,9 +341,17 @@ private fun LazyGridScope.profileItems(
         }
     }
     val actions = state.actions
+    page.notes?.let { notes ->
+        if (notes.state.shown) {
+            fullWidth(key = NOTES, inset = inset, motion = motion) {
+                ChatNoteGroup(notes.state, notes.onEvent, Modifier.padding(top = MaterialTheme.spacing.extraLarge))
+            }
+        }
+    }
     val hasMore =
         (actions.contact != null && page.onEditContact != null) ||
             page.onExportChat != null ||
+            page.onChatWallpaper != null ||
             actions.isBlocked != null ||
             actions.canReport
     if (hasMore) {
@@ -345,6 +362,7 @@ private fun LazyGridScope.profileItems(
                 modifier = Modifier.padding(top = MaterialTheme.spacing.extraLarge),
                 onEditContact = page.onEditContact,
                 onExportChat = page.onExportChat,
+                onChatWallpaper = page.onChatWallpaper,
             )
         }
     }
@@ -391,7 +409,7 @@ private fun LazyGridScope.fullWidth(
     }
 }
 
-/** Why the profile cannot show: an [EmptyState] on `Cookie4Sided` in `errorContainer`, with "Try again". */
+/** Why the profile cannot show: an [EmptyState] with the error scene (s06), with "Try again". */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProfileError(
@@ -399,15 +417,11 @@ private fun ProfileError(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
     EmptyState(
-        illustration = MaterialShapes.Cookie4Sided,
-        icon = UiR.drawable.ic_error,
+        scene = Illustrations.s06,
         title = stringResource(R.string.profile_error_title),
         body = if (error == DomainError.NotFound) stringResource(R.string.profile_not_found_body) else errorText(error),
         modifier = modifier,
-        containerColor = colors.errorContainer,
-        iconColor = colors.onErrorContainer,
         action = {
             Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.profile_retry), style = MaterialTheme.typography.labelLargeEmphasized)
@@ -423,6 +437,7 @@ private const val ACTIONS = "actions"
 private const val DELETED = "deleted"
 private const val STRANGER = "stranger"
 private const val PHOTOS = "photos"
+private const val NOTES = "notes"
 private const val INFO = "info"
 private const val MORE = "more"
 private const val MEDIA_HEADER = "media-header"

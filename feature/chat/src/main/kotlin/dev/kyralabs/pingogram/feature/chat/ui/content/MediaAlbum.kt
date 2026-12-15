@@ -34,8 +34,9 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaBounds
 import dev.kyralabs.pingogram.feature.chat.R
-import dev.kyralabs.pingogram.feature.chat.ui.MediaDownloads
+import dev.kyralabs.pingogram.feature.chat.ui.BubbleDownloads
 import dev.kyralabs.pingogram.feature.chat.ui.attach.MessageUpload
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
@@ -73,7 +74,7 @@ internal fun MediaAlbum(
     messageIds: ImmutableList<Long> = persistentListOf(),
     uploads: ImmutableMap<Long, MessageUpload> = persistentMapOf(),
     onCancelUpload: (messageId: Long) -> Unit = {},
-    downloads: MediaDownloads = MediaDownloads(),
+    downloads: BubbleDownloads = BubbleDownloads.Automatic,
     onDownload: (fileId: Int) -> Unit = {},
     onCancelDownload: (fileId: Int) -> Unit = {},
 ) {
@@ -103,7 +104,7 @@ internal fun MediaAlbum(
                             messageId = messageId ?: 0L,
                             shape = itemShape,
                             enabled = messageId != null && item.opensInViewer,
-                        ).clip(itemShape)
+                        ).clipCorners(itemShape)
                         .clickable(onClickLabel = openLabel) { onOpen(index) },
                 ) {
                     AlbumItem(
@@ -122,7 +123,8 @@ internal fun MediaAlbum(
                 }
             }
         },
-        modifier = modifier.clip(shape),
+        // No clip of its own: each item clips itself, the album's outer corners included, and the gaps draw nothing.
+        modifier = modifier,
         measurePolicy = remember(layout) { AlbumMeasurePolicy(layout) },
     )
 }
@@ -209,7 +211,7 @@ private fun albumAspectRatio(item: MessageContent): Float {
 
 /** How an album's photos download: [MediaAlbum]'s parameters of the same names. */
 private class AlbumDownloads(
-    val downloads: MediaDownloads,
+    val downloads: BubbleDownloads,
     val onDownload: (fileId: Int) -> Unit,
     val onCancelDownload: (fileId: Int) -> Unit,
 )
@@ -227,7 +229,7 @@ private fun AlbumItem(
             PhotoImage(
                 photo = item.photo,
                 displaySize = displaySize,
-                hidden = item.hasSpoiler || item.isSecret,
+                hidden = item.hasSpoiler || item.isSecret || LocalPrivacyHidden.current,
                 modifier = modifier.semantics { contentDescription = description },
                 downloads = downloads.downloads,
                 onDownload = downloads.onDownload,
@@ -238,7 +240,7 @@ private fun AlbumItem(
         is MessageContent.Video -> {
             AlbumVideo(
                 still = item.video.still(),
-                hidden = item.hasSpoiler || item.isSecret,
+                hidden = item.hasSpoiler || item.isSecret || LocalPrivacyHidden.current,
                 displaySize = displaySize,
                 kind = stringResource(UiR.string.preview_video),
                 label = mediaDurationText(item.video.duration),
@@ -250,7 +252,7 @@ private fun AlbumItem(
             val gif = stringResource(UiR.string.preview_gif)
             AlbumVideo(
                 still = item.animation.still(),
-                hidden = item.hasSpoiler || item.isSecret,
+                hidden = item.hasSpoiler || item.isSecret || LocalPrivacyHidden.current,
                 displaySize = displaySize,
                 kind = gif,
                 label = gif,

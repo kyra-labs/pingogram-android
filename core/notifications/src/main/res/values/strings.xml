@@ -14,6 +14,8 @@
     <!-- The incoming call notification's text, under the caller's name. -->
     <string name="call_notification_incoming">Incoming voice call</string>
     <string name="call_notification_incoming_focus">Incoming call · Focus is on</string>
+    <string name="call_notification_incoming_video">Incoming video call</string>
+    <string name="call_notification_incoming_video_focus">Incoming video call · Focus is on</string>
     <!-- The name of a voice chat's notification while its chat's title is not known yet. -->
     <string name="call_notification_voice_chat">Voice chat</string>
     <string name="call_notification_stop_sharing">Stop sharing</string>
@@ -30,8 +32,32 @@
     <string name="reminder_notification_locked">A message in a locked chat</string>
     <string name="reminder_action_open">Open</string>
     <string name="reminder_action_snooze">Snooze 1 h</string>
+    <!-- A birthday reminder the user set on the Birthdays page (FR-X18). %1$s is the contact's name. -->
+    <string name="birthday_notification_title">%1$s\'s birthday</string>
+    <string name="birthday_notification_title_unnamed">A birthday today</string>
+    <string name="birthday_notification_text">Today is their birthday. Send them a message?</string>
     <string name="notification_channel_keyword_alerts">Keyword alerts</string>
     <string name="notification_channel_keyword_alerts_description">Messages with your keyword alert words from muted chats, matched on this phone.</string>
+    <string name="notification_channel_daily_digest">Daily digest</string>
+    <string name="notification_channel_daily_digest_description">One quiet morning summary of your unread chats, mentions and reminders.</string>
+    <!-- The Daily digest (FR-X23): its counts, joined with " · ", over up to five chat names. -->
+    <plurals name="daily_digest_unread">
+        <item quantity="one">%d unread chat</item>
+        <item quantity="other">%d unread chats</item>
+    </plurals>
+    <plurals name="daily_digest_mentions">
+        <item quantity="one">%d mentions you</item>
+        <item quantity="other">%d mention you</item>
+    </plurals>
+    <plurals name="daily_digest_reminders">
+        <item quantity="one">%d reminder today</item>
+        <item quantity="other">%d reminders today</item>
+    </plurals>
+    <string name="daily_digest_text">Tap to catch up</string>
+    <plurals name="daily_digest_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
     <!-- A keyword alert's subtext, beside the app's name: the word that matched, and that its chat is muted (alerts come for muted chats only). -->
     <string name="keyword_alert_subtext">Keyword: %1$s · muted</string>
     <string name="keyword_alert_open">Open</string>

@@ -6,6 +6,9 @@ import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.TopicColor
 import dev.kyralabs.pingogram.core.ui.R
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
+import dev.kyralabs.pingogram.core.ui.component.DeleteDialog
+import dev.kyralabs.pingogram.core.ui.component.DeleteForEveryone
+import dev.kyralabs.pingogram.core.ui.component.DeleteKind
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.feature.chats.ui.ArchiveEntry
@@ -17,9 +20,6 @@ import dev.kyralabs.pingogram.feature.chats.ui.ChatListUiState
 import dev.kyralabs.pingogram.feature.chats.ui.ChatPreview
 import dev.kyralabs.pingogram.feature.chats.ui.ChatSelection
 import dev.kyralabs.pingogram.feature.chats.ui.CommunityEntry
-import dev.kyralabs.pingogram.feature.chats.ui.DeleteDialog
-import dev.kyralabs.pingogram.feature.chats.ui.DeleteForEveryone
-import dev.kyralabs.pingogram.feature.chats.ui.DeleteKind
 import dev.kyralabs.pingogram.feature.chats.ui.FolderTab
 import dev.kyralabs.pingogram.feature.chats.ui.HeaderAccount
 import dev.kyralabs.pingogram.feature.chats.ui.KEYWORD_ALERTS_FOLDER_ID

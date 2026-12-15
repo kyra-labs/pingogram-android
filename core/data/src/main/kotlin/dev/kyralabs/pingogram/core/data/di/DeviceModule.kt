@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.data.repository.AndroidNetworkRepository
 import dev.kyralabs.pingogram.core.data.repository.AndroidPickedPhotoRepository
 import dev.kyralabs.pingogram.core.data.repository.AndroidPickedSongRepository
 import dev.kyralabs.pingogram.core.data.repository.AndroidSharedStorageRepository
+import dev.kyralabs.pingogram.core.data.repository.AndroidWebViewSupportRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultAccountGraphs
 import dev.kyralabs.pingogram.core.data.repository.DefaultAppLockRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultAutoDownloadPolicy
@@ -30,6 +31,7 @@ import dev.kyralabs.pingogram.core.data.repository.DefaultDemoRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultDeviceAccountsRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultDevicePushRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultPowerSavingPolicy
+import dev.kyralabs.pingogram.core.data.repository.DocumentDownloadsFolderRepository
 import dev.kyralabs.pingogram.core.data.repository.InMemoryShownChatListRepository
 import dev.kyralabs.pingogram.core.data.transcription.AndroidVoiceTranscriber
 import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
@@ -46,6 +48,7 @@ import dev.kyralabs.pingogram.core.domain.repository.DeviceLanguageDetector
 import dev.kyralabs.pingogram.core.domain.repository.DeviceLocationRepository
 import dev.kyralabs.pingogram.core.domain.repository.DevicePushRepository
 import dev.kyralabs.pingogram.core.domain.repository.DeviceTextFinder
+import dev.kyralabs.pingogram.core.domain.repository.DownloadsFolderRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiCatalogRepository
 import dev.kyralabs.pingogram.core.domain.repository.NetworkRepository
 import dev.kyralabs.pingogram.core.domain.repository.PickedPhotoRepository
@@ -54,6 +57,7 @@ import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.ShownChatListRepository
 import dev.kyralabs.pingogram.core.domain.repository.VoiceTranscriber
+import dev.kyralabs.pingogram.core.domain.repository.WebViewSupportRepository
 
 /**
  * What belongs to the device rather than to an account (`docs/adr/0031-multiple-accounts.md`): the network, Battery
@@ -113,7 +117,13 @@ interface DeviceModule {
     fun sharedStorageRepository(repository: AndroidSharedStorageRepository): SharedStorageRepository
 
     @Binds
+    fun downloadsFolderRepository(repository: DocumentDownloadsFolderRepository): DownloadsFolderRepository
+
+    @Binds
     fun deviceLocationRepository(repository: AndroidDeviceLocationRepository): DeviceLocationRepository
+
+    @Binds
+    fun webViewSupportRepository(repository: AndroidWebViewSupportRepository): WebViewSupportRepository
 
     @Binds
     fun emojiCatalogRepository(repository: AndroidEmojiCatalogRepository): EmojiCatalogRepository

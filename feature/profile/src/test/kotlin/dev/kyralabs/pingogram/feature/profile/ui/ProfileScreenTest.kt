@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -26,8 +27,11 @@ import dev.kyralabs.pingogram.core.ui.text.LocalPhoneNumbersHidden
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.profile.R
+import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteSlot
+import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteUiState
 import dev.kyralabs.pingogram.feature.profile.ui.preview.ProfilePreviewData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +53,7 @@ class ProfileScreenTest {
     private val mediaEvents = mutableListOf<SharedMediaEvent>()
     private val opened = mutableListOf<String>()
     private var editedContacts = 0
+    private var wallpapersOpened = 0
 
     private fun setScreen(
         state: ProfileUiState = ProfilePreviewData.content,
@@ -57,6 +62,8 @@ class ProfileScreenTest {
         numbersHidden: Boolean = false,
         stories: ProfileStoriesSlot? = null,
         profileMusic: ProfileMusicSlot? = null,
+        withChatWallpaper: Boolean = false,
+        notes: ChatNoteSlot? = null,
     ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
@@ -76,10 +83,29 @@ class ProfileScreenTest {
                         onEditContact = if (withContactEditor) ({ editedContacts++ }) else null,
                         stories = stories,
                         profileMusic = profileMusic,
+                        onChatWallpaper = if (withChatWallpaper) ({ wallpapersOpened++ }) else null,
+                        notes = notes,
                     )
                 }
             }
         }
+    }
+
+    @Test
+    fun `the rows on this phone show the name and note the route gives the page`() {
+        val notes = ChatNoteSlot(ChatNoteUiState(shown = true, name = "Dev from the meetup"), onEvent = {})
+        setScreen(ProfilePreviewData.stranger, ProfilePreviewData.emptyMedia, notes = notes)
+
+        composeRule.onNodeWithText("Dev from the meetup").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `bots and people who are not contacts get the rows on this phone, contacts and oneself do not`() {
+        assertTrue(hasLocalNotes(ProfilePreviewData.stranger))
+        assertTrue(hasLocalNotes(ProfilePreviewData.bot))
+        assertFalse(hasLocalNotes(ProfilePreviewData.withNote))
+        assertFalse(hasLocalNotes(ProfilePreviewData.content.copy(actions = ProfileActions(isSelf = true))))
+        assertFalse(hasLocalNotes(ProfilePreviewData.deleted))
     }
 
     private fun string(
@@ -160,6 +186,20 @@ class ProfileScreenTest {
             composeRule.onNode(avatar).assertIsDisplayed()
             composeRule.onNode(message).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun `the header lays out the name once, on the row that shows`() {
+        setScreen(profileMusic = { _, _, _ -> })
+
+        fun names() = composeRule.onAllNodesWithText("Ada Lovelace", useUnmergedTree = true).fetchSemanticsNodes().size
+
+        assertEquals("at rest", 1, names())
+
+        composeRule.onNodeWithTag(PROFILE_GRID_TEST_TAG).performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+
+        assertEquals("collapsed", 1, names())
     }
 
     @Test
@@ -280,6 +320,25 @@ class ProfileScreenTest {
         composeRule.onNode(hasContentDescription(string(R.string.profile_copy_phone))).performClick()
 
         assertEquals(listOf(ProfileEvent.CopyPhone), events)
+    }
+
+    @Test
+    fun `where the app has the page, a row opens the chat's own wallpaper`() {
+        setScreen(withChatWallpaper = true)
+
+        scrollTo(string(R.string.profile_chat_wallpaper))
+        composeRule.onNodeWithText(string(R.string.profile_chat_wallpaper)).performClick()
+
+        assertEquals(1, wallpapersOpened)
+        composeRule.assertAccessible()
+    }
+
+    @Test
+    fun `without the chat wallpaper page the row is left out`() {
+        setScreen()
+
+        scrollTo(string(R.string.profile_report))
+        composeRule.onNodeWithText(string(R.string.profile_chat_wallpaper)).assertDoesNotExist()
     }
 
     @Test

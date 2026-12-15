@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.ItemMotion
@@ -63,6 +64,7 @@ import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.plusBottom
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.spokenList
@@ -70,7 +72,6 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.profile.R
-import dev.kyralabs.pingogram.feature.profile.chatinfo.ConfirmationDialog
 import dev.kyralabs.pingogram.feature.profile.chatinfo.InfoPageBody
 import dev.kyralabs.pingogram.feature.profile.chatinfo.InfoPageScaffold
 import dev.kyralabs.pingogram.feature.profile.ui.ProfileSectionHeader
@@ -84,8 +85,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * what the user is in it, then for its members [CommunityActions]; then, for those who may change the list, the
  * requests to add a chat ([AddChatRequestRow]); then "Chats in this community" with their count over the chats as one
  * segmented group ([CommunityChatRow]) and a footer. "Community options" in the top bar opens an expressive menu, and
- * [CommunityAddChatsSheet] adds chats. Loading is a delayed indicator, a failure an [EmptyState] on `Cookie4Sided` with
- * "Try again".
+ * [CommunityAddChatsSheet] adds chats. Loading is a delayed indicator, a failure an [EmptyState] with the error scene
+ * (s06) and "Try again".
  */
 @Composable
 internal fun CommunityScreen(
@@ -136,12 +137,9 @@ private fun CommunityError(
     onEvent: (CommunityEvent) -> Unit,
 ) {
     EmptyState(
-        illustration = MaterialShapes.Cookie4Sided,
-        icon = UiR.drawable.ic_error,
+        scene = Illustrations.s06,
         title = stringResource(R.string.community_error_title),
         body = errorText(state.error),
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        iconColor = MaterialTheme.colorScheme.onErrorContainer,
         action = {
             Button(onClick = { onEvent(CommunityEvent.Retry) }, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(R.string.profile_retry), style = MaterialTheme.typography.labelLargeEmphasized)

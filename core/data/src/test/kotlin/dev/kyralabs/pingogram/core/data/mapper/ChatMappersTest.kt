@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chat
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chatNotificationSettings
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chatPosition
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -34,7 +35,7 @@ class ChatMappersTest {
     private val groupChat = TdApi.ChatTypeBasicGroup(5)
 
     @Test
-    fun `a chat maps its id, title, counters, read state and flags`() {
+    fun `a chat maps its id, title, counters, read state, flags and the lists it belongs to`() {
         val tdChat =
             chat(
                 id = 100,
@@ -69,6 +70,7 @@ class ChatMappersTest {
                 hasProtectedContent = true,
                 messageAutoDeleteTime = 86_400,
                 permissions = ChatPermissions.All,
+                lists = persistentSetOf(ChatListType.Main),
             ),
             tdChat.toChat(noMutedScopes),
         )

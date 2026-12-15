@@ -8,6 +8,8 @@ import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.data.account.AccountRegistry
 import dev.kyralabs.pingogram.core.data.account.AccountRegistryFile
+import dev.kyralabs.pingogram.core.data.account.SignInHint
+import dev.kyralabs.pingogram.core.data.account.SignInHintFiles
 import dev.kyralabs.pingogram.core.demo.DemoClients
 import dev.kyralabs.pingogram.core.domain.model.AuthStep
 import dev.kyralabs.pingogram.core.tdlib.AccountSlot
@@ -15,6 +17,7 @@ import dev.kyralabs.pingogram.core.tdlib.AccountStorage
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import dev.kyralabs.pingogram.core.tdlib.TdlibClientFactory
+import dev.kyralabs.pingogram.core.tdlib.TdlibDirectories
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -32,10 +35,12 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.drinkless.tdlib.TdApi
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The accounts on the device and the one the screens show (`docs/adr/0031-multiple-accounts.md`). Each account has
@@ -46,7 +51,8 @@ import javax.inject.Singleton
  * Which accounts there are is in a small file ([AccountRegistryFile]), read on the IO dispatcher as the app starts
  * ([start]). Something that asks for [active] before then reads it itself, on its own thread: a millisecond's read,
  * where the activity comes 30–40 ms after the application's start, so in practice only tests do (Hilt's test
- * application never calls [start]).
+ * application never calls [start]). Only that read is under this object's lock: each account's graph is made outside
+ * it, the others' in the background, so the main thread asking for [active] waits for at most the active one's.
  *
  * The demo (`docs/adr/0034-demo-mode-for-store-review.md`) is a graph of its own beside the accounts, under
  * [AccountSlot.Demo]: while it is on ([isDemo]), [active] is its graph, so the screens show its sample chats, and the
@@ -60,6 +66,7 @@ class Accounts internal constructor(
     private val firstClient: TdlibClient,
     private val factory: AccountFactory,
     private val registryFile: AccountRegistryFile,
+    private val hints: SignInHintFiles,
     private val appScope: CoroutineScope,
     private val io: CoroutineDispatcher,
 ) {
@@ -74,6 +81,7 @@ class Accounts internal constructor(
         firstClient = firstClient,
         factory = factory,
         registryFile = AccountRegistryFile { context.noBackupFilesDir.resolve(AccountRegistryFile.FILE_NAME) },
+        hints = SignInHintFiles { slot -> context.noBackupFilesDir.resolve(SignInHintFiles.fileName(slot)) },
         appScope = appScope,
         io = io,
     )
@@ -92,8 +100,13 @@ class Accounts internal constructor(
         val previous: Int,
     )
 
-    // Changed only under this object's lock.
-    private val bySlot = mutableMapOf<AccountSlot, Account>()
+    // Changed only under this object's lock; each account made outside it, once ([account]).
+    private val bySlot = mutableMapOf<AccountSlot, Lazy<Account>>()
+
+    // Changed only under this object's lock: slots that left the device and are not free again until their client
+    // closed and their storage is deleted, so an account added meanwhile never signs in on the closing client or on
+    // what a slot left behind ([readRegistry]).
+    private val closing = mutableSetOf<Int>()
     private val loaded = CompletableDeferred<Unit>()
     private var registryRead = false
 
@@ -133,17 +146,45 @@ class Accounts internal constructor(
         appScope.launch(io) { readRegistry() }
     }
 
-    /** Reads which accounts there are, once, and starts them; whichever of [start] and [active] comes first. */
+    /**
+     * Reads which accounts there are, once, whichever of [start] and [active] comes first; then starts them in the
+     * background, off the caller's thread, which may be the main thread asking for [active].
+     *
+     * The other slots' storage is deleted then, before [add] can take one: a logout cut short by the process's end
+     * leaves it behind, as the registry drops the slot before its client closed ([remove]) and [closing] is kept in
+     * memory only.
+     */
     private fun readRegistry() {
-        synchronized(this) {
-            if (registryRead) return
-            registryRead = true
-            val registry = registryFile.read()
-            mutableRegistry.value = registry
-            mutableIsDemo.value = factory.isDemoOn()
-            registry.slots.forEach { account(AccountSlot(it)) }
-        }
+        val (registry, left) =
+            synchronized(this) {
+                if (registryRead) return
+                registryRead = true
+                val registry =
+                    registryFile.read().also {
+                        mutableRegistry.value = it
+                        mutableIsDemo.value = factory.isDemoOn()
+                    }
+                // The first slot's storage is the app's client's, which runs, signed in or not.
+                val others = (1 until AccountSlot.MAX_ACCOUNTS).filter { it !in registry.slots && it !in closing }
+                closing += others
+                registry to others
+            }
         loaded.complete(Unit)
+        appScope.launch(io) { registry.slots.forEach { account(AccountSlot(it)) } }
+        if (left.isNotEmpty()) appScope.launch(io) { left.forEach { deleteLeftStorage(AccountSlot(it)) } }
+    }
+
+    /**
+     * Deletes the storage [slot] kept though it left the device, if it kept any: deleting asks the Keystore too, which
+     * slots never used need not cost each start. Only then is the slot free again ([add]).
+     */
+    private fun deleteLeftStorage(slot: AccountSlot) {
+        try {
+            if (factory.hasStorage(slot)) factory.deleteStorage(slot)
+            hints.delete(slot)
+        } finally {
+            synchronized(this) { closing -= slot.index }
+        }
     }
 
     /** The first slot's account, which is always there, signed in or not; its client is the app's [TdlibClient]. */
@@ -158,8 +199,19 @@ class Accounts internal constructor(
         loaded.await()
     }
 
+    /**
+     * The shown account's sign-in hint (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`), read on the IO
+     * dispatcher once the registry is; none while the demo shows, which is no account.
+     */
+    suspend fun activeSignInHint(): SignInHint? {
+        awaitLoaded()
+        if (mutableIsDemo.value) return null
+        val slot = AccountSlot(mutableRegistry.value.active)
+        return withContext(io) { hints.read(slot) }
+    }
+
     /** Every account on the device, in [registry]'s order. */
-    fun all(): List<Account> = synchronized(this) { mutableRegistry.value.slots.map { account(AccountSlot(it)) } }
+    fun all(): List<Account> = mutableRegistry.value.slots.map { account(AccountSlot(it)) }
 
     /** Shows [slot]'s account, from the next screens on, and keeps it shown at the next start. */
     fun switchTo(slot: Int) {
@@ -170,22 +222,30 @@ class Accounts internal constructor(
         }
     }
 
-    /** Adds an account in a free slot, which signs in and is shown; returns its slot, or null when none is free. */
-    fun add(): Int? =
-        synchronized(this) {
-            val registry = mutableRegistry.value
-            val slot = (0 until AccountSlot.MAX_ACCOUNTS).firstOrNull { it !in registry.slots } ?: return null
-            mutableAdding.value = Adding(slot, previous = registry.active)
-            save(AccountRegistry(registry.slots + slot, active = slot))
-            account(AccountSlot(slot))
-            slot
-        }
+    /**
+     * Adds an account in a free slot, which signs in and is shown; returns its slot, or null when none is free. A slot
+     * still closing ([remove]) is not free.
+     */
+    fun add(): Int? {
+        val slot =
+            synchronized(this) {
+                val registry = mutableRegistry.value
+                val free =
+                    (0 until AccountSlot.MAX_ACCOUNTS).firstOrNull { it !in registry.slots && it !in closing }
+                        ?: return null
+                mutableAdding.value = Adding(free, previous = registry.active)
+                save(AccountRegistry(registry.slots + free, active = free))
+                free
+            }
+        account(AccountSlot(slot))
+        return slot
+    }
 
     /** Leaves the sign-in of the account being added: it goes, and the one shown before it shows again. */
     fun cancelAdding() {
         val adding = mutableAdding.value ?: return
         mutableAdding.value = null
-        val account = synchronized(this) { bySlot[AccountSlot(adding.slot)] }
+        val account = made(AccountSlot(adding.slot))
         remove(adding.slot, showInstead = adding.previous)
         // A slot that never signed in has nothing to log out of: closing its TDLib instance ends it.
         if (account != null && adding.slot != 0) appScope.launch { account.client.send(TdApi.Close()) }
@@ -209,17 +269,34 @@ class Accounts internal constructor(
                 if (registry.active != slot) registry.active else showInstead?.takeIf { it in others } ?: others.first()
             if (mutableAdding.value?.slot == slot) mutableAdding.value = null
             save(AccountRegistry(others, active))
+            if (slot != 0) closing += slot
         }
         if (slot != 0) appScope.launch { closeAndDelete(AccountSlot(slot)) }
     }
 
+    /**
+     * Waits for [slot]'s client to close, at most [CLOSE_TIMEOUT], then deletes its storage; only then is the slot free
+     * again ([add]). A client that never says it closed (TDLib stuck, the network gone mid-logout) does not keep the
+     * slot, nor the files of an account no longer on the device.
+     */
     private suspend fun closeAndDelete(slot: AccountSlot) {
-        val account = synchronized(this) { bySlot[slot] } ?: return
-        account.client.authState.first { it == AuthState.Closed }
-        synchronized(this) { bySlot.remove(slot) }
-        account.scope.cancel()
-        withContext(io) { factory.deleteStorage(slot) }
+        try {
+            val account = made(slot) ?: return
+            withTimeoutOrNull(CLOSE_TIMEOUT) { account.client.authState.first { it == AuthState.Closed } }
+            synchronized(this) { bySlot.remove(slot) }
+            account.scope.cancel()
+            withContext(io) {
+                factory.deleteStorage(slot)
+                hints.delete(slot)
+            }
+        } finally {
+            synchronized(this) { closing -= slot.index }
+        }
     }
+
+    /** [slot]'s account if it was made; null otherwise, without making it. */
+    private fun made(slot: AccountSlot): Account? =
+        synchronized(this) { bySlot[slot] }?.takeIf { it.isInitialized() }?.value
 
     /**
      * Turns the demo on: from the next screens on, [active] is the demo's graph, and it stays on at the next start.
@@ -259,7 +336,9 @@ class Accounts internal constructor(
     /** Whether [slot] is still on the device, which decides whether its client starts again after closing. */
     private fun kept(slot: AccountSlot) = slot.index in mutableRegistry.value.slots
 
-    private fun account(slot: AccountSlot): Account = synchronized(this) { bySlot[slot] ?: startAccount(slot) }
+    /** [slot]'s account, made the first time it is asked for, outside this object's lock: no other waits for it. */
+    private fun account(slot: AccountSlot): Account =
+        synchronized(this) { bySlot.getOrPut(slot) { lazy { startAccount(slot) } } }.value
 
     /**
      * Makes [slot]'s graph and, for the accounts after the first, its caches, then starts their client. The first
@@ -271,8 +350,8 @@ class Accounts internal constructor(
         val scope = CoroutineScope(appScope.coroutineContext + SupervisorJob(appScope.coroutineContext.job))
         val component = factory.component(slot, client, scope)
         val account = Account(slot, client, component, scope)
-        bySlot[slot] = account
         scope.launch { followSignIn(account) }
+        scope.launch { keepSignInHint(account) }
         if (slot != AccountSlot.First) {
             component.updateCaches()
             client.start()
@@ -307,6 +386,20 @@ class Accounts internal constructor(
                     remove(slot)
                 }
             }
+        }
+    }
+
+    /**
+     * Keeps [account]'s sign-in hint (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`) as TDLib reports its
+     * steps, writing only a change: a start that finds the account signed in again writes nothing.
+     */
+    private suspend fun keepSignInHint(account: Account) {
+        var kept = withContext(io) { hints.read(account.slot) }
+        account.component.authRepository().authStep.collect { step ->
+            val hint = SignInHint.of(step) ?: return@collect
+            if (hint == kept) return@collect
+            kept = hint
+            withContext(io) { hints.write(account.slot, hint) }
         }
     }
 
@@ -366,6 +459,9 @@ interface AccountFactory {
         scope: CoroutineScope,
     ): AccountComponent
 
+    /** Whether [slot] has a TDLib directory, which holds its database and files. Blocking: off the main thread. */
+    fun hasStorage(slot: AccountSlot): Boolean
+
     /** Blocking: off the main thread. */
     fun deleteStorage(slot: AccountSlot)
 
@@ -393,6 +489,7 @@ class DefaultAccountFactory
         private val storage: AccountStorage,
         private val dependencies: Provider<AccountDependencies>,
         private val demo: DemoClients,
+        @param:ApplicationContext private val context: Context,
     ) : AccountFactory {
         override fun client(
             slot: AccountSlot,
@@ -405,6 +502,8 @@ class DefaultAccountFactory
             scope: CoroutineScope,
         ): AccountComponent = DaggerAccountComponent.factory().create(slot, client, scope, dependencies.get())
 
+        override fun hasStorage(slot: AccountSlot) = TdlibDirectories.of(context.filesDir, slot).root.exists()
+
         override fun deleteStorage(slot: AccountSlot) = storage.delete(slot)
 
         override fun demoClient(scope: CoroutineScope): TdlibClient = demo.client(scope)
@@ -415,3 +514,6 @@ class DefaultAccountFactory
 
         override fun deleteDemo() = demo.turnOffAndDelete()
     }
+
+/** How long a removed account's client may take to close before its storage is deleted anyway. */
+private val CLOSE_TIMEOUT = 30.seconds

@@ -15,9 +15,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
@@ -28,8 +31,9 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 
 /**
  * The body of a screen whose top app bar sits on `surfaceContainer`, the `Scaffold`'s container color
- * (`docs/DESIGN_SYSTEM.md` §2.2, §4): a `surface` sheet with `extraLarge` top corners from the bottom of the bar to
- * the bottom of the window, Material 3 Expressive's rounded content container. What scrolls in it is clipped to it, so
+ * (`docs/DESIGN_SYSTEM.md` §2.2, §4): a `surface` sheet ([color]; clear where a conversation's wallpaper shows through)
+ * with `extraLarge` top corners from the bottom of the bar to the bottom of the window, Material 3 Expressive's
+ * rounded content container. What scrolls in it is clipped to it, so
  * content scrolls under its rounded corners instead of under the bar.
  *
  * [innerPadding] is the `Scaffold`'s: its top places the sheet, read in the layout phase, so a collapsing bar moves the
@@ -39,11 +43,18 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
  *
  * The clip is [SheetShape]: a rounded rect with the same corners all round, its bottom corners below the sheet, so
  * Android clips to a round rect rather than a path, which the GPU draws without a clip mask.
+ *
+ * The sheet paints the `surfaceContainer` around it itself ([surround]: above it, and behind its rounded corners; clear
+ * over a conversation's wallpaper, which shows there instead), so its `Scaffold` is transparent, with `onSurface` as
+ * its content color, and nothing full-screen lies under the sheet (`docs/PERFORMANCE.md`, "Overdraw"): the window,
+ * then the sheet.
  */
 @Composable
 fun ContentSheet(
     innerPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surface,
+    surround: Color = MaterialTheme.colorScheme.surfaceContainer,
     content: @Composable BoxScope.(contentPadding: PaddingValues) -> Unit,
 ) {
     val sheetPadding = remember(innerPadding) { innerPadding.topOnly() }
@@ -54,11 +65,34 @@ fun ContentSheet(
     Box(
         modifier
             .fillMaxSize()
+            .sheetSurround(innerPadding, corner, surround)
             .padding(sheetPadding)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface),
+            .background(color),
     ) { content(contentPadding) }
 }
+
+/**
+ * [color] above the sheet that [innerPadding]'s top places, and behind its two rounded corners down to their end: what
+ * shows around them is the color the corners were drawn over before, to the pixel. Not between the corners, where the
+ * opaque sheet would paint over it at once: the folder bar floats there, its shadow and fill already layers deep
+ * (`docs/PERFORMANCE.md`, "Overdraw"). Read in the draw phase, so a collapsing bar redraws it without recomposing or
+ * measuring.
+ */
+private fun Modifier.sheetSurround(
+    innerPadding: PaddingValues,
+    corner: CornerSize,
+    color: Color,
+): Modifier =
+    drawBehind {
+        if (color.alpha == 0f) return@drawBehind
+        val top = innerPadding.calculateTopPadding().toPx().coerceAtMost(size.height)
+        val radius = corner.toPx(size, this).coerceAtMost(size.height - top)
+        drawRect(color, size = Size(size.width, top))
+        val cornerSize = Size(radius, radius)
+        drawRect(color, topLeft = Offset(0f, top), size = cornerSize)
+        drawRect(color, topLeft = Offset(size.width - radius, top), size = cornerSize)
+    }
 
 /**
  * A sheet's shape that rises from the bottom of the window: [corner] at the top, square at the bottom edge. Its outline
@@ -90,7 +124,10 @@ internal class SheetShape(
 @Composable
 private fun ContentSheetPreview() {
     PingogramPreview {
-        Scaffold(containerColor = MaterialTheme.colorScheme.surfaceContainer) { innerPadding ->
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) { innerPadding ->
             ContentSheet(innerPadding) { contentPadding ->
                 Text(text = "Content", modifier = Modifier.padding(contentPadding))
             }

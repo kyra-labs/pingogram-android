@@ -25,6 +25,13 @@ interface ContactRepository {
     fun contacts(): Flow<Outcome<ImmutableList<User>>>
 
     /**
+     * [contacts], but changing only with a contact's profile (name, photo, username, type), not their online status,
+     * which changes far more often: for a list that shows no status, such as a picker. A contact's status in it is the
+     * one it had at its last profile change ([UserRepository.profiles]).
+     */
+    fun contactProfiles(): Flow<Outcome<ImmutableList<User>>> = contacts()
+
+    /**
      * The ids of the contacts whose name or username matches [query] by TDLib's own matching, which also finds names
      * in other scripts (transliteration); none for a blank query, without asking TDLib.
      */
@@ -33,22 +40,25 @@ interface ContactRepository {
     /**
      * Adds the owner of [phoneNumber] (international, with or without `+`) as a contact named [firstName] and
      * [lastName]: [AddContactResult.Added] with their user id, or [AddContactResult.NotOnTelegram].
+     * [sharePhoneNumber] lets them see the current user's phone number.
      */
     suspend fun addByPhoneNumber(
         phoneNumber: String,
         firstName: String,
         lastName: String,
+        sharePhoneNumber: Boolean,
     ): Outcome<AddContactResult>
 
     /**
      * Adds the user with [username] (without `@`) as a contact named [firstName] and [lastName], or by their own names
      * where [firstName] is blank: their user id. `DomainError.NotFound` if no user has the username (a channel's or a
-     * bot's included, as they cannot be contacts).
+     * bot's included, as they cannot be contacts). [sharePhoneNumber] lets them see the current user's phone number.
      */
     suspend fun addByUsername(
         username: String,
         firstName: String,
         lastName: String,
+        sharePhoneNumber: Boolean,
     ): Outcome<Long>
 
     /** User [userId] with what editing them as a contact needs. */

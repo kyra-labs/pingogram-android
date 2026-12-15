@@ -84,6 +84,11 @@ interface TdlibClient {
   `TdResult.Failure(TdError(code, message))`. Cancelling only stops the wait: TDLib cannot cancel
   a request, and its late answer is dropped. `TdError.retryAfter` reads `FLOOD_WAIT_x` and
   `Too Many Requests: retry after x` for the countdown UI.
+- `send` waits for TDLib's client to exist, not for its database, and TDLib refuses a request that comes before its
+  parameters (400, "Initialization parameters are needed"). So the main screens' first requests, which compose while
+  TDLib opens when the app starts from the last known sign-in state (`docs/adr/0050`), go through `core:data`'s
+  `requestWhenReady`: sent at once when TDLib is ready, once it has opened while it opens, and never for a signed-out
+  account (`DomainError.Unauthorized`).
 - Updates leave TDLib's thread at once: the callback puts them into an unbounded queue, drained
   in order by one coroutine on the `@Dispatcher(Default)` dispatcher. It applies `authState` /
   `connectionState`, then emits to `updates` (`MutableSharedFlow`, `extraBufferCapacity = 4096`):
@@ -103,6 +108,9 @@ interface TdlibClient {
   and work in JVM tests, except their native `toString()`.
 - `PingogramApplication.onCreate()` calls `start()`, so TDLib starts in the background before
   the first frame (`docs/PERFORMANCE.md` §2).
+- The first account's client marks each step of its first start with an async trace section (`TdlibStartTrace`:
+  `tdlib.create`, `tdlib.parameters`, `tdlib.open`, `tdlib.stepQueued`), which `StartupBenchmark` reports; the
+  other accounts' clients, and the instances made after `Closed`, mark none.
 
 ## Parameters
 
@@ -205,6 +213,15 @@ account's other apps):
   My contacts / Nobody choice (`reactionNotificationSettings`) filters them.
 - Nothing at all for reactions to the user's stories.
 
+### Push notifications (`foss`, UnifiedPush)
+
+With "Push through UnifiedPush" on (`docs/adr/0043-unifiedpush-for-foss.md`), each account registers
+`registerDevice(deviceTokenWebPush(endpoint, p256dhBase64url, authBase64url), [])` with its own distributor endpoint
+and key pair: no `other_user_ids`, so a push wakes only its account. An empty endpoint unregisters it, at logout or
+when the switch turns off. A push is not decrypted or passed to `processPushNotification`: it only starts the account's
+client, which connects and catches up (`connectionState` ready, no `hasPendingNotifications`) within the receiver's
+9 s, or in expedited work after. `FLOOD_WAIT` on `registerDevice` waits and retries, a few times at most.
+
 ## Profile stories and story albums
 
 What the pinned TDLib (`TdApi.java`, checked 2026-11-20) offers for a profile's Stories tab
@@ -261,7 +278,7 @@ WaitTdlibParameters ─▶ WaitPhoneNumber ─▶ WaitCode ─▶ WaitPassword? 
 `updateMessageInteractionInfo`, `updateChatAction`, `updateFile`, `updateFileDownloads`,
 `updateNotificationGroup`, `updateNotification`, `updateActiveNotifications`, `updateHavePendingNotifications`,
 `updateUnreadMessageCount`, `updateUnreadChatCount`, `updateScopeNotificationSettings`,
-`updateDefaultReactionType`, `updateAvailableMessageEffects`, `updateStickerSet`,
+`updateDefaultReactionType`, `updateContactCloseBirthdays`, `updateAvailableMessageEffects`, `updateStickerSet`,
 `updateInstalledStickerSets`, `updateRecentStickers`, `updateSavedAnimations`, `updateMessageIsPinned` (pinned
 messages), `updateForumTopicInfo`, `updateForumTopic` (forum topics, while a forum is observed),
 `updateDefaultBackground`, `updateChatBackground` (wallpapers, "Backgrounds" below).
@@ -295,7 +312,11 @@ Chat wallpapers are the account's, synced to its other apps (owner decision 2026
   private and secret chats with non-deleted users (and in boosted channels and groups, which Pingogram does not offer);
   for both people (`only_for_self` false) only with Telegram Premium, else Telegram refuses.
   `deleteChatBackground(chat_id, restore_previous)`; restoring belongs to a `messageChatSetBackground` service
-  message, so Pingogram passes false.
+  message, so Pingogram passes false. `setChatBackground` answers only `ok`, and `updateChatBackground` can wait
+  until the user's full info reloads, so `TdlibWallpaperRepository` also takes the chat's background from each new
+  `messageChatSetBackground(old_background_message_id, background, only_for_self)` (`updateNewMessage`; a new
+  photo's background is known only there) set for both people or by the user (`message.is_outgoing`), never one the
+  other person set for themselves alone, and shows a wallpaper already on Telegram as soon as it is set.
 - A failed upload or download leaves the background there was: Pingogram changes nothing until TDLib answers.
 
 ## Compliance notes (must read)

@@ -171,7 +171,7 @@ internal fun ColumnScope.ChecklistForm(
                     SendButton(
                         canSchedule = sheet.canSchedule,
                         onSend = { onSend(SendOptions()) },
-                        onSendSilently = { onSend(SendOptions(silent = true)) },
+                        onSendSound = { onSend(SendOptions(silent = it)) },
                         onSchedule = onSchedule,
                         enabled = canSend,
                     )
@@ -218,7 +218,7 @@ private fun LazyListScope.taskItems(editor: ChecklistEditor) {
                 Text(
                     text = stringResource(R.string.checklist_form_add_task),
                     modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }

@@ -3,13 +3,16 @@ package dev.kyralabs.pingogram.widget
 import android.content.res.Resources
 import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
+import dev.kyralabs.pingogram.core.domain.keyword.MutedWords
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserType
+import dev.kyralabs.pingogram.core.domain.repository.shownName
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.messagePreviewText
 import dev.kyralabs.pingogram.core.ui.text.resolve
@@ -40,7 +43,7 @@ sealed interface ConversationContent {
     /**
      * Chat [chatId] of the account in [slot]: its [title], [avatar] (null until it is drawn), unread count, whether it
      * is muted, and its newest [messages], oldest first; [canReply] where the user may write in it. A secret chat's
-     * messages stay off the home screen ([isSecret]).
+     * messages stay off the home screen ([isSecret]), as every chat's do behind the privacy screen ([isHidden]).
      */
     data class Chat(
         val chatId: Long,
@@ -52,6 +55,7 @@ sealed interface ConversationContent {
         val canReply: Boolean,
         val isSecret: Boolean = false,
         val avatar: Bitmap? = null,
+        val isHidden: Boolean = false,
     ) : ConversationContent
 }
 
@@ -64,9 +68,28 @@ data class WidgetMessage(
 )
 
 /**
+ * [chat]'s newest messages for its Conversation widget, newest first: [history]'s while it reaches the chat's newest
+ * message. While it does not, as the user reads further back in the app (the history keeps a bounded window) or opened
+ * the chat at an older message, the ones [kept] from when it did, with the chat's last message joining them as new ones
+ * come.
+ */
+internal fun newestMessages(
+    chat: Chat,
+    history: ChatHistory,
+    kept: List<Message>,
+    limit: Int = MAX_MESSAGES,
+): List<Message> =
+    if (history.reachedEnd) {
+        history.messages.take(limit)
+    } else {
+        (listOfNotNull(chat.lastMessage) + kept).distinctBy { it.id }.sortedByDescending { it.id }.take(limit)
+    }
+
+/**
  * [chat]'s newest [limit] [messages] (newest first, as the history keeps them) for its Conversation widget, oldest
  * first, as a conversation reads: each with "You" or its sender's short name, none for a channel's posts and service
- * messages, and its text as the chat list words it. A secret chat's are left out.
+ * messages, and its text as the chat list words it, or that it has a muted word ([mutedWords], FR-X21). A secret
+ * chat's are left out.
  */
 internal fun widgetMessages(
     chat: Chat,
@@ -74,6 +97,7 @@ internal fun widgetMessages(
     users: Map<Long, User>,
     myUserId: Long?,
     resources: Resources,
+    mutedWords: MutedWords? = null,
     limit: Int = MAX_MESSAGES,
 ): List<WidgetMessage> {
     if (chat.type is ChatType.Secret) return emptyList()
@@ -87,17 +111,26 @@ internal fun widgetMessages(
         WidgetMessage(
             id = message.id,
             sender = senderOf(chat, message, users)?.resolve(resources),
-            text = messagePreviewText(message, myUserId, name).resolve(resources),
+            text =
+                if (mutedWords?.mutes(chat, message, myUserId?.let(users::get)) == true) {
+                    resources.getString(UiR.string.preview_muted_word)
+                } else {
+                    messagePreviewText(message, myUserId, name).resolve(resources)
+                },
         )
     }
 }
 
-/** The widget's title for [chat]: "Saved Messages" for the user's own chat, "Deleted Account" for one. */
+/**
+ * The widget's title for [chat]: "Saved Messages" for the user's own chat, "Deleted Account" for one, and the name
+ * given on this phone ([localNames], `REQUIREMENTS.md` FR-X20) unless the chat is a contact's.
+ */
 internal fun widgetTitle(
     chat: Chat,
     users: Map<Long, User>,
     myUserId: Long?,
     resources: Resources,
+    localNames: Map<Long, String> = emptyMap(),
 ): String {
     val userId = (chat.type as? ChatType.Private)?.userId
     return when {
@@ -110,7 +143,7 @@ internal fun widgetTitle(
         }
 
         else -> {
-            chat.title
+            localNames.shownName(chat.id, isContact = userId != null && users[userId]?.isContact == true) ?: chat.title
         }
     }
 }

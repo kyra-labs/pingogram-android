@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.AvailableReactions
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatMediaFilter
@@ -13,6 +14,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatMediaPage
 import dev.kyralabs.pingogram.core.domain.model.ChatReportResult
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
+import dev.kyralabs.pingogram.core.domain.model.DownloadsSave
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FileUpload
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -183,7 +185,7 @@ class FakeChatMediaRepository : ChatMediaRepository {
 class FakeFileRepository : FileRepository {
     val files = MutableStateFlow<Map<Int, FileState>>(emptyMap())
 
-    /** `download:<id>:<priority>` and `cancel:<id>`, in order. */
+    /** `download:<id>:<priority>`, `downloadFromMessage:<id>:<message id>` and `cancel:<id>`, in order. */
     val calls = mutableListOf<String>()
 
     var onDownload: suspend (Int) -> Outcome<Unit> = { Outcome.Success(Unit) }
@@ -208,8 +210,22 @@ class FakeFileRepository : FileRepository {
         return onDownload(fileId)
     }
 
+    override suspend fun downloadFromMessage(
+        fileId: Int,
+        chatId: Long,
+        messageId: Long,
+    ): Outcome<Unit> {
+        calls += "downloadFromMessage:$fileId:$messageId"
+        return onDownload(fileId)
+    }
+
     override suspend fun cancelDownload(fileId: Int): Outcome<Unit> {
         calls += "cancel:$fileId"
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun cancelShownDownload(fileId: Int): Outcome<Unit> {
+        calls += "cancelShown:$fileId"
         return Outcome.Success(Unit)
     }
 }
@@ -273,6 +289,8 @@ class FakeChatRepository : ChatRepository {
     override suspend fun markAsUnread(chatId: Long): Outcome<Unit> = unused()
 
     override suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions> = unused()
+
+    override suspend fun abilities(chatId: Long): Outcome<ChatAbilities> = unused()
 
     override suspend fun deleteChat(
         chatId: Long,
@@ -411,7 +429,7 @@ class FakeSharedStorageRepository : SharedStorageRepository {
         return onSave(file)
     }
 
-    override suspend fun saveToDownloads(file: SharedFile): Boolean = unused()
+    override suspend fun saveToDownloads(file: SharedFile): DownloadsSave = unused()
 }
 
 /**

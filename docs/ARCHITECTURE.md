@@ -11,6 +11,7 @@
 │   · scanner (the QR code scanner, CameraX) · calls (NTgCalls)  │
 │   · chat records round video messages with CameraX too         │
 │   · feedback (the report testers share themselves)             │
+│   · miniapp (bots' Mini Apps in a WebView, ADR 0044)           │
 │   Each: Screen composables + ViewModel + UiState + navigation  │
 ├────────────────────────────────────────────────────────────────┤
 │  :core:ui        — PingogramTheme (M3 Expressive), shared       │
@@ -85,7 +86,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   account's client (the first's is the app's `TdlibClient`, the others' from `core:tdlib`'s `TdlibClientFactory`),
   each graph in a scope of its own that ends with it, and removes an account that logs out, or that signs in as a
   user already on the device, while another stays (its client then stays closed and `AccountStorage` deletes its
-  slot). Switching saves the shown slot; `MainActivity` then opens the app again in a new task
+  slot). Each account also keeps whether TDLib last reported it signed in (`SignInHint`, a file per slot in
+  `noBackupFilesDir`, `sign_in`, `sign_in_1`…; in no backup), written when that changes and deleted with the slot, for
+  the next start's first frame (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`). Switching saves the shown slot; `MainActivity` then opens the app again in a new task
   (`AccountRestart`), so no screen keeps the other account's repositories. `core:domain`'s
   `DeviceAccountsRepository` (`DefaultDeviceAccountsRepository`) lists the signed-in accounts with their unread chats
   and adds, switches and leaves an account's sign-in, offered on screen as the background parts follow every account
@@ -207,7 +210,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   the parent and the page with one pane, and with two shows the parent in the detail pane and has its `NavHost` push the
   page once (the page waiting in saved state meanwhile).
 - **Chat appearance** (FR-S1, Chat settings): `AppearanceSettings.chat` (`ChatAppearance`, `core:domain`: message text
-  scale 0.85–1.3 in 5% steps, `BubbleCorners` from the shape scale, `ChatWallpaper` from the theme's roles) lives with
+  scale 0.75–1.3 in 5% steps, `BubbleCorners` from the shape scale, `ChatWallpaper` from the theme's roles) lives with
   the theme settings in DataStore (`appearance.chat.*`), so `PingogramTheme` gets it with the rest and hands
   conversations a `ChatStyle` (`MaterialTheme.chatStyle`, `core:ui`): the scaled message text with its optical size
   re-derived, the bubble shapes with the chosen corners, and the wallpaper as a `Brush` (null for none), rebuilt as
@@ -220,7 +223,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   dimming of `ChatAppearance.wallpaperDimming`) and drawn by `ChatWallpaperLayer` (`core:ui`): photos and patterns load through Coil from TDLib's files,
   decoded once at the window's size off the main thread and kept in its memory cache, a vector pattern by
   `VectorPatternDecoder` (an `ALPHA_8` mask the theme's colors tint), a blurred photo shrunk and blurred once by
-  `WallpaperBlur`; the layer draws in its own graphics layer, so scrolling neither composes nor redraws it.
+  `WallpaperBlur`; the layer draws in its own graphics layer, so scrolling neither composes nor redraws it. A photo
+  wallpaper's seed color (`wallpaperSeed`, `core:ui`: Material Color Utilities' Celebi and Score, ported in
+  `core:ui`'s `theme/mcu`; a fill's from its colors, `fillSeed`; a pattern, drawn in the theme's colors, has none) is
+  computed once and kept per Telegram background id (`WallpaperSeedRepository`, `appearance.chat.wallpaper_seed.<id>`, backed up), for the chat's colors
+  (`contentColorScheme`, `docs/adr/0041-chat-colors-from-the-wallpaper.md`).
 - **Passcode lock** (FR-S1, `docs/adr/0005-passcode-lock.md`): `PasscodeRepository` (`core:domain`,
   `DataStorePasscodeRepository` in `core:datastore`) keeps the settings and the passcode as a salted PBKDF2 hash in the
   settings file; `AppLockRepository` (`DefaultAppLockRepository`, `core:data`) is the lock's state machine over those
@@ -734,8 +741,12 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   hides. "All pinned messages" opens the page of every pin, `PinnedMessagesRoute` of `core:navigation`
   (`ChatEffect.OpenPinnedMessages`, which the route hands to `feature:chat`'s `LocalPinnedMessagesLauncher`, provided by
   `:app`): `PinnedMessagesViewModel` (`PinnedMessageRepository.pinnedMessagesOrError`, so a failed load shows; the
-  filter and the search in its saved state) maps the cards (`PinnedCards.kt`), and "Jump to message" goes back through
-  `PinnedJumps` (a singleton, in memory, like `ShareInbox`), which the conversation of that chat and topic takes.
+  search in its saved state) maps
+  the pins with the conversation's own mapping into its bubbles (`MessageBubbleRow`, as the scheduled messages are),
+  oldest first, loading older pins page by page as the list nears the oldest, and takes the bubbles' events with the
+  conversation's parts (`ChatFiles`, `ChatPlayback`, the message menu and reactions); a message's jump button, and
+  the menu's Reply and Edit, go back through `PinnedJumps` (a singleton, in memory, like `ShareInbox`), which the
+  conversation of that chat and topic takes.
 - **Seen by and reactions** (FR-C6): `core:domain`'s `MessageInteractionRepository` (`TdlibMessageInteractionRepository`,
   `core:data`, no cache) lists who saw a group message (`getMessageViewers`, all at once, the latest view first) and who
   added its reactions (`getMessageAddedReactions`, every kind or one, paged by `next_offset`); `MSG_TOO_OLD` and
@@ -874,18 +885,6 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   archive (as `getChats` lists them) whose `unread_mention_count` is not 0, and with `searchMessagesFilterMention`, one
   short page each, in the most recent groups of the main list, at most four searches at once. They are merged, unread
   first, then newest first, as `FoundMessage`s, with their chats; a chat that cannot be searched is left out.
-- **Channel feed** (FR-X5): `core:domain`'s `ChannelFeedRepository` (`TdlibChannelFeedRepository`, `core:data`, no
-  storage) is the followed channels' newest posts as one timeline. td_api.tl's `openChat` says channels get their
-  updates only while open, so the feed does not wait for `updateNewMessage`: `load` reads each main-list channel's
-  newest 10 posts with `getChatHistory` (asking once more from the oldest where TDLib's first answer is short), at
-  most four channels at once, and the feed follows each channel's last post, which the chat list keeps current
-  (`updateChatLastMessage`), reading the posts since whenever it is newer than the newest read. A post is unread while
-  newer than its channel's `last_read_inbox_message_id`; `view` marks posts read with `viewMessages`
-  (`messageSourceOther`, `force_read`), which also reports a channel's sponsored message seen, as td_api.tl has no
-  `viewSponsoredMessage`. The channels are never opened, so the posts held (`ChannelFeedPosts`) take whatever updates
-  TDLib sends for them anyway (`updateMessageInteractionInfo`, `updateMessageContent`, `updateMessageEdited`, and a
-  permanent `updateDeleteMessages`), and `refresh` reads given posts again with one `getMessages` per channel,
-  dropping those TDLib no longer returns; the feed asks for it, never a timer.
 - **Replies and links** (FR-C5, FR-C6): what a message being sent or a draft replies to is `core:domain`'s
   `ReplyTarget` (a message of the chat, or of another chat, with the `TextQuote` it quotes), which every send of
   `MessageRepository`, `AttachmentRepository`, `VoiceNoteRepository` and `InlineBotRepository`, `ChatDraft` and the
@@ -922,7 +921,68 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   (`ComposerUiState.BotStart`) and the bot's intro the empty state's (`ChatUiState.botIntro`); a tap sends
   `sendBotStartMessage` with the link's parameter, which `:app`'s `LinkViewModel` hands over through `feature:chat`'s
   `BotStartInbox` (a singleton, in memory, like `ShareInbox`; the conversation takes it, also when already open, and
-  keeps it in its saved state until sent). Mini Apps come later; reply keyboards are below (Bot keyboards).
+  keeps it in its saved state until sent). Mini Apps are the next bullet; reply keyboards are below (Bot keyboards).
+- **Mini Apps** (FR-X30, `docs/adr/0044-mini-apps.md`): `core:domain`'s `MiniAppSettingsRepository`
+  (`DataStoreMiniAppSettingsRepository`, `bots.mini_apps`, off by default, backed up) is the switch.
+  `MiniAppConsentRepository` (`FileMiniAppConsentRepository`, `core:data`) keeps the bots each account agreed to open
+  (`miniapp_bots.txt` in the account's TDLib directory, as the Unanswered page's dismissals: never in backups, deleted
+  at logout, the demo's in memory); a file of another format or with a line that is not an id agrees to none.
+  `MiniAppViewModel` asks before the first open of each bot's Mini App on the account (`MiniAppAsking`, the state
+  `MiniAppPage.Asking`): the site's host (a button's own address, or one Telegram gives without write access), the
+  bot's privacy policy (`BotInfo.privacyPolicyUrl`) and, for a link whose bot asks to write to the user, its
+  checkbox; nothing is opened before "Open". In a conversation, a bot's menu button and its inline keyboard's, reply
+  keyboard's and inline results' Mini App buttons open it through `feature:chat`'s `MiniAppOpener`
+  (`ChatEffect.OpenMiniApp`, which `:app` navigates with `navigateToMiniApp`), only while the switch is on and never
+  in a secret chat; otherwise a snackbar says Mini Apps are off, with "Settings" (`LocalMiniAppSettingsLauncher`, which
+  `:app` provides to open Settings → Chats), or that they can't open there. A bot restricted for the user
+  (`User.restrictionReason`) shows Telegram's reason instead, without asking TDLib for the Mini App. Links
+  (`t.me/bot/app`, `t.me/bot?startapp`) resolve in `LinkRepository` (`MiniAppLinks`: the bot, its restriction,
+  `searchWebApp`) to `LinkTarget.MiniApp`, which `:app` opens in no chat while the switch is on; a bot Telegram adds to
+  the attachment menu (`addsToAttachmentMenu`, `getAttachmentMenuBot`) is always asked about and added only after "Open"
+  (`MiniAppAsking.addToMenu`, `toggleBotIsAddedToAttachmentMenu`). A bot's profile
+  (`User.hasMainMiniApp`) has "Open app" (`ProfileEvent.OpenMiniApp`), its main Mini App in its private chat. `MiniAppRoute.SOURCE_…` name the `MiniAppSource`s for modules that do not depend on the feature.
+  `MiniAppRepository` (`TdlibMiniAppRepository`, `core:data`, no cache: each address is Telegram's for one open, with
+  the user's data in its fragment, so `MiniAppUrl` is never logged) gives each entry point its address: `openWebApp`
+  for inline keyboard and menu buttons (a launch TDLib keeps alive until `closeWebApp`, which every close calls;
+  `updateWebAppMessageSent` as `messageSent`), `getWebAppUrl` for reply keyboard and inline results' buttons (with
+  `sendWebAppData` for a keyboard button's one answer), `getMainWebApp` for a bot's main Mini App, and `searchWebApp`
+  (a 404 is none) then `getWebAppLinkUrl` for `t.me/bot/app` links. Each request carries `MiniAppOptions`: the colors
+  of the app's theme (`themeParameters`, RGB) and the mode, with the platform `android`. `core:testing` has
+  `FakeMiniAppRepository`.
+  In `feature:miniapp`'s `bridge` package, `MiniAppAnswer` is an event sent to the page (a `receiveEvent` script, its
+  values escaped as JSON): `PageAnswers` for the screen's state, `RequestAnswers` for what the user decided, and
+  `MiniAppRefusals` for every request ADR point 6 refuses, each with its documented failure answer.
+  `MiniAppEventParser` turns what the page posts into a `MiniAppEvent` (refused requests as `Unsupported` with their
+  answer); an unknown event, malformed JSON or a missing field is ignored, never a crash. Events that leave the page
+  or act for the user (links, data, custom methods, write access, phone, inline queries, prepared messages) never
+  print what the page gave them, and wait for the user's tap in Pingogram's own dialog.
+  `MiniAppRoute` (`core:navigation`) names how the Mini App was opened (`MiniAppSource`: a button's `openWebApp`, a
+  keyboard's `getWebAppUrl`, `getMainWebApp`, a link's `getWebAppLinkUrl`); `MiniAppViewModel` asks for the address
+  once the screen gives the app's colors, loads only HTTPS, and closes a launch however the screen ends, its
+  `onCleared` included (on the application scope, so leaving does not cancel it). What the page posts and the user
+  presses change `MiniAppChrome` (its buttons, colors, full screen, popup, whether closing asks first) through plain
+  functions (`after`, `afterBack`, `afterPress`), which also answer whatever the page waits for.
+  The page's colors (`themeParameters` when it opens, `theme_changed` after) are the app's color roles, as the same
+  places in the app use them (`miniAppTheme`, `docs/DESIGN_SYSTEM.md` §2.2).
+  The page runs in a platform `WebView` (`web` package): `MiniAppBridge` defines `TelegramWebviewProxy` by a
+  document-start script that forwards to a web message listener (androidx.webkit; never `addJavascriptInterface`),
+  heard only from the main frame over HTTPS and, where Telegram requires it, the launch's origin (`MiniAppOrigins`).
+  JavaScript and DOM storage are on; file and content access, geolocation and mixed content off; camera, microphone
+  and location prompts refused. `MiniAppScreenRoute` hosts the WebView (`MiniAppWebView`, `AndroidView`, destroyed
+  on release) in `MiniAppScreen`, hands the view model's answers to the page, measures the viewport and sends the
+  theme again when either changes; `miniAppScreen` / `navigateToMiniApp` put it in `:app`'s graph, full screen. The
+  page's links: a web link (`https`, `http`) opens in the browser only within a second of the user's tap in the page;
+  a Telegram link is resolved (`LinkRepository.resolve`) and its target opened above the Mini App, which stays open,
+  anything it does not open (invoices and Stars purchases included) a snackbar, never a browser. `MiniAppProfiles` keeps one WebView profile per account (`miniapps-<slot>`), deleted
+  when the account leaves the device (started with `:app`'s other starters); without profiles, cookies and storage are
+  cleared when a Mini App closes.
+  Whether WebView can run the bridge is the device's, like the other device checks (`@Singleton`, `DeviceModule`), and
+  shared by every entry point, which feature modules cannot share among themselves: `core:domain`'s
+  `WebViewSupportRepository` (`AndroidWebViewSupportRepository`, `core:data`) asks androidx.webkit's own
+  `WebViewFeature` checks (`WEB_MESSAGE_LISTENER`, `DOCUMENT_START_SCRIPT`; no version is parsed) on the IO dispatcher,
+  when the user opens a Mini App, so nothing of WebView loads as the process starts (ADR point 7). Without them the
+  snackbar's "Update" opens WebView's app page (`core:ui`'s `LocalWebViewUpdateLauncher`, which `:app` provides with
+  `openWebViewAppPage`: Google Play's page in `gms`, the system's app details otherwise or where Play is missing).
 - **Inline bots** (FR-C5, "@gif cats"): `core:domain`'s `InlineBotRepository` (`TdlibInlineBotRepository`, `core:data`,
   no cache: TDLib keeps the users it resolved and recent answers) finds the bot a typed username names
   (`searchPublicChat`, then `getUser`'s `userTypeBot.is_inline`, `inline_query_placeholder`, `need_location`; a username
@@ -1187,9 +1247,25 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   (`material3-adaptive`) so list + conversation show side by side; the same `ChatScreen`
   composable is reused in the detail pane. `:app` composes it (`ChatsListDetail`, a
   `NavigableListDetailPaneScaffold`) from `feature:chats`' `ChatListPane` and `feature:chat`'s
-  `ChatPane`; the navigator holds the open chat. With one pane (compact, medium) a tap still pushes
-  `ChatRoute`, and the archive pushes it on every window. New chat (`NewChatRoute`, `feature:chats`) is pushed above
-  the Chats tab on every window too; a contact's chat takes its place on the back stack, so back from the chat
+  `ChatPane`; with two panes the navigator holds the open chat. With one pane (compact, medium) a chat opened from
+  the list is drawn over it (`:app`'s `ChatOverList`, on `core:ui`'s `CoveringPanes`;
+  `docs/adr/0049-chat-list-under-the-conversation.md`): the list stays composed under it, held at CREATED and laid out
+  but never drawn, so Back composes nothing in the tab. The closed conversation stops in the way back's last frame and is
+  disposed of in a later one, once the list is still (`CoveringPanes`' teardown); its view models are cleared after
+  that frame, in a main-thread message of their own (`feature:chat`'s `rememberConversationViewModelStoreOwner`).
+  The open chat is then a saved value next to the scaffold, not a
+  destination of its navigator, because on one pane the scaffold shows only the navigator's current pane and
+  navigating would take the list off the screen; it survives process death, and every way of opening a chat over the
+  list sets it (`ChatOverList.open`). A width change keeps the open chat without a navigation (`HandOverOnResize`):
+  narrower, the chat the detail pane showed covers the list; wider, the chat over the list moves to the detail pane.
+  A notification, a conversation shortcut, a chat widget, and a share or a link
+  from another app open the chat in the pane too, through the Chats entry's request (`navigateToChat` with `inPane`):
+  over the list on one pane, beside it on two. When a notification's, a shortcut's, a widget's or a Direct Share's chat,
+  or a restored chat over the list, shows at a cold start, the conversation covers at once and the list is composed
+  after its first frame (`ChatOverList.listWaits`), so the list does not slow the conversation's first frame. Chats opened from anywhere else (search, a chat from a chat, the
+  viewer's "Show in chat") push `ChatRoute`, and the archive pushes it on every window. New chat
+  (`NewChatRoute`, `feature:chats`)
+  is pushed above the Chats tab on every window too; a contact's chat takes its place on the back stack, so back from the chat
   returns to the chat list. With a hardware keyboard (`:app`'s `PaneKeyboard`), the list pane is one focus group that
   restores its last focused row; a chat opened from it in keyboard mode hands `ChatPane` `focusComposer`, which the
   conversation passes to its composer's `ComposerFocusState` once; Esc that the conversation did not take gives the
@@ -1554,6 +1630,14 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   proximity wake lock, the player's attributes for voice), never with headphones, Bluetooth or a call; it lets go
   1.5 s after the last voice message, so the next one stays at the ear. Its settings are `core:domain`'s
   `PlaybackSettingsRepository` (`DataStorePlaybackSettingsRepository`), which Settings → Chats sets.
+  What plays goes on in the background (NA-01): the app's one `ChatPlayback` (a singleton) publishes it to a Media3
+  media session on the main thread (`SessionControls`), whose player is not the ExoPlayer but a `SimpleBasePlayer` that
+  shows `ChatPlayback`'s state and hands the notification's, the lock screen's and headphones' commands back to it.
+  The session lives in a private `MediaSessionService` (`PlaybackService`, type `mediaPlayback`), started when
+  something first plays and stopped when the player is freed; Media3 keeps it in the foreground while it plays. The
+  notification says who sent it and where (`MessageOrigin`, looked up in the account as it starts) and opens its chat
+  at the message through `core:notifications`' intents, as a message's notification does. Raise to listen works only
+  while the conversation that plays is on screen; a round video message pauses when it is not.
 - So does its voice recorder (`MediaVoiceRecorder`, the platform's `MediaRecorder`, behind `VoiceRecorder`): every
   call suspends while it runs on the recorder's thread, `cancel()` and `release()` are posted, as preparing, starting
   and stopping a recording wait for the audio input and the encoder (`docs/adr/0007-voice-recording.md`).
@@ -1597,7 +1681,9 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   decoded and blurred once at its own size, kept per minithumbnail and drawn scaled up (`core:ui`'s
   `BlurredMinithumbnail`, used by the conversation, the media viewer and the stories viewer), never blurred with a
   `RenderEffect`, and not drawn once the image over it has faded in (read in the draw phase). The media viewer starts a photo from the largest copy of it already in Coil's memory cache
-  (`largestImageKey`, as its placeholder), so the picture the conversation showed is there at once, sharp as it gets.
+  (`largestImageKeys`, indexed once as the viewer opens, as its placeholder): the picture the conversation showed is
+  there at full opacity from the first frame, sharp as it gets, and the full size takes its place without a fade. A
+  smaller size in memory shows before the viewer knows which files are on the device.
 - Animated stickers (TGS = gzipped Lottie JSON, `docs/adr/0008-lottie-for-animated-stickers.md`): `core:ui`'s
   `AnimatedStickers` (one per process, `:app`'s `AnimatedStickersModule`, handed down as `LocalAnimatedStickers`; none
   in previews, where stickers show their thumbnail) downloads the file through `FileRepository`, decodes it with Lottie
@@ -1681,6 +1767,14 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   in the "Transfers" channel (`TransferNotificationBuilder`, `ProgressStyle` on Android 16) with "Cancel"
   (`TransferCancelReceiver` → `cancelAll`: `cancelDownloadFile`, `deleteMessages` of the messages being sent,
   `StoryPostRepository.cancel` of the stories), and ends 2 s after the last one. Android 15's daily `dataSync` limit reaches it through WorkManager's `onTimeout`.
+- Downloads (`REQUIREMENTS.md` "Downloads", issue #1010): `core:domain`'s `DownloadsRepository`
+  (`TdlibDownloadsRepository`, `core:data`, no cache) is TDLib's own downloads list, which TDLib keeps across
+  restarts: pages of it newest first (`searchFileDownloads`, Downloading with `only_active`, which counts the paused
+  files, Downloaded with `only_completed`), its changes (`updateFileAddedToDownloads`, `updateFileDownload`,
+  `updateFileRemovedFromDownloads`, each with the counts after it), and `addFileToDownloads` (a file with its chat and
+  message, at the user's priority), `toggleDownloadIsPaused`, `toggleAllDownloadsArePaused`, `removeFileFromDownloads`
+  and `removeAllFilesFromDownloads` (with `delete_from_cache` for "Delete from phone"). Only what the user downloads
+  with a tap goes on it. An entry's progress is `FileRepository.observe` of its file.
 - Send-as (FR-C5): the chat's `Chat.messageSender` (`updateChatMessageSender`, kept by `TdlibChatRepository`) is who new
   messages go out as; `SendAsRepository` (`TdlibSendAsRepository`, `core:data`, no cache) lists who the user can send as
   (`getChatAvailableMessageSenders`) and changes it (`setChatMessageSender`). `feature:chat`'s `ChatSendAs` (a part of
@@ -1781,14 +1875,15 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   again, without the category, with its next update. `MainActivity`'s share filters stay, so the share sheet still
   lists Pingogram, whose own chat picker takes the share. No bubbles yet (they need a resizable chat activity of their
   own).
-- Android Auto and Wear OS take these notifications as they are (`docs/ANDROID_AUTO.md`): `:app`'s `gms` flavor declares
-  Android Auto's notification use (`res/xml/automotive_app_desc.xml`, a meta-data name, no library), and the
-  `MessagingStyle`, Reply and Mark as read follow its rules for messaging apps (`AndroidAutoNotificationTest`). No car
-  screen, no watch app.
+- Wear OS takes these notifications as they are (`docs/ANDROID_AUTO.md`): the `MessagingStyle`, Reply and Mark as read
+  follow Android Auto's rules for messaging apps (`AndroidAutoNotificationTest`). Android Auto itself is not declared
+  since 2.5.1 (owner, 2026-12-02: Play's Android Auto review asks for two accounts a Telegram client cannot give). No
+  car screen, no watch app.
 - Tapping opens the chat: an explicit intent to the launcher activity (`NotificationIntents`), which `MainActivity`
-  hands to `PingogramNavHost` (`chatToOpen`), which pushes `ChatRoute` above the chat list once logged in. A reminder's
-  and a keyword alert's name their message too (`NotificationIntents.openChat`'s `messageId`, read back with
-  `messageIdOf`), which `ChatRoute.messageId` opens at. Where a keyword alert opened the chat, `feature:chat`'s
+  hands to `PingogramNavHost` (`chatToOpen`), which opens it in the Chats tab's pane once logged in (`navigateToChat`;
+  over the list on one pane). A reminder's and a keyword alert's name their message too
+  (`NotificationIntents.openChat`'s `messageId`, read back with `messageIdOf`), which the chat opens at. Where a
+  keyword alert opened the chat, `feature:chat`'s
   `KeywordMatchViewModel` (`keyword/`, keyed by the chat and that message, over `KeywordHitRepository`) shows the
   conversation's match bar through `LocalKeywordMatchBar`, its steps going to the conversation as `ChatEvent.OpenReply`,
   and the match shown as `ChatEvent.KeywordMatchShown`, whose word `ChatViewModel` marks in that bubble alone
@@ -1870,7 +1965,7 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   arrives through `openLinkTarget`. In memory only: the files' read grants end with the process.
 - **Hand-over**: `feature:chat`'s `ShareInbox` (singleton): `offer` keeps a share for the share sheet by id
   (`ShareRoute(shareId)`), `deliver` keeps one for a chat. `:app`'s `openShare` opens the sheet, or a Direct Share
-  target's chat above the chat list.
+  target's chat in the Chats tab's pane.
 - **Stories**: the stories viewer's share button (board 26) offers `SharedContent.story` (a `SharedStory`) through
   `:app`'s `openShare`; the sheet sends it to every chat picked, one or several (`inputMessageStory`), never into a
   composer, secret chats left out. The viewer pauses while the sheet shows (`StoryViewerEvent.Share`, resumed with the
@@ -2152,12 +2247,13 @@ its folder or its password.
 - **The sections**: `settings` holds the keys of `BackedUpSettings` (`core:datastore`'s
   `DataStoreSettingsBackupRepository`; `LeftOutSettings` names the others and why, and `SettingsBackupKeysTest` fails
   while a key of the settings file is in neither); `account`, per signed-in account of `AccountGraphs` (never the
-  demo) by Telegram user id, holds its bookmarks with their tags, reminders, keyword hits and snippets, without those
-  of locked or secret chats (`AccountJson.kt`).
+  demo) by Telegram user id, holds its bookmarks with their tags, reminders, keyword hits, snippets, birthday
+  reminders and notes and names on chats, without those of locked or secret chats (`AccountJson.kt`).
 - **Writing and restoring** (`BackupRepository`, `LocalBackupRepository`): restoring replaces the backed-up settings
   (the passcode stays) and merges each account section into the account with the same user id only, through its own
   repositories (`AccountRestore`: the newer bookmark wins, missing reminders come back, done once past, tags and
-  snippets match by name). Nothing is deleted and nothing reaches Telegram.
+  snippets match by name, a contact without a birthday reminder gets the backup's, which `BirthdayReminderAlarms`
+  schedules as it follows the repository, and a chat without a note gets the backup's). Nothing is deleted and nothing reaches Telegram.
 - **The folder** (`BackupFolderRepository`, `DocumentBackupFolderRepository` on `BackupDocuments`, the Storage Access
   Framework's `DocumentsContract`): the folder picked with `ACTION_OPEN_DOCUMENT_TREE`, its grant kept for good
   (`takePersistableUriPermission`) and its tree URI in `BackupSettingsRepository` (keys under `backup.`, never in a
@@ -2221,7 +2317,7 @@ its folder or its password.
   `pingogram.detekt`, `pingogram.tdlib` (the TDLib AAR for `:core:tdlib`, `docs/TDLIB.md`), `pingogram.ntgcalls` (the
   call engine's AAR for `:feature:calls`). `:app` applies Gradle Play Publisher only for the optional upload to Google
   Play, when the property `pingogram.play.serviceAccount` is given (`docs/PLAY_STORE.md` §7).
-  `build-logic/detekt-rules` holds our detekt rules (`PingogramHardcodedToken`).
+  `build-logic/detekt-rules` holds our detekt rules (`docs/TESTING.md` lists them).
 - `gradle/libs.versions.toml` is the only place versions live. Compose BOM pins Compose.
 - `secrets.properties` (git-ignored) → `BuildConfig.TELEGRAM_API_ID` (int) /
   `TELEGRAM_API_HASH` (String), parsed and validated in `build-logic` (`TelegramSecrets`, applied

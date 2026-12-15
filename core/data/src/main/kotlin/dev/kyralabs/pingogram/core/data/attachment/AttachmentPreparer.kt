@@ -100,13 +100,13 @@ internal class AttachmentPreparer(
 
     /**
      * The image at [uri] as a static sticker ([stickerPlan]): upright, its longer side exactly [side] pixels, written
-     * anew as a WebP with its transparency, so no metadata goes with it. Its path; `DomainError.PhotoInvalid` for what
-     * Android cannot decode as an image.
+     * anew as a WebP with its transparency, so no metadata goes with it. Its path and size; `DomainError.PhotoInvalid`
+     * for what Android cannot decode as an image.
      */
     suspend fun prepareSticker(
         uri: String,
         side: Int,
-    ): Outcome<String> {
+    ): Outcome<PreparedSticker> {
         val info = content.describe(uri)
         if ((info.size ?: 0) > MAX_FILE_SIZE) return Outcome.Failure(DomainError.FileTooLarge)
         return inNewDirectory { directory ->
@@ -123,20 +123,42 @@ internal class AttachmentPreparer(
                 is Copy.Done -> {
                     val image = media.imageInfo(copy)
                     val target = File(directory, STICKER_NAME)
-                    val written =
-                        image != null &&
-                            media.writeSticker(
-                                copy,
-                                stickerPlan(image.width, image.height, image.orientation, side),
-                                target,
-                            ) &&
-                            target.length() > 0
+                    val plan = image?.let { stickerPlan(it.width, it.height, it.orientation, side) }
+                    val written = plan != null && media.writeSticker(copy, plan, target) && target.length() > 0
                     copy.delete()
-                    if (written) Outcome.Success(target.path) else Outcome.Failure(DomainError.PhotoInvalid)
+                    if (written) {
+                        Outcome.Success(PreparedSticker(target.path, plan.width, plan.height))
+                    } else {
+                        Outcome.Failure(DomainError.PhotoInvalid)
+                    }
                 }
             }
         }
     }
+
+    /**
+     * Whether the image at [uri] has a pixel that is not fully opaque ([MediaProcessor.hasTransparentPixels]), read
+     * from a copy in a new directory of [files], which is deleted at once; false when it cannot be read or decoded, is
+     * empty or is over TDLib's limit.
+     */
+    suspend fun hasTransparency(uri: String): Boolean {
+        val tooLarge = (content.describe(uri).size ?: 0) > MAX_FILE_SIZE
+        val directory = if (tooLarge) null else newDirectoryOrNull()
+        return directory != null &&
+            try {
+                val copy = File(directory, TRANSPARENCY_NAME)
+                copy(uri, copy) is Copy.Done && media.hasTransparentPixels(copy)
+            } finally {
+                directory.deleteRecursively()
+            }
+    }
+
+    private fun newDirectoryOrNull(): File? =
+        try {
+            files.newUploadDirectory()
+        } catch (_: IOException) {
+            null
+        }
 
     /**
      * [block] with a new directory of [files], which is deleted unless [block] succeeds, also when it throws or is
@@ -297,6 +319,7 @@ internal class AttachmentPreparer(
         const val BUFFER_SIZE = 64 * 1024
         const val PHOTO_PREFIX = "photo"
         const val STICKER_NAME = "sticker.webp"
+        const val TRANSPARENCY_NAME = "image"
 
         /** Where a file sent without its metadata is written, so it keeps its own name beside the picked copy. */
         const val ORIGINAL_DIRECTORY = "original"
@@ -338,6 +361,13 @@ private fun shortened(name: String): String {
     while (base.isNotEmpty() && (base + suffix).toByteArray().size > MAX_FILE_NAME_BYTES) base = base.dropLast(1)
     return (base + suffix).ifBlank { FALLBACK_FILE_NAME }
 }
+
+/** A sticker [AttachmentPreparer.prepareSticker] wrote: its WebP at [path], [width] × [height] pixels, upright. */
+internal data class PreparedSticker(
+    val path: String,
+    val width: Int,
+    val height: Int,
+)
 
 /** The MIME type of a few common extensions of [fileName], for providers that tell none; null for others. */
 internal fun mimeTypeOf(fileName: String): String? =

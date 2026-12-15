@@ -12,6 +12,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
+import dev.kyralabs.pingogram.core.ui.link.LinksNotTapped
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -35,7 +37,11 @@ class FormattedTextAnnotationsTest {
 
     @Test
     fun `text without entities stays plain`() {
-        val annotated = FormattedText("Hello", emptyList<TextEntity>().toImmutableList()).toAnnotatedString(styles)
+        val annotated =
+            FormattedText(
+                "Hello",
+                emptyList<TextEntity>().toImmutableList(),
+            ).toAnnotatedString(styles, onLinkClick = LinksNotTapped)
 
         assertEquals(AnnotatedString("Hello"), annotated)
     }
@@ -121,7 +127,7 @@ class FormattedTextAnnotationsTest {
                     entity(text, "pre", TextEntityType.Pre),
                     entity(text, "kotlin", TextEntityType.PreCode("kotlin")),
                 ).toImmutableList(),
-            ).toAnnotatedString(styles, drawsBlocks = true)
+            ).toAnnotatedString(styles, drawsBlocks = true, onLinkClick = LinksNotTapped)
 
         val monospace = SpanStyle(fontFamily = FontFamily.Monospace)
         assertEquals(
@@ -180,7 +186,7 @@ class FormattedTextAnnotationsTest {
                     entity(text, "@ada", TextEntityType.Mention),
                     entity(text, "Grace", TextEntityType.MentionName(userId = 7)),
                 ).toImmutableList(),
-            ).toAnnotatedString(styles, onMentionClick = listener)
+            ).toAnnotatedString(styles, onMentionClick = listener, onLinkClick = LinksNotTapped)
 
         val links = annotated.links()
         assertEquals(listOf("@ada", "Grace"), links.map { it.first })
@@ -220,6 +226,61 @@ class FormattedTextAnnotationsTest {
     }
 
     @Test
+    fun `with a listener, each custom emoji is a link that names it, without a style of its own`() {
+        val listener = LinkInteractionListener {}
+        val text = "😀 and 🎉"
+        val annotated =
+            FormattedText(
+                text,
+                listOf(
+                    entity(text, "😀", TextEntityType.CustomEmoji(customEmojiId = 11)),
+                    entity(text, "🎉", TextEntityType.CustomEmoji(customEmojiId = 12)),
+                ).toImmutableList(),
+            ).toAnnotatedString(styles, onCustomEmojiClick = listener, onLinkClick = LinksNotTapped)
+
+        val links = annotated.links()
+        assertEquals(listOf("😀", "🎉"), links.map { it.first })
+        assertEquals(listOf<Long?>(11, 12), links.map { customEmojiIdOf(it.second) })
+        assertTrue(links.all { (it.second as LinkAnnotation.Clickable).linkInteractionListener === listener })
+        assertTrue(links.all { it.second.styles == null })
+    }
+
+    @Test
+    fun `a custom emoji in a link, a mention or a hidden spoiler opens only what holds it`() {
+        val listener = LinkInteractionListener {}
+        val text = "😀 here, 🎉 there, 🤫 hidden"
+        val annotated =
+            FormattedText(
+                text,
+                listOf(
+                    entity(text, "😀 here", TextEntityType.TextUrl("https://example.org")),
+                    entity(text, "😀", TextEntityType.CustomEmoji(customEmojiId = 1)),
+                    entity(text, "🎉 there", TextEntityType.MentionName(userId = 7)),
+                    entity(text, "🎉", TextEntityType.CustomEmoji(customEmojiId = 2)),
+                    entity(text, "🤫 hidden", TextEntityType.Spoiler),
+                    entity(text, "🤫", TextEntityType.CustomEmoji(customEmojiId = 3)),
+                ).toImmutableList(),
+            ).toAnnotatedString(styles, onCustomEmojiClick = listener, onLinkClick = LinksNotTapped)
+
+        assertTrue(annotated.links().none { customEmojiIdOf(it.second) != null })
+    }
+
+    @Test
+    fun `an emoji-only text links its custom emoji only with a listener`() {
+        val text = FormattedText("😀", persistentListOf(TextEntity(0, 2, TextEntityType.CustomEmoji(5))))
+
+        assertTrue(text.customEmojiText().links().isEmpty())
+        val links = text.customEmojiText(LinkInteractionListener {}).links()
+        assertEquals(listOf<Long?>(5), links.map { customEmojiIdOf(it.second) })
+    }
+
+    @Test
+    fun `other links name no custom emoji`() {
+        assertEquals(null, customEmojiIdOf(LinkAnnotation.Url("https://example.org")))
+        assertEquals(null, customEmojiIdOf(LinkAnnotation.Clickable(SPOILER_TAG) {}))
+    }
+
+    @Test
     fun `a date is a link in the mention style that names its moment`() {
         val listener = LinkInteractionListener {}
         val text = "Meet Sunday 6 PM"
@@ -228,7 +289,7 @@ class FormattedTextAnnotationsTest {
                 text,
                 listOf(entity(text, "Sunday 6 PM", TextEntityType.DateTime(1_796_580_000, format = null)))
                     .toImmutableList(),
-            ).toAnnotatedString(styles, onMentionClick = listener)
+            ).toAnnotatedString(styles, onMentionClick = listener, onLinkClick = LinksNotTapped)
 
         val links = annotated.links()
         assertEquals(listOf("Sunday 6 PM"), links.map { it.first })
@@ -353,7 +414,7 @@ class FormattedTextAnnotationsTest {
                     entity(text, "secret link", TextEntityType.Spoiler),
                     entity(text, "link", TextEntityType.TextUrl("https://example.org")),
                 ).toImmutableList(),
-            ).toAnnotatedString(styles, spoilersRevealed = true)
+            ).toAnnotatedString(styles, spoilersRevealed = true, onLinkClick = LinksNotTapped)
 
         assertTrue(annotated.spanStyles.isEmpty())
         assertEquals(listOf("link"), annotated.links().map { it.first })
@@ -364,7 +425,7 @@ class FormattedTextAnnotationsTest {
         val text = "a secret"
         val annotated =
             FormattedText(text, listOf(entity(text, "secret", TextEntityType.Spoiler)).toImmutableList())
-                .toAnnotatedString(styles, drawsBlocks = true)
+                .toAnnotatedString(styles, drawsBlocks = true, onLinkClick = LinksNotTapped)
 
         assertEquals(listOf(Styled("secret", SpanStyle(color = Color.Transparent))), annotated.styled())
         assertEquals(listOf("secret" to TextBlock.SPOILER), annotated.blocks())
@@ -375,7 +436,7 @@ class FormattedTextAnnotationsTest {
         val text = "a secret"
         val annotated =
             FormattedText(text, listOf(entity(text, "secret", TextEntityType.Spoiler)).toImmutableList())
-                .toAnnotatedString(styles, spoilersRevealed = true, drawsBlocks = true)
+                .toAnnotatedString(styles, spoilersRevealed = true, drawsBlocks = true, onLinkClick = LinksNotTapped)
 
         assertEquals(emptyList<Pair<String, String>>(), annotated.blocks())
         assertFalse(annotated.hasTextBlocks())
@@ -459,12 +520,13 @@ class FormattedTextAnnotationsTest {
         onSpoilerClick: LinkInteractionListener? = null,
     ): AnnotatedString =
         FormattedText(text, parts.map { (part, type) -> entity(text, part, type) }.toImmutableList())
-            .toAnnotatedString(styles, onSpoilerClick = onSpoilerClick)
+            .toAnnotatedString(styles, onSpoilerClick = onSpoilerClick, onLinkClick = LinksNotTapped)
 
     private fun annotate(
         text: String,
         vararg entities: TextEntity,
-    ): AnnotatedString = FormattedText(text, entities.toList().toImmutableList()).toAnnotatedString(styles)
+    ): AnnotatedString =
+        FormattedText(text, entities.toList().toImmutableList()).toAnnotatedString(styles, onLinkClick = LinksNotTapped)
 
     /** The entity over the first occurrence of [part] in [text]. */
     private fun entity(

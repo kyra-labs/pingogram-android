@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
+import dev.kyralabs.pingogram.core.domain.model.DownloadsSave
 import dev.kyralabs.pingogram.core.domain.model.SharedFile
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,7 +28,8 @@ import javax.inject.Inject
 
 /**
  * [SharedStorageRepository] on the platform, copying on the [io] dispatcher into a `Pingogram` folder: photos (and
- * real GIFs) in `Pictures`, videos and MP4 GIFs in `Movies`, anything saved to Downloads in `Download`.
+ * real GIFs) in `Pictures`, videos and MP4 GIFs in `Movies`, anything saved to Downloads in `Download`, unless the user
+ * chose a folder of their own for it ([folder]), which it goes into while it can be written.
  *
  * - **Android 10 and later**: through `MediaStore` (`Images`, `Video`, `Downloads`), without any permission: the item
  *   is inserted pending (`IS_PENDING`), so other apps do not see it half written, filled, then published; a failed copy
@@ -43,6 +45,7 @@ class AndroidSharedStorageRepository
     constructor(
         @param:ApplicationContext private val context: Context,
         @param:Dispatcher(IO) private val io: CoroutineDispatcher,
+        private val folder: DocumentDownloadsFolderRepository,
     ) : SharedStorageRepository {
         override fun needsStoragePermission(): Boolean =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
@@ -54,7 +57,17 @@ class AndroidSharedStorageRepository
                 if (mimeType.startsWith(IMAGE_TYPE_PREFIX)) Collection.Pictures else Collection.Movies
             }
 
-        override suspend fun saveToDownloads(file: SharedFile): Boolean = save(file) { Collection.Downloads }
+        override suspend fun saveToDownloads(file: SharedFile): DownloadsSave {
+            val mimeType = mimeTypeOf(file.path) ?: file.fallbackMimeType
+            val inFolder = folder.save(File(file.path), nameOf(file, mimeType), mimeType)
+            // Without a folder of the user's, or when it cannot be written, Download/Pingogram.
+            return when {
+                inFolder == FolderSave.Saved -> DownloadsSave.Saved
+                !save(file) { Collection.Downloads } -> DownloadsSave.Failed
+                inFolder is FolderSave.Unreachable -> DownloadsSave.FellBack(inFolder.name)
+                else -> DownloadsSave.Saved
+            }
+        }
 
         /** Copies [file] into the collection [collectionOf] its type picks; false if it could not be. */
         private suspend fun save(
@@ -65,7 +78,7 @@ class AndroidSharedStorageRepository
                 val source = File(file.path)
                 val mimeType = mimeTypeOf(file.path) ?: file.fallbackMimeType
                 val collection = collectionOf(mimeType)
-                val name = "${file.baseName}.${extensionOf(source, mimeType)}"
+                val name = nameOf(file, mimeType)
                 try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         insertIntoMediaStore(source, name, mimeType, collection)
@@ -128,6 +141,12 @@ class AndroidSharedStorageRepository
             val target = copyIntoFolder(source, folder, name)
             MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mimeType), null)
         }
+
+        /** What [file] of [mimeType] is called where it is saved: its base name with its extension. */
+        private fun nameOf(
+            file: SharedFile,
+            mimeType: String,
+        ): String = "${file.baseName}.${extensionOf(File(file.path), mimeType)}"
 
         /** The file's own extension, else the one of [mimeType], else `jpg` for images and `bin` for the rest. */
         private fun extensionOf(

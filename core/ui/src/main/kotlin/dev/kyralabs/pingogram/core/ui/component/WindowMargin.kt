@@ -18,13 +18,31 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
  */
 @Composable
 fun windowMargin(): Dp {
+    val spacing = MaterialTheme.spacing
+    return if (isCompactWindow()) spacing.windowMarginCompact else spacing.windowMarginMedium
+}
+
+/**
+ * Whether the window is compact: narrower than 600 dp, as phones in portrait are. Only crossing the breakpoint
+ * recomposes the caller, not every change of the window's size.
+ */
+@Composable
+fun isCompactWindow(): Boolean {
     val windowInfo = LocalWindowInfo.current
     val compact by remember(windowInfo) {
         derivedStateOf { windowInfo.containerDpSize.width < MEDIUM_WIDTH_LOWER_BOUND }
     }
-    val spacing = MaterialTheme.spacing
-    return if (compact) spacing.windowMarginCompact else spacing.windowMarginMedium
+    return compact
 }
+
+/**
+ * How far a list's rows sit in from their column on this window, beyond where they sit on a compact one: a row puts
+ * its content on the compact margin from its column, so on medium and wider windows it moves in by the difference,
+ * putting its content on [windowMargin] as a tab header's title is (`docs/DESIGN_SYSTEM.md` §7). Zero on compact
+ * windows. A list caps its rows that much narrower and pads its sides with it, so capped or not they move in.
+ */
+@Composable
+fun listRowInset(): Dp = windowMargin() - MaterialTheme.spacing.windowMarginCompact
 
 /** Where medium windows start, `WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND` of `androidx.window`. */
 private val MEDIUM_WIDTH_LOWER_BOUND = 600.dp

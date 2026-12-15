@@ -10,9 +10,11 @@ import dev.kyralabs.pingogram.core.domain.model.BackupHeader
 import dev.kyralabs.pingogram.core.domain.model.BackupOpening
 import dev.kyralabs.pingogram.core.domain.model.BackupRestored
 import dev.kyralabs.pingogram.core.domain.model.BackupSection
+import dev.kyralabs.pingogram.core.domain.model.BirthdayReminder
 import dev.kyralabs.pingogram.core.domain.model.Bookmark
 import dev.kyralabs.pingogram.core.domain.model.BookmarkTag
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatNote
 import dev.kyralabs.pingogram.core.domain.model.ChatPermissions
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.KeywordHit
@@ -25,12 +27,19 @@ import dev.kyralabs.pingogram.core.domain.repository.LockedChatIdsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SettingsBackupRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.testing.FakeAccountGraphs
+import dev.kyralabs.pingogram.core.testing.FakeBirthdayReminderRepository
 import dev.kyralabs.pingogram.core.testing.FakeBookmarkRepository
+import dev.kyralabs.pingogram.core.testing.FakeChatNoteRepository
 import dev.kyralabs.pingogram.core.testing.FakeKeywordHitRepository
 import dev.kyralabs.pingogram.core.testing.FakeReminderRepository
 import dev.kyralabs.pingogram.core.testing.FakeSnippetRepository
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +72,8 @@ class LocalBackupRepositoryTest {
         val reminders = FakeReminderRepository()
         val hits = FakeKeywordHitRepository()
         val snippets = FakeSnippetRepository()
+        val birthdays = FakeBirthdayReminderRepository()
+        val notes = FakeChatNoteRepository()
     }
 
     private val settings = FakeSettings(mapOf("appearance.theme_mode" to "Dark"))
@@ -98,6 +109,11 @@ class LocalBackupRepositoryTest {
             reminders.saved.value = listOf(MessageReminder(CHAT, 10, Instant.ofEpochSecond(PAST)))
             hits.hits.value = listOf(KeywordHit(CHAT, 13, "launch", date = 900), KeywordHit(SECRET_CHAT, 14, "x", 900))
             snippets.saved.value = listOf(Snippet(1, "addr", "1 Main St"))
+            birthdays.all.value = persistentListOf(BirthdayReminder(CHAT, 25, 11), BirthdayReminder(LOCKED_CHAT, 1, 1))
+            notes.all.value =
+                listOf(ChatNote(CHAT, name = "Launch"), ChatNote(SECRET_CHAT, note = "x"), ChatNote(LOCKED_CHAT, "y"))
+                    .associateBy { it.chatId }
+                    .toPersistentMap()
         }
 
     @Test
@@ -109,7 +125,7 @@ class LocalBackupRepositoryTest {
             val opened = repository.open(repository.backup().inputStream(), PASSWORD)
 
             val backup = (opened as BackupOpening.Opened).backup
-            assertEquals(BackupHeader(1, "2.4.0", Instant.ofEpochSecond(NOW), BOTH), backup.header)
+            assertEquals(BackupHeader(1, "2.4.0", Instant.ofEpochSecond(NOW), BOTH.toImmutableSet()), backup.header)
             assertEquals(mapOf("appearance.theme_mode" to "Dark"), backup.settings)
             assertEquals(
                 listOf(
@@ -117,13 +133,23 @@ class LocalBackupRepositoryTest {
                         userId = USER,
                         bookmarks =
                             account.bookmarks.saved.value
-                                .take(1),
-                        tags = account.bookmarks.savedTags.value,
-                        reminders = account.reminders.saved.value,
+                                .take(1)
+                                .toImmutableList(),
+                        tags =
+                            account.bookmarks.savedTags.value
+                                .toImmutableList(),
+                        reminders =
+                            account.reminders.saved.value
+                                .toImmutableList(),
                         keywordHits =
                             account.hits.hits.value
-                                .take(1),
-                        snippets = account.snippets.saved.value,
+                                .take(1)
+                                .toImmutableList(),
+                        snippets =
+                            account.snippets.saved.value
+                                .toImmutableList(),
+                        birthdayReminders = persistentListOf(BirthdayReminder(CHAT, 25, 11)),
+                        chatNotes = persistentListOf(ChatNote(CHAT, name = "Launch")),
                     ),
                 ),
                 backup.accounts,
@@ -170,7 +196,7 @@ class LocalBackupRepositoryTest {
     @Test
     fun `a backup of a newer format asks for an update`() =
         runTest {
-            val newer = BackupHeader(2, "9.0.0", Instant.ofEpochSecond(NOW), setOf(BackupSection.Settings))
+            val newer = BackupHeader(2, "9.0.0", Instant.ofEpochSecond(NOW), persistentSetOf(BackupSection.Settings))
             val salt = BackupCipher.newSalt()
             val file =
                 ByteArrayOutputStream().also {
@@ -191,11 +217,16 @@ class LocalBackupRepositoryTest {
             phone.bookmarks.savedTags.value = listOf(BookmarkTag(id = 5, name = "work", color = 0))
             phone.bookmarks.saved.value = listOf(Bookmark(CHAT, 10, savedAt = 50, note = "older"))
             phone.snippets.saved.value = listOf(Snippet(3, "ADDR", "the phone's"))
+            phone.birthdays.all.value = persistentListOf(BirthdayReminder(OTHER_USER, 3, 3))
+            phone.notes.all.value = persistentMapOf(OTHER_USER to ChatNote(OTHER_USER, note = "the phone's"))
             settings.values = mapOf("appearance.theme_mode" to "Light", "passcode.hash" to "kept")
 
             val restored = repository(phone).restore(backup)
 
-            assertEquals(Outcome.Success(BackupRestored(true, listOf(USER), otherAccounts = emptyList())), restored)
+            assertEquals(
+                Outcome.Success(BackupRestored(true, persistentListOf(USER), otherAccounts = persistentListOf())),
+                restored,
+            )
             assertEquals(
                 listOf(Bookmark(CHAT, 10, savedAt = 100, tagIds = persistentListOf(5), note = "read later")),
                 phone.bookmarks.saved.value,
@@ -206,7 +237,102 @@ class LocalBackupRepositoryTest {
             )
             assertEquals(listOf(KeywordHit(CHAT, 13, "launch", date = 900)), phone.hits.hits.value)
             assertEquals(listOf(Snippet(3, "ADDR", "the phone's")), phone.snippets.saved.value)
+            assertEquals(
+                listOf(BirthdayReminder(OTHER_USER, 3, 3), BirthdayReminder(CHAT, 25, 11)),
+                phone.birthdays.all.value,
+            )
+            assertEquals(
+                mapOf(
+                    OTHER_USER to ChatNote(OTHER_USER, note = "the phone's"),
+                    CHAT to ChatNote(CHAT, name = "Launch"),
+                ),
+                phone.notes.all.value,
+            )
             assertEquals(mapOf("appearance.theme_mode" to "Dark"), settings.restored)
+        }
+
+    /**
+     * `backup/2.5.0.pgbackup` was written by release 2.5.0's own code (its `LocalBackupRepository`, with
+     * [PASSWORD]): the account [USER] with the data of [withData] as it was then, before chat notes, and a dark theme.
+     */
+    @Test
+    fun `a backup written by release 2_5_0 opens with its password and restores`() =
+        runTest {
+            val file = checkNotNull(javaClass.getResourceAsStream("/backup/2.5.0.pgbackup")).use { it.readBytes() }
+            val phone = Account(USER)
+            val repository = repository(phone)
+
+            val opened = repository.open(file.inputStream(), PASSWORD) as BackupOpening.Opened
+            val restored = repository.restore(opened.backup)
+
+            val header = BackupHeader(1, "2.5.0", Instant.ofEpochSecond(NOW), BOTH.toImmutableSet())
+            assertEquals(header, opened.backup.header)
+            assertEquals(
+                Outcome.Success(BackupRestored(true, persistentListOf(USER), otherAccounts = persistentListOf())),
+                restored,
+            )
+            assertEquals(
+                listOf("Work"),
+                phone.bookmarks.savedTags.value
+                    .map { it.name },
+            )
+            assertEquals(
+                listOf(CHAT to "read later"),
+                phone.bookmarks.saved.value
+                    .map { it.chatId to it.note },
+            )
+            assertEquals(
+                listOf(MessageReminder(CHAT, 10, Instant.ofEpochSecond(PAST), isDone = true)),
+                phone.reminders.saved.value,
+            )
+            assertEquals(listOf(KeywordHit(CHAT, 13, "launch", date = 900)), phone.hits.hits.value)
+            assertEquals(
+                listOf("addr" to "1 Main St"),
+                phone.snippets.saved.value
+                    .map { it.name to it.text },
+            )
+            assertEquals(listOf(BirthdayReminder(CHAT, 25, 11)), phone.birthdays.all.value)
+            assertEquals(mapOf("appearance.theme_mode" to "Dark"), settings.restored)
+        }
+
+    @Test
+    fun `a contact's birthday reminder on the phone stays as it is`() =
+        runTest {
+            val backup =
+                Backup(
+                    header = BackupHeader(1, "2.4.0", Instant.ofEpochSecond(NOW), BOTH.toImmutableSet()),
+                    settings = null,
+                    accounts =
+                        persistentListOf(
+                            AccountBackup(USER, birthdayReminders = persistentListOf(BirthdayReminder(CHAT, 25, 11))),
+                        ),
+                )
+            val phone = Account(USER)
+            phone.birthdays.all.value = persistentListOf(BirthdayReminder(CHAT, 26, 11))
+
+            repository(phone).restore(backup)
+
+            assertEquals(listOf(BirthdayReminder(CHAT, 26, 11)), phone.birthdays.all.value)
+        }
+
+    @Test
+    fun `a chat's note on the phone stays as it is`() =
+        runTest {
+            val backup =
+                Backup(
+                    header = BackupHeader(1, "2.4.0", Instant.ofEpochSecond(NOW), BOTH.toImmutableSet()),
+                    settings = null,
+                    accounts =
+                        persistentListOf(
+                            AccountBackup(USER, chatNotes = persistentListOf(ChatNote(CHAT, name = "Old name"))),
+                        ),
+                )
+            val phone = Account(USER)
+            phone.notes.all.value = persistentMapOf(CHAT to ChatNote(CHAT, name = "New name"))
+
+            repository(phone).restore(backup)
+
+            assertEquals(mapOf(CHAT to ChatNote(CHAT, name = "New name")), phone.notes.all.value)
         }
 
     @Test
@@ -214,15 +340,21 @@ class LocalBackupRepositoryTest {
         runTest {
             val backup =
                 Backup(
-                    header = BackupHeader(1, "2.4.0", Instant.ofEpochSecond(NOW), BOTH),
-                    settings = mapOf("stickers.loop" to false),
-                    accounts = listOf(AccountBackup(USER, snippets = listOf(Snippet(1, "addr", "1 Main St")))),
+                    header = BackupHeader(1, "2.4.0", Instant.ofEpochSecond(NOW), BOTH.toImmutableSet()),
+                    settings = persistentMapOf("stickers.loop" to false),
+                    accounts =
+                        persistentListOf(
+                            AccountBackup(USER, snippets = persistentListOf(Snippet(1, "addr", "1 Main St"))),
+                        ),
                 )
             val other = Account(OTHER_USER)
 
             val restored = repository(other).restore(backup)
 
-            assertEquals(Outcome.Success(BackupRestored(true, emptyList(), otherAccounts = listOf(USER))), restored)
+            assertEquals(
+                Outcome.Success(BackupRestored(true, persistentListOf(), otherAccounts = persistentListOf(USER))),
+                restored,
+            )
             assertEquals(emptyList<Snippet>(), other.snippets.saved.value)
             assertEquals(mapOf("stickers.loop" to false), settings.restored)
         }
@@ -258,6 +390,14 @@ class LocalBackupRepositoryTest {
 
                 "snippetRepository" -> {
                     snippets
+                }
+
+                "birthdayReminderRepository" -> {
+                    birthdays
+                }
+
+                "chatNoteRepository" -> {
+                    notes
                 }
 
                 else -> {

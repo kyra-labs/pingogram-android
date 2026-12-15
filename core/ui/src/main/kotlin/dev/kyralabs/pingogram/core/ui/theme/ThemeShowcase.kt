@@ -41,6 +41,7 @@ fun ThemeShowcase(modifier: Modifier = Modifier) {
     ) {
         ColorRolesShowcase()
         TypeScaleShowcase()
+        CjkFallbackShowcase()
         ShapesShowcase()
     }
 }
@@ -159,6 +160,51 @@ private fun TypeSample(
         Text(name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/**
+ * Chinese beside Latin in every emphasized style: the Chinese is the system's fallback font, which takes the style's
+ * weight from its typeface ([GoogleSansFlexTypefaces], Android 10+), so it stands as bold as the Latin beside it.
+ */
+@Composable
+internal fun CjkFallbackShowcase(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    val rows =
+        listOf(
+            "displayLargeEmphasized" to type.displayLargeEmphasized,
+            "displayMediumEmphasized" to type.displayMediumEmphasized,
+            "displaySmallEmphasized" to type.displaySmallEmphasized,
+            "headlineLargeEmphasized" to type.headlineLargeEmphasized,
+            "headlineMediumEmphasized" to type.headlineMediumEmphasized,
+            "headlineSmallEmphasized" to type.headlineSmallEmphasized,
+            "titleLargeEmphasized" to type.titleLargeEmphasized,
+            "titleMediumEmphasized" to type.titleMediumEmphasized,
+            "titleSmallEmphasized" to type.titleSmallEmphasized,
+            "bodyLargeEmphasized" to type.bodyLargeEmphasized,
+            "bodyMediumEmphasized" to type.bodyMediumEmphasized,
+            "bodySmallEmphasized" to type.bodySmallEmphasized,
+            "labelLargeEmphasized" to type.labelLargeEmphasized,
+            "labelMediumEmphasized" to type.labelMediumEmphasized,
+            "labelSmallEmphasized" to type.labelSmallEmphasized,
+        )
+    Column(
+        modifier = modifier.padding(MaterialTheme.spacing.large),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+    ) {
+        rows.forEachIndexed { index, (name, style) ->
+            Text(
+                // The display and headline sizes fit the short sample on one line.
+                text = if (index < SHORT_CJK_SAMPLE_ROWS) "Ping 你好" else "Ping 12:45 你好世界",
+                style = style,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+            )
+            Text(name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private const val SHORT_CJK_SAMPLE_ROWS = 6
 
 private class TypeRow(
     val name: String,

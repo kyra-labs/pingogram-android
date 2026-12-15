@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.annotation.StyleRes
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -21,9 +22,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -31,12 +34,16 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.kyralabs.pingogram.account.AccountMenuViewModel
 import dev.kyralabs.pingogram.account.AccountRestart
 import dev.kyralabs.pingogram.core.common.Dispatcher
+import dev.kyralabs.pingogram.core.common.FirstFrameGate
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
 import dev.kyralabs.pingogram.core.data.di.Accounts
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.LockState
-import dev.kyralabs.pingogram.core.domain.repository.PhoneNumberVisibilityRepository
+import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
+import dev.kyralabs.pingogram.core.domain.repository.PushDistributors
+import dev.kyralabs.pingogram.core.notifications.CatchUpIntents
+import dev.kyralabs.pingogram.core.notifications.DownloadsIntents
 import dev.kyralabs.pingogram.core.notifications.NotificationIntents
 import dev.kyralabs.pingogram.core.ui.component.LocalCallStarter
 import dev.kyralabs.pingogram.core.ui.component.LocalIsDemo
@@ -44,16 +51,22 @@ import dev.kyralabs.pingogram.core.ui.component.LocalLockedChatGate
 import dev.kyralabs.pingogram.core.ui.component.LocalSecureWindow
 import dev.kyralabs.pingogram.core.ui.component.LocalVoiceChats
 import dev.kyralabs.pingogram.core.ui.component.SecureWindowRequests
+import dev.kyralabs.pingogram.core.ui.link.ProvideAppUriHandler
+import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
 import dev.kyralabs.pingogram.core.ui.sticker.AnimatedStickers
 import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
+import dev.kyralabs.pingogram.core.ui.text.IncognitoKeyboard
 import dev.kyralabs.pingogram.core.ui.text.LocalPhoneNumbersHidden
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDark
+import dev.kyralabs.pingogram.core.ui.theme.themeWallpaperSeeds
+import dev.kyralabs.pingogram.core.ui.transition.LocalAutoplay
 import dev.kyralabs.pingogram.feature.calls.Calls
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
 import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusSwitcherRequests
 import dev.kyralabs.pingogram.feature.settings.ui.lockedchats.LockedChatGate
 import dev.kyralabs.pingogram.feature.settings.ui.passcode.AppLockRoute
+import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.LocalOffersUnifiedPush
 import dev.kyralabs.pingogram.language.PlatformAppLanguageRepository
 import dev.kyralabs.pingogram.language.contextInLanguage
 import dev.kyralabs.pingogram.language.inAppLanguageOf
@@ -62,7 +75,10 @@ import dev.kyralabs.pingogram.link.linkOf
 import dev.kyralabs.pingogram.share.isOwnContent
 import dev.kyralabs.pingogram.share.shareOf
 import dev.kyralabs.pingogram.startup.AwaitSettingsTrace
+import dev.kyralabs.pingogram.startup.FirstFrameInputs
+import dev.kyralabs.pingogram.startup.FirstFrameSettings
 import dev.kyralabs.pingogram.startup.StartupTrace
+import dev.kyralabs.pingogram.startup.doOnFirstDraw
 import dev.kyralabs.pingogram.tile.FocusTile
 import dev.kyralabs.pingogram.ui.DemoFrame
 import dev.kyralabs.pingogram.ui.LockableApp
@@ -80,6 +96,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Optional
 import javax.inject.Inject
 
 /**
@@ -89,8 +106,9 @@ import javax.inject.Inject
  *
  * The theme follows the Appearance settings ([MainActivityViewModel.appearance]), and so do the system bars' icons:
  * light on a dark theme, dark on a light one, whatever the system's own setting. Nothing is composed until the settings
- * are read, so the app never draws in a theme the user did not choose; the splash screen covers that wait. It then
- * fades out over the app as its icon grows ([animateExit]). On Android 13+ the next start's splash screen takes the
+ * are read, so the app never draws in a theme the user did not choose; the splash screen covers that wait. The system
+ * then removes it with its own exit, outside the app, so the app draws nothing after its first frame while TDLib
+ * opens (`docs/DESIGN_SYSTEM.md` §8). On Android 13+ the next start's splash screen takes the
  * background of the theme the settings resolve to ([splashScreenThemeOf]); the system keeps it, so it is set off the
  * main thread whenever it changes.
  *
@@ -147,6 +165,21 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var animatedStickers: AnimatedStickers
 
+    /** Power saving, whose "Stop autoplay" holds the conversation's GIFs on their still ([LocalAutoplay]). */
+    @Inject
+    lateinit var powerSaving: PowerSavingPolicy
+
+    /**
+     * Whether GIFs play by themselves ([LocalAutoplay]), read once injected; stills until power saving is known, as a
+     * GIF starting and stopping at once would only flicker. Stills throughout where a benchmark starts the app with
+     * them off ([BenchmarkOverrides]).
+     */
+    private val autoplay by lazy {
+        // A constant false outside the benchmarks' builds, where the compiler leaves the intent's read out.
+        val gifsOff = if (BuildConfig.BENCHMARK_OVERRIDES) BenchmarkOverrides.noInlineGifs(intent) else false
+        powerSaving.inEffect.map { !it.noAutoplay && !gifsOff }
+    }
+
     /** What the call buttons call through ([LocalCallStarter]): `feature:calls`' call screen. */
     @Inject
     lateinit var calls: Calls
@@ -155,9 +188,17 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var focusSwitcherRequests: FocusSwitcherRequests
 
-    /** Whether phone numbers are hidden on screen ([LocalPhoneNumbersHidden], Privacy and security). */
+    /** The UnifiedPush distributors: `foss` lists them, `gms` has none (`docs/adr/0043-unifiedpush-for-foss.md`). */
     @Inject
-    lateinit var phoneNumberVisibility: PhoneNumberVisibilityRepository
+    lateinit var pushDistributors: Optional<PushDistributors>
+
+    /**
+     * Privacy and security's settings the whole app follows on screen: whether phone numbers are hidden
+     * ([LocalPhoneNumbersHidden]), whether text fields ask the keyboard not to learn ([IncognitoKeyboard]) and whether
+     * links open without their tracking parameters ([rememberLinkUriHandler]). Read once per process and kept.
+     */
+    @Inject
+    lateinit var firstFrameSettings: FirstFrameSettings
 
     /**
      * The chats kept behind the passcode, which the conversation's gate reads ([LocalLockedChatGate]). Lazy: they are
@@ -172,6 +213,10 @@ class MainActivity : ComponentActivity() {
     lateinit var accounts: Accounts
 
     private lateinit var accountRestart: AccountRestart
+
+    /** Holds back start-up work that can wait until the window drew its first frame. */
+    @Inject
+    lateinit var firstFrame: FirstFrameGate
 
     @Inject
     @Dispatcher(IO)
@@ -209,7 +254,6 @@ class MainActivity : ComponentActivity() {
             // The bound reference creates the view model now, which starts listening to TDLib, reading the settings and
             // the splash time limit.
             splashScreen.setKeepOnScreenCondition(viewModel::keepSplashScreen)
-            splashScreen.setOnExitAnimationListener { it.animateExit(lifecycleScope) }
             enableEdgeToEdge()
             // Hands the intent on, or switches to its account first; opens the app again when the shown one changes.
             accountRestart =
@@ -217,19 +261,25 @@ class MainActivity : ComponentActivity() {
                     start(intent.takeIf { savedInstanceState == null })
                 }
             languageApplied = followAppLanguage()
+            // Ends main.awaitSettings once the first frame's settings, the lock and the language are known: now,
+            // where the process already read them, as on a warm start; else when the last of them is read. Not at the
+            // first composition, which would count creating and resuming the activity as waiting for the settings.
+            FirstFrameInputs(viewModel.appearance, firstFrameSettings.screenPrivacy, viewModel.lock, languageApplied)
+                .whenKnown(lifecycleScope, awaitSettingsTrace::end)
+            // None draws while the splash screen holds the frames back.
+            window.decorView.doOnFirstDraw(firstFrame::open)
             setContent {
                 val appearance by viewModel.appearance.collectAsStateWithLifecycle()
                 val lock by viewModel.lock.collectAsStateWithLifecycle()
                 val inAppLanguage by languageApplied.collectAsStateWithLifecycle()
-                // Read with the Appearance settings, from the same file: waiting for it costs nothing, and a value that
-                // changed after the first frame would compose the whole app again (a static composition local).
-                val phoneNumbersHiddenSetting by phoneNumberVisibility.hidden
-                    .collectAsStateWithLifecycle(initialValue = null)
+                // Read with the Appearance settings, from the same file: waiting for it costs nothing, a value that
+                // changed after the first frame would compose the whole app again (a static composition local), and no
+                // field starts taking input before the keyboard is told whether to learn.
+                val screenPrivacySetting by firstFrameSettings.screenPrivacy.collectAsStateWithLifecycle()
                 val settings = appearance
-                val phoneNumbersHidden = phoneNumbersHiddenSetting
+                val privacy = screenPrivacySetting
                 val lockAndLanguageKnown = lock != LockState.Unknown && inAppLanguage
-                if (settings != null && phoneNumbersHidden != null && lockAndLanguageKnown) {
-                    SideEffect(awaitSettingsTrace::end)
+                if (settings != null && privacy != null && lockAndLanguageKnown) {
                     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                     val hideContent by viewModel.hideContent.collectAsStateWithLifecycle()
                     val locked = lock == LockState.Locked
@@ -243,25 +293,32 @@ class MainActivity : ComponentActivity() {
                             LocalAnimatedStickers provides animatedStickers,
                             LocalSecureWindow provides secureRequests,
                             // Telegram links tapped in the app open in it (LinkUriHandler).
-                            LocalUriHandler provides rememberLinkUriHandler(links, uiState),
+                            LocalUriHandler provides rememberLinkUriHandler(links, uiState, privacy.cleanLinks),
                             // The conversation's and the profile's call buttons, and "Call back" (feature:calls);
                             // scripted calls in the demo, which connect to nothing (docs/adr/0034).
                             LocalCallStarter provides calls,
                             // A chat's voice chat bar and its info page's voice chat row (feature:calls).
                             LocalVoiceChats provides calls,
-                            LocalPhoneNumbersHidden provides phoneNumbersHidden,
+                            LocalPhoneNumbersHidden provides privacy.phoneNumbersHidden,
+                            // Messages' text and photos stay hidden until tapped (REQUIREMENTS.md FR-X25).
+                            LocalPrivacyScreen provides privacy.privacyScreen,
                             LocalIsDemo provides isDemo,
+                            // Settings search finds "Push through UnifiedPush" where the build offers it (foss).
+                            LocalOffersUnifiedPush provides pushDistributors.isPresent,
                             // A locked chat asks for the passcode before it shows (docs/adr/0029-locked-chats.md).
                             LocalLockedChatGate provides lockedChatGate,
                         ) {
-                            DemoFrame(isDemo) {
-                                LockableApp(
-                                    locked = locked,
-                                    lockScreen = { AppLockRoute() },
-                                    modifier = Modifier.semantics { testTagsAsResourceId = true },
-                                ) {
-                                    // No switcher in the demo: its graph is no account (docs/adr/0034).
-                                    App(uiState, viewModel, links, shares, accountMenu.takeUnless { isDemo })
+                            // Every text field, the lock screen's too (REQUIREMENTS.md FR-X7).
+                            IncognitoKeyboard(privacy.incognitoKeyboard) {
+                                DemoFrame(isDemo) {
+                                    LockableApp(
+                                        locked = locked,
+                                        lockScreen = { AppLockRoute() },
+                                        modifier = Modifier.semantics { testTagsAsResourceId = true },
+                                    ) {
+                                        // No switcher in the demo: its graph is no account (docs/adr/0034).
+                                        App(uiState, viewModel, links, shares, accountMenu.takeUnless { isDemo })
+                                    }
                                 }
                             }
                         }
@@ -336,12 +393,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Opens the chat [intent] names, if it is a notification's or a conversation shortcut's, the Telegram link it
-     * views, what it shares, the Focus page or switcher the Focus tile asks for, or a Conversation widget's chat
-     * picker or reply sheet.
+     * views, what it shares, the Focus page or switcher the Focus tile asks for, Catch-up from the Daily digest, the
+     * Downloads page from the transfers notification, or a Conversation widget's chat picker or reply sheet.
      */
     private fun handle(intent: Intent?) {
         NotificationIntents.chatIdOf(intent)?.let { viewModel.openChat(it, NotificationIntents.messageIdOf(intent)) }
         if (NotificationIntents.opensLockedChats(intent)) viewModel.setPageToOpen(PageToOpen.LockedChats)
+        if (CatchUpIntents.opensCatchUp(intent)) viewModel.setPageToOpen(PageToOpen.CatchUp)
+        if (DownloadsIntents.opensDownloads(intent)) viewModel.setPageToOpen(PageToOpen.Downloads)
         FocusTile.pageOf(intent)?.let { page ->
             if (page == PageToOpen.FocusSwitcher) focusSwitcherRequests.request()
             viewModel.setPageToOpen(page)
@@ -352,7 +411,10 @@ class MainActivity : ComponentActivity() {
         shareOf(intent) { isOwnContent(it) }?.let(viewModel::openShare)
     }
 
-    /** [PingogramTheme] for [settings], with system bar icons that contrast with the theme it resolves to. */
+    /**
+     * [PingogramTheme] for [settings], with system bar icons that contrast with the theme it resolves to, and whether
+     * GIFs move by themselves ([LocalAutoplay]), which power saving decides.
+     */
     @Composable
     private fun AppTheme(
         settings: AppearanceSettings,
@@ -376,8 +438,15 @@ class MainActivity : ComponentActivity() {
             contrast = settings.contrast,
             amoled = settings.amoled,
             chat = settings.chat,
-            content = content,
-        )
+            chatWallpaperSeeds = settings.themeWallpaperSeeds,
+        ) {
+            // The one full-screen layer behind the pages (docs/PERFORMANCE.md, "Overdraw"): the window in the theme's
+            // background, where the navigation scaffold painted it over the launch theme's color before.
+            val background = MaterialTheme.colorScheme.background
+            LaunchedEffect(background) { window.setBackgroundDrawable(background.toArgb().toDrawable()) }
+            val gifsMove by autoplay.collectAsStateWithLifecycle(initialValue = false)
+            CompositionLocalProvider(LocalAutoplay provides gifsMove, content = content)
+        }
     }
 
     /** Sets the splash screen theme of the next starts; the system keeps it, through a call to it. */
@@ -411,18 +480,25 @@ private fun App(
     val pageToOpen by viewModel.pageToOpen.collectAsStateWithLifecycle()
     val linkToOpen by viewModel.linkToOpen.collectAsStateWithLifecycle()
     val shareToOpen by viewModel.shareToOpen.collectAsStateWithLifecycle()
-    PingogramApp(
-        uiState = uiState,
-        chatToOpen = chatToOpen,
-        onChatOpened = viewModel::onChatOpened,
-        pageToOpen = pageToOpen,
-        onPageOpened = { viewModel.setPageToOpen(null) },
-        links = links,
-        linkToOpen = linkToOpen,
-        onLinkOpened = viewModel::onLinkOpened,
-        shares = shares,
-        shareToOpen = shareToOpen,
-        onShareOpened = viewModel::onShareOpened,
-        accounts = accountMenu,
-    )
+    // Until TDLib answers, a start from the sign-in hint shows the app but opens nothing another app asked for: the
+    // screens they open need the account, and it may turn out signed out.
+    val loginKnown by viewModel.loginKnown.collectAsStateWithLifecycle()
+    // The app's link handler (provided above as LocalUriHandler) for dialog, sheet and popup windows too, which Compose
+    // gives the platform's LocalUriHandler.
+    ProvideAppUriHandler {
+        PingogramApp(
+            uiState = uiState,
+            chatToOpen = chatToOpen?.takeIf { loginKnown },
+            onChatOpened = viewModel::onChatOpened,
+            pageToOpen = pageToOpen?.takeIf { loginKnown },
+            onPageOpened = { viewModel.setPageToOpen(null) },
+            links = links,
+            linkToOpen = linkToOpen?.takeIf { loginKnown },
+            onLinkOpened = viewModel::onLinkOpened,
+            shares = shares,
+            shareToOpen = shareToOpen?.takeIf { loginKnown },
+            onShareOpened = viewModel::onShareOpened,
+            accounts = accountMenu,
+        )
+    }
 }

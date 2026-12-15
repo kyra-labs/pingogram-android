@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.domain.repository
 
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
+import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
@@ -10,7 +11,9 @@ import dev.kyralabs.pingogram.core.domain.model.UnreadChatCount
 import dev.kyralabs.pingogram.core.domain.model.UnreadMessageCount
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /**
  * The chats TDLib announced in this session, kept in memory (`docs/ARCHITECTURE.md`, Repositories), their lists,
@@ -44,6 +47,25 @@ interface ChatRepository {
 
     /** The chat with [id], then every change; null while TDLib has not announced the chat (see [getChat]). */
     fun chat(id: Long): Flow<Chat?>
+
+    /**
+     * The chat with [id] as memory holds it now, read on the caller's thread without waiting: what a screen shows in
+     * its first frame, before [chat] emits. Null while TDLib has not announced it.
+     */
+    fun knownChat(id: Long): Chat? = null
+
+    /**
+     * The chats of [ids] TDLib has announced, by id, then every change of any of them: one flow for them all, where a
+     * [chat] per id would each follow every chat's changes (`docs/PERFORMANCE.md` §3).
+     */
+    fun chats(ids: Set<Long>): Flow<Map<Long, Chat>> =
+        if (ids.isEmpty()) {
+            flowOf(emptyMap())
+        } else {
+            combine(ids.map { id -> chat(id).map { chat -> id to chat } }) { chats ->
+                chats.mapNotNull { (id, chat) -> chat?.let { id to it } }.toMap()
+            }
+        }
 
     /**
      * The chat with [id] from memory, else from TDLib: `DomainError.NotFound` for a chat it does not know. A request
@@ -113,6 +135,9 @@ interface ChatRepository {
 
     /** What deleting chat [chatId] would do and allow, read from TDLib when asked; see [deleteChat]. */
     suspend fun deleteOptions(chatId: Long): Outcome<DeleteChatOptions>
+
+    /** What the user may do with chat [chatId] as a whole, read from TDLib when asked: report, clear or delete it. */
+    suspend fun abilities(chatId: Long): Outcome<ChatAbilities>
 
     /**
      * Removes chat [chatId] from the chat lists as [deleteOptions] describes it: deletes the conversation, or leaves

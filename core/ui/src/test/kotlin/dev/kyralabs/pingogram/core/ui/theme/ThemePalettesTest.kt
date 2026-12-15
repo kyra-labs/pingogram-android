@@ -39,7 +39,7 @@ class ThemePalettesTest {
     fun `Pingogram keeps the brand scheme the owner chose`() {
         val light = themeColorScheme(ThemePalette.Pingogram, dark = false, Contrast.Standard)
 
-        assertEquals(Color(0xFF0055D6), light.primary)
+        assertEquals(Color(0xFF0053DB), light.primary)
         assertEquals(Color(0xFFFAF8FF), light.background)
         assertEquals(
             Color(0xFF10131C),
@@ -122,7 +122,7 @@ class ThemePalettesTest {
         /** Seed, light primary and dark primary of each theme, as `tools/theme` generated them. */
         val EXPECTED =
             mapOf(
-                ThemePalette.Pingogram to Triple("#FF2156C4", "#FF0055D6", "#FFB3C5FF"),
+                ThemePalette.Pingogram to Triple("#FF2563EB", "#FF0053DB", "#FFB4C5FF"),
                 ThemePalette.Blue to Triple("#FF2196F3", "#FF36618E", "#FFA0CAFD"),
                 ThemePalette.Teal to Triple("#FF009688", "#FF006A60", "#FF82D5C8"),
                 ThemePalette.Green to Triple("#FF4CAF50", "#FF3B6939", "#FFA1D39A"),

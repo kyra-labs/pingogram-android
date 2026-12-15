@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,7 +26,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Scaffold
@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -55,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -68,18 +70,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
-import dev.kyralabs.pingogram.core.ui.component.BottomFade
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.component.DeleteChatDialog
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
+import dev.kyralabs.pingogram.core.ui.component.LoadingIndicatorDelay
 import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarInsets
 import dev.kyralabs.pingogram.core.ui.component.ScrollToTopOnReselect
+import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.floatingToolbarInsets
+import dev.kyralabs.pingogram.core.ui.component.listRowInset
+import dev.kyralabs.pingogram.core.ui.component.plusSides
 import dev.kyralabs.pingogram.core.ui.component.rememberScrollingListState
 import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
 import dev.kyralabs.pingogram.core.ui.component.screenContentWindowInsets
 import dev.kyralabs.pingogram.core.ui.component.sidesOnly
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.preview.PingogramVariantPreviews
@@ -88,12 +95,16 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
+import dev.kyralabs.pingogram.feature.chats.navigation.LocalChatRowFocus
+import dev.kyralabs.pingogram.feature.chats.navigation.rowFocus
+import dev.kyralabs.pingogram.feature.chats.navigation.rowFocusList
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewStates
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -117,8 +128,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Back to the top** (Chats tab only): tapping the Chats tab while it is selected scrolls the list back to its top
  *   ([ScrollToTopOnReselect]).
  * - **New chat**: the app shell's button beside the floating navigation bar or in the rail's header
- *   (`newChatButtonTransform`); "No chats yet" has a button for the same screen. Behind the floating bar the list's end
- *   fades into the sheet ([BottomFade]).
+ *   (`newChatButtonTransform`); "No chats yet" has a button for the same screen. Nothing is drawn behind the
+ *   floating bar: the list scrolls under it as it is.
  * - **Snackbars** show above the floating bar or toolbar; the delete confirmation is a dialog ([DeleteChatDialog]).
  * - **Open chat**: beside the conversation of [openChatId] (the list pane on expanded windows), that chat's row looks
  *   and reads as selected ([ChatListItem]); not in selection mode, whose own selection the toolbar acts on.
@@ -162,13 +173,17 @@ internal fun ChatListScreen(
         }
     val folderSwitch = remember { FolderSwitch() }
     val insets = contentWindowInsets(state.kind, selectionMode = selection != null)
+    // Equal while only the rows change: the bar then skips.
+    val topBar = state.topBar
     Box(modifier) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            // The top bar's container; the list sits on a sheet below it (ContentSheet).
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the
+            // content keeps the color it had on that container.
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             topBar = {
-                ChatListScreenTopBar(state, scrollBehavior, onEvent, onBack, summary, headerActions)
+                ChatListScreenTopBar(topBar, scrollBehavior, onEvent, onBack, summary, headerActions)
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
             contentWindowInsets = insets,
@@ -184,7 +199,6 @@ internal fun ChatListScreen(
                 header,
                 stories,
                 onEditFolder,
-                onOpenFeed = headerActions?.openFeed ?: {},
             )
         }
         SelectionToolbarHost(
@@ -246,7 +260,6 @@ private fun ChatListBody(
     header: @Composable () -> Unit,
     stories: (@Composable (Modifier) -> Unit)?,
     onEditFolder: ((folderId: Int?) -> Unit)?,
-    onOpenFeed: () -> Unit,
 ) {
     val state = rememberShownList(uiState, listStates, folderSwitch)
     val hasStories = stories != null
@@ -254,13 +267,15 @@ private fun ChatListBody(
     ScrollToTopOnReselect(ChatsRoute, shownListState, enabled = state.kind == ChatListKind.Chats)
     val folderLists = remember { FolderLists() }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val showsFeedTab = uiState.feedTab != null && LocalChatSwipes.current.feedTab
-    val showsTabs = uiState.kind == ChatListKind.Chats && (uiState.folderTabs.isNotEmpty() || showsFeedTab)
+    val showsTabs = uiState.kind == ChatListKind.Chats && uiState.folderTabs.isNotEmpty()
+    val tabsAtBottom = LocalChatSwipes.current.folderTabsAtBottom
     val folderBar = remember { FolderBarSpace() }
     ContentSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { sheetPadding ->
-        // Below the folder bar while it shows, read in the layout phase (FolderBarSpace).
+        // Leaves room for the folder bar above or below, read in the layout phase (FolderBarSpace).
         val listPadding =
-            remember(sheetPadding, showsTabs) { if (showsTabs) folderBar.below(sheetPadding) else sheetPadding }
+            remember(sheetPadding, showsTabs, tabsAtBottom) {
+                if (showsTabs) folderBar.padding(sheetPadding, tabsAtBottom) else sheetPadding
+            }
         Column(Modifier.fillMaxSize()) {
             // Takes no room while it shows nothing.
             Box(Modifier.fillMaxWidth().padding(sheetPadding.sidesOnly()), Alignment.TopCenter) { header() }
@@ -268,8 +283,7 @@ private fun ChatListBody(
                 // First, so it is measured before the lists, which read its height in the same pass; drawn above
                 // them, and reached first by screen readers.
                 if (showsTabs) {
-                    val sides = Modifier.padding(sheetPadding.sidesOnly())
-                    FolderBar(uiState, onEvent, onEditFolder, onOpenFeed, folderBar, sides)
+                    ChatsFolderBar(uiState.folderBar, onEvent, onEditFolder, folderBar, sheetPadding, tabsAtBottom)
                 }
                 Box(Modifier.fillMaxSize().folderSwipe(uiState, folderSwitch, neighbours, onEvent)) {
                     folderLists.of(state.selectedFolderId)(
@@ -304,89 +318,39 @@ private fun ChatListBody(
                 }
             }
         }
-        // Behind the floating navigation bar on compact windows: no room there on rail windows and in the archive.
-        if (state.kind == ChatListKind.Chats) BottomFade(Modifier.align(Alignment.BottomCenter))
     }
 }
 
-/**
- * What a folder's list is drawn with: its [state], [listState] and [contentPadding], the story rings, the open chat,
- * the screen's events, whether it is the list shown ([active]: the companion asks for nothing), and its [modifier].
- */
-private data class FolderListArgs(
-    val state: ChatListUiState,
-    val listState: LazyListState,
-    val contentPadding: PaddingValues,
-    val stories: (@Composable (Modifier) -> Unit)?,
-    val openChatId: Long?,
-    val onEvent: (ChatListEvent) -> Unit,
-    val active: Boolean,
-    val modifier: Modifier,
-)
-
-/** Each folder's list as movable content (`null` for "All chats"), made the first time the folder shows. */
-private class FolderLists {
-    private val lists = HashMap<Int?, @Composable (FolderListArgs) -> Unit>()
-
-    fun of(folderId: Int?): @Composable (FolderListArgs) -> Unit =
-        lists.getOrPut(folderId) { movableContentOf { args: FolderListArgs -> FolderListContent(args) } }
-}
-
-/** What a folder's list shows: its indicator while loading, its empty state or error, or its chats. */
 @Composable
-private fun FolderListContent(args: FolderListArgs) {
-    val state = args.state
-    val onEvent = args.onEvent
-    val modifier = args.modifier
-    val contentPadding = args.contentPadding
-    when (val content = state.content) {
-        ChatListContent.Loading -> {
-            val loading = stringResource(R.string.chat_list_loading)
-            Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) {
-                DelayedLoadingIndicator(Modifier.semantics { contentDescription = loading })
+private fun BoxScope.ChatsFolderBar(
+    state: FolderBarState,
+    onEvent: (ChatListEvent) -> Unit,
+    onEditFolder: ((folderId: Int?) -> Unit)?,
+    space: FolderBarSpace,
+    sheetPadding: PaddingValues,
+    atBottom: Boolean = false,
+) {
+    // The same modifier while the padding is: the bar then skips when only the rows change.
+    val barModifier =
+        remember(sheetPadding, atBottom) {
+            if (atBottom) {
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(sheetPadding.sidesOnly())
+                    .padding(bottom = sheetPadding.calculateBottomPadding())
+            } else {
+                Modifier.padding(sheetPadding.sidesOnly())
             }
         }
-
-        is ChatListContent.Empty -> {
-            ChatListEmptyWithArchive(
-                archive = state.archive,
-                kind = state.kind,
-                isFolder = content.isFolder,
-                onEvent = onEvent,
-                modifier = modifier.padding(contentPadding),
-            ) { if (state.hasLockedChats) LockedChatsRow(enabled = true) }
-        }
-
-        is ChatListContent.Error -> {
-            ChatListError(
-                content = content,
-                onRetry = { onEvent(ChatListEvent.Retry) },
-                modifier = modifier.padding(contentPadding),
-            )
-        }
-
-        is ChatListContent.Content -> {
-            ChatList(
-                items = content.items,
-                pinnedCount = content.pinnedCount,
-                communities = content.communities,
-                state = state,
-                stories = args.stories,
-                listState = args.listState,
-                contentPadding = contentPadding,
-                openChatId = args.openChatId,
-                active = args.active,
-                onEvent = onEvent,
-                modifier = modifier,
-            )
-        }
-    }
+    FolderBar(state, onEvent, onEditFolder, space, barModifier, atBottom = atBottom)
 }
 
 /**
- * The story rings ([stories]) and the archive row of [state], if any, then its chats ([items]) with the entries of
- * [communities] among them ([chatsWithCommunities]), keyed by id, each row
- * animating to its new place when the order changes and fading out when it leaves (archived, deleted). Outside
+ * The story rings ([stories]) and the archive row ([archive], read in the row; none without), then the chats ([items])
+ * with the entries of [communities] among them ([chatsWithCommunities]), keyed by id, and the locked chats' row while
+ * [hasLockedChats]. It takes only what its rows show, and its rows read nothing of the whole list but the [selection]
+ * and the open chat, so a change elsewhere (the archive row's count, the connection) does not run every row again. Each
+ * row animates to its new place when the order changes and fades out when it leaves (archived, deleted). Outside
  * selection mode, [openChatId]'s row is open. While it is the list shown ([active]), it reports to
  * [ChatListEvent.NearEndChanged] whether the end is within [LOAD_MORE_THRESHOLD] rows: at once, on every change, afresh
  * for another folder, and false when the list leaves the screen or stops being shown. A row that comes first while the
@@ -395,11 +359,14 @@ private fun FolderListContent(args: FolderListArgs) {
  */
 @Suppress("LongParameterList") // The rows, the selection and open chat they show, and the list's state and padding.
 @Composable
-private fun ChatList(
+internal fun ChatList(
     items: ImmutableList<ChatListItemModel>,
     pinnedCount: Int,
     communities: ImmutableList<CommunityEntry>,
-    state: ChatListUiState,
+    archive: (() -> ArchiveEntry?)?,
+    hasLockedChats: Boolean,
+    selection: ChatSelection?,
+    folderId: Int?,
     stories: (@Composable (Modifier) -> Unit)?,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -408,17 +375,17 @@ private fun ChatList(
     onEvent: (ChatListEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selection = state.selection
-    val selectedIds = selection?.chatIds
-    val maxWidth = MaterialTheme.sizes.contentMaxWidth
+    val inset = listRowInset()
+    val maxWidth = MaterialTheme.sizes.contentMaxWidth - inset * 2
     val rowMotion = MaterialTheme.motionScheme
     LazyColumn(
-        modifier = modifier.testTag(CHAT_LIST_TEST_TAG),
+        modifier = modifier.testTag(CHAT_LIST_TEST_TAG).rowFocusList(LocalChatRowFocus.current, listState, active),
         state = listState,
-        contentPadding = contentPadding,
+        contentPadding = remember(contentPadding, inset) { contentPadding.plusSides(inset) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        leadingRows(stories, state, hasPinned = pinnedCount > 0, onEvent) {
+        val archiveRow = archive?.let { ArchiveRowSlot(it, enabled = selection == null) }
+        leadingRows(stories, archiveRow, hasPinned = pinnedCount > 0, onEvent) {
             Modifier.listRow(this, maxWidth, rowMotion)
         }
         val row: @Composable LazyItemScope.(
@@ -428,12 +395,12 @@ private fun ChatList(
         ) -> Unit = { item, segment, extra ->
             ChatRow(
                 item = item,
-                selected = selectedIds?.contains(item.id) == true,
+                selected = selection?.chatIds?.contains(item.id) == true,
                 selectionMode = selection != null,
                 open = selection == null && item.id == openChatId,
                 onEvent = onEvent,
                 segment = segment,
-                modifier = Modifier.listRow(this, maxWidth, rowMotion).then(extra),
+                modifier = Modifier.listRow(this, maxWidth, rowMotion).rowFocus(item.id).then(extra),
             )
         }
         chatsWithCommunities(
@@ -457,13 +424,13 @@ private fun ChatList(
                 row(item, segment, Modifier.groupGap(top = false, bottom = isLast).communityChatInset())
             },
         )
-        if (state.hasLockedChats) lockedChatsRow(selection == null) { Modifier.listRow(this, maxWidth, rowMotion) }
+        if (hasLockedChats) lockedChatsRow(selection == null) { Modifier.listRow(this, maxWidth, rowMotion) }
     }
     KeepTopShown(
         listState,
-        firstKey = firstRowKey(stories != null, state.archive != null, pinnedCount, items, communities),
+        firstKey = firstRowKey(stories != null, archive != null, pinnedCount, items, communities),
     )
-    ReportNearEnd(listState, state.selectedFolderId, active, onEvent)
+    ReportNearEnd(listState, folderId, active, onEvent)
     ReportShownRows(listState, active, onEvent)
 }
 
@@ -527,20 +494,16 @@ internal fun ChatListEmpty(
     when {
         kind == ChatListKind.Archive -> {
             EmptyState(
-                illustration = MaterialShapes.Pill,
-                icon = UiR.drawable.ic_archive,
+                scene = Illustrations.s08,
                 title = stringResource(R.string.chat_list_archive_empty_title),
                 body = stringResource(R.string.chat_list_archive_empty_body),
                 modifier = modifier,
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
             )
         }
 
         isFolder -> {
             EmptyState(
-                illustration = MaterialShapes.Clover4Leaf,
-                icon = UiR.drawable.ic_chat_filled,
+                scene = Illustrations.s07,
                 title = stringResource(R.string.chat_list_folder_empty_title),
                 body = stringResource(R.string.chat_list_folder_empty_body),
                 modifier = modifier,
@@ -549,8 +512,7 @@ internal fun ChatListEmpty(
 
         else -> {
             EmptyState(
-                illustration = MaterialShapes.Cookie9Sided,
-                icon = UiR.drawable.ic_chat_filled,
+                scene = Illustrations.s01,
                 title = stringResource(R.string.chat_list_empty_title),
                 body = stringResource(R.string.chat_list_empty_body),
                 modifier = modifier,
@@ -569,20 +531,17 @@ internal fun ChatListEmpty(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ChatListError(
+internal fun ChatListError(
     content: ChatListContent.Error,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     EmptyState(
+        scene = Illustrations.s06,
         // A soft shape: errors are no alarm (`docs/DESIGN_SYSTEM.md` §4).
-        illustration = MaterialShapes.Cookie4Sided,
-        icon = UiR.drawable.ic_error,
         title = stringResource(R.string.chat_list_error_title),
         body = errorText(content.error),
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.errorContainer,
-        iconColor = MaterialTheme.colorScheme.onErrorContainer,
         action = {
             Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                 Text(
@@ -596,6 +555,12 @@ private fun ChatListError(
 
 /** How close to its end the list asks for more chats: about a page of rows ahead of the user. */
 private const val LOAD_MORE_THRESHOLD = 20
+
+/**
+ * How long a list loads its first chats before its loading indicator shows: longer than TDLib takes to open and send
+ * them at a start, so nothing animates meanwhile. Other screens keep [LoadingIndicatorDelay].
+ */
+internal val ChatListLoadingDelay = 1.seconds
 
 private const val CHAT_ROW = "chat"
 

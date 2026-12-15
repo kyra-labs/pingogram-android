@@ -69,6 +69,10 @@ class TdlibMessageRepository
         private val client: TdlibClient,
         @ApplicationScope private val scope: CoroutineScope,
         private val linkPreviews: SecretChatLinkPreviews,
+        // Null where links go as written; the app always has one.
+        private val outgoingLinks: OutgoingLinkCleaner? = null,
+        // Null where options go as given; the app always has one.
+        private val sendDefaults: SendDefaults? = null,
     ) : MessageRepository,
         TdlibUpdateCache {
         private val store = UpdateStore(client, scope, HISTORY_UPDATES, HistoryCache(), HistoryCache::reduce)
@@ -121,23 +125,61 @@ class TdlibMessageRepository
             chatId: Long,
             messageId: Long,
             topic: MessageTopic?,
-        ): Outcome<Unit> {
-            val key = HistoryKey(chatId, topic)
-            return loads.load(LoadKey(key, LoadKind.Around, messageId)) { window ->
-                if (window.messages.indexOfId(messageId) >= 0) Outcome.Success(null) else pages.around(key, messageId)
-            }
-        }
+        ): Outcome<Unit> = around(HistoryKey(chatId, topic), messageId, prefetch = false)
 
         override suspend fun loadNewest(
             chatId: Long,
             topic: MessageTopic?,
-        ): Outcome<Unit> {
-            val key = HistoryKey(chatId, topic)
-            return loads.load(LoadKey(key, LoadKind.Newest)) { window ->
-                val reachesNewest = window.reachedEnd && (window.messages.isNotEmpty() || window.reachedStart)
-                if (reachesNewest) Outcome.Success(null) else pages.newest(key)
-            }
+        ): Outcome<Unit> = newest(HistoryKey(chatId, topic), prefetch = false)
+
+        /**
+         * The page the conversation opens at from the chat list, as `ChatWindow` chooses it there: around the last read
+         * message while anything is unread, else the newest. `getChat` is answered from TDLib's memory and changes no
+         * read state; the loads are the conversation's own ([around], [newest]), so it joins them.
+         */
+        override suspend fun prefetchOpening(chatId: Long): Outcome<Unit> {
+            val key = HistoryKey(chatId, topic = null)
+            val lastRead =
+                client
+                    .request(TdApi.GetChat(chatId))
+                    .getOrNull()
+                    ?.takeIf { it.unreadCount > 0 }
+                    ?.lastReadInboxMessageId
+                    ?.takeIf { it > 0 }
+            return if (lastRead != null) around(key, lastRead, prefetch = true) else newest(key, prefetch = true)
         }
+
+        override fun holdsHistory(
+            chatId: Long,
+            topic: MessageTopic?,
+        ): Boolean =
+            store.state.value.windows[HistoryKey(chatId, topic)]
+                ?.let { it.messages.isNotEmpty() || it.reachedStart } ==
+                true
+
+        /** The page around [messageId]; a [prefetch] one reads on locally to a screenful, and stops when left alone. */
+        private suspend fun around(
+            key: HistoryKey,
+            messageId: Long,
+            prefetch: Boolean,
+        ): Outcome<Unit> =
+            loads.load(LoadKey(key, LoadKind.Around, messageId), cancellable = prefetch) { window ->
+                if (window.messages.indexOfId(messageId) >= 0) {
+                    Outcome.Success(null)
+                } else {
+                    pages.around(key, messageId, fill = prefetch)
+                }
+            }
+
+        /** The newest page; a [prefetch] one reads on locally to a screenful, and stops when left alone. */
+        private suspend fun newest(
+            key: HistoryKey,
+            prefetch: Boolean,
+        ): Outcome<Unit> =
+            loads.load(LoadKey(key, LoadKind.Newest), cancellable = prefetch) { window ->
+                val reachesNewest = window.reachedEnd && (window.messages.isNotEmpty() || window.reachedStart)
+                if (reachesNewest) Outcome.Success(null) else pages.newest(key, fill = prefetch)
+            }
 
         /**
          * The replied message from the chat's window, loaded or kept there, else `getRepliedMessage`, whose answer the
@@ -189,8 +231,9 @@ class TdlibMessageRepository
         override fun trimMemory() = store.update { cache -> cache.trimmed() }
 
         /**
-         * `sendMessage` of an `inputMessageText` that clears the draft, with TDLib's default link preview (none in a
-         * secret chat unless allowed, [SecretChatLinkPreviews]) and [options]' notification, scheduling and topic,
+         * `sendMessage` of an `inputMessageText` that clears the draft, its links without tracking parameters while the
+         * setting says so ([OutgoingLinkCleaner]), with TDLib's default link preview (none in a secret chat unless
+         * allowed, [SecretChatLinkPreviews]) and [options]' notification, scheduling and topic,
          * replying as [replyTo] says (a message of the chat or of another one, with its quote). TDLib puts the message
          * into the chat as being sent (`updateNewMessage`) before it answers, so the window shows it at once
          * (`docs/PERFORMANCE.md` §1: tap to bubble ≤ 50 ms); `updateMessageSendSucceeded` or `updateMessageSendFailed`
@@ -202,11 +245,12 @@ class TdlibMessageRepository
             options: SendOptions,
             replyTo: ReplyTarget?,
         ): Outcome<Unit> {
-            val content = TdApi.InputMessageText(text.toTdFormattedText(), linkPreviews.optionsFor(chatId), true)
+            val sent = outgoingLinks?.clean(text) ?: text
+            val content = TdApi.InputMessageText(sent.toTdFormattedText(), linkPreviews.optionsFor(chatId), true)
             val tdReplyTo = replyTo?.toInputMessageReplyTo()
-            return client
-                .request(TdApi.SendMessage(chatId, options.tdTopic(), tdReplyTo, options.toTdOptions(), null, content))
-                .map {}
+            val resolved = sendDefaults?.resolve(options) ?: options
+            val send = TdApi.SendMessage(chatId, resolved.tdTopic(), tdReplyTo, resolved.toTdOptions(), null, content)
+            return client.request(send).map {}
         }
 
         /**
@@ -249,14 +293,15 @@ internal fun SendOptions.tdTopic(): TdApi.MessageTopic? =
     topic?.takeUnless { it is MessageTopic.SavedMessages }?.toTdMessageTopic()
 
 /**
- * `messageSendOptions` for [SendOptions]: silent disables the notification, a scheduled time holds the message until
+ * `messageSendOptions` for [SendOptions]: silent disables the notification (a [SendOptions] left to the default is
+ * resolved first, [SendDefaults]), a scheduled time holds the message until
  * then (`messageSchedulingStateSendAtDate`, repeated every [SendOptions.repeatPeriod] seconds where that is more than
  * 0), both together where both are asked; a suggested post goes free, at any time (`inputSuggestedPostInfo` without a
  * price or date); everything else is TDLib's default for a user's message.
  */
 internal fun SendOptions.toTdOptions(): TdApi.MessageSendOptions =
     TdApi.MessageSendOptions().also { options ->
-        options.disableNotification = silent
+        options.disableNotification = silent == true
         options.schedulingState =
             scheduledAt?.let { TdApi.MessageSchedulingStateSendAtDate(it.toInt(), repeatPeriod.coerceAtLeast(0)) }
         if (suggestAsPost) options.suggestedPostInfo = TdApi.InputSuggestedPostInfo(null, 0)

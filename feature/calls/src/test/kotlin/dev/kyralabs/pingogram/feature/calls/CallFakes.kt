@@ -36,13 +36,17 @@ import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 
 val FRONT_CAMERA = CallCamera(id = "1", isFront = true, metadata = "{\"id\":\"1\",\"is_front\":true}")
@@ -60,6 +64,9 @@ class FakeCallRepository : CallRepository {
     /** When set, createCall answers only once it completes: Telegram is slow to create the call. */
     var startGate: CompletableDeferred<Unit>? = null
     var acceptResult: Outcome<Unit> = Outcome.Success(Unit)
+
+    /** When set, acceptCall answers only once it completes. */
+    var acceptGate: CompletableDeferred<Unit>? = null
     var discardResult: Outcome<Unit> = Outcome.Success(Unit)
 
     val started = mutableListOf<Pair<Long, CallProtocol>>()
@@ -112,6 +119,7 @@ class FakeCallRepository : CallRepository {
         protocol: CallProtocol,
     ): Outcome<Unit> {
         accepted += callId to protocol
+        acceptGate?.await()
         return acceptResult
     }
 
@@ -155,6 +163,15 @@ private fun Map<Int, Call>.toImmutable(): ImmutableMap<Int, Call> = toImmutableM
 
 class FakeCallEngine : CallEngine {
     var failsToLoad = false
+
+    /**
+     * When set, [connect] and [createGroupCall] wait for it as the engine's native code does: on a context of their
+     * own (the engine's thread), which cancelling the caller does not stop.
+     */
+    var gate: CompletableDeferred<Unit>? = null
+
+    private suspend fun passGate() = gate?.let { withContext(NonCancellable + Dispatchers.Unconfined) { it.await() } }
+
     val sessions = mutableListOf<FakeCallSession>()
     var cameras = listOf(FRONT_CAMERA, BACK_CAMERA)
 
@@ -172,7 +189,10 @@ class FakeCallEngine : CallEngine {
         callId: Int,
         isOutgoing: Boolean,
         connection: CallConnection,
-    ): CallSession = FakeCallSession(callId, isOutgoing, connection).also { sessions += it }
+    ): CallSession {
+        passGate()
+        return FakeCallSession(callId, isOutgoing, connection).also { sessions += it }
+    }
 
     val groupSessions = mutableListOf<FakeGroupCallSession>()
 
@@ -185,6 +205,7 @@ class FakeCallEngine : CallEngine {
         withMicrophone: Boolean,
     ): GroupCallSession {
         if (failsToLoad) throw UnsatisfiedLinkError("no libntgcalls")
+        passGate()
         groupMicrophones += withMicrophone
         return FakeGroupCallSession(groupCallId, muted).also { groupSessions += it }
     }
@@ -383,7 +404,11 @@ class FakeCallSession(
         outgoing.trySend(data)
     }
 
+    /** How long the engine takes over each packet of the other side's data; none by default. */
+    var receiveDelayMillis: (ByteArray) -> Long = { 0 }
+
     override suspend fun receiveSignalingData(data: ByteArray) {
+        delay(receiveDelayMillis(data))
         received += data.toList()
     }
 
@@ -444,7 +469,7 @@ class FakeSystemCall(
 }
 
 class FakeCallForeground : CallForeground {
-    /** Each start, with whether it asked for the microphone; then "stop". */
+    /** Each start, with whether it asked for the microphone, and each change of the screen's capture. */
     val events = mutableListOf<String>()
 
     override fun start(withMicrophone: Boolean) {
@@ -457,10 +482,6 @@ class FakeCallForeground : CallForeground {
     override suspend fun setScreenCapture(on: Boolean): Boolean {
         events += if (on) "screen" else "no screen"
         return allowsScreenCapture || !on
-    }
-
-    override fun stop() {
-        events += "stop"
     }
 }
 

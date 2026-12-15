@@ -54,6 +54,7 @@ import dev.kyralabs.pingogram.core.ui.theme.senderNameColor
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.ui.drop.rememberMessageDragOut
+import dev.kyralabs.pingogram.feature.chat.ui.emoji.rememberEmojiPackLinks
 import java.text.NumberFormat
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -127,7 +128,7 @@ internal fun RolePill(
                 .padding(horizontal = spacing.small),
         color = content,
         maxLines = 1,
-        style = MaterialTheme.typography.labelSmallEmphasized,
+        style = MaterialTheme.typography.labelSmall,
     )
 }
 
@@ -165,8 +166,8 @@ internal fun BubbleTheme.namesAbove(bubble: ChatItem.Bubble): Boolean =
 
 /**
  * The conversation's [BubbleResources] for [state]: its shortcuts and downloads, a tapped mention opening what it names
- * ([ChatEvent.OpenMention]) and a tapped date its sheet ([DateTimeEvent.Open]), and vivid or tinted group bubbles, as
- * Appearance's "Group bubbles" and the group's size say (§13.6).
+ * ([ChatEvent.OpenMention]), a tapped date its sheet ([DateTimeEvent.Open]) and a tapped custom emoji its pack
+ * ([rememberEmojiPackLinks]), and group bubbles as Appearance's "Group bubbles" says (§13.6).
  */
 @Composable
 internal fun rememberChatBubbleResources(
@@ -174,20 +175,19 @@ internal fun rememberChatBubbleResources(
     jumpState: MessageJumpState,
     lift: MessageLiftState,
     onEvent: (ChatEvent) -> Unit,
-): BubbleResources {
-    val vivid = MaterialTheme.chatStyle.groupBubbles.isVivid(state.groupMemberCount)
-    return rememberBubbleResources(
+): BubbleResources =
+    rememberBubbleResources(
         jumpState,
         state.shortcuts,
         state.mediaDownloads,
         lift,
-        vivid,
+        MaterialTheme.chatStyle.groupBubbles,
         showsUpdateLink = state.showsUpdateLink,
         canTranscribe = state.canTranscribe,
         dragOut = rememberMessageDragOut(state, onEvent),
         onDateTime = { unixTime -> onEvent(DateTimeEvent.Open(unixTime)) },
+        onCustomEmojiClick = rememberEmojiPackLinks(),
     ) { target -> onEvent(ChatEvent.OpenMention(target)) }
-}
 
 /** How many saw a channel post: the visibility symbol and the count in the language's digits; decorative. */
 @Composable

@@ -23,7 +23,8 @@ data class BotKeyboard(
 
 /**
  * One button of a [BotKeyboard]: its [text] (the bot's, user content), the small trailing [mark] that says it leaves
- * the conversation, its [tone], and whether it does anything ([isEnabled]).
+ * the conversation, its [tone], whether it does anything ([isEnabled]), and the web page a link button opens ([url]),
+ * whose actions its long press shows; null for other buttons, a login button included.
  */
 @Immutable
 data class BotKeyboardButton(
@@ -31,6 +32,7 @@ data class BotKeyboardButton(
     val mark: BotButtonMark = BotButtonMark.None,
     val tone: BotButtonTone = BotButtonTone.Tonal,
     val isEnabled: Boolean = true,
+    val url: String? = null,
 ) {
     override fun toString() = "BotKeyboardButton(mark=$mark, tone=$tone, isEnabled=$isEnabled)"
 }

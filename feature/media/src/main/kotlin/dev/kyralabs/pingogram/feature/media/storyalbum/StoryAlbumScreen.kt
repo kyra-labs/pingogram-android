@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -68,6 +67,7 @@ import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -110,7 +110,10 @@ internal fun StoryAlbumScreen(
     }
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the content
+        // keeps the color it had on that container.
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = { AlbumTopBar(content?.name.orEmpty(), onBack, onAction.takeIf { content?.canEdit == true }) },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { innerPadding ->
@@ -178,13 +181,10 @@ private fun AlbumBody(
 
         is StoryAlbumUiState.Error -> {
             EmptyState(
-                illustration = MaterialShapes.Cookie4Sided,
-                icon = UiR.drawable.ic_error,
+                scene = Illustrations.s06,
                 title = stringResource(R.string.story_album_error),
                 body = errorText(state.error),
                 modifier = bottom,
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                iconColor = MaterialTheme.colorScheme.onErrorContainer,
                 action = {
                     Button(onClick = { onEvent(StoryAlbumEvent.Retry) }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(R.string.story_album_try_again))
@@ -196,8 +196,7 @@ private fun AlbumBody(
         is StoryAlbumUiState.Content -> {
             if (state.stories.isEmpty() && state.endReached) {
                 EmptyState(
-                    illustration = MaterialShapes.Cookie9Sided,
-                    icon = UiR.drawable.ic_web_stories_filled,
+                    scene = Illustrations.s28,
                     title = stringResource(R.string.story_album_empty),
                     body = stringResource(R.string.story_album_empty_body),
                     modifier = bottom,
@@ -327,7 +326,7 @@ internal fun StoryTile(
         AlbumImage(story.picture, sizePx, Modifier.fillMaxSize())
         Text(
             text = story.date,
-            style = MaterialTheme.typography.labelSmallEmphasized,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.pingogramColors.onMediaOverlay,
             maxLines = 1,
             modifier =

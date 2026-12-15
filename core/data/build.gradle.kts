@@ -14,12 +14,16 @@ dependencies {
     // LocationManagerCompat and ContextCompat (AndroidDeviceLocationRepository, AndroidSharedStorageRepository,
     // AndroidNetworkRepository's Data Saver receiver).
     implementation(libs.androidx.core)
+    // Whether WebView runs Mini Apps' bridge (AndroidWebViewSupportRepository, docs/adr/0044-mini-apps.md point 5).
+    implementation(libs.androidx.webkit)
     // Whether an activity is visible, for TDLib's "online" option (TdlibNetworkTypeReporter).
     implementation(libs.androidx.lifecycle.process)
 
     testImplementation(projects.core.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    // AppearanceBackupTest restores a backup's settings into a real settings file (core:datastore's).
+    testImplementation(libs.androidx.datastore.preferences)
     // AndroidMediaProcessorTest decodes, turns and writes real images on Robolectric's native graphics (JUnit 4).
     testImplementation(libs.robolectric)
     testImplementation(libs.junit4)

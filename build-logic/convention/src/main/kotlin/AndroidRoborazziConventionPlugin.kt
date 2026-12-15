@@ -3,16 +3,19 @@ import com.android.build.api.variant.AndroidComponentsExtension
 import com.android.build.api.variant.HasHostTests
 import com.android.build.api.variant.HostTestBuilder
 import dev.kyralabs.pingogram.buildlogic.PingogramAndroid
+import dev.kyralabs.pingogram.buildlogic.PruneStaleGoldens
 import dev.kyralabs.pingogram.buildlogic.RobolectricConfigTask
 import dev.kyralabs.pingogram.buildlogic.libs
 import io.github.takahirom.roborazzi.RoborazziExtension
+import io.github.takahirom.roborazzi.RoborazziPlugin
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.apply
-import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.dependencies
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.register
+import org.gradle.kotlin.dsl.withType
 
 /**
  * Roborazzi screenshot tests of Compose UI on Robolectric (`docs/TESTING.md`). Apply after
@@ -31,8 +34,14 @@ class AndroidRoborazziConventionPlugin : Plugin<Project> {
 
             apply(plugin = "io.github.takahirom.roborazzi")
 
-            extensions.configure<RoborazziExtension> {
-                outputDir.set(layout.projectDirectory.dir("src/test/snapshots"))
+            val goldens = extensions.getByType<RoborazziExtension>().outputDir
+            goldens.set(layout.projectDirectory.dir("src/test/snapshots"))
+            // Roborazzi's copy of the goldens (`build/intermediates/roborazzi`, one for all variants) may only hold
+            // goldens that src/test/snapshots has, or it writes a deleted test's goldens back (see PruneStaleGoldens).
+            val intermediates = layout.buildDirectory.dir("intermediates/roborazzi")
+            tasks.withType<Test>().configureEach { doFirst(PruneStaleGoldens(intermediates, goldens)) }
+            tasks.withType<RoborazziPlugin.RestoreOutputDirRoborazziTask>().configureEach {
+                doFirst(PruneStaleGoldens(inputDir, outputDir))
             }
 
             // `-Ppingogram.jfr=<directory>` records every test JVM with Java Flight Recorder, sampling every

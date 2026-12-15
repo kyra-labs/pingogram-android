@@ -55,7 +55,6 @@ internal fun AutoDownloadGroup(
                 PageItem(
                     title = stringResource(network.titleRes()),
                     summary = autoDownloadSummary(settings.rulesFor(network)),
-                    icon = network.iconRes(),
                     shapes = shapes,
                     onClick = { onOpen(network) },
                 )
@@ -76,14 +75,6 @@ internal fun AutoDownloadGroup(
 }
 
 private const val RESET = "reset"
-
-@DrawableRes
-private fun AutoDownloadNetwork.iconRes(): Int =
-    when (this) {
-        AutoDownloadNetwork.Mobile -> R.drawable.ic_signal_cellular_alt
-        AutoDownloadNetwork.WiFi -> R.drawable.ic_wifi
-        AutoDownloadNetwork.Roaming -> UiR.drawable.ic_public
-    }
 
 /**
  * The switches and size limits of [rules], each change going to [change] as the rules it makes, under "Download

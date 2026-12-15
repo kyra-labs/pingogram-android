@@ -50,6 +50,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChecklistTask
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.NewChecklist
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
@@ -98,7 +99,7 @@ internal fun MessageChecklist(
         Text(
             text = list.title.text,
             color = colors.content,
-            style = MaterialTheme.typography.titleMediumEmphasized.userContent,
+            style = MaterialTheme.typography.titleMedium.userContent,
         )
         Column {
             list.tasks.forEach { task ->
@@ -215,7 +216,7 @@ private fun RoundCheck(
     when {
         isPending -> {
             Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-                LoadingIndicator(
+                PausableLoadingIndicator(
                     modifier = Modifier.size(MaterialTheme.sizes.inlineProgressIndicator),
                     color = colors.accent,
                 )
@@ -275,7 +276,7 @@ private fun ChecklistProgress(
         Text(
             text = pluralStringResource(R.plurals.checklist_progress, total, done, total),
             color = colors.secondaryContent,
-            style = MaterialTheme.typography.labelMediumEmphasized.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
         )
     }
 }
@@ -303,7 +304,7 @@ private fun AddTaskButton(
         Text(
             text = stringResource(R.string.checklist_add_task),
             modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
-            style = MaterialTheme.typography.labelLargeEmphasized,
+            style = MaterialTheme.typography.labelLarge,
         )
     }
 }

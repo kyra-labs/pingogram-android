@@ -18,4 +18,10 @@ interface MentionRepository {
      * first. A chat that cannot be searched is left out; it fails only when no chat could be.
      */
     suspend fun mentions(): Outcome<ImmutableList<FoundMessage>>
+
+    /**
+     * Marks every unread mention and reply as read across chats with unread mentions in the main list and archive;
+     * fails only when the chat lists cannot be read or every chat's request fails.
+     */
+    suspend fun markAllRead(): Outcome<Unit>
 }

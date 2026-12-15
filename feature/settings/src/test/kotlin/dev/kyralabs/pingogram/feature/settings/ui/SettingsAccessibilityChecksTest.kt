@@ -6,10 +6,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.ContactSyncStatus
+import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.PrivacyExceptionSide
 import dev.kyralabs.pingogram.core.domain.model.PrivacySetting
 import dev.kyralabs.pingogram.core.domain.model.StickerSetKind
+import dev.kyralabs.pingogram.core.domain.model.Wallpaper
+import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -37,6 +41,8 @@ import dev.kyralabs.pingogram.feature.settings.ui.lockedchats.LockedChatsPickerC
 import dev.kyralabs.pingogram.feature.settings.ui.lockedchats.LockedChatsPreviewStates
 import dev.kyralabs.pingogram.feature.settings.ui.lockedchats.LockedChatsScreen
 import dev.kyralabs.pingogram.feature.settings.ui.lockedchats.LockedChatsUiState
+import dev.kyralabs.pingogram.feature.settings.ui.mutedwords.MutedWordsPreviewStates
+import dev.kyralabs.pingogram.feature.settings.ui.mutedwords.MutedWordsScreen
 import dev.kyralabs.pingogram.feature.settings.ui.network.DataOptionsUiState
 import dev.kyralabs.pingogram.feature.settings.ui.network.EditProxyScreen
 import dev.kyralabs.pingogram.feature.settings.ui.network.NetworkUsageScreen
@@ -85,6 +91,10 @@ import dev.kyralabs.pingogram.feature.settings.ui.stickers.create.NewStickerSetU
 import dev.kyralabs.pingogram.feature.settings.ui.stickers.set.StickerSetContent
 import dev.kyralabs.pingogram.feature.settings.ui.transcription.TranscriptionSettingsPreviewData
 import dev.kyralabs.pingogram.feature.settings.ui.transcription.TranscriptionSettingsScreen
+import dev.kyralabs.pingogram.feature.settings.ui.wallpaper.SavedWallpaper
+import dev.kyralabs.pingogram.feature.settings.ui.wallpaper.WallpaperPageScreen
+import dev.kyralabs.pingogram.feature.settings.ui.wallpaper.WallpaperPageUiState
+import dev.kyralabs.pingogram.feature.settings.ui.wallpaper.WallpaperPickerState
 import dev.kyralabs.pingogram.feature.settings.ui.websites.ConnectedWebsitesPreviewStates
 import dev.kyralabs.pingogram.feature.settings.ui.websites.ConnectedWebsitesScreen
 import kotlinx.collections.immutable.persistentListOf
@@ -153,14 +163,37 @@ class SettingsAccessibilityChecksTest {
                 state = ChatAppearanceUiState.Content(ChatAppearance()),
                 onTextScale = {},
                 onBubbleCorners = {},
-                onWallpaper = {},
+                onOpenWallpaper = {},
+                onBack = {},
+            )
+        }
+
+    @Test
+    fun wallpaperPage() =
+        check {
+            WallpaperPageScreen(
+                state =
+                    WallpaperPageUiState(
+                        isChat = false,
+                        picker = WallpaperPickerState(forDarkTheme = true),
+                        saved = SavedWallpaper(wallpaper = Wallpaper.Photo(1, WallpaperImage(FileRef(10, 0)), false)),
+                    ),
+                onEvent = {},
+                onPickPhoto = {},
+                onApply = {},
                 onBack = {},
             )
         }
 
     @Test
     fun colorTheme() =
-        check { ColorThemeScreen(ColorThemeUiState.Content(AppearanceSettings(dynamicColor = false)), {}, {}) }
+        check {
+            ColorThemeScreen(
+                ColorThemeUiState.Content(AppearanceSettings(colorSource = ColorSource.Basic)),
+                {},
+                {},
+            )
+        }
 
     @Test
     fun privacySecurity() =
@@ -170,6 +203,8 @@ class SettingsAccessibilityChecksTest {
                 onEvent = {},
                 onOpen = {},
                 onBack = {},
+                cleanLinks = true,
+                typingStatus = true,
             )
         }
 
@@ -297,6 +332,12 @@ class SettingsAccessibilityChecksTest {
         check { KeywordAlertsScreen(KeywordAlertsPreviewStates.empty, onEvent = {}, onBack = {}) }
 
     @Test
+    fun mutedWords() = check { MutedWordsScreen(MutedWordsPreviewStates.words, onEvent = {}, onBack = {}) }
+
+    @Test
+    fun mutedWordsEmpty() = check { MutedWordsScreen(MutedWordsPreviewStates.empty, onEvent = {}, onBack = {}) }
+
+    @Test
     fun keywordFolders() =
         check { KeywordFoldersContent(KeywordAlertsPreviewStates.words, persistentSetOf(1), onEvent = {}) }
 
@@ -359,6 +400,12 @@ class SettingsAccessibilityChecksTest {
     fun stickers() =
         check {
             StickersScreen(StickersPreviewStates.content, onEvent = {}, onOpenList = {}, onShare = {}, onBack = {})
+        }
+
+    @Test
+    fun stickerSettings() =
+        check {
+            StickersScreen(StickersPreviewStates.withSettings, onEvent = {}, onOpenList = {}, onShare = {}, onBack = {})
         }
 
     @Test
@@ -461,13 +508,13 @@ class SettingsAccessibilityChecksTest {
     @Test
     fun stickerSet() =
         check {
-            StickerSetContent(StickerSetSheetPreviewStates.notAdded, onEvent = {}, onShare = {}, onClose = {})
+            StickerSetContent(StickerSetSheetPreviewStates.notAdded, onEvent = {}, onLink = {}, onClose = {})
         }
 
     @Test
     fun stickerSetNotFound() =
         check {
-            StickerSetContent(StickerSetSheetPreviewStates.notFound, onEvent = {}, onShare = {}, onClose = {})
+            StickerSetContent(StickerSetSheetPreviewStates.notFound, onEvent = {}, onLink = {}, onClose = {})
         }
 
     @Test

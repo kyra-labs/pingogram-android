@@ -199,7 +199,7 @@ private const val STICKER_SIZE = 512
 private const val PNG_QUALITY = 100
 
 // The brand's seed (docs/DESIGN_SYSTEM.md §2.1) and colors near it; artwork, not UI colors.
-private const val BRAND_BLUE = 0xFF2156C4.toInt()
+private const val BRAND_BLUE = 0xFF2563EB.toInt()
 private const val BRAND_TEAL = 0xFF00897B.toInt()
 private const val WARM_ORANGE = 0xFFFF9800.toInt()
 private const val WARM_PINK = 0xFFE91E63.toInt()

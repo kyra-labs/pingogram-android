@@ -16,6 +16,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -35,7 +37,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * A tall sheet stops below the status bar ([PingogramBottomSheet]), where Material's own sheet, in its edge-to-edge
+ * A tall sheet stops below the status bar ([PingogramBottomSheet]), the screen's even when it is called from a dialog
+ * destination, where Material's own sheet, in its edge-to-edge
  * window, rises to the top of the screen. Robolectric draws no status bar, so the sheet is given one of
  * [STATUS_BAR] and the screen below paints it.
  */
@@ -54,6 +57,28 @@ class BottomSheetTest {
         show { content ->
             PingogramBottomSheet({}, WindowInsets(top = STATUS_BAR), Modifier.testTag(SHEET), sheet()) { content() }
         }
+
+        assertEquals(STATUS_BAR, composeRule.onNodeWithTag(SHEET).getBoundsInRoot().top)
+    }
+
+    @Test
+    fun `a tall sheet from a dialog destination stops below the screen's status bar, not the dialog's`() {
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                // The screen's inset, as the activity's theme provides it; the dialog's window has none.
+                CompositionLocalProvider(LocalScreenTopInset provides WindowInsets(top = STATUS_BAR)) {
+                    Dialog(onDismissRequest = {}, properties = SheetDialogProperties) {
+                        // A dialog destination's content may apply the theme again: the screen's inset stays.
+                        PingogramTheme(dynamicColor = false) {
+                            PingogramBottomSheet({}, Modifier.testTag(SHEET), sheet()) {
+                                Column(Modifier.fillMaxWidth().height(2_000.dp)) {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
 
         assertEquals(STATUS_BAR, composeRule.onNodeWithTag(SHEET).getBoundsInRoot().top)
     }

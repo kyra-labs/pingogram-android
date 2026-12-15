@@ -110,9 +110,12 @@ enum class SettingsSubPage(
 ) {
     ColorTheme(SettingsPage.Appearance),
     ChatAppearance(SettingsPage.Appearance),
+    ChatWallpaper(SettingsPage.Appearance),
     DoubleTapReaction(SettingsPage.Chats),
     SwipeActions(SettingsPage.Chats),
     ChatsShownFirst(SettingsPage.Chats),
+    MutedWords(SettingsPage.Chats),
+    Cleanup(SettingsPage.Chats),
     Snippets(SettingsPage.Chats),
     Transcription(SettingsPage.Chats),
     RaiseToListen(SettingsPage.Chats),

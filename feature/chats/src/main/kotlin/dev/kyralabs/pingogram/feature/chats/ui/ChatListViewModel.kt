@@ -13,34 +13,46 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.common.time.WallClock
+import dev.kyralabs.pingogram.core.domain.keyword.MutedWords
 import dev.kyralabs.pingogram.core.domain.model.ArchiveRowStyle
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatType
+import dev.kyralabs.pingogram.core.domain.model.KeywordHit
 import dev.kyralabs.pingogram.core.domain.model.UnreadChatCount
 import dev.kyralabs.pingogram.core.domain.repository.ArchiveRowRepository
 import dev.kyralabs.pingogram.core.domain.repository.ArchiveSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatActionRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatCountRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.CommunityRepository
 import dev.kyralabs.pingogram.core.domain.repository.ConnectionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
+import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
+import dev.kyralabs.pingogram.core.domain.repository.MentionRepository
+import dev.kyralabs.pingogram.core.domain.repository.MutedWordsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SecretChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.ShownChatListRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.ui.component.DeleteDialog
+import dev.kyralabs.pingogram.core.ui.component.deleteDialog
 import dev.kyralabs.pingogram.core.ui.text.fullName
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
+import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
+import dev.kyralabs.pingogram.core.ui.trace.tracedUntilFirstValue
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChats
 import dev.kyralabs.pingogram.feature.chats.ui.keyword.KeywordAlertChats
+import dev.kyralabs.pingogram.feature.chats.ui.unanswered.UnansweredChats
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -49,6 +61,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -56,9 +69,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
@@ -95,6 +110,8 @@ import java.util.Locale
  * - **Archive row** (Chats tab only): full, compact or hidden as [ArchiveRowRepository] keeps it on the device; a
  *   hidden row leaves the archive to the top bar ([ChatListUiState.hiddenArchive]). Its style and the tabs' "Mark all
  *   as read" go through [ChatListActions].
+ * - **Counts** (the header's, the tabs' and the archive row's) are TDLib's without locked chats, open or not, as the
+ *   list leaves them out ([ChatCountRepository], `docs/adr/0029-locked-chats.md`, Counts).
  *
  * It takes one repository per kind of data the list combines, plus the clock, dispatcher, language and time patterns
  * that tests replace, hence `LongParameterList` is suppressed. The Chats tab and the archive create it with their
@@ -107,6 +124,7 @@ class ChatListViewModel internal constructor(
     private val kind: ChatListKind,
     private val savedStateHandle: SavedStateHandle,
     private val chatRepository: ChatRepository,
+    private val chatCounts: ChatCountRepository,
     userRepository: UserRepository,
     groupRepository: GroupRepository,
     secretChatRepository: SecretChatRepository,
@@ -115,11 +133,15 @@ class ChatListViewModel internal constructor(
     chatLock: ChatLockRepository,
     archiveRowRepository: ArchiveRowRepository,
     archiveSettingsRepository: ArchiveSettingsRepository,
+    mentionRepository: MentionRepository,
     communityRepository: CommunityRepository,
     forumTopicRepository: ForumTopicRepository,
     catchUpChats: CatchUpChats,
+    unansweredChats: UnansweredChats,
     private val keywordChats: KeywordAlertChats,
     private val shownLists: ShownChatListRepository,
+    localChatNames: LocalChatNamesRepository,
+    mutedWords: MutedWordsRepository,
     private val clock: WallClock,
     private val timePatterns: TimePatterns,
     private val dispatcher: CoroutineDispatcher,
@@ -130,6 +152,7 @@ class ChatListViewModel internal constructor(
         @Assisted kind: ChatListKind,
         savedStateHandle: SavedStateHandle,
         chatRepository: ChatRepository,
+        chatCounts: ChatCountRepository,
         userRepository: UserRepository,
         groupRepository: GroupRepository,
         secretChatRepository: SecretChatRepository,
@@ -138,11 +161,15 @@ class ChatListViewModel internal constructor(
         chatLock: ChatLockRepository,
         archiveRowRepository: ArchiveRowRepository,
         archiveSettingsRepository: ArchiveSettingsRepository,
+        mentionRepository: MentionRepository,
         communityRepository: CommunityRepository,
         forumTopicRepository: ForumTopicRepository,
         catchUpChats: CatchUpChats,
+        unansweredChats: UnansweredChats,
         keywordChats: KeywordAlertChats,
         shownLists: ShownChatListRepository,
+        localChatNames: LocalChatNamesRepository,
+        mutedWords: MutedWordsRepository,
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
@@ -150,6 +177,7 @@ class ChatListViewModel internal constructor(
         kind,
         savedStateHandle,
         chatRepository,
+        chatCounts,
         userRepository,
         groupRepository,
         secretChatRepository,
@@ -158,11 +186,15 @@ class ChatListViewModel internal constructor(
         chatLock,
         archiveRowRepository,
         archiveSettingsRepository,
+        mentionRepository,
         communityRepository,
         forumTopicRepository,
         catchUpChats,
+        unansweredChats,
         keywordChats,
         shownLists,
+        localChatNames,
+        mutedWords,
         clock,
         timePatterns,
         dispatcher,
@@ -195,6 +227,10 @@ class ChatListViewModel internal constructor(
     private var timeFormatter: ChatListTimeFormatter? = null
 
     private val selection = SelectedChats(savedStateHandle)
+
+    /** What a tap on a chat opens, which the screen asks in the tap's own frame (audit F12). */
+    val taps =
+        ChatTaps(selection, shownChatIds = { uiState.value.shownChatIds }, keywordMessages = { shownKeywordMessages })
     private val deleteDialog = MutableStateFlow<DeleteDialog?>(null)
 
     /** Reads what deleting a chat allows, before its dialog shows; one at a time. */
@@ -208,6 +244,7 @@ class ChatListViewModel internal constructor(
             scope = viewModelScope,
             archiveRowRepository = archiveRowRepository,
             archiveSettingsRepository = archiveSettingsRepository,
+            mentionRepository = mentionRepository,
             shownArchive = { uiState.value.archive },
             effects = effectChannel,
         )
@@ -223,12 +260,20 @@ class ChatListViewModel internal constructor(
     private val forumTopics =
         ForumRowTopics(forumTopicRepository.takeIf { kind == ChatListKind.Chats }, groupRepository)
 
+    /** The keyword alert matches ([KeywordAlertChats.matches]), which sort every match: read once, for all below. */
+    private val keywordHits: Flow<List<KeywordHit>> =
+        if (kind == ChatListKind.Chats) {
+            keywordChats.matches.sharedIn(viewModelScope, dispatcher)
+        } else {
+            flowOf(emptyList())
+        }
+
     /** How many chats the "Keyword alerts" tab lists; 0 hides it (always in the archive). */
     private val keywordMatchCount: Flow<Int> =
         if (kind == ChatListKind.Chats) {
             // No tab until the matches are read: the chat list's first content never waits for them (they read the
             // settings file and a file of the account's), and the tab comes last, so it moves no other tab.
-            keywordChats.matches
+            keywordHits
                 .map { it.size }
                 .onStart { emit(0) }
                 .distinctUntilChanged()
@@ -242,7 +287,7 @@ class ChatListViewModel internal constructor(
      */
     private val keywordMessages: StateFlow<Map<Long, Long>> =
         if (kind == ChatListKind.Chats) {
-            keywordChats.matches
+            keywordHits
                 .map { hits -> hits.associate { it.chatId to it.messageId } }
                 .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
         } else {
@@ -271,8 +316,12 @@ class ChatListViewModel internal constructor(
                         else -> ChatListType.Main
                     }
                 }.distinctUntilChanged()
+                    .sharedIn(viewModelScope, dispatcher)
             }
         }
+
+    /** The minute, read once for the rows and the header. */
+    private val minutes: Flow<Instant> = clock.minutes.sharedIn(viewModelScope, dispatcher)
 
     /** What rows show besides their chats, in one snapshot. */
     private val rowSources: Flow<RowSnapshot> =
@@ -280,26 +329,37 @@ class ChatListViewModel internal constructor(
             combine(userRepository.users, groupRepository.supergroups, secretChatRepository.secretChats, ::Triple),
             chatActionRepository.actionsByChat,
             userRepository.myUserId,
-            clock.minutes,
-        ) { (users, supergroups, secretChats), actions, myUserId, now ->
-            RowSnapshot(users, supergroups, secretChats, actions, myUserId, now)
-        }
+            minutes,
+            combine(
+                localChatNames.names,
+                // One function per settings: rows compare it by identity.
+                mutedWords.settings.distinctUntilChanged().map { MutedWords(it)::mutes },
+                ::Pair,
+            ),
+        ) { (users, supergroups, secretChats), actions, myUserId, now, (localNames, muted) ->
+            RowSnapshot(users, supergroups, secretChats, actions, myUserId, now, localNames, muted)
+        }.sharedIn(viewModelScope, dispatcher)
 
-    /** Locked chats (docs/adr/0029-locked-chats.md) never show here, open or not: they have a list of their own. */
-    private val lockedChatIds = chatLock.lockedChatIds.distinctUntilChanged()
+    private val sources = ChatListSources(chatRepository, chatLock, keywordChats, viewModelScope, dispatcher)
 
     private val listState: Flow<ListState> =
         selectedList.flatMapLatest { list ->
-            val chats = chatsOf(list, chatRepository, keywordChats).without(lockedChatIds)
+            val chats = sources.visible(list)
             combine(
                 chats,
                 rowSources,
                 loads.map { it[list] ?: ListLoad() }.distinctUntilChanged(),
                 communities.of(list),
                 forumTopics.of(chats),
-            ) { chats, snapshot, load, groups, topics ->
-                ListState(list, content(list, chats, snapshot, load, groups, topics))
-            }.combine(keywordWordsOf(list, keywordChats)) { state, words -> state.withKeywords(words) }
+                ::ListInputs,
+            )
+                // While the rows of one change map, the changes after it make one: only the latest is mapped.
+                .conflate()
+                .map { inputs ->
+                    val content =
+                        content(list, inputs.chats, inputs.snapshot, inputs.load, inputs.groups, inputs.topics)
+                    ListState(list, content)
+                }.combine(keywordWordsOf(list, keywordHits)) { state, words -> state.withKeywords(words) }
         }
 
     private val folderTabs: Flow<ImmutableList<FolderTab>> =
@@ -313,7 +373,7 @@ class ChatListViewModel internal constructor(
                         flowOf(persistentListOf())
                     } else {
                         val lists = listOf(ChatListType.Main) + folders.map { ChatListType.Folder(it.id) }
-                        val unread = combine(lists.map(chatRepository::unreadChatCount)) { it.toList() }
+                        val unread = combine(lists.map(chatCounts::unreadChatCount)) { it.toList() }
                         combine(unread, chatRepository.mainChatListPosition, keywordMatchCount) {
                             counts,
                             mainPosition,
@@ -322,18 +382,7 @@ class ChatListViewModel internal constructor(
                             folderTabs(folders, counts, mainPosition, keywordCount)
                         }
                     }
-                }
-        }
-
-    /** The Feed tab, while the main list holds 2 or more channels; never in the archive. */
-    private val feedTab: Flow<FeedTab?> =
-        if (kind == ChatListKind.Archive) {
-            flowOf(null)
-        } else {
-            chatRepository
-                .chatList(ChatListType.Main)
-                .map { chats -> feedTabOf(chats) }
-                .distinctUntilChanged()
+                }.sharedIn(viewModelScope, dispatcher)
         }
 
     private val archive: Flow<ArchivePlace> =
@@ -341,36 +390,41 @@ class ChatListViewModel internal constructor(
             flowOf(ArchivePlace(entry = null, style = ArchiveRowStyle.Full))
         } else {
             combine(
-                chatRepository.unreadChatCount(ChatListType.Archive),
-                chatRepository.chatList(ChatListType.Archive).without(lockedChatIds),
+                chatCounts.unreadChatCount(ChatListType.Archive),
+                sources.visibleArchive,
                 archiveRowRepository.style,
-            ) { count, chats, style -> ArchivePlace(archiveEntry(count, chats), style) }.distinctUntilChanged()
+            ) { count, chats, style -> ArchivePlace(archiveEntry(count, chats), style) }
+                .distinctUntilChanged()
+                .sharedIn(viewModelScope, dispatcher)
         }
 
     private val overlays: Flow<Overlays> =
-        combine(selection.ids, deleteDialog, lockedChatIds) { ids, dialog, locked ->
+        combine(selection.ids, deleteDialog, sources.lockedChatIds) { ids, dialog, locked ->
             Overlays(ids, dialog, hasLockedChats = kind == ChatListKind.Chats && locked.isNotEmpty())
-        }
+        }.sharedIn(viewModelScope, dispatcher)
 
     /** The lists of the folder tabs beside the selected one, if any; none in the archive. */
     private val neighbourTypes: Flow<NeighbourTypes> =
         if (kind == ChatListKind.Archive) {
             flowOf(NeighbourTypes())
         } else {
-            combine(selectedList, folderTabs) { list, tabs -> NeighbourTypes.of(tabs, list) }.distinctUntilChanged()
+            combine(selectedList, folderTabs) { list, tabs -> NeighbourTypes.of(tabs, list) }
+                .distinctUntilChanged()
+                .sharedIn(viewModelScope, dispatcher)
         }
 
     val uiState: StateFlow<ChatListUiState> =
         combine(
             listState,
-            connectionRepository.connectionStatus,
-            combine(folderTabs, feedTab, ::Pair),
+            connectionRepository.connectionStatus.pacedForPill(),
+            // The tabs' counts at the counts' pace, the tabs themselves at once; the rows follow every change.
+            folderTabs.distinctUntilChanged().atCountPace(shapeOf = ::tabsShape),
             archive,
             overlays,
         ) {
             list,
             connection,
-            (tabs, feed),
+            tabs,
             archive,
             overlays,
             ->
@@ -379,7 +433,6 @@ class ChatListViewModel internal constructor(
                 content = list.content,
                 connection = connection,
                 folderTabs = tabs,
-                feedTab = feed,
                 selectedFolderId = (list.list as? ChatListType.Folder)?.id,
                 archive = archive.row.takeIf { list.list == ChatListType.Main },
                 hasLockedChats = overlays.hasLockedChats && list.list == ChatListType.Main,
@@ -388,6 +441,7 @@ class ChatListViewModel internal constructor(
                 deleteDialog = overlays.deleteDialog,
             )
         }.flowOn(dispatcher)
+            .tracedUntilFirstValue(CloseChatTrace.LIST_RECOMPUTE)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatListUiState(kind = kind))
 
     /**
@@ -405,7 +459,7 @@ class ChatListViewModel internal constructor(
                     } else {
                         val mapper = ChatListItemMapper()
                         combine(
-                            chatsOf(type, chatRepository, keywordChats).without(lockedChatIds),
+                            sources.visible(type),
                             rowSources,
                             loads.map { it[type] ?: ListLoad() }.distinctUntilChanged(),
                             communities.of(type),
@@ -431,38 +485,50 @@ class ChatListViewModel internal constructor(
 
     /**
      * What the Chats tab's header says ([ChatListSummary]): the main list's unread chats and the chats among them that
-     * mention the user, the chats Catch-up would go through ([CatchUpChats]), and the signed-in user for its avatar.
-     * Apart from [uiState], so a count changing recomposes the header alone. Nothing in the archive, whose header has
-     * no status line.
+     * mention the user, the chats Catch-up would go through ([CatchUpChats]), whether a chat has a draft (main or
+     * archived) for the Drafts button, and the signed-in user for its avatar.
+     * Apart from [uiState], so a count changing recomposes the header alone; at most one change every [COUNT_PACE]
+     * ([atCountPace]). Nothing in the archive, whose header has no status line.
      */
     val summary: StateFlow<ChatListSummary> =
         if (kind == ChatListKind.Archive) {
             MutableStateFlow(ChatListSummary())
         } else {
             val mentions =
-                chatRepository
-                    .chatList(ChatListType.Main)
-                    .without(lockedChatIds)
+                sources.visibleMain
                     .map { chats -> chats.count { it.unreadMentionCount > 0 } }
                     .distinctUntilChanged()
+            // The name and photo only: the user's own status changes nothing here.
             val account =
-                combine(userRepository.myUserId, userRepository.users) { id, users ->
+                combine(userRepository.myUserId, userRepository.profiles) { id, users ->
                     id?.let(users::get)?.let { HeaderAccount(it.id, it.fullName(), it.profilePhoto) }
                 }.distinctUntilChanged()
-            val catchUp = catchUpChats.chats.map { it.size }.distinctUntilChanged()
+            val catchUp = catchUpChats.offeredCount
+            // Not offered until known: the header shows without waiting for the dismissals or the notes. Held as
+            // state, so that once the header collects again after a pause (the list under a conversation), it starts
+            // from the last answer rather than from none, and nothing in it changes for the pause.
+            val unanswered =
+                unansweredChats
+                    .offeredAt(minutes)
+                    .flowOn(dispatcher)
+                    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), false)
             combine(
-                chatRepository.unreadChatCount(ChatListType.Main),
+                chatCounts.unreadChatCount(ChatListType.Main),
                 mentions,
                 account,
                 catchUp,
-            ) { unread, mentioned, me, catchUpCount ->
+                combine(sources.hasDrafts, unanswered, ::Pair),
+            ) { unread, mentioned, me, catchUpCount, (drafts, unanswered) ->
                 ChatListSummary(
                     unreadChats = unread.unreadUnmutedCount,
                     mentionChats = mentioned,
                     account = me,
                     catchUpChats = catchUpCount,
+                    hasDrafts = drafts,
+                    hasUnanswered = unanswered,
                 )
             }.distinctUntilChanged()
+                .atCountPace()
                 .flowOn(dispatcher)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatListSummary())
         }
@@ -506,10 +572,7 @@ class ChatListViewModel internal constructor(
             }
 
             is ChatListEvent.ChatClicked -> {
-                selection.tap(event.chatId, uiState.value.shownChatIds) {
-                    val messageId = shownKeywordMessages[event.chatId].takeIf { event.topicId == null }
-                    effectChannel.trySend(ChatListEffect.OpenChat(event.chatId, messageId, event.topicId))
-                }
+                taps.open(event)?.let { effectChannel.trySend(it) }
             }
 
             is ChatListEvent.ChatLongClicked -> {
@@ -544,7 +607,11 @@ class ChatListViewModel internal constructor(
                 effectChannel.trySend(ChatListEffect.OpenNewChat)
             }
 
-            ChatListEvent.OpenArchiveSettings, is ChatListEvent.SetArchiveRowStyle, is ChatListEvent.MarkAllAsRead -> {
+            ChatListEvent.OpenArchiveSettings,
+            is ChatListEvent.SetArchiveRowStyle,
+            is ChatListEvent.MarkAllAsRead,
+            ChatListEvent.MarkAllMentionsRead,
+            -> {
                 listActions.onEvent(event)
             }
 
@@ -758,6 +825,15 @@ class ChatListViewModel internal constructor(
         val error: DomainError? = null,
     )
 
+    /** What the rows of the shown list are mapped from, as of one change. */
+    private class ListInputs(
+        val chats: List<Chat>,
+        val snapshot: RowSnapshot,
+        val load: ListLoad,
+        val groups: CommunityGroups,
+        val topics: Map<Long, ForumRowSummary>,
+    )
+
     private class ListState(
         val list: ChatListType,
         val content: ChatListContent,
@@ -852,51 +928,32 @@ private fun folderTabs(
                 count.unreadUnmutedCount,
                 count.unreadCount > 0,
                 folder.iconName,
+                allUnreadCount = count.unreadCount,
             )
         }
     val main = unread[0]
-    tabs.add(mainPosition.coerceIn(0, folders.size), FolderTab.AllChats(main.unreadUnmutedCount, main.unreadCount > 0))
+    tabs.add(
+        mainPosition.coerceIn(0, folders.size),
+        FolderTab.AllChats(main.unreadUnmutedCount, main.unreadCount > 0, allUnreadCount = main.unreadCount),
+    )
     if (keywordChatCount > 0) tabs.add(FolderTab.KeywordAlerts(keywordChatCount))
     return tabs.toImmutableList()
 }
 
-/** The Feed tab for the main list's [chats]: their channels' unread posts, once there are 2 channels or more. */
-private fun feedTabOf(chats: List<Chat>): FeedTab? {
-    val channels = chats.filter { (it.type as? ChatType.Supergroup)?.isChannel == true }
-    return if (channels.size <
-        FEED_TAB_MIN_CHANNELS
-    ) {
-        null
-    } else {
-        FeedTab(channels.sumOf(Chat::unreadCount), channels.size)
-    }
-}
-
-/** The Feed tab shows from this many channels (`docs/DESIGN_SYSTEM.md` §6 "Channel feed"). */
-private const val FEED_TAB_MIN_CHANNELS = 2
-
-/** [list]'s chats: TDLib's, or for the "Keyword alerts" tab those with a match ([KeywordAlertChats]). */
-private fun chatsOf(
-    list: ChatListType,
-    chatRepository: ChatRepository,
-    keywordChats: KeywordAlertChats,
-): Flow<List<Chat>> =
-    if (list == ChatListViewModel.KEYWORD_ALERTS_LIST) keywordChats.chats else chatRepository.chatList(list)
+/** Which tabs there are, as they read without their counts: what [ChatListViewModel] shows at once. */
+private fun tabsShape(tabs: List<FolderTab>): Any =
+    tabs.map { tab -> if (tab is FolderTab.Folder) Triple(tab.id, tab.title, tab.iconName) else tab.folderId }
 
 /** The word each chat of [list] matched, for its chip: only on the "Keyword alerts" tab. */
 private fun keywordWordsOf(
     list: ChatListType,
-    keywordChats: KeywordAlertChats,
+    keywordHits: Flow<List<KeywordHit>>,
 ): Flow<Map<Long, String>> =
     if (list == ChatListViewModel.KEYWORD_ALERTS_LIST) {
-        keywordChats.matches.map { hits -> hits.associate { it.chatId to it.word } }
+        keywordHits.map { hits -> hits.associate { it.chatId to it.word } }
     } else {
         flowOf(emptyMap())
     }
-
-/** These chats without those of [locked]. */
-private fun Flow<List<Chat>>.without(locked: Flow<Set<Long>>): Flow<List<Chat>> =
-    combine(this, locked) { chats, ids -> if (ids.isEmpty()) chats else chats.filterNot { it.id in ids } }
 
 /** How many rows the list pins, from its first: TDLib orders pinned chats first. */
 private fun List<ChatListItemModel>.pinnedCount(): Int = indexOfFirst { !it.isPinned }.let { if (it < 0) size else it }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.EmojiCategory
+import dev.kyralabs.pingogram.core.domain.model.EmojiKeyword
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -19,6 +20,8 @@ data class EmojiPanelUiState(
     val gifs: GifTab = GifTab.Loading,
     /** Stickers for the one emoji the composer holds alone, shown above it; empty for none. */
     val suggestions: ImmutableList<Sticker> = persistentListOf(),
+    /** Emoji for the ":" word typed before the composer's cursor, shown above it; empty for none. */
+    val emojiSuggestions: ImmutableList<EmojiKeyword> = persistentListOf(),
 )
 
 /** The emoji tab. */
@@ -27,9 +30,13 @@ sealed interface EmojiTab {
     /** Reading the catalog. */
     data object Loading : EmojiTab
 
-    /** The emoji in [sections]: the recent ones first, when there are any, then Unicode's groups. */
+    /**
+     * The emoji in [sections]: the recent ones first, when there are any, then Unicode's groups; and the user's emoji
+     * [packs], for a Telegram Premium subscriber ([PanelEmojiPacks]).
+     */
     data class Content(
         val sections: ImmutableList<EmojiSection>,
+        val packs: ImmutableList<EmojiPackSection> = persistentListOf(),
     ) : EmojiTab
 }
 

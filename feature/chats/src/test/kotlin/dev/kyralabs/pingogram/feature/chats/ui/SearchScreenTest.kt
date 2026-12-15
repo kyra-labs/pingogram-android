@@ -3,15 +3,17 @@ package dev.kyralabs.pingogram.feature.chats.ui
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -24,7 +26,6 @@ import androidx.compose.ui.test.performTextInput
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.preview.SearchPreviewData
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -54,7 +55,6 @@ class SearchScreenTest {
     private fun setScreen(
         state: SearchUiState,
         textFieldState: TextFieldState = TextFieldState(SearchPreviewData.queryOf(state)),
-        topPeople: ImmutableList<SearchChatItem> = persistentListOf(),
     ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
@@ -63,7 +63,6 @@ class SearchScreenTest {
                     textFieldState = textFieldState,
                     onEvent = { events += it },
                     onBack = { backPressed = true },
-                    topPeople = topPeople,
                 )
             }
         }
@@ -103,7 +102,7 @@ class SearchScreenTest {
     }
 
     @Test
-    fun `the sections show under headings, which screen readers hear as such`() {
+    fun `the Chats tab's sections show under headings, which screen readers hear as such`() {
         setScreen(SearchPreviewData.results)
 
         listOf(
@@ -172,7 +171,7 @@ class SearchScreenTest {
 
     @Test
     fun `a person in the top row opens the chat with them`() {
-        setScreen(SearchPreviewData.suggestions, topPeople = SearchPreviewData.topPeople)
+        setScreen(SearchPreviewData.suggestions)
 
         composeRule.onAllNodesWithContentDescription("Grace Hopper", substring = true).onFirst().performClick()
 
@@ -196,29 +195,37 @@ class SearchScreenTest {
     }
 
     @Test
-    fun `the filter chips show every filter, the chosen one selected, and choosing one sends it`() {
+    fun `the tabs show every tab, the one in view selected, and tapping one sends it once its page settles`() {
         setScreen(SearchPreviewData.results)
 
-        SearchFilter.entries.forEach { filter -> composeRule.onNode(chip(filter)).assertExists() }
-        composeRule.onNode(chip(SearchFilter.All)).assertIsSelected()
-        composeRule.onNode(chip(SearchFilter.Media)).performClick()
+        SearchFilter.entries.forEach { filter -> composeRule.onNode(tab(filter)).assertExists() }
+        composeRule.onNode(tab(SearchFilter.Chats)).assertIsSelected()
+        composeRule.onNode(tab(SearchFilter.Media)).performClick()
+        composeRule.waitForIdle()
 
+        composeRule.onNode(tab(SearchFilter.Media)).assertIsSelected()
         assertEquals(SearchEvent.FilterChanged(SearchFilter.Media), events.last())
     }
 
     @Test
-    fun `a chip TDLib counted for shows its count, heard with its label as one text`() {
-        setScreen(SearchPreviewData.results)
+    fun `a tab restored after the first frame brings its page into view`() {
+        var state by mutableStateOf(SearchPreviewData.suggestions)
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                SearchScreen(state = state, textFieldState = TextFieldState(), onEvent = { events += it }, onBack = {})
+            }
+        }
 
-        composeRule.onNode(hasContentDescription("Messages, 128 results") and hasClickAction()).assertExists()
-        composeRule.onNode(hasContentDescription("Media, 1204 results") and hasClickAction()).assertExists()
-        composeRule.onNode(hasText(string(R.string.search_filter_links)) and hasClickAction()).assertExists()
+        state = SearchPreviewData.allContacts
+        composeRule.waitForIdle()
+
+        composeRule.onNode(tab(SearchFilter.Contacts)).assertIsSelected()
+        composeRule.onNodeWithText("Katherine Johnson", useUnmergedTree = true).assertExists()
     }
 
-    /** The chip of [filter], by its label: its text, or the start of its description where it shows a count. */
-    private fun chip(filter: SearchFilter) =
-        (hasText(string(filter.label)) or hasContentDescription("${string(filter.label)},", substring = true)) and
-            hasClickAction()
+    /** The tab of [filter], by its label and role: the Chats tab's results have a heading of the same name. */
+    private fun tab(filter: SearchFilter) =
+        hasText(string(filter.label)) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
 
     @Test
     fun `while a section searches, one progress indicator shows under the field after a moment`() {
@@ -257,10 +264,46 @@ class SearchScreenTest {
     }
 
     @Test
-    fun `media found without a query show under their own heading`() {
-        setScreen(SearchPreviewData.media)
+    fun `a tab with one group shows it without a heading, as the tab names it`() {
+        setScreen(SearchPreviewData.allContacts)
 
-        composeRule.onNodeWithText(string(R.string.search_section_media)).assert(isHeading)
+        composeRule.onAllNodes(isHeading).assertCountEquals(0)
+        composeRule.onNodeWithText("Katherine Johnson", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the Channels tab heads the user's channels and the public ones once a query is typed`() {
+        setScreen(SearchPreviewData.channelResults)
+
+        listOf(R.string.search_section_your_channels, R.string.search_section_global).forEach {
+            composeRule.onNode(hasText(string(it)) and isHeading).assertExists()
+        }
+        composeRule.onAllNodes(isHeading).assertCountEquals(2)
+    }
+
+    @Test
+    fun `the Channels tab without a query lists the channels without a heading`() {
+        setScreen(SearchPreviewData.allChannels)
+
+        composeRule.onNode(tab(SearchFilter.Channels)).assertIsSelected()
+        composeRule.onAllNodes(isHeading).assertCountEquals(0)
+        composeRule.onNodeWithText("Analytical Society", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `channels without a query that found none says so`() {
+        setScreen(SearchPreviewData.noChannels)
+
+        composeRule.onNodeWithText(string(R.string.search_no_channels_title)).assert(isHeading)
+    }
+
+    @Test
+    fun `contacts without a query that found none says so`() {
+        val all = SearchPreviewData.allContacts
+        val none = (all.content as SearchContent.Results).copy(contacts = SearchSection.Items(persistentListOf()))
+        setScreen(all.copy(content = none))
+
+        composeRule.onNodeWithText(string(R.string.search_no_contacts_title)).assert(isHeading)
     }
 
     @Test

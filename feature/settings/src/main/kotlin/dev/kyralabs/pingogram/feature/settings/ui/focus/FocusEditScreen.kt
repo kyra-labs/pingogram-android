@@ -20,11 +20,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialog
-import dev.kyralabs.pingogram.feature.settings.ui.DestructiveDialogTexts
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsIconTone
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
@@ -148,14 +147,11 @@ private fun FocusDeleteRow(
 /** The question before deleting the profile. */
 @Composable
 private fun FocusDeleteDialog(onEvent: (FocusEditEvent) -> Unit) {
-    DestructiveDialog(
+    ConfirmationDialog(
         icon = UiR.drawable.ic_delete,
-        texts =
-            DestructiveDialogTexts(
-                title = stringResource(R.string.settings_focus_delete_title),
-                text = stringResource(R.string.settings_focus_delete_text),
-                confirm = stringResource(R.string.settings_focus_delete_confirm),
-            ),
+        title = stringResource(R.string.settings_focus_delete_title),
+        text = stringResource(R.string.settings_focus_delete_text),
+        confirm = stringResource(R.string.settings_focus_delete_confirm),
         onConfirm = { onEvent(FocusEditEvent.DeleteConfirmed) },
         onDismiss = { onEvent(FocusEditEvent.DeleteDismissed) },
     )

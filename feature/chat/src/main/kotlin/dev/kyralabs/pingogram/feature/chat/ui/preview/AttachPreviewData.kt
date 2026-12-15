@@ -12,8 +12,8 @@ import kotlinx.collections.immutable.persistentListOf
 
 /**
  * Sample attach previews and poll drafts for previews and screenshot tests: picked photos and a video with one item
- * still being prepared, picked files, and a quiz being written. The paths name no real files: previews show
- * [dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages]' colors for them.
+ * still being prepared, a photo and a GIF from the keyboard, picked files, and a quiz being written. The paths name
+ * no real files: previews show [dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages]' colors for them.
  */
 internal object AttachPreviewData {
     val media =
@@ -35,6 +35,20 @@ internal object AttachPreviewData {
                         ),
                     ),
                     PreviewItem.Preparing(3),
+                ),
+        )
+
+    /** A photo and a GIF the keyboard inserted: the GIF goes as a file, shown by its first frame. */
+    val gif =
+        AttachPreview(
+            kind = AttachmentKind.Media,
+            items =
+                persistentListOf(
+                    PreviewItem.Ready(0, Attachment.Photo("/cache/uploads/g/photo.jpg", 512_000, 1920, 2560)),
+                    PreviewItem.Ready(
+                        1,
+                        Attachment.Document("/cache/uploads/h/dancing.gif", 1_840_000, "dancing.gif", "image/gif"),
+                    ),
                 ),
         )
 

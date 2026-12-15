@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.composer
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
@@ -170,8 +171,9 @@ internal fun rememberComposerPanelState(): ComposerPanelState =
     rememberSaveable(saver = ComposerPanelState.Saver) { ComposerPanelState() }
 
 /**
- * The button at the start of the text field: a smiley that opens the panel, hiding the keyboard; while the panel
- * shows, a keyboard that brings the keyboard back and gives the field the focus ([focusRequester]).
+ * The button at the start of the text field: a smiley (Material Symbols "sentiment_satisfied", owner decision
+ * 2026-12-04) that opens the panel, hiding the keyboard; while the panel shows, a keyboard that brings the keyboard
+ * back and gives the field the focus ([focusRequester]).
  */
 @Composable
 internal fun PanelButton(
@@ -195,7 +197,7 @@ internal fun PanelButton(
         if (panel.shows(PanelContent.Emoji)) {
             Icon(painterResource(UiR.drawable.ic_keyboard), stringResource(R.string.panel_keyboard))
         } else {
-            Icon(painterResource(UiR.drawable.ic_mood), stringResource(R.string.panel_open))
+            Icon(painterResource(UiR.drawable.ic_sentiment_satisfied), stringResource(R.string.panel_open))
         }
     }
 }
@@ -242,17 +244,19 @@ internal fun ComposerEmojiPanel(
             modifier = Modifier.fillMaxSize(),
             showStickers = showStickers,
             gifCaption = sends.gifCaption,
+            onCustomEmoji = { text.insertCustomEmoji(it.emoji, it.customEmojiId) },
         )
     }
 }
 
 /**
- * The space below the composer: the keyboard's and the navigation bar's (`safeDrawing`), or, while the panel is shown,
- * the panel's [content] in at least the keyboard's last height ([panelHeight]) and as much as the keyboard takes while
- * it comes and goes, so the composer stays where it is. Opened or closed with no keyboard involved, the panel's height
- * grows from the navigation bar's and shrinks back to it ([ComposerPanelState.shown]); [content] keeps its full height
- * meanwhile and is clipped, so it is not measured anew in every frame. Its height is read in the layout phase, never in
- * composition: a keyboard that animates in or out, or the panel growing, only lays it out again.
+ * The space below the composer: the keyboard's and the navigation bar's (`safeDrawing`), clear, or, while the panel is
+ * shown, the panel's [content] on `surface` in at least the keyboard's last height ([panelHeight]) and as much as the
+ * keyboard takes while it comes and goes, so the composer stays where it is. Opened or closed with no keyboard
+ * involved, the panel's height grows from the navigation bar's and shrinks back to it ([ComposerPanelState.shown]);
+ * [content] keeps its full height meanwhile and is clipped, so it is not measured anew in every frame. Its height is
+ * read in the layout phase, never in composition: a keyboard that animates in or out, or the panel growing, only lays
+ * it out again.
  */
 @Composable
 internal fun PanelArea(
@@ -268,7 +272,16 @@ internal fun PanelArea(
             panel.searching -> bottom.add(WindowInsets(bottom = searchBandHeight())).union(panelInsets(panel, full))
             else -> bottom.union(panelInsets(panel, full))
         }
-    Box(Modifier.fillMaxWidth().clipToBounds().windowInsetsBottomHeight(insets)) {
+    // The surface only under an open panel: closed, the place is the navigation bar's, where the messages and the
+    // wallpaper run under the composer to the window's edge.
+    val surface = if (shown) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            .windowInsetsBottomHeight(insets)
+            .then(surface),
+    ) {
         if (shown) {
             // Searching, the keyboard comes up below the panel's own field: the content stays above it.
             val below = if (panel.searching) bottom else WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)

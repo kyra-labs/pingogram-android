@@ -12,7 +12,8 @@ import dev.kyralabs.pingogram.core.navigation.ChatRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import kotlinx.coroutines.flow.StateFlow
 
-// Opening a chat in the Chats tab's detail pane from elsewhere (docs/ARCHITECTURE.md, Navigation): a deep link, full
+// Opening a chat in the Chats tab's pane from elsewhere (docs/ARCHITECTURE.md, Navigation): a notification, a
+// conversation shortcut, a chat widget, a share or a link from another app, and, beside the list, a deep link, full
 // screen search, a profile's "Message".
 
 /**
@@ -35,17 +36,17 @@ internal data class ChatToShow(
 )
 
 /**
- * Opens chat [chatId], at [messageId] if not null: [besideList], in the Chats tab's detail pane, back on the Chats tab
- * below everything pushed above it, as a chat from a notification opens above it; otherwise pushed above the current
- * screen. The request waits in the Chats tab's saved state ([chatToShow]) until the tab takes it, so it survives a
- * configuration change or process death on the way.
+ * Opens chat [chatId], at [messageId] if not null: [inPane], in the Chats tab's pane (beside the list on two panes,
+ * over it on one), back on the Chats tab below everything pushed above it, so back returns to the chat list, then
+ * leaves the app; otherwise pushed above the current screen. The request waits in the Chats tab's saved state
+ * ([chatToShow]) until the tab takes it, so it survives a configuration change or process death on the way.
  */
 internal fun NavHostController.navigateToChat(
     chatId: Long,
     messageId: Long? = null,
-    besideList: Boolean,
+    inPane: Boolean,
 ) {
-    val chats = if (besideList) runCatching { getBackStackEntry<ChatsRoute>() }.getOrNull() else null
+    val chats = if (inPane) runCatching { getBackStackEntry<ChatsRoute>() }.getOrNull() else null
     if (chats == null) {
         navigate(ChatRoute(chatId, messageId)) { launchSingleTop = true }
         return

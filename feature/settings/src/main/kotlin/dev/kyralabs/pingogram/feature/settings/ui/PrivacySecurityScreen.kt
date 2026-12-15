@@ -28,7 +28,6 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.account.AccountGroup
 import dev.kyralabs.pingogram.feature.settings.ui.lockedchats.lockedChatsItem
 import dev.kyralabs.pingogram.feature.settings.ui.network.DataOptionsEvent
 import dev.kyralabs.pingogram.feature.settings.ui.network.DataOptionsUiState
@@ -55,17 +54,20 @@ internal fun PrivacySecurityRoute(
     phoneNumberVisibilityViewModel: PhoneNumberVisibilityViewModel = hiltViewModel(),
     frequentContactsViewModel: FrequentContactsViewModel = hiltViewModel(),
     idVisibilityViewModel: IdVisibilityViewModel = hiltViewModel(),
+    incognitoKeyboardViewModel: IncognitoKeyboardViewModel = hiltViewModel(),
+    cleanLinksViewModel: CleanLinksViewModel = hiltViewModel(),
+    typingStatusViewModel: TypingStatusViewModel = hiltViewModel(),
+    sharePhoneNumberViewModel: SharePhoneNumberViewModel = hiltViewModel(),
+    birthdaysRowViewModel: BirthdaysRowViewModel = hiltViewModel(),
     directShareViewModel: DirectShareViewModel = hiltViewModel(),
+    privacyScreenViewModel: PrivacyScreenViewModel = hiltViewModel(),
     draftsViewModel: DataOptionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val contactSync by contactSyncViewModel.status.collectAsStateWithLifecycle()
-    val controls by contactSyncViewModel.contactSync.controls.collectAsStateWithLifecycle()
     val secretChatPreviews by secretChatPreviewsViewModel.enabled.collectAsStateWithLifecycle()
     val phoneNumbersHidden by phoneNumberVisibilityViewModel.hidden.collectAsStateWithLifecycle()
     val suggestsFrequent by frequentContactsViewModel.suggests.collectAsStateWithLifecycle()
-    val idsShown by idVisibilityViewModel.shown.collectAsStateWithLifecycle()
-    val directShare by directShareViewModel.enabled.collectAsStateWithLifecycle()
     val drafts by draftsViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     DataOptionsSnackbars(draftsViewModel, snackbarHostState)
@@ -76,18 +78,13 @@ internal fun PrivacySecurityRoute(
         frequentContactsViewModel.errors,
         idVisibilityViewModel.errors,
         directShareViewModel.errors,
+        incognitoKeyboardViewModel.errors,
+        cleanLinksViewModel.errors,
+        typingStatusViewModel.errors,
+        sharePhoneNumberViewModel.errors,
+        privacyScreenViewModel.errors,
     )
-    LifecycleStartEffect(viewModel, contactSyncViewModel) {
-        viewModel.onEvent(PrivacySecurityEvent.Refresh)
-        contactSyncViewModel.onStarted()
-        onStopOrDispose {}
-    }
-    ContactSyncHost(
-        controls = controls,
-        effects = contactSyncViewModel.contactSync.effects,
-        onEvent = contactSyncViewModel.contactSync::onEvent,
-        snackbarHostState = snackbarHostState,
-    )
+    PrivacySecurityRefreshAndSync(viewModel, contactSyncViewModel, snackbarHostState)
     PrivacySecurityScreen(
         state = state,
         onEvent = viewModel::onEvent,
@@ -103,10 +100,22 @@ internal fun PrivacySecurityRoute(
         snackbarHostState = snackbarHostState,
         suggestsFrequent = suggestsFrequent,
         onSuggestsFrequentChange = frequentContactsViewModel::onCheckedChange,
-        idsShown = idsShown,
+        idsShown = idVisibilityViewModel.shown.collectAsStateWithLifecycle().value,
         onIdsShownChange = idVisibilityViewModel::onCheckedChange,
-        directShare = directShare,
+        incognitoKeyboard = incognitoKeyboardViewModel.enabled.collectAsStateWithLifecycle().value,
+        onIncognitoKeyboardChange = incognitoKeyboardViewModel::onCheckedChange,
+        cleanLinks = cleanLinksViewModel.enabled.collectAsStateWithLifecycle().value,
+        onCleanLinksChange = cleanLinksViewModel::onCheckedChange,
+        typingStatus = typingStatusViewModel.enabled.collectAsStateWithLifecycle().value,
+        onTypingStatusChange = typingStatusViewModel::onCheckedChange,
+        sharesPhoneNumber = sharePhoneNumberViewModel.enabled.collectAsStateWithLifecycle().value,
+        onSharesPhoneNumberChange = sharePhoneNumberViewModel::onCheckedChange,
+        showsBirthdays = birthdaysRowViewModel.enabled.collectAsStateWithLifecycle().value,
+        onShowsBirthdaysChange = birthdaysRowViewModel::onCheckedChange,
+        directShare = directShareViewModel.enabled.collectAsStateWithLifecycle().value,
         onDirectShareChange = directShareViewModel::onCheckedChange,
+        privacyScreen = privacyScreenViewModel.enabled.collectAsStateWithLifecycle().value,
+        onPrivacyScreenChange = privacyScreenViewModel::onCheckedChange,
         drafts = drafts,
         onDraftsEvent = draftsViewModel::onEvent,
     )
@@ -115,17 +124,22 @@ internal fun PrivacySecurityRoute(
 /**
  * Privacy and security (`REQUIREMENTS.md` FR-S1), its groups in the owner's order of 2026-11-19 below the privacy
  * checkup:
- * - Security: whether 2-step verification is on, passkeys, whether the passcode lock is on, locked chats, blocked
+ * - Security: whether 2-step verification is on, passkeys, whether the passcode lock is on, locked chats, each opening
+ *   its page; "Incognito keyboard" ([incognitoKeyboard], off by default, `REQUIREMENTS.md` FR-X7), a switch; blocked
  *   users and devices with their counts, and connected websites, each opening its page;
- * - Privacy: every privacy setting with its main choice ("My contacts + exceptions"), each opening its page;
+ * - Privacy: every privacy setting with its main choice ("My contacts + exceptions"), each opening its page, then
+ *   "Remove tracking from links" ([cleanLinks], on by default, `REQUIREMENTS.md` FR-X8) and "Send typing status"
+ *   ([typingStatus], on by default), switches;
  * - Contacts: "Sync contacts" ([contactSync], `docs/adr/0011-contacts-sync.md`), a switch with what it sends in its
- *   summary, on while sync is on or paused for the permission ([onContactSyncChange]), and "Suggest frequent contacts"
- *   ([suggestsFrequent]);
+ *   summary, on while sync is on or paused for the permission ([onContactSyncChange]), "Suggest frequent contacts"
+ *   ([suggestsFrequent]), "Share my phone number with new contacts" ([sharesPhoneNumber], FR-X9) and "Birthdays"
+ *   ([showsBirthdays], FR-X18);
  * - Secret chats: "Link previews in secret chats" ([secretChatPreviews], off by default), whose summary says who makes
  *   them;
- * - On screen: "Hide phone numbers" ([phoneNumbersHidden], off by default), every number then shown with its calling
- *   code only (`core:ui`'s `phoneNumberToShow`), "Show IDs" ([idsShown], off by default) on profiles and info
- *   pages, and "Chats in the share sheet" ([directShare], on by default: the Direct Share targets);
+ * - On screen: "Privacy screen" ([privacyScreen], off by default, `REQUIREMENTS.md` FR-X25), which blurs message text
+ *   and photos until tapped; "Hide phone numbers" ([phoneNumbersHidden], off by default), every number then shown
+ *   with its calling code only (`core:ui`'s `phoneNumberToShow`), "Show IDs" ([idsShown], off by default) on profiles
+ *   and info pages, and "Chats in the share sheet" ([directShare], on by default: the Direct Share targets);
  * - Account: the login email, the self-destruct timer of new chats, "Delete cloud drafts" ([drafts], after a
  *   destructive confirmation) and "Delete account" with how long the account may stay unused.
  */
@@ -148,8 +162,20 @@ internal fun PrivacySecurityScreen(
     onSuggestsFrequentChange: (Boolean) -> Unit = {},
     idsShown: Boolean? = null,
     onIdsShownChange: (Boolean) -> Unit = {},
+    incognitoKeyboard: Boolean? = null,
+    onIncognitoKeyboardChange: (Boolean) -> Unit = {},
+    cleanLinks: Boolean? = null,
+    onCleanLinksChange: (Boolean) -> Unit = {},
+    typingStatus: Boolean? = null,
+    onTypingStatusChange: (Boolean) -> Unit = {},
+    sharesPhoneNumber: Boolean? = null,
+    onSharesPhoneNumberChange: (Boolean) -> Unit = {},
+    showsBirthdays: Boolean? = null,
+    onShowsBirthdaysChange: (Boolean) -> Unit = {},
     directShare: Boolean? = null,
     onDirectShareChange: (Boolean) -> Unit = {},
+    privacyScreen: Boolean? = null,
+    onPrivacyScreenChange: (Boolean) -> Unit = {},
     drafts: DataOptionsUiState = DataOptionsUiState(),
     onDraftsEvent: (DataOptionsEvent) -> Unit = {},
 ) {
@@ -172,10 +198,23 @@ internal fun PrivacySecurityScreen(
                 // One child of the page with the section below it, so the gap it holds goes with it.
                 Column {
                     PrivacyCheckupCard(state, onOpen, Modifier.padding(bottom = settingsGroupSpacing()))
-                    SecuritySection(state, onOpen)
+                    SecuritySection(state, onOpen, incognitoKeyboard, onIncognitoKeyboardChange)
                 }
-                PrivacySection(state, onOpen)
-                ContactsSection(contactSync, onContactSyncChange, suggestsFrequent, onSuggestsFrequentChange)
+                PrivacySection(
+                    state,
+                    onOpen,
+                    PrivacySwitches(cleanLinks, onCleanLinksChange, typingStatus, onTypingStatusChange),
+                )
+                ContactsSection(
+                    contactSync,
+                    onContactSyncChange,
+                    suggestsFrequent,
+                    onSuggestsFrequentChange,
+                    sharesPhoneNumber,
+                    onSharesPhoneNumberChange,
+                    showsBirthdays,
+                    onShowsBirthdaysChange,
+                )
                 SecretChatsSection(secretChatPreviews, onSecretChatPreviewsChange)
                 OnScreenSection(
                     hidden = phoneNumbersHidden,
@@ -184,35 +223,21 @@ internal fun PrivacySecurityScreen(
                     onIdsShownChange = onIdsShownChange,
                     directShare = directShare,
                     onDirectShareChange = onDirectShareChange,
+                    privacyScreen = privacyScreen,
+                    onPrivacyScreenChange = onPrivacyScreenChange,
                 )
-                AccountGroup(
-                    loginEmailPattern = state.loginEmailPattern,
-                    autoDeleteSeconds = state.defaultAutoDeleteSeconds,
-                    accountTtlDays = state.accountTtlDays,
-                    onOpen = onOpen,
-                    beforeDeleteAccount = {
-                        item(key = DELETE_DRAFTS) { shapes ->
-                            DeleteDraftsItem(drafts.isDeletingDrafts, shapes) {
-                                onDraftsEvent(DataOptionsEvent.DeleteDrafts)
-                            }
-                        }
-                    },
-                )
+                PrivacyAccountGroup(state, onOpen, drafts, onDraftsEvent)
             }
         }
     }
-    if (drafts.isDeleteDraftsDialogOpen) {
-        DeleteDraftsDialog(
-            onConfirm = { onDraftsEvent(DataOptionsEvent.ConfirmDeleteDrafts) },
-            onDismiss = { onDraftsEvent(DataOptionsEvent.DismissDeleteDrafts) },
-        )
-    }
+    DeleteDraftsDialogHost(drafts, onDraftsEvent)
 }
 
 @Composable
 private fun PrivacySection(
     state: PrivacySecurityUiState.Content,
     onOpen: (PrivacySecurityPage) -> Unit,
+    switches: PrivacySwitches,
 ) {
     SettingsGroup(title = stringResource(R.string.settings_section_privacy)) {
         PrivacySettings.forEach { setting ->
@@ -245,18 +270,24 @@ private fun PrivacySection(
                         )
                     },
                     onClick = { onOpen(PrivacySecurityPage.NewChats) },
-                    opensPage = true,
                 )
             }
         }
+        switches.cleanLinks?.let { cleanLinksItem(it, switches.onCleanLinksChange) }
+        switches.typingStatus?.let { typingStatusItem(it, switches.onTypingStatusChange) }
     }
 }
 
+/** The Privacy group's switches after its settings; each one null, and not shown, until it is read. */
+private class PrivacySwitches(
+    val cleanLinks: Boolean?,
+    val onCleanLinksChange: (Boolean) -> Unit,
+    val typingStatus: Boolean?,
+    val onTypingStatusChange: (Boolean) -> Unit,
+)
+
 /** The key of the "Messages" row among the privacy settings' rows. */
 private const val NEW_CHATS = "newChats"
-
-/** The key of "Delete cloud drafts" among the Account group's rows. */
-private const val DELETE_DRAFTS = "deleteDrafts"
 
 /** A privacy setting and its main choice. */
 @Composable
@@ -271,7 +302,6 @@ private fun PrivacySettingItem(
         shapes = shapes,
         supportingContent = { Text(privacySummary(rules)) },
         onClick = onClick,
-        opensPage = true,
     )
 }
 
@@ -279,6 +309,8 @@ private fun PrivacySettingItem(
 private fun SecuritySection(
     state: PrivacySecurityUiState.Content,
     onOpen: (PrivacySecurityPage) -> Unit,
+    incognitoKeyboard: Boolean?,
+    onIncognitoKeyboardChange: (Boolean) -> Unit,
 ) {
     val numbers = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
     SettingsGroup(title = stringResource(R.string.settings_section_security)) {
@@ -299,12 +331,12 @@ private fun SecuritySection(
                     } else {
                         stringResource(R.string.settings_passcode_lock_off)
                     },
-                icon = R.drawable.ic_pin_filled,
                 shapes = shapes,
                 onClick = { onOpen(PrivacySecurityPage.PasscodeLock) },
             )
         }
         lockedChatsItem { onOpen(PrivacySecurityPage.LockedChats) }
+        incognitoKeyboard?.let { incognitoKeyboardItem(it, onIncognitoKeyboardChange) }
         item { shapes ->
             BlockedUsersItem(state.blockedCount, numbers, shapes) { onOpen(PrivacySecurityPage.BlockedUsers) }
         }
@@ -317,7 +349,6 @@ private fun SecuritySection(
                         state.sessionCount,
                         numbers.format(state.sessionCount),
                     ),
-                icon = R.drawable.ic_devices_filled,
                 shapes = shapes,
                 onClick = { onOpen(PrivacySecurityPage.ActiveSessions) },
             )
@@ -326,7 +357,6 @@ private fun SecuritySection(
             PageItem(
                 title = stringResource(R.string.settings_websites),
                 summary = stringResource(R.string.settings_websites_summary),
-                icon = UiR.drawable.ic_public,
                 shapes = shapes,
                 onClick = { onOpen(PrivacySecurityPage.Websites) },
             )
@@ -344,7 +374,6 @@ private fun TwoStepVerificationItem(
     SettingsRow(
         title = stringResource(R.string.settings_two_step_verification),
         shapes = shapes,
-        icon = R.drawable.ic_password,
         supportingContent = {
             Column {
                 // The pending recovery email in it is isolated (`bidiIsolated`): it takes its language's direction.
@@ -358,7 +387,6 @@ private fun TwoStepVerificationItem(
             }
         },
         onClick = onClick,
-        opensPage = true,
     )
 }
 
@@ -366,7 +394,14 @@ private fun TwoStepVerificationItem(
 @Composable
 private fun PrivacySecurityScreenPreview() {
     PingogramPreview {
-        PrivacySecurityScreen(state = SettingsPreviewData.privacySecurity, onEvent = {}, onOpen = {}, onBack = {})
+        PrivacySecurityScreen(
+            state = SettingsPreviewData.privacySecurity,
+            onEvent = {},
+            onOpen = {},
+            onBack = {},
+            incognitoKeyboard = false,
+            cleanLinks = true,
+        )
     }
 }
 

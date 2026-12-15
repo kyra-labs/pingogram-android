@@ -69,7 +69,7 @@ internal data class ChipColors(
 
 /**
  * A message's reminder in its bubble's meta, before the time (the owner's board 29c): the alarm symbol and when it
- * rings ([label]) in `labelSmallEmphasized`, on a pill in [colors] (in a bubble, its accent on its block color, which
+ * rings ([label]) in `labelSmall`, on a pill in [colors] (in a bubble, its accent on its block color, which
  * stands apart from every bubble's own; elsewhere `onPrimaryContainer` on `primaryContainer`). A tap opens the
  * reminder ([onClick]), on a 48 dp touch target that moves nothing; screen readers hear it in the bubble's description
  * and open it through the bubble's custom action ([reminderActions]).
@@ -100,7 +100,7 @@ internal fun ReminderChip(
             text = label.resolve(),
             color = colors.content,
             maxLines = 1,
-            style = MaterialTheme.typography.labelSmallEmphasized.userContent,
+            style = MaterialTheme.typography.labelSmall.userContent,
         )
     }
 }

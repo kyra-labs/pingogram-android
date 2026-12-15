@@ -44,7 +44,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * The offer to suggest a birthday to a contact without one (`docs/DESIGN_SYSTEM.md` §6 "Birthday suggestions", the
  * owner's board 16a), a segment of "Info" in its [shapes] on `tertiaryContainer` (the board's gold): the gift on a
  * [MaterialShapes.Sunny] badge (`sizes.avatarRow`) in `tertiary`, "No birthday on Lena's profile" in
- * `titleSmallEmphasized` over "Suggest one. Lena decides whether to keep it and who sees it." in `bodyMedium`, in
+ * `titleSmall` over "Suggest one. Lena decides whether to keep it and who sees it." in `bodyMedium`, in
  * `onTertiaryContainer`, one item for screen readers; then "Suggest a birthday", a default `Button` across the segment
  * in `tertiary` / `onTertiary` with the cake symbol, a `LoadingIndicator` in its place while Telegram answers. It opens
  * `core:ui`'s [BirthdateDialog] titled "Suggest a birthday", whose "Suggest" sends the date
@@ -75,7 +75,7 @@ internal fun BirthdaySuggestionRow(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
                     Text(
                         stringResource(R.string.profile_birthday_suggest_title, name).bidiIsolated(),
-                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
                         stringResource(R.string.profile_birthday_suggest_text, name).bidiIsolated(),

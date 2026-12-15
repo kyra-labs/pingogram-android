@@ -25,6 +25,13 @@ data object ContactsRoute
 data object NewContactRoute
 
 /**
+ * Birthdays (`REQUIREMENTS.md` FR-X18), `:feature:contacts`: the contacts with a birthday these days, pushed above the
+ * Contacts tab from its Birthdays row.
+ */
+@Serializable
+data object BirthdaysRoute
+
+/**
  * Adding Telegram user [userId] to the contacts, or editing or deleting them as one (`REQUIREMENTS.md` FR-P1),
  * `:feature:contacts`, pushed above the screen it is opened from: the contacts list, or the user's profile.
  */
@@ -130,6 +137,13 @@ data object ColorThemeRoute
  */
 @Serializable
 data object ChatAppearanceRoute
+
+/**
+ * The account's wallpaper page (ADR 0041): its wallpaper for light and dark theme, previewed and then applied,
+ * `:feature:settings`, pushed above Chat appearance. A chat's own opens the same page ([ChatWallpaperRoute]).
+ */
+@Serializable
+data object WallpaperRoute
 
 /**
  * The app's language (`REQUIREMENTS.md` FR-S1, §6.4): the system's or one of the languages Pingogram ships,
@@ -366,6 +380,14 @@ data object TranscriptionSettingsRoute
 @Serializable
 data object ChatsShownFirstRoute
 
+/** Muted words (`REQUIREMENTS.md` FR-X21), kept on this phone only, pushed above [SettingsChatsRoute]. */
+@Serializable
+data object MutedWordsRoute
+
+/** Cleanup suggestions (`REQUIREMENTS.md` FR-X24), one chat at a time, pushed above [SettingsChatsRoute]. */
+@Serializable
+data object CleanupRoute
+
 /**
  * The texts the composer inserts by "/" and their name (`REQUIREMENTS.md` FR-X2), pushed above
  * [SettingsChatsRoute].
@@ -396,11 +418,25 @@ data object ArchiveRoute
 data object MentionsRoute
 
 /**
- * The Channel feed (`REQUIREMENTS.md` FR-X5), `:feature:chats`: the newest posts of the channels the user follows as
- * one list, pushed above the Chats tab from the Feed tab that starts its folder row.
+ * Drafts (`REQUIREMENTS.md` FR-X16), `:feature:chats`: the chats with a message the user started and has not sent,
+ * pushed above the Chats tab from its header.
  */
 @Serializable
-data object FeedRoute
+data object DraftsRoute
+
+/**
+ * Unanswered (`REQUIREMENTS.md` FR-X22), `:feature:chats`: the private chats waiting for the user's answer, pushed
+ * above the Chats tab from its header.
+ */
+@Serializable
+data object UnansweredRoute
+
+/**
+ * Downloads (`REQUIREMENTS.md` "Downloads"), `:feature:chats`: the files the user downloaded with a tap, across chats,
+ * pushed above the screen that opens it.
+ */
+@Serializable
+data object DownloadsRoute
 
 /**
  * The archive's settings (`REQUIREMENTS.md` FR-L9): which chats Telegram archives and keeps archived, and how the
@@ -466,7 +502,8 @@ data object NewChannelMembersRoute
  * row of the chat list, the archive or search. With [messageId] (a message found by search) it opens at that message,
  * highlighted; without, at the newest messages or the first unread one. A forum without [topicId] shows its topics;
  * with it, the conversation of that topic (FR-C9). With [threadId], the thread of replies to that message of the chat
- * (a channel post's comments, in its discussion group).
+ * (a channel post's comments, in its discussion group). With [focusComposer] (Unanswered's Reply, FR-X22) its message
+ * box is focused as it opens.
  */
 @Serializable
 data class ChatRoute(
@@ -475,6 +512,7 @@ data class ChatRoute(
     val topicId: Int? = null,
     val threadId: Long? = null,
     val directMessagesTopicId: Long? = null,
+    val focusComposer: Boolean = false,
 )
 
 /**
@@ -580,6 +618,87 @@ data class ShareRoute(
 )
 
 /**
+ * The chat picker of a Mini App's inline query switch (`docs/adr/0044-mini-apps.md` point 6), `:feature:chat`: a
+ * dialog destination above whatever shows, of the chats where the user can write, of the kinds [users], [bots],
+ * [groups] and [channels] allow. The chat picked opens with [text] ("@bot query") in its composer, nothing sent.
+ */
+@Serializable
+data class SwitchInlineRoute(
+    val text: String,
+    val users: Boolean = true,
+    val bots: Boolean = true,
+    val groups: Boolean = true,
+    val channels: Boolean = true,
+) {
+    // The query is the page's.
+    override fun toString() = "SwitchInlineRoute(users=$users, bots=$bots, groups=$groups, channels=$channels)"
+}
+
+/**
+ * The sheet of the message bot [botUserId] prepared as [preparedMessageId] for its Mini App to share
+ * (`web_app_send_prepared_message`, `docs/adr/0044-mini-apps.md` point 6), `:feature:chat`: a dialog destination above
+ * the Mini App, previewing the message and listing the chats it may go to, of which the user picks one and sends it.
+ */
+@Serializable
+data class PreparedMessageRoute(
+    val botUserId: Long,
+    val preparedMessageId: String,
+)
+
+/**
+ * How a [PreparedMessageRoute] sheet ended, which the app hands to the Mini App beneath it for its answer to the page:
+ * in that destination's saved state under [KEY], as [toSaved] writes it and [fromSaved] reads it.
+ */
+sealed interface PreparedMessageResult {
+    /** The message went to the chat the user picked. */
+    data object Sent : PreparedMessageResult
+
+    /** The user dismissed the sheet: nothing was sent. */
+    data object Cancelled : PreparedMessageResult
+
+    /** The message is of a kind Pingogram cannot show yet, so the sheet did not offer it: nothing was sent. */
+    data object Unsupported : PreparedMessageResult
+
+    /**
+     * Reading or sending the message failed: nothing was sent. [notice] says why, for a snackbar; [telegramError] is
+     * Telegram's own error text, where it gave one.
+     */
+    data class Failed(
+        val notice: String,
+        val telegramError: String?,
+    ) : PreparedMessageResult
+
+    /** This result as saved state: its kind, then a failure's notice and Telegram's text. */
+    fun toSaved(): Array<String> =
+        when (this) {
+            Sent -> arrayOf(SENT)
+            Cancelled -> arrayOf(CANCELLED)
+            Unsupported -> arrayOf(UNSUPPORTED)
+            is Failed -> listOfNotNull(FAILED, notice, telegramError).toTypedArray()
+        }
+
+    companion object {
+        /** The key of the result in the Mini App destination's saved state. */
+        const val KEY = "prepared_message_result"
+
+        private const val SENT = "sent"
+        private const val CANCELLED = "cancelled"
+        private const val UNSUPPORTED = "unsupported"
+        private const val FAILED = "failed"
+
+        /** The result [saved] by [toSaved]; null for none, or for anything else. */
+        fun fromSaved(saved: Array<String>?): PreparedMessageResult? =
+            when (saved?.firstOrNull()) {
+                SENT -> Sent
+                CANCELLED -> Cancelled
+                UNSUPPORTED -> Unsupported
+                FAILED -> saved.getOrNull(1)?.let { Failed(it, saved.getOrNull(2)) }
+                else -> null
+            }
+    }
+}
+
+/**
  * The chat picker of the Conversation widget [appWidgetId] (board 33), which the widget's "Choose a chat" opens: a
  * dialog destination of `:app` above whatever shows.
  */
@@ -604,6 +723,16 @@ data class WidgetReplyRoute(
  */
 @Serializable
 data class ChatExportRoute(
+    val chatId: Long,
+)
+
+/**
+ * A chat's own wallpaper (owner decision 2026-11-20, `feature:settings`): a settings-style page pushed above the
+ * profile it is opened from, with the shared axis on X, where the user picks, previews, sets or resets the wallpaper
+ * of chat [chatId].
+ */
+@Serializable
+data class ChatWallpaperRoute(
     val chatId: Long,
 )
 
@@ -663,6 +792,16 @@ data class ChatInfoRoute(
 data class ChatMembersRoute(
     val chatId: Long,
     val filter: String,
+)
+
+/**
+ * Adding people from the contacts to group or channel [chatId] ([isChannel]), `:feature:chats`, pushed above its info
+ * page or its members, which offer it to those allowed to invite.
+ */
+@Serializable
+data class AddMembersRoute(
+    val chatId: Long,
+    val isChannel: Boolean,
 )
 
 /**
@@ -850,3 +989,42 @@ data object BookmarksRoute
 /** The bookmarks' tag editor (the owner's board 34c), pushed above the Bookmarks page. */
 @Serializable
 data object BookmarkTagsRoute
+
+/**
+ * Bot [botUserId]'s Mini App opened in chat [chatId] (`docs/adr/0044-mini-apps.md`), `:feature:miniapp`: full window
+ * above the screen it is opened from, titled with the bot's name ([botName]). [source] names a `MiniAppSource` (which
+ * this module does not depend on): a button's [url], a reply keyboard button's text ([buttonText], which its Mini App's
+ * data answers), or a link's [shortName], [startParameter] and whether its bot asks to send the user messages
+ * ([requestsWriteAccess]), which the user is asked first, and whether opening it adds the bot to the account's
+ * attachment menu ([addsToAttachmentMenu]), only once the user agreed.
+ */
+@Serializable
+data class MiniAppRoute(
+    val botUserId: Long,
+    val chatId: Long,
+    val source: String,
+    val url: String = "",
+    val buttonText: String = "",
+    val shortName: String = "",
+    val startParameter: String = "",
+    val requestsWriteAccess: Boolean = false,
+    val botName: String = "",
+    val addsToAttachmentMenu: Boolean = false,
+) {
+    // A start parameter may carry what the link's author put there.
+    override fun toString() = "MiniAppRoute(botUserId=$botUserId, chatId=$chatId, source=$source)"
+
+    companion object {
+        /** An inline keyboard button or the bot's menu button: `MiniAppSource.Button`. */
+        const val SOURCE_BUTTON = "Button"
+
+        /** A reply keyboard button or an inline results' button: `MiniAppSource.Keyboard`. */
+        const val SOURCE_KEYBOARD = "Keyboard"
+
+        /** The bot's main Mini App: `MiniAppSource.Main`. */
+        const val SOURCE_MAIN = "Main"
+
+        /** A `t.me/bot/app` link: `MiniAppSource.Link`. */
+        const val SOURCE_LINK = "Link"
+    }
+}

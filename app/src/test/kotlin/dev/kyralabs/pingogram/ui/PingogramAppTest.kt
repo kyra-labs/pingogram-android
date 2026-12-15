@@ -95,6 +95,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -131,7 +132,7 @@ class PingogramAppTest {
     val composeRule = createAndroidComposeRule<HiltTestActivity>()
 
     private val tdlib =
-        FakeTdlibClient(authState = AuthState.WaitPhoneNumber, connectionState = ConnectionState.Ready).apply {
+        FakeTdlibClient(authState = AuthState.Ready, connectionState = ConnectionState.Ready).apply {
             on(TdApi.LogOut::class, TdResult.Success(TdApi.Ok()))
             // TDLib's answer once a chat list is loaded completely: the chat list is empty.
             on(TdApi.LoadChats::class, TdResult.Failure(TdError(404, "Not Found")))
@@ -143,7 +144,15 @@ class PingogramAppTest {
     @JvmField
     val tdlibClient: TdlibClient = tdlib
 
-    private var uiState by mutableStateOf<MainActivityUiState>(MainActivityUiState.SignedIn)
+    private var shownState by mutableStateOf<MainActivityUiState>(MainActivityUiState.SignedIn)
+
+    /** What the app is told of the login, with TDLib's step to match ([tdlibStep]). */
+    private var uiState: MainActivityUiState
+        get() = shownState
+        set(value) {
+            shownState = value
+            tdlib.authState.value = tdlibStep(value, tdlib.authState.value)
+        }
 
     /** The chat a notification asked to open, cleared once the app reports it handled, as `MainActivity` does. */
     private var chatToOpen by mutableStateOf<ChatToOpen?>(null)
@@ -589,7 +598,7 @@ class PingogramAppTest {
     // Notifications (FR-N2)
 
     @Test
-    fun `a notification opens its chat at its message above the chat list, from any tab`() {
+    fun `a notification opens its chat in the Chats tab's pane, from any tab, pushing nothing`() {
         tdlib.on(TdApi.GetChat::class, TdResult.Failure(TdError(400, "Chat not found")))
         setApp()
         tab(R.string.nav_settings).performClick()
@@ -597,9 +606,9 @@ class PingogramAppTest {
         chatToOpen = ChatToOpen(5, messageId = 1_048_576)
         composeRule.waitForIdle()
 
-        assertEquals(ChatRoute(5, messageId = 1_048_576), navController.currentBackStackEntry?.toRoute<ChatRoute>())
+        // The chat shows over the list (ChatsEntryPointsTest), on the Chats tab with nothing pushed.
         val destinations = backStackDestinations()
-        assertEquals(2, destinations.size)
+        assertEquals(1, destinations.size)
         assertTrue(destinations[0].hasRoute<ChatsRoute>())
         assertNull(chatToOpen)
     }
@@ -856,10 +865,14 @@ class PingogramAppTest {
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
     }
 
-    /** No navigation tab shows: a page's own selectable rows and chips do not count. */
+    /**
+     * The navigation bar does not show. Its Settings tab stands for it: search's own tabs share the bar's Chats and
+     * Contacts labels, and a page's selectable rows and chips are not tabs.
+     */
     private fun assertNoNavigation() {
         val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-        composeRule.onAllNodes(isSelectable() and isTab).assertCountEquals(0)
+        val settings = hasText(string(R.string.nav_settings)) or hasContentDescription(string(R.string.nav_settings))
+        composeRule.onAllNodes(isSelectable() and isTab and settings).assertCountEquals(0)
     }
 
     /** Waits for [id]'s text: the login flow and the chat list get their state from a background dispatcher. */
@@ -905,3 +918,26 @@ class PingogramAppTest {
         const val FOUND_TITLE = "Ada Lovelace"
     }
 }
+
+/**
+ * TDLib's step to go with the login state [state] the app is told, as the chat list's first requests follow TDLib's:
+ * ready while signed in, starting while loading, signed out otherwise, keeping [current] where a test set a signed-out
+ * step itself (logging out).
+ */
+private fun tdlibStep(
+    state: MainActivityUiState,
+    current: AuthState,
+): AuthState =
+    when (state) {
+        MainActivityUiState.SignedIn -> {
+            AuthState.Ready
+        }
+
+        MainActivityUiState.Loading -> {
+            AuthState.Initializing
+        }
+
+        MainActivityUiState.SignedOut -> {
+            if (current == AuthState.Ready || current == AuthState.Initializing) AuthState.WaitPhoneNumber else current
+        }
+    }

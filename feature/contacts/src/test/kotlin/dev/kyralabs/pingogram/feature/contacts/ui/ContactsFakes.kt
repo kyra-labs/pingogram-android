@@ -108,8 +108,9 @@ class FakeContactRepository : ContactRepository {
         phoneNumber: String,
         firstName: String,
         lastName: String,
+        sharePhoneNumber: Boolean,
     ): Outcome<AddContactResult> {
-        calls += "addByPhoneNumber:$phoneNumber:$firstName:$lastName"
+        calls += "addByPhoneNumber:$phoneNumber:$firstName:$lastName:$sharePhoneNumber"
         return onAddByPhoneNumber(phoneNumber, firstName, lastName)
     }
 
@@ -117,8 +118,9 @@ class FakeContactRepository : ContactRepository {
         username: String,
         firstName: String,
         lastName: String,
+        sharePhoneNumber: Boolean,
     ): Outcome<Long> {
-        calls += "addByUsername:$username:$firstName:$lastName"
+        calls += "addByUsername:$username:$firstName:$lastName:$sharePhoneNumber"
         return onAddByUsername(username, firstName, lastName)
     }
 
@@ -189,8 +191,8 @@ class FakeCountryRepository : CountryRepository {
     }
 
     companion object {
-        val UK = Country("GB", "United Kingdom", "United Kingdom", "🇬🇧", listOf("44"), isHidden = false)
-        val US = Country("US", "United States", "United States", "🇺🇸", listOf("1"), isHidden = false)
+        val UK = Country("GB", "United Kingdom", "United Kingdom", "🇬🇧", persistentListOf("44"), isHidden = false)
+        val US = Country("US", "United States", "United States", "🇺🇸", persistentListOf("1"), isHidden = false)
     }
 }
 
@@ -222,7 +224,8 @@ class FakeTimePatterns : TimePatterns {
     ): String = PATTERNS[skeleton] ?: error("No pattern for $skeleton")
 
     private companion object {
-        val PATTERNS = mapOf("Hm" to "HH:mm", "hm" to "h:mm a", "MMMd" to "MMM d", "yMd" to "M/d/y")
+        val PATTERNS =
+            mapOf("Hm" to "HH:mm", "hm" to "h:mm a", "MMMd" to "MMM d", "MMMMd" to "MMMM d", "yMd" to "M/d/y")
     }
 }
 

@@ -7,12 +7,17 @@ import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FileUpload
+import dev.kyralabs.pingogram.core.domain.model.Message
+import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.SendingState
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.feature.chat.ui.attach.MessageUpload
 import dev.kyralabs.pingogram.feature.chat.ui.content.downloadableFileId
+import dev.kyralabs.pingogram.feature.chat.ui.content.inlineGifFileId
 import dev.kyralabs.pingogram.feature.chat.ui.content.uploadFileId
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineScope
@@ -20,18 +25,23 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.launch
 
 /**
  * The files of a conversation's voice messages, songs and documents, for [ChatViewModel]: their states through
  * [FileRepository.observe], and the downloads the user taps in [scope], as transfers that continue in the background
- * ([DownloadPriority.Requested]). A failed request goes to [onError]. Playing
- * a voice message or song downloads its file through [ChatPlayback]. The uploads of the messages being sent from this
- * device come through [FileRepository.observeUpload] ([uploadsOf]).
+ * and, with their message, on the downloads list ([FileRepository.downloadFromMessage]). A failed request goes to
+ * [onError]. Playing a voice message or song downloads its file through [ChatPlayback]. The uploads of the messages
+ * being sent from this device come through [FileRepository.observeUpload] ([uploadsOf]).
  */
 internal class ChatFiles(
     private val repository: FileRepository,
@@ -39,23 +49,30 @@ internal class ChatFiles(
     private val onError: (DomainError) -> Unit,
 ) {
     /**
-     * The state of every file of the messages in [history], by id: one [FileRepository.observe] per file, followed for
-     * as long as its message is loaded. A file TDLib has not reported is left out until it is.
+     * The state of every file of the messages in [history] ([followedFileId]: a voice message's, a song's, a
+     * document's, a GIF's that plays in its bubble), by id: one [FileRepository.observe] per file, followed for
+     * as long as its message is loaded. A file TDLib has not reported is left out until it is. Each change of a file
+     * puts that one file into the map, rather than building it again from all of them (`docs/PERFORMANCE.md`). When
+     * the messages' files change, those still loaded keep their known states until TDLib reports them again, so a
+     * downloaded document never reads as not downloaded meanwhile.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun statesOf(history: Flow<ChatHistory>): Flow<ImmutableMap<Int, FileState>> =
-        history
-            .map { it.messages.mapNotNullTo(LinkedHashSet()) { message -> message.content.downloadableFileId } }
-            .distinctUntilChanged()
-            .flatMapLatest { ids ->
-                if (ids.isEmpty()) {
-                    flowOf(persistentMapOf())
-                } else {
-                    combine(ids.map(::observed)) { files ->
-                        files.mapNotNull { (id, state) -> state?.let { id to it } }.toMap().toImmutableMap()
-                    }
-                }
-            }.distinctUntilChanged()
+        flow {
+            var known: PersistentMap<Int, FileState> = NoStates
+            emitAll(
+                history
+                    .map { it.messages.mapNotNullTo(LinkedHashSet()) { message -> message.content.followedFileId } }
+                    .distinctUntilChanged()
+                    .flatMapLatest { ids ->
+                        ids
+                            .map { id -> repository.observe(id).map { state -> id to state } }
+                            .merge()
+                            .runningFold(known.retaining(ids)) { states, (id, state) -> states.putting(id, state) }
+                            .onEach { known = it }
+                    },
+            )
+        }.distinctUntilChanged()
 
     /**
      * The upload of every message of [history] being sent from this device with a photo, video, GIF or document
@@ -80,9 +97,20 @@ internal class ChatFiles(
                 }
             }.distinctUntilChanged()
 
-    fun download(fileId: Int) = request { download(fileId, DownloadPriority.Requested) }
+    /** The user asked to download [fileId], of [message] where it is loaded ([holding]); without it, off the list. */
+    fun download(
+        fileId: Int,
+        message: Message?,
+    ) = request {
+        if (message == null) {
+            download(fileId, DownloadPriority.Requested)
+        } else {
+            downloadFromMessage(fileId, message.chatId, message.id)
+        }
+    }
 
-    fun cancelDownload(fileId: Int) = request { cancelDownload(fileId) }
+    /** The user paused the download of [fileId]: on the downloads list too, where [download] put it. */
+    fun pauseDownload(fileId: Int) = request { pauseDownload(fileId) }
 
     private fun request(call: suspend FileRepository.() -> Outcome<Unit>) {
         scope.launch { repository.call().onFailure(onError) }
@@ -97,13 +125,6 @@ internal class ChatFiles(
             .observeUpload(fileId)
             .map { upload -> messageId to MessageUpload(upload.progressOrNull) }
             .onStart { emit(messageId to MessageUpload(progress = null)) }
-
-    /** [fileId] with its state as soon as it is subscribed: null until TDLib reports it. */
-    private fun observed(fileId: Int): Flow<Pair<Int, FileState?>> =
-        repository
-            .observe(fileId)
-            .map<FileState, Pair<Int, FileState?>> { fileId to it }
-            .onStart { emit(fileId to null) }
 }
 
 /**
@@ -118,9 +139,33 @@ internal fun ChatItem.Bubble.uploadsIn(uploads: ImmutableMap<Long, MessageUpload
 
 private val NoUploads: ImmutableMap<Long, MessageUpload> = persistentMapOf()
 
+/**
+ * The message among these holding [fileId], a file a tap downloads (one of a photo's sizes, a video's, a GIF's, a
+ * voice message's, a song's or a document's); null where none is loaded.
+ */
+internal fun List<Message>.holding(fileId: Int): Message? =
+    firstOrNull { message ->
+        val content = message.content
+        if (content is MessageContent.Photo) {
+            content.photo.sizes.any { it.file.id == fileId }
+        } else {
+            content.uploadFileId == fileId || content.downloadableFileId == fileId
+        }
+    }
+
+private val NoStates: PersistentMap<Int, FileState> = persistentMapOf()
+
+/** [this] with only the files among [ids]. */
+private fun PersistentMap<Int, FileState>.retaining(ids: Set<Int>): PersistentMap<Int, FileState> =
+    if (keys.all(ids::contains)) this else mutate { it.keys.retainAll(ids) }
+
 /** The progress to show: none while TDLib has neither started the upload nor told the size. */
 private val FileUpload.progressOrNull: Float?
     get() {
         val started = isActive || uploadedSize > 0
         return if (isCompleted || (size > 0 && started)) progress else null
     }
+
+/** The file of a message whose state the conversation follows: one it downloads and shows, or a GIF it plays. */
+private val MessageContent.followedFileId: Int?
+    get() = downloadableFileId ?: inlineGifFileId

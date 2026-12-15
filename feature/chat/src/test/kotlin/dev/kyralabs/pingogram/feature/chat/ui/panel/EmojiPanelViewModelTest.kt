@@ -3,17 +3,26 @@ package dev.kyralabs.pingogram.feature.chat.ui.panel
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.CustomEmoji
 import dev.kyralabs.pingogram.core.domain.model.EmojiCategory
 import dev.kyralabs.pingogram.core.domain.model.EmojiGroup
+import dev.kyralabs.pingogram.core.domain.model.EmojiKeyword
 import dev.kyralabs.pingogram.core.domain.model.InlineBot
 import dev.kyralabs.pingogram.core.domain.model.InlineQueryResults
 import dev.kyralabs.pingogram.core.domain.model.InlineResult
+import dev.kyralabs.pingogram.core.domain.model.StickerSetDetails
+import dev.kyralabs.pingogram.core.domain.model.StickerSetKind
 import dev.kyralabs.pingogram.core.domain.model.StickerSetSummary
 import dev.kyralabs.pingogram.core.domain.repository.StickerSettings
 import dev.kyralabs.pingogram.core.domain.repository.StickerSuggestions
+import dev.kyralabs.pingogram.core.testing.FakeCustomEmojiRepository
 import dev.kyralabs.pingogram.core.testing.FakeStickerSettingsRepository
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures
 import dev.kyralabs.pingogram.feature.chat.ui.FakeInlineBotRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakeStickerSetRepository
+import dev.kyralabs.pingogram.feature.chat.ui.FakeUserRepository
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -42,6 +51,7 @@ class EmojiPanelViewModelTest {
     private val catalog = FakeEmojiCatalogRepository(listOf(smileys, flags))
     private val recentEmoji = FakeRecentEmojiRepository()
     private val stickers = FakeStickerRepository()
+    private val emojiSearch = FakeEmojiSearchRepository()
 
     @BeforeEach
     fun setUp() {
@@ -58,8 +68,54 @@ class EmojiPanelViewModelTest {
 
     private val stickerSettings = FakeStickerSettingsRepository()
 
+    private val emojiSets = FakeStickerSetRepository()
+    private val users = FakeUserRepository()
+
+    // The account's custom emoji, which the conversation's renderer draws: the two of [PACK] and one of [OTHER_PACK].
+    private val customEmoji =
+        FakeCustomEmojiRepository(
+            listOf(501L, 502L, 601L).associateWith { id ->
+                CustomEmoji(id, sticker(fileId = id.toInt(), setId = PACK), needsRepainting = false)
+            },
+        )
+
     private fun viewModel() =
-        EmojiPanelViewModel(CHAT_ID, catalog, recentEmoji, stickers, savedGifs, inlineBots, stickerSettings)
+        EmojiPanelViewModel(
+            CHAT_ID,
+            catalog,
+            recentEmoji,
+            stickers,
+            savedGifs,
+            inlineBots,
+            stickerSettings,
+            emojiSets,
+            users,
+            customEmoji,
+            emojiSearch,
+        )
+
+    /** The user, signed in, with Telegram Premium where [premium], and an emoji pack [PACK] of [size] installed. */
+    private fun withPack(
+        premium: Boolean,
+        size: Int = 2,
+    ) {
+        users.setUsers(ChatFixtures.user(ME).copy(isPremium = premium))
+        users.myUserId.value = ME
+        val pack = StickerSetSummary(PACK, "Pixel faces", size, cover = null, kind = StickerSetKind.Emoji)
+        emojiSets.installedEmoji.value = Outcome.Success(listOf(pack))
+        emojiSets.sets[PACK] =
+            Outcome.Success(
+                StickerSetDetails(
+                    pack,
+                    persistentListOf(
+                        sticker(fileId = 1, setId = PACK, emoji = "🙂").copy(customEmojiId = 501),
+                        sticker(fileId = 2, setId = PACK, emoji = "😎").copy(customEmojiId = 502),
+                    ),
+                ),
+            )
+    }
+
+    private val EmojiPanelUiState.packs get() = (emoji as EmojiTab.Content).packs
 
     private fun set(
         id: Long,
@@ -312,6 +368,30 @@ class EmojiPanelViewModelTest {
         }
 
     @Test
+    fun `a GIF a later page or the saved list repeats shows once`() =
+        runTest {
+            savedGifs.saved.value = listOf(gif(1), gif(1), gif(2))
+            inlineBots.bots["gif"] = InlineBot(GIF_BOT, GIF_BOT, "gif", "", needsLocation = false)
+            inlineBots.onResults = { query ->
+                val ids = if (query.offset.isEmpty()) listOf(7, 7) else listOf(7, 9)
+                val results = ids.map { InlineResult.Animation("r$it", gif(it), "") }.toPersistentList()
+                Outcome.Success(InlineQueryResults(5, null, results, if (query.offset.isEmpty()) "next" else ""))
+            }
+            val viewModel = viewModel()
+            val saved = opened(viewModel).gifs as GifTab.Content
+            viewModel.onEvent(EmojiPanelEvent.GifQueryChanged("cats"))
+            advanceTimeBy(SEARCH_PAUSE)
+            runCurrent()
+
+            viewModel.onEvent(EmojiPanelEvent.MoreGifs)
+            runCurrent()
+
+            assertEquals(listOf(1, 2), saved.saved.map { it.file.id })
+            val search = (viewModel.uiState.value.gifs as GifTab.Content).search!!
+            assertEquals(listOf(7, 9), search.results.map { it.file.id })
+        }
+
+    @Test
     fun `a failed search shows its error, and try again asks again`() =
         runTest {
             inlineBots.bots["gif"] = InlineBot(GIF_BOT, GIF_BOT, "gif", "", needsLocation = false)
@@ -373,6 +453,29 @@ class EmojiPanelViewModelTest {
         }
 
     @Test
+    fun `a word after a colon suggests emoji, asked in the user's languages`() =
+        runTest {
+            emojiSearch.found["cat"] = listOf(EmojiKeyword("😺", "cat"))
+            val viewModel = viewModel()
+            backgroundScope.launch { viewModel.uiState.collect {} }
+
+            viewModel.onEvent(EmojiPanelEvent.TextChanged("hi :Cat", cursor = 7, languages = listOf("de-DE")))
+            advanceTimeBy(151)
+            runCurrent()
+
+            assertEquals(
+                listOf("😺"),
+                viewModel.uiState.value.emojiSuggestions
+                    .map { it.emoji },
+            )
+            assertEquals(listOf("cat" to listOf("de-DE")), emojiSearch.searches)
+            assertTrue(
+                viewModel.uiState.value.suggestions
+                    .isEmpty(),
+            )
+        }
+
+    @Test
     fun `all sets also asks Telegram's, and off asks nothing`() =
         runTest {
             stickers.publicForEmoji["🎉"] = listOf(sticker(fileId = 9, setId = 5))
@@ -397,9 +500,110 @@ class EmojiPanelViewModelTest {
             )
             assertEquals(listOf("🎉" to true), stickers.emojiRequests)
         }
+
+    @Test
+    fun `without Telegram Premium the emoji tab offers no emoji packs`() =
+        runTest {
+            withPack(premium = false)
+
+            assertTrue(opened(viewModel()).packs.isEmpty())
+            assertTrue(emojiSets.setRequests.isEmpty())
+        }
+
+    @Test
+    fun `with Telegram Premium the packs show, placeholders until one comes into view`() =
+        runTest {
+            withPack(premium = true)
+            val viewModel = viewModel()
+
+            assertEquals(listOf(EmojiPackSection(PACK, "Pixel faces", persistentListOf(), 2)), opened(viewModel).packs)
+
+            viewModel.onEvent(EmojiPanelEvent.PacksVisible(listOf(PACK)))
+            viewModel.onEvent(EmojiPanelEvent.PacksVisible(listOf(PACK)))
+            runCurrent()
+
+            assertEquals(
+                persistentListOf(PackEmoji(501, "🙂"), PackEmoji(502, "😎")),
+                viewModel.uiState.value.packs
+                    .single()
+                    .emoji,
+            )
+            assertEquals(listOf(PACK), emojiSets.setRequests)
+        }
+
+    @Test
+    fun `a pack's custom emoji are asked for as it loads, so its cells draw without being put in the text`() =
+        runTest {
+            withPack(premium = true)
+            val viewModel = viewModel()
+            opened(viewModel)
+
+            viewModel.onEvent(EmojiPanelEvent.PacksVisible(listOf(PACK)))
+            runCurrent()
+
+            val cells =
+                viewModel.uiState.value.packs
+                    .single()
+                    .emoji
+                    .map { it.customEmojiId }
+            assertEquals(listOf(501L, 502L), cells)
+            assertEquals(listOf(setOf(501L, 502L)), customEmoji.loads)
+            assertEquals(cells.toSet(), customEmoji.customEmoji.value.keys)
+        }
+
+    @Test
+    fun `only a pack that comes into view asks for its custom emoji`() =
+        runTest {
+            withPack(premium = true)
+            val other = StickerSetSummary(OTHER_PACK, "Pixel hands", 1, cover = null, kind = StickerSetKind.Emoji)
+            val pack = (emojiSets.installedEmoji.value as Outcome.Success).value.single()
+            emojiSets.installedEmoji.value = Outcome.Success(listOf(pack, other))
+            emojiSets.sets[OTHER_PACK] =
+                Outcome.Success(
+                    StickerSetDetails(
+                        other,
+                        persistentListOf(
+                            sticker(fileId = 3, setId = OTHER_PACK, emoji = "👍").copy(customEmojiId = 601),
+                        ),
+                    ),
+                )
+            val viewModel = viewModel()
+            opened(viewModel)
+
+            viewModel.onEvent(EmojiPanelEvent.PacksVisible(listOf(PACK)))
+            runCurrent()
+
+            assertEquals(listOf(setOf(501L, 502L)), customEmoji.loads)
+            assertTrue(601L !in customEmoji.customEmoji.value)
+        }
+
+    @Test
+    fun `a pack that fails to load is asked for again when it next comes into view`() =
+        runTest {
+            withPack(premium = true)
+            emojiSets.sets.remove(PACK)
+            val viewModel = viewModel()
+            opened(viewModel)
+
+            viewModel.onEvent(EmojiPanelEvent.PacksVisible(listOf(PACK)))
+            runCurrent()
+            viewModel.onEvent(EmojiPanelEvent.PacksVisible(listOf(PACK)))
+            runCurrent()
+
+            assertEquals(listOf(PACK, PACK), emojiSets.setRequests)
+            assertEquals(
+                2,
+                viewModel.uiState.value.packs
+                    .single()
+                    .placeholders,
+            )
+        }
 }
 
 private const val CHAT_ID = 42L
+private const val ME = 7L
+private const val PACK = 900L
+private const val OTHER_PACK = 901L
 private const val GIF_BOT = 140L
 
 /** The pause after the last change of the query before it is searched, and a little more. */

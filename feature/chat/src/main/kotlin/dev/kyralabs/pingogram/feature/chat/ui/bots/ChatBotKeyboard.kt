@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.domain.model.KeyboardButton
 import dev.kyralabs.pingogram.core.domain.model.KeyboardButtonType
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.ReplyMarkup
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.User
@@ -23,6 +24,7 @@ import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.fullName
@@ -33,6 +35,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.BotKeyboardEffect
 import dev.kyralabs.pingogram.feature.chat.ui.BotKeyboardEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.UnsupportedButton
+import dev.kyralabs.pingogram.feature.chat.ui.bot.MiniAppOpener
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerMode
 import dev.kyralabs.pingogram.feature.chat.ui.findById
@@ -67,13 +70,15 @@ import kotlinx.coroutines.launch
 /**
  * The bot's keyboard in effect in chat [chatId] (td_api.tl `chat.reply_markup_message_id`, `replyMarkupShowKeyboard`),
  * for `ChatViewModel`: which one, as the composer shows it ([state]), and what tapping its buttons does. Every request
- * is one tap of the user's, and nothing is shared before they chose it and agreed (Telegram's API terms). Only the
- * whole chat's conversation has one ([enabled] false in a topic or thread, whose composer would reply across them).
+ * is one tap of the user's, and nothing is shared before they chose it and agreed (Telegram's API terms).
  *
  * - **Which**: the message the chat names ([Chat.replyMarkupMessageId]), as the history has it, so a bot's edit counts
  *   at once; fetched once ([MessageRepository.message]) when it is not loaded. A keyboard of [ReplyMarkup.ShowKeyboard]
- *   shows; [ReplyMarkup.RemoveKeyboard] and none show nothing. Whether the keyboard is on screen is the composer's (its
- *   one-time and persistent rules, the toggle), not this class's.
+ *   shows; [ReplyMarkup.RemoveKeyboard] and none show nothing. TDLib names one per chat, not per topic: in a forum
+ *   topic's or a thread's conversation ([topic]) it shows only when its message is in that topic or thread, so what
+ *   its buttons send and reply to stays there ([messages] and [attachments] send to the conversation's topic).
+ *   Whether the keyboard is on screen is the composer's (its one-time and persistent rules, the toggle), not this
+ *   class's.
  * - **Force reply** ([ReplyMarkup.ForceReply], or a keyboard that asks for one): once the user can write ([writable]),
  *   the composer replies to the message and takes the focus, once per message (kept in [savedState]), not again after
  *   the user cancelled the reply, nor while they reply to or edit another; its
@@ -92,8 +97,9 @@ import kotlinx.coroutines.launch
  *   us; the user's exact rights and the bot's are not known here, so the sheet says Telegram checks them, and that the
  *   bot will be added or made an administrator where the button asks it to be. Then [BotButtonRepository.shareUsers]
  *   or [BotButtonRepository.shareChat] with the button's message and id; `only_check` is never used.
- * - **Mini Apps** say that Pingogram cannot open them yet ([ChatEffect.MiniAppsUnsupported]); buttons that create a
- *   bot too ([UnsupportedButton.ManagedBot]).
+ * - **Mini Apps**: the keyboard's bot's Mini App, with the button's text ([miniApps]: the Mini App screen, or a
+ *   snackbar while Settings' "Mini Apps" is off, the chat is secret or the bot is restricted). Buttons that create a
+ *   bot say Pingogram cannot yet ([UnsupportedButton.ManagedBot]).
  *
  * Runs in [scope], the view model's, on the main thread; the keyboard and the picker are mapped on [dispatcher].
  */
@@ -101,7 +107,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatBotKeyboard(
     private val chatId: Long,
-    private val enabled: Boolean,
+    private val topic: MessageTopic?,
     chat: Flow<Chat>,
     history: Flow<ChatHistory>,
     private val messages: MessageRepository,
@@ -119,6 +125,7 @@ internal class ChatBotKeyboard(
     private val scope: CoroutineScope,
     dispatcher: CoroutineDispatcher,
     private val onEffect: (ChatEffect) -> Unit,
+    private val miniApps: MiniAppOpener,
 ) {
     /** Whether the chat is a private one, where a button's message replies to nothing; set where the chat is read. */
     @Volatile
@@ -131,9 +138,10 @@ internal class ChatBotKeyboard(
     private val markupMessage: StateFlow<Message?> =
         chat
             .onEach { isPrivateChat = it.type is ChatType.Private }
-            .map { it.replyMarkupMessageId.takeIf { enabled } ?: 0L }
+            .map { it.replyMarkupMessageId }
             .distinctUntilChanged()
             .flatMapLatest { id -> if (id == 0L) flowOf(null) else messageOf(id, history) }
+            .map { message -> message?.takeIf { topic == null || it.topic == topic } }
             .distinctUntilChanged()
             .flowOn(dispatcher)
             .stateIn(scope, SharingStarted.Lazily, null)
@@ -232,6 +240,15 @@ internal class ChatBotKeyboard(
         act(Asking(message, position, button))
     }
 
+    /** The keyboard's bot's Mini App at [url] (`getWebAppUrl`), with the button's text. */
+    private fun openMiniApp(
+        target: Asking,
+        url: String,
+    ) {
+        val botUserId = (target.message.sender as? MessageSender.User)?.userId ?: return
+        scope.launch { onEffect(miniApps.open(botUserId, MiniAppRoute.SOURCE_KEYBOARD, url, target.button.text)) }
+    }
+
     private fun act(target: Asking) {
         when (val type = target.button.type) {
             KeyboardButtonType.Text -> {
@@ -265,7 +282,7 @@ internal class ChatBotKeyboard(
             }
 
             is KeyboardButtonType.WebApp -> {
-                onEffect(ChatEffect.MiniAppsUnsupported)
+                openMiniApp(target, type.url)
             }
 
             KeyboardButtonType.Unsupported -> {

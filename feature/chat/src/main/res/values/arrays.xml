@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tag color swatches' names, one per sender hue in its order. Kept out of strings.xml because Weblate does
+         not support string arrays: each name is its own string there and is translated on its own. -->
+    <string-array name="bookmark_tag_colors">
+        <item>@string/bookmark_tag_color_red</item>
+        <item>@string/bookmark_tag_color_orange</item>
+        <item>@string/bookmark_tag_color_violet</item>
+        <item>@string/bookmark_tag_color_green</item>
+        <item>@string/bookmark_tag_color_teal</item>
+        <item>@string/bookmark_tag_color_blue</item>
+        <item>@string/bookmark_tag_color_pink</item>
+        <item>@string/bookmark_tag_color_gold</item>
+    </string-array>
+</resources>

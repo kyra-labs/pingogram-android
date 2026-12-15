@@ -234,7 +234,7 @@ class ChatFoldersViewModelTest {
         }
 
     @Test
-    fun `the folder tabs show names, the Edit folders button and the Feed tab at first, as before the move`() =
+    fun `the folder tabs show names, the Edit folders button and counters at first`() =
         runTest {
             answerFolders()
             val viewModel = viewModel()
@@ -243,7 +243,9 @@ class ChatFoldersViewModelTest {
             val tabs = requireNotNull(viewModel.tabs.value)
             assertEquals(FolderTabStyle.Text, tabs.folderTabStyle)
             assertTrue(tabs.showEditFoldersButton)
-            assertTrue(tabs.showFeedTab)
+            assertTrue(tabs.showFolderTabCounters)
+            assertFalse(tabs.folderTabCountersIncludeMuted)
+            assertFalse(tabs.folderTabsAtBottom)
         }
 
     @Test
@@ -255,14 +257,33 @@ class ChatFoldersViewModelTest {
 
             viewModel.onEvent(ChatFoldersEvent.SetFolderTabStyle(FolderTabStyle.Icon))
             viewModel.onEvent(ChatFoldersEvent.SetShowEditFoldersButton(false))
-            viewModel.onEvent(ChatFoldersEvent.SetShowFeedTab(false))
+            viewModel.onEvent(ChatFoldersEvent.SetShowFolderTabCounters(false))
+            viewModel.onEvent(ChatFoldersEvent.SetFolderTabCountersIncludeMuted(true))
+            viewModel.onEvent(ChatFoldersEvent.SetFolderTabsAtBottom(true))
             runCurrent()
 
             val tabs = requireNotNull(viewModel.tabs.value)
             assertEquals(FolderTabStyle.Icon, tabs.folderTabStyle)
             assertFalse(tabs.showEditFoldersButton)
-            assertFalse(tabs.showFeedTab)
+            assertFalse(tabs.showFolderTabCounters)
+            assertTrue(tabs.folderTabCountersIncludeMuted)
+            assertTrue(tabs.folderTabsAtBottom)
             assertEquals(tabs, chatListSettings.settings.value)
+        }
+
+    @Test
+    fun `unread counters turned off can be turned on again`() =
+        runTest {
+            answerFolders()
+            chatListSettings.settings.value = chatListSettings.settings.value.copy(showFolderTabCounters = false)
+            val viewModel = viewModel()
+            runCurrent()
+            assertFalse(requireNotNull(viewModel.tabs.value).showFolderTabCounters)
+
+            viewModel.onEvent(ChatFoldersEvent.SetShowFolderTabCounters(true))
+            runCurrent()
+
+            assertTrue(requireNotNull(viewModel.tabs.value).showFolderTabCounters)
         }
 
     @Test

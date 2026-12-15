@@ -3,6 +3,10 @@ package dev.kyralabs.pingogram.core.ui.theme
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.LocalRippleThemeConfiguration
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -15,9 +19,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatWallpaperSeeds
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
+import dev.kyralabs.pingogram.core.ui.component.LocalScreenTopInset
 
 /**
  * Root theme of every Pingogram screen (`docs/DESIGN_SYSTEM.md` §1): Material 3 Expressive with the
@@ -41,7 +47,9 @@ import dev.kyralabs.pingogram.core.domain.model.ThemePalette
  *   contrast level replaces it ([systemContrastOrNull]), for the colors and the typography alike.
  * @param amoled true-black surfaces in dark theme.
  * @param chat how conversations look ([ChatStyle], `MaterialTheme.chatStyle`): message text size, bubble corners and
- *   wallpaper.
+ *   wallpaper. * @param chatWallpaperSeeds the active account's chat wallpaper seeds while the colors come from it
+ *   ([themeWallpaperSeeds], ADR 0045): its scheme for the current mode, made off the main thread unless prepared
+ *   ([prepareChatWallpaperSchemes]); [palette]'s colors without a seed for that mode.
  */
 @Composable
 fun PingogramTheme(
@@ -51,11 +59,15 @@ fun PingogramTheme(
     contrast: Contrast = Contrast.Standard,
     amoled: Boolean = false,
     chat: ChatAppearance = ChatAppearance(),
+    chatWallpaperSeeds: ChatWallpaperSeeds? = null,
     content: @Composable () -> Unit,
 ) {
     val dark = themeMode.isDark()
     val effectiveContrast = systemContrastOrNull() ?: contrast
-    val targetScheme = rememberPingogramColorScheme(dark, dynamicColor, palette, effectiveContrast, amoled)
+    val basicScheme = rememberPingogramColorScheme(dark, dynamicColor, palette, effectiveContrast, amoled)
+    // The chat wallpaper's colors where they are chosen and it has a seed; the basic colors otherwise (ADR 0045).
+    val targetScheme =
+        rememberChatWallpaperScheme(chatWallpaperSeeds, dark, effectiveContrast, amoled) ?: basicScheme
     val colorScheme =
         animateColorScheme(
             target = targetScheme,
@@ -63,16 +75,22 @@ fun PingogramTheme(
         )
     val categories =
         remember(targetScheme, dark, effectiveContrast) { categoryPalette(targetScheme, dark, effectiveContrast) }
-    val pingogramColors = remember(colorScheme, dark, categories) { pingogramColors(colorScheme, dark, categories) }
+    val amoledBlack = dark && amoled
+    val pingogramColors =
+        remember(colorScheme, dark, categories, amoledBlack) {
+            pingogramColors(colorScheme, dark, categories, amoledBlack)
+        }
     val settings =
-        remember(dynamicColor, palette, contrast, amoled, dark, chat) {
-            ThemeSettings(dynamicColor, palette, contrast, amoled, dark && amoled, chat, dark)
+        remember(dynamicColor, palette, contrast, amoled, dark, chat, chatWallpaperSeeds) {
+            ThemeSettings(dynamicColor, palette, contrast, amoled, dark && amoled, chat, dark, chatWallpaperSeeds)
         }
     val fontWeightAdjustment = LocalConfiguration.current.fontWeightAdjustmentOrZero()
     val messageText = pingogramMessageText(chat.textScale, fontWeightAdjustment, effectiveContrast)
     val conversationStyle =
         remember(chat, messageText, colorScheme) { chatStyle(chat, messageText, PingogramShapes, colorScheme) }
     val experimentalTypography = pingogramExperimentalTypography(fontWeightAdjustment, effectiveContrast)
+    // The outermost theme's window covers the screen; a theme applied again inside a dialog keeps its inset.
+    val screenTopInset = LocalScreenTopInset.current ?: WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         motionScheme = ExpressiveMotionScheme,
@@ -87,6 +105,7 @@ fun PingogramTheme(
             LocalThemeSettings provides settings,
             LocalChatStyle provides conversationStyle,
             LocalExperimentalTypography provides experimentalTypography,
+            LocalScreenTopInset provides screenTopInset,
             content = content,
         )
     }
@@ -108,6 +127,7 @@ fun PingogramDarkTheme(content: @Composable () -> Unit) {
         contrast = settings.contrast,
         amoled = settings.amoled,
         chat = settings.chat,
+        chatWallpaperSeeds = settings.chatWallpaperSeeds,
         content = content,
     )
 }
@@ -116,7 +136,7 @@ fun PingogramDarkTheme(content: @Composable () -> Unit) {
  * What [PingogramTheme] was given besides its theme mode, for [PingogramDarkTheme], whether its surfaces are true
  * black ([amoledBlack]: dark with AMOLED black on), and whether it is [dark].
  */
-private data class ThemeSettings(
+internal data class ThemeSettings(
     val dynamicColor: Boolean,
     val palette: ThemePalette,
     val contrast: Contrast,
@@ -124,9 +144,10 @@ private data class ThemeSettings(
     val amoledBlack: Boolean,
     val chat: ChatAppearance,
     val dark: Boolean = false,
+    val chatWallpaperSeeds: ChatWallpaperSeeds? = null,
 )
 
-private val LocalThemeSettings =
+internal val LocalThemeSettings =
     staticCompositionLocalOf {
         ThemeSettings(
             dynamicColor = true,
@@ -174,7 +195,7 @@ private fun Configuration.fontWeightAdjustmentOrZero(): Int =
         0
     }
 
-private val ExpressiveMotionScheme = MotionScheme.expressive()
+internal val ExpressiveMotionScheme = MotionScheme.expressive()
 private val DefaultSpacing = PingogramSpacing()
 private val DefaultSizes = PingogramSizes()
 

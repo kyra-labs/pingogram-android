@@ -204,7 +204,7 @@ private fun NotificationPromptButtons(
         TextButton(onClick = { onEvent(NotificationPromptEvent.NotNow) }, shapes = ButtonDefaults.shapes()) {
             Text(
                 text = stringResource(R.string.notification_prompt_not_now),
-                style = MaterialTheme.typography.labelLargeEmphasized,
+                style = MaterialTheme.typography.labelLarge,
             )
         }
         Button(

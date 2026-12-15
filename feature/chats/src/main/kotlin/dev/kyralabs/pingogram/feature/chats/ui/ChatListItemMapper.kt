@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import dev.kyralabs.pingogram.core.domain.keyword.MutedWords
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatDraft
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
@@ -16,6 +17,7 @@ import dev.kyralabs.pingogram.core.domain.model.Supergroup
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserType
 import dev.kyralabs.pingogram.core.domain.model.isOnlineAt
+import dev.kyralabs.pingogram.core.domain.repository.shownName
 import dev.kyralabs.pingogram.core.ui.R
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -29,12 +31,15 @@ import dev.kyralabs.pingogram.core.ui.text.stateText
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 
 /**
  * What rows show besides their chats, as of one emission: the users, supergroups, secret chats and actions of every
- * chat, the current user, and the minute (for times and online dots that expire).
+ * chat, the current user, the minute (for times and online dots that expire), the user's own names for chats
+ * ([localNames], `REQUIREMENTS.md` FR-X20), and whether a message has a muted word ([mutes], FR-X21: one function
+ * per settings, so a row compares it by identity and matches its message once).
  */
 internal class RowSnapshot(
     val users: ImmutableMap<Long, User>,
@@ -43,7 +48,22 @@ internal class RowSnapshot(
     val actionsByChat: ImmutableMap<Long, ImmutableList<SenderAction>>,
     val myUserId: Long?,
     val now: Instant,
-)
+    val localNames: ImmutableMap<Long, String> = persistentMapOf(),
+    val mutes: MessageMutes? = null,
+) {
+    /** The current user, looked up once for every row. */
+    val me: User? = myUserId?.let(users::get)
+
+    /** The user's own name for [chat], unless it is a contact's private chat, whose contact name shows (FR-X20). */
+    fun localNameOf(chat: Chat): String? =
+        localNames.shownName(chat.id, isContact = chat.userId?.let(users::get)?.isContact == true)
+
+    /** Whether [chat]'s last message has a muted word, which its preview then says instead of its text (FR-X21). */
+    fun isLastMessageMuted(chat: Chat): Boolean = chat.lastMessage?.let { mutes?.invoke(chat, it, me) } == true
+}
+
+/** Whether a message of a chat, as the current user sees it, has a muted word ([MutedWords.mutes]). */
+internal typealias MessageMutes = (chat: Chat, message: Message, me: User?) -> Boolean
 
 /**
  * What the rows of one emission are made from: the [snapshot], the list shown (for pins), how to format times, and the
@@ -76,9 +96,9 @@ internal class ChatListItemMapper {
         var reusedAll = chats.size == previousItems.size
         val items =
             chats.mapIndexed { index, chat ->
-                val inputs = sources.inputsOf(chat)
-                val reused = previous[chat.id]?.takeIf { it.inputs == inputs }
-                val row = reused ?: Row(inputs, inputs.toItem(sources))
+                // Compared before anything is built: most rows stay as they were.
+                val reused = previous[chat.id]?.takeIf { it.inputs.matches(chat, sources) }
+                val row = reused ?: sources.inputsOf(chat).let { inputs -> Row(inputs, inputs.toItem(sources)) }
                 rows[chat.id] = row
                 if (reusedAll && (reused == null || previousItems[index] !== row.item)) reusedAll = false
                 row.item
@@ -97,7 +117,7 @@ internal class ChatListItemMapper {
 
 /**
  * Everything one row is made from. [referencedUsers] are the users whose names it may show (the last message's sender,
- * members of a service message, people typing), in the order [referencedUserIds] lists them.
+ * members of a service message, people typing), in the order [forEachReferencedUserId] gives them.
  */
 private data class RowInputs(
     val chat: Chat,
@@ -111,7 +131,53 @@ private data class RowInputs(
     val myUserId: Long?,
     val now: Instant,
     val timeFormatter: ChatListTimeFormatter,
-)
+    val localName: String?,
+    val mutes: MessageMutes?,
+    val me: User?,
+    val isLastMessageMuted: Boolean = false,
+) {
+    /** Whether these are the inputs [chat] has in [sources] ([inputsOf]), found without building those. */
+    fun matches(
+        chat: Chat,
+        sources: RowSources,
+    ): Boolean {
+        val snapshot = sources.snapshot
+        val sameList =
+            list == sources.list &&
+                myUserId == snapshot.myUserId &&
+                now == snapshot.now &&
+                timeFormatter == sources.timeFormatter
+        return sameList &&
+            this.chat == chat &&
+            localName == snapshot.localNameOf(chat) &&
+            // The same message, muted words and user: the same answer, without matching again.
+            mutes === snapshot.mutes &&
+            me == snapshot.me &&
+            sameAround(chat, sources)
+    }
+
+    /** Whether what [chat]'s row shows besides the chat itself is the same in [sources]. */
+    private fun sameAround(
+        chat: Chat,
+        sources: RowSources,
+    ): Boolean {
+        val snapshot = sources.snapshot
+        val users = snapshot.users
+        val actions = snapshot.actionsByChat[chat.id]
+        val sameChats =
+            user == chat.userId?.let(users::get) &&
+                supergroup == (chat.type as? ChatType.Supergroup)?.let { snapshot.supergroups[it.supergroupId] } &&
+                secretChat == (chat.type as? ChatType.Secret)?.let { snapshot.secretChats[it.secretChatId] }
+        if (!sameChats || this.actions != actions || forumTopics != sources.forumTopics[chat.id]) return false
+        var index = 0
+        var sameUsers = true
+        forEachReferencedUserId(chat, actions) { id ->
+            sameUsers = sameUsers && index < referencedUsers.size && referencedUsers[index] == users[id]
+            index++
+        }
+        return sameUsers && index == referencedUsers.size
+    }
+}
 
 private fun RowSources.inputsOf(chat: Chat): RowInputs {
     val actions = snapshot.actionsByChat[chat.id]
@@ -124,28 +190,32 @@ private fun RowSources.inputsOf(chat: Chat): RowInputs {
         secretChat = (chat.type as? ChatType.Secret)?.let { snapshot.secretChats[it.secretChatId] },
         actions = actions,
         forumTopics = forumTopics[chat.id],
-        referencedUsers = referencedUserIds(chat, actions).map(users::get),
+        referencedUsers = buildList { forEachReferencedUserId(chat, actions) { add(users[it]) } },
         myUserId = snapshot.myUserId,
         now = snapshot.now,
         timeFormatter = timeFormatter,
+        localName = snapshot.localNameOf(chat),
+        mutes = snapshot.mutes,
+        me = snapshot.me,
+        isLastMessageMuted = snapshot.isLastMessageMuted(chat),
     )
 }
 
-/** The users whose names a row may show; [toItem] looks up no others. */
-private fun referencedUserIds(
+/** Each user whose name a row may show, in order; [toItem] looks up no others. */
+private inline fun forEachReferencedUserId(
     chat: Chat,
     actions: List<SenderAction>?,
-): List<Long> =
-    buildList {
-        val message = chat.lastMessage
-        (message?.sender as? MessageSender.User)?.let { add(it.userId) }
-        when (val action = (message?.content as? MessageContent.Service)?.action) {
-            is ServiceAction.MembersAdded -> action.userIds.singleOrNull()?.let(::add)
-            is ServiceAction.MemberRemoved -> add(action.userId)
-            else -> Unit
-        }
-        actions?.forEach { (it.sender as? MessageSender.User)?.let { sender -> add(sender.userId) } }
+    onUser: (Long) -> Unit,
+) {
+    val message = chat.lastMessage
+    (message?.sender as? MessageSender.User)?.let { onUser(it.userId) }
+    when (val action = (message?.content as? MessageContent.Service)?.action) {
+        is ServiceAction.MembersAdded -> action.userIds.singleOrNull()?.let(onUser)
+        is ServiceAction.MemberRemoved -> onUser(action.userId)
+        else -> Unit
     }
+    actions?.forEach { (it.sender as? MessageSender.User)?.let { sender -> onUser(sender.userId) } }
+}
 
 private fun RowInputs.toItem(sources: RowSources): ChatListItemModel {
     val isSavedMessages = chat.type is ChatType.Private && chat.userId == myUserId
@@ -156,7 +226,7 @@ private fun RowInputs.toItem(sources: RowSources): ChatListItemModel {
     val isPinned = chat.positionIn(list)?.isPinned == true
     return ChatListItemModel(
         id = chat.id,
-        title = chatTitle(chat, isSavedMessages, isDeletedAccount),
+        title = chatTitle(chat, isSavedMessages, isDeletedAccount, localName),
         photo = if (isSavedMessages) null else chat.photo,
         placeholderIcon = placeholderIcon(isSavedMessages, isDeletedAccount),
         avatarShape =
@@ -197,15 +267,20 @@ private fun RowInputs.toItem(sources: RowSources): ChatListItemModel {
     )
 }
 
-/** "Saved Messages" and "Deleted Account" from resources, otherwise the chat's title; also for search results. */
+/**
+ * "Saved Messages" and "Deleted Account" from resources, otherwise the user's own name for the chat ([localName],
+ * `REQUIREMENTS.md` FR-X20) or its title; also for search results.
+ */
 internal fun chatTitle(
     chat: Chat,
     isSavedMessages: Boolean,
     isDeletedAccount: Boolean,
+    localName: String? = null,
 ): UiText =
     when {
         isSavedMessages -> UiText.resource(R.string.chat_saved_messages)
         isDeletedAccount -> UiText.resource(R.string.user_deleted_account)
+        localName != null -> UiText.Plain(localName)
         else -> UiText.Plain(chat.title)
     }
 
@@ -258,6 +333,10 @@ private fun RowInputs.preview(
             ChatPreview.Draft(draftPreviewText(draft.content))
         }
 
+        message != null && isLastMessageMuted -> {
+            ChatPreview.Message(senderPrefix(message, name), UiText.resource(R.string.preview_muted_word), null)
+        }
+
         message != null -> {
             ChatPreview.Message(
                 sender = senderPrefix(message, name),
@@ -289,8 +368,11 @@ private fun RowInputs.senderPrefix(
     }
 }
 
-/** The chat's draft unless it is only a reply, which the conversation's composer shows, not the chat list. */
-private val Chat.shownDraft: ChatDraft?
+/**
+ * The chat's draft unless it is only a reply, which the conversation's composer shows, not the chat list; also for
+ * the Drafts page.
+ */
+internal val Chat.shownDraft: ChatDraft?
     get() = draft?.takeUnless { (it.content as? DraftContent.Text)?.text?.text?.isEmpty() == true }
 
 /** When the [preview]ed message was sent: a newer draft's time while the draft shows. */

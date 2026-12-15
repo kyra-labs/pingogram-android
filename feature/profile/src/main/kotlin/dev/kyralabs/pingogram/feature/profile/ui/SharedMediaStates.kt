@@ -29,7 +29,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
@@ -70,9 +69,9 @@ import androidx.graphics.shapes.RoundedPolygon
 import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.ListNotice
-import dev.kyralabs.pingogram.core.ui.component.NoticeBadge
 import dev.kyralabs.pingogram.core.ui.component.fadingEdges
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
+import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -82,7 +81,6 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.profile.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /** The tab's content on its way: the delayed loading indicator (`docs/DESIGN_SYSTEM.md` §5). */
 @Composable
@@ -94,9 +92,9 @@ internal fun MediaLoading() {
 }
 
 /**
- * The chat has nothing of the tab's kind: the tab's icon on a soft `Cookie9Sided` badge in `primaryContainer`, as the
- * app's empty states have it (`EmptyState`, which fills a screen and so cannot sit in a lazy list), a
- * `titleMediumEmphasized` title and a `bodyMedium` line.
+ * The chat has nothing of the tab's kind: the search scene (s03, `docs/adr/0046-illustrations.md`) in a [ListNotice],
+ * as `EmptyState` would show it if it could sit in a lazy list, with a `titleMediumEmphasized` title and a `bodyMedium`
+ * line.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -104,30 +102,22 @@ internal fun MediaEmpty(
     kind: SharedMediaKind,
     @StringRes body: Int = R.string.profile_media_empty_body,
 ) {
-    val colors = MaterialTheme.colorScheme
     ListNotice(
-        badge = NoticeBadge(MaterialShapes.Cookie9Sided, kind.icon, colors.primaryContainer, colors.onPrimaryContainer),
+        scene = Illustrations.s03,
         title = stringResource(kind.emptyTitle),
         body = stringResource(body),
     )
 }
 
-/** The tab's first page failed: the error icon on `Cookie4Sided` in `errorContainer`, why, and "Try again". */
+/** The tab's first page failed: the error scene (s06, `docs/adr/0046-illustrations.md`), why, and "Try again". */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MediaError(
     error: SharedMediaContent.Error,
     onRetry: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     ListNotice(
-        badge =
-            NoticeBadge(
-                MaterialShapes.Cookie4Sided,
-                UiR.drawable.ic_error,
-                colors.errorContainer,
-                colors.onErrorContainer,
-            ),
+        scene = Illustrations.s06,
         title = stringResource(R.string.profile_media_error),
         body = errorText(error.error),
         // A failure is announced at once (board 24h), an empty tab politely.
@@ -157,17 +147,6 @@ internal fun MoreError(
         TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.profile_retry)) }
     }
 }
-
-private val SharedMediaKind.icon: Int
-    get() =
-        when (this) {
-            SharedMediaKind.PhotosAndVideos -> UiR.drawable.ic_photo_library_filled
-            SharedMediaKind.Files -> UiR.drawable.ic_description_filled
-            SharedMediaKind.Links -> UiR.drawable.ic_link
-            SharedMediaKind.Voice -> UiR.drawable.ic_mic_filled
-            SharedMediaKind.Music -> UiR.drawable.ic_audio_file_filled
-            SharedMediaKind.Gifs -> UiR.drawable.ic_image_filled
-        }
 
 private val SharedMediaKind.emptyTitle: Int
     get() =

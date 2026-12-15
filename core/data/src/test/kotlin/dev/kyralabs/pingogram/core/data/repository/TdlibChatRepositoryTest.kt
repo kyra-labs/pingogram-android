@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatPosition
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.UnreadChatCount
+import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
@@ -40,7 +41,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class TdlibChatRepositoryTest {
-    private val client = FakeTdlibClient()
+    private val client = FakeTdlibClient(authState = AuthState.Ready)
 
     private fun TestScope.repository() =
         TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())

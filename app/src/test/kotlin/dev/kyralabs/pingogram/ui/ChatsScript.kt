@@ -27,6 +27,10 @@ internal object ChatsScript {
 
     const val ADA_TITLE = "Ada Lovelace"
     const val GRACE_TITLE = "Grace Hopper"
+    const val ALAN_TITLE = "Alan Turing"
+
+    /** Every chat's title, in the main list's order: TDLib announces them one by one, so the list fills in steps. */
+    val titles = listOf(ADA_TITLE, GRACE_TITLE, ALAN_TITLE)
 
     /** An older message of each chat: its bubble shows only in the conversation, never in the chat's row. */
     val olderMessage = mapOf(ADA to "The engine computes Bernoulli numbers", GRACE to "Found a moth in relay 70")
@@ -44,7 +48,8 @@ internal object ChatsScript {
 
     /**
      * Scripts [tdlib]. With [olderPages], a conversation's pages older than the messages it opened with are answered
-     * only once that job has completed, so a test can tell when they have loaded.
+     * from the server only once that job has completed, so a test can tell when they have loaded; what is on the device
+     * is answered at once, as TDLib does, the reads a tapped chat's prefetch adds too.
      */
     fun install(
         tdlib: FakeTdlibClient,
@@ -63,7 +68,7 @@ internal object ChatsScript {
         }
         tdlib.on(TdApi.GetChatHistory::class) { request ->
             // Older pages ask from the oldest loaded message on; a first page from 0 (the newest) or around a message.
-            if (request.fromMessageId != 0L && request.offset == 0) olderPages?.join()
+            if (!request.onlyLocal && request.fromMessageId != 0L && request.offset == 0) olderPages?.join()
             val messages =
                 histories[request.chatId].orEmpty().page(
                     request.fromMessageId,
@@ -129,7 +134,7 @@ internal object ChatsScript {
         listOf(
             chat(ADA, ADA_TITLE, order = 3, unreadCount = 0),
             chat(GRACE, GRACE_TITLE, order = 2, unreadCount = 1),
-            chat(ALAN, "Alan Turing", order = 1, unreadCount = 0),
+            chat(ALAN, ALAN_TITLE, order = 1, unreadCount = 0),
         )
 
     private fun chat(

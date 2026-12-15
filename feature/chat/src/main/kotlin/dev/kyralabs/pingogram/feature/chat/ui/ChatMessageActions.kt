@@ -23,7 +23,6 @@ import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.feature.chat.R
-import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.composer.editTarget
 import dev.kyralabs.pingogram.feature.chat.ui.composer.replaceMedia
 import dev.kyralabs.pingogram.feature.chat.ui.composer.textOrCaption
@@ -35,6 +34,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +84,7 @@ import kotlinx.coroutines.launch
 internal class ChatMessageActions(
     private val chatId: Long,
     private val repository: MessageActionRepository,
-    private val composer: ChatComposer,
+    private val composer: MessageDrafts,
     private val scope: CoroutineScope,
     private val current: suspend () -> ActionContext?,
     private val onEffect: (ChatEffect) -> Unit,
@@ -114,14 +114,14 @@ internal class ChatMessageActions(
 
     /**
      * Opens the actions sheet of message [messageId] once TDLib told what it allows, at its reactions picker if
-     * [showsPicker] and the sheet has one, with "Open link" and "Copy link" first for the [link] of its text the long
-     * press landed on, and "Add to calendar" and "Open in maps" for what the device finds in its text ([findInText],
-     * asked only now, beside TDLib); then asks for the pictures of the custom emoji it shows.
+     * [showsPicker] and the sheet has one, with "Add to calendar" and "Open in maps" for what the device finds in its
+     * text ([findInText], asked only now, beside TDLib); then asks for the pictures of the custom emoji it shows. The
+     * sheet does not wait for the device's classifier, which can take a while, nor for the language detection that
+     * "Translate" needs: what they find joins the open sheet once found.
      */
     fun show(
         messageId: Long,
         showsPicker: Boolean = false,
-        link: String? = null,
     ) {
         opening?.cancel()
         opening =
@@ -144,29 +144,63 @@ internal class ChatMessageActions(
                         val available = reactions.await().getOrNull() ?: NO_REACTIONS
                         val quick = reactionOptions(available.top.take(MAX_QUICK_REACTIONS), reactionsMessage)
                         val picker = reactionPicker(available, quick.size, reactionsMessage)
-                        val findings = found.await()
+                        val actions = context.actionsOf(message, properties.value, inThread)
+                        // What needs no detection ("Show original", a summary's actions) is usually in by now.
+                        val translation = if (translate.isCompleted) translate.await() else emptyList()
                         val sheet =
                             MessageActionsSheet(
                                 messageId = messageId,
                                 reactionsMessageId = reactionsMessage.id,
                                 reactions = quick,
-                                actions =
-                                    (
-                                        (if (link == null) emptyList() else LINK_ACTIONS) +
-                                            context
-                                                .actionsOf(message, properties.value, inThread)
-                                                .withTranslation(translate.await() + findings.actions)
-                                    ).toImmutableList(),
+                                actions = sheetActions(actions, translation, TextFindings.None),
                                 picker = picker,
                                 showsPicker = showsPicker && picker != null,
-                                link = link,
-                                findings = findings,
+                                findings = TextFindings.None,
                             )
                         mutableSheet.value = sheet
-                        loadCustomEmojiPictures(sheet)
+                        launch { loadCustomEmojiPictures(sheet) }
+                        joinLater(sheet, actions, translation, translate, found)
                     }
                 }
             }
+    }
+
+    /**
+     * Adds to the open [sheet], which shows [actions] and [translation], what answers after it opened: the
+     * translation's actions ([translate], once the device detected the language) and what the classifier finds
+     * ([found]).
+     */
+    private fun CoroutineScope.joinLater(
+        sheet: MessageActionsSheet,
+        actions: List<MessageAction>,
+        translation: List<MessageAction>,
+        translate: Deferred<List<MessageAction>>,
+        found: Deferred<TextFindings>,
+    ) {
+        var translated = translation
+        var findings = sheet.findings
+        val join = {
+            mutableSheet.update { open ->
+                open?.takeIf { it.messageId == sheet.messageId }?.copy(
+                    actions = sheetActions(actions, translated, findings),
+                    findings = findings,
+                ) ?: open
+            }
+        }
+        launch {
+            val answered = translate.await()
+            if (answered != translated) {
+                translated = answered
+                join()
+            }
+        }
+        launch {
+            val answered = found.await()
+            if (answered.actions.isNotEmpty()) {
+                findings = answered
+                join()
+            }
+        }
     }
 
     /** Shows the open sheet's reactions picker if [shown] and it has one, else its quick reactions and actions. */
@@ -189,6 +223,15 @@ internal class ChatMessageActions(
         act(messageId, MessageAction.Copy) { _, message, _ ->
             onEffect(ChatEffect.CopyText(message.textOrCaption.text))
         }
+
+    /** Opens the sheet of the set of message [messageId]'s sticker. */
+    fun showStickerSet(messageId: Long) =
+        act(messageId, MessageAction.StickerSet) { _, message, _ ->
+            onEffect(ChatEffect.OpenStickerSet(message.stickerSetId))
+        }
+
+    /** Opens the sheet of sticker set [setId], whose sticker was tapped in a message, without its actions. */
+    fun openStickerSet(setId: Long) = onEffect(ChatEffect.OpenStickerSet(setId))
 
     /**
      * Replies to message [messageId] quoting what of its text the user [selected] in its lifted bubble (an album's
@@ -214,7 +257,7 @@ internal class ChatMessageActions(
     fun replyElsewhere(messageId: Long) =
         act(messageId, MessageAction.ReplyElsewhere) { _, _, _ -> onReplyElsewhere(messageId) }
 
-    /** Opens [url], the link of a message's text a long press landed on, as a tap on it would. */
+    /** Opens [url], from the menu of a long-pressed link ([PressedLinkMenu]), as a tap on it would. */
     fun openUrl(url: String) {
         dismiss()
         onEffect(ChatEffect.OpenUrl(url))
@@ -254,7 +297,7 @@ internal class ChatMessageActions(
         onEffect(ReplyEffect.OpenInMaps(address))
     }
 
-    /** Copies [url], the link of a message's text a long press landed on. */
+    /** Copies [url], from the menu of a long-pressed link ([PressedLinkMenu]). */
     fun copyUrl(url: String) {
         dismiss()
         onEffect(ReplyEffect.CopyLink(url))
@@ -390,18 +433,7 @@ internal class ChatMessageActions(
         val type = label.reactionType ?: return
         scope.launch {
             val message = current()?.history?.messages?.findById(messageId) ?: return@launch
-            val chosen =
-                message.interactionInfo
-                    ?.reactions
-                    .orEmpty()
-                    .any { it.type == type && it.isChosen }
-            val result =
-                if (chosen) {
-                    repository.removeReaction(chatId, messageId, type)
-                } else {
-                    repository.addReaction(chatId, messageId, type)
-                }
-            result.onFailure { onEffect(ChatEffect.ShowError(it)) }
+            repository.toggleReaction(chatId, message, type).onFailure { onEffect(ChatEffect.ShowError(it)) }
         }
     }
 
@@ -495,6 +527,16 @@ internal class ChatMessageActions(
         return if (offersMore || showsMore) ReactionPicker(onMessage, sections.toImmutableList()) else null
     }
 
+    /**
+     * The sheet's actions: the message's [actions] with its [translation] and what the device [found] in its text after
+     * copying or replying.
+     */
+    private fun sheetActions(
+        actions: List<MessageAction>,
+        translation: List<MessageAction>,
+        found: TextFindings,
+    ): ImmutableList<MessageAction> = actions.withTranslation(translation + found.actions).toImmutableList()
+
     private companion object {
         /** Quick reactions at most: two rows of TDLib's reaction picker. */
         const val MAX_QUICK_REACTIONS = 16
@@ -503,9 +545,6 @@ internal class ChatMessageActions(
 
         /** The longest calendar event title taken from a message's first line. */
         const val MAX_EVENT_TITLE = 100
-
-        /** What a long press on a link offers for it, before the message's actions. */
-        val LINK_ACTIONS = listOf(MessageAction.OpenLink, MessageAction.CopyPressedLink)
     }
 }
 
@@ -546,7 +585,8 @@ internal class ActionContext(
  * What the actions sheet offers for [message] with TDLib's [properties], in its order: who saw it where TDLib lists
  * them, who added its reactions where TDLib lists them and it has some (as Telegram's apps put them, after the quick
  * reactions), sending a failed message again, replying where the user can write, replying in another chat where TDLib
- * allows it and a reminder ([replyActions]), copying a text or caption the chat lets be saved, copying the message's
+ * allows it and a reminder ([replyActions]), copying a text or caption the chat lets be saved, listening to any text
+ * or caption (Listen to posts; the conversation's route takes it out while its setting is off), copying the message's
  * link where TDLib makes one (to it in its topic or thread in a conversation that is one, [inThread]), forwarding where
  * TDLib allows it (never protected content), editing where the user can write, pinning or unpinning (also for the user
  * alone in a private chat), saving its file (an album's files) to Downloads where the chat lets it be saved, selecting,
@@ -562,10 +602,12 @@ internal fun ActionContext.actionsOf(
         if (message.canBeResent) add(MessageAction.Resend)
         addAll(replyActions(message, properties))
         if (properties.canBeSaved && message.textOrCaption.text.isNotEmpty()) add(MessageAction.Copy)
+        if (message.textOrCaption.text.isNotBlank()) add(MessageAction.Listen)
         if (properties.canGetLink) add(if (inThread) MessageAction.CopyThreadLink else MessageAction.CopyLink)
         if (properties.canBeForwarded) add(MessageAction.Forward)
         if (properties.canBeEdited && canWrite && message.editTarget != null) add(MessageAction.Edit)
         addAll(pollActions(message, properties))
+        if (message.stickerSetId != 0L) add(MessageAction.StickerSet)
         if (properties.canBePinned) addAll(pinActions(message))
         addAll(laterActions(message, properties))
     }
@@ -712,3 +754,7 @@ private val TextFindings.actions: List<MessageAction>
             MessageAction.AddToCalendar.takeIf { event != null },
             MessageAction.OpenInMaps.takeIf { address != null },
         )
+
+/** The set of [this] message's sticker; 0 for a sticker outside any set, or another message. */
+private val Message.stickerSetId: Long
+    get() = (content as? MessageContent.Sticker)?.sticker?.setId ?: 0L

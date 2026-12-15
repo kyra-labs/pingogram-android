@@ -239,8 +239,8 @@ internal fun Context.shareStickerSet(
     name: String,
     kind: StickerSetKind = StickerSetKind.Stickers,
 ) {
-    val link = "https://t.me/${stickerKindTexts(kind).linkPath}/$name"
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+    val send =
+        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, stickerSetLink(name, kind))
     try {
         startActivity(Intent.createChooser(send, getString(R.string.settings_stickers_share)))
     } catch (_: ActivityNotFoundException) {
@@ -248,11 +248,12 @@ internal fun Context.shareStickerSet(
     }
 }
 
+// The sets with their settings below the pages, as the screen shows them.
 @PingogramPreviews
 @Composable
 private fun StickersScreenPreview() {
     PingogramPreview {
-        StickersScreen(StickersPreviewStates.content, onEvent = {}, onOpenList = {}, onShare = {}, onBack = {})
+        StickersScreen(StickersPreviewStates.withSettings, onEvent = {}, onOpenList = {}, onShare = {}, onBack = {})
     }
 }
 

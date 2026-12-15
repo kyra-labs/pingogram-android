@@ -20,30 +20,38 @@ import dev.kyralabs.pingogram.core.datastore.DataStoreAppearanceRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreAutoDownloadRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreBackupSettingsRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreCallSettingsRepository
+import dev.kyralabs.pingogram.core.datastore.DataStoreChatWallpaperSeedsRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreContactSyncSettingsRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreKeepConnectedRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreKeywordAlertsRepository
+import dev.kyralabs.pingogram.core.datastore.DataStoreMutedWordsRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreNotificationPromptRepository
 import dev.kyralabs.pingogram.core.datastore.DataStorePasscodeRepository
 import dev.kyralabs.pingogram.core.datastore.DataStorePlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreSettingsBackupRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreTranscriptionSettingsRepository
+import dev.kyralabs.pingogram.core.datastore.DataStoreUnifiedPushRepository
 import dev.kyralabs.pingogram.core.datastore.DataStoreViewerHintsRepository
+import dev.kyralabs.pingogram.core.datastore.DataStoreWallpaperSeedRepository
 import dev.kyralabs.pingogram.core.datastore.SettingsDataStore
 import dev.kyralabs.pingogram.core.domain.repository.AccountNotificationsRepository
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.AutoDownloadRepository
 import dev.kyralabs.pingogram.core.domain.repository.BackupSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.CallSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatWallpaperSeedsRepository
 import dev.kyralabs.pingogram.core.domain.repository.ContactSyncSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.KeepConnectedRepository
 import dev.kyralabs.pingogram.core.domain.repository.KeywordAlertsRepository
+import dev.kyralabs.pingogram.core.domain.repository.MutedWordsRepository
 import dev.kyralabs.pingogram.core.domain.repository.NotificationPromptRepository
 import dev.kyralabs.pingogram.core.domain.repository.PasscodeRepository
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SettingsBackupRepository
 import dev.kyralabs.pingogram.core.domain.repository.TranscriptionSettingsRepository
+import dev.kyralabs.pingogram.core.domain.repository.UnifiedPushRepository
 import dev.kyralabs.pingogram.core.domain.repository.ViewerHintsRepository
+import dev.kyralabs.pingogram.core.domain.repository.WallpaperSeedRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -62,6 +70,12 @@ interface DataStoreModule {
     fun appearanceRepository(repository: DataStoreAppearanceRepository): AppearanceRepository
 
     @Binds
+    fun wallpaperSeedRepository(repository: DataStoreWallpaperSeedRepository): WallpaperSeedRepository
+
+    @Binds
+    fun chatWallpaperSeedsRepository(repository: DataStoreChatWallpaperSeedsRepository): ChatWallpaperSeedsRepository
+
+    @Binds
     fun notificationPromptRepository(repository: DataStoreNotificationPromptRepository): NotificationPromptRepository
 
     @Binds
@@ -69,6 +83,9 @@ interface DataStoreModule {
 
     @Binds
     fun keepConnectedRepository(repository: DataStoreKeepConnectedRepository): KeepConnectedRepository
+
+    @Binds
+    fun unifiedPushRepository(repository: DataStoreUnifiedPushRepository): UnifiedPushRepository
 
     @Binds
     fun accountNotificationsRepository(
@@ -86,6 +103,9 @@ interface DataStoreModule {
 
     @Binds
     fun keywordAlertsRepository(repository: DataStoreKeywordAlertsRepository): KeywordAlertsRepository
+
+    @Binds
+    fun mutedWordsRepository(repository: DataStoreMutedWordsRepository): MutedWordsRepository
 
     @Binds
     fun transcriptionSettingsRepository(

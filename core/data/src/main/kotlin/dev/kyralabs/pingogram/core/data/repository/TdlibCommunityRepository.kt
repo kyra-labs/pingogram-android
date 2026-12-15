@@ -100,7 +100,7 @@ class TdlibCommunityRepository
         override fun joined(): Flow<Outcome<ImmutableList<Community>>> =
             flow {
                 emit(Outcome.Success(store.state.value.joinedIn(known.state.value.order)))
-                when (val ids = client.request(TdApi.GetJoinedCommunities())) {
+                when (val ids = client.requestWhenReady(TdApi.GetJoinedCommunities())) {
                     is Outcome.Failure -> {
                         emit(ids)
                     }

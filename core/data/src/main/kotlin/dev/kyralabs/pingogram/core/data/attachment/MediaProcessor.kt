@@ -50,6 +50,13 @@ internal interface MediaProcessor {
         target: File,
     ): Boolean
 
+    /**
+     * Whether the image in [file] has a pixel that is not fully opaque, as a keyboard's sticker has and a photo or a
+     * screenshot has not, looked for in the image decoded at about [TRANSPARENCY_SAMPLE_SIDE] pixels on its longer
+     * side. False when it cannot be decoded.
+     */
+    fun hasTransparentPixels(file: File): Boolean
+
     /** The size, rotation and length of the video in [file]; null when Android cannot read it as a video. */
     fun videoInfo(file: File): VideoInfo?
 
@@ -132,6 +139,26 @@ internal class AndroidMediaProcessor : MediaProcessor {
         }
     }
 
+    override fun hasTransparentPixels(file: File): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        val longer = maxOf(bounds.outWidth, bounds.outHeight)
+        val bitmap =
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                val options = BitmapFactory.Options().apply { inSampleSize = transparencySampleSize(longer) }
+                BitmapFactory.decodeFile(file.path, options)
+            } else {
+                null
+            }
+        return bitmap?.let {
+            try {
+                it.hasAlpha() && hasTransparentPixel(it.pixels())
+            } finally {
+                it.recycle()
+            }
+        } == true
+    }
+
     override fun writeSticker(
         source: File,
         plan: PhotoPlan,
@@ -198,7 +225,7 @@ internal class AndroidMediaProcessor : MediaProcessor {
         target: File,
     ): Boolean =
         retrieving(source) { retriever ->
-            val frame = retriever.firstFrame() ?: return@retrieving false
+            val frame = retriever.firstFrame(FRAME_SIDE) ?: return@retrieving false
             // Frames come upright from current Android versions; older ones return them as stored.
             val rotation = retriever.metadataInt(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
             val landscapeFrame = frame.width > frame.height
@@ -244,14 +271,6 @@ internal class AndroidMediaProcessor : MediaProcessor {
         }
     }
 
-    /** A frame near the start, scaled down while it is decoded where Android can (8.1 and later). */
-    private fun MediaMetadataRetriever.firstFrame(): Bitmap? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, FRAME_SIDE, FRAME_SIDE)
-        } else {
-            getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-        }
-
     /** [block] with a retriever on [file], released after; null when Android cannot open the file. */
     @Suppress("TooGenericExceptionCaught") // The retriever throws IllegalArgumentException and RuntimeException.
     private inline fun <T> retrieving(
@@ -280,6 +299,14 @@ internal class AndroidMediaProcessor : MediaProcessor {
         const val FRAME_SIDE = MAX_THUMBNAIL_SIDE * 2
     }
 }
+
+/** A frame near the start, scaled down to fit [side] while it is decoded where Android can (8.1 and later). */
+private fun MediaMetadataRetriever.firstFrame(side: Int): Bitmap? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, side, side)
+    } else {
+        getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    }
 
 /** The metadata [key] of the file as a number; 0 when it has none. */
 private fun MediaMetadataRetriever.metadataInt(key: Int): Int = extractMetadata(key)?.toIntOrNull() ?: 0
@@ -338,3 +365,22 @@ private fun Bitmap.writeJpeg(
     }
 
 private const val HALF_TURN = 180
+
+/** The longer side, in pixels, about which an image is decoded to look for transparency. */
+internal const val TRANSPARENCY_SAMPLE_SIDE = 128
+
+/** The power of two an image [longer] pixels on its longer side is decoded at: the largest above the sample side. */
+private fun transparencySampleSize(longer: Int): Int {
+    var sampleSize = 1
+    while (longer / (sampleSize * 2) >= TRANSPARENCY_SAMPLE_SIDE) sampleSize *= 2
+    return sampleSize
+}
+
+/** Whether any of [pixels], as ARGB colors, is not fully opaque. */
+internal fun hasTransparentPixel(pixels: IntArray): Boolean = pixels.any { it ushr ALPHA_SHIFT != OPAQUE_ALPHA }
+
+/** The colors of this bitmap's pixels, row after row. */
+private fun Bitmap.pixels(): IntArray = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+
+private const val ALPHA_SHIFT = 24
+private const val OPAQUE_ALPHA = 0xFF

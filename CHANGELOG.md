@@ -10,11 +10,504 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ## [Unreleased]
 
 ### Added
+
+- Settings → Chat folders → Folder tabs → "Show tabs at bottom", off by default: on, the folder tabs float at the bottom
+  of the chat list, above the navigation bar.
+- Touch and hold Mentions & replies in the Chats header to mark every unread mention as read.
+- Settings → Chat folders → Folder tabs → "Include muted chats", off by default: on, each folder tab's unread
+  counter includes muted chats too.
+- Pasting an image, GIF or file into the message field opens the attach preview to send it.
+- A sticker you pick in your keyboard (such as Gboard's) is sent at once as a sticker, its background kept
+  transparent. A GIF or photo from the keyboard, and a pasted sticker, open the attach preview as before.
+- A GIF in the attach preview shows its first frame with a GIF badge, instead of a file icon, and screen readers
+  call it "GIF 1 of 2".
+- Search has a Channels tab. Before you type it lists the channels you're in, archived ones too; as you type it
+  finds them under "Your channels", then public channels under "Global search".
+- Calls in a private chat show as bubbles on the caller's side, with voice or video, how the call went or how long
+  it lasted, and the time; tap one to call back.
+- Settings → Appearance → Chats → "Chat wallpaper" opens your wallpaper page directly, and settings search finds it
+  as "Chat wallpaper".
+- Voice messages and music play on when you leave the chat or the app, with their controls in the notification and on
+  the lock screen (play, pause, move along, stop) and on headphones. A round video message still pauses, as its
+  picture is in the chat. Logging out, or switching to another account, stops what plays.
+- Previous and Next in the notification, on the lock screen and on headphones move to the chat's voice message before
+  or after the one playing (for a song, the chat's song before or after it).
+- The notification of a voice message playing says who sent it and in which chat (a song: its title and performer),
+  and tapping it opens that chat at the message.
+- Type ":" and a word in a message ("Look :cat") to see matching emoji above it, in your languages; tap one to put it in
+  the word's place.
+- A player pill under a conversation's top bar shows the voice message or song playing from another chat, or from
+  this one while its message is off the screen: play or pause, its speed, the next one, stop, and its two lines go to
+  the message. Phones in portrait leave Previous to the notification; wider windows show it too.
+- On a phone, the player pill also sits above the tabs' navigation bar while something plays, and the lists end above
+  it.
+- On a tablet or a phone in landscape, the player pill sits at the bottom of the tab's pane, and goes away while a
+  conversation shows beside the chat list, which has its own.
+- Settings → Data and storage → Proxy → "Paste proxies" adds every proxy link you copied (`tg://proxy`, `t.me/proxy`,
+  `t.me/socks`) that isn't in your list yet. The clipboard is read only when you tap it, and none of them is turned on.
+- "View sticker set" in a sticker's message actions opens the sheet of its set, to add, share or remove it.
+- Settings → Chats → Chat list → "Catch up", on by default: off, the top of Chats no longer offers Catch-up.
+- Settings → Appearance → "Shouts", on by default, with a small preview: off, a short word in capitals in a group
+  ("YES", "SHIP!") sits in its bubble instead of showing large.
+- People can be added to a group or channel after it was created: "Add members" ("Add subscribers") first under its
+  members, and a button on the members page, for those allowed to add people. Whom Telegram can't add, for their
+  privacy settings, are named, with the invite link to send them.
+- Chats: selected messages with photos or videos among them can be saved to the gallery too: Save opens "Save to
+  Downloads" and "Save to gallery", and one snackbar says how many were saved, and of how many.
+- Settings → Data and storage → Downloads: "Save to Downloads" can save into a folder you choose, in the system's
+  folder picker, with no storage permission, instead of Download/Pingogram; "Keep out of the gallery" keeps that
+  folder's pictures and videos out of gallery apps. A folder that can no longer be reached falls back to
+  Download/Pingogram, and the snackbar says so ("Couldn't reach Holiday; saved to Download/Pingogram").
+- A Downloads page lists the files you download, from every chat, under "Downloading" and "Downloaded", photos and
+  videos by their thumbnails: pause or resume one or all of them, remove them from the list or also delete them from the phone, clear the downloaded ones,
+  and tap a file to go to its message. Long-press a file to select several, or all, and pause, resume, remove or
+  delete them together. A row at the top leads to Automatic download. Tapping the notification of the
+  files on their way opens it, and so does Settings → Data and storage → Downloads, which says how many files are
+  downloading and how many are downloaded, and a Downloads button in the Chats header, which shows while files
+  download, with their progress in a ring, and a check for a few seconds once they are done.
+- A sticker set's sheet has "Copy link" beside "Share", for the set's link.
+
+### Changed
+
+- Tapping a link in a message, or a bot's link button, now asks first with the link's full address: "Open link",
+  "Copy link" or "Close". Links that open in Pingogram (t.me links, Mini Apps), mentions, e-mail addresses and
+  phone numbers still open at once.
+- Tapping a link preview under a message opens its link, asking first in the same way.
+- A long press on a link in a message now shows that link's own menu, at the link: its full address, "Open link"
+  and "Copy link", on a menu that stands out from the chat, with the link highlighted while it is open. A long press
+  elsewhere on the message still shows the message's actions.
+- A long press on a bot's button that opens a web page shows the same menu for that address, with the button held
+  pressed while it is open; a long press on any other bot button does nothing.
+- Search has tabs under the field in place of the chips: Chats, Contacts, Posts, Media and Links. Swipe between them or
+  tap one. Contacts lists all your contacts before you type, and suggested people now sit above your recent searches
+  on Chats. The result counts are gone.
+- Tapping a sticker in a chat opens its sticker set at once. A sticker that belongs to no set still shows its time on
+  a tap and reacts on a double tap.
+- The chat list no longer stutters a moment after it stops scrolling, and a forum's topics no longer load again
+  each time another forum comes into view.
+- Settings → Appearance → "Chat appearance" no longer names the wallpaper: the "Chat wallpaper" row below it shows
+  it, and also says when it is a photo.
+- Forwarding: "Hide sender's name" and "Hide captions" now sit under the sheet's title as chips, before you pick a
+  chat, instead of below the chat list after it.
+- Libraries updated: Material 3 to the stable `1.5.0`, so Pingogram no longer uses a pre-release of it.
+- Chinese, Japanese, Korean, Hebrew and other text the app's font has no letters for is as bold as the text beside it
+  in bold titles, unread chat names and buttons, on Android 10 and later, in the phone's own font, where it used to
+  stay regular.
+- Tab and page titles ("Chats", "Contacts", "Privacy and security") are set at the font's normal width,
+  as round and bold as before, so long titles and translations keep their line.
+- Unread chat names, filled buttons and other emphasized titles and labels are bold, so they stand apart from read
+  chats and plain buttons at a glance.
+- Bold type is kept for titles, section headers, unread and selected items and a screen's main button; other
+  buttons, card titles and labels use the regular weight, so what matters stands out.
+- Chats, Contacts and Settings no longer fade out behind the floating navigation bar: the list scrolls under the bar
+  as it is, all the way to the screen's edge.
+- The back gesture's preview keeps the page you're leaving solid as it shrinks, so the page behind shows around it
+  instead of through it; the page fades only at the very end.
+- Chats: the header leaves room below its counts and buttons. Mentions & replies, Catch-up, Drafts and Unanswered
+  grow out of their buttons and shrink back into them, as Search does.
+- Chats: a row's unread count rolls to its new number, its badges and a sent message's status pop in and out,
+  and its preview fades when it changes to typing, a draft or a failed message.
+- Chats: a folder tab's unread count pops in and out and rolls to its new number, and the list fades between
+  loading, empty and its chats.
+- A chat showing a voice message's transcript, a poll or checklist you're changing, an expanded rich message or a bot
+  button's progress stays smoother as new messages and updates arrive.
+- Settings pages set their big title lower and a little further in, as Android's own Settings does, and the
+  colored switch at the top of a page (such as "Use raise to listen") is taller, with its text further in.
+- The lock screen, full-screen pages, the sign-in banners, the message selection bar and the in-chat search bar
+  leave with the same motion as the rest of the app.
+- Settings pages show icons only beside actions (such as "Add" or "Back up now") and items (such as a folder or a
+  sticker set), plain in the text's color, so each page's rows line up; Privacy and security shows none. Settings
+  itself keeps its icons in colored circles.
+- Appearance: "Group bubbles" offers Default, Tinted and Vibrant. Default, now the default, shows a group's
+  bubbles as a private chat's, with each sender's name in color; Automatic is gone, and those who had it get Default.
+- Settings rows no longer end in an arrow. A setting with a page of its own, such as Raise to listen, keeps the line
+  between its text, which opens the page, and its switch.
+- Pinned messages: the page no longer has filter chips; search finds pinned messages by their words, as before.
+- Pinned messages: the page's top bar is the chat's, with "Pinned messages" over how many there are, above the
+  messages' rounded sheet. Search moved to "More options", beside "Unpin all".
+- Pinned messages: the page opens at the newest pinned message, at the bottom, as a chat does, with older ones above;
+  they load as you scroll up, so a chat's pins past the newest 100 show too, and the count is the chat's whole total.
+- Pinned messages: the page shows the pinned messages as the chat's own message bubbles, under their days, in place
+  of cards. A photo or video opens when tapped, spoilers show, and a reply's quote, or a long press on a message, goes
+  to that message in the chat.
+- Pinned messages: a pinned file downloads from the page, shows its progress, can be stopped, and opens once
+  downloaded, as in the chat.
+- Pinned messages: pinned voice messages, songs and round videos play on the page, as in the chat, and pause when
+  you leave it.
+- Pinned messages: a sender's name or avatar, a mention, a chat a message names and "Forwarded from" open from the
+  page, as in the chat.
+- Pinned messages: you can vote in a pinned poll or quiz from the page and see who voted, as in the chat.
+- Pinned messages: a pinned message's comments or replies, a location and "Update Pingogram" open from the page,
+  as in the chat.
+- Pinned messages: the page shows the chat's wallpaper and the colors it gives the chat, as the chat does.
+- Pinned messages: a "Jump to message" button beside each pinned message, where a channel post's share button
+  sits, shows it in the chat.
+- Pinned messages: tapping a reaction under a pinned message adds yours or takes it back, as in the chat.
+- Pinned messages: a long press on a pinned message opens the chat's message menu over the page. Reacting, copying,
+  seeing who reacted, unpinning and deleting happen on the page; replying, editing, forwarding and the other actions
+  that need the chat open it at that message with the action started.
+- Opening a photo, video or GIF from a chat and closing it again is smoother. Stickers, GIFs and typing dots in the
+  chat hold still meanwhile, and the photo stays solid as it shrinks back into its bubble.
+- Chat appearance: message text can be as small as 75%, down from 85% (#1010).
+- Voice messages: after one ends, the next newer one plays even when it is far up the chat, and in a forum topic it
+  is the topic's next one.
+
+### Removed
+
+- The Feed: the Feed tab, its page and Settings → Chat folders → "Show Feed tab". Catch-up and Mentions & replies
+  stay.
+
+### Fixed
+
+- Forum topics stay cached when you leave and return, and no longer get stuck loading on a slow network.
+- Incoming and ongoing video call notifications now show as video calls instead of voice calls.
+- Placing a video call now shows the other person's video once they answer instead of staying on your own camera.
+- Incoming audio in calls and voice chats now plays through the speaker or earpiece instead of staying silent.
+- A long sticker set, and any other sheet opened over a chat (forward, share, invite link), no longer stretches over
+  the status bar.
+- Making or ending a call no longer closes the app on some phones.
+- A chat no longer jumps when a reaction is added to a message on screen or its reactions go away: the messages
+  above it stay where they are, and the newer ones below make room.
+- A small group's info page shows its members by name, not as "Deleted account".
+- Data and storage: "used on this device" now sits on the same line as the size before it.
+- In dark mode, the blue of notifications (the small icon's circle and, on some phones, the action buttons) is
+  lighter, so it stays easy to see on the dark notification shade.
+- The speed chip on a playing voice or round video message is easier to tap: a tap just above or below it changes
+  the speed instead of landing on the waveform.
+- With AMOLED black, messages from others keep their dark gray bubble instead of disappearing into the black
+  background.
+- On a selected or open chat, "typing…", "Draft:", a failed message, the read checks and muted unread counts stay
+  readable instead of fading into the highlight.
+- Pinned messages: the page's back and "More options" buttons are the chat's filled round buttons, and its search
+  bar fades in and out as the chat's does.
+- Pinned messages: in a group, the page's bubbles follow Chat appearance's group bubble colors, as the chat's do.
+- A new message at the bottom of a chat fades in as the messages above it move up, instead of appearing at once.
+- In a channel or topic you can only read, the last message no longer sits under the navigation bar.
+- A chat's messages, its empty state and an error fade into one another instead of switching at once.
+- A sent message's clock, check and double check fade into one another, and turn to the read color, instead of
+  switching at once.
+- Joining a group or channel, starting a bot, or a chat you can no longer write in now fades the bottom of the
+  chat into its new controls, the messages moving with it, instead of jumping.
+- Starting the back gesture on an open chat and then cancelling it lets the chat glide back to full size instead of
+  snapping back.
+- "Jump to message" on the pinned messages page now lands on that message when the chat was opened from the Chats
+  tab, instead of where you had left the chat.
+- Pinned messages: the list now scrolls under the top bar, so the title no longer runs over the back arrow and no
+  message shows under the status bar.
+- Pinned messages: a photo, video or GIF opens full screen when tapped, and a video message shows in the chat,
+  where it plays.
+- Recent calls keeps loading older calls while the end of the list shows, instead of sometimes stopping after the
+  first few, which left a list too short to scroll.
+- Downloads: once every download is paused, "Pause all" turns into "Resume all", and the "Downloading" count and
+  Settings' summary no longer count paused files twice.
+- In a chat, the pause button on a file that is downloading now pauses it; before, the download went on.
+
+## [2.7.0] - 2026-12-09
+
+### Added
+- Video stickers play in the conversation, on Android 10 and later; on earlier versions they show their picture. Up
+  to two play at once, and power saving holds them still.
+- Mini Apps: bots' own websites open in Pingogram from their buttons, their menu, "Open app" on their profile and
+  their links, once you turn on Settings → Chats → Mini Apps (off by default). The first time for each bot, Pingogram
+  says whose website it is, what Telegram gives it and where its privacy policy is. A Mini App opened from a bot's
+  keyboard button sends its answer back to the bot once, and Mini Apps reach their bot's server through Telegram.
+  When a Mini App asks whether its bot may message you and it can't yet, Pingogram asks you, and only "Allow" lets it.
+  When a Mini App asks for your phone number, only "Share" sends it, as your contact in the bot's chat. A Mini App can
+  switch to its bot's inline mode: it closes, and "@bot query" waits in the message field of its chat, or of a chat
+  you pick, never sent by itself. When a Mini App asks for a file, you pick it in Android's photo or file picker, and
+  only the files you pick reach it. A Mini App can offer a message its bot prepared: Pingogram shows it with the
+  chats it may go to, and sends it only to the one you pick, after you tap "Send". When a Mini App asks for your
+  location, Pingogram asks you once for that bot, and only "Allow" lets it get your location, once per request, while
+  it's open. You can change your answer from the Mini App's ⋮ menu → Location. The same menu's "Privacy policy"
+  opens the bot's privacy policy, or says to send /privacy to a bot without one. Where Android System WebView is too
+  old to run Mini Apps, none opens, and a snackbar offers to update it.
+- Without Google's services: Settings → Notifications → Push through UnifiedPush wakes Pingogram for new messages
+  through a push app such as ntfy, instead of keeping a connection open.
+- Settings → Notifications → Send test notification checks that push notifications reach you on your current network.
+- Theme → Chat wallpaper colors: the whole app takes its colors from your chat wallpaper, in light and dark theme,
+  for the account you are using.
+- With Telegram Premium, the emoji panel lists your emoji packs after your recent emoji: tap a custom emoji to put
+  it in your message.
+- Tap a custom emoji in a message to see its pack, and add it from there. Settings → Stickers and emoji → Open emoji
+  packs from messages turns this off.
+- Notes and names on this phone: on the info page of a group, channel or bot, or the profile of someone who isn't
+  your contact, give the chat your own name, which search finds and the chat list, the conversation, notifications,
+  the forward and share sheets and the home-screen widgets show, and a private note. Only your phone and your backups
+  keep them; Settings → Chats can turn them off.
+- Muted words: in groups, messages with words or phrases you choose collapse into a line you tap to show, and the chat
+  list, forum topics, notifications, widgets, reply quotes and the pinned bar say "Message with a muted word" instead
+  of their text. Never your own messages, ones that mention or reply to you, channels or ads. Turn it on in Settings → Chats → Muted words.
+- Unanswered: a button at the top of Chats lists private chats where the other person wrote last and you haven't
+  answered for 3 days, with Reply and Dismiss. It never sends anything; Settings → Chats sets the days or hides it.
+- Daily digest: one quiet notification each morning with your unread chats, mentions and the day's reminders across
+  your accounts; a tap opens Catch-up. Turn it on and choose its time in Settings → Notifications.
+- Cleanup suggestions: Settings → Chats → Cleanup suggestions shows, one at a time, chats you haven't opened on this
+  phone for 3 months (or 1, 6 or 12), to mute, archive, leave or keep. Nothing happens unless you choose it.
+- Privacy screen: Settings → Privacy and security → Privacy screen blurs message text and photos in chats until you
+  tap one, for reading in public, and keeps message text off the home-screen widgets. It stays on until you turn it
+  off.
+- Listen to posts: "Listen" in a message's menu, and "Listen to unread posts" in a channel's menu, read them aloud with
+  a voice on your phone, at your voice message speed, without marking anything read. It stops when you leave the
+  chat; Settings → Chats can turn it off.
+- Proxies: every account uses the same proxies, a new one included; scanning a proxy's QR code opens it; "Test all"
+  sorts your proxies by speed; and "Switch to a working proxy" (off by default) moves every account to your quickest
+  other proxy when the one in use stops connecting, and says which.
+- GIFs play by themselves in the chat, muted and looping, once they have downloaded; a few at a time, the rest showing
+  their picture. Power saving's "Stop autoplay" and Android's "Remove animations" keep them still.
+
+### Changed
+- The default theme's blue now matches the new app icon.
+- A new app icon, which the app's illustrations show too.
+- Pingogram opens faster when you're signed in: your chats appear while Telegram's local data is still opening,
+  instead of after it, and fill in as it opens. If you were signed out meanwhile, the sign-in screen replaces them.
+- The chat list's "Connecting…", "Updating…" and "Waiting for network" pill shows only once the connection has been
+  away for a second, so a quick reconnect no longer flashes it, and the chat list stays still while Pingogram opens.
+- A photo wallpaper uses less memory on Android 10 and later: only the part of the photo a chat can show is
+  kept, so a large photo stays ready instead of loading again each time you open a chat.
+- Pingogram keeps fewer decoded pictures in memory: as many as one screen of the chat list and one open chat show,
+  about 34 MB on a 1440 × 3120 phone and 20 MB on a 1080 × 2400 one, instead of 64 MB on both.
+- Group, channel, Saved Messages and community photos use less memory: once cut to their shape, they are kept in
+  graphics memory only, instead of once in the app's memory and again in graphics memory.
+- Pingogram gives back more memory once it is out of sight: the pictures it keeps in memory (images, sticker frames,
+  notification avatars) shrink to those of the screen last shown, so other apps have more room and Android is less
+  likely to close Pingogram in the background.
+- Settings → Appearance → Chats → Chat header chooses the conversation's top bar: Compact, the default, or Detailed,
+  the taller one with a group's people over its name and the chat's call, notifications or timer as buttons.
+- A conversation's top bar is now compact: back, then the chat's picture with its name over its status, and More
+  options holding everything else, the call, a channel's Mute and Unmute, a secret chat's timer and encryption key,
+  and a forum's topic actions included.
+- A conversation's search is now under More options at the end of its top bar, in every chat, with the group's or
+  channel's info. Back is a round tonal button, as More options is.
+- A conversation's More options can mute any chat forever, or unmute it, right after search: private chats, groups
+  and secret chats too, not only channels. Saved Messages and a deleted account's chat have no Mute.
+- The message field's emoji button is now at its start, and attach at its end, after a bot's button where a chat has
+  one. The camera button left the field: Camera is in the attach menu.
+- The attach menu shows all of its options at once, in centred rows that wrap on narrow phones and at large font
+  sizes, instead of hiding the last ones under More. Their labels are never cut off.
+- The button that jumps to the newest message sits in the middle above the message field, with "@" above it, and
+  shows how many messages are unread inside it, up to "99+", instead of in a badge on its corner.
+- While you scroll a conversation, a search button sits beside the date at the top; it stays a moment after you stop,
+  so you can reach it. Search is still in More options too.
+- A private or secret chat's More options has "Chat wallpaper", which opens that chat's own wallpaper page, as
+  "Wallpaper for this chat" on the profile does.
+- A conversation's More options now ends, in red, with Report, Clear history, and Leave group, Leave channel or
+  Delete chat, wherever the chat allows them. Each asks first; leaving or deleting closes the conversation.
+- On phones and other narrow windows, a chat opened from the chat list now opens over the list instead of replacing
+  it: Back, by the button or the back gesture, shows the list as you left it at once, without loading it again.
+  A chat opened from a notification, a shortcut, a widget, or a share or link from another app opens the same way,
+  and beside the chat list on tablets and unfolded phones; when it starts the app, the chat shows first and the
+  list is prepared under it after. Folding a phone or narrowing the window with a chat open
+  beside the list keeps the chat open over the list.
+  With a keyboard, Back gives the focus to that chat's row, or to the list if the row is no longer on screen.
+- On tablets and unfolded phones, the rows of Chats and Contacts line up with the tab's title, as Settings' do.
+- The bars at the top of a conversation (pinned messages, voice chat, translate, scheduled messages, the welcome
+  pack and the chat's suggestions) float over the messages in one stack, as the composer does: the messages and the
+  wallpaper scroll under them, and the list keeps its place as a bar comes and goes.
+- A chat opens with its messages already in place as it slides in, rather than laying them out in the middle of the
+  slide.
+- The chat list and conversations no longer stall for a moment when they change while you scroll: rows just
+  ahead are prepared between frames, and none all at once.
+- Scrolling a chat full of photos, videos and albums is smoother.
+- Photos you scroll past before they have loaded stop downloading, so the ones on screen come sooner and less data
+  is used; scroll back and they continue where they stopped. Photos you saved keep downloading.
+- A photo you saw in the chat opens sharp from the start, without turning blurry while it grows into the viewer.
+- Videos open more smoothly, and the photo or video beside the one you opened is ready when you swipe to it.
+- A round video message grows into the chat more smoothly as it starts playing.
+- Empty screens, errors, the Welcome screen and the sign-in steps show illustrations, animated briefly when they
+  appear. The store reviewers' demo now opens by pressing and holding that picture on the Welcome screen. Muted
+  words, Cleanup suggestions, Proxy, Backup & restore, Passcode lock, Two-step verification and Devices open with a
+  picture of what they do, and a secret chat's opening card shows one in place of its lock.
+- Bot keyboards now also show in forum topics and threads, when the bot sent its keyboard there; what its buttons
+  send goes into that topic or thread.
+- Cleanup suggestions go over your chat list off the main thread, so the page stays smooth on accounts with many
+  chats.
+- New chat and a bot's "choose people" button list your contacts without first setting up a chat with each of
+  them: a contact's chat is made when you open it.
+- Settings → Stickers and emoji: the page of your custom emoji sets is now called Emoji packs.
+- Animated stickers kept ready to play are limited by the memory they take rather than by their number, so packs
+  of large stickers take less memory.
+- New messages take less work: keyword alerts check each one without starting a task for it, and an account's
+  notification summary is posted again only when its count or name changes.
+- Someone going online or offline no longer makes the contact pickers (Start a call, Add people, a story's
+  Selected people), the home-screen widgets, reactions, poll voters, bot commands, scheduled and pinned messages,
+  topics, recent calls, story viewers, the media viewer, Catch-up, Unanswered or Cleanup redo their work, and the
+  pickers filter off the main thread.
+- Drafts and Unanswered no longer load your whole chat list: Unanswered stops at chats older than 30 days, and
+  Drafts loads more as you scroll to its end.
+- Opening and leaving a video call no longer holds up the call screen while its video is set up and taken down.
+- The Feed tab shows the channel posts already on your phone at once, then the newest ones as they arrive.
+- The emoji panel scrolls with less work: each emoji is laid out once and kept.
+- A video that plays while it downloads takes far less memory, and a video your phone's first decoder can't play
+  tries the next one instead of failing.
+- While a message's menu is open, the stickers, custom emoji and typing dots behind its blur hold still, so the phone
+  no longer redraws the blur for every frame they move.
+- Lists with group and channel photos, and messages with custom emoji, take less work to draw while they scroll.
+- Saved Messages with many saved chats opens more smoothly: its tabs show those that fit the screen at first, and
+  the rest join them once the conversation is in.
+- A chat's top bar shows its name and picture from the moment it starts to open, and the message box comes right
+  after, instead of both waiting for the chat to load.
+- Conversations with many photos, videos and stickers do less work for each of them while they scroll.
+- Rotating the phone, folding or unfolding it, resizing the app's window and switching dark mode no longer reload the
+  app: what is on screen stays where it was, and the colors change smoothly.
+- Returning to the app after Android closed its screen opens it sooner: the theme and privacy settings stay in memory
+  instead of being read again.
+
+### Fixed
+- Tapping the chat just closed, as it was being cleared away, no longer shows the closed conversation again.
+- With a keyboard, going back to the chat list from a chat that left the list meanwhile no longer loses the focus.
+- Opening a chat's scheduled messages no longer closes the app.
+- The end of going back from a chat to the chat list no longer hitches.
+- In an open chat, scrolling or tapping no longer stops responding for a moment.
+- Coming back to the chat list from a chat, the Unanswered button no longer disappears for a moment.
+- Reply quote cards now fill the bubble's inner width in text and media bubbles (capped to the media's width in media
+  bubbles).
+- Links tapped in dialogs and sheets get the same handling as elsewhere: Pingogram's own links open in the app,
+  and others lose their tracking parameters when that setting is on.
+- With large text, the phone number's calling code and number sit one above the other, so "Code" is never cut in
+  two.
+- Custom emoji from your emoji packs show in the emoji panel as soon as their pack loads, instead of only
+  after you tap each one.
+- The Feed tab in the chat list's folder bar now keeps the design system's gap before the first folder tab instead of
+  touching it.
+- A Mini App's consent dialog offers a bot's privacy policy only when it is a web address, and says so when no
+  browser can open it instead of crashing.
+- Replying from a Conversation widget to a locked chat asks for the passcode first, and shows nothing of the
+  chat until it is opened.
+- A locked channel no longer counts toward the Chats tab's Feed button, nor makes it show.
+- A locked channel's posts no longer show in the Feed while it is locked, nor in the Feed's search until the
+  passcode opens the locked chats.
+- The account switcher's unread count for each account no longer counts its locked chats.
+- The Chats header's unread count, the folder tabs' badges and "Mark as read", and the archive row no longer count
+  locked chats; the archive row goes when every archived chat is locked.
+- The "Unread counter" home screen widget no longer counts the unread messages of locked chats.
+- The notifications' summary ("N new messages", as on a watch) counts locked chats as the one message their
+  notification shows, not their real number of messages.
+- With several accounts, pictures and animated stickers come from the account on screen, and the account
+  switcher shows each account's own photo, instead of another account's file with the same number.
+- With large text, the mentions and archive counts on the Chats header's buttons stay whole and leave their icon
+  in view.
+- On tablets and unfolded phones, Contacts' Invite, My QR and Scan buttons line up with the list below them instead
+  of stretching across the window.
+- Round video messages show their picture while they play, growing to the chat's width, instead of playing only
+  their sound behind a still circle.
+- Notifications you swipe away no longer come back a few seconds later, and swiping away the summary keeps all of
+  them away.
+- A chat you swiped away shows only its new messages when the next one arrives, not the ones you swiped away again.
+- Opening a channel that reposts photo albums no longer crashes.
+- Opening a chat whose messages are dated out of order (such as imported history) no longer crashes.
+- A birthday reminder moves with its contact's birthday when they change it.
+- An account that logged out but whose connection never finished closing no longer stays on the phone: after 30
+  seconds its data is deleted anyway, and its place is free for another account.
+- "Remove tracking from links" now also cleans captions, shared files' captions and edited messages, and leaves
+  links in code exactly as you wrote them.
+- Calls: starting, answering or adding people to a call carries on when you leave the call screen; leaving a group call
+  while it connects no longer leaves you in it; and a video call you start keeps its camera when the app is in the
+  background.
+- Unanswered no longer lists Telegram's own accounts, such as the one that sends login codes.
+- Ending a call or leaving a voice chat right as it started no longer closes the app.
+- A damaged animated sticker or custom emoji no longer closes the app, and no longer keeps other stickers from
+  playing: it stays still instead.
+- An account whose logout was cut short, as Android closed the app, no longer leaves what it kept on the phone: it's
+  deleted the next time the app starts.
+- Incognito keyboard now also covers a voice chat's comment field and its "Add people" search.
+- Messages you selected stay selected while you scroll far away from them, so Delete, Forward and the other actions
+  take every one of them instead of only those still near.
+- A zoomed-in photo stays on the part you were looking at after rotating the phone, and the status and navigation bar
+  icons stay readable when dark mode switches while a photo, video or story is open.
+- The Conversation widget keeps showing a chat's newest messages, and new ones as they come, while you read far back
+  in that chat in the app.
+- A downloaded document or song in a conversation no longer shows its download button for a moment while you scroll.
+- A message's menu opens at once again on a long press: "Translate" joins it once your phone has told the message's
+  language, instead of the menu waiting for that.
+- The daily digest and birthday reminders no longer go missing when Android held them past their time, for example
+  while the phone slept: they still come once Android lets them.
+- The daily digest and birthday reminders come after the phone restarts without opening the app first. The app now
+  asks Android to tell it when the phone has started.
+- With large text, Settings' account card shows "Edit profile" whole, with "QR code" under it, and About's two buttons
+  go one under the other when they don't fit side by side.
+- In a voice chat with the phone turned sideways, the controls move to a card beside the videos and participants,
+  instead of covering half of them.
+
+## [2.5.1] - 2026-12-02
+
+### Removed
+- Android Auto (the Play services build): message notifications no longer show in the car, so Pingogram can stay on
+  Google Play. Notifications on the phone and on Wear OS watches are unchanged.
+
+## [2.5.0] - 2026-11-25
+
+### Added
+- Links you send and open lose their tracking parameters, such as utm_source and fbclid: Settings → Privacy and
+  security → Remove tracking from links, on by default.
+- Incognito keyboard: Settings → Privacy and security asks your keyboard not to learn from what you type in
+  Pingogram; secret chats always ask.
+- Add contact has a "Share my phone number" switch, off unless you turn on "Share my phone number with new
+  contacts" in Settings → Privacy and security → Contacts; the chat bar's "Add contact" follows that setting.
+- Folder tabs can leave out their unread counts: Settings → Chat folders → "Unread counters".
+- Send silently by default: Settings → Chats → Messages; touch and hold Send to send one with sound.
+- Confirm bot commands: Settings → Chats → Messages asks before a command from a bot's menu is sent.
+- Undo and redo in the message box's menu; Settings → Chats → Messages can leave them out.
+- Save to Downloads and Unpin for several selected messages at once.
+- What a double tap does, for messages you received and for your own: react, reply or nothing.
+- Chats see when you're typing, recording a voice or round video message, or sending a photo, a video, a file or a
+  voice or round video message, until you send it or leave the chat; turn it off with "Send typing status" in
+  Settings → Privacy and security.
+- Drafts: while a chat has an unsent draft, a button in the Chats header opens every draft on one page, newest
+  first; Settings → Chats → "Drafts button" can leave it out.
+- Birthdays: when a contact's birthday is near, a row on the Contacts tab opens them all, with "Remind me" to be
+  reminded on the day and "Add to calendar"; Settings → Privacy and security → Contacts → "Birthdays" hides the row.
+  Birthday reminders go into your backups and come back when you restore.
+- Compact chat list: Settings → Chats → "Compact chat list" shows smaller pictures and one line per chat, the
+  message after the name, so more chats fit.
+
+### Changed
+- Animated stickers keep their pace on a busy phone, several decode at once, and one that scrolled away no longer
+  waits for its turn to play; blurred wallpapers are made with a fraction of the work, and the media viewer decodes
+  photos at most 2048 px unless the screen shows them larger.
+- Someone going online or offline no longer makes an open chat, the contacts, profiles' members, the story viewer
+  or the share sheet redo their work: they follow names and photos, and only the statuses they show.
+- In a chat, the quote of each replied message of a newly loaded page shows as soon as it is found, those found
+  together in one redraw; one that waits for the connection no longer holds back the others.
+- In a chat, a file downloading or a photo or file being sent redraws only its own message as it moves along.
+- A long chat keeps at most 300 messages in memory while you scroll through it, loading the rest again as you come
+  back to them, and a message's menu opens without waiting for the device to look for dates and addresses in it:
+  "Add to calendar" and "Open in maps" join it once found.
+- Photos, avatars and files already on the device show again without asking for them first, and a download's progress
+  wakes only what shows that file.
+- The chat list does less work as chats change: a changed row no longer redraws the header or the folder tabs, rows
+  that did not change are recognised without being rebuilt, and the story rings follow their chats in one place.
+- In light theme, messages you receive sit on a bubble a step deeper than the background, so they no longer blend into it.
+
+### Fixed
+- A chat with a photo wallpaper opens without decoding the photo again for its top bar's blur: the blurred copy made
+  the first time is kept.
+- A call that ended just as it started, or whose caller took a while to look up, no longer closes the app: the call's
+  notification shows at once and fills in its name and photo as they come.
+- A call that ends while it is still connecting no longer leaves the microphone on, and closing a voice chat's screen
+  while it joins no longer leaves it stuck at "Joining".
+- Calls connect more reliably: what the other phone sends to set up the call reaches it in the order it was sent.
+- Adding an account just after another one logged out no longer signs in to the account that is leaving, whose
+  data was then deleted.
+- With more than one account, Pingogram opens without waiting for the other accounts to start: they start in the
+  background.
+- The GIF panel no longer closes the app when a search's next page, or your saved GIFs, repeat a GIF: each shows once.
+- A malformed animated sticker shows nothing instead of closing the app, and the QR scanner says the camera is
+  unavailable instead of closing the app where the camera cannot start.
+
+## [2.4.0] - 2026-11-23
+
+### Added
+- One wallpaper page for Chat appearance → Wallpaper and a private chat's "Wallpaper for this chat": a large preview
+  of the conversation, the whole page in the colors the conversation will take from the wallpaper you pick, your
+  theme's colors and Telegram's wallpapers and patterns in one grid, "Choose a photo" (sharp at your screen's size),
+  blur for photos and dimming in dark theme (30% to start). Nothing changes until you tap Apply, and "Reset to
+  default" goes back to your theme's colors. Your account's wallpaper is saved to your Telegram account for light and
+  dark theme apart, so your other Telegram apps show it too; a chat's is for you or, with Telegram Premium, for both
+  of you.
+- A chat with a photo or a colors wallpaper takes its colors from it: bubbles, links, the message box and its buttons
+  match the wallpaper, in light and dark theme and with high contrast. Other chats keep your color theme.
 - Make story albums on your own profile: Stories → New album, name it, pick its stories. In your own album, the ⋮ menu
   renames it, adds or removes stories, or deletes it (its stories stay on your profile).
-- Chat appearance → Wallpaper offers Telegram's wallpapers and patterns and your own photos (sharp at your screen's
-  size), blurred if you like and dimmed in dark theme (30% to start), previewed before you apply them. They're saved
-  to your Telegram account, so your other Telegram apps show them too.
 - With a keyboard, the arrow keys move between the Feed's posts and Enter opens one; each post has a More button,
   and the Menu key opens its menu too.
 - Chats show the wallpaper set for your Telegram account, for light and dark theme, and a chat's own wallpaper when
@@ -63,10 +556,21 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   message's own link then reads "Copy message link".
 
 ### Changed
+- A chat with a wallpaper opens faster: its colors show at once instead of fading in.
+- Scrolling a chat with a photo wallpaper is smoother.
+- The voice message button shows a sound wave instead of a microphone.
+- Over a wallpaper, the top bar follows your theme: a dark, strongly blurred bar in dark theme and a light one in light
+  theme, whatever the photo's brightness.
+- Messages you receive sit on a darker, quieter bubble, and the message box is calmer: a plain "+" and camera, and
+  the send and microphone button in a deep shade of the chat's color.
+- In a chat with a wallpaper, your bubbles and the colored buttons take a deep shade of the wallpaper's color instead
+  of its brightness, so a bright photo no longer makes them pale in dark theme.
+- The message box floats over the messages in every chat: they scroll on under it, with no bar behind it, and a chat's
+  wallpaper now runs under the navigation bar too.
+- A chat with a wallpaper shows it across the whole screen: blurred behind the top bar, under the status bar, and
+  around a floating message box.
 - Pingogram uses less of the phone's processor while it runs: each part of the app now wakes only for the kinds of
   TDLib update it handles, instead of every part waking for every update.
-- Chat appearance → Wallpaper chooses for light or dark theme, and its preview shows the wallpaper your Telegram
-  account has for it; picking a theme color removes that wallpaper for the theme.
 - Dragging the messages hides the keyboard, so you can read further up; what you typed stays in the composer. Jumping
   to a message and new messages arriving leave the keyboard up.
 - Screen readers call the round button beside channel posts "Share"; the message's actions still say "Forward".
@@ -96,6 +600,18 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   options, "Name who posted" while no story notifies, and Power saving's options while it is off.
 
 ### Fixed
+- Pingogram no longer sometimes closes right as it opens.
+- The splash screen goes as soon as Pingogram knows whether you're signed in, instead of waiting for the app's other
+  start-up work, so the app opens faster again.
+- A new wallpaper set for a chat shows as "You set a new wallpaper for this chat", "Alice set a new wallpaper for this
+  chat" or "You set a new wallpaper for you and Alice", in the chat and in the chat list, instead of "Chat event".
+- While a chat's photo wallpaper loads, or if it cannot, the messages and the top bar show the chat's own colors
+  instead of a flash of the window's color.
+- While the app catches up after opening, the chat list's counts (unread chats, Catch-up, mentions, the folder and
+  Feed tabs) change at most four times a second, so the screen no longer redraws many times a second for seconds;
+  chats in the list still update at once.
+- With the chat list scrolled while connecting or updating, the hidden connection pill no longer keeps redrawing
+  the screen, which used battery and slowed opening the app and scrolling.
 - The feedback report of a debug build no longer calls TDLib's log "errors only": debug builds log warnings and
   information too.
 - Screen edges line up: the folder tabs, stories, top bar buttons and the Contacts header's cards and buttons start and
@@ -1611,7 +2127,11 @@ Pingogram's new look: a bolder Material 3 Expressive design for chats, contacts 
   the emphasized type styles, the increased shape sizes) are internal.
 - Backups and device transfer are disabled for all app data.
 
-[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.1...v2.7.0
+[2.5.1]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.0...v2.5.1
+[2.5.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.4.0...v2.5.0
+[2.4.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.0.0...v2.1.0

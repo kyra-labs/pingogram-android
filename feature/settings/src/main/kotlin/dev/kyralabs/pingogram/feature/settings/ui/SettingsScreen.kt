@@ -5,9 +5,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -26,11 +24,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.kyralabs.pingogram.core.ui.component.BottomFade
 import dev.kyralabs.pingogram.core.ui.component.LocalBookmarksLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalIsDemo
 import dev.kyralabs.pingogram.core.ui.component.TabHeader
@@ -148,7 +146,7 @@ internal fun SettingsScreen(
     val crossfade = remember(motionScheme) { stateCrossfade<Boolean>(motionScheme) }
     val onOpen = homeOpener(onOpenPage, onOpenSubPage)
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection).testTag(SETTINGS_HOME_TEST_TAG),
         // The page's color, which the transparent top bar shares.
         containerColor = settingsPageColor(),
         // The tabs' large header, as Chats and Contacts have it (owner decision 2026-11-07); pages keep the medium bar.
@@ -159,29 +157,25 @@ internal fun SettingsScreen(
         // The floating navigation bar covers the bottom of top-level screens.
         contentWindowInsets = screenContentWindowInsets(),
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize()) {
-            // Without headings between them the groups sit closer, as in the account menus.
-            SettingsContent(innerPadding, groupSpacing = MaterialTheme.spacing.medium) {
-                // Home and the results cross-fade as search opens and closes; typing changes the results in place.
-                searching.AnimatedContent(
+        // Without headings between them the groups sit closer, as in the account menus.
+        SettingsContent(innerPadding, groupSpacing = MaterialTheme.spacing.medium) {
+            // Home and the results cross-fade as search opens and closes; typing changes the results in place.
+            searching.AnimatedContent(
+                modifier = Modifier.fillMaxWidth(),
+                transitionSpec = crossfade,
+                contentAlignment = Alignment.TopCenter,
+            ) { open ->
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    transitionSpec = crossfade,
-                    contentAlignment = Alignment.TopCenter,
-                ) { open ->
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
-                    ) {
-                        if (open) {
-                            SettingsSearchResults(search.query.text.toString(), summaries, onOpen)
-                        } else {
-                            SettingsHome(state, onEvent, onOpen, selection, summaries)
-                        }
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+                ) {
+                    if (open) {
+                        SettingsSearchResults(search.query.text.toString(), summaries, onOpen)
+                    } else {
+                        SettingsHome(state, onEvent, onOpen, selection, summaries)
                     }
                 }
             }
-            // The page's end fades into its color behind the floating navigation bar, as the Chats tab's list does.
-            BottomFade(Modifier.align(Alignment.BottomCenter), color = settingsPageColor())
         }
     }
     if (state.isLogOutDialogOpen) {
@@ -274,3 +268,6 @@ private fun SettingsScreenLoggingOutPreview() {
         SettingsScreen(state = SettingsPreviewData.content.copy(isLoggingOut = true), onEvent = {}, onOpenPage = {})
     }
 }
+
+/** The Settings tab's home, for the Baseline Profile's journeys. */
+internal const val SETTINGS_HOME_TEST_TAG = "settings_home"
