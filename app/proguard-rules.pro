@@ -10,7 +10,8 @@
 # and writes their fields by name and reads their type with getConstructor(). Each class keeps its no-argument
 # constructor so that R8 still treats it as instantiated and keeps the app's checks of its type. The constructors
 # with arguments and the CONSTRUCTOR constants stay only where the app uses them.
--keep class org.drinkless.tdlib.TdApi
+# libtdjni also reads TdApi.GIT_COMMIT_HASH when it creates a client; without it the app aborts at start.
+-keep class org.drinkless.tdlib.TdApi { public static java.lang.String GIT_COMMIT_HASH; }
 -keep class org.drinkless.tdlib.TdApi$* {
     public <init>();
     !static <fields>;

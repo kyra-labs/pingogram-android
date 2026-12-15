@@ -57,6 +57,7 @@ per pinned commit in CI and reuse the AAR everywhere.
    ignores it (`optimization.keepRules.ignoreFrom("org.drinkless:tdlib")`) and keeps in `app/proguard-rules.pro` only
    what `libtdjni` uses:
    - every `TdApi` class by name, with its instance fields and `getConstructor()`;
+   - `TdApi.GIT_COMMIT_HASH`, the one static field it reads, when it creates a client;
    - each class's no-argument constructor, so R8 still treats the class as instantiated;
    - the natives it registers by name (`Client`'s, and `toString` of `TdApi.Object` and `TdApi.Function`);
    - `Client.LogMessageHandler.onLogMessage`, which it calls.
