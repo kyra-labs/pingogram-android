@@ -155,6 +155,7 @@ internal fun MediaViewerScreen(
                                 content.current,
                                 content.playback,
                                 onEvent,
+                                modifier = Modifier.testTag(MEDIA_VIEWER_SETTLED_TEST_TAG),
                                 actions = actionsOf(content, onEvent),
                                 canPictureInPicture = canPictureInPicture,
                             )
@@ -290,8 +291,7 @@ private fun ViewerContent(
 
 /**
  * The chrome's bars, shown while [visible], fading in on the default and out on the fast effects spring, and with
- * the background while a gesture closes the viewer (on a page [height] pixels tall). With [afterEnter] they wait for
- * the way in to end, and carry [MEDIA_VIEWER_SETTLED_TEST_TAG].
+ * the background while a gesture closes the viewer (on a page [height] pixels tall).
  */
 @Composable
 internal fun Chrome(
@@ -308,10 +308,9 @@ internal fun Chrome(
     val motionScheme = MaterialTheme.motionScheme
     val visibleState = remember { MutableTransitionState(visible && !afterEnter) }
     visibleState.targetState = visible
-    val settledTag = if (afterEnter) Modifier.testTag(MEDIA_VIEWER_SETTLED_TEST_TAG) else Modifier
     AnimatedVisibility(
         visibleState = visibleState,
-        modifier = modifier.then(settledTag).graphicsLayer { alpha = 1f - dismiss.fraction(height) },
+        modifier = modifier.graphicsLayer { alpha = 1f - dismiss.fraction(height) },
         enter = fadeIn(motionScheme.defaultEffectsSpec()),
         exit = fadeOut(motionScheme.fastEffectsSpec()),
     ) {
