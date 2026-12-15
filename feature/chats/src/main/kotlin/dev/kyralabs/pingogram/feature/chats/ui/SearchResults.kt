@@ -72,8 +72,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   under the search field shows the search (`SearchScreen`). Message rows show the query's words highlighted.
  * - **Posts** (under [SearchFilter.Posts]): first a card that offers the search or says the day's free searches are
  *   used ([PostsPromptCard]), then the posts found as messages, and how many free searches are left.
- * - **Paging**: while more messages or popular apps can load, it reports the end coming within [LOAD_MORE_THRESHOLD] entries
- *   ([SearchEvent.LoadMore]), again whenever entries were added and the end is still near.
+ * - **Paging**: while more messages or popular apps can load, it reports the end coming within [LOAD_MORE_THRESHOLD]
+ *   entries ([SearchEvent.LoadMore]), again whenever entries were added and the end is still near.
  *
  * Rows run no effects (`docs/PERFORMANCE.md` §4); their texts are mapped by the view model.
  */

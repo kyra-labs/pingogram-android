@@ -75,8 +75,9 @@ enum class SearchFilter(
             }
 
     /**
-     * Shows more than one group for [query], each under its heading (the selected tab names a lone group): Chats, Apps
-     * (the user's bots, then popular or public ones), and Channels with a query (the user's channels, then public ones).
+     * Shows more than one group for [query], each under its heading (the selected tab names a lone group): Chats,
+     * Apps (the user's bots, then popular or public ones), and Channels with a query (the user's channels, then public
+     * ones).
      */
     fun headsGroups(query: String): Boolean = this == Chats || this == Apps || (this == Channels && query.isNotEmpty())
 
