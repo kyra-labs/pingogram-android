@@ -24,6 +24,7 @@ import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FileUpload
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.ForwardOptions
+import dev.kyralabs.pingogram.core.domain.model.FoundChats
 import dev.kyralabs.pingogram.core.domain.model.FoundMessages
 import dev.kyralabs.pingogram.core.domain.model.FoundPublicPosts
 import dev.kyralabs.pingogram.core.domain.model.JoinResult
@@ -722,6 +723,10 @@ class FakeSearchRepository : SearchRepository {
     ): Outcome<ImmutableList<Chat>> = unused()
 
     override suspend fun channels(): Outcome<ImmutableList<Chat>> = unused()
+
+    override suspend fun apps(): Outcome<ImmutableList<Chat>> = unused()
+
+    override suspend fun popularApps(offset: String): Outcome<FoundChats> = unused()
 
     override suspend fun publicChat(username: String): Outcome<UsernameOwner> {
         usernames += username

@@ -17,4 +17,5 @@ internal fun ChatSearchFilter.toTdApi(): TdApi.SearchChatTypeFilter? =
     when (this) {
         ChatSearchFilter.All -> null
         ChatSearchFilter.Channels -> TdApi.SearchChatTypeFilterChannel()
+        ChatSearchFilter.Bots -> TdApi.SearchChatTypeFilterBot()
     }
