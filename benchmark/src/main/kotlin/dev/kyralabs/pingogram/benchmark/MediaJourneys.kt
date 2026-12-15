@@ -41,6 +41,15 @@ internal fun MacrobenchmarkScope.openNewestPhoto(): UiObject2 {
 }
 
 /**
+ * Waits until the media viewer's way in has ended: its bottom bar, which waits for it, shows. Until then the overlay's
+ * `overlayEnter` section is open, and back would start the way out from the middle of the transform.
+ */
+internal fun MacrobenchmarkScope.waitForViewerSettled() {
+    device.wait(Until.findObject(By.res(MEDIA_VIEWER_SETTLED)), TIMEOUT_MS)
+        ?: error("The media viewer's way in did not end within $TIMEOUT_MS ms.")
+}
+
+/**
  * Closes the media viewer with back and waits until it is gone: until its way out ended, not only until it left the
  * screen readers' view, which it does in the first frame of its way out. The `closeMedia` and `overlayExit` sections
  * end with the way out, and the trace keeps only the sections that ended before the iteration did.
@@ -65,6 +74,9 @@ private fun UiDevice.displayDensity(): Float =
 
 // The tag in feature:media (MediaViewerScreen.kt).
 private const val MEDIA_VIEWER = "media_viewer"
+
+// The tag of the viewer's bottom bar, shown once its way in has ended (feature:media, OpenMediaTraceEffect.kt).
+private const val MEDIA_VIEWER_SETTLED = "media_viewer_settled"
 
 // The tag of core:ui's OverlayHost while an overlay is drawn, until its way out ended (OverlayNavigator.kt).
 private const val OVERLAY = "overlay"

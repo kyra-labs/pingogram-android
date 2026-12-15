@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 
 /**
  * What the viewer leaves until its way in has settled (`docs/audit/smoothness-audit-2026-12.md`, F8 and F10): the
- * player's surface, and the pages beside the shown one.
+ * player's surface, the pages beside the shown one, and the bottom bar that `OpenMediaBenchmark` waits for.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -76,6 +76,16 @@ class ViewerEnterTest {
 
         settle()
         nextPage().assertExists()
+    }
+
+    @Test
+    fun `the tag the benchmark waits for shows once the way in has settled`() {
+        comeIn(MediaPreviewData.photo)
+
+        composeRule.onNodeWithTag(MEDIA_VIEWER_SETTLED_TEST_TAG, useUnmergedTree = true).assertDoesNotExist()
+
+        settle()
+        composeRule.onNodeWithTag(MEDIA_VIEWER_SETTLED_TEST_TAG, useUnmergedTree = true).assertExists()
     }
 
     /** The page after the photo's, by its description, which starts with its kind and position. */

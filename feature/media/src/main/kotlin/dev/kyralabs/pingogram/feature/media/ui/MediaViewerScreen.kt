@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -289,7 +290,8 @@ private fun ViewerContent(
 
 /**
  * The chrome's bars, shown while [visible], fading in on the default and out on the fast effects spring, and with
- * the background while a gesture closes the viewer (on a page [height] pixels tall).
+ * the background while a gesture closes the viewer (on a page [height] pixels tall). With [afterEnter] they wait for
+ * the way in to end, and carry [MEDIA_VIEWER_SETTLED_TEST_TAG].
  */
 @Composable
 internal fun Chrome(
@@ -306,9 +308,10 @@ internal fun Chrome(
     val motionScheme = MaterialTheme.motionScheme
     val visibleState = remember { MutableTransitionState(visible && !afterEnter) }
     visibleState.targetState = visible
+    val settledTag = if (afterEnter) Modifier.testTag(MEDIA_VIEWER_SETTLED_TEST_TAG) else Modifier
     AnimatedVisibility(
         visibleState = visibleState,
-        modifier = modifier.graphicsLayer { alpha = 1f - dismiss.fraction(height) },
+        modifier = modifier.then(settledTag).graphicsLayer { alpha = 1f - dismiss.fraction(height) },
         enter = fadeIn(motionScheme.defaultEffectsSpec()),
         exit = fadeOut(motionScheme.fastEffectsSpec()),
     ) {
