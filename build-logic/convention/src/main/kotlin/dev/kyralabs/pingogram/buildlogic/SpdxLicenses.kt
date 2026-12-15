@@ -60,6 +60,12 @@ object SpdxLicenses {
                 url = "https://www.gnu.org/licenses/lgpl-3.0.html",
                 names = listOf("GNU Lesser General Public License v3.0", "LGPL-3.0"),
             ),
+            // Checker Framework's annotations (org.checkerframework:checker-qual), which CameraX brings in.
+            SpdxLicense(
+                id = "MIT",
+                name = "MIT License",
+                url = "https://opensource.org/licenses/MIT",
+            ),
             // The third-party code inside the call engine's library, each under its own license, as NTgCalls lists
             // it (its THIRD_PARTY_NOTICES.md at the pinned commit): not one SPDX license, hence the LicenseRef- form.
             SpdxLicense(
