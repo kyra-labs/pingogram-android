@@ -1,7 +1,7 @@
 -- Where the freeze at the start of each opening and closing of the media viewer goes, in a trace recorded with
 -- tools/perfetto/media-viewer.sh (docs/PERFORMANCE.md §9, "Opening and closing media"; ADR 0052). Run each numbered
--- SELECT on its own, after the two views: trace_processor_shell -q prints only the last SELECT of a file. Or paste the
--- views and one query at a time into the "Query (SQL)" page of https://ui.perfetto.dev.
+-- SELECT on its own, after the two views (and, for 6 and 7, the third): trace_processor_shell -q prints only the last
+-- SELECT of a file. Or paste the views and one query at a time into the "Query (SQL)" page of https://ui.perfetto.dev.
 -- "Window" = from the input that started it (the tap's or back's deliverInputEvent on the main thread) until 100 ms
 -- after the first frame of its transform (overlayEnter / overlayExit), so a long first frame of the transform counts.
 
@@ -127,3 +127,88 @@ JOIN process USING (upid)
 WHERE process.name LIKE 'dev.kyralabs.pingogram%' AND thread.is_main_thread
 GROUP BY g.kind, ts.state
 ORDER BY g.kind, ms DESC;
+
+-- 6. The transform's own first frames, aligned on its start rather than on the input: frame 0 is the first main-thread
+--    frame that starts at or after the transform's first (overlayEnter / overlayExit began in frame -1, which set its
+--    target), so the same row compares the same moment of the transform across builds. Per opening and closing: the
+--    main thread's doFrame, the RenderThread's longest draw from that frame's start until 8 ms after it ended (as in 2),
+--    and the frame timeline's verdict for it (matched by its vsync id; empty before Android 12).
+DROP VIEW IF EXISTS mv_transform_frame;
+CREATE VIEW mv_transform_frame AS
+SELECT
+  g.gap_id,
+  g.kind,
+  ROW_NUMBER() OVER (PARTITION BY g.gap_id ORDER BY f.ts) - 2 AS idx,
+  f.ts,
+  f.dur AS main_dur,
+  (SELECT MAX(d.dur) FROM mv_slice AS d WHERE NOT d.main AND d.depth = 0 AND d.name GLOB 'DrawFrame*'
+     AND d.ts >= f.ts AND d.ts < f.ts + f.dur + 8000000) AS render_dur,
+  (SELECT MAX(a.dur) FROM actual_frame_timeline_slice AS a JOIN process AS p USING (upid)
+   WHERE p.name LIKE 'dev.kyralabs.pingogram%' AND a.name = SUBSTR(f.name, 23)) AS frame_dur,
+  (SELECT GROUP_CONCAT(DISTINCT a.jank_type) FROM actual_frame_timeline_slice AS a JOIN process AS p USING (upid)
+   WHERE p.name LIKE 'dev.kyralabs.pingogram%' AND a.name = SUBSTR(f.name, 23)) AS jank_type
+FROM mv_gap AS g
+JOIN mv_slice AS f ON f.main AND f.depth = 0 AND f.name LIKE 'Choreographer#doFrame %'
+  AND f.ts < g.transform_ts + 2000000000
+  AND f.ts >= (SELECT MAX(p.ts) FROM mv_slice AS p WHERE p.main AND p.depth = 0
+               AND p.name LIKE 'Choreographer#doFrame %' AND p.ts <= g.transform_ts)
+WHERE g.transform_ts IS NOT NULL;
+
+SELECT
+  kind,
+  DENSE_RANK() OVER (PARTITION BY kind ORDER BY gap_id) AS n,
+  idx AS frame,
+  ROUND(main_dur / 1e6, 1) AS main_ms,
+  ROUND(render_dur / 1e6, 1) AS render_ms,
+  ROUND(frame_dur / 1e6, 1) AS frame_ms,
+  jank_type
+FROM mv_transform_frame
+WHERE idx BETWEEN -1 AND 4
+ORDER BY kind, gap_id, idx;
+
+-- 6b. The same frames across all openings (then closings): average and worst on both threads, and how many the frame
+--     timeline called late with which kinds of jank.
+SELECT
+  kind,
+  idx AS frame,
+  COUNT(*) AS samples,
+  ROUND(AVG(main_dur) / 1e6, 1) AS main_avg_ms,
+  ROUND(MAX(main_dur) / 1e6, 1) AS main_max_ms,
+  ROUND(AVG(render_dur) / 1e6, 1) AS render_avg_ms,
+  ROUND(MAX(render_dur) / 1e6, 1) AS render_max_ms,
+  SUM(CASE WHEN jank_type IS NOT NULL AND jank_type != 'None' THEN 1 ELSE 0 END) AS late,
+  GROUP_CONCAT(DISTINCT CASE WHEN jank_type != 'None' THEN jank_type END) AS jank_types
+FROM mv_transform_frame
+WHERE idx BETWEEN -1 AND 4
+GROUP BY kind, idx
+ORDER BY kind, idx;
+
+-- 7. The longest main-thread frame of each whole transform (overlayEnter / overlayExit, its first section after the
+--    input): how long the section ran, which frame of it (counted as in 6) was the longest, and that frame's
+--    RenderThread draw and jank.
+SELECT
+  kind,
+  n,
+  section_ms,
+  frame,
+  main_ms,
+  render_ms,
+  jank_type
+FROM (
+  SELECT
+    t.kind,
+    DENSE_RANK() OVER (PARTITION BY t.kind ORDER BY t.gap_id) AS n,
+    ROUND(s.dur / 1e6, 1) AS section_ms,
+    t.idx AS frame,
+    ROUND(t.main_dur / 1e6, 1) AS main_ms,
+    ROUND(t.render_dur / 1e6, 1) AS render_ms,
+    t.jank_type,
+    ROW_NUMBER() OVER (PARTITION BY t.gap_id ORDER BY t.main_dur DESC) AS rank
+  FROM mv_transform_frame AS t
+  JOIN mv_gap AS g USING (gap_id)
+  JOIN slice AS s ON s.ts = g.transform_ts
+    AND s.name = CASE g.kind WHEN 'open' THEN 'overlayEnter' ELSE 'overlayExit' END
+  WHERE t.idx >= 0 AND t.ts < s.ts + s.dur
+)
+WHERE rank = 1
+ORDER BY kind, n;

@@ -772,12 +772,13 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   Compose's phases), the RenderThread's (time waiting for the GPU is the cost of offscreen layers and blur effects) and
   the CPU time per thread. `media-viewer-gaps.sql` looks at the start of each opening and closing (ADR 0052): the
   time from the tap or back to the transform's first frame, the frames drawn before it, and each frame of the first
-  100 ms on both threads, with what the main thread and the RenderThread did in it; run its numbered queries one at a
-  time. On the JVM, `:app`'s `MediaViewerTransitionTest` steps the opening and the closing frame by
-  frame above a conversation and prints what composed in each with the main thread's CPU time per frame; with
-  `-Ppingogram.jfr` its printed times place the recording's samples, and the system property
-  `pingogram.mediaTransitionRepeats` (set through a Gradle init script's `systemProperty` on the test task) repeats
-  the opening for more of them.
+  100 ms on both threads, with what the main thread and the RenderThread did in it, and the transform's own first
+  frames counted from its start (both threads and the frame timeline's jank), so builds whose transforms start after
+  a different number of frames compare the same moment; run its numbered queries one at a time. On the JVM, `:app`'s
+  `MediaViewerTransitionTest` steps the opening and the closing frame by frame above a conversation and prints what
+  composed in each with the main thread's CPU time per frame; with `-Ppingogram.jfr` its printed times place the
+  recording's samples, and the system property `pingogram.mediaTransitionRepeats` (set through a Gradle init script's
+  `systemProperty` on the test task) repeats the opening for more of them.
   - **Before and after the review's fixes, on the JVM** (2026-11-07, `MediaViewerTransitionTest`, six openings and
     closings in one JVM, the mean of repeats 2–6 over two runs each, the shared build machine). Main thread CPU per
     frame:
