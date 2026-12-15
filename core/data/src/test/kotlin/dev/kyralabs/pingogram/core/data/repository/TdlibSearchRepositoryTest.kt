@@ -310,7 +310,14 @@ class TdlibSearchRepositoryTest {
             client.on(TdApi.SearchPublicChats::class, chats(30))
             val repository = repository()
 
-            assertEquals(listOf(1L), repository.searchChats("game", ChatSearchFilter.Bots).toList().last().ids())
+            assertEquals(
+                listOf(1L),
+                repository
+                    .searchChats("game", ChatSearchFilter.Bots)
+                    .toList()
+                    .last()
+                    .ids(),
+            )
             assertEquals(listOf(30L), repository.searchPublicChats("game", ChatSearchFilter.Bots).ids())
             val filters =
                 listOf(
