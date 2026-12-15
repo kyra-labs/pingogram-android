@@ -21,10 +21,11 @@ import kotlinx.coroutines.flow.flow
 /**
  * [SearchRepository] for the tests of [SearchViewModel] and [NewChatViewModel]: each search answers with its handler,
  * finding nothing by default, and every call is recorded ([calls]) as `chats:<query>`, `contacts:<query>`,
- * `public:<query>` (`chats` and `public` with `:Channels` or `:Bots` after them for channels or bots only), `messages:<query>:<offset>`
- * (with `:<filter>` after it for photos and videos or links), `postLimits:<query>`, `posts:<query>:<offset>`,
- * `allContacts`, `allChannels`, `apps`, `popularApps:<offset>`, `recents`, `top`, `add:<id>`, `remove:<id>` or `clear`; calls cancelled while they
- * wait are recorded in [cancelled] too. The recent chats are a list the changes act on.
+ * `public:<query>` (`chats` and `public` with `:Channels` or `:Bots` after them for channels or bots only),
+ * `messages:<query>:<offset>` (with `:<filter>` after it for photos and videos or links), `postLimits:<query>`,
+ * `posts:<query>:<offset>`, `allContacts`, `allChannels`, `apps`, `popularApps:<offset>`, `recents`, `top`,
+ * `add:<id>`, `remove:<id>` or `clear`; calls cancelled while they wait are recorded in [cancelled] too. The recent
+ * chats are a list the changes act on.
  */
 class FakeSearchRepository : SearchRepository {
     val calls = mutableListOf<String>()
