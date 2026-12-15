@@ -413,6 +413,10 @@ private fun emptyTab(filter: SearchFilter): Pair<String, String> {
                 R.string.search_no_channels_title to R.string.search_no_channels_body
             }
 
+            SearchFilter.Apps -> {
+                R.string.search_no_apps_title to R.string.search_no_apps_body
+            }
+
             SearchFilter.Contacts -> {
                 R.string.search_no_contacts_title to R.string.search_no_contacts_body
             }

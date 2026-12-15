@@ -114,7 +114,7 @@ class SearchTabRowTest {
         assertHalfwayBetween(label(SearchFilter.Contacts), label(SearchFilter.Posts))
 
         scrollTo(SearchFilter.Contacts.ordinal, -0.5f)
-        assertHalfwayBetween(label(SearchFilter.Contacts), label(SearchFilter.Channels))
+        assertHalfwayBetween(label(SearchFilter.Contacts), label(SearchFilter.Apps))
     }
 
     @Test

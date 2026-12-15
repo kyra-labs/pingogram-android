@@ -428,7 +428,7 @@ class SearchViewModelTest {
             val viewModel = searching("ada")
             assertTrue(viewModel.results.messages.canLoadMore)
 
-            send(viewModel, SearchEvent.LoadMoreMessages, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore, SearchEvent.LoadMore)
 
             assertTrue(viewModel.results.messages.isLoadingMore)
             assertEquals(listOf("messages:ada:null", "messages:ada:o1"), search.callsOf("messages"))
@@ -446,7 +446,7 @@ class SearchViewModelTest {
             search.onSearchMessages = { _, _ -> page(foundMessage(2, 10)) }
             val viewModel = searching("ada")
 
-            send(viewModel, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore)
 
             assertEquals(1, search.callsOf("messages").size)
         }
@@ -463,10 +463,10 @@ class SearchViewModelTest {
                 }
             }
             val viewModel = searching("ada")
-            send(viewModel, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore)
             assertEquals(DomainError.Network, viewModel.results.messages.moreError)
 
-            send(viewModel, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore)
             assertEquals(2, search.callsOf("messages").size)
 
             send(viewModel, SearchEvent.Retry)
@@ -487,7 +487,7 @@ class SearchViewModelTest {
             }
             val viewModel = searching("ada")
 
-            send(viewModel, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore)
 
             assertEquals(listOf(2L to 10L, 2L to 9L), viewModel.results.messages.ids())
         }

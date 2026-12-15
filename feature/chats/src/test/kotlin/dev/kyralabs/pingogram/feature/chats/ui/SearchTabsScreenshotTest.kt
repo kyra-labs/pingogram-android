@@ -75,6 +75,12 @@ class SearchTabsScreenshotTest {
     fun channelsFoundDark() = capture("channelsFoundDark", SearchPreviewData.channelResults, ScreenshotVariant.Dark)
 
     @Test
+    fun appsLight() = capture("appsLight", SearchPreviewData.apps, ScreenshotVariant.Light)
+
+    @Test
+    fun appsDark() = capture("appsDark", SearchPreviewData.apps, ScreenshotVariant.Dark)
+
+    @Test
     fun noChannelsLight() = capture("noChannelsLight", SearchPreviewData.noChannels, ScreenshotVariant.Light)
 
     @OptIn(ExperimentalRoborazziApi::class)

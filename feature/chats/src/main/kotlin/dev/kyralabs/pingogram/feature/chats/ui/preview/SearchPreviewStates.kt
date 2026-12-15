@@ -19,6 +19,7 @@ internal class SearchPreviewStates : PreviewParameterProvider<SearchUiState> {
             "Channels" to SearchPreviewData.allChannels,
             "Channels found" to SearchPreviewData.channelResults,
             "No channels" to SearchPreviewData.noChannels,
+            "Apps" to SearchPreviewData.apps,
             "Posts offered" to SearchPreviewData.postsOffer,
             "Posts used up" to SearchPreviewData.postsExhausted,
             "Posts found" to SearchPreviewData.postsFound,

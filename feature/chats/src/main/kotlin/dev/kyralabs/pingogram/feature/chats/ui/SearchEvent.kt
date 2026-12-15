@@ -36,10 +36,13 @@ sealed interface SearchEvent {
     /** Empties the recent chats. */
     data object ClearRecents : SearchEvent
 
-    /** The list shows its end, or nearly: the next page of messages loads, if there is one and none is loading. */
-    data object LoadMoreMessages : SearchEvent
+    /**
+     * The list shows its end, or nearly: the next page of messages or popular apps loads, if there is one and none is
+     * loading.
+     */
+    data object LoadMore : SearchEvent
 
-    /** "Try again": every section that failed, and the page of messages that failed, search again. */
+    /** "Try again": every section that failed, and the page of messages or apps that failed, search again. */
     data object Retry : SearchEvent
 
     /** Searches the posts of public channels, spending one of the day's free searches. */

@@ -40,6 +40,7 @@ internal sealed interface SearchState {
         val messages: MessagePages = MessagePages(),
         val posts: PostGate = PostGate.None,
         val postLimits: PostLimits? = null,
+        val globalNext: GlobalPage = GlobalPage(),
     ) : SearchState {
         override fun toString() = "Results(chats=$chats, contacts=$contacts, global=$global, messages=$messages, …)"
     }
@@ -68,6 +69,16 @@ internal sealed interface PostGate {
         val error: DomainError,
     ) : PostGate
 }
+
+/**
+ * The page of popular apps after those in [SearchState.Results.global]: from [nextOffset] (null for none), loading
+ * ([isLoading]), or failed with [error].
+ */
+internal data class GlobalPage(
+    val nextOffset: String? = null,
+    val isLoading: Boolean = false,
+    val error: DomainError? = null,
+)
 
 /**
  * Telegram's limits of public post search as read at [readAt] (Unix time): [dailyFree] searches a day, [left] of them
@@ -122,9 +133,10 @@ internal data class MessagePages(
  *
  * - **Chats** follow [SearchRepository.searchChats]: the chats on the device, then those the server adds; the chats
  *   whose name on this phone matches ([localChats], `REQUIREMENTS.md` FR-X20) come first. Without a query, the
- *   Channels tab lists the channels of the chat lists ([SearchRepository.channels]) and no public ones.
- * - **Messages** load a page at a time: the first at once, the next on [loadMore] while there is one, never two at a
- *   time, and never after a page failed until [retry].
+ *   Channels tab lists the channels of the chat lists ([SearchRepository.channels]) and no public ones, the Apps tab
+ *   the user's bots ([SearchRepository.apps]), then the popular ones a page at a time ([SearchRepository.popularApps]).
+ * - **Messages**, and popular apps, load a page at a time: the first at once, the next on [loadMore] while there is
+ *   one, never two at a time, and never after a page failed until [retry].
  * - **Retry** searches the failed sections again, and loads the failed page of messages again.
  */
 internal class QuerySearch(
@@ -143,8 +155,10 @@ internal class QuerySearch(
         val nothing = SearchSection.Items(persistentListOf<Chat>())
         val searchesChats = filter.chats != null
         if (searchesChats) searchChats() else mutableState.update { it.copy(chats = nothing) }
-        // Public chats need a query: without one, the Channels tab lists only the user's channels.
-        if (searchesChats && query.isNotEmpty()) searchGlobal() else mutableState.update { it.copy(global = nothing) }
+        // Public chats need a query: without one, the Channels tab lists only the user's channels, the Apps tab
+        // popular apps.
+        val searchesGlobal = searchesChats && (query.isNotEmpty() || filter == SearchFilter.Apps)
+        if (searchesGlobal) searchGlobal() else mutableState.update { it.copy(global = nothing) }
         if (filter.searchesContacts) searchContacts() else mutableState.update { it.copy(contacts = nothing) }
         if (filter.messages != null) loadMessages() else mutableState.update { it.copy(messages = MessagePages.None) }
         if (filter == SearchFilter.Posts) checkPosts()
@@ -163,6 +177,7 @@ internal class QuerySearch(
         if (current.chats is SearchSection.Failed) searchChats()
         if (current.contacts is SearchSection.Failed) searchContacts()
         if (current.global is SearchSection.Failed) searchGlobal()
+        if (current.globalNext.error != null) loadPopularApps()
         if (current.posts is PostGate.Failed) checkPosts()
         if (current.messages.error != null) {
             if (filter == SearchFilter.Posts) {
@@ -173,8 +188,10 @@ internal class QuerySearch(
         }
     }
 
-    /** Loads the next page of messages, unless one loads, none is left, or the last one failed. */
+    /** Loads the next page of messages or popular apps, unless one loads, none is left, or the last one failed. */
     fun loadMore() {
+        val next = mutableState.value.globalNext
+        if (next.nextOffset != null && !next.isLoading && next.error == null) loadPopularApps()
         val pages = mutableState.value.messages
         if (!pages.hasNext || pages.isLoading || pages.error != null) return
         if (filter == SearchFilter.Posts) loadPosts() else loadMessages()
@@ -185,7 +202,7 @@ internal class QuerySearch(
         mutableState.update { it.copy(chats = SearchSection.Loading) }
         scope.launch {
             if (query.isEmpty()) {
-                val found = repository.channels()
+                val found = if (filter == SearchFilter.Apps) repository.apps() else repository.channels()
                 mutableState.update { it.copy(chats = found.toSection()) }
                 return@launch
             }
@@ -208,10 +225,45 @@ internal class QuerySearch(
 
     private fun searchGlobal() {
         val kind = filter.chats ?: return
+        if (query.isEmpty()) return loadPopularApps()
         mutableState.update { it.copy(global = SearchSection.Loading) }
         scope.launch {
             val found = repository.searchPublicChats(query, kind)
             mutableState.update { it.copy(global = found.toSection()) }
+        }
+    }
+
+    /** The first page of popular apps, or the page after those found; an app found again is not repeated. */
+    private fun loadPopularApps() {
+        val current = mutableState.value
+        val found = (current.global as? SearchSection.Items)?.items
+        val offset = if (found == null) "" else current.globalNext.nextOffset ?: return
+        mutableState.update {
+            if (found == null) {
+                it.copy(global = SearchSection.Loading)
+            } else {
+                it.copy(globalNext = it.globalNext.copy(isLoading = true, error = null))
+            }
+        }
+        scope.launch {
+            val page = repository.popularApps(offset)
+            mutableState.update { state ->
+                val before = (state.global as? SearchSection.Items)?.items.orEmpty()
+                when (page) {
+                    is Outcome.Success -> {
+                        val apps = (before + page.value.chats).distinctBy { it.id }.toPersistentList()
+                        state.copy(global = SearchSection.Items(apps), globalNext = GlobalPage(page.value.nextOffset))
+                    }
+
+                    is Outcome.Failure -> {
+                        if (found == null) {
+                            state.copy(global = SearchSection.Failed(page.error))
+                        } else {
+                            state.copy(globalNext = state.globalNext.copy(isLoading = false, error = page.error))
+                        }
+                    }
+                }
+            }
         }
     }
 

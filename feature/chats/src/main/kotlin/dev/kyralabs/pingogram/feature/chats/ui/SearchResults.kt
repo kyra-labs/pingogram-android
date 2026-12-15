@@ -65,14 +65,15 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Suggestions**: "Suggested", a row of the top people, then "Recent", the recent chats with a button to remove each
  *   and one to clear them all.
  * - **Results**: on the Chats tab, Chats, Contacts, Global search and Messages, each under its header; on the Channels
- *   tab with a query, Your channels and Global search; on another tab its one group (channels, contacts, posts,
+ *   tab with a query, Your channels and Global search; on the Apps tab, Your apps, then Popular apps without a query
+ *   and Global search with one; on another tab its one group (channels, contacts, posts,
  *   photos and videos, or links) without one, as the tab names it. Each group has its rows or its error
  *   ([SectionErrorSegment]); a section still searching or that found nothing is left out, as the progress indicator
  *   under the search field shows the search (`SearchScreen`). Message rows show the query's words highlighted.
  * - **Posts** (under [SearchFilter.Posts]): first a card that offers the search or says the day's free searches are
  *   used ([PostsPromptCard]), then the posts found as messages, and how many free searches are left.
- * - **Paging**: while more messages can load, it reports the end coming within [LOAD_MORE_THRESHOLD] entries
- *   ([SearchEvent.LoadMoreMessages]), again whenever entries were added and the end is still near.
+ * - **Paging**: while more messages or popular apps can load, it reports the end coming within [LOAD_MORE_THRESHOLD] entries
+ *   ([SearchEvent.LoadMore]), again whenever entries were added and the end is still near.
  *
  * Rows run no effects (`docs/PERFORMANCE.md` §4); their texts are mapped by the view model.
  */
@@ -107,7 +108,7 @@ internal fun SearchResultsList(
             is SearchContent.Results -> results(content, onEvent, style)
         }
     }
-    val canLoadMore = (content as? SearchContent.Results)?.messages?.canLoadMore == true
+    val canLoadMore = (content as? SearchContent.Results)?.canLoadMore == true
     val currentOnEvent by rememberUpdatedState(onEvent)
     LaunchedEffect(listState, canLoadMore) {
         if (!canLoadMore) return@LaunchedEffect
@@ -118,7 +119,7 @@ internal fun SearchResultsList(
             layout.totalItemsCount.takeIf { it > 0 && lastVisible >= it - 1 - LOAD_MORE_THRESHOLD }
         }.filterNotNull()
             .distinctUntilChanged()
-            .collect { currentOnEvent(SearchEvent.LoadMoreMessages) }
+            .collect { currentOnEvent(SearchEvent.LoadMore) }
     }
 }
 
@@ -189,11 +190,18 @@ private fun LazyListScope.results(
     val chats =
         when (content.filter) {
             SearchFilter.Channels -> R.string.search_section_your_channels
+            SearchFilter.Apps -> R.string.search_section_your_apps
             else -> R.string.search_section_chats
+        }
+    val global =
+        if (content.filter == SearchFilter.Apps && content.query.isEmpty()) {
+            R.string.search_section_popular_apps
+        } else {
+            R.string.search_section_global
         }
     chatSection(CHATS, title(chats), content.chats, onEvent, style)
     chatSection(CONTACTS, title(R.string.search_section_contacts), content.contacts, onEvent, style)
-    chatSection(GLOBAL, title(R.string.search_section_global), content.global, onEvent, style)
+    chatSection(GLOBAL, title(global), content.global, onEvent, style, content.globalMore.error)
     postsPrompt(content.posts, onEvent, style)
     messageSection(title(R.string.search_section_messages), content.messages, content.highlight, onEvent, style)
     content.postsLeft?.let { left ->
@@ -228,13 +236,17 @@ private fun LazyListScope.postsPrompt(
     }
 }
 
-/** A group of chats under its header; nothing while it searches or if it found none. */
+/**
+ * A group of chats under its header, ending with the next page's error ([moreError]) if it failed; nothing while it
+ * searches or if it found none.
+ */
 private fun LazyListScope.chatSection(
     key: String,
     @StringRes title: Int?,
     section: SearchSection<SearchChatItem>,
     onEvent: (SearchEvent) -> Unit,
     style: RowStyle,
+    moreError: DomainError? = null,
 ) {
     if (section is SearchSection.Loading || (section is SearchSection.Items && section.items.isEmpty())) return
     if (title != null) {
@@ -253,7 +265,7 @@ private fun LazyListScope.chatSection(
         }
 
         is SearchSection.Items -> {
-            val count = section.items.size
+            val count = section.items.size + if (moreError != null) 1 else 0
             itemsIndexed(
                 items = section.items,
                 key = { _, item -> "$key:${item.id}" },
@@ -265,6 +277,16 @@ private fun LazyListScope.chatSection(
                     onClick = { onEvent(SearchEvent.OpenChat(item.id)) },
                     modifier = Modifier.row(this, style),
                 )
+            }
+            if (moreError != null) {
+                item(key = "$key:$MORE_ERROR", contentType = ERROR) {
+                    SectionErrorSegment(
+                        error = moreError,
+                        onRetry = { onEvent(SearchEvent.Retry) },
+                        modifier = Modifier.row(this, style),
+                        shapes = ListItemDefaults.segmentedShapes(count - 1, count),
+                    )
+                }
             }
         }
     }

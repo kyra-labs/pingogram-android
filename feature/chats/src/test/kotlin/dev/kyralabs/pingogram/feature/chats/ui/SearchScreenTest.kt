@@ -13,6 +13,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.R
@@ -191,7 +193,7 @@ class SearchScreenTest {
     fun `a list that shows its end while more messages can load asks for them`() {
         setScreen(SearchPreviewData.results)
 
-        assertTrue(SearchEvent.LoadMoreMessages in events)
+        assertTrue(SearchEvent.LoadMore in events)
     }
 
     @Test
@@ -200,7 +202,8 @@ class SearchScreenTest {
 
         SearchFilter.entries.forEach { filter -> composeRule.onNode(tab(filter)).assertExists() }
         composeRule.onNode(tab(SearchFilter.Chats)).assertIsSelected()
-        composeRule.onNode(tab(SearchFilter.Media)).performClick()
+        // The row scrolls: Media starts past the window's edge.
+        composeRule.onNode(tab(SearchFilter.Media)).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNode(tab(SearchFilter.Media)).assertIsSelected()
@@ -288,6 +291,18 @@ class SearchScreenTest {
         composeRule.onNode(tab(SearchFilter.Channels)).assertIsSelected()
         composeRule.onAllNodes(isHeading).assertCountEquals(0)
         composeRule.onNodeWithText("Analytical Society", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the Apps tab heads the user's apps and the popular ones, and offers to retry a failed page`() {
+        setScreen(SearchPreviewData.apps)
+
+        composeRule.onNode(tab(SearchFilter.Apps)).assertIsSelected()
+        listOf(R.string.search_section_your_apps, R.string.search_section_popular_apps).forEach {
+            composeRule.onNode(hasText(string(it)) and isHeading).assertExists()
+        }
+        composeRule.onAllNodes(isHeading).assertCountEquals(2)
+        composeRule.onNodeWithText(string(R.string.search_retry)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
