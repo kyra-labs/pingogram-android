@@ -238,6 +238,7 @@ internal fun ChatsListDetail(
                             },
                             twoPanes = twoPanes,
                             searchBackEnabled = !navigator.canNavigateBack(BACK_BEHAVIOR),
+                            onOpenMiniApp = onOpenMiniApp,
                         ) {
                             ChatListPane(
                                 onOpenArchive = onOpenArchive,
@@ -418,7 +419,8 @@ private fun backUnless(
  * the effects springs. Search gets this crossfade's animated visibility scope, so the search button grows into it; the
  * list keeps the destination's, which its "New chat" button grows out of. With [twoPanes] search sits in the pane's
  * rounded container; system back closes it while [searchBackEnabled], the list showing through with the gesture's
- * progress ([rememberSeekableSteps]). Its results open through [onOpenChat] and [onOpenMessage].
+ * progress ([rememberSeekableSteps]). Its results open through [onOpenChat] and [onOpenMessage], an app's "Open" through
+ * [onOpenMiniApp].
  */
 @Suppress("LongParameterList") // Search, where its results open, the panes, back, and the list.
 @Composable
@@ -428,6 +430,7 @@ private fun SearchOrList(
     onOpenMessage: (chatId: Long, messageId: Long) -> Unit,
     twoPanes: Boolean,
     searchBackEnabled: Boolean,
+    onOpenMiniApp: ((MiniAppRoute) -> Unit)?,
     list: @Composable () -> Unit,
 ) {
     val motionScheme = MaterialTheme.motionScheme
@@ -453,6 +456,7 @@ private fun SearchOrList(
                     onOpenChat = onOpenChat,
                     onOpenMessage = onOpenMessage,
                     shape = if (twoPanes) MaterialTheme.shapes.extraLarge else FullBleedShape,
+                    onOpenMiniApp = onOpenMiniApp,
                 )
             }
         } else {

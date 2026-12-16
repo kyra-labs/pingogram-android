@@ -57,6 +57,7 @@ import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToNewStory
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToStoryViewer
 import dev.kyralabs.pingogram.feature.miniapp.navigation.miniAppScreen
+import dev.kyralabs.pingogram.feature.miniapp.navigation.navigateToMiniApp
 import dev.kyralabs.pingogram.ui.ChatsListDetail
 import dev.kyralabs.pingogram.widget.widgetChatPicker
 import dev.kyralabs.pingogram.widget.widgetReply
@@ -249,6 +250,7 @@ private fun NavGraphBuilder.mainGraph(
             onOpenMessage = { chatId, messageId ->
                 navController.navigateToChat(chatId, messageId, inPane = besideList.value)
             },
+            onOpenMiniApp = navController::navigateToMiniApp,
         )
         archive(navController, openChat)
         newChatScreens(navController)
