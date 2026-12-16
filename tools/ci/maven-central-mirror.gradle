@@ -31,7 +31,12 @@ beforeSettings { settings ->
     settings.pluginManagement.repositories.gradlePluginPortal {
         content { notFromMavenCentral(it) }
     }
+    // The same for dependencies: build-logic declares Maven Central before the portal, and asked Maven Central for
+    // ktlint-gradle, which only the portal has; a 429 there ended the build before the portal was asked.
     configure(settings.dependencyResolutionManagement.repositories)
+    settings.dependencyResolutionManagement.repositories.gradlePluginPortal {
+        content { notFromMavenCentral(it) }
+    }
 }
 // Robolectric downloads its android-all jars itself, from gcp.mirrors.maven.org, which rate-limits shared addresses too.
 allprojects {
