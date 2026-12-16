@@ -238,7 +238,7 @@ private fun LazyListScope.postsPrompt(
 
 /**
  * A group of chats under its header, ending with the next page's error ([moreError]) if it failed; nothing while it
- * searches or if it found none.
+ * searches or if it found none. An app the Apps tab can open ([SearchChatItem.miniAppBotId]) ends its row with "Open".
  */
 private fun LazyListScope.chatSection(
     key: String,
@@ -276,6 +276,7 @@ private fun LazyListScope.chatSection(
                     shapes = ListItemDefaults.segmentedShapes(index, count),
                     onClick = { onEvent(SearchEvent.OpenChat(item.id)) },
                     modifier = Modifier.row(this, style),
+                    onOpenApp = item.miniAppBotId?.let { bot -> { onEvent(SearchEvent.OpenMiniApp(item.id, bot)) } },
                 )
             }
             if (moreError != null) {

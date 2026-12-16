@@ -5,17 +5,23 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.FoundChats
+import dev.kyralabs.pingogram.core.domain.model.UserType
+import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
+import dev.kyralabs.pingogram.core.testing.FakeCheckMainMiniApp
 import dev.kyralabs.pingogram.core.testing.FakeLocalChatNamesRepository
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.ME
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.NOW
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.chat
+import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.user
 import dev.kyralabs.pingogram.feature.chats.ui.FakeSearchRepository.Companion.found
 import dev.kyralabs.pingogram.feature.chats.ui.SearchViewModel.Companion.DEBOUNCE_MILLIS
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -35,12 +41,14 @@ import java.util.Locale
 
 /**
  * Global search's Apps tab ([SearchFilter.Apps]): the user's bots and the popular apps before anything is typed, the
- * popular apps' pages and their failures, and bots only once a query is typed.
+ * popular apps' pages and their failures, bots only once a query is typed, and an app's "Open", which opens its main
+ * Mini App only where the shared check lets it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchAppsTest {
     private val search = FakeSearchRepository()
     private val users = FakeUserRepository().apply { myUserId.value = ME }
+    private val checkMainMiniApp = FakeCheckMainMiniApp()
 
     @BeforeEach
     fun setUp() {
@@ -63,6 +71,7 @@ class SearchAppsTest {
                 chatLock = FakeChatLockRepository(),
                 localChatNames = FakeLocalChatNamesRepository(),
                 chatRepository = FakeChatRepository(),
+                checkMainMiniApp = checkMainMiniApp,
                 clock = FakeWallClock(NOW),
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
@@ -87,6 +96,15 @@ class SearchAppsTest {
     private val SearchViewModel.results get() = uiState.value.content as SearchContent.Results
 
     private fun SearchSection<SearchChatItem>.ids() = (this as SearchSection.Items).items.map { it.id }
+
+    private fun SearchSection<SearchChatItem>.miniAppBots() =
+        (this as SearchSection.Items).items.map { it.miniAppBotId }
+
+    private fun TestScope.effectsOf(viewModel: SearchViewModel): List<SearchEffect> {
+        val effects = mutableListOf<SearchEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.effects.toList(effects) }
+        return effects
+    }
 
     private fun page(
         vararg chats: Chat,
@@ -181,5 +199,49 @@ class SearchAppsTest {
             assertEquals(listOf(3L), viewModel.results.chats.ids())
             assertEquals(listOf(5L), viewModel.results.global.ids())
             assertFalse(viewModel.results.canLoadMore)
+        }
+
+    @Test
+    fun `only the Apps tab offers Open, for bots with a main Mini App`() =
+        runTest {
+            users.setUsers(
+                user(3, type = UserType.Bot).copy(hasMainMiniApp = true),
+                user(4, type = UserType.Bot),
+                user(5, type = UserType.Bot).copy(hasMainMiniApp = true),
+            )
+            search.onSearchChats = { flowOf(found(chat(3), chat(4))) }
+            search.onSearchPublicChats = { found(chat(5)) }
+            val viewModel = apps("game")
+            assertEquals(listOf(3L, null), viewModel.results.chats.miniAppBots())
+            assertEquals(listOf(5L), viewModel.results.global.miniAppBots())
+
+            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Chats))
+
+            assertEquals(listOf(null, null), viewModel.results.chats.miniAppBots())
+        }
+
+    @Test
+    fun `Open with Mini Apps off, as by default, says so and opens nothing`() =
+        runTest {
+            val viewModel = apps()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, SearchEvent.OpenMiniApp(chatId = 3, botUserId = 3))
+
+            assertEquals(listOf(3L), checkMainMiniApp.asked)
+            assertEquals(listOf<SearchEffect>(SearchEffect.MiniAppRefused(MiniAppCheck.MiniAppsOff)), effects)
+        }
+
+    @Test
+    fun `Open opens the Mini App where the check lets it, titled with the bot's name`() =
+        runTest {
+            checkMainMiniApp.answer = MiniAppCheck.Open("Weather")
+            val viewModel = apps()
+            val effects = effectsOf(viewModel)
+
+            send(viewModel, SearchEvent.OpenMiniApp(chatId = 3, botUserId = 3))
+
+            val route = MiniAppRoute(3, 3, MiniAppRoute.SOURCE_MAIN, botName = "Weather")
+            assertEquals(listOf<SearchEffect>(SearchEffect.OpenMiniApp(route)), effects)
         }
 }

@@ -13,6 +13,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import dev.kyralabs.pingogram.core.navigation.ArchiveRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.NewChannelDetailsRoute
 import dev.kyralabs.pingogram.core.navigation.NewChannelMembersRoute
 import dev.kyralabs.pingogram.core.navigation.NewChannelRoute
@@ -270,13 +271,14 @@ private inline fun <reified VM : ViewModel, reified G : Any> flowViewModel(
  * Adds global search, [SearchDestination], to the graph: the full-screen search of compact and medium windows
  * (`docs/DESIGN_SYSTEM.md` §6 "Global search"), which the app's search button grows into (a container transform
  * through the app's shared transition scope, [state]); [onBack] leaves it. A chat it found calls [onOpenChat] with its
- * id, a message it found [onOpenMessage] with its chat and its id.
+ * id, a message it found [onOpenMessage] with its chat and its id, an app's "Open" [onOpenMiniApp] with its Mini App.
  */
 fun NavGraphBuilder.searchScreen(
     state: GlobalSearchState,
     onBack: () -> Unit,
     onOpenChat: (chatId: Long) -> Unit,
     onOpenMessage: (chatId: Long, messageId: Long) -> Unit,
+    onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
 ) {
     composable<SearchDestination> {
         ProvideNavAnimatedVisibilityScope(this) {
@@ -285,6 +287,7 @@ fun NavGraphBuilder.searchScreen(
                 onOpenChat = onOpenChat,
                 onOpenMessage = onOpenMessage,
                 modifier = Modifier.searchTransform(state, FullBleedShape),
+                onOpenMiniApp = onOpenMiniApp,
             )
         }
     }

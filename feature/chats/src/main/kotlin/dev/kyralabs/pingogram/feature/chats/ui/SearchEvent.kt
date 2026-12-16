@@ -1,6 +1,9 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 
 /** What the user does on the search screen, sent to [SearchViewModel.onEvent]. */
 sealed interface SearchEvent {
@@ -20,6 +23,15 @@ sealed interface SearchEvent {
     /** A chat, contact, public chat, recent chat or person was tapped: it opens, and joins the recent chats. */
     data class OpenChat(
         val chatId: Long,
+    ) : SearchEvent
+
+    /**
+     * An app's "Open" in the Apps tab: bot [botUserId]'s main Mini App opens from chat [chatId] where it may
+     * ([CheckMainMiniApp]); otherwise a snackbar says why not.
+     */
+    data class OpenMiniApp(
+        val chatId: Long,
+        val botUserId: Long,
     ) : SearchEvent
 
     /** A message result was tapped: its conversation opens at it. */
@@ -60,6 +72,16 @@ sealed interface SearchEffect {
     data class OpenMessage(
         val chatId: Long,
         val messageId: Long,
+    ) : SearchEffect
+
+    /** Open the Mini App screen ([route]), which asks before anything loads. */
+    data class OpenMiniApp(
+        val route: MiniAppRoute,
+    ) : SearchEffect
+
+    /** Why the Mini App did not open: a snackbar says so, with "Settings" or "Update" where they help. */
+    data class MiniAppRefused(
+        val refusal: MiniAppCheck.Refusal,
     ) : SearchEffect
 
     /** Changing the recent chats failed: a snackbar shows the error's text. */

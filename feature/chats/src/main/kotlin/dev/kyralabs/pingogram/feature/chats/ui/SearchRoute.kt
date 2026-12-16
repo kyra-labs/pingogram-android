@@ -15,6 +15,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
+import dev.kyralabs.pingogram.core.ui.component.rememberMiniAppRefusalSnackbar
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import kotlinx.coroutines.Job
@@ -24,7 +26,8 @@ import kotlinx.coroutines.launch
  * Global search, pushed above the tabs: hoists its [SearchViewModel] and the search field's text (saved, so the query
  * survives rotation and process death, as the view model's copy does), and focuses the field once, on entry, which
  * opens the keyboard; back from a conversation it opened, the keyboard stays closed. A chat result calls
- * [onOpenChat], a message result [onOpenMessage]; [onBack] leaves.
+ * [onOpenChat], a message result [onOpenMessage], an app's "Open" [onOpenMiniApp] where its Mini App may open (else a
+ * snackbar says why not); [onBack] leaves.
  */
 @Composable
 internal fun SearchRoute(
@@ -32,6 +35,7 @@ internal fun SearchRoute(
     onOpenChat: (chatId: Long) -> Unit,
     onOpenMessage: (chatId: Long, messageId: Long) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -49,6 +53,8 @@ internal fun SearchRoute(
     val showErrorDetails = isDebuggable()
     val currentOnOpenChat by rememberUpdatedState(onOpenChat)
     val currentOnOpenMessage by rememberUpdatedState(onOpenMessage)
+    val currentOnOpenMiniApp by rememberUpdatedState(onOpenMiniApp)
+    val showRefusal = rememberMiniAppRefusalSnackbar(snackbarHostState)
     LaunchedEffect(viewModel) {
         var snackbar: Job? = null
         viewModel.effects.collect { effect ->
@@ -59,6 +65,15 @@ internal fun SearchRoute(
 
                 is SearchEffect.OpenMessage -> {
                     currentOnOpenMessage(effect.chatId, effect.messageId)
+                }
+
+                is SearchEffect.OpenMiniApp -> {
+                    currentOnOpenMiniApp?.invoke(effect.route)
+                }
+
+                is SearchEffect.MiniAppRefused -> {
+                    snackbar?.cancel()
+                    snackbar = launch { showRefusal(effect.refusal) }
                 }
 
                 is SearchEffect.ShowError -> {

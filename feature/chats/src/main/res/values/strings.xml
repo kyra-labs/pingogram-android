@@ -236,6 +236,10 @@
     <!-- Recent searches: the button that empties them, and the button that removes one (%1$s is its name). -->
     <string name="search_clear_recents">Clear all</string>
     <string name="search_remove_recent">Remove %1$s from recent searches</string>
+    <!-- The Apps tab's button at the end of an app's row, which opens its Mini App; short, it sits beside the name -->
+    <string name="search_open_app">Open</string>
+    <!-- What screen readers say for that button; %1$s is the app's name -->
+    <string name="search_open_app_description">Open %1$s</string>
     <!-- The second line of a result: a username, or how many members or subscribers ("1,204"). -->
     <string name="search_username" translatable="false">\@%1$s</string>
     <plurals name="search_members">

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -45,6 +47,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.MatchHighlight
 import dev.kyralabs.pingogram.core.ui.text.TextBlocksLayout
+import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.core.ui.text.textBlocks
@@ -88,8 +91,8 @@ internal fun SearchChatRow(
 /**
  * A chat, contact, public chat or recent chat in search's results (`docs/DESIGN_SYSTEM.md` §6, "Global search"): what
  * [SearchChatRow] shows, as a [SegmentedListItem] of its section's group, its corners from its place there ([shapes]),
- * on the segmented list item's container. Screen readers hear it as one, and the remove button ([onRemove]) on its
- * own.
+ * on the segmented list item's container. An app's ends with "Open" where [onOpenApp] is given (the Apps tab), which
+ * opens its main Mini App. Screen readers hear the row as one, and the remove or "Open" button on its own.
  */
 @Composable
 internal fun SearchChatSegment(
@@ -98,6 +101,7 @@ internal fun SearchChatSegment(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onRemove: (() -> Unit)? = null,
+    onOpenApp: (() -> Unit)? = null,
 ) {
     val title = item.title.resolve()
     val subtitle = item.subtitle?.resolve()
@@ -108,7 +112,7 @@ internal fun SearchChatSegment(
         shapes = shapes,
         modifier = modifier.semantics { contentDescription = description },
         leadingContent = { ChatAvatar(item, title, colors.containerColor) },
-        trailingContent = chatTrailing(title, onRemove),
+        trailingContent = onOpenApp?.let { open -> { OpenAppButton(title, open) } } ?: chatTrailing(title, onRemove),
         supportingContent = subtitle?.let { text -> { ChatSubtitle(text) } },
         // Material tops the avatar and the end in rows past a height meant for three lines; a chat's row has two at
         // most, however large the font, so they stay centred as at 100%.
@@ -148,6 +152,22 @@ internal fun RemoveRecentButton(
             painter = painterResource(UiR.drawable.ic_close),
             contentDescription = stringResource(R.string.search_remove_recent, title),
         )
+    }
+}
+
+/** An app's "Open" (`docs/DESIGN_SYSTEM.md` §6, "Global search", Apps): opens app [title]'s main Mini App. */
+@Composable
+private fun OpenAppButton(
+    title: String,
+    onOpen: () -> Unit,
+) {
+    val description = stringResource(R.string.search_open_app_description, title.bidiIsolated())
+    FilledTonalButton(
+        onClick = onOpen,
+        shapes = ButtonDefaults.shapes(),
+        modifier = Modifier.semantics { contentDescription = description },
+    ) {
+        Text(stringResource(R.string.search_open_app))
     }
 }
 

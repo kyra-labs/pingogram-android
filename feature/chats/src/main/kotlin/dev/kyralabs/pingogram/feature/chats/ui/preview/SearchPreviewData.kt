@@ -40,6 +40,7 @@ internal object SearchPreviewData {
         badge: TitleBadge? = null,
         isMuted: Boolean = false,
         shape: AvatarShape = AvatarShape.Circle,
+        miniAppBotId: Long? = null,
     ) = SearchChatItem(
         id = id,
         title = UiText.Plain(title),
@@ -51,6 +52,7 @@ internal object SearchPreviewData {
         isMuted = isMuted,
         subtitle = subtitle,
         avatarShape = shape,
+        miniAppBotId = miniAppBotId,
     )
 
     private fun username(name: String) = UiText.resource(R.string.search_username, name)
@@ -331,7 +333,10 @@ internal object SearchPreviewData {
     /** The Channels tab without a query, for a user in no channel. */
     val noChannels = channels(query = "", mine = persistentListOf())
 
-    /** The Apps tab without a query: the user's bots, then popular apps; the next page of those failed. */
+    /**
+     * The Apps tab without a query: the user's bots, then popular apps, those with a main Mini App ending with "Open";
+     * the next page of those failed.
+     */
     val apps =
         SearchUiState(
             content =
@@ -341,7 +346,7 @@ internal object SearchPreviewData {
                     chats =
                         SearchSection.Items(
                             persistentListOf(
-                                chat(31, "Engine Weather", username("engine_weather_bot")),
+                                chat(31, "Engine Weather", username("engine_weather_bot"), miniAppBotId = 31),
                                 chat(32, "Note Table", username("notetable_bot")),
                             ),
                         ),
@@ -349,9 +354,15 @@ internal object SearchPreviewData {
                     global =
                         SearchSection.Items(
                             persistentListOf(
-                                chat(33, "Loom Puzzles", username("loompuzzles_bot"), badge = TitleBadge.Verified),
+                                chat(
+                                    33,
+                                    "Loom Puzzles",
+                                    username("loompuzzles_bot"),
+                                    badge = TitleBadge.Verified,
+                                    miniAppBotId = 33,
+                                ),
                                 chat(34, "Punch Cards", username("punchcards_bot")),
-                                chat(35, "Orbit Trivia", username("orbittrivia_bot")),
+                                chat(35, "Orbit Trivia", username("orbittrivia_bot"), miniAppBotId = 35),
                             ),
                         ),
                     messages = MessageSection(SearchSection.Items(persistentListOf())),

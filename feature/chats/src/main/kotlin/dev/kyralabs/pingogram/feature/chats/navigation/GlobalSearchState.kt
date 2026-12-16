@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.transition.FullBleedShape
 import dev.kyralabs.pingogram.core.ui.transition.containerTransform
 import dev.kyralabs.pingogram.feature.chats.ui.SearchRoute
@@ -105,7 +106,8 @@ internal fun Modifier.searchTransform(
  * Global search docked in the Chats tab's list pane on expanded windows (`docs/DESIGN_SYSTEM.md` §6 "Global search",
  * §7): the same screen as the full-screen destination, in the pane's container ([shape], its rounded corners beside
  * the detail pane), growing out of the search button where the caller provides an animated visibility scope. A chat it
- * found calls [onOpenChat], a message [onOpenMessage]; the app opens them in the detail pane.
+ * found calls [onOpenChat], a message [onOpenMessage]; the app opens them in the detail pane. An app's "Open" calls
+ * [onOpenMiniApp].
  *
  * Its back arrow closes it ([GlobalSearchState.isDocked] false); system back is its caller's, which shows what is below
  * search with the back gesture's progress (`core:ui`'s `rememberSeekableSteps`). Its view model lives as long as the
@@ -118,6 +120,7 @@ fun SearchPane(
     onOpenMessage: (chatId: Long, messageId: Long) -> Unit,
     modifier: Modifier = Modifier,
     shape: CornerBasedShape = FullBleedShape,
+    onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
 ) {
     val close = { state.isDocked = false }
     CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
@@ -126,6 +129,7 @@ fun SearchPane(
             onOpenChat = onOpenChat,
             onOpenMessage = onOpenMessage,
             modifier = modifier.searchTransform(state, shape),
+            onOpenMiniApp = onOpenMiniApp,
         )
     }
 }

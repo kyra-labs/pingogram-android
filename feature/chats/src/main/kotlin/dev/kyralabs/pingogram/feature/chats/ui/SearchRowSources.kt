@@ -9,6 +9,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.Supergroup
 import dev.kyralabs.pingogram.core.domain.model.User
+import dev.kyralabs.pingogram.core.domain.model.UserType
 import dev.kyralabs.pingogram.core.domain.repository.shownName
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.MatchHighlight
@@ -51,8 +52,14 @@ internal class SearchRowSources(
         localNames.shownName(chat.id, isContact = chat.userId?.let(users::get)?.isContact == true)
 }
 
-/** The row of this chat in search: as in the chat list, with the username or the member count below the name. */
-internal fun Chat.toSearchItem(sources: SearchRowSources): SearchChatItem {
+/**
+ * The row of this chat in search: as in the chat list, with the username or the member count below the name; where
+ * [opensApps] (the Apps tab), a bot with a main Mini App can be opened from it.
+ */
+internal fun Chat.toSearchItem(
+    sources: SearchRowSources,
+    opensApps: Boolean = false,
+): SearchChatItem {
     val user = userId?.let(sources.users::get)
     val supergroup = (type as? ChatType.Supergroup)?.let { sources.supergroups[it.supergroupId] }
     val isSavedMessages = type is ChatType.Private && userId == sources.myUserId
@@ -74,6 +81,7 @@ internal fun Chat.toSearchItem(sources: SearchRowSources): SearchChatItem {
                 isChannel = isChannel,
                 isSavedMessages = isSavedMessages,
             ),
+        miniAppBotId = user?.takeIf { opensApps && it.type == UserType.Bot && it.hasMainMiniApp && !it.isDeleted }?.id,
     )
 }
 

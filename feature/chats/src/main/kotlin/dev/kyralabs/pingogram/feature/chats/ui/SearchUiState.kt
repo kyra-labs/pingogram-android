@@ -239,6 +239,7 @@ data class MessageSection(
  * @property subtitle the second line: the username ("@ada"), else how many members or subscribers a group or channel
  *   has; null for none.
  * @property avatarShape the avatar's shape: what the chat is, which the composable shows ([AvatarShape.ofChat]).
+ * @property miniAppBotId in the Apps tab, a bot with a main Mini App, which its row's "Open" opens; null otherwise.
  */
 @Immutable
 data class SearchChatItem(
@@ -252,6 +253,7 @@ data class SearchChatItem(
     val isMuted: Boolean,
     val subtitle: UiText?,
     val avatarShape: AvatarShape = AvatarShape.Circle,
+    val miniAppBotId: Long? = null,
 ) {
     override fun toString() = "SearchChatItem(id=$id, …)"
 }

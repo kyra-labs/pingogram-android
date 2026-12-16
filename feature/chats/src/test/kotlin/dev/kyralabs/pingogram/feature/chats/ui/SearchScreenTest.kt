@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.preview.SearchPreviewData
@@ -304,6 +306,23 @@ class SearchScreenTest {
         composeRule.onAllNodes(isHeading).assertCountEquals(2)
         composeRule.onNodeWithText(string(R.string.search_retry)).performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun `an app's Open sends its Mini App apart from its row, and only apps with one have it`() {
+        setScreen(SearchPreviewData.apps)
+
+        composeRule.onNode(hasContentDescription(openApp("Engine Weather"))).performClick()
+
+        assertEquals(
+            listOf(SearchEvent.OpenMiniApp(chatId = 31, botUserId = 31)),
+            events.filterNot { it is SearchEvent.QueryChanged },
+        )
+        composeRule.onNode(hasContentDescription(openApp("Note Table"))).assertDoesNotExist()
+        composeRule.assertAccessible()
+    }
+
+    /** What screen readers hear for app [name]'s "Open", the name isolated. */
+    private fun openApp(name: String) = string(R.string.search_open_app_description, "\u2068$name\u2069")
 
     @Test
     fun `channels without a query that found none says so`() {
