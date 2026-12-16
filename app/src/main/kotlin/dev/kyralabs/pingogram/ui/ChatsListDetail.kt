@@ -419,8 +419,8 @@ private fun backUnless(
  * the effects springs. Search gets this crossfade's animated visibility scope, so the search button grows into it; the
  * list keeps the destination's, which its "New chat" button grows out of. With [twoPanes] search sits in the pane's
  * rounded container; system back closes it while [searchBackEnabled], the list showing through with the gesture's
- * progress ([rememberSeekableSteps]). Its results open through [onOpenChat] and [onOpenMessage], an app's "Open" through
- * [onOpenMiniApp].
+ * progress ([rememberSeekableSteps]). Its results open through [onOpenChat] and [onOpenMessage], an app's "Open"
+ * through [onOpenMiniApp].
  */
 @Suppress("LongParameterList") // Search, where its results open, the panes, back, and the list.
 @Composable
