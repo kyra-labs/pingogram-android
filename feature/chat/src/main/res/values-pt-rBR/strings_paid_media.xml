@@ -1,3 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="paid_media_price">%1$s</string>
+    <plurals name="paid_media_stars">
+        <item quantity="one">%1$s Telegram Star</item>
+        <item quantity="other">%1$s Telegram Stars</item>
+    </plurals>
+    <plurals name="paid_media_photos">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
+    <plurals name="paid_media_videos">
+        <item quantity="one">%1$d vídeo</item>
+        <item quantity="other">%1$d vídeos</item>
+    </plurals>
+    <plurals name="paid_media_items">
+        <item quantity="one">%1$d foto ou vídeo</item>
+        <item quantity="other">%1$d fotos e vídeos</item>
+    </plurals>
+    <string name="paid_media_note">O Pingogram ainda não pode pagar. Abra esta publicação em outro app do Telegram para desbloqueá-la.</string>
+    <string name="paid_media_bought">Comprado · %1$s</string>
+    <string name="paid_media_bought_description">Comprado por %1$s</string>
+    <string name="paid_media_locked_description">Mídia paga, %1$s, %2$s</string>
 </resources>

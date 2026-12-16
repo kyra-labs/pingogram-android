@@ -1,3 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="message_action_select">Selecionar</string>
+    <string name="message_action_report">Denunciar</string>
+    <string name="message_action_save_to_downloads">Salvar em Downloads</string>
+    <string name="message_action_save_to_gallery">Salvar na galeria</string>
+    <string name="selection_action_save">Salvar</string>
+    <string name="selection_action_copy">Copiar texto</string>
+    <plurals name="selection_count">
+        <item quantity="one">%d selecionado</item>
+        <item quantity="other">%d selecionados</item>
+    </plurals>
+    <string name="selection_clear">Limpar seleção</string>
+    <string name="selection_select">Selecionar</string>
+    <string name="selection_deselect">Desmarcar</string>
+    <string name="selection_start">Selecionar mensagem</string>
+    <string name="selection_copy_header">%1$s, [%2$s]</string>
+    <string name="report_title">Denunciar</string>
+    <string name="report_comment_title">Conte-nos mais</string>
+    <string name="report_comment_body">Os moderadores verão o que você escrever aqui junto com as mensagens.</string>
+    <string name="report_comment_label">Comentário</string>
+    <string name="report_comment_label_optional">Comentário (opcional)</string>
+    <string name="report_send">Enviar denúncia</string>
+    <string name="report_sent">Obrigado, a denúncia foi enviada</string>
+    <string name="save_downloading">Baixando para salvar…</string>
+    <string name="save_done">Salvo em Downloads</string>
+    <plurals name="save_done_many">
+        <item quantity="one">%d arquivo salvo em Downloads</item>
+        <item quantity="other">%d arquivos salvos em Downloads</item>
+    </plurals>
+    <string name="save_open">Abrir</string>
+    <string name="save_failed">Não foi possível salvar em Downloads</string>
+    <plurals name="save_done_partial">
+        <item quantity="one">%1$d de %2$d arquivo salvo em Downloads</item>
+        <item quantity="other">%1$d de %2$d arquivos salvos em Downloads</item>
+    </plurals>
+    <string name="save_fell_back">Não foi possível acessar %1$s; salvo em Download/Pingogram</string>
+    <plurals name="save_fell_back_many">
+        <item quantity="one">Não foi possível acessar %1$s; %2$d arquivo salvo em Download/Pingogram</item>
+        <item quantity="other">Não foi possível acessar %1$s; %2$d arquivos salvos em Download/Pingogram</item>
+    </plurals>
+    <plurals name="save_fell_back_partial">
+        <item quantity="one">Não foi possível acessar %1$s; %2$d de %3$d arquivo salvo em Download/Pingogram</item>
+        <item quantity="other">Não foi possível acessar %1$s; %2$d de %3$d arquivos salvos em Download/Pingogram</item>
+    </plurals>
+    <plurals name="save_gallery_done">
+        <item quantity="one">%d foto ou vídeo salvo na galeria</item>
+        <item quantity="other">%d fotos e vídeos salvos na galeria</item>
+    </plurals>
+    <plurals name="save_gallery_partial">
+        <item quantity="one">%1$d de %2$d foto ou vídeo salvo na galeria</item>
+        <item quantity="other">%1$d de %2$d fotos e vídeos salvos na galeria</item>
+    </plurals>
+    <string name="save_gallery_failed">Não foi possível salvar na galeria</string>
+    <string name="save_storage_rationale">Para salvar arquivos em Downloads, o Pingogram precisa acessar seu armazenamento</string>
+    <string name="save_storage_continue">Continuar</string>
+    <string name="save_storage_denied">Para salvar em Downloads, é necessário acessar seu armazenamento</string>
+    <string name="save_storage_settings">Configurações</string>
 </resources>
