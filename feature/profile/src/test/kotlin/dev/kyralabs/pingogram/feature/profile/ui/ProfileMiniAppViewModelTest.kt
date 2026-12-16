@@ -12,6 +12,8 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibSecretChatRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibSharedMediaRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserProfileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
+import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeIdVisibilityRepository
@@ -126,8 +128,7 @@ class ProfileMiniAppViewModelTest {
                 sharedMediaRepository = TdlibSharedMediaRepository(client),
                 searchRepository = TdlibSearchRepository(client, chats, users),
                 idVisibility = FakeIdVisibilityRepository(),
-                miniAppSettings = miniAppSettings,
-                webView = webView,
+                checkMainMiniApp = DefaultCheckMainMiniApp(miniAppSettings, webView) { users },
                 clock = clock,
                 timePatterns = patterns,
                 dispatcher = StandardTestDispatcher(testScheduler),
@@ -164,7 +165,7 @@ class ProfileMiniAppViewModelTest {
             miniAppSettings.setEnabled(true)
             openApp(viewModel)
 
-            assertEquals(ProfileEffect.MiniAppsOff, effects[0])
+            assertEquals(ProfileEffect.MiniAppRefused(MiniAppCheck.MiniAppsOff), effects[0])
             val opened = (effects[1] as ProfileEffect.OpenMiniApp).route
             assertEquals(
                 listOf(BOT, BOT, MiniAppRoute.SOURCE_MAIN, "Finder"),
@@ -185,7 +186,10 @@ class ProfileMiniAppViewModelTest {
             miniAppSettings.setEnabled(true)
             openApp(viewModel)
 
-            assertEquals(listOf(ProfileEffect.MiniAppsOff, ProfileEffect.MiniAppsNeedWebView), effects)
+            assertEquals(
+                listOf(MiniAppCheck.MiniAppsOff, MiniAppCheck.NeedsWebView).map(ProfileEffect::MiniAppRefused),
+                effects,
+            )
             assertEquals(1, webView.checks)
         }
 
@@ -199,7 +203,8 @@ class ProfileMiniAppViewModelTest {
 
             openApp(viewModel)
 
-            assertEquals(listOf(ProfileEffect.MiniAppRestricted("Not available in your country")), effects)
+            val refusal = MiniAppCheck.Restricted("Not available in your country")
+            assertEquals(listOf(ProfileEffect.MiniAppRefused(refusal)), effects)
         }
 
     @Test

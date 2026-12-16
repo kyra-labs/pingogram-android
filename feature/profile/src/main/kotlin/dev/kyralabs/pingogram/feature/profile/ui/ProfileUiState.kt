@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.Birthdate
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
+import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
@@ -376,18 +377,12 @@ sealed interface ProfileEffect {
         val route: MiniAppRoute,
     ) : MiniApp
 
-    /** "Open app" while Settings' "Mini Apps" is off: a snackbar says Pingogram can't open it. */
-    data object MiniAppsOff : MiniApp
-
     /**
-     * "Open app" while Android System WebView is too old to run Mini Apps (`docs/adr/0044-mini-apps.md` point 5):
-     * nothing opens, and a snackbar asks to update WebView, with "Update", which opens its app page.
+     * Why the Mini App did not open ([MiniAppCheck.Refusal]): a snackbar says so, with "Settings" while Mini Apps are
+     * off and "Update" while WebView is too old; nothing opens.
      */
-    data object MiniAppsNeedWebView : MiniApp
-
-    /** The bot is restricted for the user: a snackbar shows Telegram's [reason], nothing opens. */
-    data class MiniAppRestricted(
-        val reason: String,
+    data class MiniAppRefused(
+        val refusal: MiniAppCheck.Refusal,
     ) : MiniApp
 
     /** An action failed: a snackbar shows the error's text, none for [DomainError.Silent]. Errors are never dialogs. */

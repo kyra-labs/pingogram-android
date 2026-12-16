@@ -25,13 +25,13 @@ import dev.kyralabs.pingogram.core.domain.repository.BlockListRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.IdVisibilityRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
-import dev.kyralabs.pingogram.core.domain.repository.MiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.SecretChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserProfileRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
-import dev.kyralabs.pingogram.core.domain.repository.WebViewSupportRepository
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.ProfileRoute
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
@@ -120,8 +120,7 @@ class ProfileViewModel internal constructor(
     sharedMediaRepository: SharedMediaRepository,
     private val searchRepository: SearchRepository,
     private val idVisibility: IdVisibilityRepository,
-    private val miniAppSettings: MiniAppSettingsRepository,
-    private val webView: WebViewSupportRepository,
+    private val checkMainMiniApp: CheckMainMiniApp,
     private val clock: WallClock,
     private val timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
@@ -139,8 +138,7 @@ class ProfileViewModel internal constructor(
         sharedMediaRepository: SharedMediaRepository,
         searchRepository: SearchRepository,
         idVisibility: IdVisibilityRepository,
-        miniAppSettings: MiniAppSettingsRepository,
-        webView: WebViewSupportRepository,
+        checkMainMiniApp: CheckMainMiniApp,
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
@@ -156,8 +154,7 @@ class ProfileViewModel internal constructor(
         sharedMediaRepository,
         searchRepository,
         idVisibility,
-        miniAppSettings,
-        webView,
+        checkMainMiniApp,
         clock,
         timePatterns,
         dispatcher,
@@ -422,24 +419,24 @@ class ProfileViewModel internal constructor(
     }
 
     /**
-     * "Open app" (`docs/adr/0044-mini-apps.md`): the bot's main Mini App in its private chat, only while Settings'
-     * "Mini Apps" is on and Android System WebView runs them (asked only then); a bot restricted for the user shows
-     * Telegram's reason, and TDLib is not asked for the Mini App. Where the bot cannot be read (no network), its error
-     * shows and nothing opens.
+     * "Open app" (`docs/adr/0044-mini-apps.md`): the bot's main Mini App in its private chat, where [CheckMainMiniApp]
+     * lets it open (Mini Apps on, WebView able to run them, the bot not restricted); otherwise why not, and nothing
+     * opens.
      */
     private fun openMiniApp() {
-        val name = (uiState.value as? ProfileUiState.Content)?.actions?.miniAppBotName ?: return
+        if ((uiState.value as? ProfileUiState.Content)?.actions?.miniAppBotName == null) return
         viewModelScope.launch {
-            val route = MiniAppRoute(userId, chatId.value ?: 0, MiniAppRoute.SOURCE_MAIN, botName = name)
-            val bot = userRepository.getUser(userId)
-            val restriction = (bot as? Outcome.Success)?.value?.restrictionReason.orEmpty()
             effectChannel.send(
-                when {
-                    !miniAppSettings.enabled.first() -> ProfileEffect.MiniAppsOff
-                    !webView.runsMiniApps() -> ProfileEffect.MiniAppsNeedWebView
-                    bot is Outcome.Failure -> ProfileEffect.ShowError(bot.error)
-                    restriction.isNotEmpty() -> ProfileEffect.MiniAppRestricted(restriction)
-                    else -> ProfileEffect.OpenMiniApp(route)
+                when (val check = checkMainMiniApp.check(userId)) {
+                    is MiniAppCheck.Open -> {
+                        val chat = chatId.value ?: 0
+                        val route = MiniAppRoute(userId, chat, MiniAppRoute.SOURCE_MAIN, botName = check.botName)
+                        ProfileEffect.OpenMiniApp(route)
+                    }
+
+                    is MiniAppCheck.Refusal -> {
+                        ProfileEffect.MiniAppRefused(check)
+                    }
                 },
             )
         }
