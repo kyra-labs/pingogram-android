@@ -2,7 +2,7 @@ package dev.kyralabs.pingogram.core.domain.usecase
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 
-/** What a tap on a bot's main Mini App leads to ([CheckMainMiniApp]): its screen ([Open]), or why not ([Refusal]). */
+/** What a tap on a bot's Mini App leads to ([CheckMainMiniApp]): its screen ([Open]), or why not ([Refusal]). */
 sealed interface MiniAppCheck {
     /** The Mini App opens, its screen titled with the bot's name, [botName]. */
     data class Open(
