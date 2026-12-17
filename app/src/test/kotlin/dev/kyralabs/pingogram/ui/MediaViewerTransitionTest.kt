@@ -235,6 +235,14 @@ class MediaViewerTransitionTest {
 
         val transform = opening.transitionFrames()
         assertTrue("the way in was cut short: $transform frames", transform >= FULL_TRANSFORM_FRAMES)
+        // Until the way in has settled the pager holds the opened photo alone: the neighbour's coming composes neither
+        // the pager nor a page again in the frames of the transform (ADR 0052, PR 1).
+        val pages =
+            opening
+                .subList(NEIGHBOUR_FRAMES, opening.transitionSettled())
+                .composed()
+                .filter { PAGER in it || PAGE in it }
+        assertEquals("the pages composed before the way in settled", emptyList<String>(), pages)
     }
 
     @Test
@@ -324,9 +332,18 @@ class MediaViewerTransitionTest {
      * until the frame it settled (composed again), counted over the frames as recorded.
      */
     private fun List<FrameRecord>.transitionFrames(): Int {
+        val traced = tracedFrames()
+        return traced[1] - traced[0]
+    }
+
+    /** The position in these frames of the one the overlay's transition settled in. */
+    private fun List<FrameRecord>.transitionSettled(): Int = tracedFrames()[1]
+
+    /** The positions in these frames of those the overlay's transition started and settled in. */
+    private fun List<FrameRecord>.tracedFrames(): List<Int> {
         val traced = indices.filter { index -> this[index].recomposed.any { OVERLAY_TRACE in it } }
         check(traced.size >= 2) { "the overlay's transition did not start and settle in these frames" }
-        return traced[1] - traced[0]
+        return traced
     }
 
     /** The photos' nodes in the conversation's bubbles, where they are laid out (on their way, during a transform). */
@@ -572,6 +589,8 @@ class MediaViewerTransitionTest {
         const val OVERLAY_ENTRY = "OverlayNavigatorKt.OverlayEntry"
         const val OVERLAY_TRACE = "OverlayNavigatorKt.OverlayTransitionTrace"
         const val MESSAGE_LIST = "ChatScreenKt.MessageList"
+        const val PAGER = "MediaViewerScreenKt.MediaPager"
+        const val PAGE = "MediaPageKt.MediaPage"
 
         /** What `sharedMediaBounds` composes again in a photo's bubble as a transition starts and ends. */
         val SHARED_MEDIA =

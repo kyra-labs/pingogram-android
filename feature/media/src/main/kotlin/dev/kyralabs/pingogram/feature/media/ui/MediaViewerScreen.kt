@@ -69,6 +69,7 @@ import dev.kyralabs.pingogram.feature.media.ui.zoom.ViewerZoomIndicator
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -120,9 +121,10 @@ internal fun MediaViewerScreen(
     val appDark = isDarkTheme()
     PingogramDarkTheme {
         val content = state as? MediaViewerUiState.Content
+        val settled = rememberEnterSettled()
         // The player's surface comes once the way in has settled, not inside the box the container transform measures
         // again in every frame of it; until then the page shows the video's thumbnail, as before its first frame.
-        val surface = if (rememberEnterSettled()) videoSurface else NoVideoSurface
+        val surface = if (settled) videoSurface else NoVideoSurface
         val chrome = rememberSaveable(saver = ChromeState.Saver) { ChromeState() }
         val touchExploration = rememberTouchExploration()
         SideEffect { chrome.keptShown = touchExploration }
@@ -144,7 +146,8 @@ internal fun MediaViewerScreen(
             Scaffold(
                 topBar = {
                     Chrome(visible = chrome.visible || content == null, dismiss, height) {
-                        ViewerTopBar(content?.current, content?.let { it.count?.positionOf(it.currentIndex) }, leave)
+                        // The position comes with the neighbouring pages, once the way in has settled.
+                        ViewerTopBar(content?.current, content?.takeIf { settled }?.position, leave)
                     }
                 },
                 bottomBar = {
@@ -250,7 +253,12 @@ private fun DismissibleContent(
     )
 }
 
-/** The pages, or what shows instead of them. [modifier] keeps the states clear of the chrome; the pages ignore it. */
+/**
+ * The pages, or what shows instead of them. [modifier] keeps the states clear of the chrome; the pages ignore it. Until
+ * the way in has settled ([rememberEnterSettled]), only the opened item's page: the neighbouring pages TDLib sends
+ * meanwhile wait, so their coming neither composes the pager again nor composes their pages in the frames of the
+ * container transform.
+ */
 @Composable
 private fun ViewerContent(
     state: MediaViewerUiState,
@@ -283,7 +291,12 @@ private fun ViewerContent(
         is MediaViewerUiState.Content -> {
             // Only what the pages show: the toolbar's actions, which come in while the viewer opens, as a state.
             val actions = rememberUpdatedState(state.actions)
-            val pages = PagerContent(state.items, state.currentIndex, state.count, state.files, state.playback, actions)
+            val pages =
+                if (rememberEnterSettled()) {
+                    PagerContent(state.items, state.currentIndex, state.count, state.files, state.playback, actions)
+                } else {
+                    PagerContent(persistentListOf(state.current), 0, null, state.files, state.playback, actions)
+                }
             MediaPager(pages, chrome, zoom, onEvent, videoSurface, dragOut)
         }
     }
@@ -415,6 +428,9 @@ private data class PagerContent(
 ) {
     val current: MediaItem get() = items[currentIndex]
 }
+
+/** The current item's position among the chat's media, null while unknown. */
+private val MediaViewerUiState.Content.position: MediaPosition? get() = count?.positionOf(currentIndex)
 
 /** No player surface: the pages show the video's thumbnail instead, while the viewer comes in. */
 private val NoVideoSurface: @Composable (Modifier) -> Unit = {}
