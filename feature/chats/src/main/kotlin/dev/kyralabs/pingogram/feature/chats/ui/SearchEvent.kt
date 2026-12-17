@@ -1,7 +1,7 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
-import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMiniApp
 import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 
@@ -27,7 +27,7 @@ sealed interface SearchEvent {
 
     /**
      * An app's "Open" in the Apps tab: bot [botUserId]'s main Mini App opens from chat [chatId] where it may
-     * ([CheckMainMiniApp]); otherwise a snackbar says why not.
+     * ([CheckMiniApp]); otherwise a snackbar says why not.
      */
     data class OpenMiniApp(
         val chatId: Long,

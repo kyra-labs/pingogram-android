@@ -5,7 +5,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.data.repository.TdlibLinkRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibOauthLoginRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
-import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMainMiniApp
+import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMiniApp
 import dev.kyralabs.pingogram.core.domain.model.LinkSubject
 import dev.kyralabs.pingogram.core.domain.model.LinkTarget
 import dev.kyralabs.pingogram.core.domain.model.NewChatKind
@@ -52,7 +52,7 @@ class LinkViewModelTest {
             TdlibLinkRepository(client),
             botStarts,
             TdlibOauthLoginRepository(client, accountScope),
-            DefaultCheckMainMiniApp(miniAppSettings, webView) { TdlibUserRepository(client, accountScope) },
+            DefaultCheckMiniApp(miniAppSettings, webView) { TdlibUserRepository(client, accountScope) },
         )
     }
 

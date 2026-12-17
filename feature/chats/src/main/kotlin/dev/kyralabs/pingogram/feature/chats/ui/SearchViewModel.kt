@@ -17,7 +17,7 @@ import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
 import dev.kyralabs.pingogram.core.domain.repository.LocalNameChats
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
-import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMiniApp
 import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.text.MatchHighlight
@@ -75,7 +75,7 @@ import javax.inject.Inject
  *   user and minute they show, so names, badges and online dots follow TDLib's updates while search shows them. Times
  *   and counts follow the zone, the language and the 12- or 24-hour setting, checked at every emission.
  * - **Opening** a chat ([SearchEvent.OpenChat]) adds it to the recent chats; a message opens its conversation at it;
- *   an app's "Open" ([SearchEvent.OpenMiniApp]) opens its main Mini App only where [CheckMainMiniApp] lets it.
+ *   an app's "Open" ([SearchEvent.OpenMiniApp]) opens its main Mini App only where [CheckMiniApp] lets it.
  *   Searches run only while the screen collects [uiState], and 5 s after, so a rotation does not restart them.
  *
  * It takes the repositories the rows combine, plus the clock, time patterns, dispatcher and language that tests
@@ -92,7 +92,7 @@ class SearchViewModel internal constructor(
     chatLock: ChatLockRepository,
     localChatNames: LocalChatNamesRepository,
     chatRepository: ChatRepository,
-    private val checkMainMiniApp: CheckMainMiniApp,
+    private val checkMiniApp: CheckMiniApp,
     private val clock: WallClock,
     private val timePatterns: TimePatterns,
     private val dispatcher: CoroutineDispatcher,
@@ -107,7 +107,7 @@ class SearchViewModel internal constructor(
         chatLock: ChatLockRepository,
         localChatNames: LocalChatNamesRepository,
         chatRepository: ChatRepository,
-        checkMainMiniApp: CheckMainMiniApp,
+        checkMiniApp: CheckMiniApp,
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
@@ -119,7 +119,7 @@ class SearchViewModel internal constructor(
         chatLock,
         localChatNames,
         chatRepository,
-        checkMainMiniApp,
+        checkMiniApp,
         clock,
         timePatterns,
         dispatcher,
@@ -206,7 +206,7 @@ class SearchViewModel internal constructor(
     }
 
     /**
-     * An app's "Open": bot [botUserId]'s main Mini App from chat [chatId], only where [CheckMainMiniApp] lets it open
+     * An app's "Open": bot [botUserId]'s main Mini App from chat [chatId], only where [CheckMiniApp] lets it open
      * (Mini Apps on, as they are not by default; WebView able to run them; the bot not restricted), else why not.
      */
     private fun openMiniApp(
@@ -215,7 +215,7 @@ class SearchViewModel internal constructor(
     ) {
         viewModelScope.launch {
             effectChannel.send(
-                when (val check = checkMainMiniApp.check(botUserId)) {
+                when (val check = checkMiniApp.check(botUserId)) {
                     is MiniAppCheck.Open -> {
                         val route = MiniAppRoute(botUserId, chatId, MiniAppRoute.SOURCE_MAIN, botName = check.botName)
                         SearchEffect.OpenMiniApp(route)

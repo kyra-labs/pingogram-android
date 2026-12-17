@@ -1,12 +1,12 @@
 package dev.kyralabs.pingogram.core.testing
 
-import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMiniApp
 import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 
-/** [CheckMainMiniApp] answering [answer], Mini Apps off at first as by default; records the bots asked about. */
-class FakeCheckMainMiniApp(
+/** [CheckMiniApp] answering [answer], Mini Apps off at first as by default; records the bots asked about. */
+class FakeCheckMiniApp(
     var answer: MiniAppCheck = MiniAppCheck.MiniAppsOff,
-) : CheckMainMiniApp {
+) : CheckMiniApp {
     val asked = mutableListOf<Long>()
 
     override suspend fun check(botUserId: Long): MiniAppCheck {

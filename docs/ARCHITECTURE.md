@@ -934,7 +934,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   keyboard's and inline results' Mini App buttons open it through `feature:chat`'s `MiniAppOpener`
   (`ChatEffect.OpenMiniApp`, which `:app` navigates with `navigateToMiniApp`), never in a secret chat (a snackbar says
   they can't open there). Every entry point (chat, links, a profile's "Open app", search's Apps tab) asks one check,
-  `CheckMainMiniApp` (`core:domain`; `DefaultCheckMainMiniApp`, `core:data`): only while the switch is on; otherwise a
+  `CheckMiniApp` (`core:domain`; `DefaultCheckMiniApp`, `core:data`): only while the switch is on; otherwise a
   snackbar says Mini Apps are off, with "Settings" (`LocalMiniAppSettingsLauncher`, which `:app` provides to open
   Settings → Chats), or that WebView is too old. A bot restricted for the user (`User.restrictionReason`) shows
   Telegram's reason instead, without asking TDLib for the Mini App. Links (`t.me/bot/app`, `t.me/bot?startapp`) resolve

@@ -4,9 +4,9 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMainMiniApp
+import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMiniApp
 import dev.kyralabs.pingogram.core.data.usecase.DefaultPrefetchChatHistory
-import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMiniApp
 import dev.kyralabs.pingogram.core.domain.usecase.PrefetchChatHistory
 
 /** The use cases of `core:domain` that act on the active account's repositories. */
@@ -19,5 +19,5 @@ interface UseCaseModule {
 
     /** Whether a bot's main Mini App opens from its "Open", as the profile and search's Apps tab ask. */
     @Binds
-    fun checkMainMiniApp(check: DefaultCheckMainMiniApp): CheckMainMiniApp
+    fun checkMiniApp(check: DefaultCheckMiniApp): CheckMiniApp
 }

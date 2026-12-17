@@ -5,23 +5,23 @@ import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.repository.MiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.WebViewSupportRepository
-import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMiniApp
 import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Provider
 
 /**
- * [CheckMainMiniApp] in its order: the setting, then WebView, then the bot, read from the active account (each call
+ * [CheckMiniApp] in its order: the setting, then WebView, then the bot, read from the active account (each call
  * asks for its repository, as an account switch replaces it). Nothing later is asked once one says no.
  */
-class DefaultCheckMainMiniApp
+class DefaultCheckMiniApp
     @Inject
     constructor(
         private val settings: MiniAppSettingsRepository,
         private val webView: WebViewSupportRepository,
         private val users: Provider<UserRepository>,
-    ) : CheckMainMiniApp {
+    ) : CheckMiniApp {
         override suspend fun check(botUserId: Long): MiniAppCheck =
             when {
                 !settings.enabled.first() -> {

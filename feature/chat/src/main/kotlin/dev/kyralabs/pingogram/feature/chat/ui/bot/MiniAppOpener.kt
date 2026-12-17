@@ -2,7 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.bot
 
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
-import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMiniApp
 import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.first
  */
 internal class MiniAppOpener(
     private val chatId: Long,
-    private val check: CheckMainMiniApp,
+    private val check: CheckMiniApp,
     private val chats: ChatRepository,
 ) {
     /** Bot [botUserId]'s Mini App at [url], opened the way [source] names (`MiniAppRoute.SOURCE_…`). */

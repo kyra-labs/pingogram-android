@@ -9,7 +9,7 @@ import dev.kyralabs.pingogram.core.domain.model.LinkTarget
 import dev.kyralabs.pingogram.core.domain.model.isWebLink
 import dev.kyralabs.pingogram.core.domain.repository.LinkRepository
 import dev.kyralabs.pingogram.core.domain.repository.OauthLoginRepository
-import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMiniApp
 import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotStartInbox
 import kotlinx.coroutines.Job
@@ -59,7 +59,7 @@ interface LinkDispatcher {
  * restore after process death, as the link is gone with the screen that tapped it (an intent is not handled again
  * then). A "Log in with Telegram" request Telegram announces ([OauthLoginRepository.requests]: the user started it on a
  * website in this phone's browser) opens its sheet as a link from another app would. A Mini App's link opens its screen
- * only where the check every entry point shares lets it ([CheckMainMiniApp]: Mini Apps on, WebView able to run them,
+ * only where the check every entry point shares lets it ([CheckMiniApp]: Mini Apps on, WebView able to run them,
  * the bot not restricted); a snackbar says why otherwise.
  */
 @HiltViewModel
@@ -69,7 +69,7 @@ class LinkViewModel
         private val linkRepository: LinkRepository,
         private val botStarts: BotStartInbox,
         oauthLogins: OauthLoginRepository,
-        private val checkMiniApp: CheckMainMiniApp,
+        private val checkMiniApp: CheckMiniApp,
     ) : ViewModel(),
         LinkDispatcher {
         private val resolving = MutableStateFlow(false)

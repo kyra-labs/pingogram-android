@@ -14,15 +14,15 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** [DefaultCheckMainMiniApp]: the setting, then WebView, then the bot, asking nothing after the first that says no. */
-class DefaultCheckMainMiniAppTest {
+/** [DefaultCheckMiniApp]: the setting, then WebView, then the bot, asking nothing after the first that says no. */
+class DefaultCheckMiniAppTest {
     private val client = FakeTdlibClient()
     private val settings = FakeMiniAppSettingsRepository()
     private val webView = FakeWebViewSupportRepository()
 
-    private fun TestScope.check(): DefaultCheckMainMiniApp {
+    private fun TestScope.check(): DefaultCheckMiniApp {
         val users = TdlibUserRepository(client, backgroundScope)
-        return DefaultCheckMainMiniApp(settings, webView) { users }
+        return DefaultCheckMiniApp(settings, webView) { users }
     }
 
     private fun answerBot(restriction: String? = null) {

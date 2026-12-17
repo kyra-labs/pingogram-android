@@ -30,7 +30,7 @@ import dev.kyralabs.pingogram.core.domain.repository.SecretChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserProfileRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
-import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMiniApp
 import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.ProfileRoute
@@ -120,7 +120,7 @@ class ProfileViewModel internal constructor(
     sharedMediaRepository: SharedMediaRepository,
     private val searchRepository: SearchRepository,
     private val idVisibility: IdVisibilityRepository,
-    private val checkMainMiniApp: CheckMainMiniApp,
+    private val checkMiniApp: CheckMiniApp,
     private val clock: WallClock,
     private val timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
@@ -138,7 +138,7 @@ class ProfileViewModel internal constructor(
         sharedMediaRepository: SharedMediaRepository,
         searchRepository: SearchRepository,
         idVisibility: IdVisibilityRepository,
-        checkMainMiniApp: CheckMainMiniApp,
+        checkMiniApp: CheckMiniApp,
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
@@ -154,7 +154,7 @@ class ProfileViewModel internal constructor(
         sharedMediaRepository,
         searchRepository,
         idVisibility,
-        checkMainMiniApp,
+        checkMiniApp,
         clock,
         timePatterns,
         dispatcher,
@@ -419,7 +419,7 @@ class ProfileViewModel internal constructor(
     }
 
     /**
-     * "Open app" (`docs/adr/0044-mini-apps.md`): the bot's main Mini App in its private chat, where [CheckMainMiniApp]
+     * "Open app" (`docs/adr/0044-mini-apps.md`): the bot's main Mini App in its private chat, where [CheckMiniApp]
      * lets it open (Mini Apps on, WebView able to run them, the bot not restricted); otherwise why not, and nothing
      * opens.
      */
@@ -427,7 +427,7 @@ class ProfileViewModel internal constructor(
         if ((uiState.value as? ProfileUiState.Content)?.actions?.miniAppBotName == null) return
         viewModelScope.launch {
             effectChannel.send(
-                when (val check = checkMainMiniApp.check(userId)) {
+                when (val check = checkMiniApp.check(userId)) {
                     is MiniAppCheck.Open -> {
                         val chat = chatId.value ?: 0
                         val route = MiniAppRoute(userId, chat, MiniAppRoute.SOURCE_MAIN, botName = check.botName)

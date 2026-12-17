@@ -9,7 +9,7 @@ import dev.kyralabs.pingogram.core.domain.model.UserType
 import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
-import dev.kyralabs.pingogram.core.testing.FakeCheckMainMiniApp
+import dev.kyralabs.pingogram.core.testing.FakeCheckMiniApp
 import dev.kyralabs.pingogram.core.testing.FakeLocalChatNamesRepository
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.ME
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.NOW
@@ -48,7 +48,7 @@ import java.util.Locale
 class SearchAppsTest {
     private val search = FakeSearchRepository()
     private val users = FakeUserRepository().apply { myUserId.value = ME }
-    private val checkMainMiniApp = FakeCheckMainMiniApp()
+    private val checkMiniApp = FakeCheckMiniApp()
 
     @BeforeEach
     fun setUp() {
@@ -71,7 +71,7 @@ class SearchAppsTest {
                 chatLock = FakeChatLockRepository(),
                 localChatNames = FakeLocalChatNamesRepository(),
                 chatRepository = FakeChatRepository(),
-                checkMainMiniApp = checkMainMiniApp,
+                checkMiniApp = checkMiniApp,
                 clock = FakeWallClock(NOW),
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
@@ -228,14 +228,14 @@ class SearchAppsTest {
 
             send(viewModel, SearchEvent.OpenMiniApp(chatId = 3, botUserId = 3))
 
-            assertEquals(listOf(3L), checkMainMiniApp.asked)
+            assertEquals(listOf(3L), checkMiniApp.asked)
             assertEquals(listOf<SearchEffect>(SearchEffect.MiniAppRefused(MiniAppCheck.MiniAppsOff)), effects)
         }
 
     @Test
     fun `Open opens the Mini App where the check lets it, titled with the bot's name`() =
         runTest {
-            checkMainMiniApp.answer = MiniAppCheck.Open("Weather")
+            checkMiniApp.answer = MiniAppCheck.Open("Weather")
             val viewModel = apps()
             val effects = effectsOf(viewModel)
 

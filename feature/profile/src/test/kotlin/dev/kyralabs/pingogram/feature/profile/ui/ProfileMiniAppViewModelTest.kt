@@ -12,7 +12,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibSecretChatRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibSharedMediaRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserProfileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
-import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMainMiniApp
+import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMiniApp
 import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.tdlib.TdResult
@@ -128,7 +128,7 @@ class ProfileMiniAppViewModelTest {
                 sharedMediaRepository = TdlibSharedMediaRepository(client),
                 searchRepository = TdlibSearchRepository(client, chats, users),
                 idVisibility = FakeIdVisibilityRepository(),
-                checkMainMiniApp = DefaultCheckMainMiniApp(miniAppSettings, webView) { users },
+                checkMiniApp = DefaultCheckMiniApp(miniAppSettings, webView) { users },
                 clock = clock,
                 timePatterns = patterns,
                 dispatcher = StandardTestDispatcher(testScheduler),

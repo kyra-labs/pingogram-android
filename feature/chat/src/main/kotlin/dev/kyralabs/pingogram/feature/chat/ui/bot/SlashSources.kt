@@ -2,7 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.bot
 
 import dev.kyralabs.pingogram.core.domain.repository.BotInfoRepository
 import dev.kyralabs.pingogram.core.domain.repository.SnippetRepository
-import dev.kyralabs.pingogram.core.domain.usecase.CheckMainMiniApp
+import dev.kyralabs.pingogram.core.domain.usecase.CheckMiniApp
 import javax.inject.Inject
 
 /**
@@ -16,5 +16,5 @@ class SlashSources
     constructor(
         val bots: BotInfoRepository,
         val snippets: SnippetRepository,
-        val miniApps: CheckMainMiniApp,
+        val miniApps: CheckMiniApp,
     )

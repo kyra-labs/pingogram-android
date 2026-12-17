@@ -7,7 +7,7 @@ package dev.kyralabs.pingogram.core.domain.usecase
  * asked. It opens and sends nothing itself: the caller opens the Mini App screen on [MiniAppCheck.Open]. Each entry
  * point asks it, so they agree.
  */
-interface CheckMainMiniApp {
+interface CheckMiniApp {
     /** Whether bot [botUserId]'s Mini App opens now, or why not. */
     suspend fun check(botUserId: Long): MiniAppCheck
 }

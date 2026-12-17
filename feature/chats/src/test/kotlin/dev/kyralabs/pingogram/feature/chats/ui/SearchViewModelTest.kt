@@ -12,7 +12,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.UserStatus
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
-import dev.kyralabs.pingogram.core.testing.FakeCheckMainMiniApp
+import dev.kyralabs.pingogram.core.testing.FakeCheckMiniApp
 import dev.kyralabs.pingogram.core.testing.FakeLocalChatNamesRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chats.R
@@ -92,7 +92,7 @@ class SearchViewModelTest {
                 chatLock = chatLock,
                 localChatNames = localNames,
                 chatRepository = chats,
-                checkMainMiniApp = FakeCheckMainMiniApp(),
+                checkMiniApp = FakeCheckMiniApp(),
                 clock = clock,
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
