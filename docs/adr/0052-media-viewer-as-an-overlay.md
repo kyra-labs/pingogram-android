@@ -181,8 +181,9 @@ If the measures after PR 4 still show a freeze, (b) can be weighed again with th
   controls after the transform starts, as the bottom bar already is; that is a PR after 1b.
 - **Recorded in the docs.** `docs/PERFORMANCE.md` §9 records the before and after of each PR. Once the after numbers
   hold, `OpenMediaBenchmark` gets budgets for the open and close sections (it has none yet).
-- **The query.** The gaps query (`media-viewer-gaps.sql`, run one `SELECT` at a time, since `trace_processor`'s `-q`
-  prints only the last) goes into `tools/perfetto/` with PR 1, so every PR is measured the same way.
+- **The query.** The gaps query (`media-viewer-gaps.sql`) went into `tools/perfetto/` on its own, ahead of PR 1
+  (#1593), so every PR is measured the same way; #1603 made each numbered query run alone after its setup, with
+  `summarize.py` or with `trace_processor`'s `-q`, which accepts one query that returns rows.
 - **Smaller issues, recorded now and fixed only if the measures show them.**
   - The chat list recomposes under a conversation when `LocalAnimationsPaused` flips.
   - `OpenMediaBenchmark`'s P50 is 17–21% over v2.5.0's baseline; this is checked again after PR 4, as the long tail
