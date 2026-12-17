@@ -21,3 +21,9 @@ internal fun OpenMediaTraceEffect(shown: Boolean) {
 
 /** The viewer's root, which `OpenMediaBenchmark` waits for (`MainActivity` shows test tags as resource ids). */
 internal const val MEDIA_VIEWER_TEST_TAG = "media_viewer"
+
+/**
+ * The bottom bar, which shows once the viewer's way in has settled: `OpenMediaBenchmark` waits for it before it closes
+ * the viewer, so the way in runs its full length and its `overlayEnter` section ends.
+ */
+internal const val MEDIA_VIEWER_SETTLED_TEST_TAG = "media_viewer_settled"

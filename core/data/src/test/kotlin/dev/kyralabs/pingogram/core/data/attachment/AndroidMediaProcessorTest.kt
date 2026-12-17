@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.media.ExifInterface
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -115,6 +116,32 @@ class AndroidMediaProcessorTest {
 
         val pixel = target.decoded().getPixel(16, 16)
         assertTrue(Color.red(pixel) > 240 && Color.green(pixel) > 240 && Color.blue(pixel) > 240)
+    }
+
+    @Test
+    fun `a sticker on a clear background has transparent pixels, an opaque image with an alpha channel has none`() {
+        val sticker =
+            folder.newFile("sticker.png").apply {
+                val bitmap = Bitmap.createBitmap(600, 400, Bitmap.Config.ARGB_8888)
+                Canvas(bitmap).drawCircle(300f, 200f, 150f, Paint().apply { color = Color.RED })
+                outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        val screenshot =
+            folder.newFile("screenshot.png").apply {
+                val bitmap = Bitmap.createBitmap(600, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+                outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+
+        assertTrue(processor.hasTransparentPixels(sticker))
+        assertFalse(processor.hasTransparentPixels(screenshot))
+        assertFalse(processor.hasTransparentPixels(halves(64, 64)))
+    }
+
+    @Test
+    fun `a pixel is transparent unless its alpha is full`() {
+        assertTrue(hasTransparentPixel(intArrayOf(Color.RED, Color.TRANSPARENT)))
+        assertTrue(hasTransparentPixel(intArrayOf(Color.argb(254, 0, 0, 0))))
+        assertFalse(hasTransparentPixel(intArrayOf(Color.RED, Color.BLUE, Color.BLACK)))
     }
 
     @Test

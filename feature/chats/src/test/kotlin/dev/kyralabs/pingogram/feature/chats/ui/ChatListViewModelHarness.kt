@@ -5,10 +5,12 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatType
+import dev.kyralabs.pingogram.core.domain.model.FoundMessage
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.SendingState
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
+import dev.kyralabs.pingogram.core.domain.repository.MentionRepository
 import dev.kyralabs.pingogram.core.domain.repository.UnansweredDismissalRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
@@ -26,6 +28,7 @@ import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.message
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChats
 import dev.kyralabs.pingogram.feature.chats.ui.keyword.KeywordAlertChats
 import dev.kyralabs.pingogram.feature.chats.ui.unanswered.UnansweredChats
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -59,6 +62,7 @@ abstract class ChatListViewModelHarness {
     protected val chatLock = FakeChatLockRepository()
     protected val archiveRow = FakeArchiveRowRepository()
     protected val archiveSettings = FakeArchiveSettingsRepository()
+    protected val mentions = FakeChatMentionRepository()
     protected val communities = FakeCommunityRepository()
     protected val forumTopics = FakeForumTopicRepository()
     protected val chatListSettings = FakeChatListSettingsRepository()
@@ -115,6 +119,7 @@ abstract class ChatListViewModelHarness {
         chatLock = chatLock,
         archiveRowRepository = archiveRow,
         archiveSettingsRepository = archiveSettings,
+        mentionRepository = mentions,
         communityRepository = communities,
         forumTopicRepository = forumTopics,
         catchUpChats = CatchUpChats(chats, chatListSettings, chatLock),
@@ -191,5 +196,17 @@ abstract class ChatListViewModelHarness {
         const val GROUP = 50L
         const val OTHER_GROUP = 51L
         val BASIC_GROUP = ChatType.BasicGroup(basicGroupId = 8)
+    }
+
+    protected class FakeChatMentionRepository : MentionRepository {
+        var markAllReadCalls = 0
+        var markAllReadResult: Outcome<Unit> = Outcome.Success(Unit)
+
+        override suspend fun mentions() = Outcome.Success(persistentListOf<FoundMessage>())
+
+        override suspend fun markAllRead(): Outcome<Unit> {
+            markAllReadCalls++
+            return markAllReadResult
+        }
     }
 }

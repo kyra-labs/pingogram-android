@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -61,8 +64,10 @@ internal fun PressedLinkMenu(
 ) {
     val link = lift.link ?: return
     var container by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    HoldPressed(link)
     Box(Modifier.fillMaxSize().onPlaced { container = it }) {
-        // The link keeps a highlight on each of its lines, as a selection has, while its menu is open.
+        // A bot's button shows itself pressed (HoldPressed); a link of a text keeps a highlight on each of its lines,
+        // as a selection has, while its menu is open.
         val highlight = LocalTextSelectionColors.current.backgroundColor
         val shape = MaterialTheme.shapes.extraSmall
         link.highlight.forEach { box ->
@@ -76,6 +81,17 @@ internal fun PressedLinkMenu(
                 }
             }
         }
+    }
+}
+
+/** Holds [link]'s button pressed, if it is one ([PressedPart.Link.pressed]), while its menu is open. */
+@Composable
+private fun HoldPressed(link: PressedPart.Link) {
+    val source = link.pressed ?: return
+    DisposableEffect(link) {
+        val press = PressInteraction.Press(link.bounds.size.center)
+        source.tryEmit(press)
+        onDispose { source.tryEmit(PressInteraction.Release(press)) }
     }
 }
 

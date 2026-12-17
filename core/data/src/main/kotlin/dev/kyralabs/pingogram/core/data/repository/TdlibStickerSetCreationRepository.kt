@@ -69,7 +69,7 @@ class TdlibStickerSetCreationRepository internal constructor(
     }
 
     override suspend fun prepareSticker(uri: String): Outcome<String> =
-        withContext(io) { preparer.prepareSticker(uri, StickerSetLimits.STICKER_SIDE_PX) }
+        withContext(io) { preparer.prepareSticker(uri, StickerSetLimits.STICKER_SIDE_PX).map { it.path } }
 
     override fun discardSticker(path: String) {
         scope.launch(io) { files.deleteUploads(listOf(path)) }

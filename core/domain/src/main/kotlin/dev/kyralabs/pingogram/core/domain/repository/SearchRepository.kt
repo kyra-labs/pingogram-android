@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.domain.repository
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatSearchFilter
+import dev.kyralabs.pingogram.core.domain.model.FoundChats
 import dev.kyralabs.pingogram.core.domain.model.FoundMessages
 import dev.kyralabs.pingogram.core.domain.model.FoundPublicPosts
 import dev.kyralabs.pingogram.core.domain.model.MessageSearchFilter
@@ -62,6 +63,19 @@ interface SearchRepository {
      * chats of each list: the Channels tab before anything is typed.
      */
     suspend fun channels(): Outcome<ImmutableList<Chat>>
+
+    /**
+     * The bots the user uses most, as TDLib ranks them: those whose Mini Apps the user opened first, then the others,
+     * up to [TOP_APPS_LIMIT] of each; empty when the user turned that ranking off. The Apps tab's "Your apps" before
+     * anything is typed.
+     */
+    suspend fun apps(): Outcome<ImmutableList<Chat>>
+
+    /**
+     * One page of the bots with Mini Apps that Telegram lists as popular, with their private chats, from [offset]
+     * (empty for the first page): the Apps tab's "Popular apps".
+     */
+    suspend fun popularApps(offset: String): Outcome<FoundChats>
 
     /**
      * Who has the public [username] (without `@`, as a mention in a message names them): a user or bot with their
@@ -125,5 +139,8 @@ interface SearchRepository {
 
         /** How many chats of each list [channels] looks through. */
         const val LISTED_CHATS = 200
+
+        /** How many bots of each kind [apps] returns; TDLib returns at most 30. */
+        const val TOP_APPS_LIMIT = 30
     }
 }

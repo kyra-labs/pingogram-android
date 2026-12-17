@@ -120,6 +120,28 @@ class UploadCleanerTest {
         }
 
     @Test
+    fun `a sticker made from a keyboard's image is deleted once sent`() =
+        runTest {
+            cleaner()
+            val copy = copy("sticker.webp")
+            val stickerMessage = { id: Long, state: TdApi.MessageSendingState? ->
+                val sticker = TdApiFixtures.sticker(setId = 0, file = file(id = 33, localPath = copy.path))
+                message(
+                    id = id,
+                    isOutgoing = true,
+                    sendingState = state,
+                    content = TdApiFixtures.messageSticker(sticker),
+                )
+            }
+
+            emit(updateNewMessage(stickerMessage(-1, pendingState())))
+            assertTrue(copy.exists())
+            emit(updateMessageSendSucceeded(stickerMessage(10, null), oldMessageId = -1))
+
+            assertFalse(copy.parentFile!!.exists())
+        }
+
+    @Test
     fun `a copy is deleted when the message names it, also when it was not followed`() =
         runTest {
             // After a restart nothing is followed; TDLib keeps the local path of an uploaded file.

@@ -120,6 +120,8 @@ internal val BackedUpSettings: Set<String> =
         "chat_list.folder_tab_style",
         "chat_list.catch_up_includes_muted",
         "chat_list.folder_tab_counters",
+        "chat_list.folder_tab_counters_include_muted",
+        "chat_list.folder_tabs_at_bottom",
         "chat_list.drafts_button",
         "chat_list.catch_up",
         "chat_list.compact",

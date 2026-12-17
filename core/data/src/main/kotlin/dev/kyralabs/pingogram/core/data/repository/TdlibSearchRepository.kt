@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.data.mapper.toTdApi
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatSearchFilter
 import dev.kyralabs.pingogram.core.domain.model.ChatType
+import dev.kyralabs.pingogram.core.domain.model.FoundChats
 import dev.kyralabs.pingogram.core.domain.model.FoundMessage
 import dev.kyralabs.pingogram.core.domain.model.FoundMessages
 import dev.kyralabs.pingogram.core.domain.model.FoundPublicPosts
@@ -57,6 +58,9 @@ import kotlin.time.Duration.Companion.seconds
  * - **Recently found chats**: `searchRecentlyFoundChats` with an empty query, which returns the whole list (TDLib has
  *   no `getRecentlyFoundChats`), and `add`/`remove`/`clearRecentlyFoundChats`.
  * - **Top people**: `getTopChats(topChatCategoryUsers)`.
+ * - **Apps**: `getTopChats` with `topChatCategoryWebAppBots`, then `topChatCategoryBots`; popular ones
+ *   `getGrossingWebAppBots`, paged by its offset, then `createPrivateChat` for each bot, which TDLib answers from
+ *   memory, having announced the bots before it answered.
  *
  * Every query is trimmed. TDLib answers 400 for what it cannot search (a username prefix too short to resolve, top
  * chats while their ranking is off); that finds nothing instead of failing.
@@ -170,6 +174,30 @@ class TdlibSearchRepository
                     .toImmutableList(),
             )
         }
+
+        override suspend fun apps(): Outcome<ImmutableList<Chat>> {
+            val ids = mutableListOf<Long>()
+            for (category in listOf(TdApi.TopChatCategoryWebAppBots(), TdApi.TopChatCategoryBots())) {
+                val top = TdApi.GetTopChats(category, SearchRepository.TOP_APPS_LIMIT)
+                when (val found = client.request(top).orNothing(::noChats)) {
+                    is Outcome.Success -> ids += found.value.chatIds.toList()
+                    is Outcome.Failure -> return found
+                }
+            }
+            return Outcome.Success(chatRepository.chatsOf(ids))
+        }
+
+        override suspend fun popularApps(offset: String): Outcome<FoundChats> =
+            client.request(TdApi.GetGrossingWebAppBots(offset, APP_PAGE_SIZE)).map { found ->
+                FoundChats(
+                    chats =
+                        found.userIds
+                            .distinct()
+                            .mapNotNull { chatRepository.privateChat(client, it) }
+                            .toImmutableList(),
+                    nextOffset = found.nextOffset.ifEmpty { null },
+                )
+            }
 
         /**
          * `searchPublicChat`, which TDLib answers from memory for a username it resolved before. TDLib announces the
@@ -309,6 +337,9 @@ private const val CONTACT_LIMIT = 30
 
 /** How long [TdlibSearchRepository.contacts] waits for the user cache to have every contact TDLib announced. */
 private val USERS_TIMEOUT = 5.seconds
+
+/** Bots per page of [TdlibSearchRepository.popularApps]. */
+private const val APP_PAGE_SIZE = 20
 
 /** Posts per page of [TdlibSearchRepository.searchPublicPosts]. */
 private const val POST_PAGE_SIZE = 20

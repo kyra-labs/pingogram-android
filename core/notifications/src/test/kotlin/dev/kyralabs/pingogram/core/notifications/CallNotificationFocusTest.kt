@@ -49,6 +49,7 @@ class CallNotificationFocusTest {
 
     private suspend fun TestScope.incoming(
         isContact: Boolean,
+        isVideo: Boolean = false,
         configure: NotificationsHarness.() -> Unit = {},
     ): Notification {
         val harness = NotificationsHarness(this)
@@ -58,11 +59,12 @@ class CallNotificationFocusTest {
         harness.configure()
         val intent =
             PendingIntent.getActivity(harness.context, 0, Intent(Intent.ACTION_VIEW), PendingIntent.FLAG_IMMUTABLE)
-        return builder(harness).incoming(42, intent, intent, intent, fullScreen = true)
+        return builder(harness).incoming(42, intent, intent, intent, fullScreen = true, isVideo = isVideo)
     }
 
     private suspend fun TestScope.incomingHeadsUp(
         isContact: Boolean,
+        isVideo: Boolean = false,
         configure: NotificationsHarness.() -> Unit = {},
     ): Notification {
         val harness = NotificationsHarness(this)
@@ -77,6 +79,24 @@ class CallNotificationFocusTest {
             content = intent,
             answer = NotificationCompat.Action.Builder(null, "Answer", intent).build(),
             decline = NotificationCompat.Action.Builder(null, "Decline", intent).build(),
+            isVideo = isVideo,
+        )
+    }
+
+    private suspend fun TestScope.ongoing(isVideo: Boolean = false): Notification {
+        val harness = NotificationsHarness(this)
+        harness.client.authState.value = AuthState.Ready
+        harness.client.emit(updateUser(user(id = 42, isContact = true)))
+        runCurrent()
+        val intent =
+            PendingIntent.getActivity(harness.context, 0, Intent(Intent.ACTION_VIEW), PendingIntent.FLAG_IMMUTABLE)
+        return builder(harness).ongoing(
+            userId = 42,
+            status = "Ongoing",
+            connectedAtWallMillis = null,
+            content = intent,
+            hangUp = intent,
+            isVideo = isVideo,
         )
     }
 
@@ -133,5 +153,42 @@ class CallNotificationFocusTest {
                 "Incoming call · Focus is on",
                 notification.extras.getCharSequence(Notification.EXTRA_TEXT),
             )
+        }
+
+    @Test
+    fun `an incoming video call says so and marks the call style as video`() =
+        runTest {
+            val notification = incoming(isContact = false, isVideo = true)
+
+            assertEquals("Incoming video call", notification.extras.getCharSequence(Notification.EXTRA_TEXT))
+            assertTrue(notification.extras.getBoolean(NotificationCompat.EXTRA_CALL_IS_VIDEO))
+        }
+
+    @Test
+    fun `a video call Focus holds back shows silently and still says video`() =
+        runTest {
+            val notification = incoming(isContact = false, isVideo = true) { focus.callsRing = { it } }
+
+            assertEquals(
+                "Incoming video call · Focus is on",
+                notification.extras.getCharSequence(Notification.EXTRA_TEXT),
+            )
+            assertTrue(notification.extras.getBoolean(NotificationCompat.EXTRA_CALL_IS_VIDEO))
+        }
+
+    @Test
+    fun `without call style a video call says Incoming video call`() =
+        runTest {
+            val notification = incomingHeadsUp(isContact = false, isVideo = true)
+
+            assertEquals("Incoming video call", notification.extras.getCharSequence(Notification.EXTRA_TEXT))
+        }
+
+    @Test
+    fun `an ongoing video call marks its call style as video`() =
+        runTest {
+            val notification = ongoing(isVideo = true)
+
+            assertTrue(notification.extras.getBoolean(NotificationCompat.EXTRA_CALL_IS_VIDEO))
         }
 }

@@ -181,5 +181,7 @@ class MentionsViewModelTest {
                 is Outcome.Failure -> result
             }
         }
+
+        override suspend fun markAllRead(): Outcome<Unit> = Outcome.Success(Unit)
     }
 }

@@ -61,22 +61,26 @@ class CallNotificationBuilder
          */
         private val accountAvatars = SlotCache<AccountRepositories, AvatarIcons>()
 
-        @Suppress("LongParameterList") // The caller, their account, and the notification's four intents.
+        @Suppress("LongParameterList") // The caller, their account, video flag and the notification's four intents.
         suspend fun incoming(
             userId: Long,
             content: PendingIntent,
             answer: PendingIntent,
             decline: PendingIntent,
             fullScreen: Boolean,
+            isVideo: Boolean = false,
             slot: Int? = null,
         ): Notification {
             val user = user(userId, slot)
             val rings = focus.allowsCall(isContact = user?.isContact == true)
-            val text = if (rings) R.string.call_notification_incoming else R.string.call_notification_incoming_focus
+            val style =
+                NotificationCompat.CallStyle
+                    .forIncomingCall(person(user, userId, slot), decline, answer)
+                    .setIsVideo(isVideo)
             val notification =
                 base(PingogramChannel.Calls, content)
-                    .setStyle(NotificationCompat.CallStyle.forIncomingCall(person(user, userId, slot), decline, answer))
-                    .setContentText(context.getString(text))
+                    .setStyle(style)
+                    .setContentText(context.getString(incomingCallText(rings, isVideo)))
                     .apply {
                         if (rings && fullScreen) setFullScreenIntent(content, true)
                         if (!rings) setSilent(true)
@@ -96,16 +100,16 @@ class CallNotificationBuilder
             content: PendingIntent,
             answer: NotificationCompat.Action,
             decline: NotificationCompat.Action,
+            isVideo: Boolean = false,
             slot: Int? = null,
         ): Notification {
             val user = user(userId, slot)
             val caller = person(user, userId, slot)
             val rings = focus.allowsCall(isContact = user?.isContact == true)
-            val text = if (rings) R.string.call_notification_incoming else R.string.call_notification_incoming_focus
             val notification =
                 base(PingogramChannel.Calls, content)
                     .setContentTitle(caller.name)
-                    .setContentText(context.getString(text))
+                    .setContentText(context.getString(incomingCallText(rings, isVideo)))
                     .apply { caller.icon?.let { setLargeIcon(it.toIcon(context)) } }
                     .addPerson(caller)
                     .addAction(decline)
@@ -122,7 +126,7 @@ class CallNotificationBuilder
          * connected, starts the timer. With [stopSharing], while the user shares the screen, "Stop sharing" beside
          * "Hang up" (`docs/adr/0026-screen-sharing.md`).
          */
-        @Suppress("LongParameterList") // The call, what it says, its timer and the notification's three actions.
+        @Suppress("LongParameterList") // The call, what it says, its timer, video flag and three actions.
         suspend fun ongoing(
             userId: Long,
             status: String,
@@ -130,10 +134,11 @@ class CallNotificationBuilder
             content: PendingIntent,
             hangUp: PendingIntent,
             stopSharing: PendingIntent? = null,
+            isVideo: Boolean = false,
             slot: Int? = null,
         ): Notification =
             base(PingogramChannel.OngoingCalls, content)
-                .setStyle(NotificationCompat.CallStyle.forOngoingCall(person(userId, slot), hangUp))
+                .setStyle(NotificationCompat.CallStyle.forOngoingCall(person(userId, slot), hangUp).setIsVideo(isVideo))
                 .apply {
                     if (stopSharing != null) {
                         addAction(

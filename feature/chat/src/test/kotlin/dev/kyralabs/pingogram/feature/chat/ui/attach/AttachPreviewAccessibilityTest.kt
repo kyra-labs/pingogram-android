@@ -20,7 +20,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The attach preview for screen readers and touch (audit A15): every photo's and video's remove button, drawn small
- * at the thumbnail's corner, is named and takes a 48 dp touch target, as every other control of the sheet does.
+ * at the thumbnail's corner, is named and takes a 48 dp touch target, as every other control of the sheet does; a GIF
+ * is heard as one.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -50,6 +51,30 @@ class AttachPreviewAccessibilityTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithContentDescription("Remove Photo 1 of 4", substring = true).assertExists()
+        composeRule.assertAccessible()
+    }
+
+    @Test
+    fun `a GIF among the media is named as a GIF, not by its file name`() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                PingogramTheme(dynamicColor = false) {
+                    PreviewImages {
+                        AttachPreviewSheet(
+                            preview = AttachPreviewData.gif,
+                            caption = ComposerText(),
+                            onEvent = {},
+                            onSend = {},
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("GIF 2 of 2").assertExists()
+        composeRule.onNodeWithContentDescription("Remove GIF 2 of 2").assertExists()
+        composeRule.onNodeWithContentDescription("File dancing.gif", substring = true).assertDoesNotExist()
         composeRule.assertAccessible()
     }
 }

@@ -10,4 +10,7 @@ enum class ChatSearchFilter {
 
     /** Channels only. */
     Channels,
+
+    /** Bots only, with a Mini App or without. */
+    Bots,
 }

@@ -102,7 +102,29 @@ class FolderBarTest {
         )
     }
 
-    private fun setScreen(pinned: Boolean = true) {
+    @Test
+    fun `when placed at the bottom, the bar sits below the top rows and stays while they scroll`() {
+        setScreen(tabsAtBottom = true)
+        val firstRowBottom =
+            listState.layoutInfo.visibleItemsInfo
+                .first { it.index == 0 }
+                .let { it.offset + it.size }
+        assertTrue("${bar().top} below $firstRowBottom", bar().top >= firstRowBottom)
+
+        val list = composeRule.onNodeWithTag(CHAT_LIST_TEST_TAG)
+        drag(list, COLLAPSE_DRAG_STEPS)
+        val barTop = bar().top
+
+        drag(list, SCROLL_DRAG_STEPS)
+
+        assertEquals(barTop, bar().top, 0.5f)
+        assertTrue("${listState.firstVisibleItemIndex}", listState.firstVisibleItemIndex > 0)
+    }
+
+    private fun setScreen(
+        pinned: Boolean = true,
+        tabsAtBottom: Boolean = false,
+    ) {
         val items =
             (0 until ROWS)
                 .map { index ->
@@ -112,7 +134,10 @@ class FolderBarTest {
         val pinnedCount = items.indexOfFirst { !it.isPinned }.coerceAtLeast(0)
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalNavigationBarInsets provides floatingNavigationBarInsets()) {
+                CompositionLocalProvider(
+                    LocalNavigationBarInsets provides floatingNavigationBarInsets(),
+                    LocalChatSwipes provides ChatSwipes(folderTabsAtBottom = tabsAtBottom),
+                ) {
                     listState = rememberLazyListState()
                     ChatListScreen(
                         state =

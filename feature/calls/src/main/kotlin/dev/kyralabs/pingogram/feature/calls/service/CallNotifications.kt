@@ -19,6 +19,7 @@ import dev.kyralabs.pingogram.feature.calls.CallPhase
 import dev.kyralabs.pingogram.feature.calls.GroupCallManager
 import dev.kyralabs.pingogram.feature.calls.GroupCallPhase
 import dev.kyralabs.pingogram.feature.calls.R
+import dev.kyralabs.pingogram.feature.calls.engine.RemoteVideo
 import dev.kyralabs.pingogram.feature.calls.slot
 import dev.kyralabs.pingogram.feature.calls.ui.CallActivity
 import dev.kyralabs.pingogram.feature.calls.ui.GroupCallActivity
@@ -125,6 +126,7 @@ class CallNotifications
                                 R.string.call_decline,
                                 CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_DECLINE),
                             ),
+                        isVideo = call.isVideoNotification,
                         slot = call.slot,
                     )
                 }
@@ -182,6 +184,7 @@ class CallNotifications
                     answer = CallActivity.pendingIntent(context, CallActivity.ACTION_ANSWER),
                     decline = CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_DECLINE),
                     fullScreen = canUseFullScreenIntent(),
+                    isVideo = call.isVideoNotification,
                     slot = call.slot,
                 )
             } else {
@@ -195,6 +198,7 @@ class CallNotifications
                         CallActionReceiver
                             .pendingIntent(context, CallActionReceiver.ACTION_STOP_SHARING)
                             .takeIf { call.video.isSharingScreen },
+                    isVideo = call.isVideoNotification,
                     slot = call.slot,
                 )
             }
@@ -216,6 +220,7 @@ class CallNotifications
             val isOnHold: Boolean,
             val connectedAtMillis: Long?,
             val isSharingScreen: Boolean,
+            val isVideo: Boolean,
         ) {
             /** The call it shows, as last seen: what [build] reads. */
             lateinit var call: ActiveCall
@@ -232,6 +237,7 @@ class CallNotifications
                         call.isOnHold,
                         call.connectedAtMillis,
                         call.video.isSharingScreen,
+                        call.isVideoNotification,
                     ).also { it.call = call }
             }
         }
@@ -262,6 +268,9 @@ class CallNotifications
             private const val TAG = "CallNotifications"
         }
     }
+
+private val ActiveCall.isVideoNotification: Boolean
+    get() = videoOffered || video.camera != null || video.remote != RemoteVideo.Off || video.isSharingScreen
 
 /** The call's state in a few words, for the ongoing notification. */
 internal fun ActiveCall.statusText(): Int =

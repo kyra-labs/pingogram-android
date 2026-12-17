@@ -593,12 +593,16 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
       byte-identical resource files add up to 9 KB, most of them Glance's. 886 of the 912 layouts are Glance's
       (289 KB), which the home-screen widget needs. `raw/open_source_licenses` (54 KB) already stores each license
       text once. The license files under `META-INF` stay.
-    - Keep rules: `app/proguard-rules.pro` has a single `-dontwarn`. The broad ones come with the AARs, and JNI needs
-      what they keep: TDLib's `-keep class org.drinkless.tdlib.** { *; }` (847 KB of dex, every `TdApi` class with
-      its fields and constructors) and the call engine's `org.webrtc.**` (247 KB).
-    - Trim: the minified variants leave out the library files only tools read (`META-INF/*.version`,
-      `DebugProbesKt.bin`, `kotlin/**.kotlin_builtins`, 114 files), build-logic's `DEBUG_ONLY_METADATA`: −34,365
-      bytes on each APK, arm64-v8a 53,487,291 → 53,452,926.
+    - Keep rules: the broad ones came with the AARs. The call engine's `org.webrtc.**` (247 KB of dex) stays, as its
+      JNI needs it. TDLib's `-keep class org.drinkless.tdlib.** { *; }` kept every `TdApi` constructor (847 KB of
+      dex), though `libtdjni` calls none; `app/proguard-rules.pro` now keeps only what it uses (`docs/TDLIB.md`
+      "Build strategy").
+    - Trims, each measured on its own against `main`:
+      - The minified variants leave out the library files only tools read (`META-INF/*.version`,
+        `DebugProbesKt.bin`, `kotlin/**.kotlin_builtins`, 114 files), build-logic's `DEBUG_ONLY_METADATA`: −34,365
+        bytes on each APK, arm64-v8a 53,487,291 → 53,452,926.
+      - TDLib's narrower keep rules: TDLib's dex 847 → 666 KB, −98,362 bytes on each APK, arm64-v8a 53,488,091 →
+        53,389,729.
   - Round video messages (2026-10-25, `docs/adr/0032-round-video-messages.md`) add CameraX's `camera-video` (Java
     code only, no native library; CameraX's core was in the app already, for the QR code scanner). R8 keeps a part of
     its classes, expected well under 0.5 MB of dex. Not measured on the build machine, whose disk was too full for two
@@ -758,11 +762,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `closeMedia` (back, a swipe or the back button until the viewer has left the composition) and `overlayExit` (the
   transform out). `OpenMediaBenchmark` opens the newest photo of Saved Messages 10 times per compilation mode, with the
   frame times and the four sections (`openMediaSumMs.median` and the others in `compare.py`'s terms; no budget yet: the
-  first run on the owner's phone sets one). Each closing presses back and waits until the way out has ended
-  (`OverlayHost`'s `overlay` tag is gone), not only until the viewer left the screen readers' view, which it does in
-  the way out's first frame: a trace keeps only the sections that ended before the iteration did. It needs a photo
-  without a caption among Saved Messages' newest messages, sent by yourself. To run it alone, as `SendMessageBenchmark`
-  above, with
+  first run on the owner's phone sets one). Each opening waits until the way in has ended (the bottom bar, which waits
+  for it, carries `media_viewer_settled`), so `overlayEnter` is measured at full length. Each closing presses back and
+  waits until the way out has ended (`OverlayHost`'s `overlay` tag is gone), not only until the viewer left the screen
+  readers' view, which it does in the way out's first frame: a trace keeps only the sections that ended before the
+  iteration did. It needs a photo without a caption among Saved Messages' newest messages, sent by yourself. To run it
+  alone, as `SendMessageBenchmark` above, with
   `-Pandroid.testInstrumentationRunnerArguments.class=dev.kyralabs.pingogram.benchmark.OpenMediaBenchmark`.
   `tools/perfetto/media-viewer.sh` (`media-viewer.ps1` in PowerShell) records one Perfetto trace
   (`media-viewer.pbtxt`: the frames of the main thread and the RenderThread, SurfaceFlinger's frame timeline, the
@@ -770,11 +775,15 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `media-viewer.sql` summarizes it: each section's frames, the longest and the 90th percentile on both threads, the
   frames SurfaceFlinger presented late, the main thread's longest slices inside the sections (relayouts, semantics,
   Compose's phases), the RenderThread's (time waiting for the GPU is the cost of offscreen layers and blur effects) and
-  the CPU time per thread. On the JVM, `:app`'s `MediaViewerTransitionTest` steps the opening and the closing frame by
-  frame above a conversation and prints what composed in each with the main thread's CPU time per frame; with
-  `-Ppingogram.jfr` its printed times place the recording's samples, and the system property
-  `pingogram.mediaTransitionRepeats` (set through a Gradle init script's `systemProperty` on the test task) repeats
-  the opening for more of them.
+  the CPU time per thread. `media-viewer-gaps.sql` looks at the start of each opening and closing (ADR 0052): the
+  time from the tap or back to the transform's first frame, the frames drawn before it, and each frame of the first
+  100 ms on both threads, with what the main thread and the RenderThread did in it, and the transform's own first
+  frames counted from its start (both threads and the frame timeline's jank), so builds whose transforms start after
+  a different number of frames compare the same moment; run its numbered queries one at a time. On the JVM, `:app`'s
+  `MediaViewerTransitionTest` steps the opening and the closing frame by frame above a conversation and prints what
+  composed in each with the main thread's CPU time per frame; with `-Ppingogram.jfr` its printed times place the
+  recording's samples, and the system property `pingogram.mediaTransitionRepeats` (set through a Gradle init script's
+  `systemProperty` on the test task) repeats the opening for more of them.
   - **Before and after the review's fixes, on the JVM** (2026-11-07, `MediaViewerTransitionTest`, six openings and
     closings in one JVM, the mean of repeats 2–6 over two runs each, the shared build machine). Main thread CPU per
     frame:

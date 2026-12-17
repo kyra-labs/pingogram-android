@@ -456,6 +456,7 @@ private fun ChatScreenBottomBar(
                 onPasteFiles = { uris, isMedia ->
                     onEvent(if (isMedia) ChatEvent.AttachMedia(uris) else ChatEvent.AttachFiles(uris))
                 },
+                onKeyboardFiles = onEvent,
             )
         }
     }

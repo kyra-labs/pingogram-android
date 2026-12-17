@@ -32,6 +32,7 @@ import dev.kyralabs.pingogram.core.domain.repository.ConnectionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
+import dev.kyralabs.pingogram.core.domain.repository.MentionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MutedWordsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SecretChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.ShownChatListRepository
@@ -132,6 +133,7 @@ class ChatListViewModel internal constructor(
     chatLock: ChatLockRepository,
     archiveRowRepository: ArchiveRowRepository,
     archiveSettingsRepository: ArchiveSettingsRepository,
+    mentionRepository: MentionRepository,
     communityRepository: CommunityRepository,
     forumTopicRepository: ForumTopicRepository,
     catchUpChats: CatchUpChats,
@@ -159,6 +161,7 @@ class ChatListViewModel internal constructor(
         chatLock: ChatLockRepository,
         archiveRowRepository: ArchiveRowRepository,
         archiveSettingsRepository: ArchiveSettingsRepository,
+        mentionRepository: MentionRepository,
         communityRepository: CommunityRepository,
         forumTopicRepository: ForumTopicRepository,
         catchUpChats: CatchUpChats,
@@ -183,6 +186,7 @@ class ChatListViewModel internal constructor(
         chatLock,
         archiveRowRepository,
         archiveSettingsRepository,
+        mentionRepository,
         communityRepository,
         forumTopicRepository,
         catchUpChats,
@@ -240,6 +244,7 @@ class ChatListViewModel internal constructor(
             scope = viewModelScope,
             archiveRowRepository = archiveRowRepository,
             archiveSettingsRepository = archiveSettingsRepository,
+            mentionRepository = mentionRepository,
             shownArchive = { uiState.value.archive },
             effects = effectChannel,
         )
@@ -602,7 +607,11 @@ class ChatListViewModel internal constructor(
                 effectChannel.trySend(ChatListEffect.OpenNewChat)
             }
 
-            ChatListEvent.OpenArchiveSettings, is ChatListEvent.SetArchiveRowStyle, is ChatListEvent.MarkAllAsRead -> {
+            ChatListEvent.OpenArchiveSettings,
+            is ChatListEvent.SetArchiveRowStyle,
+            is ChatListEvent.MarkAllAsRead,
+            ChatListEvent.MarkAllMentionsRead,
+            -> {
                 listActions.onEvent(event)
             }
 
@@ -919,10 +928,14 @@ private fun folderTabs(
                 count.unreadUnmutedCount,
                 count.unreadCount > 0,
                 folder.iconName,
+                allUnreadCount = count.unreadCount,
             )
         }
     val main = unread[0]
-    tabs.add(mainPosition.coerceIn(0, folders.size), FolderTab.AllChats(main.unreadUnmutedCount, main.unreadCount > 0))
+    tabs.add(
+        mainPosition.coerceIn(0, folders.size),
+        FolderTab.AllChats(main.unreadUnmutedCount, main.unreadCount > 0, allUnreadCount = main.unreadCount),
+    )
     if (keywordChatCount > 0) tabs.add(FolderTab.KeywordAlerts(keywordChatCount))
     return tabs.toImmutableList()
 }

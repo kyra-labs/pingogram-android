@@ -74,6 +74,7 @@ internal object PinnedPagePreviewData {
                 entities = listOf(TextEntity(GUIDE.indexOf(GUIDE_LINK), GUIDE_LINK.length, TextEntityType.Url)),
                 linkPreview =
                     LinkPreviewCard(
+                        url = "https://github.com/kyra-labs/pingogram-android",
                         siteName = "GitHub",
                         title = "Testing guide",
                         description = "How to send feedback from the app, with the crash report and the log.",

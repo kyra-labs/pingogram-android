@@ -1,3 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="miniapp_close">மூடு</string>
+    <string name="miniapp_more_options">மேலும் விருப்பங்கள்</string>
+    <string name="miniapp_reload">மீண்டும் ஏற்று</string>
+    <string name="miniapp_settings">அமைப்புகள்</string>
+    <string name="miniapp_location">இருப்பிடம்</string>
+    <string name="miniapp_failed_title">செயலியைத் திறக்க முடியவில்லை</string>
+    <string name="miniapp_failed_body">உங்கள் இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="miniapp_try_again">மீண்டும் முயற்சிக்கவும்</string>
+    <string name="miniapp_insecure_title">பாதுகாப்பான பக்கம் அல்ல</string>
+    <string name="miniapp_insecure_body">இந்த Mini App-இன் முகவரி பாதுகாப்பானது (HTTPS) அல்ல என்பதால் Pingogram அதைத் திறக்காது.</string>
+    <string name="miniapp_popup_ok">சரி</string>
+    <string name="miniapp_popup_close">மூடு</string>
+    <string name="miniapp_popup_cancel">ரத்துசெய்</string>
+    <string name="miniapp_close_title">%1$s-ஐ மூடவா?</string>
+    <string name="miniapp_close_body">இதில் நீங்கள் செய்த மாற்றங்கள் சேமிக்கப்படாமல் போகலாம்.</string>
+    <string name="miniapp_close_confirm">மூடு</string>
+    <string name="miniapp_close_keep">ரத்துசெய்</string>
+    <string name="miniapp_write_access_title">%1$s உங்களுக்குச் செய்தி அனுப்ப அனுமதிக்கவா?</string>
+    <string name="miniapp_write_access_body">%1$s தன் அரட்டையில் உங்களுக்குச் செய்திகளை அனுப்ப முடியும். அங்கே எப்போது வேண்டுமானாலும் அதைத் தடுக்கலாம்.</string>
+    <string name="miniapp_allow">அனுமதி</string>
+    <string name="miniapp_phone_title">உங்கள் ஃபோன் எண்ணை %1$s உடன் பகிரவா?</string>
+    <string name="miniapp_phone_body">%1$s உடனான உங்கள் அரட்டையில் உங்கள் எண்ணும் பெயரும் செய்தியாக அதற்குக் கிடைக்கும்.</string>
+    <string name="miniapp_share_phone">பகிர்</string>
+    <string name="miniapp_cancel">ரத்துசெய்</string>
+    <string name="miniapp_no_inline_mode">இந்த போட்டில் இன்லைன் பயன்முறை இல்லை, அதனால் அரட்டையில் எதுவும் சேர்க்கப்படவில்லை.</string>
+    <string name="miniapp_prepared_message_unsupported">இந்தச் செய்தியை Pingogram-ஆல் இன்னும் காட்ட முடியாது, அதனால் அது அனுப்பப்படவில்லை.</string>
+    <string name="miniapp_location_title">உங்கள் இருப்பிடத்தை %1$s அறிய அனுமதிக்கவா?</string>
+    <string name="miniapp_location_body">%1$s-இன் Mini App திறந்திருக்கும்போது ஒவ்வொரு முறை கேட்கும்போதும் உங்கள் இருப்பிடத்தைப் பெறும்; பின்னணியில் ஒருபோதும் பெறாது.</string>
+    <string name="miniapp_dont_allow">அனுமதிக்காதே</string>
+    <string name="miniapp_location_off">உங்கள் சாதனத்தின் இருப்பிடம் ஆஃப் ஆக உள்ளது, அதனால் Mini App-க்கு அது கிடைக்கவில்லை.</string>
+    <string name="miniapp_no_location_fix">உங்கள் இருப்பிடத்தை Pingogram-ஆல் கண்டறிய முடியவில்லை, அதனால் Mini App-க்கு அது கிடைக்கவில்லை.</string>
+    <string name="miniapp_no_payments">Pingogram பணம் செலுத்துதல்களை ஏற்காது, அதனால் இந்தக் கட்டணம் ரத்துசெய்யப்பட்டது.</string>
+    <string name="miniapp_link_unavailable">இந்த இணைப்பை Pingogram-ஆல் திறக்க முடியாது.</string>
+    <string name="miniapp_no_privacy_policy">இந்த போட்டுக்குத் தனியுரிமைக் கொள்கை இல்லை. அது உங்கள் தரவை எப்படிப் பயன்படுத்துகிறது என்பதைப் படிக்க போட்டுக்கு /privacy என அனுப்பவும்.</string>
+    <string name="miniapp_consent_title">%1$s-ஐத் திறக்கவா?</string>
+    <string name="miniapp_consent_site">இது %1$s-ஐத் திறக்கும்; இது போட்டின் சொந்த இணையதளம், அதன் உருவாக்குநர் உருவாக்கியது, Telegram அல்லது Pingogram உருவாக்கியது அல்ல.</string>
+    <string name="miniapp_consent_data">உங்கள் பெயர், பயனர்பெயர், புகைப்படம், மொழி மற்றும் Telegram ஐடியை Telegram அதற்கு வழங்குகிறது. அவற்றை அது என்ன செய்கிறது என்பது போட்டையும் அதன் தனியுரிமைக் கொள்கையையும் பொறுத்தது.</string>
+    <string name="miniapp_consent_data_no_policy">உங்கள் பெயர், பயனர்பெயர், புகைப்படம், மொழி மற்றும் Telegram ஐடியை Telegram அதற்கு வழங்குகிறது. அவற்றை அது என்ன செய்கிறது என்பது போட்டைப் பொறுத்தது: அது எப்படிப் பயன்படுத்துகிறது என்பதைப் படிக்க போட்டுக்கு /privacy என அனுப்பவும்.</string>
+    <string name="miniapp_consent_attachment_menu">இதைத் திறப்பதால் உங்கள் Telegram கணக்கின் இணைப்பு மெனுவில் %1$s சேர்க்கப்படும்; அதை Telegram-இன் மற்ற செயலிகளும் காட்டும். மேலும் Mini App விதிமுறைகளை ஏற்றுக்கொள்கிறீர்கள் என்றும் பொருள்.</string>
+    <string name="miniapp_consent_policy">தனியுரிமைக் கொள்கை</string>
+    <string name="miniapp_consent_terms">Mini App விதிமுறைகள்</string>
+    <string name="miniapp_consent_write_access">%1$s எனக்குச் செய்திகளை அனுப்ப அனுமதி</string>
+    <string name="miniapp_consent_cancel">ரத்துசெய்</string>
+    <string name="miniapp_consent_open">திற</string>
+</resources>

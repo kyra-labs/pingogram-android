@@ -424,6 +424,7 @@
     <string name="attach_item_photo">Photo %1$d of %2$d</string>
     <!-- %3$s is the video's length, "0:42". -->
     <string name="attach_item_video">Video %1$d of %2$d, %3$s</string>
+    <string name="attach_item_gif">GIF %1$d of %2$d</string>
     <string name="attach_item_preparing">Preparing item %1$d of %2$d</string>
     <!-- A file among photos and videos: %1$s is its name. -->
     <string name="attach_item_file">File %1$s</string>
@@ -773,6 +774,7 @@
     <string name="bot_alert_ok">OK</string>
     <string name="bot_link_title">Open this link?</string>
     <string name="bot_link_open">Open</string>
+    <string name="link_dialog_close">Close</string>
     <string name="bot_dialog_cancel">Cancel</string>
     <!-- %1$s is the site's domain, e.g. "example.org". -->
     <string name="bot_login_title">Open %1$s?</string>

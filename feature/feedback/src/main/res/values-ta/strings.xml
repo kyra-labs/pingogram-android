@@ -1,3 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="feedback_title">கருத்தை அனுப்பு</string>
+    <string name="feedback_back">பின்செல்</string>
+    <string name="feedback_intro">என்ன நடந்தது என்று சொல்லிவிட்டு, அறிக்கையை நீங்கள் தேர்ந்தெடுக்கும் செயலியில் பகிரவும் அல்லது GitHub-இல் சிக்கலைத் திறக்கவும். Pingogram தானாக எதையும் அனுப்பாது; முழு அறிக்கையையும் முதலில் படித்துப் பார்க்கலாம்.</string>
+    <string name="feedback_description">என்ன நடந்தது?</string>
+    <string name="feedback_description_hint">நீங்கள் என்ன செய்தீர்கள், என்ன எதிர்பார்த்தீர்கள், அதற்குப் பதிலாக என்ன நடந்தது</string>
+    <string name="feedback_section_report">அறிக்கையில் உள்ளவை</string>
+    <string name="feedback_app">செயலி</string>
+    <string name="feedback_device">சாதனம்</string>
+    <string name="feedback_crash">கடைசி செயலிழப்பு</string>
+    <string name="feedback_crash_time">%1$s, த்ரெட் %2$s-இல்</string>
+    <string name="feedback_no_crash">இந்தச் சாதனத்தில் எதுவும் சேமிக்கப்படவில்லை</string>
+    <string name="feedback_log">இணைப்புப் பதிவு</string>
+    <plurals name="feedback_log_lines">
+        <item quantity="one">%d பிழை வரி</item>
+        <item quantity="other">%d பிழை வரிகள்</item>
+    </plurals>
+    <string name="feedback_log_empty">காலி</string>
+    <string name="feedback_redacted">செயலிழப்பு மற்றும் பதிவிலிருந்து செய்திகள், பெயர்கள், ஃபோன் எண்கள், மேற்கோள் உரை மற்றும் டோக்கன்கள் நீக்கப்படுகின்றன. பகிர்வதற்கு முன் அறிக்கையைப் படிக்கவும்.</string>
+    <string name="feedback_show_report">அறிக்கையைக் காட்டு</string>
+    <string name="feedback_hide_report">அறிக்கையை மறை</string>
+    <string name="feedback_copy">நகலெடு</string>
+    <string name="feedback_copy_label">கருத்து அறிக்கை</string>
+    <string name="feedback_copied">அறிக்கை நகலெடுக்கப்பட்டது</string>
+    <string name="feedback_delete_crash">செயலிழப்பு அறிக்கையை நீக்கு</string>
+    <string name="feedback_crash_deleted">செயலிழப்பு அறிக்கை நீக்கப்பட்டது</string>
+    <string name="feedback_open_issue">GitHub சிக்கலைத் திற</string>
+    <string name="feedback_share">அறிக்கையைப் பகிர்</string>
+    <string name="feedback_share_title">கருத்து அறிக்கையைப் பகிரவும்</string>
+    <string name="feedback_no_browser">சிக்கல் பக்கத்தைத் திறக்கும் செயலி எதுவும் இல்லை</string>
+    <string name="feedback_issue_note">இணைய முகவரி அனுமதிக்கும் அளவுக்குப் பதிவு சிக்கல் பக்கத்தில் இருக்கும்; முழுவதும் வேண்டுமெனில் பகிர்ந்த அறிக்கையை இணைக்கவும்.</string>
+</resources>

@@ -2,6 +2,9 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -13,6 +16,9 @@ import androidx.compose.ui.test.performClick
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -75,6 +81,15 @@ class PressedLinkMenuTest {
     }
 
     @Test
+    fun `a long-pressed button without a link does nothing`() {
+        requireNotNull(opener(lift).onPressedPart)(PressedPart.Inert)
+
+        assertNull(lift.link)
+        assertEquals(listOf<HapticFeedbackType>(), haptics)
+        assertEquals(listOf<ChatEvent>(), events)
+    }
+
+    @Test
     fun `where links have no menus, the long press keeps opening the message's actions`() {
         assertNull(opener(MessageLiftState()).onPressedPart)
     }
@@ -120,6 +135,24 @@ class PressedLinkMenuTest {
                     hasText(LONG_URL.takeLast(URL_PART), substring = true) and
                     hasText("\u2026", substring = true),
             ).assertExists()
+    }
+
+    @Test
+    fun `a button stays pressed while its menu is open`() {
+        setScreen()
+        val button = MutableInteractionSource()
+        val interactions = mutableListOf<Interaction>()
+        val collecting =
+            CoroutineScope(Dispatchers.Unconfined).launch { button.interactions.collect { interactions += it } }
+
+        lift.showLink(PressedPart.Link(URL, BOUNDS, pressed = button))
+        composeRule.waitForIdle()
+        val press = interactions.single() as PressInteraction.Press
+        lift.closeLink()
+        composeRule.waitForIdle()
+
+        assertEquals(press, (interactions.last() as PressInteraction.Release).press)
+        collecting.cancel()
     }
 
     private fun string(

@@ -182,6 +182,30 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds the include muted chats switch by its name`() {
+        show()
+        search("include muted")
+
+        composeRule
+            .onNode(hasText(string(R.string.settings_folder_tab_counters_include_muted)) and hasClickAction())
+            .performClick()
+
+        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+    }
+
+    @Test
+    fun `search finds the show tabs at bottom switch by its name`() {
+        show()
+        search("tabs at bottom")
+
+        composeRule
+            .onNode(hasText(string(R.string.settings_folder_tabs_at_bottom)) and hasClickAction())
+            .performClick()
+
+        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+    }
+
+    @Test
     fun `search finds the send silently switch by its name`() {
         show()
         search("silently")

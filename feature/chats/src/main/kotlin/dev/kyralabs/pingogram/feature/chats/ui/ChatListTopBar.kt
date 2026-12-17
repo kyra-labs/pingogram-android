@@ -49,12 +49,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -102,6 +105,7 @@ internal fun ChatListScreenTopBar(
                 scrollBehavior = scrollBehavior,
                 onClearSelection = clearSelection,
                 onOpenArchive = { onEvent(ChatListEvent.OpenArchive) },
+                onMarkAllMentionsRead = { onEvent(ChatListEvent.MarkAllMentionsRead) },
                 summary = summary,
                 actions = headerActions,
             )
@@ -144,6 +148,7 @@ internal fun ChatListTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
     onClearSelection: () -> Unit,
     onOpenArchive: () -> Unit = {},
+    onMarkAllMentionsRead: () -> Unit = {},
     summary: () -> ChatListSummary = { ChatListSummary() },
     actions: ChatListHeaderActions? = null,
 ) {
@@ -198,7 +203,7 @@ internal fun ChatListTopBar(
                 actions = {
                     if (selectedCount == null) {
                         state.hiddenArchive?.let { HiddenArchiveButton(it, onOpenArchive) }
-                        HeaderMentionsButton(summary, onClick = { actions?.openMentions?.invoke() })
+                        HeaderMentionsButton(summary, { actions?.openMentions?.invoke() }, onMarkAllMentionsRead)
                         if (LocalChatSwipes.current.draftsButton) {
                             HeaderDraftsButton(summary, onClick = { actions?.openDrafts?.invoke() })
                         }
@@ -350,23 +355,31 @@ internal fun TopBarAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     description: (() -> String)? = null,
+    onLongClick: (() -> Unit)? = null,
+    customActions: (() -> List<CustomAccessibilityAction>)? = null,
     badge: (@Composable () -> Unit)? = null,
     icon: @Composable () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
+        enableUserInput = onLongClick == null,
     ) {
         // 48 dp tonal circles (docs/DESIGN_SYSTEM.md §13.2).
         val size = tabHeaderActionSize()
-        Box(modifier) {
+        Box(modifier.longPressAction(onLongClick, haptics)) {
             FilledTonalIconButton(
                 onClick = onClick,
                 modifier =
                     Modifier
                         .size(size)
-                        .semantics { contentDescription = description?.invoke() ?: label },
+                        .semantics {
+                            contentDescription = description?.invoke() ?: label
+                            val extra = customActions?.invoke().orEmpty()
+                            if (extra.isNotEmpty()) this.customActions = extra
+                        },
                 shapes = IconButtonDefaults.shapes(),
                 content = icon,
             )

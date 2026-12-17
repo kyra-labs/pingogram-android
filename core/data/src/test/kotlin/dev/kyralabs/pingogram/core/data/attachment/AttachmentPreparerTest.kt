@@ -65,11 +65,35 @@ class AttachmentPreparerTest {
         content.add("content://cat", "cat.png", "image/png", bytes = byteArrayOf(PHOTO))
         media.images[PHOTO] = ImageInfo(300, 200, Orientation.Normal)
 
-        val path = runBlocking { preparer().prepareSticker("content://cat", 512) }.value()
+        val sticker = runBlocking { preparer().prepareSticker("content://cat", 512) }.value()
 
         with(media.stickerPlans.single()) { assertEquals(listOf(512, 341), listOf(width, height)) }
-        assertEquals("sticker.webp", File(path).name)
+        assertEquals(listOf(512, 341), listOf(sticker.width, sticker.height))
+        assertEquals("sticker.webp", File(sticker.path).name)
         assertEquals(listOf("sticker.webp"), leftFiles())
+    }
+
+    @Test
+    fun `a keyboard's image is looked at for transparency in a copy, which is deleted at once`() {
+        content.add("content://sticker", "sticker.png", "image/png", bytes = byteArrayOf(PHOTO))
+        content.add("content://screenshot", "screenshot.png", "image/png", bytes = byteArrayOf(VIDEO))
+        media.transparent += PHOTO
+
+        val sticker = runBlocking { preparer().hasTransparency("content://sticker") }
+        val screenshot = runBlocking { preparer().hasTransparency("content://screenshot") }
+
+        assertEquals(listOf(true, false), listOf(sticker, screenshot))
+        assertTrue(media.transparencyChecked.all { it.path.startsWith(uploads.path) })
+        assertEquals(emptyList<String>(), leftFiles())
+    }
+
+    @Test
+    fun `an image that cannot be read is not transparent, and leaves nothing`() {
+        media.transparent += PHOTO
+
+        assertEquals(false, runBlocking { preparer().hasTransparency("content://gone") })
+        assertEquals(emptyList<File>(), media.transparencyChecked)
+        assertEquals(emptyList<String>(), leftFiles())
     }
 
     @Test

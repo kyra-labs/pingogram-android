@@ -5,6 +5,8 @@ import dev.kyralabs.pingogram.core.domain.model.DeviceLocation
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ContentGrant
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ReceivedRoute
 import dev.kyralabs.pingogram.feature.chat.ui.keyword.KeywordShown
 
 /** What the user and the screen's lifecycle do on the conversation screen, sent to [ChatViewModel.onEvent]. */
@@ -202,6 +204,20 @@ sealed interface ChatEvent {
         override fun toString() = "AttachFiles(${uris.size})"
     }
 
+    /**
+     * Files the keyboard inserted into the composer's field, by their URIs, readable while [grant] holds, which is
+     * released once they are copied: a possible sticker ([ReceivedRoute.Sticker]) is sent at once if its image has
+     * transparent pixels; anything else opens in the preview as [isMedia] says, as pasted files do.
+     */
+    data class KeyboardFiles(
+        val uris: List<String>,
+        val isMedia: Boolean,
+        val route: ReceivedRoute,
+        val grant: ContentGrant?,
+    ) : ChatEvent {
+        override fun toString() = "KeyboardFiles(${uris.size}, $route)"
+    }
+
     /** "Camera" in the attach menu: a file for the photo is made, then the camera app opens. */
     data object TakePhoto : ChatEvent
 
@@ -301,16 +317,10 @@ sealed interface ChatEvent {
     // Message actions (REQUIREMENTS.md FR-C6, FR-C7). Each closes the actions sheet, and does nothing where TDLib does
     // not allow it (any more).
 
-    /**
-     * Message [messageId] was long-pressed, or a screen reader asked for its actions: open the actions sheet, with the
-     * [link] of its text the long press landed on, if any.
-     */
+    /** Message [messageId] was long-pressed, or a screen reader asked for its actions: open the actions sheet. */
     data class ShowMessageActions(
         val messageId: Long,
-        val link: String? = null,
-    ) : ChatEvent {
-        override fun toString() = "ShowMessageActions($messageId, …)"
-    }
+    ) : ChatEvent
 
     /**
      * The "+N" badge on message [messageId]'s bubble, or a screen reader's action for it: open the actions sheet at

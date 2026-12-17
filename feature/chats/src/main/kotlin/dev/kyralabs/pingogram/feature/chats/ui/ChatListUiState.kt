@@ -187,8 +187,11 @@ internal const val KEYWORD_ALERTS_FOLDER_ID = Int.MIN_VALUE
 /** A tab above the chat list. */
 @Immutable
 sealed interface FolderTab {
-    /** Unmuted unread chats in the tab's list, for its badge; 0 shows none. */
+    /** Unmuted unread chats in the tab's list, for its badge by default; 0 shows none. */
     val unreadCount: Int
+
+    /** All unread chats in the tab's list, muted ones included, for when folder counters include muted chats. */
+    val allUnreadCount: Int
 
     /** Any chat of the tab's list is unread, muted ones included: its menu offers "Mark all as read". */
     val hasUnread: Boolean
@@ -200,6 +203,7 @@ sealed interface FolderTab {
     data class AllChats(
         override val unreadCount: Int,
         override val hasUnread: Boolean = unreadCount > 0,
+        override val allUnreadCount: Int = unreadCount,
     ) : FolderTab {
         override val folderId: Int? get() = null
     }
@@ -212,6 +216,7 @@ sealed interface FolderTab {
         val chatCount: Int,
     ) : FolderTab {
         override val unreadCount: Int get() = chatCount
+        override val allUnreadCount: Int get() = chatCount
         override val hasUnread: Boolean get() = false
         override val folderId: Int get() = KEYWORD_ALERTS_FOLDER_ID
     }
@@ -226,6 +231,7 @@ sealed interface FolderTab {
         override val unreadCount: Int,
         override val hasUnread: Boolean = unreadCount > 0,
         val iconName: String = "",
+        override val allUnreadCount: Int = unreadCount,
     ) : FolderTab {
         override val folderId: Int get() = id
 

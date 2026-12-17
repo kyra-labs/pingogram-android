@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.MessageSection
+import dev.kyralabs.pingogram.feature.chats.ui.NextPage
 import dev.kyralabs.pingogram.feature.chats.ui.PostsPrompt
 import dev.kyralabs.pingogram.feature.chats.ui.SearchChatItem
 import dev.kyralabs.pingogram.feature.chats.ui.SearchContent
@@ -16,12 +17,14 @@ import dev.kyralabs.pingogram.feature.chats.ui.SearchSection
 import dev.kyralabs.pingogram.feature.chats.ui.SearchUiState
 import dev.kyralabs.pingogram.feature.chats.ui.TitleBadge
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Sample states of global search, shared by the previews and the screenshot tests: the suggestions, the hint, results
  * in every section with the query's words highlighted, a section still searching, a section that failed, a query
- * that found nothing, and the Media filter without a query, finding photos and videos or none.
+ * that found nothing, the Media filter without a query, finding photos and videos or none, and the Channels and Apps
+ * tabs.
  */
 internal object SearchPreviewData {
     /** The query of the results. */
@@ -57,6 +60,19 @@ internal object SearchPreviewData {
         count: Int,
         written: String,
     ) = UiText.plural(R.plurals.search_members, count, written)
+
+    /** [count] subscribers, written out as [written] ("3,480"). */
+    private fun subscribers(
+        count: Int,
+        written: String,
+    ) = UiText.plural(R.plurals.search_subscribers, count, written)
+
+    private fun channel(
+        id: Long,
+        title: String,
+        subtitle: UiText,
+        isMuted: Boolean = false,
+    ) = chat(id, title, subtitle, isMuted = isMuted, shape = AvatarShape.Channel)
 
     private fun message(
         chatId: Long,
@@ -271,6 +287,78 @@ internal object SearchPreviewData {
                     filter = SearchFilter.Contacts,
                 ),
             filter = SearchFilter.Contacts,
+        )
+
+    private fun channels(
+        query: String,
+        mine: List<SearchChatItem>,
+        public: List<SearchChatItem> = persistentListOf(),
+    ) = SearchUiState(
+        content =
+            SearchContent.Results(
+                query = query,
+                highlight = MatchHighlight.of(query),
+                chats = SearchSection.Items(mine.toPersistentList()),
+                contacts = SearchSection.Items(persistentListOf()),
+                global = SearchSection.Items(public.toPersistentList()),
+                messages = MessageSection(SearchSection.Items(persistentListOf())),
+                filter = SearchFilter.Channels,
+            ),
+        filter = SearchFilter.Channels,
+    )
+
+    /** The Channels tab without a query: the channels of the chat lists, in their order. */
+    val allChannels =
+        channels(
+            query = "",
+            mine =
+                persistentListOf(
+                    channel(-100_7, "Analytical Society", subscribers(3_480, "3,480")),
+                    channel(-100_8, "Difference Engine News", username("engine_news"), isMuted = true),
+                    channel(-100_9, "Royal Society Lectures", subscribers(48_215, "48,215")),
+                    channel(-100_10, "Bernoulli Numbers Daily", subscribers(912, "912"), isMuted = true),
+                ),
+        )
+
+    /** The Channels tab with a query: the user's channels, then public ones. */
+    val channelResults =
+        channels(
+            query = QUERY,
+            mine = persistentListOf(channel(-100_11, "Ada & the Engine", subscribers(3_480, "3,480"))),
+            public = global,
+        )
+
+    /** The Channels tab without a query, for a user in no channel. */
+    val noChannels = channels(query = "", mine = persistentListOf())
+
+    /** The Apps tab without a query: the user's bots, then popular apps; the next page of those failed. */
+    val apps =
+        SearchUiState(
+            content =
+                SearchContent.Results(
+                    query = "",
+                    highlight = MatchHighlight.of(""),
+                    chats =
+                        SearchSection.Items(
+                            persistentListOf(
+                                chat(31, "Engine Weather", username("engine_weather_bot")),
+                                chat(32, "Note Table", username("notetable_bot")),
+                            ),
+                        ),
+                    contacts = SearchSection.Items(persistentListOf()),
+                    global =
+                        SearchSection.Items(
+                            persistentListOf(
+                                chat(33, "Loom Puzzles", username("loompuzzles_bot"), badge = TitleBadge.Verified),
+                                chat(34, "Punch Cards", username("punchcards_bot")),
+                                chat(35, "Orbit Trivia", username("orbittrivia_bot")),
+                            ),
+                        ),
+                    messages = MessageSection(SearchSection.Items(persistentListOf())),
+                    filter = SearchFilter.Apps,
+                    globalMore = NextPage(error = DomainError.Network),
+                ),
+            filter = SearchFilter.Apps,
         )
 
     private fun posts(

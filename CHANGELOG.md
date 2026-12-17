@@ -11,7 +11,20 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- Settings → Chat folders → Folder tabs → "Show tabs at bottom", off by default: on, the folder tabs float at the bottom
+  of the chat list, above the navigation bar.
+- Touch and hold Mentions & replies in the Chats header to mark every unread mention as read.
+- Settings → Chat folders → Folder tabs → "Include muted chats", off by default: on, each folder tab's unread
+  counter includes muted chats too.
 - Pasting an image, GIF or file into the message field opens the attach preview to send it.
+- A sticker you pick in your keyboard (such as Gboard's) is sent at once as a sticker, its background kept
+  transparent. A GIF or photo from the keyboard, and a pasted sticker, open the attach preview as before.
+- A GIF in the attach preview shows its first frame with a GIF badge, instead of a file icon, and screen readers
+  call it "GIF 1 of 2".
+- Search has a Channels tab. Before you type it lists the channels you're in, archived ones too; as you type it
+  finds them under "Your channels", then public channels under "Global search".
+- Search has an Apps tab. Before you type it lists the bots you use most under "Your apps", then "Popular apps",
+  loading more as you scroll; as you type it finds your bots, then public ones under "Global search".
 - Calls in a private chat show as bubbles on the caller's side, with voice or video, how the call went or how long
   it lasted, and the time; tap one to call back.
 - Settings → Appearance → Chats → "Chat wallpaper" opens your wallpaper page directly, and settings search finds it
@@ -58,9 +71,15 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Tapping a link in a message, or a bot's link button, now asks first with the link's full address: "Open link",
+  "Copy link" or "Close". Links that open in Pingogram (t.me links, Mini Apps), mentions, e-mail addresses and
+  phone numbers still open at once.
+- Tapping a link preview under a message opens its link, asking first in the same way.
 - A long press on a link in a message now shows that link's own menu, at the link: its full address, "Open link"
   and "Copy link", on a menu that stands out from the chat, with the link highlighted while it is open. A long press
   elsewhere on the message still shows the message's actions.
+- A long press on a bot's button that opens a web page shows the same menu for that address, with the button held
+  pressed while it is open; a long press on any other bot button does nothing.
 - Search has tabs under the field in place of the chips: Chats, Contacts, Posts, Media and Links. Swipe between them or
   tap one. Contacts lists all your contacts before you type, and suggested people now sit above your recent searches
   on Chats. The result counts are gone.
@@ -144,6 +163,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Forum topics stay cached when you leave and return, and no longer get stuck loading on a slow network.
+- Incoming and ongoing video call notifications now show as video calls instead of voice calls.
 - Placing a video call now shows the other person's video once they answer instead of staying on your own camera.
 - Incoming audio in calls and voice chats now plays through the speaker or earpiece instead of staying silent.
 - A long sticker set, and any other sheet opened over a chat (forward, share, invite link), no longer stretches over

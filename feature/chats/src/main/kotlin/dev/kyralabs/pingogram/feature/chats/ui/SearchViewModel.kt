@@ -65,8 +65,8 @@ import javax.inject.Inject
  * - **Suggestions**: the top people and the recently found chats ([SearchRepository.recentChats]), read again after
  *   one is added, removed or cleared. A failure to read them shows none; a failure to change them, a snackbar.
  * - **Results** ([QuerySearch]): chats, contacts not among the chats, public chats among neither, and messages (as the
- *   tab chooses), each section with its own loading, error and empty state; messages page on
- *   [SearchEvent.LoadMoreMessages], one page at a time, never retried by themselves. [SearchEvent.Retry] searches
+ *   tab chooses), each section with its own loading, error and empty state; messages and popular apps page on
+ *   [SearchEvent.LoadMore], one page at a time, never retried by themselves. [SearchEvent.Retry] searches
  *   every failed section and page again.
  * - **Rows** are mapped on [dispatcher] as the chat list maps its own ([toSearchItem]), with the users, groups, current
  *   user and minute they show, so names, badges and online dots follow TDLib's updates while search shows them. Times
@@ -183,7 +183,7 @@ class SearchViewModel internal constructor(
             is SearchEvent.OpenMessage -> effectChannel.trySend(SearchEffect.OpenMessage(event.chatId, event.messageId))
             is SearchEvent.RemoveRecent -> changeRecents { searchRepository.removeRecentChat(event.chatId) }
             SearchEvent.ClearRecents -> changeRecents { searchRepository.clearRecentChats() }
-            SearchEvent.LoadMoreMessages -> commands.tryEmit(Command.LoadMore)
+            SearchEvent.LoadMore -> commands.tryEmit(Command.LoadMore)
             SearchEvent.Retry -> commands.tryEmit(Command.Retry)
             SearchEvent.SearchPosts -> commands.tryEmit(Command.SearchPosts)
         }
@@ -281,6 +281,12 @@ class SearchViewModel internal constructor(
             filter = state.filter,
             posts = state.posts.toPrompt(sources),
             postsLeft = state.postLimits?.takeIf { state.posts == PostGate.None }?.leftText(),
+            globalMore =
+                NextPage(
+                    canLoad = state.global is SearchSection.Items && state.globalNext.nextOffset != null,
+                    isLoading = state.globalNext.isLoading,
+                    error = state.globalNext.error,
+                ),
         )
     }
 

@@ -25,8 +25,6 @@ import kotlinx.collections.immutable.persistentMapOf
  * @property customEmojiPictures the TDLib file of a picture of each custom emoji the sheet shows, by custom emoji id:
  *   the sticker itself if it is a still, else its thumbnail if that is a picture. Comes after the sheet opens; a custom
  *   emoji without one shows a placeholder.
- * @property link the address of the link of the message's text the long press landed on, which [MessageAction.OpenLink]
- *   and [MessageAction.CopyPressedLink] act on; null for none.
  * @property findings the date or time and the address the device found in the message's text, which
  *   [MessageAction.AddToCalendar] and [MessageAction.OpenInMaps] act on.
  */
@@ -39,10 +37,9 @@ data class MessageActionsSheet(
     val picker: ReactionPicker? = null,
     val showsPicker: Boolean = false,
     val customEmojiPictures: ImmutableMap<Long, Int> = persistentMapOf(),
-    val link: String? = null,
     val findings: TextFindings = TextFindings.None,
 ) {
-    /** Leaves the link out, as the logs must. */
+    /** Leaves the reactions and what was found in the text out, as the logs must. */
     override fun toString() = "MessageActionsSheet(messageId=$messageId, actions=$actions, showsPicker=$showsPicker, …)"
 }
 
@@ -110,12 +107,6 @@ data class MessageShortcuts(
 
 /** What the actions sheet offers for a message, each only where TDLib allows it. */
 enum class MessageAction {
-    /** Open the link of its text the long press landed on ([MessageActionsSheet.link]). */
-    OpenLink,
-
-    /** Copy the address of that link. */
-    CopyPressedLink,
-
     /** List the group's members who saw it, with when ("Seen by", `MessageInteractionsViewModel`). */
     SeenBy,
 
@@ -212,22 +203,12 @@ enum class MessageAction {
     Delete,
 }
 
-/** Opening and copying the link a long press landed on, which menus group under its address. */
-internal val MessageAction.isLinkAction: Boolean
-    get() = this == MessageAction.OpenLink || this == MessageAction.CopyPressedLink
-
-/** The menu's groups: the pressed link's actions, the everyday ones, then reporting and deleting; none empty. */
+/** The menu's groups: the everyday actions, then reporting and deleting; none empty. */
 internal fun actionGroups(actions: List<MessageAction>): List<List<MessageAction>> =
     listOf(
-        actions.filter { it.isLinkAction },
-        actions.filter { !it.isLinkAction && !it.isDestructive },
+        actions.filter { !it.isDestructive },
         actions.filter { it.isDestructive },
     ).filter { it.isNotEmpty() }
-
-/** The label of this action, "Copy message link" for the message's link where a pressed [link] has "Copy link". */
-@StringRes
-internal fun MessageAction.labelWith(link: String?): Int =
-    if (this == MessageAction.CopyLink && link != null) R.string.message_action_copy_message_link else label
 
 /**
  * Selection mode (`REQUIREMENTS.md` FR-C6 "select"; `docs/DESIGN_SYSTEM.md` §6 "Selection mode"): the selected

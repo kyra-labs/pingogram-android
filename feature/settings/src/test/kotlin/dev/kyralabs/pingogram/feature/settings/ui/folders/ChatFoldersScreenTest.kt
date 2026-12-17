@@ -71,6 +71,8 @@ class ChatFoldersScreenTest {
 
     private fun on() = SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On)
 
+    private fun off() = SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off)
+
     @Test
     fun `picking what the tabs show saves it`() {
         setScreen()
@@ -95,6 +97,19 @@ class ChatFoldersScreenTest {
     }
 
     @Test
+    fun `the Show tabs at bottom row is a switch, off at first, whose tap moves tabs to bottom`() {
+        setScreen()
+
+        scrollTo("folderTabsAtBottom")
+        switchRow(R.string.settings_folder_tabs_at_bottom)
+            .assert(off())
+            .assert(hasText(string(R.string.settings_folder_tabs_at_bottom_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatFoldersEvent.SetFolderTabsAtBottom(true)), events)
+    }
+
+    @Test
     fun `the Unread counters row is a switch, on at first, whose tap hides the counts`() {
         setScreen()
 
@@ -105,6 +120,29 @@ class ChatFoldersScreenTest {
             .performClick()
 
         assertEquals(listOf(ChatFoldersEvent.SetShowFolderTabCounters(false)), events)
+    }
+
+    @Test
+    fun `the Include muted chats row is a switch when counters are on, off at first, whose tap includes muted`() {
+        setScreen()
+
+        scrollTo("folderTabCountersIncludeMuted")
+        switchRow(R.string.settings_folder_tab_counters_include_muted)
+            .assert(off())
+            .assert(hasText(string(R.string.settings_folder_tab_counters_include_muted_summary)))
+            .performClick()
+
+        assertEquals(listOf(ChatFoldersEvent.SetFolderTabCountersIncludeMuted(true)), events)
+    }
+
+    @Test
+    fun `the Include muted chats row is hidden while Unread counters are off`() {
+        setScreen(tabs = ChatListSettings(showFolderTabCounters = false))
+
+        scrollTo("folderTabCounters")
+        composeRule
+            .onNodeWithText(string(R.string.settings_folder_tab_counters_include_muted))
+            .assertDoesNotExist()
     }
 
     @Test

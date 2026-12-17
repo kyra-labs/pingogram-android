@@ -1,3 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="sponsored_label">விளம்பரம்</string>
+    <string name="sponsored_label_recommended">பரிந்துரைக்கப்பட்டது</string>
+    <string name="sponsored_about">இந்த விளம்பரம் பற்றி</string>
+    <string name="sponsored_about_recommended">இந்தப் பரிந்துரை பற்றி</string>
+    <string name="sponsored_about_text">சில சேனல்களிலும் போட்களிலும் Telegram விளம்பரச் செய்திகளைக் காட்டுகிறது. Telegram அனுப்புவதை அப்படியே Pingogram காட்டும்: அவற்றைத் தேர்ந்தெடுக்கவோ மாற்றவோ செய்யாது.</string>
+    <string name="sponsored_advertiser">விளம்பரதாரர்</string>
+    <string name="sponsored_additional_info">இந்த விளம்பரம் பற்றி மேலும்</string>
+    <string name="sponsored_report">விளம்பரத்தைப் புகாரளி</string>
+    <string name="sponsored_report_back">பின்செல்</string>
+    <string name="sponsored_reported">நன்றி, விளம்பரம் புகாரளிக்கப்பட்டது</string>
+    <string name="sponsored_ads_hidden">விளம்பரச் செய்திகள் மறைக்கப்பட்டன</string>
+    <string name="sponsored_premium_required">Telegram Premium சந்தாதாரர்கள் மட்டுமே விளம்பரங்களை மறைக்கலாம்</string>
+    <string name="sponsored_report_failed">விளம்பரத்தைப் புகாரளிக்க முடியவில்லை</string>
+    <string name="sponsored_premium_note">Telegram Premium சந்தாதாரர்கள் விளம்பரச் செய்திகளை ஆஃப் செய்யலாம்.</string>
+    <string name="sponsored_no_app">இந்த இணைப்பைத் திறக்கும் செயலி எதுவும் இல்லை</string>
+</resources>

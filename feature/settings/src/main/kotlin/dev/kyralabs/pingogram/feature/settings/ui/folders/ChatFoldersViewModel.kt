@@ -83,13 +83,41 @@ class ChatFoldersViewModel
 
         fun onEvent(event: ChatFoldersEvent) {
             when (event) {
-                ChatFoldersEvent.Retry -> if (uiState.value is ChatFoldersUiState.Error) retries.update { it + 1 }
-                is ChatFoldersEvent.Reorder -> reorder(event.folderIds)
-                is ChatFoldersEvent.Move -> move(event.id, event.up)
-                is ChatFoldersEvent.AddRecommended -> addRecommended(event.key)
-                is ChatFoldersEvent.SetFolderTabStyle -> saveTabs { setFolderTabStyle(event.style) }
-                is ChatFoldersEvent.SetShowEditFoldersButton -> saveTabs { setShowEditFoldersButton(event.show) }
-                is ChatFoldersEvent.SetShowFolderTabCounters -> saveTabs { setShowFolderTabCounters(event.show) }
+                ChatFoldersEvent.Retry -> {
+                    if (uiState.value is ChatFoldersUiState.Error) retries.update { it + 1 }
+                }
+
+                is ChatFoldersEvent.Reorder -> {
+                    reorder(event.folderIds)
+                }
+
+                is ChatFoldersEvent.Move -> {
+                    move(event.id, event.up)
+                }
+
+                is ChatFoldersEvent.AddRecommended -> {
+                    addRecommended(event.key)
+                }
+
+                is ChatFoldersEvent.SetFolderTabStyle -> {
+                    saveTabs { setFolderTabStyle(event.style) }
+                }
+
+                is ChatFoldersEvent.SetShowEditFoldersButton -> {
+                    saveTabs { setShowEditFoldersButton(event.show) }
+                }
+
+                is ChatFoldersEvent.SetShowFolderTabCounters -> {
+                    saveTabs { setShowFolderTabCounters(event.show) }
+                }
+
+                is ChatFoldersEvent.SetFolderTabCountersIncludeMuted -> {
+                    saveTabs { setFolderTabCountersIncludeMuted(event.include) }
+                }
+
+                is ChatFoldersEvent.SetFolderTabsAtBottom -> {
+                    saveTabs { setFolderTabsAtBottom(event.atBottom) }
+                }
             }
         }
 

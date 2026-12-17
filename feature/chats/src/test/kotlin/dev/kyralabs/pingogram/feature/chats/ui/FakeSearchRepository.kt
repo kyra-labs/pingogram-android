@@ -4,6 +4,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatSearchFilter
+import dev.kyralabs.pingogram.core.domain.model.FoundChats
 import dev.kyralabs.pingogram.core.domain.model.FoundMessages
 import dev.kyralabs.pingogram.core.domain.model.FoundPublicPosts
 import dev.kyralabs.pingogram.core.domain.model.MessageSearchFilter
@@ -20,10 +21,11 @@ import kotlinx.coroutines.flow.flow
 /**
  * [SearchRepository] for the tests of [SearchViewModel] and [NewChatViewModel]: each search answers with its handler,
  * finding nothing by default, and every call is recorded ([calls]) as `chats:<query>`, `contacts:<query>`,
- * `public:<query>` (`chats` and `public` with `:Channels` after them for channels only), `messages:<query>:<offset>`
- * (with `:<filter>` after it for photos and videos or links), `postLimits:<query>`, `posts:<query>:<offset>`,
- * `allContacts`, `allChannels`, `recents`, `top`, `add:<id>`, `remove:<id>` or `clear`; calls cancelled while they
- * wait are recorded in [cancelled] too. The recent chats are a list the changes act on.
+ * `public:<query>` (`chats` and `public` with `:Channels` or `:Bots` after them for channels or bots only),
+ * `messages:<query>:<offset>` (with `:<filter>` after it for photos and videos or links), `postLimits:<query>`,
+ * `posts:<query>:<offset>`, `allContacts`, `allChannels`, `apps`, `popularApps:<offset>`, `recents`, `top`,
+ * `add:<id>`, `remove:<id>` or `clear`; calls cancelled while they wait are recorded in [cancelled] too. The recent
+ * chats are a list the changes act on.
  */
 class FakeSearchRepository : SearchRepository {
     val calls = mutableListOf<String>()
@@ -34,6 +36,10 @@ class FakeSearchRepository : SearchRepository {
     var onSearchPublicChats: suspend (String) -> Outcome<ImmutableList<Chat>> = { found() }
     var onContacts: suspend () -> Outcome<ImmutableList<Chat>> = { found() }
     var onChannels: suspend () -> Outcome<ImmutableList<Chat>> = { found() }
+    var onApps: suspend () -> Outcome<ImmutableList<Chat>> = { found() }
+    var onPopularApps: suspend (String) -> Outcome<FoundChats> = {
+        Outcome.Success(FoundChats(persistentListOf(), nextOffset = null))
+    }
     var onSearchMessages: suspend (String, String?) -> Outcome<FoundMessages> = { _, _ ->
         Outcome.Success(FoundMessages(persistentListOf(), nextOffset = null, totalCount = null))
     }
@@ -73,6 +79,10 @@ class FakeSearchRepository : SearchRepository {
     override suspend fun contacts() = record("allContacts") { onContacts() }
 
     override suspend fun channels() = record("allChannels") { onChannels() }
+
+    override suspend fun apps() = record("apps") { onApps() }
+
+    override suspend fun popularApps(offset: String) = record("popularApps:$offset") { onPopularApps(offset) }
 
     override suspend fun publicPostSearchLimits(query: String) = record("postLimits:$query") { onPostLimits(query) }
 

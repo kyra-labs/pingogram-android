@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test
 
 /**
  * [TdlibSearchRepository] on a [FakeTdlibClient]: the requests of each search, the chats they map to (through the real
- * chat repository, which reads unknown chats with getChat), the merge of local and server chats, message paging by
- * TDLib's offset, the recently found chats, and errors.
+ * chat repository, which reads unknown chats with getChat), the merge of local and server chats, message and app
+ * paging by TDLib's offset, the recently found chats, and errors.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TdlibSearchRepositoryTest {
@@ -298,6 +298,87 @@ class TdlibSearchRepositoryTest {
             client.on(TdApi.GetChats::class, failure(429, "Too Many Requests: retry after 4"))
 
             assertEquals(Outcome.Failure(DomainError.FloodWait(4)), repository().channels())
+        }
+
+    // Apps
+
+    @Test
+    fun `bots are searched with TDLib's bot filter, on the device, on the server and in public`() =
+        runTest {
+            client.on(TdApi.SearchChats::class, chats(1))
+            client.on(TdApi.SearchChatsOnServer::class, chats())
+            client.on(TdApi.SearchPublicChats::class, chats(30))
+            val repository = repository()
+
+            assertEquals(
+                listOf(1L),
+                repository
+                    .searchChats("game", ChatSearchFilter.Bots)
+                    .toList()
+                    .last()
+                    .ids(),
+            )
+            assertEquals(listOf(30L), repository.searchPublicChats("game", ChatSearchFilter.Bots).ids())
+            val filters =
+                listOf(
+                    client.sentOf<TdApi.SearchChats>().single().typeFilter,
+                    client.sentOf<TdApi.SearchChatsOnServer>().single().typeFilter,
+                    client.sentOf<TdApi.SearchPublicChats>().single().typeFilter,
+                )
+            assertTrue(filters.all { it is TdApi.SearchChatTypeFilterBot })
+        }
+
+    @Test
+    fun `the user's apps are the top bots with Mini Apps, then the other top bots, each once`() =
+        runTest {
+            client.on(TdApi.GetTopChats::class) { request ->
+                if (request.category is TdApi.TopChatCategoryWebAppBots) chats(5, 6) else chats(6, 7)
+            }
+
+            assertEquals(listOf(5L, 6L, 7L), repository().apps().ids())
+            val asked = client.sentOf<TdApi.GetTopChats>()
+            assertTrue(asked[0].category is TdApi.TopChatCategoryWebAppBots)
+            assertTrue(asked[1].category is TdApi.TopChatCategoryBots)
+            assertEquals(listOf(30, 30), asked.map { it.limit })
+        }
+
+    @Test
+    fun `the user's apps are none while the ranking is turned off, and a failure is reported`() =
+        runTest {
+            client.on(TdApi.GetTopChats::class, failure(400, "Top chat computation is disabled"))
+            assertEquals(emptyList<Long>(), repository().apps().ids())
+
+            client.on(TdApi.GetTopChats::class, failure(429, "Too Many Requests: retry after 4"))
+            assertEquals(Outcome.Failure(DomainError.FloodWait(4)), repository().apps())
+        }
+
+    @Test
+    fun `popular apps are pages of TDLib's grossing bots, as their private chats`() =
+        runTest {
+            client.on(TdApi.GetGrossingWebAppBots::class) { request ->
+                val next = if (request.offset.isEmpty()) "o2" else ""
+                TdResult.Success(TdApi.FoundUsers(longArrayOf(7, 8, 7), next))
+            }
+            client.on(TdApi.CreatePrivateChat::class) { request ->
+                TdResult.Success(chat(id = request.userId, type = TdApi.ChatTypePrivate(request.userId)))
+            }
+            val repository = repository()
+
+            val first = (repository.popularApps("") as Outcome.Success).value
+            assertEquals(listOf(7L, 8L), first.chats.map { it.id })
+            assertEquals("o2", first.nextOffset)
+            assertNull((repository.popularApps("o2") as Outcome.Success).value.nextOffset)
+            assertEquals(listOf("", "o2"), client.sentOf<TdApi.GetGrossingWebAppBots>().map { it.offset })
+            assertEquals(20, client.sentOf<TdApi.GetGrossingWebAppBots>().first().limit)
+            assertFalse(client.sentOf<TdApi.CreatePrivateChat>().any { it.force })
+        }
+
+    @Test
+    fun `a failed page of popular apps reports its error`() =
+        runTest {
+            client.on(TdApi.GetGrossingWebAppBots::class, failure(429, "Too Many Requests: retry after 4"))
+
+            assertEquals(Outcome.Failure(DomainError.FloodWait(4)), repository().popularApps(""))
         }
 
     // Messages

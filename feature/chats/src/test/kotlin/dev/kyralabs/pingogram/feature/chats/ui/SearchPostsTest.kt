@@ -191,7 +191,7 @@ class SearchPostsTest {
             send(viewModel, SearchEvent.SearchPosts)
             assertTrue(viewModel.results.messages.canLoadMore)
 
-            send(viewModel, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore)
 
             assertEquals(listOf("posts:android:null", "posts:android:o1"), search.callsOf("posts"))
             assertEquals(listOf(-100L to 1L, -100L to 2L), viewModel.results.messages.ids())

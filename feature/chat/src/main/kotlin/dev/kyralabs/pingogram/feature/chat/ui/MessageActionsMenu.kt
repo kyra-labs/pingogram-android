@@ -166,7 +166,6 @@ internal fun MessageActionsMenu(
             LiftedText(sheet, onQuote = { close(it) }, content = message)
             MenuGroups(
                 actions = sheet.actions,
-                link = sheet.link,
                 onAction = { close(it.eventFor(sheet)) },
                 modifier = Modifier.popIn(motion, lift, TransformOrigin(originX, 0f)),
             )
@@ -353,13 +352,12 @@ private fun ReactionsBar(
 }
 
 /**
- * The actions as expressive menu groups: the pressed [link]'s, under its address, then the everyday ones, then
- * reporting and deleting in `error`; scrolls where the window has no room for all of them.
+ * The actions as expressive menu groups: the everyday ones, then reporting and deleting in `error`; scrolls where the
+ * window has no room for all of them.
  */
 @Composable
 private fun MenuGroups(
     actions: ImmutableList<MessageAction>,
-    link: String?,
     onAction: (MessageAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -376,40 +374,16 @@ private fun MenuGroups(
     ) {
         groups.forEachIndexed { groupIndex, group ->
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(groupIndex, groups.size)) {
-                if (link != null && group.first().isLinkAction) {
-                    // The pressed link's address over its actions, as wide as the actions make the menu.
-                    MenuDefaults.DropdownMenuGroupLabel(modifier = Modifier.then(AddsNoWidth)) {
-                        Text(link, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                    }
-                }
                 group.forEachIndexed { index, action ->
-                    val label = action.labelWith(link)
-                    MenuAction(action, label, MenuDefaults.itemShape(index, group.size).shape) { onAction(action) }
+                    MenuAction(
+                        action,
+                        action.label,
+                        MenuDefaults.itemShape(index, group.size).shape,
+                    ) { onAction(action) }
                 }
             }
         }
     }
-}
-
-/** Takes the width the rest of the menu gives it, adding none: a long address does not widen the menu. */
-private object AddsNoWidth : LayoutModifier {
-    override fun MeasureScope.measure(
-        measurable: Measurable,
-        constraints: Constraints,
-    ): MeasureResult {
-        val placeable = measurable.measure(constraints)
-        return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-    }
-
-    override fun IntrinsicMeasureScope.minIntrinsicWidth(
-        measurable: IntrinsicMeasurable,
-        height: Int,
-    ): Int = 0
-
-    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
-        measurable: IntrinsicMeasurable,
-        height: Int,
-    ): Int = 0
 }
 
 /** One action of the menu: its icon and [label], in `error` for reporting and deleting. */

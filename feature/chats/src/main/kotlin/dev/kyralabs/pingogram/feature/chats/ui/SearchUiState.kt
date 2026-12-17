@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.domain.model.ChatSearchFilter
 import dev.kyralabs.pingogram.core.domain.model.MessageSearchFilter
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
@@ -26,21 +27,31 @@ data class SearchUiState(
 
 /**
  * Global search's tabs, in their order (`docs/DESIGN_SYSTEM.md` §13.4 "Tabs"), [label]led, each choosing what search
- * finds: chats, contacts, public chats and messages ([Chats]), contacts, posts of public channels, or messages with
- * photos and videos ([Media]) or links ([Links]). Contacts, media and links show without a query too: all of them.
+ * finds: chats, contacts, public chats and messages ([Chats]), channels, bots ([Apps]), contacts, posts of public
+ * channels, or messages with photos and videos ([Media]) or links ([Links]). Channels, apps, contacts, media and links
+ * show without a query too: all of them, and popular apps.
  */
 enum class SearchFilter(
     @param:StringRes val label: Int,
 ) {
     Chats(R.string.search_filter_chats),
+    Channels(R.string.search_filter_channels),
+    Apps(R.string.search_filter_apps),
     Contacts(R.string.search_filter_contacts),
     Posts(R.string.search_filter_posts),
     Media(R.string.search_filter_media),
     Links(R.string.search_filter_links),
     ;
 
-    /** Searches the user's chats and public chats. */
-    val searchesChats: Boolean get() = this == Chats
+    /** Which of the user's chats and public chats it searches; null for none. */
+    val chats: ChatSearchFilter?
+        get() =
+            when (this) {
+                Chats -> ChatSearchFilter.All
+                Channels -> ChatSearchFilter.Channels
+                Apps -> ChatSearchFilter.Bots
+                Contacts, Posts, Media, Links -> null
+            }
 
     /** Searches the contacts. */
     val searchesContacts: Boolean get() = this == Chats || this == Contacts
@@ -52,11 +63,23 @@ enum class SearchFilter(
                 Chats -> MessageSearchFilter.All
                 Media -> MessageSearchFilter.PhotoAndVideo
                 Links -> MessageSearchFilter.Url
-                Contacts, Posts -> null
+                Channels, Apps, Contacts, Posts -> null
             }
 
-    /** Finds something without a query too: every contact, every photo and video, or every link. */
-    val searchesWithoutQuery: Boolean get() = this == Contacts || this == Media || this == Links
+    /** Finds something without a query too: every channel, app, contact, photo and video, or link. */
+    val searchesWithoutQuery: Boolean
+        get() =
+            when (this) {
+                Channels, Apps, Contacts, Media, Links -> true
+                Chats, Posts -> false
+            }
+
+    /**
+     * Shows more than one group for [query], each under its heading (the selected tab names a lone group): Chats,
+     * Apps (the user's bots, then popular or public ones), and Channels with a query (the user's channels, then public
+     * ones).
+     */
+    fun headsGroups(query: String): Boolean = this == Chats || this == Apps || (this == Channels && query.isNotEmpty())
 
     companion object {
         /** The tab named [name], as saved; [Chats] for anything else. */
@@ -91,7 +114,8 @@ sealed interface SearchContent {
      * them ([contacts]), public chats and channels found by username that are neither ([global]), and the messages
      * that match ([messages]). A section the filter leaves out found nothing. [highlight] marks the query's words in
      * the messages' text. Under [SearchFilter.Posts], [messages] are the posts of public channels, searched only on
-     * the user's tap ([posts] offers it, or says why not), and [postsLeft] says how many free searches are left.
+     * the user's tap ([posts] offers it, or says why not), and [postsLeft] says how many free searches are left. Under
+     * [SearchFilter.Apps] without a query, [global] holds the popular apps, a page at a time ([globalMore]).
      */
     data class Results(
         val query: String,
@@ -103,6 +127,7 @@ sealed interface SearchContent {
         val filter: SearchFilter = SearchFilter.Chats,
         val posts: PostsPrompt = PostsPrompt.None,
         val postsLeft: UiText? = null,
+        val globalMore: NextPage = NextPage(),
     ) : SearchContent {
         private val sections get() = listOf(chats, contacts, global, messages.first)
 
@@ -121,8 +146,11 @@ sealed interface SearchContent {
 
         override val isSearching: Boolean
             get() =
-                sections.any { it is SearchSection.Loading } || messages.isLoadingMore ||
+                sections.any { it is SearchSection.Loading } || messages.isLoadingMore || globalMore.isLoading ||
                     posts == PostsPrompt.Checking
+
+        /** A page of messages or popular apps is left to load as the list nears its end. */
+        val canLoadMore: Boolean get() = messages.canLoadMore || globalMore.canLoad
 
         override fun toString() = "Results(chats=$chats, contacts=$contacts, global=$global, messages=$messages, …)"
     }
@@ -173,6 +201,17 @@ sealed interface SearchSection<out T> {
         override fun toString() = "Items(${items.size})"
     }
 }
+
+/**
+ * The page after those a section shows: there is one to load ([canLoad]), it loads ([isLoading]), or it failed with
+ * [error], loaded again only by [SearchEvent.Retry].
+ */
+@Immutable
+data class NextPage(
+    val canLoad: Boolean = false,
+    val isLoading: Boolean = false,
+    val error: DomainError? = null,
+)
 
 /**
  * The messages that match, a page at a time: [first] is the first page's state, then every page loaded so far. More

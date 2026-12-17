@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -154,6 +155,7 @@ internal fun MediaViewerScreen(
                                 content.current,
                                 content.playback,
                                 onEvent,
+                                modifier = Modifier.testTag(MEDIA_VIEWER_SETTLED_TEST_TAG),
                                 actions = actionsOf(content, onEvent),
                                 canPictureInPicture = canPictureInPicture,
                             )

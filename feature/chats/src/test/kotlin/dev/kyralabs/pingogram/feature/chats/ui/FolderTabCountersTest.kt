@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,14 +30,20 @@ class FolderTabCountersTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun setTabs(counters: Boolean) =
-        composeRule.setContent {
-            PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalChatSwipes provides ChatSwipes(folderCounters = counters)) {
-                    FolderTabs(tabs = ChatListPreviewData.folders, selectedFolderId = null, onSelect = {})
-                }
+    private fun setTabs(
+        counters: Boolean,
+        includeMuted: Boolean = false,
+        tabs: ImmutableList<FolderTab> = ChatListPreviewData.folders,
+    ) = composeRule.setContent {
+        PingogramTheme(dynamicColor = false) {
+            CompositionLocalProvider(
+                LocalChatSwipes provides
+                    ChatSwipes(folderCounters = counters, folderCountersIncludeMuted = includeMuted),
+            ) {
+                FolderTabs(tabs = tabs, selectedFolderId = null, onSelect = {})
             }
         }
+    }
 
     private fun countOf(text: String) =
         composeRule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().size
@@ -56,6 +64,39 @@ class FolderTabCountersTest {
         composeRule.onNodeWithContentDescription("Work").assertExists()
         composeRule.onNodeWithContentDescription("Work, 2 unread chats").assertDoesNotExist()
         assertEquals(0, countOf("2"))
+        assertEquals(0, countOf("4"))
+        composeRule.assertAccessible()
+    }
+
+    @Test
+    fun `including muted chats shows the full unread count and tells it`() {
+        val tabs =
+            persistentListOf(
+                FolderTab.AllChats(unreadCount = 2, allUnreadCount = 5),
+                FolderTab.Folder(id = 1, title = "Work", unreadCount = 1, allUnreadCount = 4),
+            )
+        setTabs(counters = true, includeMuted = true, tabs = tabs)
+
+        composeRule.onNodeWithContentDescription("All chats, 5 unread chats").assertExists()
+        composeRule.onNodeWithContentDescription("Work, 4 unread chats").assertExists()
+        assertEquals(1, countOf("5"))
+        assertEquals(1, countOf("4"))
+        assertEquals(0, countOf("2"))
+        composeRule.assertAccessible()
+    }
+
+    @Test
+    fun `with counters off even muted counts stay hidden`() {
+        val tabs =
+            persistentListOf(
+                FolderTab.AllChats(unreadCount = 2, allUnreadCount = 5),
+                FolderTab.Folder(id = 1, title = "Work", unreadCount = 1, allUnreadCount = 4),
+            )
+        setTabs(counters = false, includeMuted = true, tabs = tabs)
+
+        composeRule.onNodeWithContentDescription("Work").assertExists()
+        composeRule.onNodeWithContentDescription("Work, 4 unread chats").assertDoesNotExist()
+        assertEquals(0, countOf("5"))
         assertEquals(0, countOf("4"))
         composeRule.assertAccessible()
     }

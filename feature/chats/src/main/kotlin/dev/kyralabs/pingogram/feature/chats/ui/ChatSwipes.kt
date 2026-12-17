@@ -24,7 +24,9 @@ import javax.inject.Inject
  * in "Edit folders" ([editFoldersButton], Appearance → Chat list → "Edit folders button", on by default), and whether
  * rows show the kind of chat before its name ([chatTypeIcons], "Chat type icons", on by default), what the folder
  * tabs show ([folderTabStyle], "Folder tabs", their names by default), and whether they show their unread counts
- * ([folderCounters], "Unread counters", on by default), and whether the header offers Drafts ([draftsButton],
+ * ([folderCounters], "Unread counters", on by default), whether those counters include muted chats
+ * ([folderCountersIncludeMuted], off by default), whether the folder tabs sit at the bottom of the chat list
+ * ([folderTabsAtBottom], off by default), and whether the header offers Drafts ([draftsButton],
  * Settings → Chats → "Drafts button", on by default), and whether rows are compact ([compact], Settings → Chats →
  * "Compact chat list", off by default, `REQUIREMENTS.md` FR-X19).
  */
@@ -37,6 +39,8 @@ data class ChatSwipes(
     val chatTypeIcons: Boolean = true,
     val folderTabStyle: FolderTabStyle = FolderTabStyle.Text,
     val folderCounters: Boolean = true,
+    val folderCountersIncludeMuted: Boolean = false,
+    val folderTabsAtBottom: Boolean = false,
     val draftsButton: Boolean = true,
     val compact: Boolean = false,
 )
@@ -68,6 +72,8 @@ class ChatSwipesViewModel
                     chatTypeIcons = settings.showChatTypeIcons,
                     folderTabStyle = settings.folderTabStyle,
                     folderCounters = settings.showFolderTabCounters,
+                    folderCountersIncludeMuted = settings.folderTabCountersIncludeMuted,
+                    folderTabsAtBottom = settings.folderTabsAtBottom,
                     draftsButton = settings.showDraftsButton,
                     compact = compact,
                 )
@@ -93,6 +99,14 @@ internal fun ChatListItemModel.rowActionFor(swipe: SwipeAction): ChatRowAction? 
         SwipeAction.Mute -> either(ChatRowAction.Unmute, ChatRowAction.Mute)
         SwipeAction.Delete -> ChatRowAction.Delete.takeIf { it in actions }
         SwipeAction.None -> null
+    }
+
+/** Unread count shown on [this] folder tab under [swipes], or 0 while counters are off. */
+internal fun FolderTab.shownUnreadCount(swipes: ChatSwipes): Int =
+    when {
+        !swipes.folderCounters -> 0
+        swipes.folderCountersIncludeMuted -> allUnreadCount
+        else -> unreadCount
     }
 
 /** [first] where the row has it, else [second] where it has that, else nothing. */

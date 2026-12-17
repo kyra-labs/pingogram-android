@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -307,7 +306,8 @@ internal fun BubbleRowContent(
 
 /**
  * The screen reader's custom actions of [bubble], sending their events: [replyAction], [profileAction],
- * [forwardSourceAction], [threadAction], [shareAction], [contentActions], [messageShortcuts], showing the original of
+ * [forwardSourceAction], [threadAction], [shareAction], [contentActions], [messageShortcuts], opening the link preview
+ * ([linkPreviewAction]), showing the original of
  * a translated text, voting in a poll ([pollActions]), the buttons a bot attached ([botButtonActions]), a toggle per
  * reaction but the paid one, all reactions where the bubble shows "+N", and the selecting it, then the actions sheet,
  * last. Cancelling the [uploads] comes first, while there are some.
@@ -341,6 +341,7 @@ private fun bubbleActions(
         ) +
             contentActions(bubble, fileState, isPlaying) + suggestedPostActions(bubble.suggestedPost) +
             messageShortcuts(bubble, style.shortcuts)
+    val preview = listOfNotNull(linkPreviewAction(resources, bubble, style.onLinkClick))
     val original = listOfNotNull(originalTextAction(resources, bubble)?.let { (label, event) -> action(label, event) })
     val buttons =
         bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty().map { (label, event) ->
@@ -377,7 +378,7 @@ private fun bubbleActions(
             resources.getString(it.label),
             it.event,
         )
-    } + original + transcript + poll + checklist + giveaway + rich + buttons + reactions + allReactions +
+    } + preview + original + transcript + poll + checklist + giveaway + rich + buttons + reactions + allReactions +
         select +
         action(resources.getString(R.string.message_actions), ChatEvent.ShowMessageActions(bubble.id))
 }
@@ -498,11 +499,7 @@ private fun PaddedBubble(
                 },
                 { if (bubble.text.text.isNotEmpty()) BubbleText(bubble, style, resources, onEvent, textLayout) },
                 {
-                    bubble.linkPreview?.let {
-                        Box(
-                            Modifier.privacyCover(currentPrivacyCover()),
-                        ) { LinkPreviewBlock(it, style.colors) }
-                    }
+                    bubble.linkPreview?.let { BubbleLinkPreview(it, style.colors, resources.onLinkClick) }
                 },
                 { if (bubble.showsTime) BubbleMeta(bubble, style.colors) },
             ),
@@ -555,11 +552,7 @@ private fun MediaBubble(
                 { if (captionless && bubble.showsTime) OverlayMeta(bubble) },
                 { if (bubble.text.text.isNotEmpty()) BubbleText(bubble, style, resources, onEvent, textLayout) },
                 {
-                    bubble.linkPreview?.let {
-                        Box(
-                            Modifier.privacyCover(currentPrivacyCover()),
-                        ) { LinkPreviewBlock(it, colors) }
-                    }
+                    bubble.linkPreview?.let { BubbleLinkPreview(it, colors, resources.onLinkClick) }
                 },
                 { if (!captionless && bubble.showsTime) BubbleMeta(bubble, colors) },
             ),

@@ -83,6 +83,9 @@ sealed interface ChatListEvent {
         val folderId: Int?,
     ) : ChatListEvent
 
+    /** Mark all unread mentions as read, from the header's Mentions & replies button menu. */
+    data object MarkAllMentionsRead : ChatListEvent
+
     /** The "New chat" button, or the one of the empty Chats tab, was tapped. */
     data object NewChat : ChatListEvent
 

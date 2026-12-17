@@ -164,8 +164,8 @@ private fun FolderButtonGroup(
     val enabled = tabMenu.enabled
     val colors = folderButtonColors()
     val labels = tabs.map { it.label() }
-    val counters = LocalChatSwipes.current.folderCounters
-    val descriptions = tabs.map { tabDescription(it, counters) }
+    val swipes = LocalChatSwipes.current
+    val descriptions = tabs.map { tabDescription(it, swipes) }
     val scroll =
         rememberTabScroll(
             tabs.size,
@@ -278,8 +278,9 @@ private fun FolderToggleButton(
     colors: ToggleButtonColors,
     interactionSource: MutableInteractionSource,
 ) {
-    val style = LocalChatSwipes.current.folderTabStyle
-    val unread = if (LocalChatSwipes.current.folderCounters) tab.unreadCount else 0
+    val swipes = LocalChatSwipes.current
+    val style = swipes.folderTabStyle
+    val unread = tab.shownUnreadCount(swipes)
     ToggleButton(
         checked = selected,
         onCheckedChange = { onSelect(tab.folderId) },
@@ -393,16 +394,16 @@ private fun FolderTab.label(): String =
         is FolderTab.KeywordAlerts -> stringResource(R.string.chat_list_keyword_alerts)
     }
 
-/** "Work, 2 unread chats" for screen readers; the name alone without a count or with [counters] off. */
+/** "Work, 2 unread chats" for screen readers; the name alone without a count or with counters off. */
 @Composable
 @ReadOnlyComposable
 private fun tabDescription(
     tab: FolderTab,
-    counters: Boolean,
+    swipes: ChatSwipes,
 ): String {
     val label = tab.label()
-    if (tab.unreadCount == 0 || !counters) return label
-    val count = tab.unreadCount
+    val count = tab.shownUnreadCount(swipes)
+    if (count == 0) return label
     val unread = LocalResources.current.getQuantityString(R.plurals.chat_list_a11y_unread_chats, count, count)
     return stringResource(R.string.chat_list_a11y_tab, label, unread)
 }

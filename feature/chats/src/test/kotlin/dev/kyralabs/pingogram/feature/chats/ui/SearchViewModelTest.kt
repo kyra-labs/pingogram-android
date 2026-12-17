@@ -428,7 +428,7 @@ class SearchViewModelTest {
             val viewModel = searching("ada")
             assertTrue(viewModel.results.messages.canLoadMore)
 
-            send(viewModel, SearchEvent.LoadMoreMessages, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore, SearchEvent.LoadMore)
 
             assertTrue(viewModel.results.messages.isLoadingMore)
             assertEquals(listOf("messages:ada:null", "messages:ada:o1"), search.callsOf("messages"))
@@ -446,7 +446,7 @@ class SearchViewModelTest {
             search.onSearchMessages = { _, _ -> page(foundMessage(2, 10)) }
             val viewModel = searching("ada")
 
-            send(viewModel, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore)
 
             assertEquals(1, search.callsOf("messages").size)
         }
@@ -463,10 +463,10 @@ class SearchViewModelTest {
                 }
             }
             val viewModel = searching("ada")
-            send(viewModel, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore)
             assertEquals(DomainError.Network, viewModel.results.messages.moreError)
 
-            send(viewModel, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore)
             assertEquals(2, search.callsOf("messages").size)
 
             send(viewModel, SearchEvent.Retry)
@@ -487,7 +487,7 @@ class SearchViewModelTest {
             }
             val viewModel = searching("ada")
 
-            send(viewModel, SearchEvent.LoadMoreMessages)
+            send(viewModel, SearchEvent.LoadMore)
 
             assertEquals(listOf(2L to 10L, 2L to 9L), viewModel.results.messages.ids())
         }
@@ -628,6 +628,69 @@ class SearchViewModelTest {
             assertTrue(search.callsOf("contacts").isEmpty())
             assertEquals("", viewModel.results.query)
             assertEquals(listOf(4L, 5L), viewModel.results.contacts.ids())
+        }
+
+    @Test
+    fun `channels searches the user's channels, then public ones, with the channel filter`() =
+        runTest {
+            search.onSearchChats = { flowOf(found(chat(-3))) }
+            search.onSearchPublicChats = { found(chat(-5)) }
+            val viewModel = searching("ada")
+            search.calls.clear()
+
+            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Channels))
+
+            assertEquals(listOf("chats:ada:Channels", "public:ada:Channels"), search.calls.sorted())
+            val results = viewModel.results
+            assertEquals(SearchFilter.Channels, results.filter)
+            assertEquals(listOf(-3L), results.chats.ids())
+            assertEquals(listOf(-5L), results.global.ids())
+            assertEquals(emptyList<Long>(), results.contacts.ids())
+            assertEquals(emptyList<Pair<Long, Long>>(), results.messages.ids())
+        }
+
+    @Test
+    fun `channels without a query lists the chat lists' channels, and no public ones`() =
+        runTest {
+            search.onChannels = { found(chat(-3), chat(-4)) }
+            val viewModel = viewModel()
+
+            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Channels))
+
+            assertTrue("allChannels" in search.calls)
+            assertTrue(search.callsOf("chats").isEmpty())
+            assertTrue(search.callsOf("public").isEmpty())
+            assertEquals("", viewModel.results.query)
+            assertEquals(listOf(-3L, -4L), viewModel.results.chats.ids())
+            assertEquals(emptyList<Long>(), viewModel.results.global.ids())
+        }
+
+    @Test
+    fun `channels are not found by the names given on this phone, which are contacts'`() =
+        runTest {
+            chats.setChats(ChatListType.Main, chat(7, title = "Climbing"))
+            localNames.names.value = persistentMapOf(7L to "Book club")
+            search.onSearchChats = { flowOf(found(chat(-3))) }
+            val viewModel = searching("book")
+
+            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Channels))
+
+            assertEquals(listOf(-3L), viewModel.results.chats.ids())
+        }
+
+    @Test
+    fun `channels that cannot be listed fail, and retry lists them again`() =
+        runTest {
+            search.onChannels = { Outcome.Failure(DomainError.Network) }
+            val viewModel = viewModel()
+            send(viewModel, SearchEvent.FilterChanged(SearchFilter.Channels))
+            assertEquals(SearchSection.Failed(DomainError.Network), viewModel.results.chats)
+
+            search.onChannels = { found(chat(-3)) }
+            send(viewModel, SearchEvent.Retry)
+
+            assertEquals(2, search.callsOf("allChannels").size)
+            assertEquals(listOf(-3L), viewModel.results.chats.ids())
         }
 
     @Test

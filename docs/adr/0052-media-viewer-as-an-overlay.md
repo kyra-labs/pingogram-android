@@ -119,7 +119,8 @@ The clip is a fourth problem, separate from timing: the photo is cut to the mess
 
 | PR | Change | Size | Expected |
 |---|---|---|---|
-| 1 | Opening: first state from the bubble, the transition started at the first composition, chrome a frame later | about 250 lines | tap → first transform frame ≤ 17 ms (2 frames); frame 0 ≤ 8.3 ms |
+| 1 | Opening: first state from the bubble, before TDLib answers | about 350 lines | 3 frames before the transform; the transform runs its full length |
+| 1b | Opening: the transition starts in the frame after the first composition; the neighbouring photos join once the way in settles | about 150 lines | tap → first transform frame within 2 frames |
 | 2 | Closing: alpha 0 instead of unplaced | about 80 lines | back → first transform frame ≤ 17 ms; frame 0 ≤ 8.3 ms |
 | 3 | The clip follows the scrim | about 80 lines | no frame of the photo over a bar (unit test of the clip, the owner's eye) |
 | 4 | Springs settle at half a pixel; full size after the way in | about 80 lines | `overlayEnter` and `overlayExit` ≤ 600 ms |
@@ -171,9 +172,13 @@ If the measures after PR 4 still show a freeze, (b) can be weighed again with th
 
 ## Consequences
 
-- **Done when.** Opening and closing start moving within 2 frames (≤ 17 ms) of the tap or back. No main-thread frame
-  of the first 100 ms is over 8.3 ms. The photo is never drawn over the conversation's bars. Each transform ends
-  within 600 ms. All of this is on the S24 Ultra at 120 Hz.
+- **Done when.** The opening's first transform frame comes within 2 frames of the tap, and the closing's within
+  2 frames (≤ 17 ms) of back. No main-thread frame of the first 100 ms is over 8.3 ms. The photo is never drawn over
+  the conversation's bars. Each transform ends within 600 ms. All of this is on the S24 Ultra at 120 Hz.
+- **The opening in milliseconds** (owner 2026-12-14). Measured from the tap's input event, the opening cannot reach
+  17 ms: up to 8.3 ms pass before the next vsync, and frame 0 composes the whole viewer in about 17 ms. Its goal is
+  ≤ 25 ms at 120 Hz (three vsyncs), reached once frame 0 fits in 8.3 ms by composing the top bar, dialogs and centre
+  controls after the transform starts, as the bottom bar already is; that is a PR after 1b.
 - **Recorded in the docs.** `docs/PERFORMANCE.md` §9 records the before and after of each PR. Once the after numbers
   hold, `OpenMediaBenchmark` gets budgets for the open and close sections (it has none yet).
 - **The query.** The gaps query (`media-viewer-gaps.sql`, run one `SELECT` at a time, since `trace_processor`'s `-q`

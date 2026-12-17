@@ -206,6 +206,7 @@ internal object ChatPreviewData {
                         entities = listOf(TextEntity(LINK_TEXT.indexOf(LINK), LINK.length, TextEntityType.Url)),
                         linkPreview =
                             LinkPreviewCard(
+                                url = LINK,
                                 siteName = "Android Developers",
                                 title = "Jetpack Compose UI App Development Toolkit",
                                 description = LINK_DESCRIPTION,

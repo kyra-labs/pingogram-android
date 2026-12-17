@@ -5,22 +5,40 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Badge
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -235,35 +253,90 @@ internal fun HeaderUnansweredButton(
  * page and grows into it ([headerButtonTransform]), and how many chats have unread mentions ([summary]'s) in a
  * `primary` badge. Screen readers hear "Mentions & replies, 3 chats with unread mentions".
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun HeaderMentionsButton(
     summary: () -> ChatListSummary,
     onClick: () -> Unit,
+    onMarkAllRead: () -> Unit = {},
 ) {
     val label = stringResource(R.string.mentions_title)
+    val markAllLabel = stringResource(R.string.mentions_mark_all_as_read)
     val resources = LocalResources.current
-    TopBarAction(
-        label = label,
-        onClick = opensHeaderPage(HeaderPage.Mentions, onClick),
-        modifier = Modifier.headerButtonTransform(HeaderPage.Mentions),
-        description = {
-            val count = summary().mentionChats
-            if (count > 0) {
-                val unread = resources.getQuantityString(R.plurals.mentions_a11y_unread_chats, count, count)
-                resources.getString(R.string.chat_list_a11y_tab, label, unread)
-            } else {
-                label
+    var menuOpen by remember { mutableStateOf(false) }
+    val hasUnread by remember(summary) { derivedStateOf { summary().mentionChats > 0 } }
+    Box {
+        TopBarAction(
+            label = label,
+            onClick = opensHeaderPage(HeaderPage.Mentions, onClick),
+            modifier = Modifier.headerButtonTransform(HeaderPage.Mentions),
+            description = {
+                val count = summary().mentionChats
+                if (count > 0) {
+                    val unread = resources.getQuantityString(R.plurals.mentions_a11y_unread_chats, count, count)
+                    resources.getString(R.string.chat_list_a11y_tab, label, unread)
+                } else {
+                    label
+                }
+            },
+            onLongClick = if (hasUnread) ({ menuOpen = true }) else null,
+            customActions = {
+                if (summary().mentionChats > 0) {
+                    listOf(
+                        CustomAccessibilityAction(markAllLabel) {
+                            onMarkAllRead()
+                            true
+                        },
+                    )
+                } else {
+                    emptyList()
+                }
+            },
+            badge = {
+                // Read here alone, so a count changing recomposes the badge and nothing else.
+                val count = summary().mentionChats
+                if (count > 0) {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ) { Text(unreadCountText(count)) }
+                }
+            },
+        ) { Icon(painterResource(UiR.drawable.ic_alternate_email), contentDescription = null) }
+        DropdownMenuPopup(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 1)) {
+                DropdownMenuItem(
+                    onClick = {
+                        menuOpen = false
+                        onMarkAllRead()
+                    },
+                    text = { Text(markAllLabel) },
+                    shape = MenuDefaults.itemShape(0, 1).shape,
+                    leadingIcon = { Icon(painterResource(UiR.drawable.ic_mark_chat_read), contentDescription = null) },
+                )
             }
-        },
-        badge = {
-            // Read here alone, so a count changing recomposes the badge and nothing else.
-            val count = summary().mentionChats
-            if (count > 0) {
-                Badge(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) { Text(unreadCountText(count)) }
+        }
+    }
+}
+
+internal fun Modifier.longPressAction(
+    onLongClick: (() -> Unit)?,
+    haptics: HapticFeedback,
+): Modifier {
+    if (onLongClick == null) return this
+    return pointerInput(onLongClick, haptics) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (down.isConsumed) return@awaitEachGesture
+            if (currentEvent.buttons.isSecondaryPressed) {
+                down.consume()
+                onLongClick()
+                consumeUntilUp()
+            } else if (awaitLongPress(down)) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onLongClick()
+                consumeUntilUp()
             }
-        },
-    ) { Icon(painterResource(UiR.drawable.ic_alternate_email), contentDescription = null) }
+        }
+    }
 }

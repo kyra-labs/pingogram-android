@@ -23,7 +23,8 @@ internal fun LiftedMessageMenu(
 
 /**
  * The conversation's menus: the [LiftedMessageMenu] of [lifted], if a message is, drawn with the list's [resources],
- * files and playback ([state]); and that of a long-pressed link ([PressedLinkMenu]).
+ * files and playback ([state]); that of a long-pressed link ([PressedLinkMenu]); and "Open this link?" for a tapped
+ * one ([TappedLinkDialog]).
  */
 @Composable
 internal fun ConversationMenus(
@@ -39,6 +40,7 @@ internal fun ConversationMenus(
         }
     }
     PressedLinkMenu(lift, onEvent)
+    TappedLinkDialog(lift, onEvent)
 }
 
 /**

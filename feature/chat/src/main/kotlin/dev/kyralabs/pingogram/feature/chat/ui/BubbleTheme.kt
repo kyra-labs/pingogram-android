@@ -227,7 +227,7 @@ internal fun rememberBubbleResources(
 ): BubbleResources {
     val theme = rememberBubbleTheme(groupBubbles)
     val texts = remember { AnnotatedTextCache() }
-    val onLinkClick = rememberLinkOpener()
+    val onLinkClick = rememberLinkOpener(lift)
     val onMentionClick = rememberMentionOpener(onMention, onDateTime)
     val reactions = rememberReactionToggleState()
     val swipe = rememberSwipeReplyStyle()

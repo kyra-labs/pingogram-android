@@ -1,7 +1,10 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
@@ -21,6 +24,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,8 +33,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The parts with actions of their own under a long press ([linkTarget], [onLongPress]'s `onPressedPart`): a link of
- * the text, where it is drawn, takes the press instead of the row; the text's other words leave it to the row.
+ * The parts with actions of their own under a long press ([linkTarget], [buttonTarget], [onLongPress]'s
+ * `onPressedPart`): a link of the text, where it is drawn, and a bot's button take the press instead of the row; the
+ * text's other words leave it to the row.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -43,6 +48,8 @@ class LinkTargetTest {
 
     private val parts = mutableListOf<PressedPart>()
     private val rowPresses = mutableListOf<Rect>()
+    private val linkButton = MutableInteractionSource()
+    private val otherButton = MutableInteractionSource()
 
     private fun setRow() {
         val text =
@@ -58,6 +65,8 @@ class LinkTargetTest {
                     modifier = Modifier.testTag(TEXT).linkTarget(layout),
                     onTextLayout = { layout.result = it },
                 )
+                Box(Modifier.size(BUTTON_SIZE).testTag(LINK_BUTTON).buttonTarget(URL, linkButton))
+                Box(Modifier.size(BUTTON_SIZE).testTag(BUTTON).buttonTarget(null, otherButton))
             }
         }
     }
@@ -134,12 +143,31 @@ class LinkTargetTest {
         assertEquals(boxes.maxOf { it.right }, link.bounds.right, HALF_PIXEL)
     }
 
+    @Test
+    fun `a long press on a link button takes its actions, and on another button nothing`() {
+        setRow()
+
+        composeRule.onNodeWithTag(LINK_BUTTON).performTouchInput { longClick() }
+        composeRule.onNodeWithTag(BUTTON).performTouchInput { longClick() }
+        composeRule.waitForIdle()
+
+        val link = parts.first() as PressedPart.Link
+        assertEquals(URL, link.url)
+        assertSame(linkButton, link.pressed)
+        assertEquals(listOf<Rect>(), link.highlight)
+        assertEquals(PressedPart.Inert, parts.last())
+        assertEquals(listOf<Rect>(), rowPresses)
+    }
+
     private companion object {
         const val TEXT = "text"
+        const val LINK_BUTTON = "link_button"
+        const val BUTTON = "button"
         const val URL = "https://example.com"
         const val LONG_URL = "https://developer.android.com/jetpack/androidx/releases/compose-material3"
         const val MIN_LINES = 3
         const val HALF_PIXEL = 0.5f
         val NARROW = 120.dp
+        val BUTTON_SIZE = 48.dp
     }
 }

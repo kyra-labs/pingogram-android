@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -159,7 +160,9 @@ class ForumTopicsViewModel internal constructor(
     val uiState: StateFlow<ForumTopicsUiState> =
         combine(
             chatRepository.chat(chatId),
-            repository.topics(chatId),
+            repository.topics(chatId).onEach { list ->
+                if (list.topics.isEmpty() && !list.reachedEnd && load.value.loaded) loadPage()
+            },
             load,
             people,
             combine(clock.minutes, managing, mutedWordSettings.distinctUntilChanged().map(::MutedWords), ::Triple),

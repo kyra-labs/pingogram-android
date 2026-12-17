@@ -243,10 +243,41 @@ class ChatListMenusTest {
         assertEquals(listOf(ChatListEvent.OpenArchiveSettings), events)
     }
 
+    @Test
+    fun `long-pressing Mentions & replies with unread mentions offers Mark all mentions as read`() {
+        setScreen(ChatListPreviewData.content, summary = ChatListSummary(mentionChats = 2))
+
+        mentionsButton().performTouchInput { longClick() }
+        composeRule.onNodeWithText(string(R.string.mentions_mark_all_as_read)).performClick()
+
+        assertEquals(listOf(ChatListEvent.MarkAllMentionsRead), events)
+    }
+
+    @Test
+    fun `Mentions & replies with no unread mentions has no long-press menu`() {
+        setScreen(ChatListPreviewData.content, summary = ChatListSummary(mentionChats = 0))
+
+        mentionsButton().assertCustomActions()
+        mentionsButton().performTouchInput { longClick() }
+
+        composeRule.onNode(hasText(string(R.string.mentions_mark_all_as_read))).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Mentions & replies exposes Mark all mentions as read as a screen reader action`() {
+        setScreen(ChatListPreviewData.content, summary = ChatListSummary(mentionChats = 2))
+
+        mentionsButton().assertCustomActions(string(R.string.mentions_mark_all_as_read))
+        mentionsButton().runCustomAction(string(R.string.mentions_mark_all_as_read))
+
+        assertEquals(listOf(ChatListEvent.MarkAllMentionsRead), events)
+    }
+
     private fun setScreen(
         state: ChatListUiState,
         canEditFolders: Boolean = false,
         editFoldersButton: Boolean = true,
+        summary: ChatListSummary = ChatListSummary(),
     ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
@@ -255,6 +286,7 @@ class ChatListMenusTest {
                         state = state,
                         onEvent = ::record,
                         onEditFolder = if (canEditFolders) ({ edited += it }) else null,
+                        summary = { summary },
                     )
                 }
             }
@@ -277,6 +309,9 @@ class ChatListMenusTest {
             hasContentDescription("${string(R.string.chat_list_archived_chats)},", substring = true) and
                 hasClickAction(),
         )
+
+    private fun mentionsButton(): SemanticsNodeInteraction =
+        composeRule.onNodeWithContentDescription(string(R.string.mentions_title), substring = true)
 
     /** Where the menu shows [labels], top to bottom. */
     private fun menuItems(vararg labels: String): List<Float> =

@@ -134,6 +134,32 @@ class DataStoreChatListSettingsRepositoryTest {
         }
 
     @Test
+    fun `folder tab counters leave muted chats out until included, and turning that on is kept`() =
+        runTest {
+            val store = dataStore()
+            val repository = DataStoreChatListSettingsRepository(store)
+            assertFalse(repository.settings.first().folderTabCountersIncludeMuted)
+
+            assertEquals(Outcome.Success(Unit), repository.setFolderTabCountersIncludeMuted(true))
+
+            assertEquals(ChatListSettings(folderTabCountersIncludeMuted = true), repository.settings.first())
+            assertTrue(DataStoreChatListSettingsRepository(store).settings.first().folderTabCountersIncludeMuted)
+        }
+
+    @Test
+    fun `folder tabs sit at the top until moved to the bottom, and moving them is kept`() =
+        runTest {
+            val store = dataStore()
+            val repository = DataStoreChatListSettingsRepository(store)
+            assertFalse(repository.settings.first().folderTabsAtBottom)
+
+            assertEquals(Outcome.Success(Unit), repository.setFolderTabsAtBottom(true))
+
+            assertEquals(ChatListSettings(folderTabsAtBottom = true), repository.settings.first())
+            assertTrue(DataStoreChatListSettingsRepository(store).settings.first().folderTabsAtBottom)
+        }
+
+    @Test
     fun `the drafts button shows until it is turned off, and turning it off is kept`() =
         runTest {
             val store = dataStore()

@@ -612,9 +612,10 @@ data class ThreadLink(
     val isComments: Boolean,
 )
 
-/** The preview of a link in a message's text; each text may be empty. */
+/** The preview of the link [url] in a message's text, which tapping it opens; each text may be empty. */
 @Immutable
 data class LinkPreviewCard(
+    val url: String,
     val siteName: String,
     val title: String,
     val description: String,

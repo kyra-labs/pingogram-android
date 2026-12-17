@@ -56,8 +56,7 @@ jobs:
         run: python tools/ci/check_shards.py --github-output "$GITHUB_OUTPUT"
 
   # `./gradlew check`, split into groups of modules that run side by side: one job took 39 to 59 minutes (2026-11-15),
-  # nearly all of it in `check`. Each group restores the Gradle cache main wrote, so modules it only depends on come
-  # from the build cache rather than being compiled again.
+  # nearly all of it in `check`. Each group restores the dependencies main downloaded for it (see the restore step).
   check:
     name: check (${{ matrix.shard.name }})
     needs: quick-checks
@@ -77,12 +76,26 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
+      # The downloaded dependencies and Gradle itself, one cache entry per job (and check group), saved by main and
+      # restored by every branch. setup-gradle's own caches stay off: its open-source provider keeps one entry for
+      # all jobs, which one job wins and the others fail to save, and restores it only on an exact match of the build
+      # files; its default is a closed-source service under Gradle's terms. A changed build file restores main's
+      # last entry for the job, so only what changed is downloaded.
+      - name: Restore the Gradle dependencies
+        id: gradle-deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            ~/.gradle/wrapper/dists
+          key: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ matrix.shard.name }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', 'tools/ci/maven-central-mirror.gradle') }}
+          restore-keys: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ matrix.shard.name }}-
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          # The open-source cache: v6's default ("enhanced") is a closed-source service under Gradle's terms.
-          cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-disabled: true
 
       # Secrets are unavailable to PRs from forks; placeholders let the build compile.
       - name: Write secrets.properties
@@ -96,6 +109,16 @@ jobs:
 
       - name: Static checks and unit tests
         run: tools/ci/gradle-plugin-retry.sh -I tools/ci/maven-central-mirror.gradle ${{ matrix.shard.tasks }} --stacktrace --no-daemon
+
+      - name: Save the Gradle dependencies
+        if: success() && github.ref == 'refs/heads/main' && steps.gradle-deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-deps.outputs.cache-primary-key }}
 
       - name: Upload test and lint reports
         if: failure()
@@ -122,11 +145,22 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
+      # As in the check job: this job's own entry of the downloaded dependencies, saved by main.
+      - name: Restore the Gradle dependencies
+        id: gradle-deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            ~/.gradle/wrapper/dists
+          key: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ matrix.shard.name }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', 'tools/ci/maven-central-mirror.gradle') }}
+          restore-keys: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ matrix.shard.name }}-
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-disabled: true
 
       - name: Write secrets.properties
         env:
@@ -139,6 +173,16 @@ jobs:
 
       - name: Assemble debug APK
         run: tools/ci/gradle-plugin-retry.sh -I tools/ci/maven-central-mirror.gradle :app:assembleFossDebug --stacktrace --no-daemon
+
+      - name: Save the Gradle dependencies
+        if: success() && github.ref == 'refs/heads/main' && steps.gradle-deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-deps.outputs.cache-primary-key }}
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
@@ -229,11 +273,22 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
+      # As in the check job: this job's own entry of the downloaded dependencies, saved by main.
+      - name: Restore the Gradle dependencies
+        id: gradle-deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            ~/.gradle/wrapper/dists
+          key: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ matrix.shard.name }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', 'tools/ci/maven-central-mirror.gradle') }}
+          restore-keys: gradle-deps-${{ runner.os }}-${{ github.job }}-${{ matrix.shard.name }}-
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-disabled: true
 
       # Placeholders: the size does not depend on the values, and secrets are unavailable to forks.
       - name: Write secrets.properties
@@ -253,6 +308,16 @@ jobs:
 
       - name: Check the APK size budget
         run: tools/ci/gradle-plugin-retry.sh -I tools/ci/maven-central-mirror.gradle :app:checkFossBenchmarkReleaseApkSize --stacktrace --no-daemon
+
+      - name: Save the Gradle dependencies
+        if: success() && github.ref == 'refs/heads/main' && steps.gradle-deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-deps.outputs.cache-primary-key }}
 
       - name: Upload the size report
         if: always()

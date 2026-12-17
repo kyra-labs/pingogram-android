@@ -181,7 +181,7 @@ private fun signed(
 
 /** Null when the preview has nothing to show. */
 private fun linkPreviewCard(preview: LinkPreview): LinkPreviewCard? =
-    LinkPreviewCard(preview.siteName, preview.title, preview.description.text)
+    LinkPreviewCard(preview.url, preview.siteName, preview.title, preview.description.text)
         .takeIf { it.siteName.isNotBlank() || it.title.isNotBlank() || it.description.isNotBlank() }
 
 /** The reactions of this message as chips, in TDLib's order (the most added first). */
