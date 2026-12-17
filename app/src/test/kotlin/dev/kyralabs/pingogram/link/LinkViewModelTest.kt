@@ -4,6 +4,8 @@ import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.data.repository.TdlibLinkRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibOauthLoginRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
+import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMainMiniApp
 import dev.kyralabs.pingogram.core.domain.model.LinkSubject
 import dev.kyralabs.pingogram.core.domain.model.LinkTarget
 import dev.kyralabs.pingogram.core.domain.model.NewChatKind
@@ -50,8 +52,7 @@ class LinkViewModelTest {
             TdlibLinkRepository(client),
             botStarts,
             TdlibOauthLoginRepository(client, accountScope),
-            miniAppSettings,
-            webView,
+            DefaultCheckMainMiniApp(miniAppSettings, webView) { TdlibUserRepository(client, accountScope) },
         )
     }
 
@@ -390,6 +391,7 @@ class LinkViewModelTest {
     @Test
     fun `a Mini App's link opens its screen while Mini Apps are on, and says they are off otherwise`() =
         runTest {
+            client.on(TdApi.GetUser::class, TdResult.Success(user(id = USER, type = TdApi.UserTypeBot())))
             val app = LinkTarget.MiniApp(USER, "Helper", "game")
 
             viewModel.effects.test {
@@ -402,6 +404,19 @@ class LinkViewModelTest {
 
                 viewModel.show(LinkTarget.Restricted("Not available in your country"))
                 assertEquals(LinkEffect.Notice(LinkNotice.Restricted("Not available in your country")), awaitItem())
+            }
+        }
+
+    @Test
+    fun `a Mini App's link whose bot can't be read says why, opening nothing`() =
+        runTest {
+            miniAppSettings.setEnabled(true)
+            client.on(TdApi.GetUser::class, TdResult.Failure(TdError(500, "Network is unreachable")))
+
+            viewModel.effects.test {
+                viewModel.show(LinkTarget.MiniApp(USER, "Helper", "game"))
+
+                assertEquals(LinkEffect.Notice(LinkNotice.Failed(DomainError.Network)), awaitItem())
             }
         }
 
