@@ -33,7 +33,9 @@ dependencies {
     implementation(projects.core.notifications)
 
     // ChatViewModel is tested against fakes of the domain repositories and a fake clock; core:testing's fakes of the
-    // app's language and the device's language detection among them, and assertAccessible for the export page.
+    // app's language and the device's language detection among them, and assertAccessible for the export page. Bots'
+    // Mini Apps go through core:data's real shared check, on those fakes.
+    testImplementation(projects.core.data)
     testImplementation(projects.core.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)

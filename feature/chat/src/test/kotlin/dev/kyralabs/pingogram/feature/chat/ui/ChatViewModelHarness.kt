@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMainMiniApp
 import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
@@ -226,7 +227,8 @@ abstract class ChatViewModelHarness {
                 threadRepositories = threadRepositories(),
                 shareInbox = shareInbox,
                 botButtonRepository = botButtons,
-                slashSources = SlashSources(bots, snippets, miniAppSettings, webView),
+                slashSources =
+                    SlashSources(bots, snippets, DefaultCheckMainMiniApp(miniAppSettings, webView) { users }),
                 botStartInbox = botStarts,
                 inlineBotRepositories = InlineBotRepositories(inlineBots, deviceLocation, locationConsent, botStarts),
                 translationRepositories =

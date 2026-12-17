@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.lifecycle.SavedStateHandle
+import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMainMiniApp
 import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.testing.FakeAppLanguageRepository
 import dev.kyralabs.pingogram.core.testing.FakeComposerSettingsRepository
@@ -146,8 +147,7 @@ class ChatViewModelFactoryTest : ChatViewModelHarness() {
         SlashSources(
             FakeBotInfoRepository(),
             FakeSnippetRepository(),
-            FakeMiniAppSettingsRepository(),
-            FakeWebViewSupportRepository(),
+            DefaultCheckMainMiniApp(FakeMiniAppSettingsRepository(), FakeWebViewSupportRepository()) { users },
         )
 
     private fun threadRepositories() =

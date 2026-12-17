@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.data.usecase.DefaultCheckMainMiniApp
 import dev.kyralabs.pingogram.core.domain.model.BotButtonStyle
 import dev.kyralabs.pingogram.core.domain.model.CallbackAnswer
 import dev.kyralabs.pingogram.core.domain.model.CallbackData
@@ -74,7 +75,7 @@ class ChatBotPartsTest : ChatViewModelHarness() {
                 ),
             bots =
                 BotRepositories(
-                    slash = SlashSources(bots, snippets, miniAppSettings, webView),
+                    slash = SlashSources(bots, snippets, DefaultCheckMainMiniApp(miniAppSettings, webView) { users }),
                     starts = botStarts,
                     inline = InlineBotRepositories(inlineBots, deviceLocation, locationConsent, botStarts),
                     inlineBots = inlineBots,

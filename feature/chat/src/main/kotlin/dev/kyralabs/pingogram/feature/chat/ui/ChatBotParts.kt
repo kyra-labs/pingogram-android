@@ -52,13 +52,7 @@ internal class ChatBotParts(
 
     /** What a bot's Mini App button in this chat opens, for the reply keyboard and the inline results' button. */
     val miniApps =
-        MiniAppOpener(
-            parts.chatId,
-            bots.slash.miniApps,
-            bots.slash.webView,
-            repositories.chats,
-            repositories.users,
-        )
+        MiniAppOpener(parts.chatId, bots.slash.miniApps, repositories.chats)
 
     val inlineBots =
         ChatInlineBots(
