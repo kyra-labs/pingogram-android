@@ -932,12 +932,14 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   bot's privacy policy (`BotInfo.privacyPolicyUrl`) and, for a link whose bot asks to write to the user, its
   checkbox; nothing is opened before "Open". In a conversation, a bot's menu button and its inline keyboard's, reply
   keyboard's and inline results' Mini App buttons open it through `feature:chat`'s `MiniAppOpener`
-  (`ChatEffect.OpenMiniApp`, which `:app` navigates with `navigateToMiniApp`), only while the switch is on and never
-  in a secret chat; otherwise a snackbar says Mini Apps are off, with "Settings" (`LocalMiniAppSettingsLauncher`, which
-  `:app` provides to open Settings → Chats), or that they can't open there. A bot restricted for the user
-  (`User.restrictionReason`) shows Telegram's reason instead, without asking TDLib for the Mini App. Links
-  (`t.me/bot/app`, `t.me/bot?startapp`) resolve in `LinkRepository` (`MiniAppLinks`: the bot, its restriction,
-  `searchWebApp`) to `LinkTarget.MiniApp`, which `:app` opens in no chat while the switch is on; a bot Telegram adds to
+  (`ChatEffect.OpenMiniApp`, which `:app` navigates with `navigateToMiniApp`), never in a secret chat (a snackbar says
+  they can't open there). Every entry point (chat, links, a profile's "Open app", search's Apps tab) asks one check,
+  `CheckMainMiniApp` (`core:domain`; `DefaultCheckMainMiniApp`, `core:data`): only while the switch is on; otherwise a
+  snackbar says Mini Apps are off, with "Settings" (`LocalMiniAppSettingsLauncher`, which `:app` provides to open
+  Settings → Chats), or that WebView is too old. A bot restricted for the user (`User.restrictionReason`) shows
+  Telegram's reason instead, without asking TDLib for the Mini App. Links (`t.me/bot/app`, `t.me/bot?startapp`) resolve
+  in `LinkRepository` (`MiniAppLinks`: the bot, its restriction, `searchWebApp`) to `LinkTarget.MiniApp`, which `:app`
+  opens in no chat; a bot Telegram adds to
   the attachment menu (`addsToAttachmentMenu`, `getAttachmentMenuBot`) is always asked about and added only after "Open"
   (`MiniAppAsking.addToMenu`, `toggleBotIsAddedToAttachmentMenu`). A bot's profile
   (`User.hasMainMiniApp`) has "Open app" (`ProfileEvent.OpenMiniApp`), its main Mini App in its private chat. `MiniAppRoute.SOURCE_…` name the `MiniAppSource`s for modules that do not depend on the feature.
