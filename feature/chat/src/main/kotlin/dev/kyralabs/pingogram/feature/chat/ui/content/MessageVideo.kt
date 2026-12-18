@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
 import dev.kyralabs.pingogram.core.domain.model.Thumbnail
 import dev.kyralabs.pingogram.core.domain.model.Video
 import dev.kyralabs.pingogram.core.domain.model.VideoNote
+import dev.kyralabs.pingogram.core.ui.component.clipCorners
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing

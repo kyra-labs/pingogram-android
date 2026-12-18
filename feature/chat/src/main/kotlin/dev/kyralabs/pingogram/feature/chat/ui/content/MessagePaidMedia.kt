@@ -38,6 +38,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.PaidMediaItem
 import dev.kyralabs.pingogram.core.domain.model.mediaContents
 import dev.kyralabs.pingogram.core.domain.model.richMediaId
+import dev.kyralabs.pingogram.core.ui.component.clipCorners
 import dev.kyralabs.pingogram.core.ui.image.BlurredMinithumbnail
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme

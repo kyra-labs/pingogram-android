@@ -471,7 +471,7 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   forums' rounded squares keep their clip. Custom emoji are cut out of their text with one rect clip per glyph. A
   media bubble is not clipped: its container is painted in its shape, and its photos, videos, GIFs and album cells,
   whose corners differ (grouped bubbles, a square side under a header or above a caption), clip to the intersection of
-  up to three round rects with one radius each (`feature:chat`'s `clipCorners`; `MediaBubbleClipTest` checks every
+  up to three round rects with one radius each (`core:ui`'s `clipCorners`; `MediaBubbleClipTest` checks every
   clip on screen).
 - Shared elements only where something moves: a media bubble sets up its side of the container transform to the media
   viewer (`sharedMediaBounds`) only once its media is asked to open (`SharedMediaShapes.opening`, before the viewer

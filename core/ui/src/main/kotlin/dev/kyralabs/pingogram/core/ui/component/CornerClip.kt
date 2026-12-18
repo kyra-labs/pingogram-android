@@ -1,4 +1,4 @@
-package dev.kyralabs.pingogram.feature.chat.ui.content
+package dev.kyralabs.pingogram.core.ui.component
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.ZeroCornerSize
@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
  * the sides whose corners they leave to another: their intersection is [shape], corner for corner. A rect clip without
  * round corners; a plain clip for a shape that is not corner-based or needs more than [MAX_PARTS] round rects.
  */
-internal fun Modifier.clipCorners(shape: Shape): Modifier {
+fun Modifier.clipCorners(shape: Shape): Modifier {
     if (shape !is CornerBasedShape) return clip(shape)
     val parts = cornerClipCount(shape)
     return when {
