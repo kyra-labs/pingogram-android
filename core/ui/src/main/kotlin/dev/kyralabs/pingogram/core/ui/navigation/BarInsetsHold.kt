@@ -87,8 +87,11 @@ internal class BarInsetsHold(
         ViewCompat.setWindowInsetsAnimationCallback(host, this)
     }
 
+    /** No overlay shows, and the bars are shown with no animation of theirs running. */
+    private val settled: Boolean get() = !overlaid && barsShown && barAnimations.isEmpty()
+
     private fun releaseIfSettled() {
-        if (holding && !overlaid && barsShown && barAnimations.isEmpty()) release()
+        if (holding && settled) release()
     }
 
     private fun release() {
