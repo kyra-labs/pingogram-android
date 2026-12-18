@@ -37,11 +37,12 @@ import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackSlot
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackUi
 
 /**
- * The messages, between the bars and the composer. A photo, video or GIF going to or from the media viewer stays
- * within them; files dragged from another app drop on all of them, where the chat takes attachments (board 35a). The
- * conversation's [topBars] (its action bar, the voice chat, pinned messages, translate, scheduled messages and welcome
- * pack bars) float over their top in one stack, as the composer's bars over their bottom (`docs/DESIGN_SYSTEM.md` §6):
- * the messages run under them, and the list's top padding grows by the stack's height.
+ * The messages, between the bars and the composer. A photo, video or GIF going to or from the media viewer ends within
+ * them, below the [topBars] and above the composer; files dragged from another app drop on all of them, where the chat
+ * takes attachments (board 35a). The conversation's [topBars] (its action bar, the voice chat, pinned messages,
+ * translate, scheduled messages and welcome pack bars) float over their top in one stack, as the composer's bars over
+ * their bottom (`docs/DESIGN_SYSTEM.md` §6): the messages run under them, and the list's top padding grows by the
+ * stack's height.
  */
 @Suppress("LongParameterList") // The state and the list's parts, the overlay drawn above them and the top bars.
 @Composable
@@ -62,11 +63,13 @@ internal fun ColumnScope.MessagesArea(
     val density = LocalDensity.current
     val typingPadding = contentPadding.withTypingRoom(state.typing).withJumpRoom(state.content)
     val bodyPadding = remember(typingPadding, density) { FloatingTopPadding(typingPadding, topBarsHeight, density) }
+    // The media's way to and from the viewer ends under the top bars, not over them.
+    val viewportPadding = remember(contentPadding, density) { contentPadding.belowFloating(topBarsHeight, density) }
     val takesFiles = (state.composer as? ComposerUiState.Available)?.attachOptions?.isNotEmpty() == true
     Box(
         Modifier
             .weight(1f)
-            .sharedMediaViewport(contentPadding)
+            .sharedMediaViewport(viewportPadding)
             .chatDropTarget(takesFiles, drop) { uris, isMedia ->
                 onEvent(if (isMedia) ChatEvent.AttachMedia(uris) else ChatEvent.AttachFiles(uris))
             },

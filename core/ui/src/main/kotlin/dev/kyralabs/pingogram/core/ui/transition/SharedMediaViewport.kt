@@ -17,11 +17,11 @@ import androidx.compose.ui.unit.Constraints
 
 /**
  * The part of the window where a conversation shows its messages: the list's bounds without what its [padding] keeps
- * clear for the bars drawn over it (the composer, the typing row). While a photo, video or GIF moves between its bubble
- * and the media viewer ([sharedMediaBounds], [sharedMediaViewerBounds]), both sides are clipped to it as the media
- * nears the bubble, so the media never draws over the top bar, the pinned bar or the composer on its way back, and
- * comes out from under them on its way in. Put it on the message list; the bounds are taken in the shared transition's
- * coordinates as the list is placed, never while it scrolls its items.
+ * clear for the bars drawn over it (the bars floating over its top, such as the pinned messages bar, and the composer).
+ * While a photo, video or GIF moves between its bubble and the media viewer ([sharedMediaBounds],
+ * [sharedMediaViewerBounds]), both sides are clipped to it as the media nears the bubble, so the media ends its way
+ * back under those bars, not over them, and comes out from under them on its way in. Put it on the message list; the
+ * bounds are taken in the shared transition's coordinates as the list is placed, never while it scrolls its items.
  */
 fun Modifier.sharedMediaViewport(padding: PaddingValues): Modifier = this then SharedMediaViewportElement(padding)
 

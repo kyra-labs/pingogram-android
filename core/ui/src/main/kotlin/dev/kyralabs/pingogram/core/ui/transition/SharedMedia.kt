@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.ui.transition
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterExitState
@@ -98,6 +99,13 @@ class SharedMediaShapes {
 
     /** Where the conversation shows its messages ([sharedMediaViewport]), which the media's way is clipped to. */
     internal val viewports = SharedMediaViewports()
+
+    /**
+     * What both sides of media in [bounds] are clipped to at its bubble, in the shared transition's coordinates: their
+     * part within the viewport ([sharedMediaViewport]), or null where none of it shows. For a conversation's tests.
+     */
+    @VisibleForTesting
+    fun clipAtBubble(bounds: Rect): Rect? = overlayClipRect(viewportClip(viewports.current, bounds, 1f), bounds)
 
     // The transitions of the viewer's pages that show each message's media and share it with its bubble, the newest
     // last; snapshot state, which each bubble reads for its own message.

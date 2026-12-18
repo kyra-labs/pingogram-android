@@ -520,10 +520,11 @@ class SharedMediaTest {
         }
         composeRule.waitForIdle()
 
-        assertEquals(
-            Rect(0f, 110f * density, 200f * density, 380f * density),
-            checkNotNull(shapes).viewports.current,
-        )
+        val viewport = Rect(0f, 110f * density, 200f * density, 380f * density)
+        assertEquals(viewport, checkNotNull(shapes).viewports.current)
+        // Media at its bubble shows only its part within the viewport, and nothing outside it.
+        assertEquals(viewport, checkNotNull(shapes).clipAtBubble(Rect(0f, 0f, 1000f * density, 1000f * density)))
+        assertNull(checkNotNull(shapes).clipAtBubble(Rect(0f, 0f, 100f * density, 100f * density)))
 
         shown = false
         composeRule.waitForIdle()

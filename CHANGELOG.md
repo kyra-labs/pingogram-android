@@ -166,6 +166,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Where the pinned messages bar or another bar shows over the messages, a photo, video or GIF closing back into the
+  conversation ends its way under the bar, instead of landing on top of it and then dropping behind it.
 - Forum topics stay cached when you leave and return, and no longer get stuck loading on a slow network.
 - Incoming and ongoing video call notifications now show as video calls instead of voice calls.
 - Placing a video call now shows the other person's video once they answer instead of staying on your own camera.
