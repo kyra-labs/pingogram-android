@@ -835,6 +835,31 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     which M5 caps. The RenderThread still spends about 5 ms on each frame of the way out ("Drawing", "flush
     commands", "dequeueBuffer"). `media-viewer.sql` counted no RenderThread draws on this phone, which names them
     with their vsync id ("DrawFrames 162342341"); it matches those now.
+  - **Before and after PR 1 of ADR 0052 on the owner's phone** (#1575, the opening starts from the message memory
+    holds; 2026-12-18, the same phone at 120 Hz, `benchmarkRelease`; `main` at 15ae52aca measured before and after
+    the branch, the battery at 34 °C or less throughout). `media-viewer.ps1`, 10 openings per run, read with
+    `media-viewer-gaps.sql`, and `OpenMediaBenchmark` with the profile:
+
+    | Metric | `main` (two runs) | PR 1 |
+    |---|---|---|
+    | Frames drawn before the transform starts | 4 (once 5) | 3 in all 10 |
+    | Tap → the transform's first frame (median) | 52.1 / 54.0 ms | 32.3 ms |
+    | `overlayEnter` cut short | 3 of 20 in the traces, 1 iteration per benchmark mode (355–388 ms) | none: 817–825 ms in the traces, 810–828 ms in the benchmark |
+    | Frame 1 of the opening, main thread (average) | 5.0–5.6 ms | 7.3 ms |
+    | Frame 1 of the opening, whole frame (average) | 13.9–16.6 ms | 15.8 ms |
+    | Longest frame of the opening's frames −1 to 4 | 29.6 / 28.6 ms | 22.3 ms |
+    | `frameDurationCpuMs` P90 | 10.1 ms | 8.3 ms |
+    | `stutterPercent` | 1.12% | 0.97% |
+    | `openMediaSumMs` (median) | 48.6 ms | 27.1 ms |
+
+    Frames −1 to 4 of the opening are at `main`'s level or better. Frame 1's main thread is the exception: the
+    screen-level composables compose again as the neighbouring photos arrive, which PR 1 holds out of the pager until
+    the way in settles. PR 1's trace has no real pipeline compile on the RenderThread. On `main`, the openings cut short
+    are the ones with 0–4 clip-mask uploads: the page on screen lost its shared bounds for a frame when older items
+    came in front of it, which PR 1 avoids by picking the page by message id. `openMediaSumMs` ends with the frame that
+    composed the viewer's content, now its first state, so its drop isn't a faster opening for the person. The tap →
+    transform row is. `compare.py` passes PR 1's run and fails `main`'s (`openMedia` 21% over v2.5.0). The baselines
+    stay as they are until the release.
 - The chat list's rows in a trace: the counters `chatList.firstVisible`, `chatList.lastVisible` and `chatList.items`
   (`feature:chats`' `ShownRowsTrace`) follow the rows the list shown has on screen and how many it has, set at each
   change once the frame that laid it out is over. Read around a long frame of `ChatListScrollBenchmark`, they show

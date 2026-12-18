@@ -119,7 +119,7 @@ The clip is a fourth problem, separate from timing: the photo is cut to the mess
 
 | PR | Change | Size | Expected |
 |---|---|---|---|
-| 1 | Opening: first state from the bubble, before TDLib answers; the neighbouring photos join once the way in settles (moved from 1b, as without it they arrived in the transform's first frames) | about 550 lines, about two thirds tests | 3 frames before the transform; frames −1 to 4 no worse than main's; the transform runs its full length |
+| 1 | Opening: first state from the bubble, before TDLib answers; the neighbouring photos join once the way in settles (moved from 1b, as without it they arrived in the transform's first frames) | about 550 lines, about two thirds tests | 3 frames before the transform; frames −1 to 4 no worse than main's; the transform runs its full length. **Measured** 2026-12-18 (#1575, `docs/PERFORMANCE.md` §9): 3 frames in all 10 openings, frames −1 to 4 at main's level or better, `overlayEnter` 817–825 ms in every opening |
 | 1b | Opening: the transition starts in the frame after the first composition | about 150 lines | tap → first transform frame within 2 frames |
 | 2 | Closing: alpha 0 instead of unplaced | about 80 lines | back → first transform frame ≤ 17 ms; frame 0 ≤ 8.3 ms |
 | 3 | The clip follows the scrim | about 80 lines | no frame of the photo over a bar (unit test of the clip, the owner's eye) |
