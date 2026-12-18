@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test
  */
 class ImmersiveBarsTest {
     @Test
-    fun `in dark theme only the bars' behaviour changes, and only it is put back`() {
+    fun `in dark theme with the default behaviour nothing changes`() {
         val bars = RecordingBars(lightStatusBars = false, lightNavigationBars = false, behavior = DEFAULT)
         val immersive = ImmersiveBars(bars)
 
@@ -19,12 +19,24 @@ class ImmersiveBarsTest {
         immersive.hide(false)
         immersive.leave()
 
-        assertEquals(listOf("behavior=$SWIPE", "behavior=$DEFAULT"), bars.changes)
+        assertEquals(emptyList<String>(), bars.changes)
+    }
+
+    @Test
+    fun `bars that show by swipe get the default behaviour, so back leaves on the first swipe, and get theirs back`() {
+        val bars = RecordingBars(lightStatusBars = false, lightNavigationBars = false, behavior = SWIPE)
+        val immersive = ImmersiveBars(bars)
+
+        immersive.enter()
+        immersive.hide(true)
+        immersive.leave()
+
+        assertEquals(listOf("behavior=$DEFAULT", "hide", "show", "behavior=$SWIPE"), bars.changes)
     }
 
     @Test
     fun `in light theme the icons turn light, and come back dark`() {
-        val bars = RecordingBars(lightStatusBars = true, lightNavigationBars = true, behavior = SWIPE)
+        val bars = RecordingBars(lightStatusBars = true, lightNavigationBars = true, behavior = DEFAULT)
         val immersive = ImmersiveBars(bars)
 
         immersive.enter()
@@ -38,7 +50,7 @@ class ImmersiveBarsTest {
 
     @Test
     fun `bars hide and show only when that changes, and show again on leaving only if hidden`() {
-        val bars = RecordingBars(lightStatusBars = false, lightNavigationBars = false, behavior = SWIPE)
+        val bars = RecordingBars(lightStatusBars = false, lightNavigationBars = false, behavior = DEFAULT)
         val immersive = ImmersiveBars(bars)
 
         immersive.enter()
@@ -52,7 +64,7 @@ class ImmersiveBarsTest {
 
     @Test
     fun `dark mode switching on under the viewer leaves the dark theme's icons on leaving`() {
-        val bars = RecordingBars(lightStatusBars = true, lightNavigationBars = true, behavior = SWIPE)
+        val bars = RecordingBars(lightStatusBars = true, lightNavigationBars = true, behavior = DEFAULT)
         val immersive = ImmersiveBars(bars)
         immersive.enter()
         immersive.themeIs(dark = false)
@@ -69,7 +81,7 @@ class ImmersiveBarsTest {
 
     @Test
     fun `dark mode switching off under the viewer turns the icons light again, and dark on leaving`() {
-        val bars = RecordingBars(lightStatusBars = false, lightNavigationBars = false, behavior = SWIPE)
+        val bars = RecordingBars(lightStatusBars = false, lightNavigationBars = false, behavior = DEFAULT)
         val immersive = ImmersiveBars(bars)
         immersive.enter()
         immersive.themeIs(dark = true)

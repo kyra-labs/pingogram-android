@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.media.ui
 
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,8 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
@@ -235,6 +238,28 @@ class MediaViewerScreenTest {
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
 
+        assertEquals(1, backs)
+    }
+
+    @Test
+    fun `with the chrome hidden, the first back gesture leaves, the bars keeping the default behaviour`() {
+        setScreen()
+        photoPage().performTouchInput { click() }
+        composeRule.mainClock.advanceTimeBy(DOUBLE_TAP_TIMEOUT_MILLIS)
+        composeRule.waitForIdle()
+        val window = composeRule.activity.window
+        // Showing the bars by swipe would let the system take the first edge swipe for them, not for back.
+        val behavior = WindowCompat.getInsetsController(window, window.decorView).systemBarsBehavior
+        val dispatcher = composeRule.activity.onBackPressedDispatcher
+
+        composeRule.runOnUiThread {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, HALF_GESTURE, BackEventCompat.EDGE_LEFT))
+            dispatcher.onBackPressed()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT, behavior)
         assertEquals(1, backs)
     }
 
@@ -644,5 +669,8 @@ class MediaViewerScreenTest {
 
         /** Longer than a plain tooltip shows. */
         const val TOOLTIP_TIMEOUT_MILLIS = 3_000L
+
+        /** A back gesture halfway across. */
+        const val HALF_GESTURE = 0.5f
     }
 }
