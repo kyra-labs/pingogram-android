@@ -8,6 +8,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -20,14 +21,14 @@ import androidx.compose.ui.unit.LayoutDirection
  * on every draw; a bubble's media has unequal corners (grouped bubbles, a square side under a header or above a
  * caption). So the corners are cut by a few round rects that each have one radius all round and reach that radius past
  * the sides whose corners they leave to another: their intersection is [shape], corner for corner. A rect clip without
- * round corners; a plain clip for a shape that is not corner-based or needs more than [MAX_PARTS] round rects.
+ * round corners; a plain clip for a shape that is not corner-based or needs more than [MAX_CORNER_PARTS] round rects.
  */
 fun Modifier.clipCorners(shape: Shape): Modifier {
     if (shape !is CornerBasedShape) return clip(shape)
     val parts = cornerClipCount(shape)
     return when {
         parts == 0 -> clip(RectangleShape)
-        parts > MAX_PARTS -> clip(shape)
+        parts > MAX_CORNER_PARTS -> clip(shape)
         else -> (0 until parts).fold(this) { clipped, part -> clipped.clip(CornerClip(shape, part)) }
     }
 }
@@ -56,18 +57,29 @@ internal class CornerClip(
         density: Density,
     ): Outline {
         val outline = shape.createOutline(size, layoutDirection, density)
-        val cut = (outline as? Outline.Rounded)?.let { cutsOf(it.roundRect).getOrNull(part) }
-        return if (cut == null) {
-            Outline.Rectangle(outline.bounds)
-        } else {
-            Outline.Rounded(roundRectOf(cut.second, cut.first, size))
-        }
+        return (outline as? Outline.Rounded)?.let { cornerPartOutline(it.roundRect, part, size) }
+            ?: Outline.Rectangle(outline.bounds)
     }
 
     override fun equals(other: Any?): Boolean = other is CornerClip && other.shape == shape && other.part == part
 
     override fun hashCode(): Int = HASH * shape.hashCode() + part
 }
+
+/**
+ * [part] of the round rects of one radius each that cut [round]'s corners over a box of [size], at its origin; the box
+ * if there is none.
+ */
+internal fun cornerPartOutline(
+    round: RoundRect,
+    part: Int,
+    size: Size,
+): Outline =
+    cutsOf(round).getOrNull(part)?.let { (radius, corners) -> Outline.Rounded(roundRectOf(corners, radius, size)) }
+        ?: Outline.Rectangle(size.toRect())
+
+/** The radii of the round rects of one radius each that cut [round]'s corners ([cornerPartOutline]), in order. */
+internal fun cornerPartRadii(round: RoundRect): List<Float> = cutsOf(round).map { it.first }
 
 /**
  * [round]'s corners as round rects of one radius each, in order: the radius, and the corners it rounds. Its corners are
@@ -124,6 +136,6 @@ private fun roundRectOf(
 }
 
 /** The most round rects [clipCorners] cuts with: a bubble's media needs three at most, a grouped album cell too. */
-private const val MAX_PARTS = 3
+internal const val MAX_CORNER_PARTS = 3
 
 private const val HASH = 31

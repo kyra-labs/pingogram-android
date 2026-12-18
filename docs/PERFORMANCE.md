@@ -475,8 +475,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   clip on screen).
 - Shared elements only where something moves: a media bubble sets up its side of the container transform to the media
   viewer (`sharedMediaBounds`) only once its media is asked to open (`SharedMediaShapes.opening`, before the viewer
-  composes) and while a viewer's page shows it; the others only publish their corners. A still sticker's emoji leaves
-  the composition once its picture has faded in over it.
+  composes) and while a viewer's page shows it; the others only publish their corners. Its way between them clips to
+  a rectangle in the overlay; the bubble's media keeps its own `clipCorners`, and the viewer's morphs its corners in up
+  to three layers with one radius each (`morphingCorners`), as one round rect whose corners differ took a mask on
+  every frame. A still sticker's emoji leaves the composition once its picture has faded in over it.
 - Overscroll keeps the platform stretch, Compose's default `AndroidEdgeEffectOverscrollEffect` (owner decision
   2026-12-08), so a list's end feels native. On Android 12 and later the renderer draws the stretch through an
   offscreen layer, which it allocates the first time a list hits its end. Measured on the owner's phone (S24 Ultra,

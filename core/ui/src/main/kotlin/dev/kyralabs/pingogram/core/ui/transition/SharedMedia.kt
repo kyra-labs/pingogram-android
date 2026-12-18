@@ -11,7 +11,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.createChildTransition
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.MaterialTheme
@@ -28,9 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -41,7 +38,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.util.lerp
 
 /**
  * The [SharedTransitionScope] around the app's `NavHost` (`docs/DESIGN_SYSTEM.md` §5: container transform through
@@ -167,12 +163,12 @@ class SharedMediaShapes {
  * conversation (`OverlayNavigator`), comes and goes, this content and the viewer's content of the same message
  * [messageId] share their bounds, which grow or shrink on the motion scheme's default spatial spring, the bubble's
  * media fading out above the viewer's and back in. Both are measured to the moving bounds, so a photo cropped in its
- * bubble uncrops as it grows. While they move they are drawn above both screens,
- * each clipped to a shape that morphs between [shape], the media's clip in its bubble (the bubble's corners, square
- * where a header or a caption joins the media), and the viewer's square corners, on the same spatial spring. The
- * viewer's side morphs between the same two ([sharedMediaViewerBounds]): [shape] is published for it in
- * [LocalSharedMediaShapes], so both sides end on exactly the bubble's corners, and nothing snaps when the transform
- * ends.
+ * bubble uncrops as it grows. While they move they are drawn above both screens. This side keeps its own clip,
+ * [shape], the media's clip in its bubble (the bubble's corners, square where a header or a caption joins the media),
+ * scaled with it. The viewer's side morphs between [shape] and its own square corners, on the same spatial spring
+ * ([sharedMediaViewerBounds]): [shape] is published for it in [LocalSharedMediaShapes], so both sides end on exactly
+ * the bubble's corners, and nothing snaps when the transform ends. Neither side's corners take a mask: the overlay
+ * clips both to a rectangle ([TransformCorners]).
  *
  * Each side simply comes and goes with its screen, sharing nothing, without the scopes (previews, tests, a screen
  * outside the `NavHost`), when not [enabled] (media the viewer does not show), with reduced motion
@@ -214,6 +210,8 @@ fun Modifier.sharedMediaBounds(
             fade = SharedFade.Above,
             // At the bubble while this side shows.
             viewport = ViewportClipping(shapes.viewports, atBubbleWhenShown = true),
+            // The media clips itself to its corners in the bubble, inside the bounds.
+            corners = TransformCorners.Content,
         ).then(PublishedMediaShapeElement(shapes, messageId, shape))
     } else {
         // No transform to set up: only the corners, for a viewer's page to read once it shows this media.
@@ -255,6 +253,7 @@ fun Modifier.sharedMediaViewerBounds(
             fade = SharedFade.Opaque,
             // At the bubble while this side, the viewer's, does not show.
             viewport = shapes?.let { ViewportClipping(it.viewports, atBubbleWhenShown = false) },
+            corners = TransformCorners.Layers,
         )
     // The bubble's media follows this page's coming and going, on the same transition.
     if (shared !== this && shapes != null && transition != null) {
@@ -347,6 +346,7 @@ private fun Modifier.containerTransformOf(
     screenGrowth: Boolean = false,
     isScreen: Boolean = false,
     viewport: ViewportClipping? = null,
+    corners: TransformCorners = TransformCorners.Overlay,
 ): Modifier {
     val transitionScope = LocalSharedTransitionScope.current
     val shares = enabled && !isReducedMotion()
@@ -363,7 +363,9 @@ private fun Modifier.containerTransformOf(
             label = "containerTransformShape",
         ) { if (it == EnterExitState.Visible) 1f else 0f }
     val clip =
-        remember(shape, counterpart, shown, viewport) { MorphingClip(counterpart, shape, viewport) { shown.value } }
+        remember(shape, counterpart, shown, viewport, corners) {
+            corners.overlayClip(counterpart, shape, viewport) { shown.value }
+        }
     val boundsSpec = motionScheme.defaultSpatialSpec<Rect>()
     val growingBounds = if (screenGrowth) motionScheme.slowSpatialSpec<Rect>() else boundsSpec
     // The bounds grow on the slow spring and shrink on the default one, whichever side is measured.
@@ -373,7 +375,7 @@ private fun Modifier.containerTransformOf(
         }
     val target = remember { TargetConstraints() }
     val effects = motionScheme.defaultEffectsSpec<Float>()
-    val shared =
+    val bounds =
         with(transitionScope) {
             this@containerTransformOf.sharedBounds(
                 sharedContentState = rememberSharedContentState(key),
@@ -386,6 +388,7 @@ private fun Modifier.containerTransformOf(
                 clipInOverlayDuringTransition = clip,
             )
         }
+    val shared = bounds.cornersInside(corners, counterpart, shape) { shown.value }
     return when {
         fixedLayout -> shared.measuredAtTarget(target)
         fade == SharedFade.Above -> shared.fadedInDraw(visibilityScope)
@@ -494,13 +497,12 @@ internal data class ViewportClipping(
 
 /**
  * A rounded rectangle over the shared bounds whose corners go from those of [from] to those of [to] as [fraction] goes
- * from 0 to 1, both read while the bounds move, in the draw phase. A spring's overshoot is kept within the two. With
- * [viewport], it is also cut to the conversation's viewport as the media nears its bubble ([viewportClip]).
+ * from 0 to 1, both read while the bounds move, in the draw phase ([CornerMorph]). A spring's overshoot is kept
+ * within the two.
  */
 internal class MorphingClip(
     private val from: () -> CornerBasedShape,
     private val to: CornerBasedShape,
-    private val viewport: ViewportClipping? = null,
     private val fraction: () -> Float,
 ) : SharedTransitionScope.OverlayClip {
     private val path = Path()
@@ -512,31 +514,11 @@ internal class MorphingClip(
         density: Density,
     ): Path {
         val t = fraction().coerceIn(0f, 1f)
-        val size = bounds.size
-        val from = from()
-
-        fun radius(
-            start: CornerSize,
-            end: CornerSize,
-        ) = CornerRadius(lerp(start.toPx(size, density), end.toPx(size, density), t).coerceAtLeast(0f))
-
-        val topStart = radius(from.topStart, to.topStart)
-        val topEnd = radius(from.topEnd, to.topEnd)
-        val bottomEnd = radius(from.bottomEnd, to.bottomEnd)
-        val bottomStart = radius(from.bottomStart, to.bottomStart)
-        val ltr = layoutDirection == LayoutDirection.Ltr
-        val rounded =
-            RoundRect(
-                rect = bounds,
-                topLeft = if (ltr) topStart else topEnd,
-                topRight = if (ltr) topEnd else topStart,
-                bottomRight = if (ltr) bottomEnd else bottomStart,
-                bottomLeft = if (ltr) bottomStart else bottomEnd,
-            )
-        val cut = viewport?.let { viewportClip(it.viewports.current, bounds, it.atBubble(fraction())) }
-        // One rounded rectangle, never a path operation: the renderer clips to it directly, without a mask.
+        // One rounded rectangle, never a path operation. The renderer clips to it directly while its corners share
+        // one radius, as those of the screens and buttons this morphs between do; one whose corners differ, it draws
+        // through a mask it makes in every frame, so media morphs its corners in layers instead (TransformCorners).
         path.rewind()
-        rounded.cutTo(cut)?.let(path::addRoundRect)
+        path.addRoundRect(CornerMorph(from(), to).at(t, bounds, layoutDirection, density))
         return path
     }
 }

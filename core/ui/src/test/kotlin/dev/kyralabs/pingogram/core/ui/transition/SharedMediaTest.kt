@@ -23,7 +23,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -33,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.ui.component.MAX_CORNER_PARTS
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -53,7 +56,7 @@ import org.robolectric.Shadows.shadowOf
  * [sharedMediaBounds] and [sharedMediaViewerBounds]: nothing without the scopes the app's `NavHost` provides
  * (previews, a screen's own tests), nor with reduced motion or when disabled; with them, the container transform runs
  * between two contents of the same message and ends with the target shown, a bubble publishes its media's corners
- * ([SharedMediaShapes]), and the viewer's clip morphs from and back to exactly those.
+ * ([SharedMediaShapes]), and the viewer's corners morph from and back to exactly those.
  */
 @RunWith(RobolectricTestRunner::class)
 class SharedMediaTest {
@@ -418,22 +421,18 @@ class SharedMediaTest {
     fun `the viewer's media starts from and ends on exactly the bubble's corners`() {
         val bubble = RoundedCornerShape(CORNER_PX)
         val shapes = SharedMediaShapes()
-        lateinit var state: SharedTransitionScope.SharedContentState
-        composeRule.setContent {
-            SharedTransitionLayout { state = rememberSharedContentState(MESSAGE) }
-        }
-        composeRule.waitForIdle()
         val publish = PublishedMediaShapeNode(shapes, MESSAGE, bubble)
         shapes.publish(publish)
         var fraction = 0f
-        val clip = MorphingClip(viewerCounterpart(shapes, MESSAGE), FullBleedShape) { fraction }
-        val bounds = Rect(0f, 0f, SIZE_PX, SIZE_PX)
+        val counterpart = viewerCounterpart(shapes, MESSAGE)
+        val size = Size(SIZE_PX, SIZE_PX)
 
-        fun cornerCovered(): Boolean {
-            val path = clip.getClipPath(state, bounds, LayoutDirection.Ltr, Density(1f)).asAndroidPath()
-            val region = Region().apply { setPath(path, Region(0, 0, SIZE_PX.toInt(), SIZE_PX.toInt())) }
-            return region.contains(1, 1)
-        }
+        // The viewer's media clips its corners in layers (morphingCorners): the corner shows where every layer does.
+        fun cornerCovered(): Boolean =
+            (0 until MAX_CORNER_PARTS).all { part ->
+                val layer = CornerMorph(counterpart(), FullBleedShape).layer(fraction, part, size, Density(1f))
+                layer == null || layer.createOutline(size, LayoutDirection.Ltr, Density(1f)).covers(Offset(1f, 1f))
+            }
 
         // In the bubble (as the viewer opens and once it has closed): the bubble's round corner.
         assertFalse(cornerCovered())
@@ -475,14 +474,14 @@ class SharedMediaTest {
         viewports.placed(node)
         var fraction = 1f
         val bubbleSide =
-            MorphingClip({ FullBleedShape }, FullBleedShape, ViewportClipping(viewports, atBubbleWhenShown = true)) {
-                fraction
-            }
+            ViewportClip(ViewportClipping(viewports, atBubbleWhenShown = true)) { fraction }
         val bounds = Rect(0f, 0f, SIZE_PX, SIZE_PX)
 
         fun covered(y: Int): Boolean {
             val path = bubbleSide.getClipPath(state, bounds, LayoutDirection.Ltr, Density(1f)).asAndroidPath()
             val region = Region().apply { setPath(path, Region(0, 0, SIZE_PX.toInt(), SIZE_PX.toInt())) }
+            // A rectangle, which the renderer clips to without a mask.
+            assertTrue(region.isRect)
             return region.contains(SIZE_PX.toInt() / 2, y)
         }
 
