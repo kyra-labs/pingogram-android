@@ -515,8 +515,7 @@ private fun PaddedBubble(
  * end. The media's own corners ([mediaCorners]) are where the media viewer's container transform starts and ends. The
  * bubble is not clipped: its container is painted in its shape around the media, not under it
  * ([backgroundAroundMedia]), the media clips itself to those corners without a path (`clipCorners`), and the rest
- * keeps clear of the corners in the bubble's padding. The pill over the media leaves with it for the viewer and comes
- * back as it lands ([hiddenWhileInViewer]).
+ * keeps clear of the corners in the bubble's padding.
  */
 @Suppress("LongParameterList") // The bubble, its look, and what it passes on to its content.
 @Composable
@@ -555,9 +554,7 @@ private fun MediaBubble(
                         mediaDownloads = resources.mediaDownloads,
                     )
                 },
-                {
-                    if (captionless && bubble.showsTime) OverlayMeta(bubble, Modifier.hiddenWhileInViewer(bubble.id))
-                },
+                { if (captionless && bubble.showsTime) OverlayMeta(bubble) },
                 { if (bubble.text.text.isNotEmpty()) BubbleText(bubble, style, resources, onEvent, textLayout) },
                 {
                     bubble.linkPreview?.let { BubbleLinkPreview(it, colors, resources.onLinkClick) }
