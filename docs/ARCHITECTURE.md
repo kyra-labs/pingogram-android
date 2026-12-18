@@ -1352,6 +1352,15 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   the photo is still on its way back. Both sides of the transform are clipped to where the conversation shows its
   messages (`sharedMediaViewport`, on the box around the message list, below the top bars and above the composer,
   published in `SharedMediaShapes`), more so as the media nears its bubble, so it never draws over the bars.
+  The screen below an overlay keeps its layout while the overlay hides the system bars (the viewer's immersive mode),
+  so nothing below moves when they come back after the photo landed: `OverlayHost` holds the status, navigation and
+  caption bars' insets as if they were shown (`core:ui`'s `HoldBarInsets`, a listener and an insets animation callback
+  on the activity's `ComposeView`, which hands the insets to the Compose view below it; Compose has no per-subtree
+  insets). The hold starts with the first overlay and ends once none shows and the bars are shown again with their
+  animation ended; the IME, the display cutout, the gestures and the tappable element pass through untouched, and
+  while nothing is held the view has no listener. Android 11 and later only: before it the bars share their insets
+  with the IME's. The viewer keeps the bars' default behaviour, so back leaves it on the first swipe with its
+  predictive preview while the bars are hidden.
 - Profiles (`ProfileRoute(userId)`, `feature:profile`): pushed above the screen that opens them, with the shared axis
   on X, on every window: from the title of a private or secret chat, a sender's avatar or name in a group, and a
   mention (`feature:chat` hands the user up through `onOpenProfile`, `:app` navigates). The profile's "Message" pops

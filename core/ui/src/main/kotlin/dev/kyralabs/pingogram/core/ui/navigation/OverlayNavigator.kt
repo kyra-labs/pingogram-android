@@ -157,7 +157,9 @@ fun rememberOverlayNavigator(navController: NavHostController): OverlayNavigator
  * ([CoverBelow]): then it stays composed and measured but is not placed, so it draws nothing and no animation of it
  * plays under the overlay (`docs/PERFORMANCE.md`, "Overdraw"). Its endless animations stand still
  * ([LocalAnimationsPaused]) from an overlay's first frame to the last of its way out, so what moves below does not
- * record its layer again in every frame of the transform.
+ * record its layer again in every frame of the transform. While one shows, and until the system bars are shown again
+ * after it, the bars' insets stay as if they were shown ([HoldBarInsets]): an overlay that hides them moves nothing
+ * below it.
  *
  * While an overlay is drawn, until its way out ended, the host carries [OVERLAY_TEST_TAG]: an overlay's own content
  * leaves the semantics in the first frame of its way out, so the benchmarks wait for this tag to know it is gone.
@@ -190,6 +192,7 @@ fun OverlayHost(
     val outer = LocalAnimationsPaused.current
     val overlaid = rememberUpdatedState(shown.isNotEmpty())
     val paused = remember(outer) { { overlaid.value || outer() } }
+    HoldBarInsets(overlaid = shown.isNotEmpty())
     Box(if (shown.isEmpty()) modifier else modifier.testTag(OVERLAY_TEST_TAG)) {
         Box(
             Modifier
