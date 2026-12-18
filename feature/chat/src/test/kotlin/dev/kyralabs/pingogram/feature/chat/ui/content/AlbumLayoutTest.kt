@@ -1,6 +1,9 @@
 package dev.kyralabs.pingogram.feature.chat.ui.content
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -116,5 +119,48 @@ class AlbumLayoutTest {
     @Test
     fun `no items make an empty album`() {
         assertEquals(AlbumLayout(width, 0, emptyList()), albumLayout(emptyList(), width, gap))
+    }
+
+    @Test
+    fun `the gaps run between the cells of a row and across the album between the rows`() {
+        val sideBySide = layout(1f, 1f)
+        val stacked = layout(4 / 3f, 4 / 3f)
+
+        assertEquals(listOf(IntRect(417, 0, 423, 417)), albumGaps(sideBySide.cells, sideBySide.width))
+        val (top, bottom) = stacked.cells
+        assertEquals(listOf(IntRect(0, top.bottom, 840, bottom.top)), albumGaps(stacked.cells, stacked.width))
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    fun `the cells and the gaps tile the album exactly`(count: Int) {
+        val album = albumLayout(List(count) { index -> if (index % 3 == 0) 0.7f else 1.4f }, width, gap)
+        val parts = album.cells + albumGaps(album.cells, album.width)
+
+        assertEquals(album.width * album.height, parts.sumOf { it.width * it.height })
+        parts.forEachIndexed { index, part ->
+            parts.drop(index + 1).forEach { other -> assertTrue(!part.overlaps(other)) { "$part overlaps $other" } }
+        }
+    }
+
+    @Test
+    fun `a cell's rounded corners are filled, except at a round corner of the album, the bubble's outline`() {
+        val box = IntSize(840, 840)
+        val round = RoundedCornerShape(28f)
+        val middle = IntRect(100, 100, 400, 400)
+        val topLeft = IntRect(0, 0, 417, 417)
+
+        assertEquals(4, cellCorners(middle, box, round, radius = 10, ltr = true).size)
+        assertEquals(
+            listOf(IntRect(407, 0, 417, 10), IntRect(0, 407, 10, 417), IntRect(407, 407, 417, 417)),
+            cellCorners(topLeft, box, round, radius = 10, ltr = true),
+        )
+        // Under a header the album's top is square: the cell rounds that corner itself.
+        val belowHeader = round.copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize)
+        assertEquals(4, cellCorners(topLeft, box, belowHeader, radius = 10, ltr = true).size)
+        // Right to left, the top left is the album's top end.
+        val squareEnd = round.copy(topEnd = ZeroCornerSize)
+        assertEquals(4, cellCorners(topLeft, box, squareEnd, radius = 10, ltr = false).size)
+        assertEquals(3, cellCorners(topLeft, box, squareEnd, radius = 10, ltr = true).size)
     }
 }

@@ -13,6 +13,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
@@ -28,6 +33,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.component.clipCorners
@@ -42,6 +48,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -78,6 +85,7 @@ internal fun MediaAlbum(
     downloads: BubbleDownloads = BubbleDownloads.Automatic,
     onDownload: (fileId: Int) -> Unit = {},
     onCancelDownload: (fileId: Int) -> Unit = {},
+    gapColor: Color = Color.Unspecified,
 ) {
     val density = LocalDensity.current
     val widthPx = with(density) { maxWidth.roundToPx() }
@@ -124,8 +132,8 @@ internal fun MediaAlbum(
                 }
             }
         },
-        // No clip of its own: each item clips itself, the album's outer corners included, and the gaps draw nothing.
-        modifier = modifier,
+        // No clip of its own: each item clips itself, the album's outer corners included, and the gaps show [gapColor].
+        modifier = if (gapColor.isSpecified) modifier.albumGaps(layout, gapColor, shape, cellShape, ltr) else modifier,
         measurePolicy = remember(layout) { AlbumMeasurePolicy(layout) },
     )
 }
@@ -138,12 +146,7 @@ internal class AlbumMeasurePolicy(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
-        val scale =
-            if (constraints.hasBoundedWidth && constraints.maxWidth < album.width) {
-                constraints.maxWidth.toFloat() / album.width
-            } else {
-                1f
-            }
+        val scale = if (constraints.hasBoundedWidth) albumScale(album, constraints.maxWidth) else 1f
         val cells = album.cells.map { it.scaled(scale) }
         val placeables =
             measurables.mapIndexed { index, measurable ->
@@ -155,6 +158,36 @@ internal class AlbumMeasurePolicy(
         }
     }
 }
+
+/**
+ * [album]'s gaps in [color], scaled as [AlbumMeasurePolicy] scales its cells, and the corners the cells round off with
+ * [cellShape] ([cellCorners]): the bubble's container shows there, as it no longer is painted under the media.
+ */
+private fun Modifier.albumGaps(
+    album: AlbumLayout,
+    color: Color,
+    albumShape: CornerBasedShape,
+    cellShape: CornerBasedShape,
+    ltr: Boolean,
+): Modifier =
+    drawWithCache {
+        val box = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        val cells = album.cells.map { it.scaled(albumScale(album, box.width)) }
+        val radius = ceil(cellShape.topStart.toPx(size, this)).toInt()
+        val parts = albumGaps(cells, box.width) + cells.flatMap { cellCorners(it, box, albumShape, radius, ltr) }
+        onDrawBehind {
+            parts.forEach { part ->
+                val topLeft = Offset(part.left.toFloat(), part.top.toFloat())
+                drawRect(color, topLeft, Size(part.width.toFloat(), part.height.toFloat()))
+            }
+        }
+    }
+
+/** How much [album] is scaled down to fit [maxWidth] pixels: not at all when it fits. */
+private fun albumScale(
+    album: AlbumLayout,
+    maxWidth: Int,
+): Float = if (maxWidth < album.width) maxWidth.toFloat() / album.width else 1f
 
 private fun IntRect.scaled(scale: Float): IntRect =
     if (scale == 1f) {

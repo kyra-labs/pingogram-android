@@ -13,6 +13,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -96,9 +97,12 @@ internal fun rememberTextBubbleMeasurePolicy(textLayout: TextLayoutHolder): Mult
  * ([rememberTextBubbleMeasurePolicy]).
  */
 @Composable
-internal fun rememberMediaBubbleMeasurePolicy(textLayout: TextLayoutHolder): MultiContentMeasurePolicy {
+internal fun rememberMediaBubbleMeasurePolicy(
+    textLayout: TextLayoutHolder,
+    placement: MediaPlacement,
+): MultiContentMeasurePolicy {
     val spacing = rememberBubbleSpacing()
-    return remember(spacing, textLayout) { MediaBubbleMeasurePolicy(spacing, textLayout) }
+    return remember(spacing, textLayout, placement) { MediaBubbleMeasurePolicy(spacing, textLayout, placement) }
 }
 
 private class TextBubbleMeasurePolicy(
@@ -131,6 +135,7 @@ private class TextBubbleMeasurePolicy(
 private class MediaBubbleMeasurePolicy(
     private val spacing: BubbleSpacing,
     private val textLayout: TextLayoutHolder,
+    private val placement: MediaPlacement,
 ) : MultiContentMeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<List<Measurable>>,
@@ -162,6 +167,7 @@ private class MediaBubbleMeasurePolicy(
         val contentWidth = maxOf(headerWidth, media.width, captionWidth)
         val width = constraints.constrainWidth(contentWidth)
         val height = constraints.constrainHeight(headerHeight + media.height + captionHeight)
+        placement.rect = media.mediaRect(width, headerHeight, ltr = layoutDirection == LayoutDirection.Ltr)
         return layout(width, height) {
             header?.place(this, horizontal, vertical)
             media.place(this, headerHeight)
@@ -187,6 +193,20 @@ private class MediaWithMeta(
     ) = with(scope) {
         media.forEach { it.placeRelative(0, y) }
         meta?.placeRelative(width - inset - meta.width, y + height - inset - meta.height)
+    }
+
+    /**
+     * Where [place] puts the media in a bubble [bubbleWidth] wide, at the start as placeRelative mirrors it ([ltr] or
+     * not): what the bubble's container is painted around ([MediaPlacement]).
+     */
+    fun mediaRect(
+        bubbleWidth: Int,
+        y: Int,
+        ltr: Boolean,
+    ): IntRect {
+        val mediaWidth = media.maxOfOrNull { it.width } ?: 0
+        val left = if (ltr) 0 else bubbleWidth - mediaWidth
+        return IntRect(left, y, left + mediaWidth, y + (media.maxOfOrNull { it.height } ?: 0))
     }
 
     companion object {

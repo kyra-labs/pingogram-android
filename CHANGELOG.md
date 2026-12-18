@@ -168,6 +168,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - Where the pinned messages bar or another bar shows over the messages, a photo, video or GIF closing back into the
   conversation ends its way under the bar, instead of landing on top of it and then dropping behind it.
+- A photo, video or GIF closing back into the conversation no longer shows a block of the bubble's colour where it lands, also when you scroll right after closing it.
+- Closing a photo or video with its controls hidden, by swiping down or with back, no longer moves the conversation
+  up after the photo lands, and back now closes it on the first swipe instead of first bringing back the system bars.
 - Forum topics stay cached when you leave and return, and no longer get stuck loading on a slow network.
 - Incoming and ongoing video call notifications now show as video calls instead of voice calls.
 - Placing a video call now shows the other person's video once they answer instead of staying on your own camera.

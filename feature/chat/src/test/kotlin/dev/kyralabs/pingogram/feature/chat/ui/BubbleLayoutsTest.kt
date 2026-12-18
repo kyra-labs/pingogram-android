@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.width
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -77,6 +78,7 @@ class BubbleLayoutsTest {
 
     @Test
     fun `a media bubble measures each of its pieces once and puts the overlay meta over the media's bottom end`() {
+        val placement = MediaPlacement()
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 val textLayout = remember { TextLayoutHolder() }
@@ -91,7 +93,7 @@ class BubbleLayoutsTest {
                             {},
                         ),
                     modifier = Modifier.width(240.dp),
-                    measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout),
+                    measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout, placement),
                 )
             }
         }
@@ -102,6 +104,9 @@ class BubbleLayoutsTest {
         val meta = bounds(META)
         assertTrue(media.top > bounds(HEADER).bottom)
         assertTrue(meta.right < media.right && meta.bottom < media.bottom && meta.top > media.top)
+        // Where the container is left out: exactly where the media is placed, in pixels.
+        val mediaPx = with(composeRule.density) { media.toRect() }
+        assertEquals(mediaPx.roundToIntRect(), placement.rect)
     }
 
     @Test
@@ -160,7 +165,7 @@ class BubbleLayoutsTest {
                             {},
                         ),
                     modifier = Modifier.testTag(BUBBLE).widthIn(max = 320.dp),
-                    measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout),
+                    measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout, remember { MediaPlacement() }),
                 )
             }
         }
@@ -194,7 +199,7 @@ class BubbleLayoutsTest {
                             {},
                         ),
                     modifier = Modifier.width(240.dp),
-                    measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout),
+                    measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout, remember { MediaPlacement() }),
                 )
             }
         }

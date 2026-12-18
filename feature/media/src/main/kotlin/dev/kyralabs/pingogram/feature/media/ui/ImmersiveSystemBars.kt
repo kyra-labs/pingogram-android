@@ -12,8 +12,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 
 /**
  * The system bars while the viewer shows: light icons on its dark background, and hidden while [hidden] (immersive,
- * with the chrome), coming back for a while with a swipe from the edge. Everything is as it was once the viewer
- * leaves the composition. Nothing happens outside an activity (previews).
+ * with the chrome). They keep the default behaviour ([ImmersiveBars.BEHAVIOR]): a system gesture such as back works on
+ * its first swipe while they are hidden, with its predictive preview, instead of only bringing them back for a while;
+ * a swipe from the top edge shows them, and they stay until the chrome hides again. Everything is as it was once the
+ * viewer leaves the composition. Nothing happens outside an activity (previews).
  *
  * Each window attribute changes only where it differs ([ImmersiveBars]): each change is a window relayout, a binder
  * call to the window manager on the main thread, in the frames that open and close the viewer
@@ -51,7 +53,7 @@ internal interface SystemBars {
 }
 
 /**
- * The viewer's system bars on [bars]: [enter] turns their icons light and lets a swipe show them for a while, changing
+ * The viewer's system bars on [bars]: [enter] turns their icons light and gives them the default behaviour, changing
  * only what differs and remembering it; [leave] puts back only what [enter] changed, and shows the bars again only if
  * [hide] hid them. Once the app's theme changed ([themeIs]), which set the icons for the new theme, the icons turn
  * light again, and what [leave] puts back of them is the new theme's.
@@ -67,8 +69,8 @@ internal class ImmersiveBars(
     fun enter() {
         lightIcons()
         val behavior = bars.behavior
-        if (behavior != SWIPE_BEHAVIOR) {
-            bars.behavior = SWIPE_BEHAVIOR
+        if (behavior != BEHAVIOR) {
+            bars.behavior = BEHAVIOR
             restoreBehavior = { bars.behavior = behavior }
         }
     }
@@ -108,8 +110,13 @@ internal class ImmersiveBars(
         restoreBehavior = null
     }
 
-    private companion object {
-        const val SWIPE_BEHAVIOR = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    companion object {
+        /**
+         * The bars' behaviour while the viewer shows. Not `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`: with it, the first
+         * edge swipe over hidden bars only shows them, and back takes a second one. Before Android 12, AndroidX maps it
+         * to showing the bars with a swipe, which may still take that first swipe.
+         */
+        const val BEHAVIOR = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
     }
 }
 

@@ -131,6 +131,7 @@ internal fun MessageContentBody(
                 downloads = mediaDownloads,
                 onDownload = { fileId -> onEvent(ChatEvent.DownloadFile(fileId)) },
                 onCancelDownload = { fileId -> onEvent(ChatEvent.CancelDownload(fileId)) },
+                gapColor = colors.container,
             )
         }
 
