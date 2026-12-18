@@ -513,8 +513,10 @@ private fun PaddedBubble(
  * ([rememberMediaBubbleMeasurePolicy]): the name, forward and reply above it with the usual padding; below it the
  * caption and link preview with the meta; without either, the meta (where it shows) on a pill over the media's bottom
  * end. The media's own corners ([mediaCorners]) are where the media viewer's container transform starts and ends. The
- * bubble is not clipped: its container is painted in its shape, the media clips itself to those corners without a path
- * (`clipCorners`), and the rest keeps clear of the corners in the bubble's padding.
+ * bubble is not clipped: its container is painted in its shape around the media, not under it
+ * ([backgroundAroundMedia]), the media clips itself to those corners without a path (`clipCorners`), and the rest
+ * keeps clear of the corners in the bubble's padding. The pill over the media leaves with it for the viewer and comes
+ * back as it lands ([hiddenWhileInViewer]).
  */
 @Suppress("LongParameterList") // The bubble, its look, and what it passes on to its content.
 @Composable
@@ -533,6 +535,10 @@ private fun MediaBubble(
         bubble.text.text.isEmpty() && bubble.linkPreview == null && !bubble.content.showsNoteBelowMedia
     val mediaShape = remember(shape, hasHeader, captionless) { shape.mediaCorners(hasHeader, hasFooter = !captionless) }
     val textLayout = remember { TextLayoutHolder() }
+    val placement = remember { MediaPlacement() }
+    // A photo, video, GIF or album covers its place, which the container then leaves out; paid media keeps its note
+    // there.
+    val coversItsPlace = bubble.content !is MessageContent.PaidMedia
     Layout(
         contents =
             listOf(
@@ -549,7 +555,9 @@ private fun MediaBubble(
                         mediaDownloads = resources.mediaDownloads,
                     )
                 },
-                { if (captionless && bubble.showsTime) OverlayMeta(bubble) },
+                {
+                    if (captionless && bubble.showsTime) OverlayMeta(bubble, Modifier.hiddenWhileInViewer(bubble.id))
+                },
                 { if (bubble.text.text.isNotEmpty()) BubbleText(bubble, style, resources, onEvent, textLayout) },
                 {
                     bubble.linkPreview?.let { BubbleLinkPreview(it, colors, resources.onLinkClick) }
@@ -559,8 +567,14 @@ private fun MediaBubble(
         modifier =
             modifier
                 .width(edgeToEdgeWidth(bubble.content, isAlbum = bubble.album != null))
-                .background(colors.container, shape),
-        measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout),
+                .then(
+                    if (coversItsPlace) {
+                        Modifier.backgroundAroundMedia(colors.container, shape, placement)
+                    } else {
+                        Modifier.background(colors.container, shape)
+                    },
+                ),
+        measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout, placement),
     )
 }
 

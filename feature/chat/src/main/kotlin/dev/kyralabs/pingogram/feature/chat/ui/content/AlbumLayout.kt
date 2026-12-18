@@ -1,6 +1,10 @@
 package dev.kyralabs.pingogram.feature.chat.ui.content
 
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -51,6 +55,71 @@ internal fun albumLayout(
     }
     return AlbumLayout(width, bottom, cells)
 }
+
+/**
+ * The gaps between [cells], rows of cells as [albumLayout] lays them out, in an album [width] wide: across the album
+ * between two rows, and between two cells of a row, as tall as the row.
+ */
+internal fun albumGaps(
+    cells: List<IntRect>,
+    width: Int,
+): List<IntRect> {
+    val rows =
+        cells
+            .groupBy { it.top }
+            .toSortedMap()
+            .values
+            .map { row -> row.sortedBy { it.left } }
+    return buildList {
+        rows.forEachIndexed { index, row ->
+            row.zipWithNext { cell, next ->
+                if (next.left > cell.right) add(IntRect(cell.right, cell.top, next.left, cell.bottom))
+            }
+            val below = rows.getOrNull(index + 1)?.first()?.top ?: return@forEachIndexed
+            val bottom = row.first().bottom
+            if (below > bottom) add(IntRect(0, bottom, width, below))
+        }
+    }
+}
+
+/**
+ * Squares [radius] pixels wide in the corners of [cell] that its item rounds off with the cells' corners
+ * ([albumItemShape]), in an album of [box]: every corner but one at a corner of the album that [albumShape] rounds,
+ * which the bubble's outline already shapes.
+ */
+internal fun cellCorners(
+    cell: IntRect,
+    box: IntSize,
+    albumShape: CornerBasedShape,
+    radius: Int,
+    ltr: Boolean,
+): List<IntRect> {
+    val side = radius.coerceAtMost(minOf(cell.width, cell.height) / 2)
+    if (side <= 0) return emptyList()
+    return CORNERS.mapNotNull { (isTop, isLeft) ->
+        val atAlbumCorner =
+            (if (isTop) cell.top == 0 else cell.bottom == box.height) &&
+                (if (isLeft) cell.left == 0 else cell.right == box.width)
+        val albumCorner = albumShape.cornerAt(isTop, isStart = isLeft == ltr)
+        val x = if (isLeft) cell.left else cell.right - side
+        val y = if (isTop) cell.top else cell.bottom - side
+        IntRect(x, y, x + side, y + side).takeUnless { atAlbumCorner && albumCorner != ZeroCornerSize }
+    }
+}
+
+/** A box's four corners: whether each is at the top, and whether at the left. */
+private val CORNERS = listOf(true to true, true to false, false to true, false to false)
+
+private fun CornerBasedShape.cornerAt(
+    isTop: Boolean,
+    isStart: Boolean,
+): CornerSize =
+    when {
+        isTop && isStart -> topStart
+        isTop -> topEnd
+        isStart -> bottomStart
+        else -> bottomEnd
+    }
 
 /** How many items go in each row, in order. */
 private fun bestRows(
