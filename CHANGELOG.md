@@ -166,6 +166,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Closing a photo or video with its controls hidden, by swiping down or with back, no longer moves the conversation
+  up after the photo lands, and back now closes it on the first swipe instead of first bringing back the system bars.
 - Forum topics stay cached when you leave and return, and no longer get stuck loading on a slow network.
 - Incoming and ongoing video call notifications now show as video calls instead of voice calls.
 - Placing a video call now shows the other person's video once they answer instead of staying on your own camera.
