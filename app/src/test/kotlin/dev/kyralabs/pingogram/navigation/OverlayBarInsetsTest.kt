@@ -34,9 +34,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import android.view.WindowInsets as WindowInsetsOfView
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute as Conversation
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute as Picture
-import android.view.WindowInsets as WindowInsetsOfView
 
 /**
  * The system bars' insets under `core:ui`'s overlays: while an overlay hides the bars, as the media viewer does with
