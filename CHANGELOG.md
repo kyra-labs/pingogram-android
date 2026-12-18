@@ -153,8 +153,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   that need the chat open it at that message with the action started.
 - Opening a photo, video or GIF from a chat and closing it again is smoother. Stickers, GIFs and typing dots in the
   chat hold still meanwhile, and the photo stays solid as it shrinks back into its bubble.
-- A photo, video or GIF in a message grouped with others grows into the viewer and back without the phone's
-  graphics chip making and uploading a mask for its corners in every frame.
+- A photo, video or GIF in a message grows into the viewer and back without the phone's graphics chip making and
+  uploading a mask for its corners in every frame.
 - Chat appearance: message text can be as small as 75%, down from 85% (#1010).
 - Voice messages: after one ends, the next newer one plays even when it is far up the chat, and in a forum topic it
   is the topic's next one.
