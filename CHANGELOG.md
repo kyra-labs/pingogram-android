@@ -210,6 +210,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Downloads: once every download is paused, "Pause all" turns into "Resume all", and the "Downloading" count and
   Settings' summary no longer count paused files twice.
 - In a chat, the pause button on a file that is downloading now pauses it; before, the download went on.
+- Sign-in: pressing back from the code screen no longer switches back and forth with phone number entry. It goes on
+  to the welcome screen, which keeps the number typed, and back from there leaves the app.
 
 ## [2.7.0] - 2026-12-09
 

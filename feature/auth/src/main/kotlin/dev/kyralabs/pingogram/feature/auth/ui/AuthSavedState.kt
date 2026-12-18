@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.ui.phone.PhoneNumberForm
 internal fun SavedStateHandle.saveAuthModel(model: AuthModel) {
     this[KEY_WELCOME_DONE] = model.welcomeDone
     this[KEY_EDITING_PHONE] = model.editingPhone
+    this[KEY_PHONE_REACHED_BY_BACK] = model.phoneReachedByBack
     this[KEY_EDITING_EMAIL] = model.editingEmail
     this[KEY_CALLING_CODE] = model.phone.callingCode
     this[KEY_PHONE_NUMBER] = model.phone.number
@@ -29,6 +30,7 @@ internal fun SavedStateHandle.restoreAuthModel(): AuthModel {
     return AuthModel(
         welcomeDone = get<Boolean>(KEY_WELCOME_DONE) ?: false,
         editingPhone = get<Boolean>(KEY_EDITING_PHONE) ?: false,
+        phoneReachedByBack = get<Boolean>(KEY_PHONE_REACHED_BY_BACK) ?: false,
         editingEmail = get<Boolean>(KEY_EDITING_EMAIL) ?: false,
         phone =
             PhoneNumberForm(
@@ -54,6 +56,7 @@ internal fun SavedStateHandle.restoreAuthModel(): AuthModel {
 
 private const val KEY_WELCOME_DONE = "auth.welcomeDone"
 private const val KEY_EDITING_PHONE = "auth.editingPhone"
+private const val KEY_PHONE_REACHED_BY_BACK = "auth.phoneReachedByBack"
 private const val KEY_EDITING_EMAIL = "auth.editingEmail"
 private const val KEY_CALLING_CODE = "auth.callingCode"
 private const val KEY_PHONE_NUMBER = "auth.phoneNumber"

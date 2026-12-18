@@ -462,7 +462,8 @@ class AuthViewModel internal constructor(
         }
     }
 
-    private fun changePhoneNumber() {
+    /** Phone number entry on top of a later step, by "Change number" or, [byBack], by back from the step. */
+    private fun changePhoneNumber(byBack: Boolean = false) {
         val step = model.step
         val acceptsNewNumber =
             step is AuthStep.WaitCode ||
@@ -472,7 +473,7 @@ class AuthViewModel internal constructor(
                 step is AuthStep.WaitEmailCode ||
                 step is AuthStep.WaitPremiumPurchase
         if (!acceptsNewNumber) return
-        update { it.afterBack(BackTarget.ChangeNumber) }
+        update { it.afterBack(BackTarget.ChangeNumber).copy(phoneReachedByBack = byBack) }
         loadCountries()
     }
 
@@ -677,7 +678,7 @@ class AuthViewModel internal constructor(
      */
     private fun onBack() {
         when (val target = model.backTarget()) {
-            BackTarget.ChangeNumber -> changePhoneNumber()
+            BackTarget.ChangeNumber -> changePhoneNumber(byBack = true)
             BackTarget.CancelQrCode -> cancelQrCode()
             BackTarget.LeaveAddingAccount -> deviceAccounts.cancelAdding()
             null -> Unit

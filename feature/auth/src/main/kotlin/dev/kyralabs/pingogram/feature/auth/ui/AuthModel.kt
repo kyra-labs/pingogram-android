@@ -18,6 +18,11 @@ internal data class AuthModel(
     val welcomeDone: Boolean = false,
     /** Phone number entry on top of a later TDLib step, to use another number. */
     val editingPhone: Boolean = false,
+    /**
+     * That phone number entry was reached by back from the later step rather than by "Change number": back from it
+     * goes on to the welcome screen, as returning to the step, whose back leads here, would loop.
+     */
+    val phoneReachedByBack: Boolean = false,
     /** Email address entry on top of the email code, to use another address. */
     val editingEmail: Boolean = false,
     /** QR login was left: TDLib restarts, and the flow continues with phone number entry. */
@@ -96,10 +101,8 @@ internal fun AuthModel.withStep(step: AuthStep): AuthModel {
     // The first step after the ViewModel was (re)created keeps the restored inputs and navigation.
     val keepLocal = this.step::class == step::class || this.step == AuthStep.Initializing
     val base =
-        copy(
+        (if (keepLocal) this else withoutLocalNavigation()).copy(
             step = step,
-            editingPhone = editingPhone && keepLocal,
-            editingEmail = editingEmail && keepLocal,
             email = if (step.isEmailLogin) email else email.copy(addressEntered = false),
         )
     return when (step) {
@@ -119,6 +122,10 @@ internal fun AuthModel.withStep(step: AuthStep): AuthModel {
         else -> base
     }
 }
+
+/** The model without the phone or email entry opened over the step, which a new step leaves behind. */
+private fun AuthModel.withoutLocalNavigation() =
+    copy(editingPhone = false, phoneReachedByBack = false, editingEmail = false)
 
 /**
  * The code form with the resend countdown of [step]. Its total is the time left when the code's step first arrived

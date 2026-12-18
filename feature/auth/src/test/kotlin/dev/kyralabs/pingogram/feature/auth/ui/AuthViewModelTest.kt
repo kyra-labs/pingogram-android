@@ -939,7 +939,7 @@ class AuthViewModelTest {
             }
 
         @Test
-        fun `changing the number returns to phone entry, and back returns to the code`() =
+        fun `changing the number returns to phone entry, back returns to the code, then back reaches welcome`() =
             runTest {
                 val viewModel = onPhoneNumberEntry()
                 tdlib(smsThenCall)
@@ -947,10 +947,14 @@ class AuthViewModelTest {
                 send(viewModel, AuthEvent.ChangePhoneNumber)
                 val phone = viewModel.step<AuthStepUiState.PhoneNumber>()
                 send(viewModel, AuthEvent.Back)
+                val code = viewModel.state.step
+                // From the code, back opens phone entry again, and back from that entry leaves it for welcome.
+                send(viewModel, AuthEvent.Back, AuthEvent.Back)
 
                 assertTrue(phone.isChangingNumber)
                 assertEquals(UK_NUMBER, phone.number)
-                assertInstanceOf(AuthStepUiState.Code::class.java, viewModel.state.step)
+                assertInstanceOf(AuthStepUiState.Code::class.java, code)
+                assertEquals(AuthStepUiState.Welcome, viewModel.state.step)
             }
 
         @Test
@@ -961,6 +965,80 @@ class AuthViewModelTest {
                 send(viewModel, AuthEvent.Back)
 
                 assertTrue(viewModel.step<AuthStepUiState.PhoneNumber>().isChangingNumber)
+            }
+
+        @Test
+        fun `back again from that phone entry reaches welcome, where back leaves the flow instead of looping`() =
+            runTest {
+                val viewModel = onPhoneNumberEntry()
+                tdlib(smsThenCall)
+
+                val screens = mutableListOf(viewModel.state.step::class)
+                repeat(4) {
+                    send(viewModel, AuthEvent.Back)
+                    screens += viewModel.state.step::class
+                }
+
+                assertEquals(
+                    listOf(
+                        AuthStepUiState.Code::class,
+                        AuthStepUiState.PhoneNumber::class,
+                        AuthStepUiState.Welcome::class,
+                        AuthStepUiState.Welcome::class,
+                        AuthStepUiState.Welcome::class,
+                    ),
+                    screens,
+                )
+                // The system's back then leaves the app, as on the welcome screen at the start.
+                assertFalse(viewModel.state.canGoBack)
+                assertNull(viewModel.state.backStep)
+            }
+
+        @Test
+        fun `start messaging from that welcome screen returns to the number typed, and next sends it`() =
+            runTest {
+                client.on(TdApi.SetAuthenticationPhoneNumber::class, ok())
+                val viewModel = onPhoneNumberEntry()
+                tdlib(smsThenCall)
+                send(viewModel, AuthEvent.Back, AuthEvent.Back)
+                val sentAtWelcome = client.sentOf<TdApi.SetAuthenticationPhoneNumber>().size
+
+                send(viewModel, AuthEvent.StartMessaging)
+                val phone = viewModel.step<AuthStepUiState.PhoneNumber>()
+                send(viewModel, AuthEvent.SubmitPhoneNumber)
+                tdlib(smsThenCall)
+
+                assertEquals(0, sentAtWelcome)
+                assertEquals(UK_CALLING_CODE to UK_NUMBER, phone.callingCode to phone.number)
+                assertEquals(UK_INTERNATIONAL, client.sentOf<TdApi.SetAuthenticationPhoneNumber>().single().phoneNumber)
+                assertInstanceOf(AuthStepUiState.Code::class.java, viewModel.state.step)
+            }
+
+        @Test
+        fun `back from phone entry opened again from that welcome screen returns to welcome, not to the code`() =
+            runTest {
+                val viewModel = onPhoneNumberEntry()
+                tdlib(smsThenCall)
+                send(viewModel, AuthEvent.Back, AuthEvent.Back, AuthEvent.StartMessaging)
+
+                send(viewModel, AuthEvent.Back)
+
+                assertEquals(AuthStepUiState.Welcome, viewModel.state.step)
+            }
+
+        @Test
+        fun `while adding an account, back from the code and then from phone entry leaves its sign-in`() =
+            runTest {
+                val accounts = FakeDeviceAccountsRepository().apply { adding.value = true }
+                client.authState.value = AuthState.from(smsThenCall)!!
+                val viewModel = viewModel(deviceAccounts = accounts)
+
+                send(viewModel, AuthEvent.Back)
+                val phone = viewModel.step<AuthStepUiState.PhoneNumber>()
+                send(viewModel, AuthEvent.Back)
+
+                assertTrue(phone.isChangingNumber)
+                assertEquals(1, accounts.cancels)
             }
 
         @Test
@@ -1770,6 +1848,17 @@ class AuthViewModelTest {
             }
 
         @Test
+        fun `phone entry reached by back from the code leads back to the welcome screen`() =
+            runTest {
+                client.authState.value = AuthState.from(waitCodeFor(UK_INTERNATIONAL))!!
+                val viewModel = viewModel()
+                send(viewModel, AuthEvent.Back)
+
+                assertEquals(AuthStepUiState.Welcome, viewModel.state.backStep)
+                viewModel.backLeadsToItsBackStep()
+            }
+
+        @Test
         fun `password recovery leads back to the password`() =
             runTest {
                 client.on(TdApi.RequestAuthenticationPasswordRecovery::class, ok())
@@ -1905,6 +1994,26 @@ class AuthViewModelTest {
                 assertTrue(changing.step<AuthStepUiState.PhoneNumber>().isChangingNumber)
                 assertFalse("12" in withCode.values())
                 assertEquals("", coding.step<AuthStepUiState.Code>().code)
+            }
+
+        @Test
+        fun `welcome reached by back from the code is restored with the number, and leads to it again`() =
+            runTest {
+                val first = onPhoneNumberEntry()
+                tdlib(waitCodeFor(UK_INTERNATIONAL))
+                send(first, AuthEvent.Back, AuthEvent.Back)
+
+                client.authState.value = AuthState.from(waitCodeFor(UK_INTERNATIONAL))!!
+                val restored = viewModel(handle = savedState)
+                val welcome = restored.state
+                send(restored, AuthEvent.StartMessaging)
+                val phone = restored.step<AuthStepUiState.PhoneNumber>()
+                send(restored, AuthEvent.Back)
+
+                assertEquals(AuthStepUiState.Welcome, welcome.step)
+                assertFalse(welcome.canGoBack)
+                assertEquals(UK_NUMBER, phone.number)
+                assertEquals(AuthStepUiState.Welcome, restored.state.step)
             }
 
         @Test

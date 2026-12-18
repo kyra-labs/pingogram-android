@@ -34,6 +34,7 @@ private fun AuthModel.screen(): AuthStepUiState {
         step is AuthStep.WaitOtherDeviceConfirmation -> AuthStepUiState.QrCode(step.link)
         step == AuthStep.LoggingOut -> AuthStepUiState.LoggingOut
         step == AuthStep.Ready -> AuthStepUiState.Done
+        isWelcomeOverLaterStep -> AuthStepUiState.Welcome
         editingPhone -> phoneScreen(isChangingNumber = true)
         else -> laterStepScreen(step)
     }

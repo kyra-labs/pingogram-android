@@ -21,8 +21,17 @@ internal fun AuthModel.backTarget(): BackTarget? =
     when {
         restarting -> null
         (step == AuthStep.WaitPhoneNumber || editingPhone) && phone.isPickerOpen -> BackTarget.CloseCountryPicker
+        isWelcomeOverLaterStep -> null
         else -> stepBackTarget()
     }
+
+/**
+ * The welcome screen while TDLib still waits for a later step (a code, say): back went there from phone number entry,
+ * which back from that step had opened. "Start messaging" returns to the number, which stays as typed; back leaves the
+ * app, as from the welcome screen at the start.
+ */
+internal val AuthModel.isWelcomeOverLaterStep: Boolean
+    get() = editingPhone && !welcomeDone && !addingAccount
 
 private fun AuthModel.stepBackTarget(): BackTarget? =
     when (step) {
@@ -45,6 +54,7 @@ private fun AuthModel.stepBackTarget(): BackTarget? =
 
 private fun AuthModel.laterStepBackTarget(): BackTarget =
     when {
+        editingPhone && phoneReachedByBack -> if (addingAccount) BackTarget.LeaveAddingAccount else BackTarget.Welcome
         editingPhone -> BackTarget.StopChangingNumber
         step is AuthStep.WaitPassword && password.recovery != RecoveryStage.None -> BackTarget.LeaveRecovery
         step is AuthStep.WaitRegistration && registration.isTermsOpen == true -> BackTarget.CloseTermsOfService
@@ -62,9 +72,9 @@ internal fun AuthModel.afterBack(target: BackTarget): AuthModel =
 
         BackTarget.CloseCountryPicker -> copy(phone = phone.copy(isPickerOpen = false, pickerQuery = ""))
 
-        BackTarget.StopChangingNumber -> copy(editingPhone = false)
+        BackTarget.StopChangingNumber -> copy(editingPhone = false, phoneReachedByBack = false)
 
-        BackTarget.ChangeNumber -> copy(editingPhone = true, phone = phone.copy(error = null))
+        BackTarget.ChangeNumber -> changingNumberByBack()
 
         BackTarget.LeaveRecovery -> copy(password = PasswordForm(password = password.password))
 
@@ -78,3 +88,10 @@ internal fun AuthModel.afterBack(target: BackTarget): AuthModel =
         // The flow itself does not move: the app leaves it (AuthViewModel hands it to the device's accounts).
         BackTarget.LeaveAddingAccount -> this
     }
+
+/**
+ * Phone number entry on top of a later step, reached by back ("Change number" clears that in [AuthViewModel]). It is
+ * past the welcome screen even where the login resumed at a later step without it, so only back from it shows it.
+ */
+private fun AuthModel.changingNumberByBack() =
+    copy(editingPhone = true, phoneReachedByBack = true, welcomeDone = true, phone = phone.copy(error = null))
