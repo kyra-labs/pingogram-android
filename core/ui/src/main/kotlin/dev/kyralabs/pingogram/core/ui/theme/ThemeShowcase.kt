@@ -208,8 +208,8 @@ internal fun CjkFallbackShowcase(modifier: Modifier = Modifier) {
 private const val SHORT_CJK_SAMPLE_ROWS = 6
 
 /**
- * [sample], in a script Google Sans Flex does not draw, at the styles whose tracking Material's tokens set: the system's
- * font with Material's letter spacing, as text from people in that script takes it ([typographyFor]).
+ * [sample], in a script Google Sans Flex does not draw, at the styles whose tracking Material's tokens set: the
+ * system's font with Material's letter spacing, as text from people in that script takes it ([typographyFor]).
  */
 @Composable
 internal fun ScriptTrackingShowcase(

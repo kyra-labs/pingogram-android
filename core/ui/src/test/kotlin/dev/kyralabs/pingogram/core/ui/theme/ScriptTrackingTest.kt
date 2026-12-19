@@ -9,7 +9,8 @@ import java.util.Locale
 
 /**
  * Which tracking text takes (`docs/DESIGN_SYSTEM.md` §3.2): Google Sans Flex's for Latin, the script it draws, and
- * Material's for the scripts the system's fonts draw. Robolectric for Android's ICU, which knows each language's script.
+ * Material's for the scripts the system's fonts draw. Robolectric for Android's ICU, which knows each language's
+ * script.
  */
 @RunWith(RobolectricTestRunner::class)
 class ScriptTrackingTest {
@@ -22,9 +23,9 @@ class ScriptTrackingTest {
 
     @Test
     fun `languages in other scripts take Material's tracking`() {
-        listOf("ja", "zh-CN", "zh-TW", "ko", "ta", "hi", "ar", "fa", "he", "th", "ru", "uk", "el", "sr").forEach { tag ->
-            assertEquals(tag, Tracking.Material, trackingOf(Locale.forLanguageTag(tag)))
-        }
+        val tags = listOf("ja", "zh-CN", "zh-TW", "ko", "ta", "hi", "ar", "fa", "he", "th", "ru", "uk", "el", "sr")
+
+        tags.forEach { tag -> assertEquals(tag, Tracking.Material, trackingOf(Locale.forLanguageTag(tag))) }
     }
 
     @Test
