@@ -213,4 +213,20 @@ class DemoSearchAndDetailsTest {
                 )
             assertEquals(sticker.emoji, (sent.content as TdApi.MessageSticker).sticker.emoji)
         }
+
+    @Test
+    fun `Ada's emoji status is a custom emoji the demo can load, and no other is`() =
+        runTest {
+            val (client, _) = client()
+
+            val ada = client.ask(TdApi.GetUser(DemoData.ADA))
+            val statusId = (ada.emojiStatus?.type as? TdApi.EmojiStatusTypeCustomEmoji)?.customEmojiId
+            val stickers = client.ask(TdApi.GetCustomEmojiStickers(longArrayOf(DemoData.ADA_STATUS, 1L))).stickers
+
+            assertEquals(DemoData.ADA_STATUS, statusId)
+            assertEquals(
+                listOf(DemoData.ADA_STATUS),
+                stickers.map { (it.fullType as TdApi.StickerFullTypeCustomEmoji).customEmojiId },
+            )
+        }
 }

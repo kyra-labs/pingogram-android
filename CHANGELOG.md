@@ -9,6 +9,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+
+- The chat list shows a person's emoji status after their name, as their profile does.
+
 ### Changed
 
 - Emoji suggestions after ":" also match words in the language your keyboard types in now, first, even when the app

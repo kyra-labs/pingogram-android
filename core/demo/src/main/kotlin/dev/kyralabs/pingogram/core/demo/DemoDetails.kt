@@ -17,20 +17,41 @@ internal class DemoDetails : DemoArea {
         function: TdApi.Function<*>,
     ): DemoAnswer? =
         when (function) {
-            is TdApi.GetMessageViewers -> viewers(world, function.chatId, function.messageId)
+            is TdApi.GetMessageViewers -> {
+                viewers(world, function.chatId, function.messageId)
+            }
 
-            is TdApi.GetMessageAddedReactions -> addedReactions(world, function)
+            is TdApi.GetMessageAddedReactions -> {
+                addedReactions(world, function)
+            }
 
-            is TdApi.GetPollVoters -> pollVoters(world, function)
+            is TdApi.GetPollVoters -> {
+                pollVoters(world, function)
+            }
 
-            is TdApi.TranslateMessageText -> translate(world, function)
+            is TdApi.TranslateMessageText -> {
+                translate(world, function)
+            }
 
-            is TdApi.ReportChat -> report(world, function)
+            is TdApi.ReportChat -> {
+                report(world, function)
+            }
 
-            // The demo's texts have no custom emoji.
-            is TdApi.GetCustomEmojiStickers -> ok(TdApi.Stickers(emptyArray()))
+            // Ada's emoji status is the demo's one custom emoji; its texts have none.
+            is TdApi.GetCustomEmojiStickers -> {
+                ok(
+                    TdApi.Stickers(
+                        function.customEmojiIds
+                            .toList()
+                            .mapNotNull(world.data.customEmoji::get)
+                            .toTypedArray(),
+                    ),
+                )
+            }
 
-            else -> null
+            else -> {
+                null
+            }
         }
 
     /**

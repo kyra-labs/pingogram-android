@@ -15,7 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,8 +44,7 @@ import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.component.HiddenTitle
 import dev.kyralabs.pingogram.core.ui.component.rememberPolygon
 import dev.kyralabs.pingogram.core.ui.component.rememberTwoRowTitles
-import dev.kyralabs.pingogram.core.ui.sticker.CustomEmojiImage
-import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
+import dev.kyralabs.pingogram.core.ui.sticker.EmojiStatus
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -204,31 +202,9 @@ private fun ProfileTitle(
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
-            EmojiStatus(header.emojiStatusId, expanded)
+            EmojiStatus(header.emojiStatusId, large = expanded)
         }
     }
-}
-
-/**
- * The user's emoji status after their name (the owner's board 22a): its custom emoji's picture, at the avatar's
- * smallest size while the bar is [expanded] and an inline icon's collapsed, single-color ones in the title's color;
- * nothing without a status or a custom emoji renderer (previews). Decorative: the name's heading says it.
- */
-@Composable
-private fun EmojiStatus(
-    emojiStatusId: Long,
-    expanded: Boolean,
-) {
-    val renderer = LocalCustomEmoji.current ?: return
-    if (emojiStatusId == 0L) return
-    val color = LocalContentColor.current
-    CustomEmojiImage(
-        renderer = renderer,
-        customEmojiId = emojiStatusId,
-        tint = { color },
-        modifier =
-            Modifier.size(if (expanded) MaterialTheme.sizes.avatarExtraSmall else MaterialTheme.sizes.inlineIcon),
-    )
 }
 
 /** The avatar at [MaterialTheme.sizes]' `avatarProfile`, clipped to the shape that morphs while [collapsing]. */

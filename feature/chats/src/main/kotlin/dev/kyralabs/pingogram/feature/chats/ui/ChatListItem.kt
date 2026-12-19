@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.sticker.EmojiStatus
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -274,9 +275,9 @@ private fun ChatAvatar(
 }
 
 /**
- * The lock of a secret chat ([isSecret]), the kind of chat ([kindIcon]: a group's people,
- * a channel's megaphone), the name ([title]), its [badge], and the mute icon ([isMuted]); the name in the emphasized
- * style if [isUnread]. Also the title of a search result.
+ * The lock of a secret chat ([isSecret]), the kind of chat ([kindIcon]: a group's people, a channel's megaphone), the
+ * name ([title]), its [badge], the user's emoji status ([emojiStatusId], 0 for none) in the name's color, and the mute
+ * icon ([isMuted]); the name in the emphasized style if [isUnread]. Also the title of a search result.
  */
 @Composable
 internal fun ChatTitle(
@@ -286,6 +287,7 @@ internal fun ChatTitle(
     isMuted: Boolean,
     isUnread: Boolean,
     @DrawableRes kindIcon: Int? = null,
+    emojiStatusId: Long = 0,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -322,6 +324,8 @@ internal fun ChatTitle(
 
             null -> {}
         }
+        val nameColor = colors.onSurface
+        EmojiStatus(emojiStatusId, color = { nameColor })
         if (isMuted) {
             InlineIcon(UiR.drawable.ic_notifications_off, colors.onSurfaceVariant, MaterialTheme.sizes.inlineIconSmall)
         }
