@@ -1,15 +1,20 @@
 package dev.kyralabs.pingogram.feature.profile.chatinfo
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
-import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
 import dev.kyralabs.pingogram.feature.profile.chatinfo.preview.ChatInfoPreviewData
 import dev.kyralabs.pingogram.feature.profile.ui.COMPACT
+import dev.kyralabs.pingogram.feature.profile.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.profile.ui.EmojiStatusFakes
 import dev.kyralabs.pingogram.feature.profile.ui.ScreenshotTheme
 import dev.kyralabs.pingogram.feature.profile.ui.ScreenshotVariant
 import kotlinx.collections.immutable.toImmutableList
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,6 +28,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
 class MemberEmojiStatusScreenshotTest {
+    @get:Rule(order = 0)
+    val componentActivity = ComponentActivityRegistration()
+
+    @get:Rule(order = 1)
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
     @Test
     fun light() = capture(ScreenshotVariant.Light)
 
@@ -34,17 +45,24 @@ class MemberEmojiStatusScreenshotTest {
 
     @Test
     @Config(fontScale = 2f)
-    fun fontScale200() = capture(ScreenshotVariant.Light)
+    fun fontScale200() = capture(ScreenshotVariant.Light, "fontScale200")
 
-    private fun capture(variant: ScreenshotVariant) {
+    // The statuses' pictures load after the first frame, so the golden waits for them.
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun capture(
+        variant: ScreenshotVariant,
+        name: String = variant.goldenName,
+    ) {
         val renderer = EmojiStatusFakes.renderer()
-        captureRoboImage {
+        composeRule.setContent {
             ScreenshotTheme(variant) {
                 CompositionLocalProvider(LocalCustomEmoji provides renderer) {
                     ChatMembersScreen(withStatuses, {}, {})
                 }
             }
         }
+        composeRule.waitForIdle()
+        captureScreenRoboImage("src/test/snapshots/${javaClass.name}.$name.png")
     }
 
     private companion object {
