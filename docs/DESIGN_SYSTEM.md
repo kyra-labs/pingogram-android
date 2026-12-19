@@ -246,10 +246,10 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   apart, and both together set text wider than Material lays it out. Scripts Google Sans Flex does not
   draw (see Fallbacks) take the M3 tokens' tracking, as the system's fonts are made for it: Pingogram's
   own strings when the app language's script is not Latin (`trackingOf(Locale)`, the typography built
-  with `Tracking.Material`), and text from people and from Telegram by its first letter's script, as
-  `TextDirection.Content` takes its direction (`typographyFor`, `ChatStyle.messageTextFor`; text without
-  letters keeps the app language's). Both typographies are cached, so a list row only picks one; text that
-  mixes scripts is spaced for its first. `lineHeightStyle`
+  with `Tracking.Material`), and text from people and from Telegram whose letters are all in such scripts
+  (`trackingOf(text)`, `typographyFor`, `ChatStyle.messageTextFor`). Text without letters, and text that mixes
+  Latin with other scripts, keeps the app language's, so Latin is never spaced as Material. Both typographies
+  are cached and a list remembers each text's tracking, so a row only picks one. `lineHeightStyle`
   = `LineHeightStyle(Alignment.Center, Trim.None)`; `platformStyle = PlatformTextStyle(includeFontPadding = false)`.
 - Font scaling: all sizes in `sp`; the chat "message text size" setting multiplies `bodyLarge`
   only (0.75–1.3) and re-derives `opsz`: the theme hands conversations that style as `MaterialTheme.chatStyle`
