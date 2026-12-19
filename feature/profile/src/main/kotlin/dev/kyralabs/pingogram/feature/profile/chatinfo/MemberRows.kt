@@ -47,13 +47,13 @@ import dev.kyralabs.pingogram.feature.profile.ui.profileRowColors
 /**
  * A member of a group or channel, a row of a segmented group ([shapes]), as Blocked users lists people: the 40 dp
  * circular avatar with its online dot, the name as user content followed by the user's emoji status (decorative) and
- * the member's tag ([MemberTagPill]: an administrator's in the accent color, a member's tonal), the status below it ("online" in `primary`), and the role's
- * label at the end in `labelMedium` ("Owner", "Admin", "Restricted", "Removed"). A tap opens the member
- * ([onClick]); where [onAction] is given and the member has actions, a long press opens an expressive
- * [DropdownMenuPopup] of them, removing in `error` in a group of its own, the row taking the list item's selected
- * colors while it is open. Screen readers hear the row as one ("Ada Lovelace, online, Admin"), with the actions as
- * custom actions, built only when something reads the semantics tree. Screen readers hear the tag after the name
- * ("Owen Park, tag Beta tester, online").
+ * the member's tag ([MemberTagPill]: an administrator's in the accent color, a member's tonal), the status below it
+ * ("online" in `primary`), and the role's label at the end in `labelMedium` ("Owner", "Admin", "Restricted",
+ * "Removed"). A tap opens the member ([onClick]); where [onAction] is given and the member has actions, a long press
+ * opens an expressive [DropdownMenuPopup] of them, removing in `error` in a group of its own, the row taking the list
+ * item's selected colors while it is open. Screen readers hear the row as one ("Ada Lovelace, online, Admin"), with
+ * the actions as custom actions, built only when something reads the semantics tree. Screen readers hear the tag
+ * after the name ("Owen Park, tag Beta tester, online").
  */
 @Composable
 internal fun MemberRow(
