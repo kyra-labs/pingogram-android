@@ -1,6 +1,6 @@
 # 0053. The media viewer opens and closes as one flight
 
-- Status: proposed (2026-12-19); nothing is built until the owner accepts it
+- Status: accepted (2026-12-19)
 - Replaces the unfinished part of ADR 0052 (its PRs 1b, 2, 3 and 4); 0052's measurements and its PR 1 stand
 - Concerns `core:ui` (`OverlayNavigator.kt`, `transition/SharedMedia*.kt`), `feature:media` (`MediaViewerScreen.kt`,
   `MediaPage.kt`, `DismissState.kt`), `feature:chat` (what a bubble publishes), `:app`'s `MediaViewerTransitionTest`,
@@ -39,8 +39,9 @@ owner's complaints follows from that shape, not from a bug in it:
 
 One finding from the code: the shipped viewer grows and shrinks on the **default** spatial spring. `sharedMediaBounds`
 and `sharedMediaViewerBounds` do not ask for the slow one (`screenGrowth` is false; the comment says the viewer keeps
-the default "until its benchmark says otherwise"). The 820 ms measured in both directions fits that. ADR 0052 and the
-handover notes describe it as growing on the slow spring; that is Q-03's text, not what 2.8 does. See decision 9.
+the default "until its benchmark says otherwise"), and Q-03 in `docs/DESIGN_SYSTEM.md` §5.1 says the same. The 820 ms
+measured in both directions fits that. ADR 0052 and the handover notes describe it as growing on the slow spring,
+which 2.8 does not do. See decision 11.
 
 ## Research
 
@@ -48,9 +49,9 @@ What was checked, against the versions the build resolves (Compose 1.12.1, mater
 navigation-compose 2.10.2, media3 1.11.1, Coil 3.6.3). Each API below was read from the resolved artifact, not
 recalled.
 
-**Other apps on screen.** Not done: this was written without a phone at hand. The design below follows Android's published
-design guidance for this exact case instead, and the first measured PR asks the owner to compare it side by side with
-the phone's gallery. Open question 4 asks whether the owner wants that comparison recorded before code starts.
+**Other apps on screen.** Not part of this ADR, which follows Android's published design guidance for this exact
+case. The owner records the phone's gallery and one messenger in slow motion as a private reference; nothing of it is
+committed or linked, and no PR waits for it.
 
 **Android's guidance for a shared element under predictive back**
 ([Predictive back design](https://developer.android.com/design/ui/mobile/guides/patterns/predictive-back)). The
@@ -107,6 +108,19 @@ recomposition). #1613's background around the media keeps the hole from showing 
 Profiles' and chat info's media grids can adopt `mediaOrigin` later with no change to the flight. Without an origin
 (a link, a grid today, a bubble scrolled away), the viewer fades in and out on the effects springs with no flight.
 
+**What the stand-in draws.** Always what the bubble shows at the tap, so frame 0 changes no pixel:
+
+| The bubble shows | The stand-in draws | The page takes over |
+|---|---|---|
+| Its picture, decoded | That bitmap, whole, cropped as the bubble crops it and uncropping as it grows. The origin holds the bitmap the bubble is drawing, so it is there whether or not the memory cache still has it (evicted, low RAM) | When its own picture has drawn: the same copy first (the memory cache's, or the origin's when it was evicted), the full size replacing it in place |
+| Only the blurred minithumbnail (nothing downloaded or decoded yet) | The same blurred bitmap (`core:ui`'s `blurredMinithumbnail`, cached per minithumbnail), whole | The page draws that same bitmap under its picture, so the take-over is the same pixels; the picture then fades in over it on the effects spring wherever the photo is, mid-flight or at rest |
+| A GIF or a video preview, playing | The frame showing at the tap, copied once from the bubble's surface at the bubble's size; the bubble's player stops in that frame | The viewer's player starts at that frame's position (an exact seek), under the still; the still goes when Media3 reports the first frame, which is the same frame |
+| Nothing it can hand over (a picture that failed to decode) | A recording of the bubble's own drawing, at the bubble's crop of the flying rectangle | When the page has drawn anything for the picture |
+
+The copy of a playing frame is the one readback in the design: once per opening, of a bubble-sized surface, never per
+frame. PR 9 measures it against the first-frame target; if it does not fit, the bubble's poster flies instead and the
+viewer's player starts from the beginning, so the take-over still shows one picture.
+
 ### 3. Opening
 
 On the tap, in the input handler:
@@ -121,7 +135,8 @@ On the tap, in the input handler:
   fade in with the scrim. Nothing waits for the flight to end. `rememberEnterSettled`, `PostponeOverlayEnter` and the
   one-frame holds go.
 - **The page takes over.** The opened page's media box follows the same flight in its own draw phase (decision 5).
-  Once its picture has drawn, the stand-in stops in the same frame. Same picture, same rectangle: nothing to see.
+  Once its picture has drawn, the stand-in stops in the same frame. Same picture, same rectangle: nothing to see
+  (decision 2's table, for each thing a bubble can be showing).
 - **Neighbours and position.** For a conversation they come from the history already in memory, with the first
   state, so the pager has its list from the start and "2 of 14" is in the top bar when it first draws. The two
   neighbouring pages are composed by the pager's own prefetch, which is the same sliced mechanism. TDLib's fuller
@@ -201,22 +216,52 @@ The same motion on every phone; what changes is how much else happens beside it.
   on their larger radius until landing.
 - **Animations off** (animator scale 0): no flight; the viewer shows and leaves at once, as today.
 
-### 9. Springs
+### 9. Windows, directions and interruptions
 
-Only the motion scheme's, read from it: spatial for the flight, effects for the scrim and the controls. The flight
-gives the scheme's spring a visibility threshold of half a pixel of travel (the scheme's stiffness and damping,
-unchanged). No literal duration or easing anywhere; the predictive back figures above are sizes, in `core:ui`'s
-tokens.
+- **A conversation in a pane** (list-detail on a tablet or in landscape). The flight lives in the app-level host and
+  works in the window's coordinates, so a bubble in the detail pane flies to the full window. The message area of
+  decision 6 is that pane's: the photo's part over the list pane, like its part over the bars, is drawn at the scrim's
+  alpha and comes back out the same way.
+- **RTL.** The rectangles are read from layout in window pixels, and a bubble publishes its four corners after its
+  layout direction is resolved, so a mirrored conversation needs nothing of the flight. Predictive back's shift
+  follows the edge the swipe came from, not the layout direction. The pager mirrors as today.
+- **Rotation, a fold, a multi-window resize mid-flight.** The activity handles these itself and is not recreated. The
+  flight is a progress between two rectangles that are read each frame (the bubble's live bounds, the viewer's
+  rectangle in the current window), so it continues from the same progress and velocity towards the new rectangles;
+  it does not restart or jump to its end. A predictive back in progress is cancelled by the system and returns as in
+  decision 7.
+- **Process death, or a change that recreates the activity** (font scale, locale, density). A flight is never saved.
+  What is saved is the back stack, and that changes at frame 0 of each direction: the viewer's route is pushed at the
+  tap and popped when closing starts. So the app comes back with the viewer open and at rest (during or after an
+  opening) or closed with the bubble drawing its media (once a closing has begun), never part-way. The hole of
+  decision 2 follows the back stack, not the flight, so it is restored with it.
 
-Q-03 and the 600 ms floor cannot both hold. For a 1,500 px move settling to half a pixel, the default spring (380,
-0.8) takes about 0.55 s and the slow one (200, 0.8) about 0.75 s; the slow one passes 600 ms for any move over about
-270 px. Both look at rest much earlier (within 1% after about 0.3 s and 0.45 s), and in this design nothing waits for
-the rest.
+### 10. Accessibility
 
-**Proposed:** the viewer opens and closes on the default spatial spring, which is what 2.8 ships and what the owner
-has been judging, and Q-03's sentence about the viewer is edited to say so. The alternative is Q-03 as written, with
-the opening's rest target at 800 ms. The spring is one parameter of the flight, and the build switch below can carry
-both for a same-day comparison on the phone. This is the owner's call (open question 1).
+- **Opening.** The stand-in and the scrim have no semantics. When the viewer's screen is applied, the conversation
+  leaves the accessibility tree and focus goes to the opened page, whose media is described as today (the viewer's
+  focus requester, kept); TalkBack reads it once. The bars follow in their usual order.
+- **Closing.** At frame 0 the viewer leaves the accessibility tree and focus is asked back to the media of the
+  message the viewer was showing, in its bubble: the flight's landing target, which is the bubble that opened it
+  unless the person paged to another message. Without an origin for that message (scrolled away, not loaded), focus
+  stays where the conversation had it before the viewer opened.
+- Neither waits for the flight. PR 5 and PR 7 assert both on the semantics tree, and their hand lists check them with
+  TalkBack.
+
+### 11. Springs
+
+Only the motion scheme's, read from it: the default spatial spring for the flight in both directions, effects for
+the scrim and the controls. That is what 2.8 ships, and it is what Q-03 already says: `docs/DESIGN_SYSTEM.md` §5.1
+keeps the viewer's transform on the default spring until `OpenMediaBenchmark` shows otherwise. PR 10 edits that
+sentence with the code.
+
+The flight gives the scheme's spring a visibility threshold of half a pixel of travel (the scheme's stiffness and
+damping, unchanged). The half pixel is a named token in `core:ui`, added in PR 2 and used for the spring's rest and
+for decision 5's smallest corner; it is not a literal in the flight. No literal duration or easing anywhere; the
+predictive back figures are sizes, tokens in `core:ui` too.
+
+For a 1,500 px move the default spring (380, 0.8) reaches half a pixel in about 0.55 s and is within 1% after about
+0.3 s. Nothing in this design waits for the rest.
 
 ## Alternatives considered
 
@@ -226,8 +271,9 @@ both for a same-day comparison on the phone. This is the owner's call (open ques
 - **Shared elements with 1.12's configuration, a seekable transition for back.** Removes the hold at the start at
   best. Still moves the bubble's side, still measures by layout, still needs the corner layers and the blended clip.
 - **Keep the viewer's screen composed between openings.** Nothing to compose at the tap at all. It costs a standing
-  tree in memory and a second way for the screen to get its state, apart from its destination. Held back: it is the
-  next step if the sliced composition misses the "controls drawn" target below.
+  tree in memory and a second way for the screen to get its state, apart from its destination. Held back as the
+  fallback: if PR 6's phone measurement shows "controls drawn" over 50 ms at 120 Hz, the next PR keeps the viewer's
+  screen composed between openings, and the slices stay for its first composition only.
 - **Compose the viewer on press, before the tap ends.** Every scroll that starts on a photo would pay for it.
 - **The viewer inside the chat screen.** ADR 0052's option (b); its objections stand (module rules, panes, two
   paths).
@@ -246,7 +292,7 @@ All on `benchmarkRelease`, animator scale 1, no accessibility service, battery a
 | Controls (both bars, caption, position) drawn after the tap | ≤ 50 ms | ≤ 250 ms, and before the scrim is opaque |
 | The conversation takes a touch | in the frame back arrives | the same |
 | Photo looks at rest (within 1% of its travel) | ≤ 300 ms | ≤ 300 ms |
-| Transform at rest (`overlayEnter`, `overlayExit`) | ≤ 600 ms each (800 ms in, if Q-03 stays as written) | the same |
+| Transform at rest (`overlayEnter`, `overlayExit`) | ≤ 600 ms each | the same |
 | Bounds-sized texture uploads and offscreen layers per transform | 0 | 0 |
 | Pipeline compiles after the first opening and closing since install | 0 | 0 |
 | Frames composed by the recomposer during a transform | none; the sliced composition and the pager's prefetch are the only composition, and never push a frame over its limit | the same |
@@ -258,7 +304,8 @@ changes meaning: it will end at the first frame in which the photo moves, target
 section ends when the controls and the page have drawn, target ≤ 50 ms. The two are reported side by side with the
 old definition in the PR that changes them, so the comparison with 29.8 ms stays honest.
 
-The 60 Hz column is a proposal: no low-end phone has been measured. Open question 2.
+The 60 Hz column is a proposal until it has been measured: the owner names the phone (`docs/RELEASE.md`'s Android
+8–10 device), and the local coordinator runs the same commands on it.
 
 ## Measurement
 
@@ -283,19 +330,23 @@ the table; PR 10 deletes the switch and the old path.
 ## The PRs
 
 Each under about 400 changed lines, with unit tests for new logic, previews for new states, goldens re-recorded only
-where intended, and one changelog line for the PRs a person can notice (5 to 9). None is merged by the session.
+where intended, and one changelog line for the PRs a person can notice (5 to 9).
+
+PRs 1 to 8 change nothing a person sees while the switch defaults to `old`. The local coordinator merges each after
+review, green CI and, where the PR asks for one, the phone measurement. PR 9, which flips the default, waits for the
+owner's hand check. The session that writes them merges none.
 
 | PR | Change | Rough size |
 |---|---|---|
 | 1 | Measurement: query 8 fixed, the rt-wait query, `docs/PERFORMANCE.md` §9 | 150 |
-| 2 | `core:ui`: `MediaFlight`'s state and arithmetic (rectangles, crop, corner quadrants, the spring with its threshold, the landing), unit-tested, drawn nowhere | 350 |
+| 2 | `core:ui`: `MediaFlight`'s state and arithmetic (rectangles, crop, corner quadrants, the spring with its threshold token, the landing, new rectangles mid-flight), unit-tested, drawn nowhere | 350 |
 | 3 | `core:ui`: the follower's drawing and the stand-in, the build switch, a frame-stepped test of the drawing. First phone measurement: the mask question of decision 5 | 350 |
-| 4 | `core:ui` and `feature:chat`: `mediaOrigin` (bounds, corners, picture, overlay layer, the hole), published beside today's modifier under the switch | 300 |
-| 5 | Opening: the host starts the flight at the tap; the scrim; the page follows and takes over; `MediaViewerTransitionTest` steps it | 400 |
-| 6 | The viewer's screen composed in slices; controls, position and neighbours with the first state; the settle gates removed on the new path | 350 |
-| 7 | Closing: touches at once, the screen below kept placed at alpha 0, the live target, the overlay riding, the landing, the system bars asked back at the start, the two-part draw at the bars | 400 |
+| 4 | `core:ui` and `feature:chat`: `mediaOrigin` (bounds, corners, the picture or minithumbnail the bubble draws, overlay layer, the hole), published beside today's modifier under the switch | 300 |
+| 5 | Opening: the host starts the flight at the tap; the scrim; the page follows and takes over; focus on the page; `MediaViewerTransitionTest` steps it | 400 |
+| 6 | The viewer's screen composed in slices; controls, position and neighbours with the first state; the settle gates removed on the new path. Its phone measurement decides the fallback (controls drawn over 50 ms at 120 Hz: the screen kept composed between openings) | 350 |
+| 7 | Closing: touches and focus at once, the screen below kept placed at alpha 0, the live target, the overlay riding, the landing, the system bars asked back at the start, the two-part draw at the bars and the list pane | 400 |
 | 8 | Predictive back and the swipe down write the flight's offset; cancel and commit | 300 |
-| 9 | Video and GIF: `coverSurface`, the surface following the flight on the way back; the low-RAM decode rule; the default flips to `new` | 350 |
+| 9 | Video and GIF: the playing frame as the still, `coverSurface`, the surface following the flight on the way back; the low-RAM decode rule; the default flips to `new` | 350 |
 | 10 | The old path deleted (`sharedMediaBounds`, `sharedMediaViewerBounds`, the blended viewport clip, the corner layers, the enter gate and exit hold) with its tests; `docs/DESIGN_SYSTEM.md` §5 and §5.1, `docs/ARCHITECTURE.md` and `docs/PERFORMANCE.md` §9 updated | deletions mostly |
 
 PRs 3 to 9 are stacked where one needs another, with "Depends on #N" at the top.
@@ -311,14 +362,13 @@ PRs 3 to 9 are stacked where one needs another, with "Depends on #N" at the top.
 - A bubble publishes more than its corners. Media that the viewer does not show publishes nothing, as today.
 - ADR 0052's "done when" is carried into the table above; its PRs 1b to 4 are not built.
 
-## Open questions for the owner
+## Questions put to the owner, answered 2026-12-19
 
-1. **The spring** (decision 9): the default spatial spring both ways, as 2.8 ships, with Q-03's sentence edited; or
-   Q-03 as written, slow on the way in, with the opening's rest at 800 ms instead of 600?
-2. **A low-end phone**: is one available for the same runs (minSdk 26 to 28 class, 60 Hz)? Without one the 60 Hz
-   column stays a proposal and only the JVM stepping covers it.
-3. **The rollout**: the build-time switch as described, or replace in place with no switch?
-4. **Looking at other apps**: should the owner's side record the phone's gallery and one or two messengers opening
-   and closing a photo, slowed down, before PR 5, so the feel is compared against something concrete?
-5. **Entry points**: search and notifications open a chat today, not the viewer. Is that still intended, or should
-   either open the viewer directly as part of this work?
+1. **The spring.** The default spatial spring both ways, as 2.8 ships and as Q-03's own text already has it
+   (decision 11).
+2. **A low-end phone.** The owner names one; the local coordinator runs the 60 Hz column on it. Until then that
+   column is a proposal.
+3. **The rollout.** The build-time switch, as described.
+4. **Other apps.** The owner records the gallery and one messenger in slow motion as a private reference. Nothing is
+   committed or linked, and PR 1 does not wait for it.
+5. **Entry points.** Search and notifications keep opening the chat. Opening the viewer from them is out of scope.
