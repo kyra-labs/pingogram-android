@@ -83,7 +83,7 @@ jobs:
       # last entry for the job, so only what changed is downloaded.
       - name: Restore the Gradle dependencies
         id: gradle-deps
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -112,7 +112,7 @@ jobs:
 
       - name: Save the Gradle dependencies
         if: success() && github.ref == 'refs/heads/main' && steps.gradle-deps.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -148,7 +148,7 @@ jobs:
       # As in the check job: this job's own entry of the downloaded dependencies, saved by main.
       - name: Restore the Gradle dependencies
         id: gradle-deps
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -176,7 +176,7 @@ jobs:
 
       - name: Save the Gradle dependencies
         if: success() && github.ref == 'refs/heads/main' && steps.gradle-deps.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -276,7 +276,7 @@ jobs:
       # As in the check job: this job's own entry of the downloaded dependencies, saved by main.
       - name: Restore the Gradle dependencies
         id: gradle-deps
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -311,7 +311,7 @@ jobs:
 
       - name: Save the Gradle dependencies
         if: success() && github.ref == 'refs/heads/main' && steps.gradle-deps.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             ~/.gradle/caches/modules-2
