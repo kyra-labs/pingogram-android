@@ -12,6 +12,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Added
 
 - The chat list shows a person's emoji status after their name, as their profile does.
+- A conversation's top bar shows the other person's emoji status after their name, as their profile does.
 
 ### Changed
 
