@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.ui.theme
 
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.Typography
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontVariation
@@ -54,6 +55,39 @@ class ChatStyleTest {
     fun `scaled text styles are made once`() {
         assertSame(pingogramMessageText(1.1f), pingogramMessageText(1.1f))
     }
+
+    @Test
+    fun `Material's tracking scales with the message text`() {
+        val token = Typography().bodyLarge.letterSpacing
+
+        assertSame(pingogramTypography(tracking = Tracking.Material).bodyLarge, messageText(1f, Tracking.Material))
+        assertEquals((token.value * 1.25f).sp, messageText(1.25f, Tracking.Material).letterSpacing)
+        assertEquals(0.sp, messageText(1.25f, Tracking.GoogleSansFlex).letterSpacing)
+        assertSame(messageText(1.25f, Tracking.Material), messageText(1.25f, Tracking.Material))
+    }
+
+    @Test
+    fun `message text takes its script's tracking, and text without letters the app language's`() {
+        val byScript = ScriptTextStyles(messageText(1f, Tracking.GoogleSansFlex), messageText(1f, Tracking.Material))
+        val style = chatStyle(ChatAppearance(), byScript.material, PingogramShapes, scheme, byScript)
+
+        assertSame(byScript.googleSansFlex, style.messageTextFor("Hello"))
+        assertSame(byScript.material, style.messageTextFor("こんにちは"))
+        assertSame(byScript.material, style.messageTextFor("வணக்கம்"))
+        assertSame(style.messageText, style.messageTextFor("👍 42"))
+    }
+
+    @Test
+    fun `without styles by script every text takes the message text`() {
+        val style = chatStyle(ChatAppearance(), pingogramMessageText(1f), PingogramShapes, scheme)
+
+        assertSame(style.messageText, style.messageTextFor("こんにちは"))
+    }
+
+    private fun messageText(
+        scale: Float,
+        tracking: Tracking,
+    ) = pingogramMessageText(scale, tracking = tracking)
 
     @Test
     fun `bubble corners take the chosen step, joined corners stay extraSmall`() {
