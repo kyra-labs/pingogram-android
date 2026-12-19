@@ -517,8 +517,9 @@ data class ChatRoute(
 
 /**
  * The full-screen media viewer (`REQUIREMENTS.md` FR-C10), `:feature:media`, opened on the photo, video or GIF
- * [messageId] of chat [chatId] from the conversation, and paging through the chat's media of that kind. It is pushed
- * above everything: no navigation bar or rail, and full screen on top of the list-detail layout of the Chats tab.
+ * [messageId] of chat [chatId] from the conversation, and paging through the chat's media of that kind. It is an
+ * overlay destination (`core:ui`'s `OverlayNavigator`): drawn above everything, with no navigation bar or rail and
+ * full screen over the list-detail layout of the Chats tab, while the screen it opened from stays composed under it.
  * [startSeconds], from a message link's `?t=` (td_api.tl `messageLinkInfo.media_timestamp`), starts the video
  * [messageId] there, in place of the time its sender marked.
  */
@@ -534,8 +535,7 @@ data class MediaViewerRoute(
  * chat [chatId] from the rings above the chat list: at story [storyId], or without one at the first the user has not
  * seen. Swiping sideways moves to the other chats of the stories list. With [albumId] (board 11b), it plays that
  * story album of the chat instead, alone, from story [storyId]; with [fromProfile], the stories the chat keeps on its
- * profile, alone, from story [storyId]. Like the media viewer, it is pushed above everything, without the navigation
- * bar or rail.
+ * profile, alone, from story [storyId]. It is pushed above everything, without the navigation bar or rail.
  */
 @Serializable
 data class StoryViewerRoute(
