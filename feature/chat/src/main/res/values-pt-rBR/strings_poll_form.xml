@@ -1,3 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="poll_description">Descrição (opcional)</string>
+    <string name="poll_add_media">Adicionar mídia</string>
+    <string name="poll_change_media">Alterar mídia</string>
+    <string name="poll_remove_media">Remover foto</string>
+    <string name="poll_media_photo">Foto</string>
+    <string name="poll_media_preparing">Preparando a foto…</string>
+    <string name="poll_photo_only">As enquetes aceitam apenas fotos</string>
+    <string name="poll_option_count">%1$d de %2$d</string>
+    <string name="poll_option_link">Link da opção %1$d</string>
+    <string name="poll_option_link_field">Link</string>
+    <string name="poll_reorder_option">Reordenar opção %1$d</string>
+    <string name="poll_move_up">Mover para cima</string>
+    <string name="poll_move_down">Mover para baixo</string>
+    <string name="poll_explanation_field">Explicação (opcional)</string>
+    <string name="poll_explanation_note">Exibida depois que alguém responder</string>
+    <string name="poll_revoting">Permitir alterar o voto</string>
+    <string name="poll_hide_results">Ocultar resultados</string>
+    <string name="poll_hide_results_note">Os participantes verão os resultados quando a enquete for encerrada</string>
+    <string name="poll_shuffle">Embaralhar opções</string>
+    <string name="poll_adding_options">Permitir que os membros adicionem opções</string>
+    <string name="poll_adding_options_note">Apenas em enquetes públicas fora dos canais</string>
+    <string name="poll_closes">Encerra</string>
+    <string name="poll_closes_never">Nunca</string>
+    <string name="poll_closes_hour">1 h</string>
+    <string name="poll_closes_day">1 dia</string>
+    <string name="poll_closes_custom">Personalizado</string>
 </resources>

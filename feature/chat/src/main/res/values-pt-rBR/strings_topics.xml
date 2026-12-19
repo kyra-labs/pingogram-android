@@ -1,3 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <plurals name="topics_subtitle">
+        <item quantity="one">%d tópico</item>
+        <item quantity="other">%d tópicos</item>
+    </plurals>
+    <string name="topics_subtitle_forum">Tópicos</string>
+    <string name="topics_empty_title">Ainda não há tópicos</string>
+    <string name="topics_empty_body">Os tópicos aparecerão aqui quando alguém criar um.</string>
+    <string name="topics_error_title">Não foi possível carregar os tópicos</string>
+    <string name="topics_more_error">Não foi possível carregar mais tópicos</string>
+    <string name="topic_closed">Fechado</string>
+    <string name="topic_pinned">Fixado</string>
+    <string name="topic_muted">Silenciado</string>
+    <plurals name="topic_unread">
+        <item quantity="one">%1$d mensagem não lida</item>
+        <item quantity="other">%1$d mensagens não lidas</item>
+    </plurals>
+    <plurals name="topic_mentions">
+        <item quantity="one">%1$d menção</item>
+        <item quantity="other">%1$d menções</item>
+    </plurals>
+    <string name="composer_topic_closed">Somente administradores podem escrever neste tópico fechado</string>
+    <string name="topics_new">Novo tópico</string>
+    <string name="topic_manage">Gerenciar tópico</string>
+    <string name="topic_menu">Opções do tópico</string>
+    <string name="topic_edit">Editar nome</string>
+    <string name="topic_close">Fechar tópico</string>
+    <string name="topic_reopen">Reabrir tópico</string>
+    <string name="topic_pin">Fixar</string>
+    <string name="topic_unpin">Desafixar</string>
+    <string name="topic_hide_general">Ocultar Geral</string>
+    <string name="topic_show_general">Mostrar Geral</string>
+    <string name="topic_delete">Excluir tópico</string>
+    <string name="topic_hidden">Oculto</string>
+    <string name="topic_move_up">Mover para cima</string>
+    <string name="topic_move_down">Mover para baixo</string>
+    <string name="topic_editor_new_title">Novo tópico</string>
+    <string name="topic_editor_edit_title">Editar tópico</string>
+    <string name="topic_editor_name">Nome do tópico</string>
+    <string name="topic_editor_counter">%1$d / %2$d</string>
+    <string name="topic_editor_too_long">O nome é muito longo</string>
+    <string name="topic_editor_color">Cor</string>
+    <string name="topic_editor_color_note">As cores dos tópicos aparecem aqui nas cores do tema. Outros apps do Telegram mostram as cores próprias do Telegram.</string>
+    <string name="topic_editor_color_fixed">O tópico mantém a cor com que foi criado.</string>
+    <string name="topic_editor_create">Criar</string>
+    <string name="topic_editor_save">Salvar</string>
+    <string name="topic_editor_cancel">Cancelar</string>
+    <string name="topic_editor_preview">Ícone do tópico, %1$s</string>
+    <string name="topic_color_blue">Azul</string>
+    <string name="topic_color_yellow">Amarelo</string>
+    <string name="topic_color_violet">Violeta</string>
+    <string name="topic_color_green">Verde</string>
+    <string name="topic_color_rose">Rosa</string>
+    <string name="topic_color_red">Vermelho</string>
+    <string name="topic_delete_title">Excluir tópico?</string>
+    <string name="topic_delete_body">“%1$s” e todas as mensagens dele serão excluídos para todos no grupo.</string>
+    <string name="topic_delete_confirm">Excluir</string>
+    <string name="topic_deleted">Tópico excluído</string>
 </resources>

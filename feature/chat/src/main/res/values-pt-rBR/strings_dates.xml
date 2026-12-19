@@ -1,3 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="date_time_zone">No seu fuso horário: %1$s</string>
+    <string name="date_time_add_to_calendar">Adicionar ao calendário</string>
+    <string name="date_time_copy">Copiar</string>
+    <string name="date_time_no_calendar">Nenhum app de calendário neste dispositivo</string>
 </resources>

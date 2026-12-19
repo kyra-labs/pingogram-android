@@ -1,3 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="poll_vote">Votar</string>
+    <string name="poll_view_votes">Ver votos</string>
+    <string name="poll_vote_for">Votar em %1$s</string>
+    <string name="poll_check">Selecionar %1$s</string>
+    <string name="poll_uncheck">Desmarcar %1$s</string>
+    <plurals name="poll_option_share">
+        <item quantity="one">%1$d%%, %2$s voto</item>
+        <item quantity="other">%1$d%%, %2$s votos</item>
+    </plurals>
+    <string name="poll_option_checked">selecionado</string>
+    <string name="poll_option_sending">enviando seu voto</string>
+    <string name="poll_restricted_members">Apenas membros e assinantes podem votar</string>
+    <string name="poll_restricted_country">A votação não está disponível no seu país ou região</string>
+    <string name="poll_restricted_scheduled">A votação começa quando a mensagem for enviada</string>
+    <string name="poll_restricted_other">Você não pode votar nesta enquete</string>
+    <string name="poll_explanation">Explicação</string>
+    <string name="message_action_retract_vote">Retirar voto</string>
+    <string name="message_action_stop_poll">Encerrar enquete</string>
+    <string name="message_action_poll_statistics">Estatísticas</string>
+    <string name="poll_stop_title">Encerrar enquete?</string>
+    <string name="poll_stop_text">Ninguém mais poderá votar, e todos verão os resultados finais. Não será possível reabri-la.</string>
+    <string name="poll_stop_confirm">Encerrar enquete</string>
+    <string name="poll_stop_cancel">Cancelar</string>
+    <string name="poll_voters_title">Votos</string>
+    <string name="poll_voters_more">Mostrar mais</string>
+    <string name="poll_voters_error">Não foi possível carregar estes votos</string>
+    <string name="poll_voters_retry">Tentar novamente</string>
+    <string name="content_poll_kicker">%1$s · %2$s</string>
+    <string name="content_poll_kind">Enquete</string>
+    <string name="content_quiz_kind">Quiz</string>
+    <string name="content_poll_tag_closed">Encerrada</string>
+    <string name="content_poll_tag_multiple">Múltiplas respostas</string>
+    <string name="content_poll_tag_anonymous">Anônima</string>
+    <string name="content_poll_tag_public">Pública</string>
+    <plurals name="content_quiz_tag_correct">
+        <item quantity="one">%1$d resposta correta</item>
+        <item quantity="other">%1$d respostas corretas</item>
+    </plurals>
+    <plurals name="poll_ends_in_minutes">
+        <item quantity="one">Termina em %1$d min</item>
+        <item quantity="other">Termina em %1$d min</item>
+    </plurals>
+    <plurals name="poll_ends_in_hours">
+        <item quantity="one">Termina em %1$d h</item>
+        <item quantity="other">Termina em %1$d h</item>
+    </plurals>
+    <plurals name="poll_ends_in_days">
+        <item quantity="one">Termina em %1$d dia</item>
+        <item quantity="other">Termina em %1$d dias</item>
+    </plurals>
+    <string name="poll_results_hidden">Resultados ocultos até o fim</string>
+    <string name="content_quiz_your_correct">Sua resposta · correta</string>
+    <string name="content_quiz_your_wrong">Sua resposta · incorreta</string>
+    <string name="content_quiz_missed">Correta · não respondida</string>
+    <string name="content_quiz_score">Você acertou %1$d de %2$d</string>
+    <string name="poll_open_photo">Abrir foto da enquete</string>
+    <string name="poll_open_link">Abrir link %1$s</string>
+    <string name="poll_link_named">link: %1$s</string>
+    <string name="poll_new_option">Nova opção</string>
+    <string name="poll_add_option_confirm">Adicionar opção</string>
+    <string name="poll_add_option_cancel">Cancelar adição de opção</string>
+    <string name="poll_voters">Quem pode votar</string>
+    <string name="poll_voters_everyone">Todos</string>
+    <string name="poll_voters_subscribers">Somente assinantes</string>
+    <string name="poll_voters_countries">Somente em alguns países</string>
+    <string name="poll_country_add">Adicionar país</string>
+    <string name="poll_country_remove">Remover %1$s</string>
+    <string name="poll_country_none">Escolha pelo menos um país ou região.</string>
 </resources>

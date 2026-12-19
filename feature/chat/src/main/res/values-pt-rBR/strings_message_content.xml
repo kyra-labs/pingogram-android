@@ -1,3 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="content_open">Abrir</string>
+    <string name="content_duration_and_size">%1$s · %2$s</string>
+    <string name="content_kind_and_details">%1$s, %2$s</string>
+    <string name="content_live_label">AO VIVO</string>
+    <string name="content_live_photo">Foto ao vivo</string>
+    <string name="content_progress_of">%1$s / %2$s</string>
+    <string name="content_play">Reproduzir</string>
+    <string name="content_pause">Pausar</string>
+    <string name="content_round_video_message">Mensagem de vídeo redonda</string>
+    <string name="content_playing">Reproduzindo</string>
+    <string name="content_paused">Pausado</string>
+    <string name="content_speed_value">%1$s×</string>
+    <string name="content_speed">Velocidade de reprodução: %1$s vezes</string>
+    <string name="content_speed_normal">Velocidade de reprodução: normal</string>
+    <string name="content_change_speed">Alterar velocidade</string>
+    <string name="content_not_played">Ainda não reproduzido</string>
+    <string name="content_download">Baixar</string>
+    <string name="content_cancel_download">Cancelar download</string>
+    <string name="content_pause_download">Pausar download</string>
+    <string name="content_resume_download">Retomar download</string>
+    <string name="content_progress_paused">%1$s / %2$s · Pausado</string>
+    <string name="content_open_with">Abrir com</string>
+    <string name="content_no_app_for_file">Nenhum app pode abrir este arquivo</string>
+    <string name="content_file_unavailable">Este arquivo não está disponível</string>
+    <string name="content_no_maps_app">Nenhum app neste dispositivo pode mostrar este local</string>
+    <string name="content_unsupported_body">Esta versão do Pingogram ainda não pode mostrar esta mensagem.</string>
+    <string name="content_update_app">Atualizar o Pingogram</string>
+    <string name="content_playback_failed">Não é possível reproduzir</string>
+    <plurals name="content_album_photos">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
+    <plurals name="content_album_videos">
+        <item quantity="one">%1$d vídeo</item>
+        <item quantity="other">%1$d vídeos</item>
+    </plurals>
+    <plurals name="content_album_media">
+        <item quantity="one">%1$d foto ou vídeo</item>
+        <item quantity="other">%1$d fotos e vídeos</item>
+    </plurals>
+    <string name="content_size_bytes">%1$s B</string>
+    <string name="content_size_kilobytes">%1$s kB</string>
+    <string name="content_size_megabytes">%1$s MB</string>
+    <string name="content_size_gigabytes">%1$s GB</string>
+    <string name="content_coordinates">%1$s, %2$s</string>
+    <string name="content_latitude_north">%1$s° N</string>
+    <string name="content_latitude_south">%1$s° S</string>
+    <string name="content_longitude_east">%1$s° L</string>
+    <string name="content_longitude_west">%1$s° O</string>
+    <string name="content_poll_anonymous">Enquete anônima</string>
+    <string name="content_poll_public">Enquete pública</string>
+    <string name="content_quiz_anonymous">Quiz anônimo</string>
+    <string name="content_quiz_public">Quiz público</string>
+    <string name="content_poll_closed">Resultado final</string>
+    <string name="content_poll_percentage">%1$d%%</string>
+    <string name="content_poll_chosen">Sua resposta</string>
+    <string name="content_quiz_correct">Resposta correta</string>
+    <string name="content_quiz_wrong">Resposta incorreta</string>
+    <string name="content_poll_no_votes">Ainda sem votos</string>
+    <string name="content_quiz_no_answers">Ainda sem respostas</string>
+    <plurals name="content_poll_votes">
+        <item quantity="one">%1$s voto</item>
+        <item quantity="other">%1$s votos</item>
+    </plurals>
+    <plurals name="content_quiz_answers">
+        <item quantity="one">%1$s resposta</item>
+        <item quantity="other">%1$s respostas</item>
+    </plurals>
+    <string name="message_action_sticker_set">Ver conjunto de figurinhas</string>
 </resources>

@@ -1,3 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="saved_tab_all">Todas</string>
+    <string name="saved_tab_my_notes">Minhas notas</string>
+    <string name="saved_tab_author_hidden">Autor oculto</string>
+    <string name="saved_tab_unknown_chat">Chat excluído</string>
+    <string name="composer_saved_topic">Novas mensagens vão para Minhas notas</string>
+    <string name="forum_tab_all">Todas</string>
+    <string name="saved_tags_title">Mensagens salvas</string>
+    <plurals name="saved_tags_tagged">
+        <item quantity="one">%1$d marcada com “%2$s”</item>
+        <item quantity="other">%1$d marcadas com “%2$s”</item>
+    </plurals>
+    <string name="saved_tags_show_all">Mostrar todas as mensagens salvas</string>
+    <string name="saved_tags_rename">Renomear etiqueta</string>
+    <string name="saved_tags_rename_title">Renomear etiqueta</string>
+    <string name="saved_tags_label">Nome</string>
+    <string name="saved_tags_save">Salvar</string>
+    <string name="saved_tags_cancel">Cancelar</string>
+    <string name="saved_tags_retry">Tentar novamente</string>
+    <string name="saved_tags_empty">Nenhuma mensagem salva tem mais esta etiqueta.</string>
+    <string name="saved_tags_renamed">Etiqueta renomeada</string>
+    <string name="saved_tags_custom_emoji">Emoji personalizado</string>
 </resources>

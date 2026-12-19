@@ -1,3 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="sponsored_label">Patrocinado</string>
+    <string name="sponsored_label_recommended">Recomendado</string>
+    <string name="sponsored_about">Sobre este anúncio</string>
+    <string name="sponsored_about_recommended">Sobre esta recomendação</string>
+    <string name="sponsored_about_text">O Telegram exibe mensagens patrocinadas em alguns canais e bots. O Pingogram as mostra como o Telegram as envia: não escolhe nem altera essas mensagens.</string>
+    <string name="sponsored_advertiser">Anunciante</string>
+    <string name="sponsored_additional_info">Mais informações sobre este anúncio</string>
+    <string name="sponsored_report">Denunciar anúncio</string>
+    <string name="sponsored_report_back">Voltar</string>
+    <string name="sponsored_reported">Obrigado, o anúncio foi denunciado</string>
+    <string name="sponsored_ads_hidden">Mensagens patrocinadas ocultas</string>
+    <string name="sponsored_premium_required">Somente assinantes do Telegram Premium podem ocultar anúncios</string>
+    <string name="sponsored_report_failed">Não foi possível denunciar o anúncio</string>
+    <string name="sponsored_premium_note">Assinantes do Telegram Premium podem desativar as mensagens patrocinadas.</string>
+    <string name="sponsored_no_app">Nenhum app pode abrir este link</string>
 </resources>
