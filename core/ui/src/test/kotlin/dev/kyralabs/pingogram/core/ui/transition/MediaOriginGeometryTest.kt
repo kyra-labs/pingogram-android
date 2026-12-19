@@ -126,7 +126,7 @@ class MediaOriginGeometryTest {
         assertNull(origins[2L])
     }
 
-    private fun node(messageId: Long) = MediaOriginNode(messageId, RoundedCornerShape(4.dp), { null })
+    private fun node(messageId: Long) = MediaOriginNode(messageId, RoundedCornerShape(4.dp))
 
     private companion object {
         val DENSITY = Density(2.5f)

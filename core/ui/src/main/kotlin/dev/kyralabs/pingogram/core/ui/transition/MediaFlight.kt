@@ -132,7 +132,7 @@ class MediaFlight {
     fun origin(messageId: Long): MediaFlightEnd? = origins[messageId]?.end()
 
     /** The picture message [messageId]'s bubble is drawing; null while no bubble shows it or it has none yet. */
-    fun originPicture(messageId: Long): ImageBitmap? = origins[messageId]?.picture?.invoke()
+    fun originPicture(messageId: Long): ImageBitmap? = origins[messageId]?.picture()
 
     /**
      * Writes where the media is now into [into]; false when there is nothing to follow: no flight, or an end that is

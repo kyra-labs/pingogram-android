@@ -12,7 +12,9 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -25,24 +27,22 @@ import kotlin.math.max
  * Marks a bubble's media as where message [messageId]'s flight to the viewer starts and ends
  * (`docs/adr/0053-media-viewer-flight.md`, decision 2). It composes nothing: the app's [MediaFlight] asks it, when a
  * flight needs them, for its bounds in the window as they are then, its corners ([shape]) and the picture it is
- * drawing ([picture]: the decoded copy, or the blurred minithumbnail). While that message's media is away
+ * drawing (what is marked with [mediaOriginPicture] inside it). While that message's media is away
  * ([MediaFlight.away]) and has not landed, the media is not drawn here, checked in the draw phase. Without a flight in
  * the composition it does nothing.
  */
 fun Modifier.mediaOrigin(
     messageId: Long,
     shape: CornerBasedShape,
-    picture: () -> ImageBitmap?,
-): Modifier = this then MediaOriginElement(messageId, shape, picture)
+): Modifier = this then MediaOriginElement(messageId, shape)
 
 private data class MediaOriginElement(
     val messageId: Long,
     val shape: CornerBasedShape,
-    val picture: () -> ImageBitmap?,
 ) : ModifierNodeElement<MediaOriginNode>() {
-    override fun create() = MediaOriginNode(messageId, shape, picture)
+    override fun create() = MediaOriginNode(messageId, shape)
 
-    override fun update(node: MediaOriginNode) = node.update(messageId, shape, picture)
+    override fun update(node: MediaOriginNode) = node.update(messageId, shape)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "mediaOrigin"
@@ -55,7 +55,6 @@ private data class MediaOriginElement(
 internal class MediaOriginNode(
     var messageId: Long,
     private var shape: CornerBasedShape,
-    var picture: () -> ImageBitmap?,
 ) : Modifier.Node(),
     DrawModifierNode,
     LayoutAwareModifierNode,
@@ -72,7 +71,6 @@ internal class MediaOriginNode(
     fun update(
         messageId: Long,
         shape: CornerBasedShape,
-        picture: () -> ImageBitmap?,
     ) {
         if (messageId != this.messageId) {
             flight?.origins?.withdraw(this)
@@ -80,7 +78,6 @@ internal class MediaOriginNode(
             flight?.origins?.publish(this)
         }
         this.shape = shape
-        this.picture = picture
     }
 
     // Where it meets its flight: a node reads a composition local once it is placed, not as it attaches.
@@ -98,6 +95,27 @@ internal class MediaOriginNode(
         val flight = flight
         val away = flight != null && flight.away == messageId && !flight.landed
         if (!away) drawContent()
+    }
+
+    /**
+     * The picture this media is drawing: the first one marked inside it that is not a placeholder, else the first
+     * placeholder; null while it has none. Asked of the layout as it is now, so nothing registers and nothing is stale.
+     */
+    fun picture(): ImageBitmap? {
+        var shown: ImageBitmap? = null
+        var placeholder: ImageBitmap? = null
+        traverseDescendants(MEDIA_ORIGIN_PICTURE_KEY) { node ->
+            val source = node as MediaOriginPictureNode
+            val bitmap = source.picture()
+            if (bitmap != null && source.placeholder) {
+                placeholder = placeholder ?: bitmap
+            } else if (bitmap != null) {
+                shown = bitmap
+            }
+            val found = shown != null
+            if (found) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
+        }
+        return shown ?: placeholder
     }
 
     /** This media as a flight's end, where it is in the window now; null while it is not laid out. */

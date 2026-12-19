@@ -108,9 +108,11 @@ class MediaOriginTest {
             Modifier
                 .offset { IntOffset(left, TOP) }
                 .size(with(LocalDensity.current) { WIDTH.toDp() }, with(LocalDensity.current) { HEIGHT.toDp() })
-                .mediaOrigin(id, shape) { picture }
+                .mediaOrigin(id, shape)
                 .background(FILL),
-        )
+        ) {
+            Box(Modifier.matchParentSize().mediaOriginPicture { picture })
+        }
     }
 
     private fun parentOrigin(): Offset =
