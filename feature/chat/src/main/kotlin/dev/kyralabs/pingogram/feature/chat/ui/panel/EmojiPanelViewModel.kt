@@ -78,6 +78,7 @@ class EmojiPanelViewModel
         users: UserRepository,
         customEmoji: CustomEmojiRepository,
         emojiSearch: EmojiSearchRepository,
+        keyboardLanguage: KeyboardLanguage,
     ) : ViewModel() {
         /** Makes the panel of chat [chatId], whose GIF searches are asked as typed in it. */
         @AssistedFactory
@@ -87,7 +88,7 @@ class EmojiPanelViewModel
 
         private val gifs = PanelGifs(viewModelScope, chatId, savedGifs, inlineBots)
         private val suggestions = StickerSuggestionState(chatId, stickers, stickerSettings)
-        private val emojiSuggestions = EmojiSuggestionState(emojiSearch)
+        private val emojiSuggestions = EmojiSuggestionState(emojiSearch, keyboardLanguage)
         private val packs = PanelEmojiPacks(viewModelScope, emojiSets, users, customEmoji)
 
         private val opened = MutableStateFlow(false)

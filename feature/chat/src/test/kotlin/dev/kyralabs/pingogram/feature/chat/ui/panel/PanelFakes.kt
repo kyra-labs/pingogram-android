@@ -144,3 +144,15 @@ internal class FakeEmojiSearchRepository : EmojiSearchRepository {
         return found[text]?.let { Outcome.Success(it) } ?: Outcome.Failure(DomainError.Network)
     }
 }
+
+/** The keyboard's language as tests set it ([language]; null: the keyboard does not say), and how often it was read. */
+internal class FakeKeyboardLanguage(
+    var language: String? = null,
+) : KeyboardLanguage {
+    var reads = 0
+
+    override suspend fun current(): String? {
+        reads++
+        return language
+    }
+}
