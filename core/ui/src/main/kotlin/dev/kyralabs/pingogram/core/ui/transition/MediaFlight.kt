@@ -50,8 +50,16 @@ class MediaFlight {
     private var bubble: () -> MediaFlightEnd? = { null }
     private var viewer: () -> MediaFlightEnd? = { null }
 
+    internal val origins = MediaOrigins()
+
     var phase by mutableStateOf(MediaFlightPhase.Idle)
         private set
+
+    /**
+     * The message whose media is away from its bubble, in flight or in the viewer: its bubble draws nothing in the
+     * media's place until it has [landed]. Null while the viewer shows nothing.
+     */
+    var away by mutableStateOf<Long?>(null)
 
     /**
      * The picture the host's stand-in draws along the flight while no page does: the bubble's own decoded copy, set
@@ -119,6 +127,12 @@ class MediaFlight {
         hold = MediaFlightHold.None
         landed = false
     }
+
+    /** Message [messageId]'s media in its bubble as a flight's end, where it is now; null while no bubble shows it. */
+    fun origin(messageId: Long): MediaFlightEnd? = origins[messageId]?.end()
+
+    /** The picture message [messageId]'s bubble is drawing; null while no bubble shows it or it has none yet. */
+    fun originPicture(messageId: Long): ImageBitmap? = origins[messageId]?.picture?.invoke()
 
     /**
      * Writes where the media is now into [into]; false when there is nothing to follow: no flight, or an end that is

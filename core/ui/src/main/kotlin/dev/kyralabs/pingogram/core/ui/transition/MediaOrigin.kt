@@ -1,0 +1,149 @@
+package dev.kyralabs.pingogram.core.ui.transition
+
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.LayoutAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.toSize
+import kotlin.math.max
+
+/**
+ * Marks a bubble's media as where message [messageId]'s flight to the viewer starts and ends
+ * (`docs/adr/0053-media-viewer-flight.md`, decision 2). It composes nothing: the app's [MediaFlight] asks it, when a
+ * flight needs them, for its bounds in the window as they are then, its corners ([shape]) and the picture it is
+ * drawing ([picture]: the decoded copy, or the blurred minithumbnail). While that message's media is away
+ * ([MediaFlight.away]) and has not landed, the media is not drawn here, checked in the draw phase. Without a flight in
+ * the composition it does nothing.
+ */
+fun Modifier.mediaOrigin(
+    messageId: Long,
+    shape: CornerBasedShape,
+    picture: () -> ImageBitmap?,
+): Modifier = this then MediaOriginElement(messageId, shape, picture)
+
+private data class MediaOriginElement(
+    val messageId: Long,
+    val shape: CornerBasedShape,
+    val picture: () -> ImageBitmap?,
+) : ModifierNodeElement<MediaOriginNode>() {
+    override fun create() = MediaOriginNode(messageId, shape, picture)
+
+    override fun update(node: MediaOriginNode) = node.update(messageId, shape, picture)
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "mediaOrigin"
+        properties["messageId"] = messageId
+        properties["shape"] = shape
+    }
+}
+
+/** A bubble's media, published in the flight's [MediaOrigins] while it is in the layout ([mediaOrigin]). */
+internal class MediaOriginNode(
+    var messageId: Long,
+    private var shape: CornerBasedShape,
+    var picture: () -> ImageBitmap?,
+) : Modifier.Node(),
+    DrawModifierNode,
+    LayoutAwareModifierNode,
+    CompositionLocalConsumerModifierNode {
+    private var flight: MediaFlight? = null
+    private var coordinates: LayoutCoordinates? = null
+
+    override fun onAttach() {
+        flight = currentValueOf(LocalMediaFlight)
+        flight?.origins?.publish(this)
+    }
+
+    override fun onDetach() {
+        flight?.origins?.withdraw(this)
+        flight = null
+        coordinates = null
+    }
+
+    fun update(
+        messageId: Long,
+        shape: CornerBasedShape,
+        picture: () -> ImageBitmap?,
+    ) {
+        if (messageId != this.messageId) {
+            flight?.origins?.withdraw(this)
+            this.messageId = messageId
+            flight?.origins?.publish(this)
+        }
+        this.shape = shape
+        this.picture = picture
+    }
+
+    override fun onPlaced(coordinates: LayoutCoordinates) {
+        this.coordinates = coordinates
+    }
+
+    override fun ContentDrawScope.draw() {
+        val flight = flight
+        val away = flight != null && flight.away == messageId && !flight.landed
+        if (!away) drawContent()
+    }
+
+    /** This media as a flight's end, where it is in the window now; null while it is not laid out. */
+    fun end(): MediaFlightEnd? =
+        coordinates?.takeIf { it.isAttached }?.let { placed ->
+            val size = placed.size.toSize()
+            val visible = Rect(placed.positionInWindow(), size)
+            val still = picture()
+            MediaFlightEnd(
+                picture = if (still == null) visible else cropFill(visible, still.width, still.height),
+                visible = visible,
+                corners = shape.flightCorners(size, currentValueOf(LocalDensity), currentValueOf(LocalLayoutDirection)),
+            )
+        }
+}
+
+/**
+ * The rectangle of a whole picture of [width] by [height] that fills [box] from its centre, cropped by it at two
+ * sides: where a bubble draws its picture. [box] itself for a picture without a size.
+ */
+internal fun cropFill(
+    box: Rect,
+    width: Int,
+    height: Int,
+): Rect =
+    if (width <= 0 || height <= 0) {
+        box
+    } else {
+        val scale = max(box.width / width, box.height / height)
+        val halfWidth = width * scale / 2f
+        val halfHeight = height * scale / 2f
+        val center = box.center
+        Rect(center.x - halfWidth, center.y - halfHeight, center.x + halfWidth, center.y + halfHeight)
+    }
+
+/** This shape's corners over a box of [size] as a flight's: in pixels, mirrored in right-to-left layouts. */
+internal fun CornerBasedShape.flightCorners(
+    size: Size,
+    density: Density,
+    layoutDirection: LayoutDirection,
+): MediaFlightCorners {
+    val topStart = topStart.toPx(size, density)
+    val topEnd = topEnd.toPx(size, density)
+    val bottomEnd = bottomEnd.toPx(size, density)
+    val bottomStart = bottomStart.toPx(size, density)
+    return if (layoutDirection == LayoutDirection.Ltr) {
+        MediaFlightCorners(topStart, topEnd, bottomEnd, bottomStart)
+    } else {
+        MediaFlightCorners(topEnd, topStart, bottomStart, bottomEnd)
+    }
+}
