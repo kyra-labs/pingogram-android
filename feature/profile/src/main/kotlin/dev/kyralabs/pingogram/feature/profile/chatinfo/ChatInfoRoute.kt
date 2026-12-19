@@ -61,18 +61,20 @@ internal fun ChatInfoRoute(
             )
         }
     ChatInfoEffects(viewModel.effects, snackbarHostState, navigation)
-    ChatInfoScreen(
-        state = state,
-        media = media,
-        onEvent = viewModel::onEvent,
-        onMediaEvent = viewModel::onMediaEvent,
-        onBack = navigation.onBack,
-        mediaActions = mediaActions,
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-        stories = stories,
-        notes = ChatNoteSlot(notes, notesViewModel::onEvent),
-    )
+    MemberEmojiStatuses((state as? ChatInfoUiState.Content)?.members?.items) {
+        ChatInfoScreen(
+            state = state,
+            media = media,
+            onEvent = viewModel::onEvent,
+            onMediaEvent = viewModel::onMediaEvent,
+            onBack = navigation.onBack,
+            mediaActions = mediaActions,
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+            stories = stories,
+            notes = ChatNoteSlot(notes, notesViewModel::onEvent),
+        )
+    }
     notes.editor?.let { ChatNoteDialog(it, notesViewModel::onEvent) }
     val ownerLeave by viewModel.ownerLeaveSheet.collectAsStateWithLifecycle()
     (state as? ChatInfoUiState.Content)?.let { content ->

@@ -102,7 +102,7 @@ internal fun ProfileRoute(
     val exportChatId = (state as? ProfileUiState.Content)?.actions?.exportChatId
     val header = (state as? ProfileUiState.Content)?.header
     val emojiStatus: EmojiStatusViewModel = hiltViewModel()
-    LaunchedEffect(header?.emojiStatusId) { header?.emojiStatusId?.let(emojiStatus::show) }
+    LaunchedEffect(header?.emojiStatusId) { header?.emojiStatusId?.let { emojiStatus.show(listOf(it)) } }
     CompositionLocalProvider(LocalCustomEmoji provides rememberCustomEmojiRenderer(emojiStatus.customEmoji)) {
         ProfileScreen(
             state = state,

@@ -11,9 +11,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * The custom emoji of a profile's emoji status (the owner's board 22a): [show] loads one through
- * [CustomEmojiRepository], whose [customEmoji] the route hands to the profile's custom emoji renderer. Apart from
- * [ProfileViewModel], so a status changing or loading recomposes the title alone.
+ * The custom emoji of emoji statuses, the profile's and those of a group's members' rows: [show] loads them through
+ * [CustomEmojiRepository], whose [customEmoji] the route hands to its custom emoji renderer. Apart from the pages' own
+ * view models, so a status changing or loading recomposes the statuses alone.
  */
 @HiltViewModel
 class EmojiStatusViewModel
@@ -23,9 +23,9 @@ class EmojiStatusViewModel
     ) : ViewModel() {
         val customEmoji: StateFlow<ImmutableMap<Long, CustomEmoji>> get() = repository.customEmoji
 
-        /** Loads custom emoji [id], once; 0 is no status. */
-        fun show(id: Long) {
-            if (id == 0L || id in repository.customEmoji.value) return
-            viewModelScope.launch { repository.load(listOf(id)) }
+        /** Loads the custom emoji [ids] not loaded yet, in one batch; 0 is no status. */
+        fun show(ids: Collection<Long>) {
+            val missing = ids.filter { it != 0L && it !in repository.customEmoji.value }.distinct()
+            if (missing.isNotEmpty()) viewModelScope.launch { repository.load(missing) }
         }
     }
