@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -45,9 +46,12 @@ import dev.kyralabs.pingogram.core.ui.component.HiddenTitle
 import dev.kyralabs.pingogram.core.ui.component.rememberPolygon
 import dev.kyralabs.pingogram.core.ui.component.rememberTwoRowTitles
 import dev.kyralabs.pingogram.core.ui.sticker.EmojiStatus
+import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
+import dev.kyralabs.pingogram.core.ui.sticker.customEmojiPattern
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.core.ui.text.userContent
+import dev.kyralabs.pingogram.core.ui.theme.SenderHue
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.rememberMorphShape
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -132,12 +136,13 @@ internal fun ProfileTopBar(
  * colors; transparent without a profile color.
  */
 @Composable
-private fun profileTint(profileColor: Int?): Color {
-    if (profileColor == null || profileColor < 0) return Color.Transparent
-    val hue = LocalProfileHues.current[profileColor] ?: profileColor
-    return MaterialTheme.pingogramColors.senderHues[hue]
-        .tinted.container
-}
+private fun profileTint(profileColor: Int?): Color =
+    if (profileColor == null || profileColor < 0) Color.Transparent else profileHue(profileColor).tinted.container
+
+/** The theme's sender hue of profile color [profileColor], 0 or more ([profileTint]). */
+@Composable
+private fun profileHue(profileColor: Int): SenderHue =
+    MaterialTheme.pingogramColors.senderHues[LocalProfileHues.current[profileColor] ?: profileColor]
 
 /**
  * The bar's expanded height: its collapsed row, then the avatar, the name's line, the status's line and the room the
@@ -207,7 +212,10 @@ private fun ProfileTitle(
     }
 }
 
-/** The avatar at [MaterialTheme.sizes]' `avatarProfile`, clipped to the shape that morphs while [collapsing]. */
+/**
+ * The avatar at [MaterialTheme.sizes]' `avatarProfile`, clipped to the shape that morphs while [collapsing], with the
+ * header's background emoji as a pattern beside it ([rememberBackgroundPattern]).
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProfileAvatar(
@@ -224,10 +232,24 @@ private fun ProfileAvatar(
         id = header.userId,
         size = size,
         shape = header.avatarShape,
-        modifier = Modifier.clip(shape),
+        modifier = rememberBackgroundPattern(header).clip(shape),
         placeholderIcon = header.placeholderIcon,
         contentDescription = stringResource(R.string.profile_photo_description, name),
     )
+}
+
+/**
+ * The header's background emoji (td_api.tl `profile_background_custom_emoji_id`) as a pattern beside the avatar, in
+ * the ink of its profile color's hue (§13.12, owner decision 2026-12-19): decorative, within the avatar's height, so
+ * never behind the name, the status or the pills. Nothing without a profile color, the emoji, or a renderer (previews).
+ */
+@Composable
+private fun rememberBackgroundPattern(header: ProfileHeader): Modifier {
+    val renderer = LocalCustomEmoji.current
+    if (renderer == null || header.backgroundEmojiId == 0L || header.profileColor < 0) return Modifier
+    val ink = profileHue(header.profileColor).ink
+    val color = remember(ink) { ColorProducer { ink } }
+    return Modifier.customEmojiPattern(renderer, header.backgroundEmojiId, color)
 }
 
 /**

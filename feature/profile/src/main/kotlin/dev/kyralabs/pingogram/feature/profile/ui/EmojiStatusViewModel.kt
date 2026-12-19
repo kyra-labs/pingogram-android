@@ -11,7 +11,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * The custom emoji of a profile's emoji status (the owner's board 22a): [show] loads one through
+ * The custom emoji of a profile's emoji status (the owner's board 22a) and of its header's background pattern:
+ * [show] loads one through
  * [CustomEmojiRepository], whose [customEmoji] the route hands to the profile's custom emoji renderer. Apart from
  * [ProfileViewModel], so a status changing or loading recomposes the title alone.
  */

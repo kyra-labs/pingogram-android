@@ -22,7 +22,7 @@ import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteDialog
 import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteSlot
 import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteViewModel
 import dev.kyralabs.pingogram.feature.profile.ui.ProfileStoriesSlot
-import dev.kyralabs.pingogram.feature.profile.ui.ProvideProfileHues
+import dev.kyralabs.pingogram.feature.profile.ui.ProvideProfileHeader
 import dev.kyralabs.pingogram.feature.profile.ui.SharedMediaActions
 import dev.kyralabs.pingogram.feature.profile.ui.copyPlainText
 import dev.kyralabs.pingogram.feature.profile.ui.shareText
@@ -62,7 +62,7 @@ internal fun ChatInfoRoute(
             )
         }
     ChatInfoEffects(viewModel.effects, snackbarHostState, navigation)
-    ProvideProfileHues {
+    ProvideProfileHeader((state as? ChatInfoUiState.Content)?.header) {
         ChatInfoScreen(
             state = state,
             media = media,

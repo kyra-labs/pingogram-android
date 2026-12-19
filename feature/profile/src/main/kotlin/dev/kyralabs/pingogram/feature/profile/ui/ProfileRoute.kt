@@ -97,7 +97,7 @@ internal fun ProfileRoute(
     )
     val userId = (state as? ProfileUiState.Content)?.header?.userId
     val exportChatId = (state as? ProfileUiState.Content)?.actions?.exportChatId
-    ProvideProfileHeader((state as? ProfileUiState.Content)?.header?.emojiStatusId) {
+    ProvideProfileHeader((state as? ProfileUiState.Content)?.header) {
         ProfileScreen(
             state = state,
             media = media,

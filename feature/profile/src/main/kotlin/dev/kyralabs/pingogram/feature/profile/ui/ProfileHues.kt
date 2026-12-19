@@ -29,16 +29,17 @@ internal fun ProvideProfileHues(
 }
 
 /**
- * Gives [content] the profile header's custom emoji, its emoji status [emojiStatusId] loaded once (0 or null is none),
+ * Gives [content] the profile [header]'s custom emoji, its emoji status and its background emoji each loaded once,
  * and the hue of each profile color ([ProvideProfileHues]).
  */
 @Composable
 internal fun ProvideProfileHeader(
-    emojiStatusId: Long?,
+    header: ProfileHeader?,
     content: @Composable () -> Unit,
 ) {
     val emojiStatus: EmojiStatusViewModel = hiltViewModel()
-    LaunchedEffect(emojiStatusId) { emojiStatusId?.let(emojiStatus::show) }
+    LaunchedEffect(header?.emojiStatusId) { header?.emojiStatusId?.let(emojiStatus::show) }
+    LaunchedEffect(header?.backgroundEmojiId) { header?.backgroundEmojiId?.let(emojiStatus::show) }
     ProvideProfileHues {
         CompositionLocalProvider(
             LocalCustomEmoji provides rememberCustomEmojiRenderer(emojiStatus.customEmoji),
