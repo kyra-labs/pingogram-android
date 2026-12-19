@@ -243,7 +243,13 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
 - Sizes and line heights: the M3 token values. Letter spacing: Google's for Google Sans Flex (the
   SystemUI type scale): 0, and 0.1 sp for `bodySmall`, `labelMedium` and `labelSmall`. The M3 tokens'
   tracking (up to 0.5 sp) is Roboto's: the font's optical size axis already spaces small sizes
-  apart, and both together set text wider than Material lays it out. `lineHeightStyle`
+  apart, and both together set text wider than Material lays it out. Scripts Google Sans Flex does not
+  draw (see Fallbacks) take the M3 tokens' tracking, as the system's fonts are made for it: Pingogram's
+  own strings when the app language's script is not Latin (`trackingOf(Locale)`, the typography built
+  with `Tracking.Material`), and text from people and from Telegram by its first letter's script, as
+  `TextDirection.Content` takes its direction (`typographyFor`, `ChatStyle.messageTextFor`; text without
+  letters keeps the app language's). Both typographies are cached, so a list row only picks one; text that
+  mixes scripts is spaced for its first. `lineHeightStyle`
   = `LineHeightStyle(Alignment.Center, Trim.None)`; `platformStyle = PlatformTextStyle(includeFontPadding = false)`.
 - Font scaling: all sizes in `sp`; the chat "message text size" setting multiplies `bodyLarge`
   only (0.75–1.3) and re-derives `opsz`: the theme hands conversations that style as `MaterialTheme.chatStyle`
@@ -259,7 +265,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   style (`Typeface.CustomFallbackBuilder`, `GoogleSansFlexTypefaces`), so CJK, Hebrew and every other
   fallback script take the style's weight and slant beside the Latin: the phone's own weights, or its
   bold from 600 up where it has only a regular font for the script
-  (`ThemeShowcaseScreenshotTest.cjkFallback*`).
+  (`ThemeShowcaseScreenshotTest.cjkFallback*`), and the M3 tokens' letter spacing
+  (`ThemeShowcaseScreenshotTest.scriptTracking*`).
 - Tabular figures for times/counters: `fontFeatureSettings = "tnum"`.
 - Material's typography (August 2026) adapts line heights to the script's height. We track it until
   Compose exposes it, and keep the M3 line heights meanwhile.

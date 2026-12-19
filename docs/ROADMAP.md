@@ -411,7 +411,8 @@ Settings and features:
   inserted by the keyboard, images, GIFs and files open the attach preview: #1572 delivered that part. A sticker from
   the keyboard is sent at once as a sticker, its background transparent (#1586, #1589), and a GIF shows its first
   frame in the attach preview (2026-12-15). The owner's hand tests with Gboard, incognito too, are still to come
-- [ ] Material's letter spacing for scripts Google Sans Flex does not cover (TY-02)
+- [x] Material's letter spacing for scripts Google Sans Flex does not cover (TY-02): by the app language's script for
+  Pingogram's strings, by the text's first letter for messages, chat names and previews (2026-12-19)
 - [x] "Open this link?" in the scheduled messages too: that page shows a message's parts' menus as the conversation
   does, so a tapped link there that leaves Pingogram asks first (owner decision 2026-12-13)
 
