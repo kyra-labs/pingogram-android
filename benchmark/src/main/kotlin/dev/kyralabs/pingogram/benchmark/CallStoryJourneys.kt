@@ -34,11 +34,28 @@ internal fun MacrobenchmarkScope.openRecentCalls(): UiObject2? {
 }
 
 /**
- * Whether the open Recent calls list scrolls, waiting up to [TIMEOUT_MS] while its next pages load. A list that fits
- * the screen takes no fling and, as it cannot scroll, shows no overscroll either: flinging it draws no frame at all.
+ * From the Contacts tab, opens Recent calls, lets its list draw and settle, flings it down and back up where [flings]
+ * says so, and goes back to the Contacts tab: frames to measure on every account with calls, however long its list.
+ * Where [flings] is null, it flings where the list scrolls within [TIMEOUT_MS], while its next pages load: a list that
+ * fits the screen takes no fling and, as it cannot scroll, shows no overscroll either, so flinging it would draw no
+ * frame at all. Returns whether it flung. Touches no row. Fails saying so where the page shows its empty state
+ * instead of a list (an account without calls).
  */
-internal fun MacrobenchmarkScope.recentCallsScroll(): Boolean =
-    device.wait(Until.hasObject(By.res(RECENT_CALLS_LIST).scrollable(true)), TIMEOUT_MS)
+internal fun MacrobenchmarkScope.openAndLeaveRecentCalls(flings: Boolean?): Boolean {
+    val button =
+        device.wait(Until.findObject(By.res(RECENT_CALLS_BUTTON)), TIMEOUT_MS)
+            ?: screenMissing("No Recent calls button on the Contacts tab after $TIMEOUT_MS ms.")
+    button.click()
+    if (!device.wait(Until.hasObject(By.res(RECENT_CALLS_LIST)), TIMEOUT_MS)) {
+        screenMissing("Recent calls shows no list. Use an account with calls.")
+    }
+    device.waitForIdle()
+    val flung = flings ?: device.wait(Until.hasObject(By.res(RECENT_CALLS_LIST).scrollable(true)), TIMEOUT_MS)
+    if (flung) scrollRecentCalls()
+    device.pressBack()
+    device.wait(Until.hasObject(By.res(RECENT_CALLS_BUTTON)), TIMEOUT_MS)
+    return flung
+}
 
 /** Flings the open Recent calls list down and back up, touching no row. */
 internal fun MacrobenchmarkScope.scrollRecentCalls() {

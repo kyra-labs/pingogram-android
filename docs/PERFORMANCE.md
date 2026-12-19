@@ -669,14 +669,15 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   ring, while they have one): no one is told they were seen, and the viewer is closed as soon as it is idle, before
   the first story ends and well before it goes on to another chat's stories. The Baseline Profile's `callsAndStories`
   takes each where it shows and skips it otherwise; on a window with the navigation rail, the journeys find no
-  Contacts tab and skip Recent calls. `CallsAndStoriesBenchmark` measures the frames of Recent calls flung down and
-  back up and of the rings flung to their end and back. It needs more calls on the account than one screen holds (a
-  list that fits cannot scroll, nor stretch past its end, so a fling draws no frame), and stories from its contacts
-  or channels; each test fails saying so where they are missing, Recent calls with a screenshot. Until 2026-12-13
-  the list could fit one screen with calls still to load: it asked for its next page only as its end came into
-  view, so after a page that left the end in view (TDLib may answer `searchCallMessages` with fewer calls than
-  asked) it asked for none again, and the v2.7.0 traces had no frame in either mode. It now asks again after each
-  such page. No budget yet: the first run on the owner's phone sets one.
+  Contacts tab and skip Recent calls. `CallsAndStoriesBenchmark` measures the frames of Recent calls opening from
+  the Contacts tab, drawing its list and closing again (the second time in the process, as the setup checks that the
+  account has calls by opening it once), and of the rings flung to their end and back. Where the list is longer than
+  the screen, it is also flung down and back up while open; a list that fits cannot scroll, nor stretch past its end,
+  so a fling of it draws no frame (the v2.7.0 and v2.8.0 traces of the fling alone had none on the owner's account).
+  Whether it flings is found once, in the first iteration, so every iteration does the same, and results compare
+  only between runs on the same account. It needs calls on the account and stories from its contacts or channels;
+  each test fails saying so where they are missing, with a screenshot. No budget yet: the first run on the owner's
+  phone sets one.
 - Each run skips the other kind of test (Macrobenchmark's rules check `androidx.benchmark.enabledRules`), and the
   connected test task counts those skips as failures. So run only the kind each command is for:
   `./gradlew :app:generateBaselineProfile -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true

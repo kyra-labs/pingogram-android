@@ -10,10 +10,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Frame times while Recent calls (the Contacts tab's top bar) and the story rings above the chat list scroll. Neither
- * places a call nor opens a story ([scrollRecentCalls], [scrollStoryRings]). Recent calls needs calls on the account,
- * the rings stories from its contacts or channels; each test fails saying so where they are missing. Needs a signed-in
- * app on a phone, where the navigation bar shows the Contacts tab (`docs/PERFORMANCE.md` §9).
+ * Frame times of Recent calls (the Contacts tab's top bar) opening, drawing its list and closing, with its list flung
+ * down and back up where it is longer than the screen ([openAndLeaveRecentCalls]), and of the story rings above the
+ * chat list scrolling ([scrollStoryRings]). Neither places a call nor opens a story. Recent calls needs calls on the
+ * account, the rings stories from its contacts or channels; each test fails saying so where they are missing. Needs a
+ * signed-in app on a phone, where the navigation bar shows the Contacts tab (`docs/PERFORMANCE.md` §9).
  */
 @RunWith(AndroidJUnit4::class)
 class CallsAndStoriesBenchmark {
@@ -33,6 +34,9 @@ class CallsAndStoriesBenchmark {
     fun storyRingsBaselineProfile() = storyRings(CompilationMode.Partial(BaselineProfileMode.Require))
 
     private fun recentCalls(compilationMode: CompilationMode) {
+        // Whether the list is longer than the screen, found in the first iteration, so each one does the same: a list
+        // that fits cannot scroll, and a fling of it draws no frame.
+        var flings: Boolean? = null
         rule.measureRepeated(
             packageName = TARGET_PACKAGE,
             metrics = listOf(FrameTimingMetric()),
@@ -40,12 +44,12 @@ class CallsAndStoriesBenchmark {
             iterations = ITERATIONS,
             setupBlock = {
                 coldStart()
-                openRecentCalls() ?: error("No Recent calls list. Use a phone, and an account with calls.")
-                // Where the list cannot scroll, a fling draws no frame to measure.
-                if (!recentCallsScroll()) screenMissing("Recent calls fits on one screen. Use more calls.")
+                openRecentCalls() ?: screenMissing("No Recent calls list. Use a phone, and an account with calls.")
+                // Back to the Contacts tab, where the measured block opens Recent calls again.
+                device.pressBack()
             },
         ) {
-            scrollRecentCalls()
+            flings = openAndLeaveRecentCalls(flings)
         }
     }
 
