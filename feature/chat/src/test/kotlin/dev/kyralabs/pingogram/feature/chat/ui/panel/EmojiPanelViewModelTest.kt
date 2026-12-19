@@ -52,6 +52,7 @@ class EmojiPanelViewModelTest {
     private val recentEmoji = FakeRecentEmojiRepository()
     private val stickers = FakeStickerRepository()
     private val emojiSearch = FakeEmojiSearchRepository()
+    private val keyboardLanguage = FakeKeyboardLanguage()
 
     @BeforeEach
     fun setUp() {
@@ -92,6 +93,7 @@ class EmojiPanelViewModelTest {
             users,
             customEmoji,
             emojiSearch,
+            keyboardLanguage,
         )
 
     /** The user, signed in, with Telegram Premium where [premium], and an emoji pack [PACK] of [size] installed. */

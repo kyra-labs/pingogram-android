@@ -12,11 +12,15 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
-/** [emojiQueryAt] and [EmojiSuggestionState]: which ":" words suggest emoji, and when they are asked for. */
+/**
+ * [emojiQueryAt] and [EmojiSuggestionState]: which ":" words suggest emoji, when they are asked for, and in which
+ * languages ([withKeyboardLanguage], [keyboardLanguageTag]).
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class EmojiSuggestionStateTest {
     private val repository = FakeEmojiSearchRepository()
-    private val state = EmojiSuggestionState(repository)
+    private val keyboard = FakeKeyboardLanguage()
+    private val state = EmojiSuggestionState(repository, keyboard)
 
     @Test
     fun `a word after a colon at the start or after a space, up to the cursor`() {
@@ -81,6 +85,55 @@ class EmojiSuggestionStateTest {
             runCurrent()
             assertEquals(emptyList<EmojiKeyword>(), shown.last())
         }
+
+    @Test
+    fun `asks in the keyboard's language first, read once the word settles and not on each key`() =
+        runTest {
+            collected()
+            keyboard.language = "de-CH"
+
+            state.onTextChanged(":ka", 3, listOf("en-GB", "de-DE", "fr-FR"))
+            advanceTimeBy(100)
+            state.onTextChanged(":kat", 4, listOf("en-GB", "de-DE", "fr-FR"))
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(0, keyboard.reads)
+
+            advanceTimeBy(51)
+            runCurrent()
+            assertEquals(1, keyboard.reads)
+            assertEquals(listOf("kat" to listOf("de-CH", "en-GB", "fr-FR")), repository.searches)
+        }
+
+    @Test
+    fun `asks in the user's languages as they are where the keyboard does not say its language`() =
+        runTest {
+            collected()
+
+            state.onTextChanged(":cat", 4, listOf("en-GB", "de-DE"))
+            advanceTimeBy(151)
+            runCurrent()
+
+            assertEquals(listOf("cat" to listOf("en-GB", "de-DE")), repository.searches)
+        }
+
+    @Test
+    fun `the keyboard's language goes first, replacing any other tag of that language`() {
+        assertEquals(listOf("en-GB", "de-DE"), withKeyboardLanguage(null, listOf("en-GB", "de-DE")))
+        assertEquals(listOf("de-DE", "en-GB"), withKeyboardLanguage("de-DE", listOf("en-GB", "de-DE")))
+        assertEquals(listOf("pt-BR", "en-US"), withKeyboardLanguage("pt-BR", listOf("pt-PT", "en-US")))
+        assertEquals(listOf("uk"), withKeyboardLanguage("uk", emptyList()))
+    }
+
+    @Test
+    fun `a keyboard subtype says its language only as a keyboard with a language in its tag`() {
+        assertEquals("de-DE", keyboardLanguageTag("keyboard", "de-DE"))
+        assertNull(keyboardLanguageTag("voice", "de-DE"))
+        assertNull(keyboardLanguageTag("keyboard", ""))
+        assertNull(keyboardLanguageTag("keyboard", "und"))
+        assertNull(keyboardLanguageTag("keyboard", null))
+        assertNull(keyboardLanguageTag(null, null))
+    }
 
     private fun TestScope.collected(): List<ImmutableList<EmojiKeyword>> {
         val shown = mutableListOf<ImmutableList<EmojiKeyword>>()

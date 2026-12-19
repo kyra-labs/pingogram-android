@@ -46,14 +46,16 @@ internal fun emojiQueryAt(
 
 /**
  * Emoji to suggest above the composer, a part of [EmojiPanelViewModel]: while a ":" word ends at the cursor
- * ([onTextChanged], [emojiQueryAt]), the emoji whose keywords begin with it in the user's languages
- * ([EmojiSearchRepository]), at most [MAX_EMOJI_SUGGESTIONS]. Asked [ASK_DELAY_MILLIS] after the text settles, the
- * newest word cancelling an older request; the last ones stay while the next are asked for, so typing on does not make
- * the row blink. None once no ":" word is typed, or when the search fails.
+ * ([onTextChanged], [emojiQueryAt]), the emoji whose keywords begin with it in the keyboard's language and the
+ * user's ([withKeyboardLanguage], [EmojiSearchRepository]), at most [MAX_EMOJI_SUGGESTIONS]. Asked [ASK_DELAY_MILLIS]
+ * after the text settles, the keyboard's language read then rather than on each key, the newest word cancelling an
+ * older request; the last ones stay while the next are asked for, so typing on does not make the row blink. None once
+ * no ":" word is typed, or when the search fails.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class EmojiSuggestionState(
     private val repository: EmojiSearchRepository,
+    private val keyboardLanguage: KeyboardLanguage,
 ) {
     private data class Search(
         val text: String,
@@ -78,9 +80,10 @@ internal class EmojiSuggestionState(
     private fun asked(search: Search): Flow<ImmutableList<EmojiKeyword>> =
         flow {
             delay(ASK_DELAY_MILLIS)
+            val languages = withKeyboardLanguage(keyboardLanguage.current(), search.languages)
             emit(
                 repository
-                    .searchEmojis(search.text, search.languages)
+                    .searchEmojis(search.text, languages)
                     .getOrNull()
                     .orEmpty()
                     .take(MAX_EMOJI_SUGGESTIONS)

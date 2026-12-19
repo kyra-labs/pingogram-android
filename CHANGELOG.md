@@ -158,6 +158,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Chat appearance: message text can be as small as 75%, down from 85% (#1010).
 - Voice messages: after one ends, the next newer one plays even when it is far up the chat, and in a forum topic it
   is the topic's next one.
+- Emoji suggestions after ":" also match words in the language your keyboard types in now, first, even when the app
+  is set to another language; a keyboard that does not say its language leaves them in your languages, as before.
 
 ### Removed
 
