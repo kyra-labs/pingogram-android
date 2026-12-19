@@ -215,18 +215,23 @@ class ChatHeaderTest : ChatViewModelHarness() {
         }
 
     @Test
-    fun `Saved Messages and a deleted account's chat show no emoji status`() =
+    fun `Saved Messages shows no emoji status`() =
         runTest {
-            users.setUsers(
-                user(ME).copy(emojiStatusId = STATUS),
-                user(ADA, type = UserType.Deleted).copy(emojiStatusId = STATUS),
-            )
+            users.setUsers(user(ME).copy(emojiStatusId = STATUS))
 
-            val saved = showing(chat(id = ME), history(message(1, chatId = ME)))
-            val deleted = showing(chat(), history(message(1)))
+            val viewModel = showing(chat(id = ME), history(message(1, chatId = ME)))
 
-            assertEquals(0L, saved.state.header!!.emojiStatusId)
-            assertEquals(0L, deleted.state.header!!.emojiStatusId)
+            assertEquals(0L, viewModel.state.header!!.emojiStatusId)
+        }
+
+    @Test
+    fun `a deleted account's chat shows no emoji status`() =
+        runTest {
+            users.setUsers(user(ADA, type = UserType.Deleted).copy(emojiStatusId = STATUS))
+
+            val viewModel = showing(chat(), history(message(1)))
+
+            assertEquals(0L, viewModel.state.header!!.emojiStatusId)
         }
 
     @Test
