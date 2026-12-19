@@ -695,7 +695,7 @@ private fun BubbleText(
                     .customEmoji(customEmoji, blocks, tint)
                     .linkTarget(textLayout),
             color = content,
-            style = MaterialTheme.chatStyle.messageText.userContent,
+            style = MaterialTheme.chatStyle.messageTextFor(text).userContent,
             onTextLayout = onLayout,
         )
     } else {
@@ -703,7 +703,7 @@ private fun BubbleText(
             text = text,
             modifier = Modifier.privacyCover(currentPrivacyCover()).linkTarget(textLayout),
             color = style.colors.content,
-            style = MaterialTheme.chatStyle.messageText.userContent,
+            style = MaterialTheme.chatStyle.messageTextFor(text).userContent,
             onTextLayout = { textLayout.result = it },
         )
     }

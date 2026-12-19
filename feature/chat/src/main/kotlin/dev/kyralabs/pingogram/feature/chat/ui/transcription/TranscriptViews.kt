@@ -206,7 +206,7 @@ private fun TranscriptText(
                 maxLines = if (transcript.isExpanded) Int.MAX_VALUE else lines,
                 overflow = TextOverflow.Clip,
                 onTextLayout = { if (!transcript.isExpanded) overflows = it.hasVisualOverflow },
-                style = MaterialTheme.chatStyle.messageText.userContent,
+                style = MaterialTheme.chatStyle.messageTextFor(transcript.text).userContent,
             )
         }
         TranscriptActions(messageId, transcript, showsMore = cut, colors, onEvent)
