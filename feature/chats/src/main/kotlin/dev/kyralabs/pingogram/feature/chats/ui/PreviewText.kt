@@ -31,8 +31,8 @@ import dev.kyralabs.pingogram.core.ui.theme.typographyFor
 import dev.kyralabs.pingogram.feature.chats.R
 
 /**
- * A row's preview: [styled] for the second line, [text] for the row's description, and the [tracking] of its message's
- * script ([trackingOf]), taken once here rather than on every frame the list scrolls.
+ * A row's preview: [styled] for the second line, [text] for the row's description, and the line's [tracking]
+ * ([trackingOf]), taken once here rather than each time the row composes.
  */
 internal class PreviewText(
     val styled: AnnotatedString,
@@ -96,7 +96,7 @@ internal fun PreviewText.after(time: String): PreviewText {
             append(TIME_SEPARATOR)
             append(this@after.styled)
         }
-    return PreviewText(styled, text, tracking)
+    return PreviewText(styled, text, trackingOf(styled))
 }
 
 private const val TABULAR_FIGURES = "tnum"
@@ -118,7 +118,7 @@ private data class PreviewParts(
                 }
                 withStyle(SpanStyle(color = textColor)) { append(text) }
             }
-        return PreviewText(styled, if (label != null) "$label $text" else text, trackingOf(text))
+        return PreviewText(styled, if (label != null) "$label $text" else text, trackingOf(styled))
     }
 }
 

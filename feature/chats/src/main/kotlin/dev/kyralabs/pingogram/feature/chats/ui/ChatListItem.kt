@@ -39,6 +39,7 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.trackingOf
 import dev.kyralabs.pingogram.core.ui.theme.typographyFor
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
@@ -303,7 +304,9 @@ internal fun ChatTitle(
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,
             style =
-                with(MaterialTheme.typographyFor(title)) { if (isUnread) titleMediumEmphasized else titleMedium }
+                with(MaterialTheme.typographyFor(remember(title) { trackingOf(title) })) {
+                    if (isUnread) titleMediumEmphasized else titleMedium
+                }
                     .userContent,
         )
         when (badge) {
