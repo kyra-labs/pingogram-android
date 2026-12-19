@@ -63,11 +63,6 @@ internal class MediaOriginNode(
     private var flight: MediaFlight? = null
     private var coordinates: LayoutCoordinates? = null
 
-    override fun onAttach() {
-        flight = currentValueOf(LocalMediaFlight)
-        flight?.origins?.publish(this)
-    }
-
     override fun onDetach() {
         flight?.origins?.withdraw(this)
         flight = null
@@ -88,8 +83,15 @@ internal class MediaOriginNode(
         this.picture = picture
     }
 
+    // Where it meets its flight: a node reads a composition local once it is placed, not as it attaches.
     override fun onPlaced(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
+        val current = currentValueOf(LocalMediaFlight)
+        if (current !== flight) {
+            flight?.origins?.withdraw(this)
+            flight = current
+            current?.origins?.publish(this)
+        }
     }
 
     override fun ContentDrawScope.draw() {
