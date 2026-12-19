@@ -306,8 +306,7 @@ internal fun ChatTitle(
             style =
                 with(MaterialTheme.typographyFor(remember(title) { trackingOf(title) })) {
                     if (isUnread) titleMediumEmphasized else titleMedium
-                }
-                    .userContent,
+                }.userContent,
         )
         when (badge) {
             TitleBadge.Verified -> {
