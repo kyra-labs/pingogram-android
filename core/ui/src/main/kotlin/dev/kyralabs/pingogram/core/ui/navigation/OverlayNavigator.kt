@@ -50,6 +50,10 @@ import androidx.navigation.compose.LocalOwnersProvider
 import androidx.navigation.get
 import dev.kyralabs.pingogram.core.ui.trace.OverlayTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightStandIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -161,6 +165,9 @@ fun rememberOverlayNavigator(navController: NavHostController): OverlayNavigator
  * after it, the bars' insets stay as if they were shown ([HoldBarInsets]): an overlay that hides them moves nothing
  * below it.
  *
+ * With a [flight] (`docs/adr/0053-media-viewer-flight.md`), the host draws its still between the screens and the
+ * overlays ([MediaFlightStandIn]) and hands the flight to both ([LocalMediaFlight]).
+ *
  * While an overlay is drawn, until its way out ended, the host carries [OVERLAY_TEST_TAG]: an overlay's own content
  * leaves the semantics in the first frame of its way out, so the benchmarks wait for this tag to know it is gone.
  */
@@ -168,6 +175,7 @@ fun rememberOverlayNavigator(navController: NavHostController): OverlayNavigator
 fun OverlayHost(
     navigator: OverlayNavigator,
     modifier: Modifier = Modifier,
+    flight: MediaFlight? = if (MEDIA_FLIGHT_ENABLED) remember { MediaFlight() } else null,
     below: @Composable () -> Unit,
 ) {
     val navigatorState by navigator.navigatorState.collectAsState()
@@ -199,10 +207,20 @@ fun OverlayHost(
                 .fillMaxSize()
                 .then(if (backStack.isEmpty()) Modifier else Covered)
                 .placedUnless { topCover?.hidesBelow == true },
-        ) { CompositionLocalProvider(LocalAnimationsPaused provides paused, content = below) }
+        ) {
+            CompositionLocalProvider(
+                LocalAnimationsPaused provides paused,
+                LocalMediaFlight provides flight,
+                content = below,
+            )
+        }
+        if (flight != null) MediaFlightStandIn(flight)
         shown.forEach { entry ->
             key(entry.id) {
-                CompositionLocalProvider(LocalOverlayCover provides covers.of(entry)) {
+                CompositionLocalProvider(
+                    LocalOverlayCover provides covers.of(entry),
+                    LocalMediaFlight provides flight,
+                ) {
                     OverlayEntry(
                         navigator = navigator,
                         entry = entry,
