@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteDialog
 import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteSlot
 import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteViewModel
 import dev.kyralabs.pingogram.feature.profile.ui.ProfileStoriesSlot
+import dev.kyralabs.pingogram.feature.profile.ui.ProvideProfileHues
 import dev.kyralabs.pingogram.feature.profile.ui.SharedMediaActions
 import dev.kyralabs.pingogram.feature.profile.ui.copyPlainText
 import dev.kyralabs.pingogram.feature.profile.ui.shareText
@@ -61,18 +62,20 @@ internal fun ChatInfoRoute(
             )
         }
     ChatInfoEffects(viewModel.effects, snackbarHostState, navigation)
-    ChatInfoScreen(
-        state = state,
-        media = media,
-        onEvent = viewModel::onEvent,
-        onMediaEvent = viewModel::onMediaEvent,
-        onBack = navigation.onBack,
-        mediaActions = mediaActions,
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-        stories = stories,
-        notes = ChatNoteSlot(notes, notesViewModel::onEvent),
-    )
+    ProvideProfileHues {
+        ChatInfoScreen(
+            state = state,
+            media = media,
+            onEvent = viewModel::onEvent,
+            onMediaEvent = viewModel::onMediaEvent,
+            onBack = navigation.onBack,
+            mediaActions = mediaActions,
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+            stories = stories,
+            notes = ChatNoteSlot(notes, notesViewModel::onEvent),
+        )
+    }
     notes.editor?.let { ChatNoteDialog(it, notesViewModel::onEvent) }
     val ownerLeave by viewModel.ownerLeaveSheet.collectAsStateWithLifecycle()
     (state as? ChatInfoUiState.Content)?.let { content ->

@@ -9,7 +9,6 @@ import android.content.res.Resources
 import android.os.Build
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,8 +23,6 @@ import dev.kyralabs.pingogram.core.domain.usecase.MiniAppCheck
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.component.rememberMiniAppRefusalSnackbar
 import dev.kyralabs.pingogram.core.ui.link.rememberAppUriHandler
-import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
-import dev.kyralabs.pingogram.core.ui.sticker.rememberCustomEmojiRenderer
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
@@ -100,10 +97,7 @@ internal fun ProfileRoute(
     )
     val userId = (state as? ProfileUiState.Content)?.header?.userId
     val exportChatId = (state as? ProfileUiState.Content)?.actions?.exportChatId
-    val header = (state as? ProfileUiState.Content)?.header
-    val emojiStatus: EmojiStatusViewModel = hiltViewModel()
-    LaunchedEffect(header?.emojiStatusId) { header?.emojiStatusId?.let(emojiStatus::show) }
-    CompositionLocalProvider(LocalCustomEmoji provides rememberCustomEmojiRenderer(emojiStatus.customEmoji)) {
+    ProvideProfileHeader((state as? ProfileUiState.Content)?.header?.emojiStatusId) {
         ProfileScreen(
             state = state,
             media = media,
