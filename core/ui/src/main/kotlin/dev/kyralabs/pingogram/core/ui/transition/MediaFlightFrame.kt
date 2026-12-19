@@ -1,0 +1,52 @@
+package dev.kyralabs.pingogram.core.ui.transition
+
+import androidx.compose.ui.geometry.MutableRect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.util.lerp
+
+/**
+ * Where a flying media is in one frame. One instance lives as long as its follower and is rewritten each frame
+ * ([set]), so following a flight allocates nothing.
+ */
+internal class MediaFlightFrame {
+    /** The whole picture's rectangle. */
+    val picture = MutableRect(0f, 0f, 0f, 0f)
+
+    /** The part of [picture] that shows: what the picture is cropped to. */
+    val visible = MutableRect(0f, 0f, 0f, 0f)
+
+    /** The radii of [visible]'s corners: top left, top right, bottom right, bottom left. */
+    val corners = FloatArray(MEDIA_FLIGHT_CORNERS)
+
+    /**
+     * The frame at [progress] of the way from [bubble] (0) to [viewer] (1). The rectangles follow a spring's overshoot
+     * past either end; the corners stop at the ends' own.
+     */
+    fun set(
+        bubble: MediaFlightEnd,
+        viewer: MediaFlightEnd,
+        progress: Float,
+    ) {
+        picture.setLerp(bubble.picture, viewer.picture, progress)
+        visible.setLerp(bubble.visible, viewer.visible, progress)
+        val within = progress.coerceIn(0f, 1f)
+        corners[0] = lerp(bubble.corners.topLeft, viewer.corners.topLeft, within)
+        corners[1] = lerp(bubble.corners.topRight, viewer.corners.topRight, within)
+        corners[2] = lerp(bubble.corners.bottomRight, viewer.corners.bottomRight, within)
+        corners[3] = lerp(bubble.corners.bottomLeft, viewer.corners.bottomLeft, within)
+    }
+
+    private fun MutableRect.setLerp(
+        from: Rect,
+        to: Rect,
+        fraction: Float,
+    ) = set(
+        lerp(from.left, to.left, fraction),
+        lerp(from.top, to.top, fraction),
+        lerp(from.right, to.right, fraction),
+        lerp(from.bottom, to.bottom, fraction),
+    )
+}
+
+/** A rectangle's corners. */
+internal const val MEDIA_FLIGHT_CORNERS = 4
