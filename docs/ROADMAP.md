@@ -412,8 +412,8 @@ Settings and features:
   the keyboard is sent at once as a sticker, its background transparent (#1586, #1589), and a GIF shows its first
   frame in the attach preview (2026-12-15). The owner's hand tests with Gboard, incognito too, are still to come
 - [ ] Material's letter spacing for scripts Google Sans Flex does not cover (TY-02)
-- [ ] "Open this link?" in the scheduled messages too: a tapped link there that leaves Pingogram still opens at once,
-  as that page shows no menus of a message's parts (owner decision 2026-12-13)
+- [x] "Open this link?" in the scheduled messages too: that page shows a message's parts' menus as the conversation
+  does, so a tapped link there that leaves Pingogram asks first (owner decision 2026-12-13)
 
 Not now: Custom Tabs (NA-05, a new library) and notification bubbles (NA-02, a manifest change).
 

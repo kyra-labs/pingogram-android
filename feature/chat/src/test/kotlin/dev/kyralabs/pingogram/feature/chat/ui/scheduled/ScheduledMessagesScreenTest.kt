@@ -14,9 +14,12 @@ import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
+import dev.kyralabs.pingogram.feature.chat.ui.ChatContent
+import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatScreen
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
+import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ScheduledPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
@@ -30,8 +33,8 @@ import java.time.Instant
 
 /**
  * The scheduled messages in use (`REQUIREMENTS.md` FR-C5): the conversation's bar opens them, a bubble's tap and long
- * press open its actions, the sheet's actions, the delete confirmation, the pickers, the composer's edit, and that
- * every control has a name and a touch target.
+ * press open its actions, a tapped link asks first as in the conversation, the sheet's actions, the delete
+ * confirmation, the pickers, the composer's edit, and that every control has a name and a touch target.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -43,6 +46,16 @@ class ScheduledMessagesScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ScheduledEvent>()
+
+    // The conversation's message with a link preview of a site outside Pingogram, scheduled.
+    private val withPreview =
+        (ChatPreviewData.groupChat.content as ChatContent.Content)
+            .items
+            .filterIsInstance<ChatItem.Bubble>()
+            .first { it.linkPreview != null }
+    private val linkPreview = checkNotNull(withPreview.linkPreview)
+    private val withLinkPreview =
+        ScheduledMessagesUiState(content = ScheduledContent.Content(persistentListOf(withPreview)))
 
     private fun show(
         state: ScheduledMessagesUiState,
@@ -106,6 +119,31 @@ class ScheduledMessagesScreenTest {
         composeRule.onNodeWithContentDescription("tickets", substring = true).performTouchInput { longClick() }
 
         assertEquals(listOf(ScheduledEvent.ShowActions(14), ScheduledEvent.ShowActions(11)), events)
+    }
+
+    @Test
+    fun `a tapped link that leaves Pingogram asks first with its whole address, as in the conversation`() {
+        show(withLinkPreview)
+
+        composeRule.onNodeWithText(linkPreview.title, useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText(string(R.string.bot_link_title)).assertExists()
+        composeRule.onNodeWithText(linkPreview.url).assertExists()
+        composeRule.onNodeWithText(string(R.string.message_action_open_link)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<ScheduledEvent>(ScheduledEvent.OpenUrl(linkPreview.url)), events)
+        composeRule.onNodeWithText(linkPreview.url).assertDoesNotExist()
+    }
+
+    @Test
+    fun `copy link in the question copies the link`() {
+        show(withLinkPreview)
+
+        composeRule.onNodeWithText(linkPreview.title, useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText(string(R.string.message_action_copy_link)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<ScheduledEvent>(ScheduledEvent.CopyUrl(linkPreview.url)), events)
     }
 
     @Test

@@ -15,15 +15,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.ReplyEffect
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerFocusState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.rememberComposerFocusState
 import dev.kyralabs.pingogram.feature.chat.ui.copiedNotice
 import dev.kyralabs.pingogram.feature.chat.ui.copyPlainText
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelViewModel
+import dev.kyralabs.pingogram.feature.chat.ui.rememberUriOpener
+import dev.kyralabs.pingogram.feature.chat.ui.replyNotice
 import dev.kyralabs.pingogram.feature.chat.ui.scheduledTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The scheduled messages of chat [chatId] (`REQUIREMENTS.md` FR-C5): hoists [ScheduledMessagesViewModel] and the
@@ -79,7 +83,7 @@ internal fun ScheduledMessagesRoute(
  * Handles [effects]: a snackbar for what was done (sent, deleted, rescheduled for its time in the device's format), for
  * a message gone meanwhile, and for errors (a flood wait's time, TDLib's own text in debug builds only), the newest
  * replacing the one shown; a copied text goes to the clipboard through [copyText], with a snackbar before Android 13;
- * an edit's start gives the composer the focus.
+ * an edit's start gives the composer the focus; a link opens through [openUri] or is copied as in the conversation.
  */
 @Composable
 internal fun ScheduledEffects(
@@ -87,14 +91,16 @@ internal fun ScheduledEffects(
     snackbarHostState: SnackbarHostState,
     composerFocus: ComposerFocusState,
     copyText: Context.(text: String) -> Unit = Context::copyPlainText,
+    openUri: (String) -> Boolean = rememberUriOpener(),
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val showDetails = isDebuggable()
+    val targets = EffectTargets(composerFocus, copyText, openUri)
     LaunchedEffect(effects) {
         var snackbar: Job? = null
         effects.collect { effect ->
-            val message = context.noticeOf(effect, resources, showDetails, composerFocus, copyText)
+            val message = context.noticeOf(effect, resources, showDetails, targets)
             if (message.isNotEmpty()) {
                 // Cancelling showSnackbar dismisses its snackbar.
                 snackbar?.cancel()
@@ -104,13 +110,19 @@ internal fun ScheduledEffects(
     }
 }
 
-/** The snackbar of [effect]; empty where none shows, after doing what it asks. */
+/** What the effects act on: the composer's focus, the clipboard ([copyText]) and the app's link handler ([openUri]). */
+private class EffectTargets(
+    val composerFocus: ComposerFocusState,
+    val copyText: Context.(text: String) -> Unit,
+    val openUri: (String) -> Boolean,
+)
+
+/** The snackbar of [effect]; empty where none shows, after doing what it asks of [targets]. */
 private fun Context.noticeOf(
     effect: ScheduledEffect,
     resources: Resources,
     showDetails: Boolean,
-    composerFocus: ComposerFocusState,
-    copyText: Context.(text: String) -> Unit,
+    targets: EffectTargets,
 ): String =
     when (effect) {
         is ScheduledEffect.ShowError -> {
@@ -118,7 +130,7 @@ private fun Context.noticeOf(
         }
 
         is ScheduledEffect.CopyText -> {
-            copyText(effect.text)
+            targets.copyText(this, effect.text)
             copiedNotice(resources)
         }
 
@@ -139,7 +151,15 @@ private fun Context.noticeOf(
         }
 
         ScheduledEffect.FocusComposer -> {
-            composerFocus.request()
+            targets.composerFocus.request()
             ""
+        }
+
+        is ScheduledEffect.OpenUrl -> {
+            if (targets.openUri(effect.url)) "" else resources.getString(UiR.string.sponsored_no_app)
+        }
+
+        is ScheduledEffect.CopyLink -> {
+            replyNotice(ReplyEffect.CopyLink(effect.link), resources, targets.copyText) { false }
         }
     }

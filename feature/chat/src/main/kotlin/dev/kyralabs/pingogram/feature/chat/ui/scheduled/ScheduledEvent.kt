@@ -44,6 +44,16 @@ sealed interface ScheduledEvent {
 
     /** "Try again" after the list failed to load. */
     data object Retry : ScheduledEvent
+
+    /** "Open link" in "Open this link?" or in a link's menu: [url] opens. */
+    data class OpenUrl(
+        val url: String,
+    ) : ScheduledEvent
+
+    /** "Copy link" in "Open this link?" or in a link's menu: [url] goes to the clipboard. */
+    data class CopyUrl(
+        val url: String,
+    ) : ScheduledEvent
 }
 
 /** One-off effects of [ScheduledMessagesViewModel], handled by the screen once each. */
@@ -76,4 +86,14 @@ sealed interface ScheduledEffect {
 
     /** An edit starts: the composer's field takes the focus. */
     data object FocusComposer : ScheduledEffect
+
+    /** Open [url] as the conversation does, or say in a snackbar that no app can. */
+    data class OpenUrl(
+        val url: String,
+    ) : ScheduledEffect
+
+    /** Put [link] on the clipboard, as the conversation's "Copy link" does. */
+    data class CopyLink(
+        val link: String,
+    ) : ScheduledEffect
 }

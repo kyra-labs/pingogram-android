@@ -396,6 +396,27 @@ class ScheduledMessagesViewModelTest {
         }
 
     @Test
+    fun `open link and copy link of a message's link open it and copy it, as in the conversation`() =
+        runTest {
+            scheduleFour()
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+
+            viewModel.onEvent(ScheduledEvent.OpenUrl("https://example.com/a?b=c"))
+            viewModel.onEvent(ScheduledEvent.CopyUrl("https://example.com/d"))
+            runCurrent()
+
+            assertEquals(
+                listOf(
+                    ScheduledEffect.OpenUrl("https://example.com/a?b=c"),
+                    ScheduledEffect.CopyLink("https://example.com/d"),
+                ),
+                effects,
+            )
+            assertNull(viewModel.uiState.value.actions)
+        }
+
+    @Test
     fun `an action on a message sent or deleted meanwhile says so`() =
         runTest {
             scheduleFour()

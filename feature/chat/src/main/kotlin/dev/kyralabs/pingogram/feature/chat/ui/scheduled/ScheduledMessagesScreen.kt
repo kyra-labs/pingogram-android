@@ -53,8 +53,12 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.DateSeparatorRow
 import dev.kyralabs.pingogram.feature.chat.ui.MessageBubbleRow
+import dev.kyralabs.pingogram.feature.chat.ui.MessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.MessageShortcuts
+import dev.kyralabs.pingogram.feature.chat.ui.PressedLinkMenu
+import dev.kyralabs.pingogram.feature.chat.ui.ReplyEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ServiceMessageRow
+import dev.kyralabs.pingogram.feature.chat.ui.TappedLinkDialog
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatBottomBar
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerFocusState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
@@ -68,6 +72,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelUiState
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ScheduledPreviewStates
 import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
 import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageJumpState
+import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.topSpacing
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -83,6 +88,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *
  * - **Actions**: a tap or a long press on a bubble (and screen readers' actions) opens its actions sheet
  *   ([ScheduledActionsBottomSheet], shown by the route): send now, reschedule, edit, copy, delete.
+ * - **Links**: as in the conversation ([lift] shows a message's parts' menus), a tapped link that leaves Pingogram asks
+ *   first ([TappedLinkDialog]) and a long press on a link opens its menu ([PressedLinkMenu]).
  * - **Edit**: the conversation's composer ([ChatBottomBar]) in edit mode at the bottom, its bar showing the message,
  *   its check saving the edit ([ScheduledEvent.SaveEdit]), its close button ending it; [composerText] is the field's
  *   text, [composerFocus] its focus, the emoji panel ([emojiPanel], [onEmojiPanelEvent]) offers emoji only while
@@ -104,31 +111,48 @@ internal fun ScheduledMessagesScreen(
     composerFocus: ComposerFocusState = rememberComposerFocusState(),
     emojiPanel: EmojiPanelUiState = EmojiPanelUiState(),
     onEmojiPanelEvent: (EmojiPanelEvent) -> Unit = {},
+    lift: MessageLiftState = rememberMessageLiftState(),
 ) {
-    Scaffold(
-        modifier = modifier,
-        // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the content
-        // keeps the color it had on that container.
-        containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        topBar = { ScheduledTopBar(onBack) },
-        bottomBar = {
-            ChatBottomBar(
-                composer = state.composer,
-                text = composerText,
-                onSend = { _: SendOptions -> onEvent(ScheduledEvent.SaveEdit) },
-                onFocusChanged = {},
-                focus = composerFocus,
-                onCloseBar = { onEvent(ScheduledEvent.CancelEdit) },
-                panel = emojiPanel,
-                onPanelEvent = onEmojiPanelEvent,
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
-        ContentSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { contentPadding ->
-            ScheduledBody(state, onEvent, listState, contentPadding)
+    val currentOnEvent by rememberUpdatedState(onEvent)
+    val onBubbleEvent: (ChatEvent) -> Unit = remember { { event -> event.toScheduledEvent()?.let(currentOnEvent) } }
+    // No replies from here; copying where the chat lets its content be saved; links as in the conversation ([lift]).
+    val canCopy = state.canCopy
+    val resources: BubbleResources =
+        rememberBubbleResources(
+            rememberMessageJumpState(),
+            remember(canCopy) { MessageShortcuts(canCopy = canCopy) },
+            lift = lift,
+        )
+    Box(modifier) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            // The sheet paints the top bar's container around itself (ContentSheet), so nothing lies under it; the
+            // content keeps the color it had on that container.
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            topBar = { ScheduledTopBar(onBack) },
+            bottomBar = {
+                ChatBottomBar(
+                    composer = state.composer,
+                    text = composerText,
+                    onSend = { _: SendOptions -> onEvent(ScheduledEvent.SaveEdit) },
+                    onFocusChanged = {},
+                    focus = composerFocus,
+                    onCloseBar = { onEvent(ScheduledEvent.CancelEdit) },
+                    panel = emojiPanel,
+                    onPanelEvent = onEmojiPanelEvent,
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { innerPadding ->
+            ContentSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { contentPadding ->
+                ScheduledBody(state.content, onEvent, contentPadding) { content ->
+                    ScheduledList(content, resources, onBubbleEvent, listState, contentPadding)
+                }
+            }
         }
+        PressedLinkMenu(lift, onBubbleEvent)
+        TappedLinkDialog(lift, onBubbleEvent)
     }
 }
 
@@ -160,16 +184,16 @@ private fun ScheduledTopBar(onBack: () -> Unit) {
     )
 }
 
-/** What the sheet shows for [state]'s content: progress, the empty or error state, or the messages. */
+/** What the sheet shows for [content]: progress, the empty or error state, or the messages ([list]). */
 @Composable
 private fun ScheduledBody(
-    state: ScheduledMessagesUiState,
+    content: ScheduledContent,
     onEvent: (ScheduledEvent) -> Unit,
-    listState: LazyListState,
     contentPadding: PaddingValues,
+    list: @Composable (ScheduledContent.Content) -> Unit,
 ) {
     val bodyModifier = Modifier.fillMaxSize().padding(contentPadding)
-    when (val content = state.content) {
+    when (content) {
         ScheduledContent.Loading -> {
             Box(bodyModifier, contentAlignment = Alignment.Center) { DelayedLoadingIndicator() }
         }
@@ -183,31 +207,26 @@ private fun ScheduledBody(
         }
 
         is ScheduledContent.Content -> {
-            ScheduledList(content, state.canCopy, onEvent, listState, contentPadding)
+            list(content)
         }
     }
 }
 
 /**
  * The messages of [content], latest send time first in a reverse layout, as the conversation lays them out: the
- * conversation's bubbles, which the bubbles' own events reach as scheduled-message events ([toScheduledEvent]).
+ * conversation's bubbles drawn with [resources], whose own events reach [onBubbleEvent] ([toScheduledEvent]).
  */
 @Composable
 private fun ScheduledList(
     content: ScheduledContent.Content,
-    canCopy: Boolean,
-    onEvent: (ScheduledEvent) -> Unit,
+    resources: BubbleResources,
+    onBubbleEvent: (ChatEvent) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
     val spacing = MaterialTheme.spacing
     val motionScheme = MaterialTheme.motionScheme
     val layoutDirection = LocalLayoutDirection.current
-    val currentOnEvent by rememberUpdatedState(onEvent)
-    val onBubbleEvent: (ChatEvent) -> Unit = remember { { event -> event.toScheduledEvent()?.let(currentOnEvent) } }
-    // No replies from here; copying where the chat lets its content be saved.
-    val resources: BubbleResources =
-        rememberBubbleResources(rememberMessageJumpState(), remember(canCopy) { MessageShortcuts(canCopy = canCopy) })
     val listPadding =
         PaddingValues(
             start = contentPadding.calculateStartPadding(layoutDirection) + spacing.medium,
@@ -253,8 +272,8 @@ private fun ScheduledList(
 
 /**
  * The bubbles' events as the list of scheduled messages takes them: a long press, a tap and screen readers' actions
- * open the message's actions; tapped spoilers show; a screen reader's "Copy" copies. The rest (playing, opening media,
- * replying) is not offered here.
+ * open the message's actions; tapped spoilers show; a screen reader's "Copy" copies; a link's "Open link" and "Copy
+ * link" open or copy it. The rest (playing, opening media, replying) is not offered here.
  */
 private fun ChatEvent.toScheduledEvent(): ScheduledEvent? =
     when (this) {
@@ -262,6 +281,8 @@ private fun ChatEvent.toScheduledEvent(): ScheduledEvent? =
         is ChatEvent.ToggleTime -> ScheduledEvent.ShowActions(messageId)
         is ChatEvent.RevealSpoilers -> ScheduledEvent.RevealSpoilers(messageId)
         is ChatEvent.Copy -> ScheduledEvent.Act(messageId, ScheduledAction.Copy)
+        is ReplyEvent.OpenUrl -> ScheduledEvent.OpenUrl(url)
+        is ReplyEvent.CopyUrl -> ScheduledEvent.CopyUrl(url)
         else -> null
     }
 

@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
  * A tapped link of a message's text ([rememberLinkOpener], [TappedLinkDialog]): a Telegram link opens at once, in
  * Pingogram, and so do an e-mail address and a phone number; any other asks first, "Open this link?" with its whole
  * address, where "Open link" and "Copy link" act on it and "Close" does nothing, each closing the question. Where the
- * screen shows no menus of a message's parts (the scheduled messages), every link opens at once.
+ * screen shows no menus of a message's parts, every link opens at once.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)

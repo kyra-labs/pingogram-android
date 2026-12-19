@@ -44,9 +44,9 @@ internal data class LiftAnchor(
  * where the message, its reactions and its menu would not fit together. Without [accessibility] and [window] (previews,
  * tests), every long press lifts.
  *
- * Where it [showsPartMenus] (the conversation and its pinned page), a long press on a link or a bot's button of a
- * message opens that part's own menu instead ([link]), and a tap on a link of a message's text that would leave
- * Pingogram asks first ([tappedLink]).
+ * Where it [showsPartMenus] (the conversation, its pinned and scheduled pages), a long press on a link or a bot's
+ * button of a message opens that part's own menu instead ([link]), and a tap on a link of a message's text that would
+ * leave Pingogram asks first ([tappedLink]).
  */
 @Stable
 internal class MessageLiftState(

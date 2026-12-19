@@ -11,9 +11,9 @@ import dev.kyralabs.pingogram.core.ui.link.rememberAppUriHandler
 
 /**
  * Opens a tapped link of a message with the app's handler ([rememberUriOpener]), which opens Telegram's own links
- * ([isTelegramLink]) in Pingogram. Where [lift] shows the parts' menus (the conversation and its pinned page), a link
- * that leaves Pingogram for another site is asked about first ([asksBeforeOpening], [MessageLiftState.askToOpen],
- * [TappedLinkDialog]). A link no app opens does nothing.
+ * ([isTelegramLink]) in Pingogram. Where [lift] shows the parts' menus (the conversation, its pinned and scheduled
+ * pages), a link that leaves Pingogram for another site is asked about first ([asksBeforeOpening],
+ * [MessageLiftState.askToOpen], [TappedLinkDialog]). A link no app opens does nothing.
  */
 @Composable
 internal fun rememberLinkOpener(lift: MessageLiftState): LinkInteractionListener {

@@ -102,6 +102,9 @@ import javax.inject.Inject
  *   ([ScheduledMessagesUiState.composer]); its check saves it with the conversation's edit
  *   ([MessageActionRepository.editText] / `editCaption`), an unchanged text sending nothing; a refused edit comes back
  *   into the field with a snackbar. The message edited and the text are kept in the [SavedStateHandle].
+ * - **Links**: "Open link" and "Copy link" in "Open this link?" or a link's menu, which the screen shows as the
+ *   conversation does, open the link or copy it as the conversation does ([ScheduledEffect.OpenUrl],
+ *   [ScheduledEffect.CopyLink]).
  * - **Starting**: what it starts (following the composer's text) runs once the screen's first frame is done.
  *
  * Created by [ScheduledMessagesRoute]'s destination with the route's chat, through Hilt.
@@ -245,6 +248,8 @@ class ScheduledMessagesViewModel internal constructor(
             ScheduledEvent.CancelEdit -> endEdit()
             is ScheduledEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
             ScheduledEvent.Retry -> attempts.update { it + 1 }
+            is ScheduledEvent.OpenUrl -> effectChannel.trySend(ScheduledEffect.OpenUrl(event.url))
+            is ScheduledEvent.CopyUrl -> effectChannel.trySend(ScheduledEffect.CopyLink(event.url))
         }
     }
 

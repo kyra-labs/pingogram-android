@@ -13,6 +13,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - Emoji suggestions after ":" also match words in the language your keyboard types in now, first, even when the app
   is set to another language; a keyboard that does not say its language leaves them in your languages, as before.
+- Scheduled messages: a tapped link that leaves Pingogram asks first with its full address, as in the chat, and a
+  long press on a link shows its own menu.
 
 ## [2.8.0] - 2026-12-19
 
