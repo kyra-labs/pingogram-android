@@ -33,20 +33,33 @@ class ScriptTrackingTest {
         assertEquals(Tracking.GoogleSansFlex, trackingOf(Locale.ROOT))
     }
 
+    // Their strings are English, accented or mirrored.
     @Test
-    fun `text takes the tracking of its first letter's script`() {
+    fun `the pseudo-locales keep Google Sans Flex's tracking`() {
+        listOf("en-XA", "ar-XB").forEach { tag ->
+            assertEquals(tag, Tracking.GoogleSansFlex, trackingOf(Locale.forLanguageTag(tag)))
+        }
+    }
+
+    @Test
+    fun `text whose letters share a tracking takes it`() {
         mapOf(
             "Hello" to Tracking.GoogleSansFlex,
-            "Tiếng Việt" to Tracking.GoogleSansFlex,
-            "12:45 Ping 你好" to Tracking.GoogleSansFlex,
+            "Tiếng Việt, 12:45 👍" to Tracking.GoogleSansFlex,
             "こんにちは" to Tracking.Material,
-            "你好 Ping" to Tracking.Material,
             "123 வணக்கம்" to Tracking.Material,
             "«مرحبا»" to Tracking.Material,
             "Ελλάδα" to Tracking.Material,
             "Привет" to Tracking.Material,
             "สวัสดี" to Tracking.Material,
+            // Both take Material's.
+            "東京 Москва" to Tracking.Material,
         ).forEach { (text, expected) -> assertEquals(text, expected, trackingOf(text)) }
+    }
+
+    @Test
+    fun `text mixing Latin with other scripts keeps the app language's, so its Latin never changes`() {
+        listOf("Ping 你好", "你好 Ping", "Ada: שלום!", "שרה is typing…").forEach { assertNull(it, trackingOf(it)) }
     }
 
     @Test

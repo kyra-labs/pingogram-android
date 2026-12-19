@@ -67,21 +67,20 @@ class ChatStyleTest {
     }
 
     @Test
-    fun `message text takes its script's tracking, and text without letters the app language's`() {
-        val byScript = ScriptTextStyles(messageText(1f, Tracking.GoogleSansFlex), messageText(1f, Tracking.Material))
+    fun `message text takes the message's tracking, and the app language's without one`() {
+        val byScript = messageTextByScript(1f, fontWeightAdjustment = 0, contrast = Contrast.Standard)
         val style = chatStyle(ChatAppearance(), byScript.material, PingogramShapes, scheme, byScript)
 
-        assertSame(byScript.googleSansFlex, style.messageTextFor("Hello"))
-        assertSame(byScript.material, style.messageTextFor("こんにちは"))
-        assertSame(byScript.material, style.messageTextFor("வணக்கம்"))
-        assertSame(style.messageText, style.messageTextFor("👍 42"))
+        assertSame(pingogramMessageText(1f), style.messageTextFor(Tracking.GoogleSansFlex))
+        assertSame(messageText(1f, Tracking.Material), style.messageTextFor(Tracking.Material))
+        assertSame(style.messageText, style.messageTextFor(null))
     }
 
     @Test
-    fun `without styles by script every text takes the message text`() {
+    fun `without styles by script every message takes the message text`() {
         val style = chatStyle(ChatAppearance(), pingogramMessageText(1f), PingogramShapes, scheme)
 
-        assertSame(style.messageText, style.messageTextFor("こんにちは"))
+        assertSame(style.messageText, style.messageTextFor(Tracking.Material))
     }
 
     private fun messageText(

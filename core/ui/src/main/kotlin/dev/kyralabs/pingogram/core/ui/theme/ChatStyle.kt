@@ -43,10 +43,10 @@ class ChatStyle(
     val messageTextByScript: ScriptTextStyles? = null,
 ) {
     /**
-     * [messageText] with the tracking of [text]'s script ([trackingOf], `docs/DESIGN_SYSTEM.md` §3.2), whatever the
-     * app's language: one of two cached styles, so a message picks it without allocating.
+     * [messageText] with [tracking], a message's [trackingOf] (`docs/DESIGN_SYSTEM.md` §3.2), whatever the app's
+     * language: one of two cached styles, so a message picks it without allocating; null keeps [messageText].
      */
-    fun messageTextFor(text: CharSequence): TextStyle = messageTextByScript?.of(text, messageText) ?: messageText
+    fun messageTextFor(tracking: Tracking?): TextStyle = messageTextByScript?.of(tracking, messageText) ?: messageText
 
     override fun equals(other: Any?): Boolean =
         other is ChatStyle &&
