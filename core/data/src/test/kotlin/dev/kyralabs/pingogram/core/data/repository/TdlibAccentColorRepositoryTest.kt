@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.data.repository
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.data.mapper.toUser
 import dev.kyralabs.pingogram.core.domain.model.AccentColorOption
+import dev.kyralabs.pingogram.core.domain.model.ProfileAccentColor
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
@@ -13,7 +14,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** Name colors: the built-in ones until TDLib announces Telegram's, setting the user's own, and a user's colors. */
+/**
+ * Name colors: the built-in ones until TDLib announces Telegram's, setting the user's own, and a user's colors; and the
+ * profile colors TDLib announces.
+ */
 class TdlibAccentColorRepositoryTest {
     private val client = FakeTdlibClient()
 
@@ -36,6 +40,31 @@ class TdlibAccentColorRepositoryTest {
                 repository.options.value
                     .take(2)
                     .all { it.isBuiltIn },
+            )
+        }
+
+    @Test
+    fun `knows no profile colors until TDLib announces them, then the first palette color of each theme`() =
+        runTest {
+            val repository = repository()
+            assertTrue(repository.profileColors.value.isEmpty())
+
+            val red = TdApi.ProfileAccentColors(intArrayOf(0xBA5650, 0x000001), intArrayOf(), intArrayOf())
+            val darkRed = TdApi.ProfileAccentColors(intArrayOf(0xFF8E86), intArrayOf(), intArrayOf())
+            val noPalette = TdApi.ProfileAccentColors(intArrayOf(), intArrayOf(), intArrayOf())
+            client.emit(
+                TdApi.UpdateProfileAccentColors(
+                    arrayOf(
+                        TdApi.ProfileAccentColor(0, red, darkRed, 0, 0),
+                        TdApi.ProfileAccentColor(9, noPalette, darkRed, 0, 0),
+                    ),
+                    intArrayOf(0, 9),
+                ),
+            )
+
+            assertEquals(
+                listOf(ProfileAccentColor(0, 0xBA5650, 0xFF8E86), ProfileAccentColor(9, null, 0xFF8E86)),
+                repository.profileColors.value,
             )
         }
 

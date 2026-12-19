@@ -127,17 +127,17 @@ internal fun ProfileTopBar(
 }
 
 /**
- * The header's tint for profile color [profileColor] (td_api.tl `profile_accent_color_id`): the tinted fill of one of
- * the theme's sender hues, the id picking it (§13.12); transparent without a profile color.
+ * The header's tint for profile color [profileColor] (td_api.tl `profile_accent_color_id`): the tinted fill of the
+ * theme's sender hue nearest the color ([LocalProfileHues], §13.12), the id picking one until TDLib announced the
+ * colors; transparent without a profile color.
  */
 @Composable
-private fun profileTint(profileColor: Int?): Color =
-    if (profileColor == null || profileColor < 0) {
-        Color.Transparent
-    } else {
-        MaterialTheme.pingogramColors.senderHues[profileColor]
-            .tinted.container
-    }
+private fun profileTint(profileColor: Int?): Color {
+    if (profileColor == null || profileColor < 0) return Color.Transparent
+    val hue = LocalProfileHues.current[profileColor] ?: profileColor
+    return MaterialTheme.pingogramColors.senderHues[hue]
+        .tinted.container
+}
 
 /**
  * The bar's expanded height: its collapsed row, then the avatar, the name's line, the status's line and the room the

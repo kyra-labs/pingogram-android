@@ -21,6 +21,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   is set to another language; a keyboard that does not say its language leaves them in your languages, as before.
 - Scheduled messages: a tapped link that leaves Pingogram asks first with its full address, as in the chat, and a
   long press on a link shows its own menu.
+- A profile's header takes the color nearest the profile color its owner chose, also for colors Telegram adds
+  later, rather than one picked by the color's number.
 
 ## [2.8.0] - 2026-12-19
 
