@@ -30,10 +30,10 @@ internal class MediaFlightFrame {
         picture.setLerp(bubble.picture, viewer.picture, progress)
         visible.setLerp(bubble.visible, viewer.visible, progress)
         val within = progress.coerceIn(0f, 1f)
-        corners[0] = lerp(bubble.corners.topLeft, viewer.corners.topLeft, within)
-        corners[1] = lerp(bubble.corners.topRight, viewer.corners.topRight, within)
-        corners[2] = lerp(bubble.corners.bottomRight, viewer.corners.bottomRight, within)
-        corners[3] = lerp(bubble.corners.bottomLeft, viewer.corners.bottomLeft, within)
+        corners[TOP_LEFT] = lerp(bubble.corners.topLeft, viewer.corners.topLeft, within)
+        corners[TOP_RIGHT] = lerp(bubble.corners.topRight, viewer.corners.topRight, within)
+        corners[BOTTOM_RIGHT] = lerp(bubble.corners.bottomRight, viewer.corners.bottomRight, within)
+        corners[BOTTOM_LEFT] = lerp(bubble.corners.bottomLeft, viewer.corners.bottomLeft, within)
     }
 
     private fun MutableRect.setLerp(
@@ -48,5 +48,9 @@ internal class MediaFlightFrame {
     )
 }
 
-/** A rectangle's corners. */
+/** A rectangle's corners, and where each one's radius is in a frame's [MediaFlightFrame.corners]. */
 internal const val MEDIA_FLIGHT_CORNERS = 4
+internal const val TOP_LEFT = 0
+internal const val TOP_RIGHT = 1
+internal const val BOTTOM_RIGHT = 2
+internal const val BOTTOM_LEFT = 3

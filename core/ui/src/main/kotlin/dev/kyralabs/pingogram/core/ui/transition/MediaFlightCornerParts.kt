@@ -34,10 +34,10 @@ internal class MediaFlightCornerParts {
 
         fun radius(corner: Int) = corners[corner].coerceAtMost(most).takeIf { it >= MOTION_REST_THRESHOLD_PX } ?: 0f
 
-        val topLeft = radius(0)
-        val topRight = radius(1)
-        val bottomRight = radius(2)
-        val bottomLeft = radius(3)
+        val topLeft = radius(TOP_LEFT)
+        val topRight = radius(TOP_RIGHT)
+        val bottomRight = radius(BOTTOM_RIGHT)
+        val bottomLeft = radius(BOTTOM_LEFT)
         val left = floor(visible.left)
         val top = floor(visible.top)
         val right = ceil(visible.right)

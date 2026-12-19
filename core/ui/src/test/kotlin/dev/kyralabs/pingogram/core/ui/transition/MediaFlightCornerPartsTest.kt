@@ -45,7 +45,10 @@ class MediaFlightCornerPartsTest {
             set(*radii)
             assertEquals(4, parts.count)
             assertArrayEquals(radii, parts.radii, "radii of ${radii.toList()}")
-            val (a, b, c, d) = parts.clips.toList()
+            val a = parts.clips[0]
+            val b = parts.clips[1]
+            val c = parts.clips[2]
+            val d = parts.clips[3]
             assertEquals(listOf(10f, 20f), listOf(a.left, a.top))
             assertEquals(listOf(311f, 20f), listOf(b.right, b.top))
             assertEquals(listOf(311f, 421f), listOf(c.right, c.bottom))
