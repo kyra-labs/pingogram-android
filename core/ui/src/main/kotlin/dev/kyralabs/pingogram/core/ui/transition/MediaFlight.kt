@@ -1,0 +1,133 @@
+package dev.kyralabs.pingogram.core.ui.transition
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+
+/** Where a [MediaFlight] is. */
+enum class MediaFlightPhase {
+    /** No media is away from its bubble: nothing follows the flight. */
+    Idle,
+
+    /** On its way from the bubble to the viewer. */
+    Opening,
+
+    /** At the viewer, at rest or held by the finger. */
+    Open,
+
+    /** On its way back to the bubble. */
+    Closing,
+}
+
+/**
+ * The motion scheme's springs a flight runs on (`docs/DESIGN_SYSTEM.md` §5.1): [spatial] for the photo both ways,
+ * [scrimIn] and [scrimOut] for the scrim and what fades with it.
+ */
+@Immutable
+data class MediaFlightSpecs(
+    val spatial: FiniteAnimationSpec<Float>,
+    val scrimIn: FiniteAnimationSpec<Float>,
+    val scrimOut: FiniteAnimationSpec<Float>,
+)
+
+/**
+ * One media's way between its bubble and the viewer (`docs/adr/0053-media-viewer-flight.md`): a progress from the
+ * bubble (0) to the viewer (1) on a spatial spring, the scrim's alpha beside it, and the finger's hold. Both ends are
+ * asked for in every frame, so a bubble that scrolls or a window that resizes mid-flight is followed. Followers read
+ * it in the draw phase ([frame], [scrim]); nothing composes for a flight.
+ */
+@Stable
+class MediaFlight {
+    private val progress = Animatable(0f)
+    private val scrimAlpha = Animatable(0f)
+    private var bubble: () -> MediaFlightEnd? = { null }
+    private var viewer: () -> MediaFlightEnd? = { null }
+
+    var phase by mutableStateOf(MediaFlightPhase.Idle)
+        private set
+
+    /** The finger's hold on the viewer's photo; a closing flight leaves from it. */
+    var hold by mutableStateOf(MediaFlightHold.None)
+
+    /**
+     * Whether a closing media has reached its bubble: from then the bubble draws its own media again under the
+     * flight, so the spring's overshoot uncovers the same picture.
+     */
+    var landed by mutableStateOf(false)
+        private set
+
+    /** The scrim's alpha, and that of what fades with it. */
+    val scrim: Float get() = scrimAlpha.value
+
+    /**
+     * Flies from [bubble] to [viewer] and returns at rest, [MediaFlightPhase.Open]. Without a bubble to leave from
+     * there is no flight: the media is at the viewer at once and only the scrim fades in.
+     */
+    suspend fun open(
+        bubble: () -> MediaFlightEnd?,
+        viewer: () -> MediaFlightEnd?,
+        specs: MediaFlightSpecs,
+    ) {
+        this.bubble = bubble
+        this.viewer = viewer
+        landed = false
+        hold = MediaFlightHold.None
+        phase = MediaFlightPhase.Opening
+        coroutineScope {
+            launch { scrimAlpha.animateTo(1f, specs.scrimIn) }
+            val travel = travel()
+            if (travel == null) progress.snapTo(1f) else progress.animateTo(1f, mediaFlightSpec(specs.spatial, travel))
+        }
+        phase = MediaFlightPhase.Open
+    }
+
+    /**
+     * Flies back to the bubble, from where the finger holds the photo, starting at [initialVelocity] (in progress per
+     * second), and returns [MediaFlightPhase.Idle]. Without a bubble to land on only the scrim fades out. A flight
+     * that is not open has nothing to close.
+     */
+    suspend fun close(
+        specs: MediaFlightSpecs,
+        initialVelocity: Float = 0f,
+    ) {
+        if (phase == MediaFlightPhase.Idle) return
+        phase = MediaFlightPhase.Closing
+        coroutineScope {
+            launch { scrimAlpha.animateTo(0f, specs.scrimOut) }
+            val travel = travel()
+            if (travel != null) {
+                progress.animateTo(0f, mediaFlightSpec(specs.spatial, travel), initialVelocity) {
+                    if (value <= 0f) landed = true
+                }
+            }
+        }
+        progress.snapTo(0f)
+        phase = MediaFlightPhase.Idle
+        hold = MediaFlightHold.None
+        landed = false
+    }
+
+    /**
+     * Writes where the media is now into [into]; false when there is nothing to follow: no flight, or an end that is
+     * not laid out.
+     */
+    internal fun frame(into: MediaFlightFrame): Boolean {
+        val from = bubble()
+        val to = viewer()
+        val flying = phase != MediaFlightPhase.Idle && from != null && to != null
+        if (flying) into.set(from, to.held(hold), progress.value)
+        return flying
+    }
+
+    private fun travel(): Float? {
+        val from = bubble()
+        val to = viewer()
+        return if (from != null && to != null) mediaFlightTravel(from, to.held(hold)) else null
+    }
+}
