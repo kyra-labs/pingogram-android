@@ -214,7 +214,7 @@ private fun ProfileTitle(
 
 /**
  * The avatar at [MaterialTheme.sizes]' `avatarProfile`, clipped to the shape that morphs while [collapsing], with the
- * header's background emoji as a pattern beside it ([rememberBackgroundPattern]).
+ * header's background emoji as a pattern beside it, where there is one ([rememberPatternInk]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -226,30 +226,43 @@ private fun ProfileAvatar(
     val size = MaterialTheme.sizes.avatarProfile
     val start = header.avatarShape.rememberPolygon(size)
     val shape = rememberMorphShape(start, MaterialShapes.Cookie9Sided, morphed = collapsing)
+    val renderer = LocalCustomEmoji.current
+    val ink = rememberPatternInk(header)
+    val pattern =
+        if (renderer != null && ink != null) {
+            Modifier.customEmojiPattern(renderer, header.backgroundEmojiId, ink)
+        } else {
+            Modifier
+        }
     Avatar(
         photo = header.photo,
         name = name,
         id = header.userId,
         size = size,
         shape = header.avatarShape,
-        modifier = rememberBackgroundPattern(header).clip(shape),
+        modifier = pattern.clip(shape),
         placeholderIcon = header.placeholderIcon,
         contentDescription = stringResource(R.string.profile_photo_description, name),
     )
 }
 
 /**
- * The header's background emoji (td_api.tl `profile_background_custom_emoji_id`) as a pattern beside the avatar, in
- * the ink of its profile color's hue (§13.12, owner decision 2026-12-19): decorative, within the avatar's height, so
- * never behind the name, the status or the pills. Nothing without a profile color, the emoji, or a renderer (previews).
+ * The color of the header's background emoji pattern (td_api.tl `profile_background_custom_emoji_id`) beside the
+ * avatar: the ink of its profile color's hue (§13.12, owner decision 2026-12-19). The pattern is decorative and stays
+ * within the avatar's height, so never behind the name, the status or the pills. Null without a profile color or the
+ * emoji: no pattern.
  */
 @Composable
-private fun rememberBackgroundPattern(header: ProfileHeader): Modifier {
-    val renderer = LocalCustomEmoji.current
-    if (renderer == null || header.backgroundEmojiId == 0L || header.profileColor < 0) return Modifier
-    val ink = profileHue(header.profileColor).ink
-    val color = remember(ink) { ColorProducer { ink } }
-    return Modifier.customEmojiPattern(renderer, header.backgroundEmojiId, color)
+private fun rememberPatternInk(header: ProfileHeader): ColorProducer? {
+    val ink =
+        if (header.backgroundEmojiId == 0L ||
+            header.profileColor < 0
+        ) {
+            null
+        } else {
+            profileHue(header.profileColor).ink
+        }
+    return remember(ink) { ink?.let { color -> ColorProducer { color } } }
 }
 
 /**
