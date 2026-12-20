@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -84,6 +85,18 @@ abstract class MediaFlightSceneTest {
     /** Whether a second bubble, for [OTHER_MESSAGE], is in the composition. */
     protected var otherBubbleShown by mutableStateOf(false)
 
+    /** What the bubble draws over its media: a box of this colour at [overlayAt], marked for the flight; null: none. */
+    protected var overlayColour by mutableStateOf<Color?>(null)
+
+    /** Where the overlay is, in the bubble's own pixels. */
+    protected var overlayAt = OVERLAY_START
+
+    /** Whether the overlay sits in a box with a layer of its own, between the bubble and itself. */
+    protected var overlayLayered = false
+
+    /** A box of this colour marked for the flight like the overlay, but outside any bubble; null: none. */
+    protected var outsideOverlayColour by mutableStateOf<Color?>(null)
+
     private var withHost = true
     private var withPageMarker = true
     private var withBars = false
@@ -135,8 +148,10 @@ abstract class MediaFlightSceneTest {
                                 BUBBLE.height.toInt().dp(),
                             ).mediaOriginPicture { bubblePicture },
                     )
+                    overlayColour?.let { Overlay(it) }
                 }
             }
+            outsideOverlayColour?.let { OutsideOverlay(it) }
             if (otherBubbleShown) {
                 Box(
                     Modifier
@@ -154,17 +169,7 @@ abstract class MediaFlightSceneTest {
             }
             // The conversation's message area; its bars are drawn in the strips its padding keeps clear,
             // over the bubbles and below the flight.
-            if (withBars) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .sharedMediaViewport(PaddingValues(top = BAR_TOP.dp(), bottom = BAR_BOTTOM.dp()))
-                        .drawBehind {
-                            drawRect(BAR, Offset.Zero, Size(size.width, BAR_TOP.toFloat()))
-                            drawRect(BAR, Offset(0f, size.height - BAR_BOTTOM), Size(size.width, BAR_BOTTOM.toFloat()))
-                        },
-                )
-            }
+            if (withBars) Bars()
             if (withHost) MediaFlightHost(flight)
             Box(
                 Modifier
@@ -176,6 +181,51 @@ abstract class MediaFlightSceneTest {
                 if (withPageMarker) Box(Modifier.size(1.dp()).mediaFlightPagePicture { pageShown })
                 Box(Modifier.size(1.dp()).mediaOriginPicture { pageOriginPicture })
             }
+        }
+    }
+
+    @Composable
+    private fun Bars() {
+        val density = LocalDensity.current
+
+        fun Int.dp() = with(density) { toDp() }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .sharedMediaViewport(PaddingValues(top = BAR_TOP.dp(), bottom = BAR_BOTTOM.dp()))
+                .drawBehind {
+                    drawRect(BAR, Offset.Zero, Size(size.width, BAR_TOP.toFloat()))
+                    drawRect(BAR, Offset(0f, size.height - BAR_BOTTOM), Size(size.width, BAR_BOTTOM.toFloat()))
+                },
+        )
+    }
+
+    @Composable
+    private fun OutsideOverlay(colour: Color) {
+        val density = LocalDensity.current
+
+        fun Float.dp() = with(density) { toInt().toDp() }
+        Box(
+            Modifier
+                .offset { IntOffset(OUTSIDE.left.toInt(), OUTSIDE.top.toInt()) }
+                .size(OUTSIDE.width.dp(), OUTSIDE.height.dp())
+                .mediaOriginOverlay()
+                .background(colour),
+        )
+    }
+
+    @Composable
+    private fun Overlay(colour: Color) {
+        val density = LocalDensity.current
+
+        fun Float.dp() = with(density) { toInt().toDp() }
+        Box(
+            Modifier
+                .offset { IntOffset(overlayAt.left.toInt(), overlayAt.top.toInt()) }
+                .size(overlayAt.width.dp(), overlayAt.height.dp())
+                .then(if (overlayLayered) Modifier.graphicsLayer {} else Modifier),
+        ) {
+            Box(Modifier.fillMaxSize().mediaOriginOverlay().background(colour))
         }
     }
 
@@ -257,6 +307,9 @@ abstract class MediaFlightSceneTest {
         const val BAR_BOTTOM = 100
         const val TOLERANCE = 2f / 255f
         val BUBBLE = Rect(40f, 100f, 160f, 190f)
+        val OVERLAY_START = Rect(10f, 10f, 40f, 30f)
+        val OVERLAY_CENTRED = Rect(45f, 35f, 75f, 55f)
+        val OUTSIDE = Rect(350f, 20f, 380f, 40f)
         val OTHER_BUBBLE = Rect(200f, 690f, 360f, 780f)
         val PAGE = Rect(50f, 150f, 350f, 650f)
         val BACKGROUND = Color.Blue
