@@ -38,6 +38,7 @@ class MediaFlightTest {
     private val scrims = mutableListOf<Float>()
     private val covers = mutableListOf<Boolean>()
     private val arrivals = mutableListOf<Boolean>()
+    private val uncovereds = mutableListOf<Boolean>()
     private var onFrame: () -> Unit = {}
 
     @Test
@@ -204,6 +205,90 @@ class MediaFlightTest {
         assertFalse(flight.coversBelow)
     }
 
+    @Test
+    fun `an opening that is told to leave from the bubble snaps there from a way back in progress`() {
+        run {
+            flight.open(::bubble, ::viewer, specs)
+            tops.clear()
+            val closing = launch { flight.close(specs) }
+            launch {
+                while (tops.size < INTERRUPT_AT_FRAME) yield()
+                tops.add(Float.NaN)
+                // The driver cancels the run it replaces before it starts the next.
+                closing.cancel()
+                flight.open(::bubble, ::viewer, specs, fromBubble = true)
+            }
+        }
+
+        val at = tops.indexOf(Float.NaN)
+        tops.removeAt(at)
+        assertTrue(abs(tops[at - 1] - BUBBLE.picture.top) > TRAVEL / 10, "not away from the bubble: $tops")
+        assertEquals(BUBBLE.picture.top, tops[at], 0.01f)
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertEquals(VIEWER.picture.top, tops.last(), 1f)
+    }
+
+    @Test
+    fun `an opening that is not told to leave from the bubble goes on from where a way back is`() {
+        run {
+            flight.open(::bubble, ::viewer, specs)
+            tops.clear()
+            launch { flight.close(specs) }
+            launch {
+                while (tops.size < INTERRUPT_AT_FRAME) yield()
+                tops.add(Float.NaN)
+                flight.open(::bubble, ::viewer, specs)
+            }
+        }
+
+        val at = tops.indexOf(Float.NaN)
+        tops.removeAt(at)
+        assertTrue(abs(tops[at] - tops[at - 1]) < TRAVEL / 10, "jumped: ${tops[at - 1]} to ${tops[at]}")
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+    }
+
+    @Test
+    fun `an opening that is told to leave from the bubble snaps there from the viewer too`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        tops.clear()
+
+        run { flight.open(::bubble, ::viewer, specs, fromBubble = true) }
+
+        assertEquals(BUBBLE.picture.top, tops.first(), 0.01f)
+        assertEquals(VIEWER.picture.top, tops.last(), 1f)
+    }
+
+    @Test
+    fun `the screen below is not uncovered while idle, opening or open`() {
+        assertFalse(flight.uncovered)
+
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertTrue(uncovereds.isNotEmpty() && uncovereds.none { it }, "uncovered while opening: $uncovereds")
+        assertFalse(flight.uncovered)
+    }
+
+    @Test
+    fun `the screen below is uncovered only while closing and once the scrim has reached zero`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        phases.clear()
+        scrims.clear()
+        uncovereds.clear()
+
+        run { flight.close(specs) }
+
+        phases.indices.forEach { frame ->
+            val expected = phases[frame] == MediaFlightPhase.Closing && scrims[frame] <= 0f
+            assertEquals(expected, uncovereds[frame], "frame $frame: ${phases[frame]}, scrim ${scrims[frame]}")
+        }
+        val covered = phases.indices.count { phases[it] == MediaFlightPhase.Closing && scrims[it] > 0f }
+        assertTrue(covered > 0, "the scrim was gone in the first frame: $scrims")
+        val seen = phases.indices.count { uncovereds[it] }
+        println("closing: ${phases.size} frames, $covered with a scrim, $seen uncovered while closing")
+        assertTrue(seen > 0, "never uncovered while closing: ${phases.size} frames, scrims $scrims")
+        assertFalse(flight.uncovered)
+    }
+
     private fun bubble() = bubbleRect?.let { MediaFlightEnd(it) }
 
     private fun viewer() = MediaFlightEnd(VIEWER.picture)
@@ -226,6 +311,7 @@ class MediaFlightTest {
                     scrims += flight.scrim
                     covers += flight.coversBelow
                     arrivals += flight.arrived
+                    uncovereds += flight.uncovered
                     if (flight.frame(into)) tops += into.picture.top
                     onFrame()
                 }
