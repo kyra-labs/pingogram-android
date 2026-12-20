@@ -257,8 +257,9 @@ private val RAIL_HEADER_START_PADDING = 20.dp
  * their bounds as one comes and the other goes, on the motion scheme's springs, each fading on the effects springs.
  * Without the transform (reduced motion) it fades in and out; it fades as the user switches to another tab too.
  *
- * Hidden, the slot keeps the size the button had (per [sizeKey]), so the bar or the rail around it never moves. Whenever
- * [startKey] changes, the button takes [shown] at once, without fading: at a start, nothing showed before to fade from.
+ * Hidden, the slot keeps the size the button had (per [sizeKey]), so the bar or the rail around it never moves.
+ * Whenever [startKey] changes, the button takes [shown] at once, without fading: at a start, nothing showed before to
+ * fade from.
  *
  * Only a slot that was placed takes part in the transform and in the semantics tree: `NavigationSuiteScaffold`
  * composes its primary action a second time for navigation bars and never places that copy beside a rail, and a
