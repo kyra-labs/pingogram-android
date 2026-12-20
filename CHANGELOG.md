@@ -30,6 +30,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The profile page has more room around its header and its music, and round back, call and menu buttons like the
   other pages.
 - The navigation bar and its New chat button are in place as the app opens, rather than fading in.
+- On a narrow phone, the Chats header's buttons that don't fit move into a "More options" menu instead of
+  crowding the title.
 
 ## [2.8.0] - 2026-12-19
 

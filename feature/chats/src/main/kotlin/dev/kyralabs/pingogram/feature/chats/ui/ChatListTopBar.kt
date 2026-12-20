@@ -135,9 +135,10 @@ internal fun ChatListScreenTopBar(
  *   the connection pill ([ConnectionPill]) in its place (`REQUIREMENTS.md` FR-L5).
  * - **Collapsed**: "Chats" in `titleLargeEmphasized` on the dense bar's height (`sizes.denseTopAppBar`, §7); the
  *   status line goes, and while not connected one line says the connection's state.
- * - **Actions**: the archive while its row is hidden ([ChatListTopBarState.hiddenArchive]), Mentions & replies
- *   ([HeaderMentionsButton]), the proxy while one is on ([HeaderProxyButton]), search ([HeaderSearchButton]) and the
- *   signed-in user's avatar ([HeaderAccountButton]), from [actions].
+ * - **Actions**: the buttons that come and go ([HeaderButtons]: the archive while its row is hidden, Mentions &
+ *   replies, Drafts, Unanswered, Downloads and the proxy, those that do not fit in an overflow menu), then search
+ *   ([HeaderSearchButton]) and the signed-in user's avatar ([HeaderAccountButton]), from [actions], which never go
+ *   into the menu.
  *
  * The bar keeps the window margin ([windowMargin]): on medium and wider windows its title lines up with the rows'
  * content. In selection mode it shows how many chats are selected, with a button that clears the selection, no
@@ -203,15 +204,7 @@ internal fun ChatListTopBar(
                 navigationIcon = { if (selectedCount != null) ClearSelectionButton(onClearSelection) },
                 actions = {
                     if (selectedCount == null) {
-                        state.hiddenArchive?.let { HiddenArchiveButton(it, onOpenArchive) }
-                        HeaderMentionsButton(summary, { actions?.openMentions?.invoke() }, onMarkAllMentionsRead)
-                        if (LocalChatSwipes.current.draftsButton) {
-                            HeaderDraftsButton(summary, onClick = { actions?.openDrafts?.invoke() })
-                        }
-                        HeaderUnansweredButton(summary, onClick = { actions?.openUnanswered?.invoke() })
-                        HeaderDownloadsButton(onClick = { actions?.openDownloads?.invoke() })
-                        // Just before search, so the buttons that come and go before it never move it.
-                        if (state.throughProxy) HeaderProxyButton(onClick = { actions?.openProxies?.invoke() })
+                        HeaderButtons(state, summary, actions, onOpenArchive, onMarkAllMentionsRead)
                         HeaderSearchButton(actions)
                         HeaderAccountButton(summary, actions)
                     }
@@ -315,7 +308,7 @@ private fun SelectionTitle(
  * badge, muted beside the chats' `primary` ones as the row's is. Screen readers hear "Archived chats, 2 unread chats".
  */
 @Composable
-private fun HiddenArchiveButton(
+internal fun HiddenArchiveButton(
     archive: ArchiveEntry,
     onClick: () -> Unit,
 ) {

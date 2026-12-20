@@ -27,6 +27,8 @@
     <string name="chat_list_proxy_on">Proxy on</string>
     <!-- Screen readers, what a double tap on that button does: it opens Settings → Data and storage → Proxy. -->
     <string name="chat_list_proxy_open">open proxy settings</string>
+    <!-- The Chats header's overflow button: opens the menu of the buttons that do not fit in the bar. -->
+    <string name="chat_list_more_options">More options</string>
     <!-- The connection pill under the title while not connected. -->
     <string name="chat_list_waiting_for_network">Waiting for network…</string>
     <string name="chat_list_connecting_to_proxy">Connecting to proxy…</string>

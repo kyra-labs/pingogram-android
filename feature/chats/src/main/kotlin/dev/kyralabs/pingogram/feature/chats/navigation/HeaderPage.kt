@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,13 +29,24 @@ internal enum class HeaderPage { CatchUp, Mentions, Drafts, Unanswered, Download
  */
 private object HeaderPages {
     private var opening by mutableStateOf<HeaderPage?>(null)
+    private var openedFromMenu by mutableStateOf<HeaderPage?>(null)
     private val composed = mutableStateMapOf<HeaderPage, Int>()
 
-    fun opening(page: HeaderPage) {
+    fun opening(
+        page: HeaderPage,
+        fromMenu: Boolean,
+    ) {
         opening = page
+        openedFromMenu = page.takeIf { fromMenu }
     }
 
     fun isShared(page: HeaderPage): Boolean = opening == page || page in composed
+
+    /** Whether [page]'s button shares its bounds: while it opens or shows, unless it was opened from the menu. */
+    fun isSharedByButton(page: HeaderPage): Boolean = isShared(page) && openedFromMenu != page
+
+    /** The page opened from the header's overflow menu, while it opens or shows. */
+    fun sharedByMenu(): HeaderPage? = openedFromMenu?.takeIf(::isShared)
 
     fun enter(page: HeaderPage) {
         composed[page] = (composed[page] ?: 0) + 1
@@ -48,15 +60,16 @@ private object HeaderPages {
 }
 
 /**
- * [onClick] for [page]'s header button: it marks the page as opening first, so the button shares its bounds from the
- * page's first frame.
+ * [onClick] for [page]'s header button, or its item in the header's overflow menu ([fromMenu]): it marks the page as
+ * opening first, so the button, or "More options" for the menu, shares its bounds from the page's first frame.
  */
 internal fun opensHeaderPage(
     page: HeaderPage,
     onClick: () -> Unit,
+    fromMenu: Boolean = false,
 ): () -> Unit =
     {
-        HeaderPages.opening(page)
+        HeaderPages.opening(page, fromMenu)
         onClick()
     }
 
@@ -67,8 +80,20 @@ internal fun Modifier.headerButtonTransform(page: HeaderPage): Modifier =
         page,
         shape = CircleShape,
         counterpartShape = FullBleedShape,
-        enabled = HeaderPages.isShared(page),
+        enabled = HeaderPages.isSharedByButton(page),
     )
+
+/**
+ * The side of a page's container transform on the header's "More options", while a page opened from its overflow
+ * menu opens or shows: the page grows out of it and shrinks back into it, as out of its own button.
+ */
+@Composable
+internal fun Modifier.headerMenuTransform(): Modifier {
+    val page = HeaderPages.sharedByMenu() ?: return this
+    return key(page) {
+        containerTransform(page, shape = CircleShape, counterpartShape = FullBleedShape)
+    }
+}
 
 /** [page]'s own side: a whole screen, laid out once at its size and revealed as it grows, as search is. */
 @Composable
