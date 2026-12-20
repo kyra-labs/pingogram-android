@@ -33,16 +33,39 @@ data class MediaFlightEnd(
     val corners: MediaFlightCorners = MediaFlightCorners.Square,
 )
 
-/** The finger's hold on the viewer's photo in a back gesture or a swipe: moved by [offset], scaled by [scale]. */
+/**
+ * The finger's hold on the viewer's photo in a back gesture or a swipe: moved by [offset], scaled by [scale], with
+ * the scrim and what fades with it at [scrim] of their alpha. [velocity] is the finger's as it lets go, in pixels per
+ * second: a closing flight leaves with it.
+ */
 @Immutable
 data class MediaFlightHold(
     val offset: Offset,
     val scale: Float,
+    val scrim: Float = 1f,
+    val velocity: Offset = Offset.Zero,
 ) {
+    /** Whether the photo is anywhere but where the viewer lays it out. */
+    val moves: Boolean get() = offset != Offset.Zero || scale != 1f
+
     companion object {
         /** The photo as the viewer lays it out. */
         val None = MediaFlightHold(Offset.Zero, 1f)
     }
+}
+
+/**
+ * The velocity a flight back from [held] to [bubble] starts at, in progress per second, for a finger that let go at
+ * [MediaFlightHold.velocity]: its part along the way to the bubble. Never away from the bubble: a throw the other way
+ * starts the flight at rest, so the progress does not pass the viewer's end.
+ */
+internal fun MediaFlightHold.thrownTowards(
+    bubble: MediaFlightEnd,
+    held: MediaFlightEnd,
+): Float {
+    val way = bubble.picture.center - held.picture.center
+    val length = way.getDistanceSquared()
+    return if (length <= 0f) 0f else min(0f, -(velocity.x * way.x + velocity.y * way.y) / length)
 }
 
 /** This end as the finger holds it: scaled about the picture's centre, then moved. Its corners stay. */

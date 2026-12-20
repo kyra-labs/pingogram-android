@@ -101,9 +101,13 @@ internal class MediaFlightPageNode(
         }
     }
 
-    /** The content at the flight's frame while it opens or closes; as it is laid out while the flight rests open. */
+    /**
+     * The content at the flight's frame while it opens or closes or the finger holds it; as it is laid out while the
+     * flight rests open.
+     */
     private fun ContentDrawScope.drawFollowing(flight: MediaFlight) {
-        val placed = coordinates?.takeIf { flight.phase != MediaFlightPhase.Open && flight.frame(follower.frame) }
+        val moving = flight.phase != MediaFlightPhase.Open || flight.hold.moves
+        val placed = coordinates?.takeIf { moving && flight.frame(follower.frame) }
         if (placed == null) {
             drawContent()
         } else {

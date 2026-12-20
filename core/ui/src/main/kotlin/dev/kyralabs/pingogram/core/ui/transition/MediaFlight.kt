@@ -86,11 +86,11 @@ class MediaFlight {
     var landed by mutableStateOf(false)
         private set
 
-    /** The scrim's alpha. */
-    val scrim: Float get() = scrimAlpha.value
+    /** The scrim's alpha: the flight's own, less what the finger's [hold] takes of it. */
+    val scrim: Float get() = scrimAlpha.value * hold.scrim
 
     /** The alpha of the viewer's controls: the scrim's while a media is [away], so they come in with it; else 1. */
-    val fade: Float get() = if (away == null) 1f else scrimAlpha.value
+    val fade: Float get() = if (away == null) 1f else scrim
 
     /**
      * Sends message [messageId]'s media off to the viewer, in the caller's frame. False, and nothing changed, without
@@ -141,8 +141,8 @@ class MediaFlight {
     }
 
     /**
-     * Flies back to the bubble, from where the finger holds the photo, starting at [initialVelocity] (in progress per
-     * second), and returns [MediaFlightPhase.Idle]. Without a bubble to land on only the scrim fades out. A flight
+     * Flies back to the bubble, from where the finger holds the photo and with the velocity it let go at, added to
+     * [initialVelocity] (in progress per second), and returns [MediaFlightPhase.Idle]. Without a bubble to land on only the scrim fades out. A flight
      * that is not open has nothing to close.
      */
     suspend fun close(
@@ -153,9 +153,11 @@ class MediaFlight {
         phase = MediaFlightPhase.Closing
         coroutineScope {
             launch { scrimAlpha.animateTo(0f, specs.scrimOut) }
-            val travel = travel()
-            if (travel != null) {
-                progress.animateTo(0f, mediaFlightSpec(specs.spatial, travel), initialVelocity) {
+            val from = bubble()
+            val to = viewer()?.held(hold)
+            if (from != null && to != null) {
+                val spec = mediaFlightSpec(specs.spatial, mediaFlightTravel(from, to))
+                progress.animateTo(0f, spec, initialVelocity + hold.thrownTowards(from, to)) {
                     if (value <= 0f && !landed) {
                         // From here the bubble's very picture flies, where it has one: the flight's last frames and
                         // the bubble, which draws its own again, are the same pixels.
