@@ -471,6 +471,14 @@
     <string name="photo_editor_zoom_in">Zoom in</string>
     <string name="photo_editor_zoom_out">Zoom out</string>
     <!-- The photo editor: its screen -->
+    <string name="photo_editor_title">Edit photo</string>
+    <string name="photo_editor_close">Close</string>
+    <string name="photo_editor_undo">Undo</string>
+    <string name="photo_editor_redo">Redo</string>
+    <string name="photo_editor_done">Done</string>
+    <string name="photo_editor_opening">Opening the photo</string>
+    <string name="photo_editor_missing">This photo isn\'t available anymore</string>
+    <string name="photo_editor_unreadable">Couldn\'t open this photo</string>
     <string name="photo_editor_crop">Crop</string>
     <string name="photo_editor_draw">Draw</string>
     <!-- A crop ratio's button for screen readers: "Ratio 4 : 3", "Ratio Free" -->
