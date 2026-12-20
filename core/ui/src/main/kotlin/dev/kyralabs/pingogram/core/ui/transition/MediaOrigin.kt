@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.ui.transition
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequesterModifierNode
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
@@ -58,7 +59,8 @@ internal class MediaOriginNode(
 ) : Modifier.Node(),
     DrawModifierNode,
     LayoutAwareModifierNode,
-    CompositionLocalConsumerModifierNode {
+    CompositionLocalConsumerModifierNode,
+    FocusRequesterModifierNode {
     private var flight: MediaFlight? = null
     private var coordinates: LayoutCoordinates? = null
 

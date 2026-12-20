@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.ui.transition
 
+import androidx.compose.ui.focus.requestFocus
 import androidx.compose.ui.geometry.Rect
 import dev.kyralabs.pingogram.core.ui.trace.OverlayTrace
 import kotlinx.coroutines.CoroutineScope
@@ -40,9 +41,10 @@ internal class MediaFlightDriver(
             // Undispatched: the flight is on its way before the frame of the tap is drawn.
             run =
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    // Both ends follow the message that is away: the viewer may page to another before it closes.
                     flight.open(
-                        bubble = { flight.origins[messageId]?.end() },
-                        viewer = { flight.page?.end() ?: flight.origins[messageId]?.end()?.fittedIn(bounds) },
+                        bubble = { awayOrigin()?.end() },
+                        viewer = { flight.page?.end() ?: awayOrigin()?.end()?.fittedIn(bounds) },
                         specs = specs,
                     )
                     OverlayTrace.end(OverlayTrace.ENTER)
@@ -51,12 +53,38 @@ internal class MediaFlightDriver(
         return leaves
     }
 
+    /**
+     * Sends the media that is away back to the bubble of its message, from where it is, and calls [onLanded] in the
+     * frame the flight ends: the bubble draws its own media again from the landing. Keyboard focus goes to that
+     * bubble now. False, and the flight just ends ([drop]), without a bubble that shows that message or with reduced
+     * motion: the viewer then goes out as any overlay.
+     */
+    fun land(onLanded: () -> Unit): Boolean {
+        val origin = awayOrigin()?.takeUnless { reducedMotion }
+        val specs = specs
+        val lands = origin != null && specs != null && origin.end() != null
+        if (origin != null && specs != null && lands) {
+            run?.cancel()
+            OverlayTrace.end(OverlayTrace.ENTER)
+            OverlayTrace.begin(OverlayTrace.EXIT)
+            origin.requestFocus()
+            run =
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    flight.close(specs)
+                    clear()
+                    OverlayTrace.end(OverlayTrace.EXIT)
+                    onLanded()
+                }
+        } else {
+            drop()
+        }
+        return lands
+    }
+
     /** Ends the flight where it is: the bubble draws its media again at once, and the scrim is gone. */
     fun drop() {
         if (flight.away == null) return
-        flight.away = null
-        flight.still = null
-        flight.page = null
+        clear()
         OverlayTrace.end(OverlayTrace.ENTER)
         val running = run
         run = null
@@ -64,5 +92,13 @@ internal class MediaFlightDriver(
             running?.cancelAndJoin()
             flight.reset()
         }
+    }
+
+    private fun awayOrigin(): MediaOriginNode? = flight.away?.let { flight.origins[it] }
+
+    private fun clear() {
+        flight.away = null
+        flight.still = null
+        flight.page = null
     }
 }

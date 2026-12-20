@@ -95,6 +95,12 @@ class MediaFlight {
      */
     fun depart(messageId: Long): Boolean = driver?.depart(messageId) == true
 
+    /**
+     * Sends the media that is away back to its bubble and calls [onLanded] in the frame it has landed. False, and the
+     * flight just ends, without a bubble that shows it or with reduced motion.
+     */
+    fun land(onLanded: () -> Unit): Boolean = driver?.land(onLanded) == true
+
     /** Ends a flight that [depart] started where it is: the bubble draws its media again at once. */
     fun drop() {
         driver?.drop()

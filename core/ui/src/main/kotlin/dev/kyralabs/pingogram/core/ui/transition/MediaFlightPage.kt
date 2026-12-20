@@ -21,10 +21,11 @@ import androidx.compose.ui.unit.toSize
 
 /**
  * The media box of the viewer's page for message [messageId], laid out where the media rests in the viewer
- * (`docs/adr/0053-media-viewer-flight.md`, decision 3). It is where that message's flight ends, and while the flight is
- * on its way the box draws its content at the flight's frame, in the draw phase: nothing is measured to moving bounds.
- * Until it has a picture to draw ([mediaFlightPagePicture], or the very bitmap that is flying) it draws nothing and
- * the host's still flies; from then it flies itself and the still stops. Without a flight for it, it changes nothing.
+ * (`docs/adr/0053-media-viewer-flight.md`, decisions 3 and 4). It is where that message's flight ends, and while the
+ * flight is on its way, in or out, the box draws its content at the flight's frame, in the draw phase: nothing is
+ * measured to moving bounds. Until it has a picture to draw ([mediaFlightPagePicture], or the very bitmap that is
+ * flying) it draws nothing and the host's still flies; from then it flies itself and the still stops. Without a flight
+ * for it, it changes nothing.
  */
 fun Modifier.mediaFlightPage(messageId: Long): Modifier = this then MediaFlightPageElement(messageId)
 
@@ -81,9 +82,9 @@ internal class MediaFlightPageNode(
         }
     }
 
-    /** The content at the flight's frame while it opens; as it is laid out once the flight is at rest. */
+    /** The content at the flight's frame while it opens or closes; as it is laid out while the flight rests open. */
     private fun ContentDrawScope.drawFollowing(flight: MediaFlight) {
-        val placed = coordinates?.takeIf { flight.phase == MediaFlightPhase.Opening && flight.frame(follower.frame) }
+        val placed = coordinates?.takeIf { flight.phase != MediaFlightPhase.Open && flight.frame(follower.frame) }
         if (placed == null) {
             drawContent()
         } else {

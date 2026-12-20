@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.navigation.NavBackStackEntry
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHost
 
@@ -20,3 +21,12 @@ internal fun OverlayFlight(
     }
     MediaFlightHost(flight)
 }
+
+/**
+ * The alpha [entry] is drawn at, [alpha] until its media has landed. Read as it is drawn: nothing of the overlay is
+ * in the frame its media lands in, whenever its content leaves the composition.
+ */
+internal fun OverlayNavigator.drawnAlpha(
+    entry: NavBackStackEntry,
+    alpha: Float,
+): Float = if (carriage(entry) == OverlayCarriage.Landed) 0f else alpha

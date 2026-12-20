@@ -59,6 +59,9 @@ abstract class MediaFlightSceneTest {
 
     protected val flight = MediaFlight()
 
+    /** What the second bubble's picture is: filled with [OTHER_BUBBLE_PICTURE]. */
+    protected var otherBubblePicture: ImageBitmap? = filled(OTHER_BUBBLE_PICTURE)
+
     /** What the bubble's picture is: filled with [BUBBLE_PICTURE] unless a test changes it. */
     protected var bubblePicture: ImageBitmap? = filled(BUBBLE_PICTURE)
 
@@ -70,6 +73,12 @@ abstract class MediaFlightSceneTest {
 
     /** A picture the page's own origin-picture marker returns, to take over with the flying bitmap itself. */
     protected var pageOriginPicture: ImageBitmap? = null
+
+    /** Whether the bubble of [MESSAGE] is in the composition. */
+    protected var bubbleShown by mutableStateOf(true)
+
+    /** Whether a second bubble, for [OTHER_MESSAGE], is in the composition. */
+    protected var otherBubbleShown by mutableStateOf(false)
 
     private var withHost = true
     private var withPageMarker = true
@@ -104,20 +113,37 @@ abstract class MediaFlightSceneTest {
 
         fun Int.dp() = with(density) { toDp() }
         Box(Modifier.size(SCENE_WIDTH.dp(), SCENE_HEIGHT.dp()).background(BACKGROUND).testTag(SCENE)) {
-            Box(
-                Modifier
-                    .offset { IntOffset(BUBBLE.left.toInt(), BUBBLE.top.toInt()) }
-                    .size(BUBBLE.width.toInt().dp(), BUBBLE.height.toInt().dp())
-                    .mediaOrigin(MESSAGE, RoundedCornerShape(0))
-                    .background(BUBBLE_OWN),
-            ) {
+            if (bubbleShown) {
                 Box(
                     Modifier
-                        .size(
-                            BUBBLE.width.toInt().dp(),
-                            BUBBLE.height.toInt().dp(),
-                        ).mediaOriginPicture { bubblePicture },
-                )
+                        .offset { IntOffset(BUBBLE.left.toInt(), BUBBLE.top.toInt()) }
+                        .size(BUBBLE.width.toInt().dp(), BUBBLE.height.toInt().dp())
+                        .mediaOrigin(MESSAGE, RoundedCornerShape(0))
+                        .background(BUBBLE_OWN),
+                ) {
+                    Box(
+                        Modifier
+                            .size(
+                                BUBBLE.width.toInt().dp(),
+                                BUBBLE.height.toInt().dp(),
+                            ).mediaOriginPicture { bubblePicture },
+                    )
+                }
+            }
+            if (otherBubbleShown) {
+                Box(
+                    Modifier
+                        .offset { IntOffset(OTHER_BUBBLE.left.toInt(), OTHER_BUBBLE.top.toInt()) }
+                        .size(OTHER_BUBBLE.width.toInt().dp(), OTHER_BUBBLE.height.toInt().dp())
+                        .mediaOrigin(OTHER_MESSAGE, RoundedCornerShape(0))
+                        .background(OTHER_BUBBLE_OWN),
+                ) {
+                    Box(
+                        Modifier
+                            .size(OTHER_BUBBLE.width.toInt().dp(), OTHER_BUBBLE.height.toInt().dp())
+                            .mediaOriginPicture { otherBubblePicture },
+                    )
+                }
             }
             if (withHost) MediaFlightHost(flight)
             Box(
@@ -209,10 +235,13 @@ abstract class MediaFlightSceneTest {
         const val PICTURE_SIZE = 16
         const val TOLERANCE = 2f / 255f
         val BUBBLE = Rect(40f, 100f, 160f, 190f)
+        val OTHER_BUBBLE = Rect(200f, 690f, 360f, 780f)
         val PAGE = Rect(50f, 150f, 350f, 650f)
         val BACKGROUND = Color.Blue
         val BUBBLE_PICTURE = Color.Red
         val BUBBLE_OWN = Color.Green
         val PAGE_COLOUR = Color.Yellow
+        val OTHER_BUBBLE_OWN = Color.Cyan
+        val OTHER_BUBBLE_PICTURE = Color.Magenta
     }
 }
