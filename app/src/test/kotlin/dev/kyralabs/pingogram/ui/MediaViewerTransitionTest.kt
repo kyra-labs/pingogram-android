@@ -499,7 +499,7 @@ class MediaViewerTransitionTest {
         setApp(flight)
         awaitNode(adaRow)
         composeRule.onNode(adaRow).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { bubblePhotos().size == 2 }
+        awaitUntil("both photos' bubbles") { bubblePhotos().size == 2 }
         val open = openAction(newestPhotoBubble())
         composeRule.runOnUiThread { open.action() }
         composeRule.waitForIdle()
