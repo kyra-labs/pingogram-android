@@ -4,6 +4,8 @@ import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,8 +16,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -82,6 +86,7 @@ abstract class MediaFlightSceneTest {
 
     private var withHost = true
     private var withPageMarker = true
+    private var withBars = false
 
     /** The scene's top left in the window, in pixels. */
     protected var origin = Offset.Zero
@@ -90,7 +95,9 @@ abstract class MediaFlightSceneTest {
     protected fun show(
         host: Boolean = true,
         pageMarker: Boolean = true,
+        bars: Boolean = false,
     ) {
+        withBars = bars
         withHost = host
         withPageMarker = pageMarker
         composeRule.setContent {
@@ -144,6 +151,19 @@ abstract class MediaFlightSceneTest {
                             .mediaOriginPicture { otherBubblePicture },
                     )
                 }
+            }
+            // The conversation's message area; its bars are drawn in the strips its padding keeps clear,
+            // over the bubbles and below the flight.
+            if (withBars) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .sharedMediaViewport(PaddingValues(top = BAR_TOP.dp(), bottom = BAR_BOTTOM.dp()))
+                        .drawBehind {
+                            drawRect(BAR, Offset.Zero, Size(size.width, BAR_TOP.toFloat()))
+                            drawRect(BAR, Offset(0f, size.height - BAR_BOTTOM), Size(size.width, BAR_BOTTOM.toFloat()))
+                        },
+                )
             }
             if (withHost) MediaFlightHost(flight)
             Box(
@@ -233,11 +253,14 @@ abstract class MediaFlightSceneTest {
         const val SCENE_HEIGHT = 800
         const val MAX_FRAMES = 300
         const val PICTURE_SIZE = 16
+        const val BAR_TOP = 200
+        const val BAR_BOTTOM = 100
         const val TOLERANCE = 2f / 255f
         val BUBBLE = Rect(40f, 100f, 160f, 190f)
         val OTHER_BUBBLE = Rect(200f, 690f, 360f, 780f)
         val PAGE = Rect(50f, 150f, 350f, 650f)
         val BACKGROUND = Color.Blue
+        val BAR = Color(0xFF808080)
         val BUBBLE_PICTURE = Color.Red
         val BUBBLE_OWN = Color.Green
         val PAGE_COLOUR = Color.Yellow

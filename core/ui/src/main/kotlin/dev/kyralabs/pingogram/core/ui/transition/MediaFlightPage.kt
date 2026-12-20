@@ -7,6 +7,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -15,6 +18,7 @@ import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.toSize
@@ -54,6 +58,7 @@ internal class MediaFlightPageNode(
     private var flight: MediaFlight? = null
     private var coordinates: LayoutCoordinates? = null
     private val follower = MediaFlightFollower()
+    private var faded: GraphicsLayer? = null
 
     override fun onPlaced(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
@@ -61,6 +66,8 @@ internal class MediaFlightPageNode(
     }
 
     override fun onDetach() {
+        faded?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
+        faded = null
         if (flight?.page === this) flight?.page = null
         flight = null
         coordinates = null
@@ -89,18 +96,38 @@ internal class MediaFlightPageNode(
             drawContent()
         } else {
             val content = this
+            var recorded = false
             follower.origin = placed.positionInWindow()
             with(follower) {
-                draw(flight) { picture ->
+                draw(flight) { picture, alpha ->
                     translate(picture.left, picture.top) {
                         scale(picture.width / size.width, picture.height / size.height, Offset.Zero) {
-                            content.drawContent()
+                            if (alpha >= 1f) {
+                                content.drawContent()
+                            } else {
+                                // Recorded once a frame, and only in a frame that has a part over the bars.
+                                val faded = fadedLayer()
+                                if (!recorded) faded.record { content.drawContent() }
+                                recorded = true
+                                faded.alpha = alpha
+                                drawLayer(faded)
+                            }
                         }
                     }
                 }
             }
         }
     }
+
+    /**
+     * The content as drawn over the conversation's bars: each of its draws at the layer's alpha (`ModulateAlpha`),
+     * so no buffer is rendered for it.
+     */
+    private fun fadedLayer(): GraphicsLayer =
+        faded ?: requireGraphicsContext().createGraphicsLayer().also {
+            it.compositingStrategy = CompositingStrategy.ModulateAlpha
+            faded = it
+        }
 
     /** Whether this page has a picture to draw in [still]'s place: one of its own, or [still] itself. */
     private fun shows(still: ImageBitmap): Boolean {

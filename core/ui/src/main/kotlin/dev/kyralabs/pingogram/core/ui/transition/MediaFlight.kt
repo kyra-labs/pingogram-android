@@ -52,6 +52,9 @@ class MediaFlight {
 
     internal val origins = MediaOrigins()
 
+    /** The message areas of the conversations on screen: what is outside the last one, a flight passes under. */
+    internal val viewports = SharedMediaViewports()
+
     /** What starts and ends this flight's runs, while a host shows it. */
     internal var driver: MediaFlightDriver? = null
 

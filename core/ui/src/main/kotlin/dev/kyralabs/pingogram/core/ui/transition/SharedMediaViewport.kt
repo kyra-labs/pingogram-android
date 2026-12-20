@@ -8,10 +8,13 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Constraints
 
@@ -31,6 +34,9 @@ internal class SharedMediaViewports {
 
     /** The viewport the media's way between bubble and viewer is clipped to; null while no conversation shows. */
     val current: Rect? get() = nodes.lastOrNull()?.bounds
+
+    /** That viewport in the window, as it is now; null while no conversation shows. */
+    val window: Rect? get() = nodes.lastOrNull()?.windowBounds()
 
     fun placed(node: SharedMediaViewportNode) {
         if (nodes.lastOrNull() === node) return
@@ -91,6 +97,22 @@ internal class SharedMediaViewportNode(
         private set
 
     private var viewports: SharedMediaViewports? = null
+    private var flights: SharedMediaViewports? = null
+
+    /** The list's bounds without its [padding], in the window, as it is placed now. */
+    fun windowBounds(): Rect? {
+        val coordinates = if (isAttached) requireLayoutCoordinates().takeIf { it.isAttached } else null
+        return coordinates?.let {
+            val box = it.boundsInWindow(clipBounds = false)
+            val density = requireDensity()
+            Rect(
+                box.left,
+                box.top + with(density) { padding.calculateTopPadding().toPx() },
+                box.right,
+                box.bottom - with(density) { padding.calculateBottomPadding().toPx() },
+            )
+        }
+    }
 
     /** Sets [bounds] as placing the node would, for the clip's tests. */
     @VisibleForTesting
@@ -106,6 +128,9 @@ internal class SharedMediaViewportNode(
         return layout(placeable.width, placeable.height) {
             placeable.place(0, 0)
             if (isLookingAhead) return@layout
+            val flown = currentValueOf(LocalMediaFlight)?.viewports
+            if (flights !== flown) flights?.removed(this@SharedMediaViewportNode)
+            flights = flown?.also { it.placed(this@SharedMediaViewportNode) }
             val scope = currentValueOf(LocalSharedTransitionScope) ?: return@layout
             val shapes = currentValueOf(LocalSharedMediaShapes) ?: return@layout
             val coordinates = coordinates ?: return@layout
@@ -123,6 +148,8 @@ internal class SharedMediaViewportNode(
     }
 
     override fun onDetach() {
+        flights?.removed(this)
+        flights = null
         viewports?.removed(this)
         viewports = null
         bounds = null
