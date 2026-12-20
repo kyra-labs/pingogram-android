@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -84,191 +86,7 @@ import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute as Picture
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
-class OverlayFlightTest {
-    @get:Rule(order = 0)
-    val activityRegistration = ActivityRegistration(ComponentActivity::class.java)
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
-
-    private val flight = MediaFlight()
-    private lateinit var navController: NavHostController
-
-    /** How many overlay contents are composed now: counted by an effect, as the semantics tree leaves early. */
-    private var composed = 0
-
-    /** How often the destination's `media` was asked for. */
-    private var mediaCalls = 0
-
-    /** The media the overlay's content sets as away once the flight is open; none unless a test sets it. */
-    private var movesAwayTo: MediaFlightKey? = null
-
-    /** Where the overlay's page box was laid out last, in the window, and how large. */
-    private var pagePosition = Offset.Unspecified
-    private var pageSize = IntSize.Zero
-    private var overlayTaps = 0
-    private var otherBubble = false
-
-    /** The message of each overlay content that is composed now, in the order they came. */
-    private val composedMessages = mutableListOf<Long>()
-
-    /** Whether the animations of the screen below stand still ([LocalAnimationsPaused]), as that screen reads it. */
-    private var belowPaused: () -> Boolean = { false }
-    private var screenTaps = 0
-
-    private fun Modifier.counting(onTap: () -> Unit) = pointerInput(Unit) { detectTapGestures { onTap() } }
-
-    /**
-     * [smallPage]: the page is a box smaller than the screen, centred, whose own colour flies with the media; otherwise
-     * it fills the screen with its colour drawn behind the flying part. [bar]: the overlay also draws a bar of its own
-     * colour at the top, outside the flying page. [taps]: the overlay and the screen each count their taps.
-     * [withFlight]: the host has a flight. [covering]: the overlay hides the screen below.
-     */
-    private fun setContent(
-        withMedia: Boolean = true,
-        smallPage: Boolean = false,
-        bar: Boolean = false,
-        taps: Boolean = false,
-        withFlight: Boolean = true,
-        covering: Boolean = false,
-    ) {
-        val picture =
-            ImageBitmap(PICTURE_SIZE, PICTURE_SIZE).also {
-                val paint = Paint().apply { color = Color.Red }
-                Canvas(it).drawRect(0f, 0f, PICTURE_SIZE.toFloat(), PICTURE_SIZE.toFloat(), paint)
-            }
-        composeRule.setContent {
-            PingogramTheme(dynamicColor = false) {
-                val controller = rememberNavController().also { navController = it }
-                val overlays = rememberOverlayNavigator(controller)
-                CompositionLocalProvider(LocalMediaFlightChat provides CHAT) {
-                    OverlayHost(overlays, flight = if (withFlight) flight else null) {
-                        NavHost(controller, startDestination = Screen) {
-                            composable<Screen> { ScreenBelow(taps, picture) }
-                            overlay<Picture>(
-                                media =
-                                    if (withMedia) {
-                                        { entry ->
-                                            mediaCalls++
-                                            entry.toRoute<Picture>().let { MediaFlightKey(it.chatId, it.messageId) }
-                                        }
-                                    } else {
-                                        null
-                                    },
-                            ) { entry ->
-                                val messageId = entry.toRoute<Picture>().messageId
-                                DisposableEffect(Unit) {
-                                    composed++
-                                    composedMessages += messageId
-                                    onDispose {
-                                        composed--
-                                        composedMessages -= messageId
-                                    }
-                                }
-                                val phase = flight.phase
-                                LaunchedEffect(phase) {
-                                    val elsewhere = movesAwayTo
-                                    if (phase == MediaFlightPhase.Open && elsewhere != null) flight.away = elsewhere
-                                }
-                                if (covering) CoverBelow { flight.coversBelow }
-                                ViewerPage(entry.toRoute<Picture>().messageId, smallPage, bar, taps)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        composeRule.waitForIdle()
-        composeRule.mainClock.autoAdvance = false
-    }
-
-    /** The screen below the overlays: the bubble of [MESSAGE] at its top left, and with [otherBubble] one under it. */
-    @Composable
-    private fun ScreenBelow(
-        taps: Boolean,
-        picture: ImageBitmap,
-    ) {
-        belowPaused = LocalAnimationsPaused.current
-        Column(
-            Modifier
-                .fillMaxSize()
-                .testTag(SCREEN)
-                .then(if (taps) Modifier.counting { screenTaps++ } else Modifier),
-        ) {
-            Bubble(MESSAGE, picture)
-            if (otherBubble) Bubble(OTHER_MESSAGE, picture)
-        }
-    }
-
-    @Composable
-    private fun Bubble(
-        messageId: Long,
-        picture: ImageBitmap,
-    ) {
-        Box(
-            Modifier
-                .size(BUBBLE_SIZE.dp)
-                .mediaOrigin(messageId, RoundedCornerShape(CORNER.dp))
-                .background(Color.Green),
-        ) {
-            Box(Modifier.fillMaxSize().mediaOriginPicture { picture })
-        }
-    }
-
-    @Composable
-    private fun ViewerPage(
-        messageId: Long,
-        smallPage: Boolean,
-        bar: Boolean,
-        taps: Boolean,
-    ) {
-        val size = if (smallPage) Modifier.size(PAGE_WIDTH.dp, PAGE_HEIGHT.dp) else Modifier.fillMaxSize()
-        val page =
-            if (smallPage) {
-                Modifier.mediaFlightPage(messageId).background(PAGE_COLOUR)
-            } else {
-                Modifier.background(PAGE_COLOUR).mediaFlightPage(messageId)
-            }
-        val onOverlay = if (taps) Modifier.counting { overlayTaps++ } else Modifier
-        Box(Modifier.fillMaxSize().testTag(OVERLAY).then(onOverlay), contentAlignment = Alignment.Center) {
-            Box(
-                size
-                    .onGloballyPositioned {
-                        pagePosition = it.positionInWindow()
-                        pageSize = it.size
-                    }.then(page),
-            ) {
-                Box(Modifier.size(1.dp).mediaFlightPagePicture { true })
-            }
-            if (bar) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(BAR_HEIGHT.dp)
-                        .background(BAR_COLOUR),
-                )
-            }
-        }
-    }
-
-    private fun open(
-        messageId: Long = MESSAGE,
-        chatId: Long = CHAT,
-    ) = composeRule.runOnUiThread { navController.navigate(Picture(chatId = chatId, messageId = messageId)) }
-
-    private fun frame() = composeRule.mainClock.advanceTimeByFrame()
-
-    private fun frames(until: () -> Boolean): Int {
-        var count = 0
-        while (!until() && count < MAX_FRAMES) {
-            frame()
-            count++
-        }
-        assertTrue("not done after $count frames", count < MAX_FRAMES)
-        return count
-    }
-
+class OverlayFlightTest : OverlayFlightScaffold() {
     @Test
     fun `an overlay with media for a bubble on screen shows its content in the first frame`() {
         setContent()
@@ -335,10 +153,6 @@ class OverlayFlightTest {
         assertEquals(MediaFlightPhase.Idle, flight.phase)
         composeRule.onNodeWithTag(OVERLAY).assertExists()
     }
-
-    private fun pop() = composeRule.runOnUiThread { navController.popBackStack() }
-
-    private fun onScreen() = navController.currentDestination?.hasRoute<Screen>() == true
 
     /** Opens the viewer, lets its flight rest open, pops it and steps to the frame the flight ends in. */
     private fun popAndLand() {
@@ -453,8 +267,6 @@ class OverlayFlightTest {
         (top until height step GRID)
             .flatMap { y -> (0 until width step GRID).map { x -> x to y } }
             .firstOrNull { (x, y) -> this[x, y].isBar() }
-
-    private fun snapshot() = composeRule.onRoot().captureToImage().toPixelMap()
 
     private fun Color.isBar() = red > 0.3f && blue > 0.3f && green < red / 2 && abs(red - blue) < 0.1f
 
@@ -653,57 +465,5 @@ class OverlayFlightTest {
         frames { flight.phase == MediaFlightPhase.Open }
 
         assertEquals(1, mediaCalls)
-    }
-
-    @Test
-    fun `under an overlay that hides the screen below no bubble is an origin until the overlay leaves`() {
-        setContent(covering = true)
-        assertNotNull(flight.origin(KEY))
-
-        open()
-        frame()
-        assertNotNull("the bubble is gone as the flight starts", flight.origin(KEY))
-        frames { flight.phase == MediaFlightPhase.Open }
-        frame()
-        assertTrue(flight.coversBelow)
-        assertNull(flight.origin(KEY))
-        assertNull(flight.originPicture(KEY))
-
-        composeRule.runOnUiThread { navController.popBackStack() }
-        composeRule.mainClock.autoAdvance = true
-        composeRule.waitForIdle()
-        composeRule.mainClock.autoAdvance = false
-        frames { flight.phase == MediaFlightPhase.Idle }
-
-        composeRule.onNodeWithTag(OVERLAY).assertDoesNotExist()
-        assertNotNull(flight.origin(KEY))
-    }
-
-    private companion object {
-        val PAGE_COLOUR = Color.Yellow
-        const val SCREEN = "screen"
-        const val OVERLAY = "viewer-page"
-        const val MESSAGE = 7L
-        const val CHAT = 1L
-        const val OTHER_CHAT = 2L
-        val KEY = MediaFlightKey(CHAT, MESSAGE)
-        const val OTHER_MESSAGE = 8L
-        val OTHER_KEY = MediaFlightKey(CHAT, OTHER_MESSAGE)
-        const val BUBBLE_SIZE = 80
-        const val CORNER = 12
-        const val PICTURE_SIZE = 16
-        const val MAX_FRAMES = 300
-        const val PAGE_WIDTH = 200
-        const val PAGE_HEIGHT = 300
-        const val OVERSHOOT_PX = 24f
-        const val CORNER_AT = 0.93f
-        const val GRID = 8
-        const val WHOLE = 0.98f
-        val BAR_COLOUR = Color.Magenta
-        const val BAR_HEIGHT = 40
-        const val FAR_PX = 600
-        const val CENTRE_AT = 0.5f
-        const val CORNER_START = 0.05f
-        const val CORNER_END = 0.95f
     }
 }
