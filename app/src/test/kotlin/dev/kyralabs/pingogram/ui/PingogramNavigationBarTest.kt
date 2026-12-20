@@ -507,7 +507,14 @@ class PingogramNavigationBarTest {
                         selected = selected,
                         onSelect = { selections += it },
                         modifier = Modifier.align(Alignment.BottomCenter),
-                        newChat = { BarPrimaryActions(selected, newChatOpen = false, onNewChat = {}, onNewContact = {}) },
+                        newChat = {
+                            BarPrimaryActions(
+                                selected,
+                                newChatOpen = false,
+                                onNewChat = {},
+                                onNewContact = {},
+                            )
+                        },
                     )
                 }
             }
