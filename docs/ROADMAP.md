@@ -332,8 +332,14 @@ The rest of the review of 2026-11-23, in this order:
   `main.awaitSettings` on a warm start in v2.8.0: 1.8 ms with the profile, 3.1 ms without, against 55.7 and 56.1 ms
   in v2.5.0 (#994, #1049, #1108, #1496). Not the same span: since #1496 it ends once the settings are known, where
   v2.5.0's ended at the first composition and so held the activity's creation too
-- [ ] Warm start's first frame back to v2.5.0's: 84.0 → 95.6 ms with the profile, 94.7 → 130.7 ms without (v2.8.0
-  release run). Traced on the phone first, then fixed
+- [ ] Warm start's time to full display back to v2.5.0's. Same-day runs on the S24 Ultra (2026-12-20, v2.5.0 → main
+  twice): 131.7 → 141.3 / 157.1 ms with the profile, 182.0 → 192.6 / 198.8 ms without. Time to initial display
+  (58.6 → 86.9 / 89.8 ms, 62.4 → 109.6 / 108.3 ms) compares unlike frames: v2.5.0's counted frame was nearly empty,
+  as `main.awaitSettings` held the shell back to a later frame, while main's holds the shell, which reaches the
+  screen at about the same moment in both. What main does more, per warm start up to `reportFullyDrawn`:
+  - three offscreen layers that alpha forces (1440 × 187, 187 × 187 and 107 × 80 px), drawn at `reportFullyDrawn`
+    in every start: RenderThread's `flush layers`, 1.5 ms per warm start and 4.8 ms per cold one, none in v2.5.0
+  - main-thread time: layout 1.2 → 3.6 ms, draw recording 5.7 → 7.6 ms, `activityResume` 3.4 → 6.0 ms
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):
