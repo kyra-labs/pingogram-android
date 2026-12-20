@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.ui.transition
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
@@ -12,6 +13,7 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.traverseDescendants
@@ -19,6 +21,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import kotlin.math.max
@@ -61,11 +64,35 @@ internal class MediaOriginNode(
     CompositionLocalConsumerModifierNode {
     private var flight: MediaFlight? = null
     private var coordinates: LayoutCoordinates? = null
+    private var end: MediaFlightEnd? = null
+    private var endAt = Offset.Unspecified
+    private var endSize = IntSize.Zero
+    private var endStill: ImageBitmap? = null
+    private var endShape: CornerBasedShape? = null
+    private var endDensity: Density? = null
+    private var endDirection: LayoutDirection? = null
+    private var shownPicture: ImageBitmap? = null
+    private var placeholderPicture: ImageBitmap? = null
+
+    // Kept, so asking for the picture in every frame of a flight allocates nothing.
+    private val findPicture: (TraversableNode) -> TraverseDescendantsAction = { node ->
+        val source = node as MediaOriginPictureNode
+        val bitmap = source.picture()
+        if (bitmap != null && source.placeholder) {
+            placeholderPicture = placeholderPicture ?: bitmap
+        } else if (bitmap != null) {
+            shownPicture = bitmap
+        }
+        val found = shownPicture != null
+        if (found) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
+    }
 
     override fun onDetach() {
         flight?.origins?.withdraw(this)
         flight = null
         coordinates = null
+        end = null
+        endStill = null
     }
 
     fun update(
@@ -102,34 +129,57 @@ internal class MediaOriginNode(
      * placeholder; null while it has none. Asked of the layout as it is now, so nothing registers and nothing is stale.
      */
     fun picture(): ImageBitmap? {
-        var shown: ImageBitmap? = null
-        var placeholder: ImageBitmap? = null
-        traverseDescendants(MEDIA_ORIGIN_PICTURE_KEY) { node ->
-            val source = node as MediaOriginPictureNode
-            val bitmap = source.picture()
-            if (bitmap != null && source.placeholder) {
-                placeholder = placeholder ?: bitmap
-            } else if (bitmap != null) {
-                shown = bitmap
-            }
-            val found = shown != null
-            if (found) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
-        }
-        return shown ?: placeholder
+        traverseDescendants(MEDIA_ORIGIN_PICTURE_KEY, findPicture)
+        val picture = shownPicture ?: placeholderPicture
+        shownPicture = null
+        placeholderPicture = null
+        return picture
     }
 
-    /** This media as a flight's end, where it is in the window now; null while it is not laid out. */
-    fun end(): MediaFlightEnd? =
-        coordinates?.takeIf { it.isAttached }?.let { placed ->
+    /**
+     * This media as a flight's end, where it is in the window now; null while it is not laid out. A flight asks in
+     * every frame, so the end is built again only when its bounds, picture, shape or density change. Attached but
+     * not placed (its screen under an opaque overlay), it still answers, with the bounds it had when it last was
+     * placed: the flight asks only while its [MediaOrigins] are placed.
+     */
+    fun end(): MediaFlightEnd? {
+        val placed = coordinates?.takeIf { it.isAttached }
+        val at = placed?.positionInWindow()
+        val still = if (placed == null) null else picture()
+        if (placed == null || at == null) {
+            end = null
+        } else if (end == null || !builtFrom(placed, at, still)) {
             val size = placed.size.toSize()
-            val visible = Rect(placed.positionInWindow(), size)
-            val still = picture()
-            MediaFlightEnd(
-                picture = if (still == null) visible else cropFill(visible, still.width, still.height),
-                visible = visible,
-                corners = shape.flightCorners(size, currentValueOf(LocalDensity), currentValueOf(LocalLayoutDirection)),
-            )
+            val visible = Rect(at, size)
+            val density = currentValueOf(LocalDensity)
+            val direction = currentValueOf(LocalLayoutDirection)
+            end =
+                MediaFlightEnd(
+                    picture = if (still == null) visible else cropFill(visible, still.width, still.height),
+                    visible = visible,
+                    corners = shape.flightCorners(size, density, direction),
+                )
+            endAt = at
+            endSize = placed.size
+            endStill = still
+            endShape = shape
+            endDensity = density
+            endDirection = direction
         }
+        return end
+    }
+
+    /** Whether [end] was built from these bounds and this picture, with the shape and density of now. */
+    private fun builtFrom(
+        placed: LayoutCoordinates,
+        at: Offset,
+        still: ImageBitmap?,
+    ): Boolean =
+        endAt == at &&
+            endSize == placed.size &&
+            endStill === still &&
+            endShape == shape &&
+            (endDensity == currentValueOf(LocalDensity) && endDirection == currentValueOf(LocalLayoutDirection))
 }
 
 /**

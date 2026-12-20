@@ -23,7 +23,8 @@ import java.util.concurrent.ConcurrentHashMap
  * as Android's SystemUI type scale sets it (`docs/DESIGN_SYSTEM.md` §3): the Material 3 token sizes, line heights and
  * weights, that scale's tracking for this font, and per style the variable axes. The same in light and dark themes
  * (grade 0, as that scale); with high [contrast] the text is a grade heavier ([HIGH_CONTRAST_GRADE]).
- * Built once per [fontWeightAdjustment] and grade and cached, so standard and medium contrast share one typography.
+ * Built once per [fontWeightAdjustment], grade and [tracking] and cached, so standard and medium contrast share one
+ * typography.
  *
  * @param fontWeightAdjustment the system's "Bold text" adjustment (`Configuration.fontWeightAdjustment`
  *   on Android 12+, 300 while it is on), or 0. Compose resolves a style's font at its weight plus the
@@ -35,33 +36,54 @@ import java.util.concurrent.ConcurrentHashMap
  * @param contrast the contrast level in effect (the system's on Android 14+). [Contrast.High] sets every style at
  *   `GRAD` [HIGH_CONTRAST_GRADE] (`docs/DESIGN_SYSTEM.md` §3.1, §10): the strokes thicken without the glyphs growing
  *   wider, so nothing reflows. Medium and standard contrast keep grade 0, as Material changes only colors there.
+ * @param tracking whose letter spacing the styles set ([Tracking]): Google Sans Flex's for the scripts it draws, or
+ *   Material's token tracking for those it leaves to the system's fonts. The same fonts either way.
  */
 fun pingogramTypography(
     fontWeightAdjustment: Int = 0,
     contrast: Contrast = Contrast.Standard,
+    tracking: Tracking = Tracking.GoogleSansFlex,
 ): Typography {
-    val key = TypographyKey(fontWeightAdjustment, grade = if (contrast == Contrast.High) HIGH_CONTRAST_GRADE else GRADE)
-    return Typographies.computeIfAbsent(key) { buildTypography(it.fontWeightAdjustment, it.grade) }
+    val grade = if (contrast == Contrast.High) HIGH_CONTRAST_GRADE else GRADE
+    return Typographies.computeIfAbsent(TypographyKey(fontWeightAdjustment, grade, tracking)) {
+        buildTypography(it.fontWeightAdjustment, it.grade, it.tracking)
+    }
+}
+
+/**
+ * Whose letter spacing a typography sets (`docs/DESIGN_SYSTEM.md` §3.2). Google Sans Flex draws Latin only (Latin
+ * Extended and Vietnamese included); every other script falls back to the system's fonts, which have no optical size
+ * axis to space small sizes apart, so they take the tracking Material's tokens give them.
+ */
+enum class Tracking {
+    /** Google's tracking for Google Sans Flex (SystemUI's type scale): 0, and 0.1 sp for the smallest styles. */
+    GoogleSansFlex,
+
+    /** Material's token tracking (up to 0.5 sp), for scripts Google Sans Flex does not draw. */
+    Material,
 }
 
 /**
  * Message text at [scale] times `bodyLarge` (the Chat appearance setting, `docs/DESIGN_SYSTEM.md` §3.2): its size and
  * line height scaled and its optical size re-derived from the new size, otherwise [pingogramTypography]'s
- * `bodyLarge`; [scale] 1 is that style itself. Cached per scale, adjustment and grade, like the typography.
+ * `bodyLarge`; [scale] 1 is that style itself. Material's [tracking] scales with it. Cached per scale, adjustment,
+ * grade and tracking, like the typography.
  */
 fun pingogramMessageText(
     scale: Float,
     fontWeightAdjustment: Int = 0,
     contrast: Contrast = Contrast.Standard,
+    tracking: Tracking = Tracking.GoogleSansFlex,
 ): TextStyle {
-    val typography = pingogramTypography(fontWeightAdjustment, contrast)
+    val typography = pingogramTypography(fontWeightAdjustment, contrast, tracking)
     if (scale == 1f) return typography.bodyLarge
     val grade = if (contrast == Contrast.High) HIGH_CONTRAST_GRADE else GRADE
-    return MessageTexts.computeIfAbsent(MessageTextKey(scale, fontWeightAdjustment, grade)) { key ->
+    return MessageTexts.computeIfAbsent(MessageTextKey(scale, fontWeightAdjustment, grade, tracking)) { key ->
         val token = Typography().bodyLarge
+        val letterSpacing = if (key.tracking == Tracking.Material) token.letterSpacing * key.scale else NoTracking
         token
             .copy(fontSize = token.fontSize * key.scale, lineHeight = token.lineHeight * key.scale)
-            .withGoogleSansFlex(NoTracking, null, key.fontWeightAdjustment, key.grade, emphasized = false)
+            .withGoogleSansFlex(letterSpacing, null, key.fontWeightAdjustment, key.grade, emphasized = false)
     }
 }
 
@@ -69,6 +91,7 @@ private data class MessageTextKey(
     val scale: Float,
     val fontWeightAdjustment: Int,
     val grade: Int,
+    val tracking: Tracking,
 )
 
 private val MessageTexts = ConcurrentHashMap<MessageTextKey, TextStyle>()
@@ -127,10 +150,11 @@ private val ExperimentalTypographies = ConcurrentHashMap<TypographyKey, Experime
 private const val WIDE_WIDTH = 115f
 private const val CONDENSED_WIDTH = 80f
 
-/** What a [Typography] is built from: the "Bold text" adjustment and the grade. */
+/** What a [Typography] is built from: the "Bold text" adjustment, the grade and the tracking. */
 private data class TypographyKey(
     val fontWeightAdjustment: Int,
     val grade: Int,
+    val tracking: Tracking = Tracking.GoogleSansFlex,
 )
 
 private val Typographies = ConcurrentHashMap<TypographyKey, Typography>()
@@ -183,19 +207,24 @@ private const val MAX_FONT_WEIGHT = 1000
 private fun buildTypography(
     fontWeightAdjustment: Int,
     grade: Int,
+    tracking: Tracking,
 ): Typography {
     val tokens = Typography()
 
-    fun TextStyle.base(
-        tracking: TextUnit = NoTracking,
-        features: String? = null,
-    ) = withGoogleSansFlex(tracking, features, fontWeightAdjustment, grade, emphasized = false)
+    // Google Sans Flex's tracking for the style, or the token's own: Material's.
+    fun TextStyle.tracked(googleSansFlex: TextUnit) =
+        if (tracking == Tracking.Material) letterSpacing else googleSansFlex
 
-    // From the base style's token: the emphasized tokens share its size and line height.
-    fun TextStyle.emphasized(
-        tracking: TextUnit = NoTracking,
+    fun TextStyle.base(
+        googleSansFlexTracking: TextUnit = NoTracking,
         features: String? = null,
-    ) = withGoogleSansFlex(tracking, features, fontWeightAdjustment, grade, emphasized = true)
+    ) = withGoogleSansFlex(tracked(googleSansFlexTracking), features, fontWeightAdjustment, grade, emphasized = false)
+
+    // From the base style's token: the emphasized tokens share its size, line height and tracking.
+    fun TextStyle.emphasized(
+        googleSansFlexTracking: TextUnit = NoTracking,
+        features: String? = null,
+    ) = withGoogleSansFlex(tracked(googleSansFlexTracking), features, fontWeightAdjustment, grade, emphasized = true)
 
     return Typography(
         displayLarge = tokens.displayLarge.base(),
