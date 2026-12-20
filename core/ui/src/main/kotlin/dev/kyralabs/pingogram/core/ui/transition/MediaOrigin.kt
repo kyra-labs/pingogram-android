@@ -100,10 +100,13 @@ internal class MediaOriginNode(
     }
 
     /** Whether this media is away from its bubble, in flight or in the viewer, and has not landed. */
-    fun isAway(): Boolean {
-        val flight = flight
-        return flight != null && flight.away == messageId && !flight.landed
-    }
+    fun isAway(): Boolean = isCarried() && flight?.landed != true
+
+    /**
+     * Whether the flight has this media, landed or not: what is drawn over it rides until the flight ends, as the
+     * picture that flies still covers the bubble's own along the landing's overshoot.
+     */
+    fun isCarried(): Boolean = flight?.away == messageId
 
     override fun ContentDrawScope.draw() {
         if (isAway()) {

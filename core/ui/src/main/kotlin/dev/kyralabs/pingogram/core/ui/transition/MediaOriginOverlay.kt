@@ -21,11 +21,11 @@ import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
 
 /**
- * Marks what a bubble draws over its media, inside its [mediaOrigin] (a duration, a play badge): while the media is
- * away it is not drawn here but recorded, and rides on the flying media, at its place in it and scaled with it,
- * fading out as the scrim comes in and in as it goes (`docs/adr/0053-media-viewer-flight.md`, decision 4). So it
- * neither vanishes at the tap nor pops in at the landing. Outside a [mediaOrigin] it changes nothing, and nothing is
- * recorded for a media that is not away.
+ * Marks what a bubble draws over its media, inside its [mediaOrigin] (a duration, a play badge): while a flight has
+ * the media it rides on the flying media, at its place in it and scaled with it, fading out as the scrim comes in
+ * and in as it goes (`docs/adr/0053-media-viewer-flight.md`, decision 4), so it neither vanishes at the tap nor pops
+ * in at the landing. Inside a [mediaOrigin] it draws through a recording of its own (a display list, no buffer);
+ * outside one it changes nothing.
  */
 fun Modifier.mediaOriginOverlay(): Modifier = this then MediaOriginOverlayElement
 
@@ -73,8 +73,12 @@ internal class MediaOriginOverlayNode :
             origin = findNearestAncestor(MEDIA_ORIGIN_KEY) as? MediaOriginNode
             looked = true
         }
-        if (origin?.isAway() == true) {
-            // Each of its draws at the layer's alpha: no buffer is rendered for the fade.
+        val origin = origin
+        if (origin == null) {
+            drawContent()
+        } else {
+            // Recorded whenever it draws, so the frame its media leaves in has it already, whatever is drawn first;
+            // each of its draws at the layer's alpha, so no buffer is rendered for it.
             val layer =
                 recorded ?: requireGraphicsContext().createGraphicsLayer().also {
                     it.compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -82,8 +86,10 @@ internal class MediaOriginOverlayNode :
                 }
             val content = this
             layer.record { content.drawContent() }
-        } else {
-            drawContent()
+            if (!origin.isCarried()) {
+                layer.alpha = 1f
+                drawLayer(layer)
+            }
         }
     }
 

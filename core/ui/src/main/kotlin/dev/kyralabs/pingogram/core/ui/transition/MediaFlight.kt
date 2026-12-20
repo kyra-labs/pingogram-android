@@ -91,10 +91,10 @@ class MediaFlight {
 
     /**
      * The alpha of what a bubble draws over its media as it rides on the flying media: the opposite of the flight's
-     * own scrim, whatever the finger holds; nothing while no media flies or once it has landed.
+     * own scrim, whatever the finger holds, until the flight ends; nothing while no media flies.
      */
     internal val ride: Float
-        get() = if (phase == MediaFlightPhase.Idle || away == null || landed) 0f else 1f - scrimAlpha.value
+        get() = if (phase == MediaFlightPhase.Idle || away == null) 0f else 1f - scrimAlpha.value
 
     /** The bubble's media of the message that is [away], while a bubble shows it. */
     internal val awayOrigin: MediaOriginNode? get() = away?.let { origins[it] }
