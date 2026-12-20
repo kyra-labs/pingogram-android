@@ -448,6 +448,13 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 - [x] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010) (2026-12-13)
 - [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
 
+## v2.9.0
+
+Scheduled by the owner on 2026-12-20.
+
+- [ ] A photo editor before sending: crop, rotate and draw, from the attach preview and the story composer
+  (#1263, `docs/adr/0054-photo-editor.md`, proposed); video trimming is a later step
+
 ## Later
 
 - [ ] Refactors from the review of 2026-11-23, each when a feature next touches its area: `CallManager` and
@@ -477,6 +484,5 @@ shipped with voice chats (ADR 0024); custom emoji packs, bot reply keyboards and
 
 - [ ] Reaction notifications, once TDLib handles reaction pushes (owner decision 2026-11-19; `docs/TDLIB.md`,
   "Reaction and poll-vote notifications")
-- [ ] A photo editor before sending (crop, rotate, draw), then perhaps video trimming (#1263)
 
 Features other clients have, with verdicts and priorities: `docs/audit/feature-gaps-octogram.md` (2026-10-24).
