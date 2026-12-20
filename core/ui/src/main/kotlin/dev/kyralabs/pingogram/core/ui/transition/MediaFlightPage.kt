@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.ui.transition
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -28,6 +29,12 @@ import androidx.compose.ui.unit.toSize
  * for it, it changes nothing.
  */
 fun Modifier.mediaFlightPage(messageId: Long): Modifier = this then MediaFlightPageElement(messageId)
+
+/**
+ * How far to the side of where it is drawn, in pixels, the content here is placed: an overlay whose media flies back
+ * is out of every touch's way that far while it leaves, and the page reads where it is from the window.
+ */
+internal val LocalMediaPageShift = compositionLocalOf { 0 }
 
 private data class MediaFlightPageElement(
     val messageId: Long,
@@ -68,7 +75,11 @@ internal class MediaFlightPageNode(
 
     /** Where the media rests in the viewer: this box in the window, whole, with square corners. */
     fun end(): MediaFlightEnd? =
-        coordinates?.takeIf { it.isAttached }?.let { MediaFlightEnd(Rect(it.positionInWindow(), it.size.toSize())) }
+        coordinates?.takeIf { it.isAttached }?.let { MediaFlightEnd(Rect(it.drawnInWindow(), it.size.toSize())) }
+
+    /** Where this box is drawn in the window: where it is placed, without the shift of an overlay that is leaving. */
+    private fun LayoutCoordinates.drawnInWindow(): Offset =
+        positionInWindow() - Offset(currentValueOf(LocalMediaPageShift).toFloat(), 0f)
 
     override fun ContentDrawScope.draw() {
         val flight = flight?.takeIf { it.away == messageId && it.phase != MediaFlightPhase.Idle }
@@ -89,7 +100,7 @@ internal class MediaFlightPageNode(
             drawContent()
         } else {
             val content = this
-            follower.origin = placed.positionInWindow()
+            follower.origin = placed.drawnInWindow()
             with(follower) {
                 draw(flight) { picture ->
                     translate(picture.left, picture.top) {

@@ -2,6 +2,12 @@ package dev.kyralabs.pingogram.core.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.navigation.NavBackStackEntry
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHost
@@ -30,3 +36,27 @@ internal fun OverlayNavigator.drawnAlpha(
     entry: NavBackStackEntry,
     alpha: Float,
 ): Float = if (carriage(entry) == OverlayCarriage.Landed) 0f else alpha
+
+/**
+ * An overlay going out whose media flies back to its bubble: drawn exactly where it was, under its flight, and
+ * out of every touch's way. Its content is placed [LANDING_SHIFT_PX] to the side, where no touch lands, and drawn
+ * that far back; a node that only reports no size leaves its content in reach of touches, and moved by
+ * half the space its parent gives it.
+ */
+internal val LandingOut =
+    Modifier
+        .clearAndSetSemantics {}
+        .focusProperties { canFocus = false }
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) { placeable.place(LANDING_SHIFT_PX, 0) }
+        }.drawWithContent { translate(left = -LANDING_SHIFT_PX.toFloat()) { this@drawWithContent.drawContent() } }
+
+/** How far to the side a leaving overlay's content is placed while its media lands ([LandingOut]); 0 otherwise. */
+internal fun landingShift(
+    visible: Boolean,
+    carriage: OverlayCarriage?,
+): Int = if (!visible && carriage != null) LANDING_SHIFT_PX else 0
+
+/** Farther than any window is wide, and small enough that positions keep a fraction of a pixel. */
+private const val LANDING_SHIFT_PX = 1 shl 16
