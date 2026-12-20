@@ -3,6 +3,10 @@ package dev.kyralabs.pingogram.core.ui.transition
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpace
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import dev.kyralabs.pingogram.core.ui.theme.ExpressiveMotionScheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -13,6 +17,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
@@ -169,6 +175,113 @@ class MediaFlightInterruptTest {
         assertEquals(VIEWER.picture.top, tops.last(), 1f)
     }
 
+    @Test
+    fun `the still is dropped when a close ends the flight and not before`() {
+        flight.still = STILL
+        run {
+            flight.open(::bubble, ::viewer, specs)
+            assertSame(STILL, flight.still, "dropped by the opening reaching Open")
+            tops.clear()
+            val closing = launch { flight.close(specs) }
+            while (tops.size < CANCEL_AT_FRAME) yield()
+            assertSame(STILL, flight.still, "dropped while closing")
+            closing.join()
+        }
+
+        assertNull(flight.still)
+        assertIdle()
+    }
+
+    @Test
+    fun `the still stays while a close interrupts an opening and goes when that close ends`() {
+        flight.still = STILL
+        var stillInClosing: ImageBitmap? = null
+        var phaseInClosing: MediaFlightPhase? = null
+        run {
+            launch { flight.open(::bubble, ::viewer, specs) }
+            launch {
+                while (tops.size < INTERRUPT_AT_FRAME) yield()
+                val closing = launch { flight.close(specs) }
+                val closeFrom = tops.size
+                while (tops.size < closeFrom + FIRST_FRAMES) yield()
+                phaseInClosing = flight.phase
+                stillInClosing = flight.still
+                closing.join()
+            }
+        }
+
+        assertEquals(MediaFlightPhase.Closing, phaseInClosing)
+        assertSame(STILL, stillInClosing)
+        assertNull(flight.still)
+        assertIdle()
+    }
+
+    @Test
+    fun `without a bubble the still stays while the scrim fades out and goes when it has`() {
+        bubbleRect = null
+        flight.still = STILL
+        var stillMidFade: ImageBitmap? = null
+        run {
+            flight.open(::bubble, ::viewer, specs)
+            launch { flight.close(specs) }
+            while (flight.scrim > LATE) yield()
+            stillMidFade = flight.still
+        }
+
+        assertSame(STILL, stillMidFade)
+        assertNull(flight.still)
+        assertIdle()
+    }
+
+    @Test
+    fun `an opening cancelled with no other run drops the still`() {
+        flight.still = STILL
+        run {
+            val opening = launch { flight.open(::bubble, ::viewer, specs) }
+            while (tops.size < CANCEL_AT_FRAME) yield()
+            assertSame(STILL, flight.still, "dropped while the opening ran")
+            opening.cancel()
+            opening.join()
+        }
+
+        assertNull(flight.still)
+        assertIdle()
+    }
+
+    @Test
+    fun `a closing cancelled with no other run drops the still`() {
+        flight.still = STILL
+        run {
+            flight.open(::bubble, ::viewer, specs)
+            tops.clear()
+            val closing = launch { flight.close(specs) }
+            while (tops.size < CANCEL_AT_FRAME) yield()
+            assertSame(STILL, flight.still, "dropped while closing")
+            closing.cancel()
+            closing.join()
+        }
+
+        assertNull(flight.still)
+        assertIdle()
+    }
+
+    @Test
+    fun `an opening that another run takes over keeps the still for that run`() {
+        flight.still = STILL
+        run {
+            val first = launch { flight.open(::bubble, ::viewer, specs) }
+            while (tops.size < INTERRUPT_AT_FRAME) yield()
+            val second = launch { flight.open(::bubble, ::viewer, specs) }
+            yield()
+            first.join()
+            assertSame(STILL, flight.still, "dropped by the run that was taken over")
+            second.join()
+        }
+
+        assertSame(STILL, flight.still)
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+    }
+
     private fun bubble() = bubbleRect?.let { MediaFlightEnd(it) }
 
     private fun viewer() = MediaFlightEnd(VIEWER.picture)
@@ -234,7 +347,29 @@ class MediaFlightInterruptTest {
         const val CANCEL_AT_FRAME = 8
         const val INTERRUPT_AT_FRAME = 6
         const val FIRST_FRAMES = 10
+        val STILL: ImageBitmap = FakeStill()
         val BUBBLE = MediaFlightEnd(Rect(0f, 0f, 400f, 300f))
         val VIEWER = MediaFlightEnd(Rect(100f, TRAVEL, 500f, TRAVEL + 300f))
     }
+}
+
+/** A picture that only has to be told apart from another and from null: the flight never reads its pixels. */
+private class FakeStill : ImageBitmap {
+    override val width = 1
+    override val height = 1
+    override val config = ImageBitmapConfig.Argb8888
+    override val colorSpace: ColorSpace = ColorSpaces.Srgb
+    override val hasAlpha = true
+
+    override fun readPixels(
+        buffer: IntArray,
+        startX: Int,
+        startY: Int,
+        width: Int,
+        height: Int,
+        bufferOffset: Int,
+        stride: Int,
+    ) = Unit
+
+    override fun prepareToDraw() = Unit
 }
