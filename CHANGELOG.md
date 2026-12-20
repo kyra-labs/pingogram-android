@@ -31,7 +31,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   other pages.
 - The navigation bar and its New chat button are in place as the app opens, rather than fading in.
 - On a narrow phone, the Chats header's buttons that don't fit move into a "More options" menu instead of
-  crowding the title.
+  crowding the title; with Mentions & replies there, so does "Mark all mentions as read".
 
 ## [2.8.0] - 2026-12-19
 

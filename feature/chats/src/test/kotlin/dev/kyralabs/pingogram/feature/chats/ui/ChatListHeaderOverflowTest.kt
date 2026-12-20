@@ -50,6 +50,7 @@ class ChatListHeaderOverflowTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var draftsOpened = 0
+    private val events = mutableListOf<ChatListEvent>()
     private val actions =
         ChatListHeaderActions(
             search = GlobalSearchState(),
@@ -82,6 +83,15 @@ class ChatListHeaderOverflowTest {
         composeRule.waitForIdle()
 
         MENU.forEach { label -> composeRule.onNodeWithText(label).assertIsDisplayed() }
+        // In this order, top to bottom.
+        val tops =
+            MENU.map { label ->
+                composeRule
+                    .onNodeWithText(label)
+                    .fetchSemanticsNode()
+                    .boundsInRoot.top
+            }
+        assertEquals(tops.sorted(), tops)
         composeRule.onNodeWithText(string(R.string.chat_list_archived_chats)).assertDoesNotExist()
         composeRule.assertAccessible()
     }
@@ -97,6 +107,43 @@ class ChatListHeaderOverflowTest {
 
         assertEquals(1, draftsOpened)
         composeRule.onNodeWithText(string(R.string.drafts_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Mark all mentions as read follows Mentions & replies in the menu and sends its event`() {
+        showAll()
+        composeRule.onNodeWithContentDescription(moreOptions).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(0, events.count { it == ChatListEvent.MarkAllMentionsRead })
+
+        composeRule.onNodeWithText(MARK_ALL).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, events.count { it == ChatListEvent.MarkAllMentionsRead })
+        composeRule.onNodeWithText(MARK_ALL).assertDoesNotExist()
+    }
+
+    @Test
+    fun `without unread mentions the menu has no Mark all mentions as read`() {
+        showAll(mentions = 0)
+        composeRule.onNodeWithContentDescription(moreOptions).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.mentions_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(MARK_ALL).assertDoesNotExist()
+    }
+
+    @Test
+    fun `while Mentions & replies is in the bar the menu has no Mark all mentions as read`() {
+        // Without the hidden archive, Mentions & replies is the button that fits.
+        showAll(state = ChatListPreviewData.throughProxy)
+        composeRule.onNodeWithContentDescription(moreOptions).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.drafts_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.mentions_title)).assertDoesNotExist()
+        composeRule.onNodeWithText(MARK_ALL).assertDoesNotExist()
     }
 
     @Test
@@ -142,18 +189,21 @@ class ChatListHeaderOverflowTest {
     }
 
     /** Every button that comes and goes: hidden archive, mentions, a draft, an unanswered chat, a download, a proxy. */
-    private fun showAll(variant: ScreenshotVariant = ScreenshotVariant.Light) =
-        show(
-            state = ChatListPreviewData.contentWithHiddenArchive.copy(throughProxy = true),
-            summary =
-                ChatListPreviewData.summary.copy(
-                    mentionChats = MENTIONS,
-                    hasDrafts = true,
-                    hasUnanswered = true,
-                ),
-            downloads = HeaderDownloads.Running(files = FILES, progress = PROGRESS),
-            variant = variant,
-        )
+    private fun showAll(
+        variant: ScreenshotVariant = ScreenshotVariant.Light,
+        mentions: Int = MENTIONS,
+        state: ChatListUiState = ChatListPreviewData.contentWithHiddenArchive.copy(throughProxy = true),
+    ) = show(
+        state = state,
+        summary =
+            ChatListPreviewData.summary.copy(
+                mentionChats = mentions,
+                hasDrafts = true,
+                hasUnanswered = true,
+            ),
+        downloads = HeaderDownloads.Running(files = FILES, progress = PROGRESS),
+        variant = variant,
+    )
 
     private fun show(
         state: ChatListUiState,
@@ -166,7 +216,7 @@ class ChatListHeaderOverflowTest {
                 CompositionLocalProvider(LocalHeaderDownloads provides { downloads }) {
                     ChatListScreen(
                         state = state,
-                        onEvent = {},
+                        onEvent = { events += it },
                         summary = { summary },
                         headerActions = actions,
                         onEditFolder = {},
@@ -184,7 +234,10 @@ class ChatListHeaderOverflowTest {
         const val FILES = 3
         const val PROGRESS = 0.45f
 
+        const val MARK_ALL = "Mark all mentions as read"
+
         /** The menu's items on a narrow phone, after the archive that stays in the bar. */
-        val MENU = listOf("Mentions & replies", "Drafts", "Unanswered", "Downloads, 3 files, 45%", "Proxy on")
+        val MENU =
+            listOf("Mentions & replies", MARK_ALL, "Drafts", "Unanswered", "Downloads, 3 files, 45%", "Proxy on")
     }
 }
