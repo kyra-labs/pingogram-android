@@ -129,9 +129,13 @@ class OverlayNavigator : Navigator<OverlayNavigator.Destination>() {
         }
     }
 
-    /** [entry] left the composition: nothing is kept of its media's flight. */
+    /**
+     * [entry] left the composition: nothing is kept of its media's flight. An entry whose media has landed has no
+     * flight any more: the one the host shows by then is another entry's.
+     */
     internal fun forget(entry: NavBackStackEntry) {
-        if (carried.remove(entry.id) != null) flight?.drop()
+        val was = carried.remove(entry.id)
+        if (was != null && was != OverlayCarriage.Landed) flight?.drop()
     }
 
     override fun popBackStack(
@@ -252,7 +256,10 @@ fun OverlayHost(
     val topCover = backStack.lastOrNull()?.let(covers::of)
     val outer = LocalAnimationsPaused.current
     val overlaid = rememberUpdatedState(shown.isNotEmpty())
-    val paused = remember(outer) { { overlaid.value || outer() } }
+    // The one overlay left is a viewer whose media flies back with the scrim gone: the screen below plays again
+    // from then, not from the spring's rest.
+    val uncovered = rememberUpdatedState(shown.size == 1 && flight?.uncovered == true)
+    val paused = remember(outer) { { (overlaid.value && !uncovered.value) || outer() } }
     HoldBarInsets(overlaid = shown.isNotEmpty())
     Box(if (shown.isEmpty()) modifier else modifier.testTag(OVERLAY_TEST_TAG)) {
         Box(
@@ -313,8 +320,9 @@ private fun OverlayEntry(
     val pageShift = remember { MediaPageShift() }
     val started = rememberEnterStarted(gate, restored)
     val carriage = navigator.carriage(entry)
-    // Its media on the way back to its bubble holds the way out: the overlay goes when it has landed.
-    val exitReleased = rememberExitReleased(visible) && carriage != OverlayCarriage.Landing
+    // A carried overlay never fades out: it stays as it is while its media flies back, from the composition that
+    // pops it (its media is still away then, sent back right after), and is gone when the media has landed.
+    val exitReleased = rememberExitReleased(visible) && carriage == null
     val state = remember { MutableTransitionState(if (restored) EnterExitState.Visible else EnterExitState.PreEnter) }
     state.targetState = overlayTarget(visible, exitReleased, started)
     val transition = rememberTransition(state, label = "overlay")

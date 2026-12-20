@@ -102,6 +102,12 @@ class MediaFlight {
         away == null || (phase == MediaFlightPhase.Open && scrimAlpha.value >= 1f)
     }
 
+    /**
+     * Whether a media on its way back has left the screen below uncovered: the scrim is gone, though the spring has
+     * not come to rest. That screen is live again from then.
+     */
+    val uncovered: Boolean by derivedStateOf { phase == MediaFlightPhase.Closing && scrimAlpha.value <= 0f }
+
     /** Whether the viewer is where it rests: no media is [away], or its flight is open. */
     val arrived: Boolean get() = away == null || phase == MediaFlightPhase.Open
 
@@ -128,15 +134,17 @@ class MediaFlight {
     /**
      * Flies from [bubble] to [viewer] and returns at rest, [MediaFlightPhase.Open]. Without a bubble to leave from
      * there is no flight: the media is at the viewer at once and only the scrim fades in. Interrupted by a [close],
-     * it leaves the flight to that close.
+     * it leaves the flight to that close. It starts at the bubble from rest, and with [fromBubble] (another media's
+     * way back cut short) whatever was flying; else it goes on from where the flight is.
      */
     suspend fun open(
         bubble: () -> MediaFlightEnd?,
         viewer: () -> MediaFlightEnd?,
         specs: MediaFlightSpecs,
+        fromBubble: Boolean = false,
     ) {
         val run = ++runs
-        val fromRest = phase == MediaFlightPhase.Idle
+        val fromRest = fromBubble || phase == MediaFlightPhase.Idle
         this.bubble = bubble
         this.viewer = viewer
         landed = false
@@ -146,7 +154,7 @@ class MediaFlight {
             if (fromRest) progress.snapTo(0f)
             coroutineScope {
                 launch { scrimAlpha.animateTo(1f, specs.scrimIn) }
-                val travel = travel()
+                val travel = travel
                 if (travel == null) {
                     progress.snapTo(1f)
                 } else {
@@ -178,7 +186,7 @@ class MediaFlight {
         untilInterrupted(run) {
             coroutineScope {
                 launch { scrimAlpha.animateTo(0f, specs.scrimOut) }
-                val travel = travel()
+                val travel = travel
                 if (travel == null) {
                     // Nothing flies: an opening that interrupts this fade leaves from the bubble.
                     progress.snapTo(0f)
@@ -240,9 +248,11 @@ class MediaFlight {
         return flying
     }
 
-    private fun travel(): Float? {
-        val from = bubble()
-        val to = viewer()
-        return if (from != null && to != null) mediaFlightTravel(from, to.held(hold)) else null
-    }
+    /** How far the media flies between its ends as they are now, in pixels; null without both ends. */
+    private val travel: Float?
+        get() {
+            val from = bubble()
+            val to = viewer()
+            return if (from != null && to != null) mediaFlightTravel(from, to.held(hold)) else null
+        }
 }
