@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.profile.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -314,10 +315,15 @@ private fun LazyGridScope.profileItems(
     val music: (@Composable () -> Unit)? =
         page.profileMusic?.let { slot -> { slot(state.header.userId, state.actions.isSelf, Modifier) } }
     strangerItem(state, page, inset, motion, leading = music)
+    // `spacing.extraLarge` under the header and between the blocks below it (owner decision 2026-12-20). The music
+    // lays nothing out while it draws nothing, so no gap is left for it then.
     fullWidth(key = ACTIONS, inset = inset, motion = motion) {
-        Column {
+        Column(
+            modifier = Modifier.padding(top = MaterialTheme.spacing.extraLarge),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraLarge),
+        ) {
             if (state.stranger == null) music?.invoke()
-            ProfileActionsRow(state.actions, page.onEvent, Modifier.padding(top = MaterialTheme.spacing.small))
+            ProfileActionsRow(state.actions, page.onEvent)
         }
     }
     if (state.isDeletedAccount) {
@@ -381,13 +387,15 @@ private fun LazyGridScope.strangerItem(
 ) {
     val stranger = state.stranger ?: return
     fullWidth(key = STRANGER, inset = inset, motion = motion) {
-        Column {
+        Column(
+            modifier = Modifier.padding(top = MaterialTheme.spacing.extraLarge),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraLarge),
+        ) {
             leading?.invoke()
             ProfileStrangerCard(
                 stranger = stranger,
                 actions = state.actions,
                 onEvent = page.onEvent,
-                modifier = Modifier.padding(top = MaterialTheme.spacing.small),
                 onAddContact = page.onEditContact,
             )
         }

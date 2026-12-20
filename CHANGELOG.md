@@ -26,6 +26,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   spaced as Material intends for them, in the app and in your messages and chat list.
 - A profile's header takes the color nearest the profile color its owner chose, also for colors Telegram adds
   later, rather than one picked by the color's number.
+- The profile page has more room around its header, and round back and menu buttons like the other pages.
 
 ## [2.8.0] - 2026-12-19
 
