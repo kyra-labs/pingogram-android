@@ -21,13 +21,14 @@ import kotlinx.coroutines.launch
 /**
  * What the editor's canvas holds while it shows the edit, all read in the draw phase: the frame as drawn (moving to
  * each new one, or held under the finger, [dragged]), the photo's last turn and flip playing out, the change of mode
- * ([cropShown], 1 while cropping and 0 while drawing), how it is zoomed ([view]) and the canvas's size, for a screen
- * reader's zoom.
+ * ([cropShown], 1 while cropping and 0 while drawing), how it is zoomed ([view]), the canvas's size, for a screen
+ * reader's zoom, and the finished [lines].
  */
 @Stable
 internal class CanvasState(
     frame: Rect,
     cropping: Boolean,
+    val lines: StrokeLayer,
 ) {
     val frame = Animatable(frame, Rect.VectorConverter)
     val cropShown = Animatable(if (cropping) 1f else 0f)
@@ -40,6 +41,13 @@ internal class CanvasState(
 
     /** The frame as drawn, fractions of the photo as shown. */
     val shownFrame: Rect get() = dragged ?: frame.value
+
+    /** Where the whole photo, [aspect] times wider than tall as shown, is drawn on a canvas of [size]. */
+    fun place(
+        size: Size,
+        aspect: Float,
+        margin: Float,
+    ): Rect = CropGeometry.photo(Fitting(size, margin), aspect, shownFrame, view, cropShown.value)
 
     /**
      * Follows [edit]: a new frame moves there on the fast spatial spring; a turn or a flip turns or mirrors the photo

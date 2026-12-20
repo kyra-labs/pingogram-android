@@ -8,8 +8,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toArgb
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
+import dev.kyralabs.pingogram.core.ui.theme.DrawingInk
+import kotlinx.collections.immutable.persistentListOf
 
 /** The photo editor's states for previews and goldens. */
 internal object PhotoEditorPreviewData {
@@ -35,6 +40,23 @@ internal object PhotoEditorPreviewData {
         )
 
     val drawing = cropping.copy(mode = EditorMode.Draw)
+
+    /** A red pen's zigzag, a yellow marker under it and a white dot, on the upright photo. */
+    private val lines =
+        persistentListOf(
+            PhotoStroke(StrokeTool.Marker, DrawingInk.Yellow.toArgb(), 0.06f, floatArrayOf(0.2f, 0.7f, 0.7f, 0.7f)),
+            PhotoStroke(
+                tool = StrokeTool.Pen,
+                color = DrawingInk.Red.toArgb(),
+                width = 0.02f,
+                points = floatArrayOf(0.2f, 0.6f, 0.3f, 0.45f, 0.4f, 0.6f, 0.5f, 0.45f, 0.6f, 0.6f),
+            ),
+            PhotoStroke(StrokeTool.Pen, DrawingInk.White.toArgb(), 0.04f, floatArrayOf(0.7f, 0.3f)),
+        )
+
+    val drawn = drawing.copy(edit = drawing.edit.copy(strokes = lines))
+
+    val turnedDrawn = turned.copy(edit = turned.edit.copy(strokes = lines))
 
     val opening = PhotoEditorUiState()
 

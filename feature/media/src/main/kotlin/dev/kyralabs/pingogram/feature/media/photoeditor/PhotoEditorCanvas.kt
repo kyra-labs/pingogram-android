@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -49,9 +50,10 @@ import kotlinx.coroutines.launch
  * The photo as the editor shows it (`docs/adr/0054-photo-editor.md` §6, §7), turned and flipped as [state]'s edit
  * says, on `surfaceContainerLowest`. While cropping: the whole photo, the crop frame in `onSurface` over a 50% `scrim`
  * outside it, and its handles; a handle resizes the frame, a finger inside moves it, two fingers zoom and pan the
- * photo. While drawing: the photo as cropped, with `large` corners. Gestures change state read in the draw phase and
- * send the frame once the finger lifts; turning, flipping, a new frame and the change of mode move on the motion
- * scheme's springs. Screen readers hear the frame, and move, resize and zoom it through custom actions.
+ * photo. While drawing: the photo as cropped, with `large` corners. The lines show in both. Gestures change state
+ * read in the draw phase and send the frame once the finger lifts; turning, flipping, a new frame and the change of
+ * mode move on the motion scheme's springs. Screen readers hear the
+ * frame, and move, resize and zoom it through custom actions.
  */
 @Composable
 internal fun PhotoEditorCanvas(
@@ -63,7 +65,8 @@ internal fun PhotoEditorCanvas(
     val currentOnEvent by rememberUpdatedState(onEvent)
     val shown = CropFrame.shown(state.edit)
     val cropping = state.mode == EditorMode.Crop
-    val canvas = remember { CanvasState(shown.toRect(), cropping) }
+    val layer = rememberGraphicsLayer()
+    val canvas = remember { CanvasState(shown.toRect(), cropping, StrokeLayer(layer)) }
     val scope = rememberCoroutineScope()
     canvas.Follow(state.edit, cropping, scope)
     val aspect = state.shownAspect ?: CropFrame.shownAspect(photo.aspect(), state.edit)
@@ -119,8 +122,8 @@ private fun canvasLook(): CanvasLook {
 }
 
 /**
- * The photo turned and flipped as [state]'s edit says, cut to the crop while drawing, the frame over it while cropping
- * (its edge handles only without a fixed ratio).
+ * The photo turned and flipped as [state]'s edit says, with its lines, cut to the crop while drawing, the frame over
+ * it while cropping (its edge handles only without a fixed ratio).
  */
 private fun DrawScope.drawEditor(
     photo: Painter,
@@ -132,18 +135,29 @@ private fun DrawScope.drawEditor(
     val edit = state.edit
     val cornersOnly = state.frameRatio != null
     val cropping = canvas.cropShown.value
-    val frame = canvas.shownFrame
-    val place = CropGeometry.photo(Fitting(size, look.margin), aspect, frame, canvas.view, cropping)
-    val onScreen = CropGeometry.frame(place, frame)
-    val clip = lerp(onScreen, place, cropping)
-    val radius = look.corner.toPx(clip.size, this) * (1f - cropping)
+    val place = canvas.place(size, aspect, look.margin)
+    val onScreen = CropGeometry.frame(place, canvas.shownFrame)
     rotate(canvas.turn.value, place.center) {
         scale(canvas.mirror.value, 1f, place.center) {
-            val cut = Path().apply { addRoundRect(RoundRect(clip, CornerRadius(radius))) }
-            clipPath(cut) { drawPhoto(photo, edit, place) }
+            clipPath(photoCut(place, canvas, look)) {
+                drawPhoto(photo, edit, place)
+                canvas.lines.draw(this, edit, CropFrame.shownAspect(aspect, edit), place)
+            }
             if (cropping > 0f) drawFrame(onScreen, place, look, cropping, cornersOnly)
         }
     }
+}
+
+/** Where the photo drawn in [place] shows: all of it while cropping, the crop with `large` corners while drawing. */
+private fun DrawScope.photoCut(
+    place: Rect,
+    canvas: CanvasState,
+    look: CanvasLook,
+): Path {
+    val cropping = canvas.cropShown.value
+    val clip = lerp(CropGeometry.frame(place, canvas.shownFrame), place, cropping)
+    val radius = look.corner.toPx(clip.size, this) * (1f - cropping)
+    return Path().apply { addRoundRect(RoundRect(clip, CornerRadius(radius))) }
 }
 
 /** [photo], stored upright, turned and flipped as [edit] says to fill [place]. */

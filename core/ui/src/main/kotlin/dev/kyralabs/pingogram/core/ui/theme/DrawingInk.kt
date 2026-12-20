@@ -20,4 +20,7 @@ object DrawingInk {
 
     /** The pen's five sizes on the editor's picture, thinnest first; the marker draws three times as wide. */
     val Sizes = persistentListOf(2.dp, 4.dp, 8.dp, 14.dp, 24.dp)
+
+    /** A drawn line's colour, kept as ARGB with the edit. */
+    fun stored(argb: Int): Color = Color(argb)
 }
