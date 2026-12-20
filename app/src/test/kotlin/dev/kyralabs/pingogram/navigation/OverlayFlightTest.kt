@@ -96,7 +96,7 @@ class OverlayFlightTest {
     private var overlayTaps = 0
     private var screenTaps = 0
 
-    private fun counting(onTap: () -> Unit) = Modifier.pointerInput(Unit) { detectTapGestures { onTap() } }
+    private fun Modifier.counting(onTap: () -> Unit) = pointerInput(Unit) { detectTapGestures { onTap() } }
 
     /**
      * [smallPage]: the page is a box smaller than the screen, centred, whose own colour flies with the media; otherwise
@@ -126,7 +126,7 @@ class OverlayFlightTest {
                                     .fillMaxSize()
                                     .testTag(
                                         SCREEN,
-                                    ).then(if (taps) counting { screenTaps++ } else Modifier),
+                                    ).then(if (taps) Modifier.counting { screenTaps++ } else Modifier),
                             ) {
                                 Box(
                                     Modifier
@@ -174,7 +174,7 @@ class OverlayFlightTest {
             } else {
                 Modifier.background(PAGE_COLOUR).mediaFlightPage(messageId)
             }
-        val onOverlay = if (taps) counting { overlayTaps++ } else Modifier
+        val onOverlay = if (taps) Modifier.counting { overlayTaps++ } else Modifier
         Box(Modifier.fillMaxSize().testTag(OVERLAY).then(onOverlay), contentAlignment = Alignment.Center) {
             Box(
                 size
