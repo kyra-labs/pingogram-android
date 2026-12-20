@@ -250,7 +250,7 @@ fun OverlayHost(
             Modifier
                 .fillMaxSize()
                 .then(if (backStack.isEmpty()) Modifier else Covered)
-                .placedUnless { topCover?.hidesBelow == true },
+                .belowCovered(topCover, backStack.singleOrNull()?.takeIf { flight != null }, navigator),
         ) {
             CompositionLocalProvider(
                 LocalAnimationsPaused provides paused,

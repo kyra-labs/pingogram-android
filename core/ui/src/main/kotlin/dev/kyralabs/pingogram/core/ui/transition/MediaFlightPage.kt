@@ -95,7 +95,8 @@ internal class MediaFlightPageNode(
         } else {
             flight.page = this@MediaFlightPageNode
             val still = flight.still
-            if (still != null && shows(still)) flight.still = null
+            // Not once it has landed: from there the bubble's own picture flies, and this page draws nothing.
+            if (still != null && !flight.landed && shows(still)) flight.still = null
             if (flight.still == null) drawFollowing(flight)
         }
     }

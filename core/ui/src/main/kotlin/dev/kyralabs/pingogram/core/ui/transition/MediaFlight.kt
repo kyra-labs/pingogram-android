@@ -156,7 +156,12 @@ class MediaFlight {
             val travel = travel()
             if (travel != null) {
                 progress.animateTo(0f, mediaFlightSpec(specs.spatial, travel), initialVelocity) {
-                    if (value <= 0f) landed = true
+                    if (value <= 0f && !landed) {
+                        // From here the bubble's very picture flies, where it has one: the flight's last frames and
+                        // the bubble, which draws its own again, are the same pixels.
+                        landed = true
+                        away?.let(::originPicture)?.let { still = it }
+                    }
                 }
             }
         }

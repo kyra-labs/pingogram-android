@@ -60,3 +60,19 @@ internal fun landingShift(
 
 /** Farther than any window is wide, and small enough that positions keep a fraction of a pixel. */
 private const val LANDING_SHIFT_PX = 1 shl 16
+
+/**
+ * The screen below while the overlay over it hides it ([cover]): not placed, as under any overlay. Where that overlay
+ * is the only one and the host's flight carried it in ([flown], the overlay), placed still and drawn at alpha 0, so
+ * the media's way back uncovers it with nothing to lay out or record again.
+ */
+internal fun Modifier.belowCovered(
+    cover: OverlayCover?,
+    flown: NavBackStackEntry?,
+    navigator: OverlayNavigator,
+): Modifier {
+    val hidden = { cover?.hidesBelow == true }
+    if (flown == null) return placedUnless(hidden)
+    val carried = { navigator.carriage(flown) != null }
+    return placedUnless { hidden() && !carried() }.drawnUnless { hidden() && carried() }
+}

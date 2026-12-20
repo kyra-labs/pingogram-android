@@ -158,8 +158,9 @@ class MediaFlightUnderBarsTest : MediaFlightSceneTest() {
             val edge = SCENE_HEIGHT - BAR_BOTTOM
             if (flight.scrim == 0f && visible.top < edge - MARGIN && visible.bottom > edge + MARGIN) {
                 val x = visible.center.x.toInt()
-                // The page follows the flight while it closes.
-                pixels.assertAt(x, edge - MARGIN.toInt(), PAGE_COLOUR)
+                // The page follows the flight while it closes; from the landing on, the bubble's own picture does.
+                val flown = if (flight.landed) OTHER_BUBBLE_PICTURE else PAGE_COLOUR
+                pixels.assertAt(x, edge - MARGIN.toInt(), flown)
                 pixels.assertAt(x, edge + MARGIN.toInt(), BAR)
                 checked++
             }
