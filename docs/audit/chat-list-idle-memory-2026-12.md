@@ -8,7 +8,7 @@ find out on the phone. `docs/PERFORMANCE.md` §1 budgets 120 MB PSS; the phone s
 `ChatListIdleMemoryBenchmark` median of 261 MB split into graphics 95, native heap 84, code 38, Java heap 33 and
 system 5 (`MeminfoMetric`'s rows of `dumpsys meminfo`'s App Summary). Nothing below is measured: each part is read
 from the code, with arithmetic where the code fixes a size, and section 3 lists the runs that would settle it. The
-budget itself is for an ADR the owner decides.
+budget itself is for an ADR the owner decides. Section 5 adds the phone's answers (2026-12-20).
 
 ## 1. Graphics (95 MB)
 
@@ -144,3 +144,37 @@ the next best is run 1 with run 5, which still separates what the UI holds from 
 - Native heap mostly under `libtdjni.so`: TDLib's own caches and databases, per account. The levers would be TDLib's
   options and how many accounts start at once, which are decisions for the owner.
 - Many or large bitmaps in run 7 that the chat list does not show: a cache holding more than the screen needs.
+
+## 5. Phone results (2026-12-20)
+
+The S24 Ultra (Android 17, 1440×3120, density 535, `dalvik.vm.heapgrowthlimit` 256m), `benchmarkRelease` of `main` at
+`7fa6d7530`, the owner's accounts as for the release runs. Runs 0–3 and 5–7 of section 3; run 4 was left out, as the
+owner's phone settings are not changed. A cold start to the chat list, then 10 s idle:
+
+| `dumpsys meminfo` App Summary (PSS, MB) | Chat list | 10 s after Home |
+|---|---|---|
+| Graphics | 93.6 | 13.2 |
+| Native heap | 63.9 | 65.7 |
+| Code | 32.3 | 31.9 |
+| Java heap | 19.6 | 19.1 |
+| System, stack, other | 11.6 | 18.2 |
+| Total | 220.9 | 148.0 |
+
+- **Graphics is the screen's own cost.** `EGL mtrack` 73.2 MB is exactly what gralloc holds for the app: the window's
+  four 1440 (stride 1472) × 3120 RGBA buffers, 17.9 MB each and 71.8 MB together, plus nine 160×160 hardware bitmaps
+  (avatars, 1.1 MB). `GL mtrack` is 18.3 MB, of which the renderer's GPU caches are 11.6 MB (5.7 MB purgeable: render
+  targets 1.4, textures 4.1, buffer objects 0.5) and its CPU caches 0.5 MB. Home frees the four buffers and part of
+  the caches (`EGL mtrack` 1.1, `GL mtrack` 11.4).
+- **Native heap, by call stack** (heapprofd from the process's start to 36 s, sampled every 4 KB): 48.9 MB not freed,
+  of which TDLib (`libtdjni.so`) 26.6, the renderer (`libhwui.so`, outside bitmaps and text) 12.6, bitmaps 4.8, fonts
+  and text 3.1, ART 1.8. The allocator's own overhead makes up the rest of the 64 MB that meminfo counts. The library
+  is stripped, so which of TDLib's caches holds its share is not visible.
+- **Java heap** (heap dump): 27.6 MB reachable in 505,000 objects; 45 bitmaps with 3.4 MB of native pixels, about what
+  the chat list shows. Strings are the largest class (4.5 MB, 110,000 of them). The release build's class names are
+  obfuscated, so the heap does not split by module.
+
+What this decides, by section 4: the first case. About 72 of the 94 MB of graphics are window buffers whose size and
+number the system sets for a 1440×3120 screen at 120 Hz, the same for any app drawn there. §1's 120 MB cannot be met
+at this resolution without them, so a budget needs to name the resolution or leave the window's buffers out. TDLib's
+27 MB is per process with the owner's accounts; levers on it (TDLib's options, accounts started at once) are the
+owner's decisions. Nothing here asks for a fix in the app's own code. The heap dumps were read on the PC and deleted.

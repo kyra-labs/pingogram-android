@@ -31,7 +31,9 @@ import dev.kyralabs.pingogram.core.ui.component.LocalScreenTopInset
  * [PingogramSpacing] and [PingogramSizes].
  *
  * The typography follows the system's "Bold text" setting (Android 12+) without doubling it, and sets text a grade
- * heavier with high contrast; see [pingogramTypography].
+ * heavier with high contrast; see [pingogramTypography]. Its tracking follows the app language's script ([trackingOf]):
+ * Material's for languages Google Sans Flex does not draw. Text from people all in one script takes that script's
+ * ([typographyFor], [ChatStyle.messageTextFor]).
  *
  * When a setting changes, every color role cross-fades to the new scheme on the motion scheme's default effects spring
  * ([animateColorScheme]); the first scheme shows at once, so the app never starts with a crossfade.
@@ -85,9 +87,19 @@ fun PingogramTheme(
             ThemeSettings(dynamicColor, palette, contrast, amoled, dark && amoled, chat, dark, chatWallpaperSeeds)
         }
     val fontWeightAdjustment = LocalConfiguration.current.fontWeightAdjustmentOrZero()
-    val messageText = pingogramMessageText(chat.textScale, fontWeightAdjustment, effectiveContrast)
+    val tracking = rememberAppTracking()
+    val typographies =
+        remember(fontWeightAdjustment, effectiveContrast) {
+            scriptTypographies(fontWeightAdjustment, effectiveContrast)
+        }
+    val messageText =
+        remember(chat.textScale, fontWeightAdjustment, effectiveContrast) {
+            messageTextByScript(chat.textScale, fontWeightAdjustment, effectiveContrast)
+        }
     val conversationStyle =
-        remember(chat, messageText, colorScheme) { chatStyle(chat, messageText, PingogramShapes, colorScheme) }
+        remember(chat, tracking, messageText, colorScheme) {
+            chatStyle(chat, messageText.of(tracking), PingogramShapes, colorScheme, messageText)
+        }
     val experimentalTypography = pingogramExperimentalTypography(fontWeightAdjustment, effectiveContrast)
     // The outermost theme's window covers the screen; a theme applied again inside a dialog keeps its inset.
     val screenTopInset = LocalScreenTopInset.current ?: WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
@@ -95,7 +107,7 @@ fun PingogramTheme(
         colorScheme = colorScheme,
         motionScheme = ExpressiveMotionScheme,
         shapes = PingogramShapes,
-        typography = pingogramTypography(fontWeightAdjustment, effectiveContrast),
+        typography = typographies.of(tracking),
     ) {
         CompositionLocalProvider(
             LocalPingogramColors provides pingogramColors,
@@ -105,6 +117,7 @@ fun PingogramTheme(
             LocalThemeSettings provides settings,
             LocalChatStyle provides conversationStyle,
             LocalExperimentalTypography provides experimentalTypography,
+            LocalScriptTypographies provides typographies,
             LocalScreenTopInset provides screenTopInset,
             content = content,
         )

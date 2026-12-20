@@ -783,8 +783,14 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   on both threads, with what the main thread and the RenderThread did in it, and the transform's own first frames
   counted from its start (both threads, the frame timeline's jank, what the RenderThread drew and what the main thread
   did in one chosen frame), so builds whose transforms start after a different number of frames compare the same
-  moment. `summarize.py` runs it a statement at a time; with `trace_processor_shell -q`, give it the setup above query
-  1 and one numbered query per file. On the JVM, `:app`'s `MediaViewerTransitionTest` steps the opening and the
+  moment. What the RenderThread drew includes the frames it draws on its own (`prepareAndDraw`, started by its own
+  frame callback, with no main-thread frame of their vsync id): query 8 lists their slices beside those of the frames
+  the main thread sent, and 8b counts them per transform. `media-viewer-rt-wait.sql` gives, per opening and closing
+  (ADR 0053): the main thread's time waiting for the RenderThread (`postAndWait`) and what the RenderThread was in
+  during each long wait, each pipeline compile (`CreateGraphicsPipeline`, Vulkan only) with the draw operation it ran
+  under and how long it held the main thread, the texture uploads by size and thread, and the offscreen layers drawn
+  again by name and size. `summarize.py` runs either a statement at a time; with `trace_processor_shell -q`, give it
+  the setup above query 1 and one numbered query per file. On the JVM, `:app`'s `MediaViewerTransitionTest` steps the opening and the
   closing frame by frame above a conversation and prints what composed in each with the main thread's CPU time per
   frame; with `-Ppingogram.jfr` its printed times place the recording's samples, and the system property
   `pingogram.mediaTransitionRepeats` (set through a Gradle init script's `systemProperty` on the test task) repeats
