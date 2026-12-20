@@ -45,23 +45,6 @@ import dev.kyralabs.pingogram.feature.chats.navigation.searchButtonTransform
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The proxy in use (`docs/DESIGN_SYSTEM.md` §6 "Chat list top bar", `REQUIREMENTS.md` FR-X27): a [TopBarAction] with
- * the VPN lock symbol, composed only while a proxy the user turned on carries the connection
- * ([ChatListTopBarState.throughProxy]), and a tap opens the Proxy page ([onClick]). Its tooltip says "Proxy on";
- * screen readers hear "Proxy on, button" and, for a double tap, "open proxy settings".
- */
-@Composable
-internal fun HeaderProxyButton(onClick: () -> Unit) {
-    TopBarAction(
-        label = stringResource(R.string.chat_list_proxy_on),
-        onClick = onClick,
-        clickLabel = stringResource(R.string.chat_list_proxy_open),
-    ) {
-        Icon(painterResource(UiR.drawable.ic_vpn_lock), contentDescription = null)
-    }
-}
-
-/**
  * The header's search button (`docs/DESIGN_SYSTEM.md` §6 "Chat list top bar", "Global search"; owner decision
  * 2026-11-06): a [TopBarAction] with the search symbol, which opens global search ([ChatListHeaderActions.openSearch])
  * and grows into it ([SearchButtonSlot]). Without [actions] (previews, tests) it does nothing.

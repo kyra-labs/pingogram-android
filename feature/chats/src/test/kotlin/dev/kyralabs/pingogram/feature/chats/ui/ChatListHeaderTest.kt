@@ -62,10 +62,11 @@ class ChatListHeaderTest {
         )
 
     @Test
-    fun `the status line says the unread chats and mentions in one text`() {
+    fun `the status line says the unread chats alone, the mentions on their chip`() {
         show()
 
-        composeRule.onNodeWithText("12 unread · 3 mentions").assertExists()
+        composeRule.onNodeWithText("12 unread").assertExists()
+        composeRule.onNodeWithText("mention", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -200,7 +201,7 @@ class ChatListHeaderTest {
 
         collapse()
 
-        composeRule.onNodeWithText("12 unread · 3 mentions").assertDoesNotExist()
+        composeRule.onNodeWithText("12 unread").assertDoesNotExist()
         composeRule.onNodeWithContentDescription(string(R.string.chat_list_search)).assertExists()
     }
 

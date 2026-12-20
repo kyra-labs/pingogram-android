@@ -31,6 +31,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   other pages.
 - The navigation bar and its New chat button are in place as the app opens, rather than fading in.
 - Your profile picture in the Chats header is a small circle, like the pictures in the chat list.
+- The Chats header is tidier: search and your profile picture stay at the top, and shortcuts like Mentions, Drafts and
+  Downloads show as labelled chips.
 
 ## [2.8.0] - 2026-12-19
 
