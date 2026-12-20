@@ -10,10 +10,12 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -441,6 +443,7 @@ class MediaViewerTransitionTest {
     fun `closing a flown photo flies it back while the conversation is live from the first frame`() {
         val flight = MediaFlight()
         showFlownViewer(flight)
+        composeRule.onRoot().captureToImage()
 
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         frames(1)
@@ -455,6 +458,8 @@ class MediaViewerTransitionTest {
         assertEquals("the scrim rose while closing: $scrims", scrims.sortedDescending(), scrims)
         assertEquals(MediaFlightPhase.Idle, flight.phase)
         assertNull(flight.away)
+        // One frame was stepped before the scrims were recorded, and the first of them is that frame's.
+        assertTrue("the flight back took ${scrims.size} frames", scrims.size <= FLIGHT_BACK_FRAMES)
     }
 
     @Test
@@ -902,5 +907,8 @@ class MediaViewerTransitionTest {
             )
     }
 }
+
+/** Frames of the test clock (16 ms each) within which a flight back has ended: 600 ms (ADR 0053's target). */
+private const val FLIGHT_BACK_FRAMES = 37
 
 private const val COMPACT = "w411dp-h891dp-xxhdpi"
