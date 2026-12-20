@@ -30,6 +30,7 @@ import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
  * @property groupBubbles how groups' bubbles are colored (`docs/DESIGN_SYSTEM.md` §13.6).
  * @property headerStyle how much the conversation's top bar shows (`docs/DESIGN_SYSTEM.md` §13.5).
  * @property shouts whether a group's shouted words show large, without a bubble (`docs/DESIGN_SYSTEM.md` §13.6).
+ * @property messageTextByScript [messageText] with each [Tracking], for [messageTextFor]; null keeps [messageText].
  */
 @Immutable
 class ChatStyle(
@@ -39,10 +40,18 @@ class ChatStyle(
     val groupBubbles: GroupBubbles = GroupBubbles.Default,
     val headerStyle: ChatHeaderStyle = ChatHeaderStyle.Compact,
     val shouts: Boolean = true,
+    val messageTextByScript: ScriptTextStyles? = null,
 ) {
+    /**
+     * [messageText] with [tracking], a message's [trackingOf] (`docs/DESIGN_SYSTEM.md` §3.2), whatever the app's
+     * language: one of two cached styles, so a message picks it without allocating; null keeps [messageText].
+     */
+    fun messageTextFor(tracking: Tracking?): TextStyle = messageTextByScript?.of(tracking, messageText) ?: messageText
+
     override fun equals(other: Any?): Boolean =
         other is ChatStyle &&
             other.messageText == messageText &&
+            other.messageTextByScript == messageTextByScript &&
             other.bubbleShapes == bubbleShapes &&
             other.wallpaper == wallpaper &&
             other.groupBubbles == groupBubbles &&
@@ -52,10 +61,12 @@ class ChatStyle(
     override fun hashCode(): Int =
         (
             (
-                ((messageText.hashCode() * 31 + bubbleShapes.hashCode()) * 31 + wallpaper.hashCode()) * 31 +
-                    groupBubbles.hashCode()
-            ) * 31 + headerStyle.hashCode()
-        ) * 31 + shouts.hashCode()
+                (
+                    ((messageText.hashCode() * 31 + bubbleShapes.hashCode()) * 31 + wallpaper.hashCode()) * 31 +
+                        groupBubbles.hashCode()
+                ) * 31 + headerStyle.hashCode()
+            ) * 31 + shouts.hashCode()
+        ) * 31 + messageTextByScript.hashCode()
 }
 
 /** The chat appearance of the enclosing [PingogramTheme] (`docs/DESIGN_SYSTEM.md` §3.2, §4). */
@@ -75,9 +86,11 @@ internal fun chatStyle(
     messageText: TextStyle,
     shapes: Shapes,
     colorScheme: ColorScheme,
+    messageTextByScript: ScriptTextStyles? = null,
 ): ChatStyle =
     ChatStyle(
         messageText = messageText,
+        messageTextByScript = messageTextByScript,
         bubbleShapes = MessageBubbleShapes(shapes.copy(extraLarge = appearance.bubbleCorners.shape(shapes))),
         wallpaper = appearance.wallpaper.brush(colorScheme),
         groupBubbles = appearance.groupBubbles,

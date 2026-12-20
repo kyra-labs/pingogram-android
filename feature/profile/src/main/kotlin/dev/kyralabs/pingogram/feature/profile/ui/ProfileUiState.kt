@@ -51,6 +51,8 @@ sealed interface ProfileUiState {
  *   none.
  * @property profileColor the color of the user's profile header (td_api.tl `user.profile_accent_color_id`), -1 for
  *   none.
+ * @property backgroundEmojiId the custom emoji drawn as a pattern behind the header (td_api.tl
+ *   `user.profile_background_custom_emoji_id`), 0 for none; only with a [profileColor].
  */
 @Immutable
 data class ProfileHeader(
@@ -66,6 +68,7 @@ data class ProfileHeader(
     val avatarShape: AvatarShape = AvatarShape.Circle,
     val emojiStatusId: Long = 0,
     val profileColor: Int = -1,
+    val backgroundEmojiId: Long = 0,
 ) {
     override fun toString() = "ProfileHeader(userId=$userId, …)"
 }

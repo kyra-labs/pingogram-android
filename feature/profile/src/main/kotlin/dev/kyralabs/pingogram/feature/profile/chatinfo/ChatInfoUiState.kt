@@ -135,6 +135,8 @@ data class ChatAdministration(
  * @property tag the member's tag (td_api.tl `chatMember.tag`), shown as a pill after the name; null without one.
  * @property isAdministrator the member is the owner or an administrator: their tag shows in the accent color.
  * @property actions what the current user may do to the member, from the row's menu; empty for none.
+ * @property emojiStatusId the custom emoji of the user's emoji status, after the name as on their profile; 0 for none,
+ *   for chats and for a deleted account.
  */
 @Immutable
 data class MemberItem(
@@ -149,6 +151,7 @@ data class MemberItem(
     val tag: String? = null,
     val isAdministrator: Boolean = false,
     val actions: ImmutableList<MemberAction> = persistentListOf(),
+    val emojiStatusId: Long = 0,
 ) {
     /** The row's key in a list: users and chats have ids of their own kinds. */
     val key: String

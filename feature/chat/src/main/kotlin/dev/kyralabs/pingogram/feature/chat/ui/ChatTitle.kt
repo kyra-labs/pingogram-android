@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.max
 import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
+import dev.kyralabs.pingogram.core.ui.sticker.EmojiStatus
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
@@ -111,7 +112,10 @@ internal fun ChatTitle(
     }
 }
 
-/** The name (after a secret chat's lock) over the status line, both lined up at [alignment]. */
+/**
+ * The name (after a secret chat's lock, before the other user's emoji status) over the status line, both lined up at
+ * [alignment].
+ */
 @Composable
 private fun TitleLines(
     header: ChatHeader,
@@ -131,6 +135,7 @@ private fun TitleLines(
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMediumEmphasized.userContent,
             )
+            EmojiStatus(header.emojiStatusId)
         }
         ChatStatus(header, connecting, if (alignment == Alignment.Start) Alignment.CenterStart else Alignment.Center)
     }

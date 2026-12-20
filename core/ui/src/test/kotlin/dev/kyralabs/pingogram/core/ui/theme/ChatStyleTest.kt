@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.ui.theme
 
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.Typography
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontVariation
@@ -54,6 +55,38 @@ class ChatStyleTest {
     fun `scaled text styles are made once`() {
         assertSame(pingogramMessageText(1.1f), pingogramMessageText(1.1f))
     }
+
+    @Test
+    fun `Material's tracking scales with the message text`() {
+        val token = Typography().bodyLarge.letterSpacing
+
+        assertSame(pingogramTypography(tracking = Tracking.Material).bodyLarge, messageText(1f, Tracking.Material))
+        assertEquals((token.value * 1.25f).sp, messageText(1.25f, Tracking.Material).letterSpacing)
+        assertEquals(0.sp, messageText(1.25f, Tracking.GoogleSansFlex).letterSpacing)
+        assertSame(messageText(1.25f, Tracking.Material), messageText(1.25f, Tracking.Material))
+    }
+
+    @Test
+    fun `message text takes the message's tracking, and the app language's without one`() {
+        val byScript = messageTextByScript(1f, fontWeightAdjustment = 0, contrast = Contrast.Standard)
+        val style = chatStyle(ChatAppearance(), byScript.material, PingogramShapes, scheme, byScript)
+
+        assertSame(pingogramMessageText(1f), style.messageTextFor(Tracking.GoogleSansFlex))
+        assertSame(messageText(1f, Tracking.Material), style.messageTextFor(Tracking.Material))
+        assertSame(style.messageText, style.messageTextFor(null))
+    }
+
+    @Test
+    fun `without styles by script every message takes the message text`() {
+        val style = chatStyle(ChatAppearance(), pingogramMessageText(1f), PingogramShapes, scheme)
+
+        assertSame(style.messageText, style.messageTextFor(Tracking.Material))
+    }
+
+    private fun messageText(
+        scale: Float,
+        tracking: Tracking,
+    ) = pingogramMessageText(scale, tracking = tracking)
 
     @Test
     fun `bubble corners take the chosen step, joined corners stay extraSmall`() {

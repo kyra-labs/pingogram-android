@@ -76,12 +76,14 @@ internal fun ChatMembersRoute(
             }
         }
     }
-    ChatMembersScreen(
-        state = state,
-        onEvent = viewModel::onEvent,
-        onBack = onBack,
-        modifier = modifier,
-        snackbarHostState = snackbarHostState,
-        onAddMembers = { onAddMembers(state.kind == GroupKind.Channel) },
-    )
+    MemberEmojiStatuses((state.list as? MembersList.Content)?.items) {
+        ChatMembersScreen(
+            state = state,
+            onEvent = viewModel::onEvent,
+            onBack = onBack,
+            modifier = modifier,
+            snackbarHostState = snackbarHostState,
+            onAddMembers = { onAddMembers(state.kind == GroupKind.Channel) },
+        )
+    }
 }
