@@ -137,22 +137,25 @@ internal fun MediaPage(
             MediaLayers(item, files, playback, videoSurface)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
-        when {
-            item.isHidden -> {
-                SpoilerLabel(Modifier.align(Alignment.Center))
-            }
+        // What is shown over the media comes and goes with the flight's scrim, as the bars do.
+        FadingWithFlight(Modifier.matchParentSize()) {
+            when {
+                item.isHidden -> {
+                    SpoilerLabel(Modifier.align(Alignment.Center))
+                }
 
-            playback?.waitsForTap == true -> {
-                PlayButton(onPlay, Modifier.align(Alignment.Center))
-            }
+                playback?.waitsForTap == true -> {
+                    PlayButton(onPlay, Modifier.align(Alignment.Center))
+                }
 
-            // A video in the player streams until its first frame: what came of it, then the seek bar shows it.
-            playback != null && media is ViewerMedia.Clip && !playback.showsFrame -> {
-                StreamingStatus(media.fileId, files[media.fileId], onCancelStream, Modifier.align(Alignment.Center))
-            }
+                // A video in the player streams until its first frame: what came of it, then the seek bar shows it.
+                playback != null && media is ViewerMedia.Clip && !playback.showsFrame -> {
+                    StreamingStatus(media.fileId, files[media.fileId], onCancelStream, Modifier.align(Alignment.Center))
+                }
 
-            playback?.showsFrame != true -> {
-                DownloadProgress(media.fileId, files[media.fileId], Modifier.align(Alignment.Center))
+                playback?.showsFrame != true -> {
+                    DownloadProgress(media.fileId, files[media.fileId], Modifier.align(Alignment.Center))
+                }
             }
         }
     }

@@ -8,7 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -127,7 +132,15 @@ class MediaViewerFlightTest {
         assertTrue("scrim missing", !pixels().isBackdropAt(pixels().width / 2, pixels().height / ABOVE_PHOTO))
     }
 
-    private fun showOverlay() {
+    private fun showOverlay(
+        viewer: @Composable () -> Unit = {
+            MediaViewerScreen(
+                state = MediaPreviewData.photo,
+                onEvent = {},
+                onBack = {},
+            )
+        },
+    ) {
         val bubble =
             ImageBitmap(PICTURE_SIZE, PICTURE_SIZE).also {
                 val paint = Paint().apply { color = Color.Red }
@@ -154,7 +167,7 @@ class MediaViewerFlightTest {
                                     }
                                 }
                                 overlay<MediaViewerRoute>(media = { it.toRoute<MediaViewerRoute>().messageId }) {
-                                    MediaViewerScreen(state = MediaPreviewData.photo, onEvent = {}, onBack = {})
+                                    viewer()
                                 }
                             }
                         }
@@ -204,9 +217,187 @@ class MediaViewerFlightTest {
         assertEquals(MediaFlightPhase.Opening, flight.phase)
     }
 
+    /** The page the follower is told the viewer shows. */
+    private var follows by mutableStateOf<Long?>(null)
+
+    /** Whether the follower is composed: it is put in once the flight is open, as the viewer's page is swiped. */
+    private var followerOn by mutableStateOf(false)
+
+    private fun openViewer() {
+        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = 1, messageId = MESSAGE)) }
+    }
+
+    private fun frame() {
+        composeRule.mainClock.advanceTimeByFrame()
+        pixels()
+    }
+
+    private fun framesUntil(done: () -> Boolean) {
+        var frames = 0
+        while (!done() && frames < MAX_FRAMES) {
+            frame()
+            frames++
+        }
+        assertTrue("not done after $frames frames", frames < MAX_FRAMES)
+    }
+
+    private fun showFollower() = showOverlay(viewer = { FlightFollowsPage(follows) })
+
+    @Test
+    fun `a flight at rest open follows the page the viewer shows`() {
+        showOverlay(viewer = { if (followerOn) FlightFollowsPage(follows) })
+        openViewer()
+        framesUntil { flight.phase == MediaFlightPhase.Open }
+        assertEquals(MESSAGE, flight.away)
+
+        follows = OTHER_MESSAGE
+        followerOn = true
+        repeat(2) { frame() }
+
+        assertEquals(OTHER_MESSAGE, flight.away)
+        follows = MESSAGE
+        repeat(2) { frame() }
+        assertEquals(MESSAGE, flight.away)
+    }
+
+    @Test
+    fun `a flight that is still opening keeps the message that is away`() {
+        follows = OTHER_MESSAGE
+        showFollower()
+
+        openViewer()
+        frame()
+        frame()
+
+        assertEquals(MediaFlightPhase.Opening, flight.phase)
+        assertEquals(MESSAGE, flight.away)
+    }
+
+    @Test
+    fun `a page shown while the flight was opening is the one away once it rests open`() {
+        follows = OTHER_MESSAGE
+        showFollower()
+
+        openViewer()
+        framesUntil { flight.phase == MediaFlightPhase.Open }
+        frame()
+
+        assertEquals(OTHER_MESSAGE, flight.away)
+    }
+
+    @Test
+    fun `a flight that is idle keeps what is away`() {
+        flight.away = MESSAGE
+        composeRule.setContent {
+            CompositionLocalProvider(LocalMediaFlight provides flight) { FlightFollowsPage(OTHER_MESSAGE) }
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(MediaFlightPhase.Idle, flight.phase)
+        assertEquals(MESSAGE, flight.away)
+    }
+
+    @Test
+    fun `with nothing away the follower leaves it so`() {
+        showFollower()
+        openViewer()
+        framesUntil { flight.phase == MediaFlightPhase.Open }
+        flight.away = null
+
+        follows = OTHER_MESSAGE
+        frame()
+        frame()
+
+        assertNull(flight.away)
+    }
+
+    @Test
+    fun `what fades with the flight is drawn at the scrim's alpha over what is behind`() {
+        flight.away = MESSAGE
+        composeRule.setContent {
+            CompositionLocalProvider(LocalMediaFlight provides flight) {
+                Box(Modifier.fillMaxSize().background(BACKDROP)) {
+                    FadingWithFlight(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize().background(Color.Red)) }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val pixels = pixels()
+
+        assertEquals(0f, flight.fade, 0f)
+        assertTrue("the content is drawn at scrim 0", pixels.isBackdropAt(pixels.width / 2, pixels.height / 2))
+    }
+
+    @Test
+    fun `what fades with the flight is drawn whole once the flight is open`() {
+        showOverlay(
+            viewer = { FadingWithFlight(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize().background(Color.Red)) } },
+        )
+        openViewer()
+        frame()
+        val first = pixels().let { it[it.width / 2, it.height / 2] }
+        framesUntil { flight.phase == MediaFlightPhase.Open }
+        frame()
+
+        val open = pixels().let { it[it.width / 2, it.height / 2] }
+
+        assertEquals(1f, flight.fade, 0f)
+        assertTrue("not the colour once open: $open", maxOf(abs(open.red - 1f), open.green, open.blue) < TOLERANCE)
+        assertTrue("already whole in the first frame: $first", first.green > TOLERANCE)
+    }
+
+    @Test
+    fun `without a flight what fades is drawn as it is`() {
+        composeRule.setContent {
+            Box(Modifier.fillMaxSize().background(BACKDROP)) {
+                FadingWithFlight(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize().background(Color.Red)) }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val pixels = pixels()
+        val centre = pixels[pixels.width / 2, pixels.height / 2]
+
+        assertTrue("not the colour: $centre", maxOf(abs(centre.red - 1f), centre.green, centre.blue) < TOLERANCE)
+    }
+
+    @Test
+    fun `the viewer is landing exactly while its flight is closing`() {
+        var landing = false
+        showOverlay(viewer = { isFlightLanding().let { SideEffect { landing = it } } })
+        val samples = mutableListOf<Triple<MediaFlightPhase, MediaFlightPhase, Boolean>>()
+        var before = flight.phase
+
+        fun sample() {
+            frame()
+            samples += Triple(before, flight.phase, landing)
+            before = flight.phase
+        }
+        openViewer()
+        repeat(2) { sample() }
+        while (flight.phase != MediaFlightPhase.Open && samples.size < MAX_FRAMES) sample()
+        sample()
+        composeRule.runOnUiThread { navController.popBackStack() }
+        before = flight.phase
+        while (flight.phase != MediaFlightPhase.Idle && samples.size < MAX_FRAMES) sample()
+
+        val closing = samples.filter { it.second == MediaFlightPhase.Closing }
+        assertTrue("never closed: $samples", closing.isNotEmpty())
+        // Composition follows the phase by a frame: what is read in a frame is what the one before wrote.
+        samples
+            .filter { it.first != MediaFlightPhase.Closing && it.second != MediaFlightPhase.Closing }
+            .forEach { assertTrue("landing while ${it.second}: $samples", !it.third) }
+        samples
+            .filter { it.first == MediaFlightPhase.Closing && it.second == MediaFlightPhase.Closing }
+            .forEach { assertTrue("not landing while closing: $samples", it.third) }
+        assertTrue(samples.any { it.third })
+    }
+
     private companion object {
         const val TAKE_OVER_FRAMES = 1
         const val MESSAGE = 1L
+        const val OTHER_MESSAGE = 2L
 
         // Between the top bar and the photo, which is as wide as the screen.
         const val ABOVE_PHOTO = 5
