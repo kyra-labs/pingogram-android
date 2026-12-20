@@ -92,14 +92,26 @@ ORDER BY w.kind DESC, w.n;
 -- 2. The main thread's waits of 2 ms or more, longest first: when (after the input), how long, and what the
 --    RenderThread was doing meanwhile: the draw it was in (one the main thread sent, "DrawFrames", usually the frame
 --    before; or one of its own, "prepareAndDraw") and the compiles and uploads that overlap the wait.
+WITH overlap AS (
+  SELECT
+    w.window_id,
+    w.id AS wait_id,
+    d.name,
+    ROW_NUMBER() OVER (
+      PARTITION BY w.window_id, w.id
+      ORDER BY MIN(d.ts + d.dur, w.ts + w.dur) - MAX(d.ts, w.ts) DESC
+    ) AS rank
+  FROM rw_event AS w
+  JOIN rw_event AS d ON d.window_id = w.window_id AND d.what IN ('own draw', 'sent draw')
+    AND d.ts < w.ts + w.dur AND d.ts + d.dur > w.ts
+  WHERE w.what = 'wait' AND w.dur >= 2000000
+)
 SELECT
   w.kind,
   w.n,
   ROUND((w.ts - w.start_ts) / 1e6, 1) AS at_ms,
   ROUND(w.dur / 1e6, 1) AS wait_ms,
-  (SELECT d.name FROM rw_event AS d WHERE d.window_id = w.window_id AND d.what IN ('own draw', 'sent draw')
-     AND d.ts < w.ts + w.dur AND d.ts + d.dur > w.ts
-   ORDER BY MIN(d.ts + d.dur, w.ts + w.dur) - MAX(d.ts, w.ts) DESC LIMIT 1) AS render_thread_in,
+  o.name AS render_thread_in,
   (SELECT ROUND(COALESCE(SUM(MIN(c.ts + c.dur, w.ts + w.dur) - MAX(c.ts, w.ts)), 0) / 1e6, 1) FROM rw_event AS c
    WHERE c.window_id = w.window_id AND c.what = 'compile' AND c.ts < w.ts + w.dur AND c.ts + c.dur > w.ts)
     AS compile_ms,
@@ -107,6 +119,7 @@ SELECT
    WHERE u.window_id = w.window_id AND u.what = 'upload' AND u.ts < w.ts + w.dur AND u.ts + u.dur > w.ts)
     AS upload_ms
 FROM rw_event AS w
+LEFT JOIN overlap AS o ON o.window_id = w.window_id AND o.wait_id = w.id AND o.rank = 1
 WHERE w.what = 'wait' AND w.dur >= 2000000
 ORDER BY w.dur DESC
 LIMIT 60;
