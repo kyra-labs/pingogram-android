@@ -172,6 +172,38 @@ class PingogramTypographyTest {
     }
 
     @Test
+    fun `Google Sans Flex's tracking is the default typography itself`() {
+        assertSame(pingogramTypography(), pingogramTypography(tracking = Tracking.GoogleSansFlex))
+    }
+
+    // For scripts Google Sans Flex does not draw (docs/DESIGN_SYSTEM.md §3.2): the system font, Material's tracking.
+    @ParameterizedTest
+    @EnumSource(Contrast::class)
+    fun `Material's tracking takes each style's token letter spacing and changes nothing else`(contrast: Contrast) {
+        val tokens = Typography().styles()
+        val googleSansFlex = pingogramTypography(contrast = contrast).styles()
+
+        pingogramTypography(contrast = contrast, tracking = Tracking.Material).styles().forEach { (name, style) ->
+            val expected = googleSansFlex.getValue(name)
+            assertEquals(tokens.getValue(name.removeSuffix("Emphasized")).letterSpacing, style.letterSpacing, name)
+            assertEquals(
+                expected.copy(fontFamily = null, letterSpacing = 0.sp),
+                style.copy(fontFamily = null, letterSpacing = 0.sp),
+                name,
+            )
+            assertEquals(expected.fonts().map { it.axes() }, style.fonts().map { it.axes() }, name)
+        }
+    }
+
+    @Test
+    fun `builds Material's tracking once, apart from Google Sans Flex's`() {
+        val material = pingogramTypography(tracking = Tracking.Material)
+
+        assertSame(material, pingogramTypography(tracking = Tracking.Material))
+        assertFalse(material === pingogramTypography())
+    }
+
+    @Test
     fun `builds the typography once per Bold text adjustment and grade`() {
         assertSame(pingogramTypography(), pingogramTypography())
         assertSame(pingogramTypography(BOLD_TEXT), pingogramTypography(BOLD_TEXT))

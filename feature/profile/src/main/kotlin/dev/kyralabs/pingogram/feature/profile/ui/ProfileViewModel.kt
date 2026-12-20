@@ -718,6 +718,7 @@ class ProfileViewModel internal constructor(
                 },
             emojiStatusId = if (isDeleted) 0 else user.emojiStatusId,
             profileColor = if (isDeleted) -1 else user.profileAccentColorId,
+            backgroundEmojiId = backgroundEmojiOf(user, isDeleted),
         )
     }
 
@@ -874,6 +875,12 @@ class ProfileViewModel internal constructor(
         const val LEAP_YEAR = 2000
     }
 }
+
+/** The emoji of [user]'s header pattern: only with a profile color, none for a deleted account. */
+private fun backgroundEmojiOf(
+    user: User,
+    isDeleted: Boolean,
+): Long = if (isDeleted || user.profileAccentColorId < 0) 0 else user.profileBackgroundCustomEmojiId
 
 /** "Edit contact" for a contact, "Add to contacts" for anyone else. */
 private fun contactAction(user: User): ContactAction = if (user.isContact) ContactAction.Edit else ContactAction.Add

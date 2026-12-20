@@ -56,6 +56,7 @@ import dev.kyralabs.pingogram.core.ui.theme.messageBubble
 import dev.kyralabs.pingogram.core.ui.theme.senderNameColor
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.trackingOf
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.MessageUpload
 import dev.kyralabs.pingogram.feature.chat.ui.bots.botButtonActions
@@ -657,6 +658,7 @@ private fun BubbleText(
         remember(bubble.id, onEvent) { LinkInteractionListener { onEvent(ChatEvent.RevealSpoilers(bubble.id)) } }
     val formatted = resources.textOf(bubble, style.text, onSpoilerClick)
     val text = shownText(bubble, formatted)
+    val messageText = MaterialTheme.chatStyle.messageTextFor(remember(text) { trackingOf(text) }).userContent
     val customEmoji = LocalCustomEmoji.current?.takeIf { text.hasCustomEmoji() }
     val hasBlocks = text.hasTextBlocks()
     if (hasBlocks || customEmoji != null) {
@@ -695,7 +697,7 @@ private fun BubbleText(
                     .customEmoji(customEmoji, blocks, tint)
                     .linkTarget(textLayout),
             color = content,
-            style = MaterialTheme.chatStyle.messageText.userContent,
+            style = messageText,
             onTextLayout = onLayout,
         )
     } else {
@@ -703,7 +705,7 @@ private fun BubbleText(
             text = text,
             modifier = Modifier.privacyCover(currentPrivacyCover()).linkTarget(textLayout),
             color = style.colors.content,
-            style = MaterialTheme.chatStyle.messageText.userContent,
+            style = messageText,
             onTextLayout = { textLayout.result = it },
         )
     }

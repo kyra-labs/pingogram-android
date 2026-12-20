@@ -24,6 +24,7 @@ internal fun ChatRowTitle(
         isMuted = item.isMuted && !item.isUnread,
         isUnread = item.isUnread,
         kindIcon = item.avatarShape.kindIcon().takeIf { LocalChatSwipes.current.chatTypeIcons },
+        emojiStatusId = item.emojiStatusId,
     )
 }
 

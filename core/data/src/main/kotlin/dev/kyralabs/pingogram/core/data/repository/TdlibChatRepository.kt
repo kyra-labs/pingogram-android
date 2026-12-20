@@ -490,7 +490,12 @@ private fun chatSettingChange(update: TdApi.Update): ChatChange? =
         }
 
         is TdApi.UpdateChatAccentColors -> {
-            ChatChange(update.chatId) { it.copy(profileAccentColorId = update.profileAccentColorId) }
+            ChatChange(update.chatId) {
+                it.copy(
+                    profileAccentColorId = update.profileAccentColorId,
+                    profileBackgroundCustomEmojiId = update.profileBackgroundCustomEmojiId,
+                )
+            }
         }
 
         else -> {

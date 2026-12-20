@@ -17,7 +17,9 @@ internal class DemoData(
     val users =
         listOf(
             me,
-            user(ADA, R.string.demo_ada_first_name, R.string.demo_ada_last_name, online = true),
+            user(ADA, R.string.demo_ada_first_name, R.string.demo_ada_last_name, online = true).apply {
+                emojiStatus = TdApi.EmojiStatus(TdApi.EmojiStatusTypeCustomEmoji(ADA_STATUS), 0)
+            },
             user(BEN, R.string.demo_ben_first_name, R.string.demo_ben_last_name),
             user(CHLOE, R.string.demo_chloe_first_name, R.string.demo_chloe_last_name),
             user(DEV, R.string.demo_dev_first_name, R.string.demo_dev_last_name),
@@ -735,6 +737,16 @@ internal class DemoData(
 
     private fun sticker() = TdApi.MessageSticker(stickerOf(DemoFile.Sticker, WAVE), false)
 
+    /** The custom emoji the demo shows, by id: Ada's emoji status, gold rings in its own colors. */
+    val customEmoji: Map<Long, TdApi.Sticker> =
+        mapOf(
+            ADA_STATUS to
+                stickerOf(DemoFile.StickerGold, SPARKLES, setId = 0).apply {
+                    id = ADA_STATUS
+                    fullType = TdApi.StickerFullTypeCustomEmoji(ADA_STATUS, false)
+                },
+        )
+
     private fun poll(): TdApi.MessagePoll {
         val options =
             listOf(
@@ -789,6 +801,7 @@ internal class DemoData(
         const val DEV = 100_005L
         const val FINN = 100_006L
         const val LOGIN_BOT = 100_007L
+        const val ADA_STATUS = 400_001L
 
         /** The start of the UK numbers kept for fiction, and the digits that follow it. */
         private const val FICTION_NUMBERS = "4477009"
@@ -862,6 +875,7 @@ internal class DemoData(
         private const val HEART = "❤"
         private const val PARTY = "🎉"
         private const val WAVE = "👋"
+        private const val SPARKLES = "✨"
         private const val MINUTE = 60
         private const val HOUR = 3_600
         private const val DAY = 86_400
