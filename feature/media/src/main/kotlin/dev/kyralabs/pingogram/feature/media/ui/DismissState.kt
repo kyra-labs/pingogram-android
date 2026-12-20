@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.media.ui
 
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
@@ -15,11 +16,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
+import dev.kyralabs.pingogram.core.ui.theme.predictiveBackShift
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -36,6 +40,9 @@ import kotlin.math.sign
  * Once a predictive back gesture completes, its scale moves from the draw phase into the layout ([leftAtScale]), so
  * the media's bounds are where it shows as the container transform takes it back into its bubble. A swipe's offset
  * needs nothing of the kind: the transform starts from the media's position, offset included.
+ *
+ * In a viewer whose media a flight carries ([flown]), none of that moves the content: every move is written to the
+ * flight as the finger's hold ([DismissFlight]), in the frame it happens, and the media's page follows the flight.
  */
 @Stable
 internal class DismissState {
@@ -60,6 +67,15 @@ internal class DismissState {
     var isDismissed by mutableStateOf(false)
         private set
 
+    /** The flight this viewer's media came on, where the viewer has one. */
+    var flight: DismissFlight? = null
+
+    /** Whether a flight carries this viewer's media: the finger then holds the flight, not the content. */
+    val flown: Boolean get() = flight?.flight?.away != null
+
+    private var backFromRight = false
+    private var releaseVelocity = 0f
+
     /** Closes the viewer with [onDismiss], once: nothing after the first. */
     fun dismiss(onDismiss: () -> Unit) {
         if (isDismissed) return
@@ -70,7 +86,11 @@ internal class DismissState {
     }
 
     /** Drives [dragOffset] from a vertical `draggable`. */
-    val draggableState = DraggableState { delta -> dragOffset += delta }
+    val draggableState =
+        DraggableState { delta ->
+            dragOffset += delta
+            moved()
+        }
 
     private var settling: Job? = null
 
@@ -104,24 +124,50 @@ internal class DismissState {
         val flung = abs(velocity) > height * FLING_HEIGHTS_PER_SECOND && sign(velocity) == sign(dragOffset)
         val towardsClose = !downOnly || dragOffset > 0f
         if ((farEnough || flung) && towardsClose) {
+            releaseVelocity = velocity
+            moved()
             dismiss(if (dragOffset < 0 && onSwipeUp != null) onSwipeUp else onDismiss)
         } else {
             settling =
                 scope.launch {
                     animate(dragOffset, 0f, initialVelocity = velocity, animationSpec = spec) { value, _ ->
                         dragOffset = value
+                        moved()
                     }
                 }
         }
     }
 
-    fun followBack(progress: Float) {
+    /** A back gesture, or its return, is at [progress]; [fromRight] says which edge a gesture came from. */
+    fun followBack(
+        progress: Float,
+        fromRight: Boolean = backFromRight,
+    ) {
         backProgress = progress
+        backFromRight = fromRight
+        moved()
     }
 
-    /** A predictive back gesture completed: the content stays at its scale, now through its layout. */
+    /**
+     * A predictive back gesture completed: the content stays at its scale, now through its layout. Not where a flight
+     * carries the media: it leaves from the finger's hold.
+     */
     fun leaveAtBackScale() {
-        leftAtScale = predictiveBackScale(backProgress)
+        if (!flown) leftAtScale = predictiveBackScale(backProgress)
+    }
+
+    /** Writes where the finger has the media to the flight that carries it; nothing once the viewer is closing. */
+    private fun moved() {
+        val held = flight?.takeIf { flown && !isDismissed } ?: return
+        val scale = predictiveBackScale(backProgress)
+        val aside = predictiveBackShift(scale, held.backShift) * if (backFromRight) -1 else 1
+        held.flight.hold =
+            MediaFlightHold(
+                offset = Offset(aside, dragOffset),
+                scale = scale,
+                scrim = 1f - fraction(held.height),
+                velocity = Offset(0f, releaseVelocity),
+            )
     }
 
     private companion object {
@@ -146,6 +192,8 @@ internal fun rememberDismissState(): DismissState = remember { DismissState() }
  */
 internal fun Modifier.followingDismiss(state: DismissState): Modifier =
     graphicsLayer {
+        // A flown viewer's media follows its flight, which has the finger's hold.
+        if (state.flown) return@graphicsLayer
         val scale = if (state.leftAtScale < 1f) 1f else predictiveBackScale(state.backProgress)
         scaleX = scale
         scaleY = scale
@@ -201,7 +249,7 @@ internal fun PredictiveBackDismiss(
         returning[0]?.cancel()
         currentOnGestureActive(true)
         try {
-            events.collect { event -> state.followBack(event.progress) }
+            events.collect { event -> state.followBack(event.progress, event.swipeEdge == BackEventCompat.EDGE_RIGHT) }
             if (leaveAtScale) state.leaveAtBackScale()
             state.dismiss(currentOnBack)
         } catch (cancelled: CancellationException) {

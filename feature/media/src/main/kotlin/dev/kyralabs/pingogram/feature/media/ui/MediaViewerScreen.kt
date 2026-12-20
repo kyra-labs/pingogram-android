@@ -139,6 +139,7 @@ internal fun MediaViewerScreen(
         val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
         BoxWithConstraints(modifier.fillMaxSize().viewerKeys(zoom, zoomable = content?.current?.zooms == true, leave)) {
             val height = constraints.maxHeight.toFloat()
+            FlightHeldBy(dismiss, constraints.maxWidth.toFloat(), height)
             ViewerScrim(dismiss, height)
             // The opaque scrim hides the screen below while nothing drags or gestures the viewer away: it is not drawn
             // under it then, nor its stickers and indicators played (docs/PERFORMANCE.md, "Overdraw").
@@ -325,8 +326,11 @@ internal fun Chrome(
     val flight = LocalMediaFlight.current
     AnimatedVisibility(
         visibleState = visibleState,
-        // With a media on its flight, the bars come in with the flight's scrim.
-        modifier = modifier.graphicsLayer { alpha = (1f - dismiss.fraction(height)) * (flight?.fade ?: 1f) },
+        // With a media on its flight, the bars come and go with the flight's scrim, the finger's hold included.
+        modifier =
+            modifier.graphicsLayer {
+                alpha = if (dismiss.flown) flight?.fade ?: 1f else 1f - dismiss.fraction(height)
+            },
         enter = fadeIn(motionScheme.defaultEffectsSpec()),
         exit = fadeOut(motionScheme.fastEffectsSpec()),
     ) {
