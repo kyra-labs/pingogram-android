@@ -52,6 +52,7 @@ import androidx.navigation.get
 import dev.kyralabs.pingogram.core.ui.trace.OverlayTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaPageShift
 import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -336,9 +337,12 @@ private fun OverlayEntry(
                 .graphicsLayer {
                     this.alpha = navigator.drawnAlpha(entry, alpha.value)
                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                }.overlayTouches(visible),
+                }.overlayTouches(visible, flown = carriage != null),
         ) {
-            CompositionLocalProvider(LocalOverlayEnterGate provides gate) {
+            CompositionLocalProvider(
+                LocalOverlayEnterGate provides gate,
+                LocalMediaPageShift provides landingShift(visible, carriage),
+            ) {
                 entry.LocalOwnersProvider(saveableStateHolder) { destination.content(scope, entry) }
             }
         }
@@ -494,7 +498,17 @@ internal val Covered =
         .focusProperties { onEnter = { cancelFocusChange() } }
 
 /** What an overlay does with touches: takes them all while [visible], none while it goes out. */
-private fun Modifier.overlayTouches(visible: Boolean): Modifier = then(if (visible) TouchBlocker else GoingOut)
+private fun Modifier.overlayTouches(
+    visible: Boolean,
+    flown: Boolean,
+): Modifier =
+    then(
+        when {
+            visible -> TouchBlocker
+            flown -> LandingOut
+            else -> GoingOut
+        },
+    )
 
 /**
  * An overlay going out: still drawn as it fades and its shared content shrinks back into the screen below, but out of

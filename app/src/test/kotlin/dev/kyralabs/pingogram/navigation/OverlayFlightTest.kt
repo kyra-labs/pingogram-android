@@ -3,24 +3,40 @@ package dev.kyralabs.pingogram.navigation
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -47,6 +63,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.math.abs
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute as Screen
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute as Picture
 
@@ -73,7 +90,25 @@ class OverlayFlightTest {
     /** The message the overlay's content sets as away once the flight is open; none unless a test sets it. */
     private var movesAwayTo: Long? = null
 
-    private fun setContent(withMedia: Boolean = true) {
+    /** Where the overlay's page box was laid out last, in the window, and how large. */
+    private var pagePosition = Offset.Unspecified
+    private var pageSize = IntSize.Zero
+    private var overlayTaps = 0
+    private var screenTaps = 0
+
+    private fun Modifier.counting(onTap: () -> Unit) = pointerInput(Unit) { detectTapGestures { onTap() } }
+
+    /**
+     * [smallPage]: the page is a box smaller than the screen, centred, whose own colour flies with the media; otherwise
+     * it fills the screen with its colour drawn behind the flying part. [bar]: the overlay also draws a bar of its own
+     * colour at the top, outside the flying page. [taps]: the overlay and the screen each count their taps.
+     */
+    private fun setContent(
+        withMedia: Boolean = true,
+        smallPage: Boolean = false,
+        bar: Boolean = false,
+        taps: Boolean = false,
+    ) {
         val picture =
             ImageBitmap(PICTURE_SIZE, PICTURE_SIZE).also {
                 val paint = Paint().apply { color = Color.Red }
@@ -86,7 +121,13 @@ class OverlayFlightTest {
                 OverlayHost(overlays, flight = flight) {
                     NavHost(controller, startDestination = Screen) {
                         composable<Screen> {
-                            Box(Modifier.fillMaxSize().testTag(SCREEN)) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .testTag(
+                                        SCREEN,
+                                    ).then(if (taps) Modifier.counting { screenTaps++ } else Modifier),
+                            ) {
                                 Box(
                                     Modifier
                                         .size(BUBBLE_SIZE.dp)
@@ -109,15 +150,7 @@ class OverlayFlightTest {
                                 val elsewhere = movesAwayTo
                                 if (phase == MediaFlightPhase.Open && elsewhere != null) flight.away = elsewhere
                             }
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .testTag(OVERLAY)
-                                    .background(PAGE_COLOUR)
-                                    .mediaFlightPage(entry.toRoute<Picture>().messageId),
-                            ) {
-                                Box(Modifier.size(1.dp).mediaFlightPagePicture { true })
-                            }
+                            ViewerPage(entry.toRoute<Picture>().messageId, smallPage, bar, taps)
                         }
                     }
                 }
@@ -125,6 +158,43 @@ class OverlayFlightTest {
         }
         composeRule.waitForIdle()
         composeRule.mainClock.autoAdvance = false
+    }
+
+    @Composable
+    private fun ViewerPage(
+        messageId: Long,
+        smallPage: Boolean,
+        bar: Boolean,
+        taps: Boolean,
+    ) {
+        val size = if (smallPage) Modifier.size(PAGE_WIDTH.dp, PAGE_HEIGHT.dp) else Modifier.fillMaxSize()
+        val page =
+            if (smallPage) {
+                Modifier.mediaFlightPage(messageId).background(PAGE_COLOUR)
+            } else {
+                Modifier.background(PAGE_COLOUR).mediaFlightPage(messageId)
+            }
+        val onOverlay = if (taps) Modifier.counting { overlayTaps++ } else Modifier
+        Box(Modifier.fillMaxSize().testTag(OVERLAY).then(onOverlay), contentAlignment = Alignment.Center) {
+            Box(
+                size
+                    .onGloballyPositioned {
+                        pagePosition = it.positionInWindow()
+                        pageSize = it.size
+                    }.then(page),
+            ) {
+                Box(Modifier.size(1.dp).mediaFlightPagePicture { true })
+            }
+            if (bar) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(BAR_HEIGHT.dp)
+                        .background(BAR_COLOUR),
+                )
+            }
+        }
     }
 
     private fun open(messageId: Long = MESSAGE) =
@@ -264,7 +334,7 @@ class OverlayFlightTest {
     fun `nothing of the viewer is drawn in the frame the flight ends`() {
         popAndLand()
 
-        val image = composeRule.onRoot().captureToImage().toPixelMap()
+        val image = snapshot()
         val centre = image[image.width / 2, image.height / 2]
 
         assertNotEquals("the viewer's page is drawn whole in the frame the flight ended", PAGE_COLOUR, centre)
@@ -290,6 +360,119 @@ class OverlayFlightTest {
         assertEquals(0f, flight.scrim, 0f)
     }
 
+    @Test
+    fun `the first frame of a flight back draws the page where it rested open`() {
+        setContent(smallPage = true)
+        open()
+        frames { flight.phase == MediaFlightPhase.Open }
+        val open = Rect(pagePosition, pageSize.toSize())
+        val density = composeRule.density.density
+        val bubble = Rect(Offset.Zero, Size(BUBBLE_SIZE * density, BUBBLE_SIZE * density))
+        val allowed = open.union(bubble).inflate(OVERSHOOT_PX)
+
+        pop()
+        frame()
+
+        val first = snapshot()
+        val centre = first[open.center.x.toInt(), open.center.y.toInt()]
+        val corner = first[(first.width * CORNER_AT).toInt(), (first.height * CORNER_AT).toInt()]
+        assertTrue("the page is not drawn at its open rectangle: $centre", centre.isPage())
+        assertTrue("the page is drawn at the screen's corner, shifted: $corner", !corner.isPage())
+
+        var closing = 0
+        frames {
+            if (flight.phase == MediaFlightPhase.Closing) {
+                closing++
+                val box = snapshot().pageBounds()
+                assertTrue("the page is drawn at $box, outside $allowed", box == null || allowed.contains(box))
+            }
+            flight.phase == MediaFlightPhase.Idle
+        }
+        assertTrue("no frame of the way back was seen", closing > 0)
+    }
+
+    /** The first point on a coarse grid at or below [top] that has the bar's colour; none if there is none. */
+    private fun PixelMap.barPixelsBelow(top: Int) =
+        (top until height step GRID)
+            .flatMap { y -> (0 until width step GRID).map { x -> x to y } }
+            .firstOrNull { (x, y) -> this[x, y].isBar() }
+
+    private fun snapshot() = composeRule.onRoot().captureToImage().toPixelMap()
+
+    private fun Color.isBar() = red > 0.3f && blue > 0.3f && green < red / 2 && abs(red - blue) < 0.1f
+
+    @Test
+    fun `a carried overlay is drawn where it was while its media flies back`() {
+        setContent(bar = true)
+        open()
+        frames { flight.phase == MediaFlightPhase.Open }
+        val open = snapshot()
+        val at = Offset(open.width / 2f, BAR_HEIGHT * composeRule.density.density / 2)
+        assertTrue("the bar is not drawn open", open[at.x.toInt(), at.y.toInt()].isBar())
+
+        pop()
+        var closing = 0
+        frames {
+            val image = snapshot()
+            if (composed > 0 && flight.phase == MediaFlightPhase.Closing) {
+                closing++
+                val centre = image[at.x.toInt(), at.y.toInt()]
+                assertTrue("closing frame $closing: the bar moved, centre is $centre", closing > 3 || centre.isBar())
+                val far = image.barPixelsBelow(at.y.toInt() + FAR_PX)
+                assertTrue("closing frame $closing: the bar is drawn far away, at $far", far == null)
+            }
+            composed == 0
+        }
+        assertTrue("no frame of the way back was seen", closing > 3)
+    }
+
+    @Test
+    fun `a leaving carried overlay takes no tap anywhere on the screen`() {
+        setContent(taps = true)
+        open()
+        frames { flight.phase == MediaFlightPhase.Open }
+        tap(CENTRE_AT)
+        tap(CORNER_END)
+        assertEquals("the overlay did not take its taps", 2 to 0, overlayTaps to screenTaps)
+
+        pop()
+        frame()
+        tap(CENTRE_AT)
+        tap(CORNER_START)
+        tap(CORNER_END)
+
+        assertEquals("the leaving overlay took a tap", 2, overlayTaps)
+        assertEquals("the screen below missed a tap", 3, screenTaps)
+    }
+
+    /** Taps at [at] of the screen's width and of its height. */
+    private fun tap(at: Float) {
+        composeRule.onRoot().performTouchInput { click(Offset(width * at, height * at)) }
+        frame()
+    }
+
+    private fun Color.isPage() = red > 0.3f && green > 0.3f && blue < red / 2 && abs(red - green) < 0.1f
+
+    /** The bounds of what is the page's colour in this picture, on a coarse grid; none if there is none. */
+    private fun PixelMap.pageBounds(): Rect? {
+        val cells =
+            (0 until height step GRID).flatMap { y ->
+                (0 until width step GRID)
+                    .filter { x ->
+                        this[x, y].isPage()
+                    }.map { x -> Offset(x.toFloat(), y.toFloat()) }
+            }
+        return cells.takeIf { it.isNotEmpty() }?.let {
+            Rect(it.minOf { c -> c.x }, it.minOf { c -> c.y }, it.maxOf { c -> c.x }, it.maxOf { c -> c.y })
+        }
+    }
+
+    private fun Rect.union(other: Rect) =
+        Rect(minOf(left, other.left), minOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
+
+    private fun Rect.contains(other: Rect) =
+        other.left >= left && other.top >= top && other.right <= right && other.bottom <= bottom
+
     private companion object {
         val PAGE_COLOUR = Color.Yellow
         const val SCREEN = "screen"
@@ -300,5 +483,16 @@ class OverlayFlightTest {
         const val CORNER = 12
         const val PICTURE_SIZE = 16
         const val MAX_FRAMES = 300
+        const val PAGE_WIDTH = 200
+        const val PAGE_HEIGHT = 300
+        const val OVERSHOOT_PX = 24f
+        const val CORNER_AT = 0.93f
+        const val GRID = 8
+        val BAR_COLOUR = Color.Magenta
+        const val BAR_HEIGHT = 40
+        const val FAR_PX = 600
+        const val CENTRE_AT = 0.5f
+        const val CORNER_START = 0.05f
+        const val CORNER_END = 0.95f
     }
 }
