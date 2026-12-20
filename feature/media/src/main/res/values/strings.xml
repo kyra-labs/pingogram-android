@@ -490,4 +490,10 @@
     <string name="photo_editor_discard_title">Discard your edits?</string>
     <string name="photo_editor_keep_editing">Keep editing</string>
     <string name="photo_editor_discard">Discard</string>
+    <!-- Announced after a turn: how far the photo is turned counter-clockwise, e.g. "Turned 90°" -->
+    <string name="photo_editor_turned">Turned %1$d°</string>
+    <string name="photo_editor_upright">Turned back upright</string>
+    <string name="photo_editor_flipped">Flipped</string>
+    <string name="photo_editor_unflipped">Flipped back</string>
+    <string name="photo_editor_was_reset">Back to the photo as it was</string>
 </resources>
