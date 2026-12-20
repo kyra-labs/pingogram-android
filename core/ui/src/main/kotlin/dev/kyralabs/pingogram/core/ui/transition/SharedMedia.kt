@@ -194,10 +194,12 @@ fun Modifier.sharedMediaBounds(
     shape: CornerBasedShape,
     enabled: Boolean = true,
 ): Modifier {
+    // Beside the transform, the media is its flight's origin where there is a flight (ADR 0053).
+    val origin = if (enabled && LocalMediaFlight.current != null) mediaOrigin(messageId, shape) else this
     val shapes =
         LocalSharedMediaShapes.current?.takeIf {
             enabled && LocalSharedTransitionScope.current != null && !isReducedMotion()
-        } ?: return this
+        } ?: return origin
     val inViewer by remember(shapes, messageId) { derivedStateOf { shapes.isShared(messageId) } }
     return if (inViewer) {
         // The viewer is an overlay above the conversation, which stays on screen (core:ui's OverlayNavigator): the
@@ -208,22 +210,23 @@ fun Modifier.sharedMediaBounds(
         // on the fast effects spring, so it leaves the compositing early on the way in and is back early on the way
         // out; the viewer's side, measured to the bounds, is what uncrops the photo
         // (docs/audit/performance-review-2026-11.md, M1; m3-expressive-full-audit-2026-12.md, MV-01).
-        containerTransformOf(
-            SharedMediaKey(messageId),
-            shape,
-            FullBleedCounterpart,
-            enabled = true,
-            visibilityScope = viewer,
-            resizeMode = BubbleResizeMode,
-            fade = SharedFade.Above,
-            // At the bubble while this side shows.
-            viewport = ViewportClipping(shapes.viewports, atBubbleWhenShown = true),
-            // The media clips itself to its corners in the bubble, inside the bounds.
-            corners = TransformCorners.Content,
-        ).then(PublishedMediaShapeElement(shapes, messageId, shape))
+        origin
+            .containerTransformOf(
+                SharedMediaKey(messageId),
+                shape,
+                FullBleedCounterpart,
+                enabled = true,
+                visibilityScope = viewer,
+                resizeMode = BubbleResizeMode,
+                fade = SharedFade.Above,
+                // At the bubble while this side shows.
+                viewport = ViewportClipping(shapes.viewports, atBubbleWhenShown = true),
+                // The media clips itself to its corners in the bubble, inside the bounds.
+                corners = TransformCorners.Content,
+            ).then(PublishedMediaShapeElement(shapes, messageId, shape))
     } else {
         // No transform to set up: only the corners, for a viewer's page to read once it shows this media.
-        then(PublishedMediaShapeElement(shapes, messageId, shape))
+        origin.then(PublishedMediaShapeElement(shapes, messageId, shape))
     }
 }
 

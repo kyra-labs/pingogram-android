@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
+import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import kotlin.math.ceil
 import kotlin.math.exp
 
@@ -47,10 +48,12 @@ fun BlurredMinithumbnail(
     if (bitmap == null) {
         Box(drawn.background(fallback))
     } else {
+        // What a flight to the media viewer leaves with while no decoded copy is over it (ADR 0053).
+        val picture = remember(bitmap) { { bitmap } }
         Image(
             bitmap = bitmap,
             contentDescription = null,
-            modifier = drawn,
+            modifier = drawn.mediaOriginPicture(placeholder = true, picture = picture),
             contentScale = ContentScale.Crop,
             colorFilter = colorFilter,
         )
