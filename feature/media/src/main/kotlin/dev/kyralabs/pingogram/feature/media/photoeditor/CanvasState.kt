@@ -91,7 +91,10 @@ internal class CanvasState(
     }
 }
 
-/** The canvas's colours and sizes, in pixels: read in composition, drawn in the draw phase. */
+/**
+ * The canvas's colours and sizes, in pixels: read in composition, drawn in the draw phase. A lifted line keeps the
+ * points it needs to stay within [thinning] of the finger's path.
+ */
 @Stable
 internal data class CanvasLook(
     val frame: Color,
@@ -101,4 +104,5 @@ internal data class CanvasLook(
     val line: Float,
     val handle: Float,
     val handleLength: Float,
+    val thinning: Float,
 )

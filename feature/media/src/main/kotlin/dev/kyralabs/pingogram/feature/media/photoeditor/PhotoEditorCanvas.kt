@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,9 +51,9 @@ import kotlinx.coroutines.launch
  * The photo as the editor shows it (`docs/adr/0054-photo-editor.md` §6, §7), turned and flipped as [state]'s edit
  * says, on `surfaceContainerLowest`. While cropping: the whole photo, the crop frame in `onSurface` over a 50% `scrim`
  * outside it, and its handles; a handle resizes the frame, a finger inside moves it, two fingers zoom and pan the
- * photo. While drawing: the photo as cropped, with `large` corners. The lines show in both. Gestures change state
- * read in the draw phase and send the frame once the finger lifts; turning, flipping, a new frame and the change of
- * mode move on the motion scheme's springs. Screen readers hear the
+ * photo. While drawing: the photo as cropped, with `large` corners, and one finger draws ([strokeInput]). The lines
+ * show in both. Gestures change state read in the draw phase and send the frame or the line once the finger lifts;
+ * turning, flipping, a new frame and the change of mode move on the motion scheme's springs. Screen readers hear the
  * frame, and move, resize and zoom it through custom actions.
  */
 @Composable
@@ -67,11 +68,14 @@ internal fun PhotoEditorCanvas(
     val cropping = state.mode == EditorMode.Crop
     val layer = rememberGraphicsLayer()
     val canvas = remember { CanvasState(shown.toRect(), cropping, StrokeLayer(layer)) }
+    val strokes = remember { CanvasStrokes(canvas) }
     val scope = rememberCoroutineScope()
     canvas.Follow(state.edit, cropping, scope)
     val aspect = state.shownAspect ?: CropFrame.shownAspect(photo.aspect(), state.edit)
     val ratio = state.frameRatio
     val look = canvasLook()
+    val pen = strokePen(state.drawing)
+    SideEffect { strokes.update(state, aspect, look, pen, currentOnEvent) }
     val description = if (cropping) cropDescription(state, shown) else stringResource(R.string.photo_editor_photo)
     val actions =
         if (cropping) {
@@ -83,6 +87,7 @@ internal fun PhotoEditorCanvas(
         modifier
             .clipToBounds()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .strokeInput(strokes)
             .pointerInput(cropping, aspect, ratio, look) {
                 if (cropping) {
                     frameGestures(canvas, aspect, ratio, look) { frame ->
@@ -118,6 +123,7 @@ private fun canvasLook(): CanvasLook {
         line = with(density) { MaterialTheme.sizes.avatarRing.toPx() },
         handle = with(density) { MaterialTheme.spacing.extraSmall.toPx() },
         handleLength = with(density) { MaterialTheme.spacing.extraLarge.toPx() },
+        thinning = density.density * THINNING_DP,
     )
 }
 
@@ -149,7 +155,7 @@ private fun DrawScope.drawEditor(
 }
 
 /** Where the photo drawn in [place] shows: all of it while cropping, the crop with `large` corners while drawing. */
-private fun DrawScope.photoCut(
+internal fun DrawScope.photoCut(
     place: Rect,
     canvas: CanvasState,
     look: CanvasLook,
@@ -231,6 +237,9 @@ private fun DrawScope.drawHandle(
     from: Offset,
     to: Offset,
 ) = drawLine(look.frame, from, to, look.handle, StrokeCap.Square, alpha = alpha)
+
+/** How far a lifted line's points may stray from it as kept, in density-independent pixels. */
+private const val THINNING_DP = 0.25f
 
 /** The scrim's opacity outside the frame. */
 private const val SCRIM_ALPHA = 0.5f
