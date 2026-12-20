@@ -336,10 +336,18 @@ The rest of the review of 2026-11-23, in this order:
   twice): 131.7 → 141.3 / 157.1 ms with the profile, 182.0 → 192.6 / 198.8 ms without. Time to initial display
   (58.6 → 86.9 / 89.8 ms, 62.4 → 109.6 / 108.3 ms) compares unlike frames: v2.5.0's counted frame was nearly empty,
   as `main.awaitSettings` held the shell back to a later frame, while main's holds the shell, which reaches the
-  screen at about the same moment in both. What main does more, per warm start up to `reportFullyDrawn`:
-  - three offscreen layers that alpha forces (1440 × 187, 187 × 187 and 107 × 80 px), drawn at `reportFullyDrawn`
-    in every start: RenderThread's `flush layers`, 1.5 ms per warm start and 4.8 ms per cold one, none in v2.5.0
-  - main-thread time: layout 1.2 → 3.6 ms, draw recording 5.7 → 7.6 ms, `activityResume` 3.4 → 6.0 ms
+  screen at about the same moment in both. Checked since, each against main on the same day:
+  - The three offscreen layers that alpha forced (1440 × 187, 187 × 187 and 107 × 80 px; RenderThread's `flush layers`,
+    1.5 ms per warm start and 4.8 ms per cold one, none in v2.5.0) are gone (#1655). Time to full display did not move
+    measurably: warm trace median 123.4 → 122.9 ms.
+  - Composing the tabs' player pill only once something played (#1656, closed) saved 0.2–1.8 ms of composition,
+    layout and draw recording per start, inside the spread; time to full display did not move.
+  - Main-thread time (layout 1.2 → 3.6 ms, draw recording 5.7 → 7.6 ms, `activityResume` 3.4 → 6.0 ms) was summed
+    over the starts (`tools/perfetto/startup.sql`), so one slow start can move it: main's warm `activityResume` since
+    has a median of 3.8–4.3 ms, with one start at 21.4 ms. Compare v2.5.0's and main's per-start values first.
+  - `Compose:onForgotten`: 2.6–25 ms per warm start on main, 0.2 ms per cold one. `startup.sh` and Macrobenchmark make
+    a warm start with `CLEAR_TASK`, which destroys the previous activity, so this is probably its composition torn
+    down inside the measured window, not the new one's; not yet read from the traces, nor compared with v2.5.0.
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):
