@@ -77,7 +77,7 @@ class MediaOriginsTest {
         }
     }
 
-    private fun left(): Float? = flight.origin(ID)?.visible?.left
+    private fun left(): Float? = flight.origin(KEY)?.visible?.left
 
     @Test
     fun `two bubbles of one message answer with the one published last`() {
@@ -94,7 +94,7 @@ class MediaOriginsTest {
         composeRule.waitForIdle()
 
         assertEquals(EARLIER_LEFT.toFloat(), left())
-        assertSame(real, flight.originPicture(ID))
+        assertSame(real, flight.originPicture(KEY))
     }
 
     @Test
@@ -116,8 +116,8 @@ class MediaOriginsTest {
         earlier = false
         composeRule.waitForIdle()
 
-        assertNull(flight.origin(ID))
-        assertNull(flight.originPicture(ID))
+        assertNull(flight.origin(KEY))
+        assertNull(flight.originPicture(KEY))
     }
 
     @Test
@@ -129,7 +129,7 @@ class MediaOriginsTest {
         later = false
         composeRule.waitForIdle()
 
-        assertNull(flight.origin(ID))
+        assertNull(flight.origin(KEY))
     }
 
     @Test
@@ -159,21 +159,21 @@ class MediaOriginsTest {
 
         flight.origins.placed = { false }
 
-        assertNull(flight.origin(ID))
-        assertNull(flight.originPicture(ID))
-        assertNull(flight.origins[ID])
+        assertNull(flight.origin(KEY))
+        assertNull(flight.originPicture(KEY))
+        assertNull(flight.origins[KEY])
     }
 
     @Test
     fun `the origin answers again once the screen is placed again`() {
         show()
         flight.origins.placed = { false }
-        assertNull(flight.origin(ID))
+        assertNull(flight.origin(KEY))
 
         flight.origins.placed = { true }
 
         assertEquals(LATER_LEFT.toFloat(), left())
-        assertSame(real, flight.originPicture(ID))
+        assertSame(real, flight.originPicture(KEY))
     }
 
     @Test
@@ -184,13 +184,14 @@ class MediaOriginsTest {
 
         assertEquals(LATER_LEFT.toFloat(), left())
         placed = false
-        assertNull(flight.origin(ID))
+        assertNull(flight.origin(KEY))
         placed = true
         assertEquals(LATER_LEFT.toFloat(), left())
     }
 
     private companion object {
         const val ID = 7L
+        val KEY = MediaFlightKey(0L, ID)
         const val PARENT_SIZE = 400
         const val BOX_SIZE = 100
         const val EARLIER_LEFT = 0

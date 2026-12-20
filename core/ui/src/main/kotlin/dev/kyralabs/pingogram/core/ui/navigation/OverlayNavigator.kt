@@ -53,6 +53,7 @@ import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -98,10 +99,16 @@ class OverlayNavigator : Navigator<OverlayNavigator.Destination>() {
     ) {
         entries.forEach { entry ->
             // In the frame of the tap, before anything of the destination is composed.
-            val media = (entry.destination as? Destination)?.media?.invoke(entry)
-            if (media != null && flight?.depart(media) == true) carried += entry.id
+            if (departs(entry)) carried += entry.id
             state.pushWithTransition(entry)
         }
+    }
+
+    /** Sends [entry]'s media off on the host's flight, where there is one; its route is read only then. */
+    private fun departs(entry: NavBackStackEntry): Boolean {
+        val flight = flight ?: return false
+        val media = (entry.destination as? Destination)?.media?.invoke(entry)
+        return media != null && flight.depart(media)
     }
 
     /** Whether [entry]'s media is on its flight from its bubble: its content shows from the first frame. */
@@ -124,11 +131,11 @@ class OverlayNavigator : Navigator<OverlayNavigator.Destination>() {
 
     /**
      * An overlay destination: its [content], in the [AnimatedVisibilityScope] it fades in and out with. With [media],
-     * the message whose media an entry opens, that media flies out of its bubble as the entry is navigated to.
+     * the chat and message whose media an entry opens, that media flies out of its bubble as the entry is navigated to.
      */
     class Destination(
         navigator: OverlayNavigator,
-        internal val media: ((NavBackStackEntry) -> Long?)? = null,
+        internal val media: ((NavBackStackEntry) -> MediaFlightKey?)? = null,
         internal val content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
     ) : NavDestination(navigator),
         FloatingWindow
@@ -144,7 +151,7 @@ class OverlayNavigatorDestinationBuilder(
     private val overlayNavigator: OverlayNavigator,
     route: KClass<*>,
     typeMap: Map<KType, @JvmSuppressWildcards NavType<*>>,
-    private val media: ((NavBackStackEntry) -> Long?)? = null,
+    private val media: ((NavBackStackEntry) -> MediaFlightKey?)? = null,
     private val content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
 ) : NavDestinationBuilder<OverlayNavigator.Destination>(overlayNavigator, route, typeMap) {
     override fun instantiateDestination(): OverlayNavigator.Destination =
@@ -153,12 +160,13 @@ class OverlayNavigatorDestinationBuilder(
 
 /**
  * Adds an overlay destination of route [T] ([OverlayNavigator]): [content] above the screen below, which stays.
- * With [media], the message whose media an entry opens, that media flies out of its bubble into the destination
- * (`docs/adr/0053-media-viewer-flight.md`). The `NavController` must have the navigator ([rememberOverlayNavigator]).
+ * With [media], the chat and message whose media an entry opens, that media flies out of its bubble into the
+ * destination (`docs/adr/0053-media-viewer-flight.md`). The `NavController` must have the navigator
+ * ([rememberOverlayNavigator]).
  */
 inline fun <reified T : Any> NavGraphBuilder.overlay(
     typeMap: Map<KType, @JvmSuppressWildcards NavType<*>> = emptyMap(),
-    noinline media: ((NavBackStackEntry) -> Long?)? = null,
+    noinline media: ((NavBackStackEntry) -> MediaFlightKey?)? = null,
     noinline content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
 ) {
     val navigator = provider[OverlayNavigator::class]
@@ -243,7 +251,7 @@ fun OverlayHost(
                 content = below,
             )
         }
-        if (flight != null) OverlayFlight(navigator, flight)
+        if (flight != null) OverlayFlight(navigator, flight, belowPlaced = { topCover?.hidesBelow != true })
         shown.forEach { entry ->
             key(entry.id) {
                 CompositionLocalProvider(

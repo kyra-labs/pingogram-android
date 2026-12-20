@@ -35,6 +35,9 @@ class MediaFlightTest {
     private val tops = mutableListOf<Float>()
     private val phases = mutableListOf<MediaFlightPhase>()
     private val landings = mutableListOf<Boolean>()
+    private val scrims = mutableListOf<Float>()
+    private val covers = mutableListOf<Boolean>()
+    private val arrivals = mutableListOf<Boolean>()
     private var onFrame: () -> Unit = {}
 
     @Test
@@ -155,6 +158,52 @@ class MediaFlightTest {
         assertIdle()
     }
 
+    @Test
+    fun `a viewer with nothing away covers what is below and has arrived, in every frame of an opening`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertTrue(covers.isNotEmpty() && covers.all { it }, "not always covering: $covers")
+        assertTrue(arrivals.all { it }, "not always arrived: $arrivals")
+        assertTrue(flight.coversBelow)
+        assertTrue(flight.arrived)
+    }
+
+    @Test
+    fun `with a media away what is below shows from the first moment until the flight is open under a full scrim`() {
+        flight.away = KEY
+        assertFalse(flight.coversBelow, "covering before the first frame")
+        assertFalse(flight.arrived, "arrived before the first frame")
+
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertTrue(phases.size > 1)
+        phases.indices.forEach { frame ->
+            val open = phases[frame] == MediaFlightPhase.Open
+            assertEquals(open && scrims[frame] >= 1f, covers[frame], "frame $frame of $phases, scrim ${scrims[frame]}")
+            assertEquals(open, arrivals[frame], "frame $frame of $phases")
+        }
+        assertFalse(covers.first(), "covering in the first frame")
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertEquals(1f, flight.scrim)
+        assertTrue(flight.coversBelow)
+        assertTrue(flight.arrived)
+    }
+
+    @Test
+    fun `a close of a media that is away uncovers what is below from its first frame`() {
+        flight.away = KEY
+        run { flight.open(::bubble, ::viewer, specs) }
+        assertTrue(flight.coversBelow)
+        covers.clear()
+        arrivals.clear()
+
+        run { flight.close(specs) }
+
+        assertTrue(covers.isNotEmpty() && covers.none { it }, "covering during the close: $covers")
+        assertTrue(arrivals.none { it }, "arrived during the close: $arrivals")
+        assertFalse(flight.coversBelow)
+    }
+
     private fun bubble() = bubbleRect?.let { MediaFlightEnd(it) }
 
     private fun viewer() = MediaFlightEnd(VIEWER.picture)
@@ -174,6 +223,9 @@ class MediaFlightTest {
                 FramesAt120Hz {
                     phases += flight.phase
                     landings += flight.landed
+                    scrims += flight.scrim
+                    covers += flight.coversBelow
+                    arrivals += flight.arrived
                     if (flight.frame(into)) tops += into.picture.top
                     onFrame()
                 }
@@ -220,6 +272,7 @@ class MediaFlightTest {
         const val MOVE = 200f
         const val MOVE_AT_FRAME = 10
         const val INTERRUPT_AT_FRAME = 6
+        val KEY = MediaFlightKey(1L, 7L)
         val BUBBLE = MediaFlightEnd(Rect(0f, 0f, 400f, 300f))
         val VIEWER = MediaFlightEnd(Rect(100f, TRAVEL, 500f, TRAVEL + 300f))
     }

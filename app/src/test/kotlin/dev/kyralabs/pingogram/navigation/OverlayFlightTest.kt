@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -21,11 +22,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import dev.kyralabs.pingogram.core.ui.navigation.CoverBelow
 import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.overlay
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
 import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPage
 import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPagePicture
@@ -33,6 +37,7 @@ import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import dev.kyralabs.pingogram.ui.ActivityRegistration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,7 +65,13 @@ class OverlayFlightTest {
     private val flight = MediaFlight()
     private lateinit var navController: NavHostController
 
-    private fun setContent(withMedia: Boolean = true) {
+    private var mediaCalls = 0
+
+    private fun setContent(
+        withMedia: Boolean = true,
+        withFlight: Boolean = true,
+        covering: Boolean = false,
+    ) {
         val picture =
             ImageBitmap(PICTURE_SIZE, PICTURE_SIZE).also {
                 val paint = Paint().apply { color = Color.Red }
@@ -70,30 +81,41 @@ class OverlayFlightTest {
             PingogramTheme(dynamicColor = false) {
                 val controller = rememberNavController().also { navController = it }
                 val overlays = rememberOverlayNavigator(controller)
-                OverlayHost(overlays, flight = flight) {
-                    NavHost(controller, startDestination = Screen) {
-                        composable<Screen> {
-                            Box(Modifier.fillMaxSize().testTag(SCREEN)) {
-                                Box(
-                                    Modifier
-                                        .size(BUBBLE_SIZE.dp)
-                                        .mediaOrigin(MESSAGE, RoundedCornerShape(CORNER.dp))
-                                        .background(Color.Green),
-                                ) {
-                                    Box(Modifier.fillMaxSize().mediaOriginPicture { picture })
+                CompositionLocalProvider(LocalMediaFlightChat provides CHAT) {
+                    OverlayHost(overlays, flight = if (withFlight) flight else null) {
+                        NavHost(controller, startDestination = Screen) {
+                            composable<Screen> {
+                                Box(Modifier.fillMaxSize().testTag(SCREEN)) {
+                                    Box(
+                                        Modifier
+                                            .size(BUBBLE_SIZE.dp)
+                                            .mediaOrigin(MESSAGE, RoundedCornerShape(CORNER.dp))
+                                            .background(Color.Green),
+                                    ) {
+                                        Box(Modifier.fillMaxSize().mediaOriginPicture { picture })
+                                    }
                                 }
                             }
-                        }
-                        overlay<Picture>(
-                            media = if (withMedia) ({ entry -> entry.toRoute<Picture>().messageId }) else null,
-                        ) { entry ->
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .testTag(OVERLAY)
-                                    .mediaFlightPage(entry.toRoute<Picture>().messageId),
-                            ) {
-                                Box(Modifier.size(1.dp).mediaFlightPagePicture { true })
+                            overlay<Picture>(
+                                media =
+                                    if (withMedia) {
+                                        { entry ->
+                                            mediaCalls++
+                                            entry.toRoute<Picture>().let { MediaFlightKey(it.chatId, it.messageId) }
+                                        }
+                                    } else {
+                                        null
+                                    },
+                            ) { entry ->
+                                if (covering) CoverBelow { flight.coversBelow }
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .testTag(OVERLAY)
+                                        .mediaFlightPage(entry.toRoute<Picture>().messageId),
+                                ) {
+                                    Box(Modifier.size(1.dp).mediaFlightPagePicture { true })
+                                }
                             }
                         }
                     }
@@ -104,8 +126,10 @@ class OverlayFlightTest {
         composeRule.mainClock.autoAdvance = false
     }
 
-    private fun open(messageId: Long = MESSAGE) =
-        composeRule.runOnUiThread { navController.navigate(Picture(chatId = 1, messageId = messageId)) }
+    private fun open(
+        messageId: Long = MESSAGE,
+        chatId: Long = CHAT,
+    ) = composeRule.runOnUiThread { navController.navigate(Picture(chatId = chatId, messageId = messageId)) }
 
     private fun frame() = composeRule.mainClock.advanceTimeByFrame()
 
@@ -127,7 +151,7 @@ class OverlayFlightTest {
         frame()
 
         composeRule.onNodeWithTag(OVERLAY).assertExists()
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(KEY, flight.away)
         assertEquals(MediaFlightPhase.Opening, flight.phase)
     }
 
@@ -186,10 +210,73 @@ class OverlayFlightTest {
         composeRule.onNodeWithTag(OVERLAY).assertExists()
     }
 
+    @Test
+    fun `an overlay for the same message id of another chat comes in with no flight`() {
+        setContent()
+
+        open(chatId = OTHER_CHAT)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        assertNull(flight.away)
+        assertEquals(MediaFlightPhase.Idle, flight.phase)
+        composeRule.onNodeWithTag(OVERLAY).assertExists()
+    }
+
+    @Test
+    fun `without a flight the media of a destination is never asked for`() {
+        setContent(withFlight = false)
+
+        open()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        assertEquals(0, mediaCalls)
+        assertNull(flight.away)
+        composeRule.onNodeWithTag(OVERLAY).assertExists()
+    }
+
+    @Test
+    fun `with a flight the media of a destination is asked for once as it is navigated to`() {
+        setContent()
+
+        open()
+        frames { flight.phase == MediaFlightPhase.Open }
+
+        assertEquals(1, mediaCalls)
+    }
+
+    @Test
+    fun `under an overlay that hides the screen below no bubble is an origin until the overlay leaves`() {
+        setContent(covering = true)
+        assertNotNull(flight.origin(KEY))
+
+        open()
+        frame()
+        assertNotNull("the bubble is gone as the flight starts", flight.origin(KEY))
+        frames { flight.phase == MediaFlightPhase.Open }
+        frame()
+        assertTrue(flight.coversBelow)
+        assertNull(flight.origin(KEY))
+        assertNull(flight.originPicture(KEY))
+
+        composeRule.runOnUiThread { navController.popBackStack() }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        frames { flight.phase == MediaFlightPhase.Idle }
+
+        composeRule.onNodeWithTag(OVERLAY).assertDoesNotExist()
+        assertNotNull(flight.origin(KEY))
+    }
+
     private companion object {
         const val SCREEN = "screen"
         const val OVERLAY = "viewer-page"
         const val MESSAGE = 7L
+        const val CHAT = 1L
+        const val OTHER_CHAT = 2L
+        val KEY = MediaFlightKey(CHAT, MESSAGE)
         const val OTHER_MESSAGE = 8L
         const val BUBBLE_SIZE = 80
         const val CORNER = 12

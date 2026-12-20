@@ -176,8 +176,30 @@ class MediaFlightInterruptTest {
     }
 
     @Test
+    fun `an opening that ends with no page to take the still's place drops it`() {
+        flight.still = STILL
+
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertNull(flight.still)
+    }
+
+    @Test
+    fun `an opening that ends with a page keeps the still for it to hand over`() {
+        flight.still = STILL
+        flight.page = MediaFlightPageNode(PAGE_MESSAGE)
+
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertSame(STILL, flight.still)
+    }
+
+    @Test
     fun `the still is dropped when a close ends the flight and not before`() {
         flight.still = STILL
+        flight.page = MediaFlightPageNode(PAGE_MESSAGE)
         run {
             flight.open(::bubble, ::viewer, specs)
             assertSame(STILL, flight.still, "dropped by the opening reaching Open")
@@ -220,6 +242,7 @@ class MediaFlightInterruptTest {
     fun `without a bubble the still stays while the scrim fades out and goes when it has`() {
         bubbleRect = null
         flight.still = STILL
+        flight.page = MediaFlightPageNode(PAGE_MESSAGE)
         var stillMidFade: ImageBitmap? = null
         run {
             flight.open(::bubble, ::viewer, specs)
@@ -251,6 +274,7 @@ class MediaFlightInterruptTest {
     @Test
     fun `a closing cancelled with no other run drops the still`() {
         flight.still = STILL
+        flight.page = MediaFlightPageNode(PAGE_MESSAGE)
         run {
             flight.open(::bubble, ::viewer, specs)
             tops.clear()
@@ -268,6 +292,7 @@ class MediaFlightInterruptTest {
     @Test
     fun `an opening that another run takes over keeps the still for that run`() {
         flight.still = STILL
+        flight.page = MediaFlightPageNode(PAGE_MESSAGE)
         run {
             val first = launch { flight.open(::bubble, ::viewer, specs) }
             while (tops.size < INTERRUPT_AT_FRAME) yield()
@@ -347,6 +372,7 @@ class MediaFlightInterruptTest {
         const val CANCEL_AT_FRAME = 8
         const val INTERRUPT_AT_FRAME = 6
         const val FIRST_FRAMES = 10
+        const val PAGE_MESSAGE = 7L
         val STILL: ImageBitmap = FakeStill()
         val BUBBLE = MediaFlightEnd(Rect(0f, 0f, 400f, 300f))
         val VIEWER = MediaFlightEnd(Rect(100f, TRAVEL, 500f, TRAVEL + 300f))

@@ -27,7 +27,8 @@ import androidx.compose.ui.unit.toSize
 import kotlin.math.max
 
 /**
- * Marks a bubble's media as where message [messageId]'s flight to the viewer starts and ends
+ * Marks a bubble's media as where the flight to the viewer of message [messageId], of the chat the conversation
+ * says ([LocalMediaFlightChat]), starts and ends
  * (`docs/adr/0053-media-viewer-flight.md`, decision 2). It composes nothing: the app's [MediaFlight] asks it, when a
  * flight needs them, for its bounds in the window as they are then, its corners ([shape]) and the picture it is
  * drawing (what is marked with [mediaOriginPicture] inside it). While that message's media is away
@@ -64,6 +65,10 @@ internal class MediaOriginNode(
     CompositionLocalConsumerModifierNode {
     private var flight: MediaFlight? = null
     private var coordinates: LayoutCoordinates? = null
+
+    /** The chat and message this media is published under; the chat is known once the node is placed. */
+    var key = MediaFlightKey(0L, messageId)
+        private set
     private var end: MediaFlightEnd? = null
     private var endAt = Offset.Unspecified
     private var endSize = IntSize.Zero
@@ -100,9 +105,8 @@ internal class MediaOriginNode(
         shape: CornerBasedShape,
     ) {
         if (messageId != this.messageId) {
-            flight?.origins?.withdraw(this)
             this.messageId = messageId
-            flight?.origins?.publish(this)
+            publishAs(MediaFlightKey(key.chatId, messageId), flight)
         }
         this.shape = shape
     }
@@ -111,16 +115,25 @@ internal class MediaOriginNode(
     override fun onPlaced(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
         val current = currentValueOf(LocalMediaFlight)
-        if (current !== flight) {
-            flight?.origins?.withdraw(this)
-            flight = current
-            current?.origins?.publish(this)
+        val chatId = currentValueOf(LocalMediaFlightChat)
+        if (current !== flight || chatId != key.chatId) {
+            publishAs(if (chatId == key.chatId) key else MediaFlightKey(chatId, messageId), current)
         }
+    }
+
+    private fun publishAs(
+        key: MediaFlightKey,
+        flight: MediaFlight?,
+    ) {
+        this.flight?.origins?.withdraw(this)
+        this.key = key
+        this.flight = flight
+        flight?.origins?.publish(this)
     }
 
     override fun ContentDrawScope.draw() {
         val flight = flight
-        val away = flight != null && flight.away == messageId && !flight.landed
+        val away = flight != null && flight.away == key && !flight.landed
         if (!away) drawContent()
     }
 

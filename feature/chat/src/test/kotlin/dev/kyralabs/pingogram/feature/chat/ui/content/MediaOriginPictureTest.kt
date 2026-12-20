@@ -36,6 +36,7 @@ import dev.kyralabs.pingogram.core.ui.image.blurredMinithumbnail
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaBounds
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
@@ -138,13 +139,15 @@ class MediaOriginPictureTest {
         return Minithumbnail(THUMB_WIDTH, THUMB_HEIGHT, jpeg.toByteArray())
     }
 
+    private fun key(messageId: Long) = MediaFlightKey(0L, messageId)
+
     private fun blurred() = checkNotNull(blurredMinithumbnail(minithumbnail()))
 
     /** Lets the pictures load, and waits for the one a flight would leave with to be a decoded copy. */
     private fun loadAndAwaitDecoded(id: Long) {
         loaded.complete(Unit)
         settle()
-        assertEquals(DECODED_WIDTH, flight.originPicture(id)?.width)
+        assertEquals(DECODED_WIDTH, flight.originPicture(key(id))?.width)
     }
 
     /** Lets what the open gate released run: the compose rule's idle and the main looper, a fixed number of times. */
@@ -185,10 +188,10 @@ class MediaOriginPictureTest {
         val content = ContentPreviewData.photo(minithumbnail())
         show { MessagePhoto(content, onOpen = {}, modifier = Modifier.sharedMediaBounds(ID, shape)) }
 
-        val end = checkNotNull(flight.origin(ID))
+        val end = checkNotNull(flight.origin(key(ID)))
 
         assertEquals(displaySizeOf("Photo"), end.visible.size)
-        assertSame(blurred(), flight.originPicture(ID))
+        assertSame(blurred(), flight.originPicture(key(ID)))
     }
 
     @Test
@@ -198,7 +201,7 @@ class MediaOriginPictureTest {
 
         loadAndAwaitDecoded(ID)
 
-        assertDecoded(flight.originPicture(ID))
+        assertDecoded(flight.originPicture(key(ID)))
     }
 
     @Test
@@ -208,8 +211,8 @@ class MediaOriginPictureTest {
         loaded.complete(Unit)
         composeRule.waitForIdle()
 
-        assertNotNull(flight.origin(ID))
-        assertSame(blurred(), flight.originPicture(ID))
+        assertNotNull(flight.origin(key(ID)))
+        assertSame(blurred(), flight.originPicture(key(ID)))
         assertEquals(0, fetches.get())
     }
 
@@ -218,13 +221,13 @@ class MediaOriginPictureTest {
         val content = ContentPreviewData.video(minithumbnail())
         show { MessageVideo(content, onOpen = {}, modifier = Modifier.sharedMediaBounds(ID, shape)) }
 
-        val end = checkNotNull(flight.origin(ID))
+        val end = checkNotNull(flight.origin(key(ID)))
         assertEquals(displaySizeOf("Video", substring = true), end.visible.size)
-        assertSame(blurred(), flight.originPicture(ID))
+        assertSame(blurred(), flight.originPicture(key(ID)))
 
         loadAndAwaitDecoded(ID)
 
-        assertDecoded(flight.originPicture(ID))
+        assertDecoded(flight.originPicture(key(ID)))
     }
 
     @Test
@@ -232,7 +235,7 @@ class MediaOriginPictureTest {
         val items = ContentPreviewData.album(count = 3, minithumbnail = minithumbnail())
         show { MediaAlbum(items, onOpen = {}, messageIds = persistentListOf(ID, ID + 1, ID + 2)) }
 
-        val ends = listOf(ID, ID + 1, ID + 2).map { checkNotNull(flight.origin(it)) }
+        val ends = listOf(ID, ID + 1, ID + 2).map { checkNotNull(flight.origin(key(it))) }
 
         assertEquals(3, ends.map { it.visible }.toSet().size)
         for (first in ends.indices) {
@@ -240,12 +243,12 @@ class MediaOriginPictureTest {
                 assertFalse("cells $first and $second overlap", ends[first].visible.overlaps(ends[second].visible))
             }
         }
-        listOf(ID, ID + 1, ID + 2).forEach { assertSame(blurred(), flight.originPicture(it)) }
-        assertNotEquals(flight.origin(ID), flight.origin(ID + 1))
+        listOf(ID, ID + 1, ID + 2).forEach { assertSame(blurred(), flight.originPicture(key(it))) }
+        assertNotEquals(flight.origin(key(ID)), flight.origin(key(ID + 1)))
 
         loadAndAwaitDecoded(ID)
 
-        assertDecoded(flight.originPicture(ID))
+        assertDecoded(flight.originPicture(key(ID)))
     }
 
     @Test
@@ -253,8 +256,8 @@ class MediaOriginPictureTest {
         val items = ContentPreviewData.album(count = 2, minithumbnail = minithumbnail())
         show { MediaAlbum(items, onOpen = {}, messageIds = persistentListOf(ID)) }
 
-        assertNotNull(flight.origin(ID))
-        assertNull(flight.origin(0L))
+        assertNotNull(flight.origin(key(ID)))
+        assertNull(flight.origin(key(0L)))
     }
 
     @Test

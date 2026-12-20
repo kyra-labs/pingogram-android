@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -99,7 +100,7 @@ class BlurredMinithumbnailFlightTest {
     fun `with a flight the minithumbnail is the picture a bubble answers with, as a placeholder`() {
         show(provided = flight)
 
-        assertSame(blurredMinithumbnail(minithumbnail), flight.originPicture(ID))
+        assertSame(blurredMinithumbnail(minithumbnail), flight.originPicture(KEY))
     }
 
     private fun minithumbnail(): Minithumbnail {
@@ -111,6 +112,7 @@ class BlurredMinithumbnailFlightTest {
 
     private companion object {
         const val ID = 31L
+        val KEY = MediaFlightKey(0L, ID)
         const val TAG = "placeholder"
         const val BOX_SIZE = 60
         const val WIDTH = 40

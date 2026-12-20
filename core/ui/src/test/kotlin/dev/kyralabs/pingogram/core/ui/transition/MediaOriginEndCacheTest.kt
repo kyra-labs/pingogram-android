@@ -85,7 +85,7 @@ class MediaOriginEndCacheTest {
         }
     }
 
-    private fun end(): MediaFlightEnd = checkNotNull(flight.origin(ID))
+    private fun end(): MediaFlightEnd = checkNotNull(flight.origin(KEY))
 
     @Test
     fun `asking twice with nothing changed answers the same end`() {
@@ -170,7 +170,7 @@ class MediaOriginEndCacheTest {
 
         present = false
         composeRule.waitForIdle()
-        assertNull(flight.origin(ID))
+        assertNull(flight.origin(KEY))
         left = SHIFT
         present = true
         composeRule.waitForIdle()
@@ -185,32 +185,32 @@ class MediaOriginEndCacheTest {
         decodedResult = decoded
         show()
 
-        repeat(FRAMES) { assertSame(decoded, flight.originPicture(ID)) }
+        repeat(FRAMES) { assertSame(decoded, flight.originPicture(KEY)) }
     }
 
     @Test
     fun `a decoded picture that was removed leaves the placeholder to answer`() {
         decodedResult = decoded
         show()
-        assertSame(decoded, flight.originPicture(ID))
+        assertSame(decoded, flight.originPicture(KEY))
 
         withDecoded = false
         composeRule.waitForIdle()
 
-        repeat(FRAMES) { assertSame(placeholder, flight.originPicture(ID)) }
+        repeat(FRAMES) { assertSame(placeholder, flight.originPicture(KEY)) }
     }
 
     @Test
     fun `a bubble without any picture answers none after one that had one`() {
         decodedResult = decoded
         show()
-        assertSame(decoded, flight.originPicture(ID))
+        assertSame(decoded, flight.originPicture(KEY))
 
         withDecoded = false
         withPlaceholder = false
         composeRule.waitForIdle()
 
-        repeat(FRAMES) { assertNull(flight.originPicture(ID)) }
+        repeat(FRAMES) { assertNull(flight.originPicture(KEY)) }
     }
 
     @Test
@@ -228,6 +228,7 @@ class MediaOriginEndCacheTest {
 
     private companion object {
         const val ID = 7L
+        val KEY = MediaFlightKey(0L, ID)
         const val PARENT_SIZE = 400
         const val BOX_SIZE = 100
         const val SHIFT = 60
