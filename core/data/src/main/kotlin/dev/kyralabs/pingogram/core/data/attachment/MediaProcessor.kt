@@ -87,7 +87,7 @@ internal interface MediaProcessor {
         maxSide: Int,
         target: File,
         quality: Int = JPEG_QUALITY,
-    ): EditedPhoto
+    ): EditedPhoto = PhotoEditWriter().write(source, info, edit, maxSide, target, quality)
 }
 
 /** A song as stored: [durationMillis] long, with its [title] and [artist] tags, empty where it has none. */
@@ -129,17 +129,6 @@ internal data class VideoInfo(
  * drawn on white when it has transparency, which JPEG does not keep.
  */
 internal class AndroidMediaProcessor : MediaProcessor {
-    private val editWriter = PhotoEditWriter()
-
-    override suspend fun writeEditedPhoto(
-        source: File,
-        info: ImageInfo,
-        edit: PhotoEdit,
-        maxSide: Int,
-        target: File,
-        quality: Int,
-    ): EditedPhoto = editWriter.write(source, info, edit, maxSide, target, quality)
-
     override fun imageInfo(file: File): ImageInfo? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
