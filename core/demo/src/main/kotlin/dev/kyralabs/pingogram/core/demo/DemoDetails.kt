@@ -18,18 +18,11 @@ internal class DemoDetails : DemoArea {
     ): DemoAnswer? =
         when (function) {
             is TdApi.GetMessageViewers -> viewers(world, function.chatId, function.messageId)
-
             is TdApi.GetMessageAddedReactions -> addedReactions(world, function)
-
             is TdApi.GetPollVoters -> pollVoters(world, function)
-
             is TdApi.TranslateMessageText -> translate(world, function)
-
             is TdApi.ReportChat -> report(world, function)
-
-            // The demo's texts have no custom emoji.
-            is TdApi.GetCustomEmojiStickers -> ok(TdApi.Stickers(emptyArray()))
-
+            is TdApi.GetCustomEmojiStickers -> customEmoji(world, function.customEmojiIds)
             else -> null
         }
 
@@ -173,6 +166,12 @@ internal class DemoDetails : DemoArea {
             ok(original)
         }
     }
+
+    /** Ada's emoji status is the demo's one custom emoji ([DemoData.customEmoji]); its texts have none. */
+    private fun customEmoji(
+        world: DemoWorld,
+        ids: LongArray,
+    ): DemoAnswer = ok(TdApi.Stickers(ids.toList().mapNotNull(world.data.customEmoji::get).toTypedArray()))
 
     private companion object {
         const val REPORT_SPAM = "spam"

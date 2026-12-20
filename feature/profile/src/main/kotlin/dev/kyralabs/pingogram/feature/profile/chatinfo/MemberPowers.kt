@@ -87,6 +87,7 @@ internal fun memberItem(
                         else -> statusFormatter.status(user.status, now)
                     },
                 isOnline = user != null && !isDeleted && !isBot && user.status.isOnlineAt(now.epochSecond),
+                emojiStatusId = user?.takeUnless { isDeleted }?.emojiStatusId ?: 0,
                 role = member.roleLabel(),
                 tag = member.tag.takeIf { it.isNotBlank() },
                 isAdministrator = member.role.isAdministrator,

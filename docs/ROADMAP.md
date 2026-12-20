@@ -327,8 +327,13 @@ The rest of the review of 2026-11-23, in this order:
   reporter without work per scroll frame (it reports exactly what it does today)
 - [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
   allocations, QR scanning cropped to its frame
-- [ ] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
-  warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143)
+- [x] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
+  warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143).
+  `main.awaitSettings` on a warm start in v2.8.0: 1.8 ms with the profile, 3.1 ms without, against 55.7 and 56.1 ms
+  in v2.5.0 (#994, #1049, #1108, #1496). Not the same span: since #1496 it ends once the settings are known, where
+  v2.5.0's ended at the first composition and so held the activity's creation too
+- [ ] Warm start's first frame back to v2.5.0's: 84.0 → 95.6 ms with the profile, 94.7 → 130.7 ms without (v2.8.0
+  release run). Traced on the phone first, then fixed
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):

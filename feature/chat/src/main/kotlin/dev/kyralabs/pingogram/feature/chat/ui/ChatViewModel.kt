@@ -1142,7 +1142,7 @@ class ChatViewModel internal constructor(
                 )
                 views.start()
                 autoDownloads.start()
-                customEmojis.start(composer.text)
+                customEmojis.start(composer.text, partnerEmojiStatus(foundChat, userRepository))
                 translation.start()
                 summaries.start()
                 giveaways.restore()
