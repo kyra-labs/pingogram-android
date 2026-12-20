@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import androidx.core.graphics.createBitmap
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import java.io.File
 import java.io.IOException
 
@@ -73,6 +74,20 @@ internal interface MediaProcessor {
 
     /** The length and tags of the audio in [file]; null when Android cannot read it as audio without video. */
     fun audioInfo(file: File): AudioInfo? = null
+
+    /**
+     * The image in [source], stored as [info] says, with [edit] applied, written to [target] as a fresh JPEG of
+     * [quality] without metadata, its longer side at most [maxSide] ([PhotoEditWriter]). Stops between bands when
+     * cancelled.
+     */
+    suspend fun writeEditedPhoto(
+        source: File,
+        info: ImageInfo,
+        edit: PhotoEdit,
+        maxSide: Int,
+        target: File,
+        quality: Int = JPEG_QUALITY,
+    ): EditedPhoto
 }
 
 /** A song as stored: [durationMillis] long, with its [title] and [artist] tags, empty where it has none. */
@@ -114,6 +129,17 @@ internal data class VideoInfo(
  * drawn on white when it has transparency, which JPEG does not keep.
  */
 internal class AndroidMediaProcessor : MediaProcessor {
+    private val editWriter = PhotoEditWriter()
+
+    override suspend fun writeEditedPhoto(
+        source: File,
+        info: ImageInfo,
+        edit: PhotoEdit,
+        maxSide: Int,
+        target: File,
+        quality: Int,
+    ): EditedPhoto = editWriter.write(source, info, edit, maxSide, target, quality)
+
     override fun imageInfo(file: File): ImageInfo? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
