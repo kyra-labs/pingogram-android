@@ -57,6 +57,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Start-up binder calls the first frame does not need wait until the window drew it (`FirstFrameGate`; 3 s in a
   process that shows no activity): deleting the notification channels of accounts that left the device, and posting
   again, with its conversation shortcut, a restored notification Android no longer shows.
+- The shell composes nothing a start does not show: the tabs' player pill, its view model and what it collects come
+  once something was in the player since the process started (`ChatPlayback.hasPlayed`), not in every start with
+  nothing playing.
 - Hilt: `@Singleton` only for `TdlibClient`, repositories and DataStore; everything else
   scoped. No heavy work in `Application.onCreate()`; use `App Startup` initializers that are
   lazy except TDLib. WorkManager starts on demand (its App Startup initializer is removed; `PingogramApplication` is

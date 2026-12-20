@@ -1,7 +1,10 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import android.view.Surface
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.result.onFailure
@@ -88,6 +91,13 @@ class ChatPlayback internal constructor(
 
     /** What the [controls] show, for the player pill too, which acts on it through [remote]; null while nothing is. */
     internal val nowPlaying: StateFlow<NowPlaying?> = mutableNowPlaying.asStateFlow()
+
+    /**
+     * Whether anything was in the player since the process started, in snapshot state, which composition reads without
+     * collecting: until then the player pill has nothing to show, and a start composes none ([nowPlaying]).
+     */
+    internal var hasPlayed by mutableStateOf(false)
+        private set
 
     private var session: Session? = null
 
@@ -369,6 +379,7 @@ class ChatPlayback internal constructor(
             }
         val shown = session?.let { it.nowPlaying(player, speed) { this.session === it } }
         mutableNowPlaying.value = shown
+        if (shown != null) hasPlayed = true
         controls.show(shown)
     }
 }

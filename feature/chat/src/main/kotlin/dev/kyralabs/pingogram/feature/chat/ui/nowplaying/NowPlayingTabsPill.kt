@@ -15,10 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dagger.hilt.android.EntryPointAccessors
 import dev.kyralabs.pingogram.core.ui.component.isCompactWindow
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.feature.chat.ui.ChatPlayback
 
 /**
  * The player pill on the tabs (NA-01, `docs/DESIGN_SYSTEM.md` §6 "Player pill"), for the app's shell to place above
@@ -27,6 +30,9 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
  * it; its place gives it its margin at the sides ([modifier]). [onHeight] hears the height it takes meanwhile, in
  * pixels, for the tabs' content to clear it. Its two lines go to [onOpen] with the chat and the message. It shows
  * Previous if [previous]: a pane as narrow as a phone in portrait passes false, as a compact window does.
+ *
+ * Until something was in the player ([ChatPlayback.hasPlayed]) it composes nothing, not even its view model: a start
+ * with nothing playing, the usual one, pays for no pill (`docs/PERFORMANCE.md` §2).
  */
 @Composable
 fun NowPlayingTabsPill(
@@ -35,6 +41,23 @@ fun NowPlayingTabsPill(
     onHeight: (Int) -> Unit,
     modifier: Modifier = Modifier,
     previous: Boolean = !isCompactWindow(),
+) {
+    val context = LocalContext.current.applicationContext
+    val playback =
+        remember(context) {
+            EntryPointAccessors.fromApplication(context, NowPlayingEntryPoint::class.java).chatPlayback()
+        }
+    if (playback.hasPlayed) PlayingTabsPill(visible, onOpen, onHeight, modifier, previous)
+}
+
+/** [NowPlayingTabsPill] once something was in the player: its view model and what it plays. */
+@Composable
+private fun PlayingTabsPill(
+    visible: Boolean,
+    onOpen: (chatId: Long, messageId: Long) -> Unit,
+    onHeight: (Int) -> Unit,
+    modifier: Modifier,
+    previous: Boolean,
 ) {
     val viewModel: NowPlayingViewModel = hiltViewModel()
     val playing by viewModel.state.collectAsStateWithLifecycle()

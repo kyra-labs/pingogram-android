@@ -76,6 +76,26 @@ class NowPlayingViewModelTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `nothing in the player since the start, no pill to compose`() =
+        runViewModelTest {
+            runCurrent()
+
+            assertFalse(chatPlayback.hasPlayed)
+        }
+
+    @Test
+    fun `once something was in the player, the pill stays composed after it stops`() =
+        runViewModelTest {
+            val (_, viewModel) = playing(1)
+            assertTrue(chatPlayback.hasPlayed)
+
+            press(viewModel, NowPlayingEvent.Stop)
+
+            assertNull(viewModel.state.value)
+            assertTrue(chatPlayback.hasPlayed)
+        }
+
+    @Test
     fun `a voice message shows who sent it, where, its speed and the next one`() =
         runViewModelTest {
             playbackSettings.playbackSpeed.value = PlaybackSpeed.Faster
