@@ -129,7 +129,7 @@ internal fun MediaViewerScreen(
         val chrome = rememberSaveable(saver = ChromeState.Saver) { ChromeState() }
         val touchExploration = rememberTouchExploration()
         SideEffect { chrome.keptShown = touchExploration }
-        val dismiss = rememberDismissState()
+        val dismiss = rememberViewerDismissState()
         // Every way out closes the viewer once, however quickly the next one follows (DismissState.dismiss).
         val leave = remember(dismiss, onBack) { { dismiss.dismiss(onBack) } }
         PredictiveBackDismiss(dismiss, onBack)
@@ -139,7 +139,6 @@ internal fun MediaViewerScreen(
         val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
         BoxWithConstraints(modifier.fillMaxSize().viewerKeys(zoom, zoomable = content?.current?.zooms == true, leave)) {
             val height = constraints.maxHeight.toFloat()
-            FlightHeldBy(dismiss, constraints.maxWidth.toFloat(), height)
             ViewerScrim(dismiss, height)
             // The opaque scrim hides the screen below while nothing drags or gestures the viewer away: it is not drawn
             // under it then, nor its stickers and indicators played (docs/PERFORMANCE.md, "Overdraw").

@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
@@ -66,22 +67,21 @@ internal class DismissFlight(
 )
 
 /**
- * Has [dismiss] write its gestures to the viewer's flight as the finger's hold, for a page [width] by [height] pixels:
- * a back gesture moves the media aside by up to a twentieth of the width less a margin, which its scale then leaves
- * between it and the window's edge.
+ * The media viewer's [DismissState]: it writes its gestures to the viewer's flight, where there is one, as the
+ * finger's hold. The viewer fills the window, so the page is the window's size: a back gesture moves the media aside
+ * by up to a twentieth of its width less a margin, which its scale then leaves between it and the window's edge.
  */
 @Composable
-internal fun FlightHeldBy(
-    dismiss: DismissState,
-    width: Float,
-    height: Float,
-) {
+internal fun rememberViewerDismissState(): DismissState {
+    val dismiss = rememberDismissState()
     val flight = LocalMediaFlight.current
+    val window = LocalWindowInfo.current.containerSize
     val margin = with(LocalDensity.current) { MaterialTheme.spacing.small.toPx() }
     SideEffect {
-        dismiss.flight =
-            flight?.let { DismissFlight(it, height, (width / BACK_SHIFT_WINDOW_PARTS - margin).coerceAtLeast(0f)) }
+        val backShift = (window.width / BACK_SHIFT_WINDOW_PARTS - margin).coerceAtLeast(0f)
+        dismiss.flight = flight?.let { DismissFlight(it, window.height.toFloat(), backShift) }
     }
+    return dismiss
 }
 
 /** A back gesture moves the media aside by at most the window's width over this, less a margin. */
