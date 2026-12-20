@@ -27,6 +27,9 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import dev.kyralabs.pingogram.MainActivityUiState
+import dev.kyralabs.pingogram.core.common.ApplicationScope
+import dev.kyralabs.pingogram.core.common.Dispatcher
+import dev.kyralabs.pingogram.core.common.PingogramDispatchers
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
 import dev.kyralabs.pingogram.core.tdlib.AuthState
@@ -41,13 +44,20 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
+import dev.kyralabs.pingogram.di.DispatchersModule
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
 import dev.kyralabs.pingogram.feature.media.ui.MediaViewerUiState
 import dev.kyralabs.pingogram.feature.media.ui.MediaViewerViewModel
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.drinkless.tdlib.TdApi
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -77,7 +87,7 @@ import dev.kyralabs.pingogram.feature.media.R as MediaR
  * samples the printed times place.
  */
 @HiltAndroidTest
-@UninstallModules(TdlibModule::class)
+@UninstallModules(TdlibModule::class, DispatchersModule::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class, qualifiers = COMPACT)
 class MediaViewerTransitionTest {
@@ -165,7 +175,33 @@ class MediaViewerTransitionTest {
     @JvmField
     val tdlibClient: TdlibClient = tdlib
 
+    /**
+     * The app's dispatchers and scope all run on the main looper, as the test clock does: the view models' and
+     * repositories' hops (`flowOn`, `withContext`) come back through the looper in the order they were posted, not at
+     * a real-time moment that a loaded machine moves into another frame. `Main`, not `Main.immediate`: a hop still
+     * takes a looper turn, as `Dispatchers.Default` takes a thread switch, so the frames count as they do on a phone.
+     */
+    @BindValue
+    @JvmField
+    @field:Dispatcher(PingogramDispatchers.Default)
+    val defaultDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+    @BindValue
+    @JvmField
+    @field:Dispatcher(PingogramDispatchers.IO)
+    val ioDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+    @BindValue
+    @JvmField
+    @field:ApplicationScope
+    val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     private lateinit var navController: NavHostController
+
+    @After
+    fun cancelApplicationScope() {
+        applicationScope.cancel()
+    }
 
     @Test
     fun `opening and closing a photo composes nothing per frame of the transform`() {
@@ -266,7 +302,7 @@ class MediaViewerTransitionTest {
         setApp()
         awaitNode(adaRow)
         composeRule.onNode(adaRow).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { bubblePhotos().size == 2 }
+        awaitUntil("both photos' bubbles") { bubblePhotos().size == 2 }
         val open = openAction(newestPhotoBubble())
         composeRule.runOnUiThread { open.action() }
         composeRule.waitForIdle()
@@ -644,24 +680,21 @@ class MediaViewerTransitionTest {
         }
 
     /**
-     * Waits, in real time and without advancing the test clock, until the viewer shown has its first page, if it is
-     * still loading it. The page comes from TDLib (`ChatMediaRepository.opened`) through work that may leave the main
-     * thread, whose continuation [androidx.compose.ui.test.junit4.ComposeTestRule.waitForIdle] runs only if it is
-     * already queued: on a slow machine it came frames later on the test clock, holding the way in back
-     * (`PostponeOverlayEnter`) so long that the transition no longer settled within the frames this test watches.
-     * Waited for after each frame, it always comes in the frame after the viewer first composed, as on a phone, where
-     * TDLib answers from memory within a frame. `waitUntil` would not do: it does not run the main looper here.
+     * Lets the main looper run what is due, without advancing the test clock, until the viewer shown has its first
+     * page, if it is still loading it. The page comes from TDLib (`ChatMediaRepository.opened`) and the dispatchers
+     * of this test run on the main looper, so its continuations are queued there in order and a drain reaches them:
+     * after each frame the page has come in, as on a phone, where TDLib answers from memory within a frame. No
+     * wall-clock wait: a page still missing after [DRAIN_TURNS] drains is a failure, not a slow machine.
      */
     private fun awaitViewerPage() {
         val viewer = viewerViewModel() ?: return
-        val deadline = System.nanoTime() + TIMEOUT_MILLIS * NANOS_PER_MILLI
-        while (viewer.uiState.value is MediaViewerUiState.Loading) {
-            check(System.nanoTime() < deadline) { "the viewer's first page never came" }
-            // Runs what is due on the main looper (the answer's continuation, the view model's flows) without advancing
-            // the test clock: no frame passes while waiting.
+        var turns = 0
+        while (viewer.uiState.value is MediaViewerUiState.Loading &&
+            turns++ < DRAIN_TURNS
+        ) {
             ShadowLooper.idleMainLooper()
-            Thread.yield()
         }
+        check(viewer.uiState.value !is MediaViewerUiState.Loading) { "the viewer's first page never came" }
     }
 
     /** The shown viewer's view model, once its route created it; null before (and without a viewer). */
@@ -736,13 +769,31 @@ class MediaViewerTransitionTest {
     }
 
     private fun awaitPhotoBubble() {
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().isNotEmpty()
-        }
+        awaitUntil("the photo's bubble") { composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun awaitNode(matcher: SemanticsMatcher) {
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        awaitUntil(
+            "a node of ${matcher.description}",
+        ) { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /**
+     * Idles the app, then steps the test clock a frame at a time (before it is held) until [condition] holds, for at
+     * most [OPEN_FRAMES]: what the app waits for is on the main looper or the test clock, so no wall-clock time passes
+     * in the wait.
+     */
+    private fun awaitUntil(
+        what: String,
+        condition: () -> Boolean,
+    ) {
+        composeRule.waitForIdle()
+        var frames = 0
+        while (!condition()) {
+            check(frames++ < OPEN_FRAMES) { "$what never came within $OPEN_FRAMES frames" }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
     }
 
     /** The photo's bubble in the conversation: the one row that offers to open its content. */
@@ -781,7 +832,7 @@ class MediaViewerTransitionTest {
     ): String = RuntimeEnvironment.getApplication().getString(id)
 
     private companion object {
-        const val TIMEOUT_MILLIS = 5_000L
+        const val DRAIN_TURNS = 100
         const val ME = 1L
         const val PHOTO_MESSAGE = ADA * 1_000 + 100
         const val NEIGHBOUR_MESSAGE = PHOTO_MESSAGE - 1
@@ -789,7 +840,6 @@ class MediaViewerTransitionTest {
         const val TEXTS = 30
         const val NOT_FOUND = 404
         const val NANOS_PER_MICRO = 1_000L
-        const val NANOS_PER_MILLI = 1_000_000L
 
         /** Frames of the test clock (16 ms each) for each way: the springs settle well within them. */
         const val OPEN_FRAMES = 60
