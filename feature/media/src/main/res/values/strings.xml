@@ -470,4 +470,16 @@
     <string name="photo_editor_smaller">Smaller</string>
     <string name="photo_editor_zoom_in">Zoom in</string>
     <string name="photo_editor_zoom_out">Zoom out</string>
+    <!-- The photo editor: its screen -->
+    <string name="photo_editor_crop">Crop</string>
+    <string name="photo_editor_draw">Draw</string>
+    <!-- A crop ratio's button for screen readers: "Ratio 4 : 3", "Ratio Free" -->
+    <string name="photo_editor_ratio">Ratio %1$s</string>
+    <string name="photo_editor_portrait">Portrait</string>
+    <string name="photo_editor_rotate">Rotate left</string>
+    <string name="photo_editor_flip">Flip</string>
+    <string name="photo_editor_reset">Reset</string>
+    <string name="photo_editor_discard_title">Discard your edits?</string>
+    <string name="photo_editor_keep_editing">Keep editing</string>
+    <string name="photo_editor_discard">Discard</string>
 </resources>
