@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.navigation.NavBackStackEntry
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHost
+import dev.kyralabs.pingogram.core.ui.transition.MediaPageShift
 
 /**
  * [flight]'s scrim and still in the overlay host, and the flight given to [navigator], which sends a destination's
@@ -28,6 +29,26 @@ internal fun OverlayFlight(
     MediaFlightHost(flight)
 }
 
+/** [entry] left the composition: nothing is kept of its flight, and Navigation hears of an entry that left early. */
+@Composable
+internal fun ForgetWhenLeft(
+    navigator: OverlayNavigator,
+    entry: NavBackStackEntry,
+) {
+    DisposableEffect(entry) {
+        // Left before its transition ended (e.g. the whole back stack replaced): Navigation still hears of it.
+        onDispose {
+            val onBackStack =
+                navigator.navigatorState.value
+                    ?.backStack
+                    ?.value
+                    .orEmpty()
+            if (entry !in onBackStack) navigator.onTransitionComplete(entry)
+            navigator.forget(entry)
+        }
+    }
+}
+
 /**
  * The alpha [entry] is drawn at, [alpha] until its media has landed. Read as it is drawn: nothing of the overlay is
  * in the frame its media lands in, whenever its content leaves the composition.
@@ -41,22 +62,19 @@ internal fun OverlayNavigator.drawnAlpha(
  * An overlay going out whose media flies back to its bubble: drawn exactly where it was, under its flight, and
  * out of every touch's way. Its content is placed [LANDING_SHIFT_PX] to the side, where no touch lands, and drawn
  * that far back; a node that only reports no size leaves its content in reach of touches, and moved by
- * half the space its parent gives it.
+ * half the space its parent gives it. [shift] hears of it as the content is placed there.
  */
-internal val LandingOut =
-    Modifier
-        .clearAndSetSemantics {}
+internal fun Modifier.landingOut(shift: MediaPageShift): Modifier =
+    clearAndSetSemantics {}
         .focusProperties { canFocus = false }
         .layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
-            layout(placeable.width, placeable.height) { placeable.place(LANDING_SHIFT_PX, 0) }
+            layout(placeable.width, placeable.height) {
+                // Told as it is placed: a page that asks where it is has the shift with the position it goes with.
+                shift.px = LANDING_SHIFT_PX
+                placeable.place(LANDING_SHIFT_PX, 0)
+            }
         }.drawWithContent { translate(left = -LANDING_SHIFT_PX.toFloat()) { this@drawWithContent.drawContent() } }
-
-/** How far to the side a leaving overlay's content is placed while its media lands ([LandingOut]); 0 otherwise. */
-internal fun landingShift(
-    visible: Boolean,
-    carriage: OverlayCarriage?,
-): Int = if (!visible && carriage != null) LANDING_SHIFT_PX else 0
 
 /** Farther than any window is wide, and small enough that positions keep a fraction of a pixel. */
 private const val LANDING_SHIFT_PX = 1 shl 16

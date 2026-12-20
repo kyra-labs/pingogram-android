@@ -55,6 +55,7 @@ import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaPageShift
 import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaPageShift
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -301,6 +302,7 @@ private fun OverlayEntry(
 ) {
     val destination = entry.destination as OverlayNavigator.Destination
     val gate = remember { OverlayEnterGate() }
+    val pageShift = remember { MediaPageShift() }
     val started = rememberEnterStarted(gate, restored)
     val carriage = navigator.carriage(entry)
     // Its media on the way back to its bubble holds the way out: the overlay goes when it has landed.
@@ -337,11 +339,11 @@ private fun OverlayEntry(
                 .graphicsLayer {
                     this.alpha = navigator.drawnAlpha(entry, alpha.value)
                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                }.overlayTouches(visible, flown = carriage != null),
+                }.overlayTouches(visible, pageShift.takeIf { carriage != null }),
         ) {
             CompositionLocalProvider(
                 LocalOverlayEnterGate provides gate,
-                LocalMediaPageShift provides landingShift(visible, carriage),
+                LocalMediaPageShift provides pageShift,
             ) {
                 entry.LocalOwnersProvider(saveableStateHolder) { destination.content(scope, entry) }
             }
@@ -353,18 +355,7 @@ private fun OverlayEntry(
     if (settled) {
         LaunchedEffect(visible) { completeTransition(navigator, entry, visible, saveableStateHolder) }
     }
-    DisposableEffect(entry) {
-        // Left before its transition ended (e.g. the whole back stack replaced): Navigation still hears of it.
-        onDispose {
-            val onBackStack =
-                navigator.navigatorState.value
-                    ?.backStack
-                    ?.value
-                    .orEmpty()
-            if (entry !in onBackStack) navigator.onTransitionComplete(entry)
-            navigator.forget(entry)
-        }
-    }
+    ForgetWhenLeft(navigator, entry)
 }
 
 /**
@@ -497,18 +488,19 @@ internal val Covered =
         .focusGroup()
         .focusProperties { onEnter = { cancelFocusChange() } }
 
-/** What an overlay does with touches: takes them all while [visible], none while it goes out. */
+/**
+ * What an overlay does with touches: takes them all while [visible], none while it goes out, placed aside by
+ * [flownShift] where its media flies back.
+ */
 private fun Modifier.overlayTouches(
     visible: Boolean,
-    flown: Boolean,
+    flownShift: MediaPageShift?,
 ): Modifier =
-    then(
-        when {
-            visible -> TouchBlocker
-            flown -> LandingOut
-            else -> GoingOut
-        },
-    )
+    when {
+        visible -> then(TouchBlocker)
+        flownShift != null -> landingOut(flownShift)
+        else -> then(GoingOut)
+    }
 
 /**
  * An overlay going out: still drawn as it fades and its shared content shrinks back into the screen below, but out of
