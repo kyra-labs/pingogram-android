@@ -402,6 +402,105 @@ class MediaViewerTransitionTest {
     }
 
     @Test
+    fun `closing a flown photo flies it back while the conversation is live from the first frame`() {
+        val flight = MediaFlight()
+        showFlownViewer(flight)
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(1)
+
+        assertEquals(MediaFlightPhase.Closing, flight.phase)
+        assertEquals(PHOTO_MESSAGE, flight.away)
+        assertTrue("the photo's bubble is not in the tree", bubbleNodes() > 0)
+        assertEquals(0, composeRule.onAllNodes(viewerPage).fetchSemanticsNodes().size)
+        assertTrue(navController.currentDestination?.hasRoute<ChatsRoute>() == true)
+        val scrims = mutableListOf(flight.scrim)
+        flightFrames(flight, scrims, until = { flight.phase == MediaFlightPhase.Idle }, limit = CLOSE_FRAMES)
+        assertEquals("the scrim rose while closing: $scrims", scrims.sortedDescending(), scrims)
+        assertEquals(MediaFlightPhase.Idle, flight.phase)
+        assertNull(flight.away)
+    }
+
+    @Test
+    fun `the conversation takes a tap one frame after a flown photo starts closing`() {
+        val flight = MediaFlight()
+        showFlownViewer(flight)
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.mainClock.advanceTimeByFrame()
+        // The photo is still on its way back into its bubble; the conversation's back button takes the tap anyway.
+        composeRule.onNode(hasContentDescription(string(ChatR.string.chat_back))).performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        // The conversation leaves, uncovering the chat list.
+        composeRule.onNode(adaRow).assertExists()
+    }
+
+    @Test
+    fun `the frames of a flight back compose nothing in the conversation`() {
+        val flight = MediaFlight()
+        showFlownViewer(flight)
+        counter.start()
+        counter.reset()
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        val closing = mutableListOf<FrameRecord>()
+        while (flight.phase != MediaFlightPhase.Idle && closing.size < CLOSE_FRAMES) closing += frames(1)
+        // For the table only: the frames after the flight ended, in which the overlay's entry may still compose.
+        print("closing a flight, then two more frames", closing + frames(AFTER_LANDING_FRAMES))
+
+        assertTrue("the flight did not end within $CLOSE_FRAMES frames", flight.phase == MediaFlightPhase.Idle)
+        val inFlight = closing.drop(SETTLE_FRAMES).dropLast(1)
+        assertTrue("too few frames of the flight back: ${inFlight.size}", inFlight.size >= TRANSFORM_FRAMES)
+        val items = inFlight.composed().filter { it.isConversationItem() || MESSAGE_LIST in it }
+        assertEquals("the conversation composed during the flight back", emptyList<String>(), items)
+    }
+
+    @Test
+    fun `swiped to its neighbour, a flown viewer lands on the neighbour's bubble`() {
+        neighbour = photo(NEIGHBOUR_MESSAGE)
+        val flight = MediaFlight()
+        setApp(flight)
+        awaitNode(adaRow)
+        composeRule.onNode(adaRow).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { bubblePhotos().size == 2 }
+        val open = openAction(newestPhotoBubble())
+        composeRule.runOnUiThread { open.action() }
+        composeRule.waitForIdle()
+        awaitViewerPage()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
+        assertEquals(PHOTO_MESSAGE, flight.away)
+
+        val previous =
+            customAction(composeRule.onNode(viewerPageOf(2)).fetchSemanticsNode(), MediaR.string.media_show_older)
+        composeRule.runOnUiThread { previous.action() }
+        var turned = 0
+        while (!isShownPage(viewerPageOf(1)) || flight.away != NEIGHBOUR_MESSAGE) {
+            check(++turned < OPEN_FRAMES) { "the older photo's page never showed, away is ${flight.away}" }
+            frames(1)
+        }
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(1)
+
+        assertEquals(MediaFlightPhase.Closing, flight.phase)
+        assertEquals(NEIGHBOUR_MESSAGE, flight.away)
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Idle }, limit = CLOSE_FRAMES)
+        assertEquals(MediaFlightPhase.Idle, flight.phase)
+        assertNull(flight.away)
+        assertEquals("both photos' bubbles are in the tree", 2, bubbleNodes())
+    }
+
+    /** The conversation with its photo flown to the viewer, resting open. */
+    private fun showFlownViewer(flight: MediaFlight) {
+        showConversation(flight)
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
+        check(flight.phase == MediaFlightPhase.Open) { "the flight did not open" }
+    }
+
+    @Test
     fun `without a bubble for it the viewer opens with no flight`() {
         offscreen = photo(OFFSCREEN_MESSAGE)
         val flight = MediaFlight()
@@ -431,9 +530,10 @@ class MediaViewerTransitionTest {
         flight: MediaFlight,
         scrims: MutableList<Float>,
         until: () -> Boolean,
+        limit: Int = OPEN_FRAMES,
     ) {
         var count = 0
-        while (!until() && count < OPEN_FRAMES) {
+        while (!until() && count < limit) {
             frames(1)
             scrims += flight.scrim
             count++
@@ -694,6 +794,7 @@ class MediaViewerTransitionTest {
         /** Frames of the test clock (16 ms each) for each way: the springs settle well within them. */
         const val OPEN_FRAMES = 60
         const val CLOSE_FRAMES = 60
+        const val AFTER_LANDING_FRAMES = 2
 
         /** Frames of a flight within which the viewer's page and controls are there and the flight is Opening. */
         const val FLIGHT_FIRST_FRAMES = 2
