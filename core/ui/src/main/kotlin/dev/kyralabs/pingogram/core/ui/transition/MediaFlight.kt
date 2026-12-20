@@ -142,8 +142,8 @@ class MediaFlight {
 
     /**
      * Flies back to the bubble, from where the finger holds the photo and with the velocity it let go at, added to
-     * [initialVelocity] (in progress per second), and returns [MediaFlightPhase.Idle]. Without a bubble to land on only the scrim fades out. A flight
-     * that is not open has nothing to close.
+     * [initialVelocity] (in progress per second), and returns [MediaFlightPhase.Idle]. Without a bubble to land on
+     * only the scrim fades out. A flight that is not open has nothing to close.
      */
     suspend fun close(
         specs: MediaFlightSpecs,

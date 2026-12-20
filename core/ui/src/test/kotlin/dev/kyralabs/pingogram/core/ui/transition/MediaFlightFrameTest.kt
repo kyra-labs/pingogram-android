@@ -12,14 +12,17 @@ import dev.kyralabs.pingogram.core.ui.theme.ExpressiveMotionScheme
 import dev.kyralabs.pingogram.core.ui.theme.MOTION_REST_THRESHOLD_PX
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.math.min
 
 /**
  * A flight's frame is the lerp of its two ends' rectangles, overshooting linearly past them while its corners stop at
- * the ends'; a held end scales about its picture's centre; the flight's spring rests within the pixel threshold.
+ * the ends'; a held end scales about its picture's centre; the flight's spring rests within the pixel threshold; a
+ * hold moves the photo when it has an offset or a scale, and throws a flight back only towards the bubble.
  */
 class MediaFlightFrameTest {
     private val frame = MediaFlightFrame()
@@ -104,6 +107,71 @@ class MediaFlightFrameTest {
         assertTrue(restNanos(mediaFlightSpec(scheme, TRAVEL)) <= MAX_REST_NANOS)
         assertTrue(restNanos(scheme) < restNanos(mediaFlightSpec(scheme, TRAVEL)))
     }
+
+    @Test
+    fun `a hold moves the photo with an offset or a scale and not with a scrim or a velocity alone`() {
+        assertFalse(MediaFlightHold.None.moves)
+        assertTrue(MediaFlightHold(Offset(0f, 1f), 1f).moves)
+        assertTrue(MediaFlightHold(Offset.Zero, 0.95f).moves)
+        assertTrue(MediaFlightHold(Offset(-3f, 0f), 0.95f).moves)
+        assertFalse(MediaFlightHold(Offset.Zero, 1f, scrim = 0.4f).moves)
+        assertFalse(MediaFlightHold(Offset.Zero, 1f, velocity = Offset(0f, 900f)).moves)
+    }
+
+    @Test
+    fun `a throw towards the bubble starts the flight back at its part along the way, as negative progress`() {
+        val way = BUBBLE.picture.center - VIEWER.picture.center
+        val velocity = Offset(way.x * 10f, way.y * 10f)
+
+        val thrown = holdAt(velocity).thrownTowards(BUBBLE, VIEWER)
+
+        assertEquals(-(velocity.x * way.x + velocity.y * way.y) / way.getDistanceSquared(), thrown, DELTA)
+        assertEquals(-10f, thrown, DELTA)
+        assertEquals(-5f, holdAt(Offset(way.x * 5f, way.y * 5f)).thrownTowards(BUBBLE, VIEWER), DELTA)
+    }
+
+    @Test
+    fun `only the part of a throw along the way counts`() {
+        val way = BUBBLE.picture.center - VIEWER.picture.center
+        // The way's unit direction with a sideways part added: the sideways part adds nothing.
+        val along = Offset(way.x * 4f, way.y * 4f)
+        val sideways = Offset(-way.y * 7f, way.x * 7f)
+
+        assertEquals(-4f, holdAt(along + sideways).thrownTowards(BUBBLE, VIEWER), DELTA)
+    }
+
+    @Test
+    fun `a throw away from the bubble starts the flight at rest`() {
+        val way = BUBBLE.picture.center - VIEWER.picture.center
+
+        assertEquals(0f, holdAt(Offset(-way.x, -way.y)).thrownTowards(BUBBLE, VIEWER), DELTA)
+        assertEquals(0f, holdAt(Offset(1000f, 3000f)).thrownTowards(BUBBLE, VIEWER), DELTA)
+    }
+
+    @Test
+    fun `a throw across the way and a hold with no velocity start the flight at rest`() {
+        // The way is (-100, -300): (300, -100) is square to it. Its dot product is 0, which the formula negates to -0.
+        assertEquals(0f, holdAt(Offset(300f, -100f)).thrownTowards(BUBBLE, VIEWER), DELTA)
+        assertEquals(0f, holdAt(Offset.Zero).thrownTowards(BUBBLE, VIEWER), DELTA)
+    }
+
+    @Test
+    fun `a bubble and a held end that share their centre have no way to be thrown along`() {
+        assertEquals(0f, holdAt(Offset(-800f, 600f)).thrownTowards(BUBBLE, BUBBLE), DELTA)
+    }
+
+    @Test
+    fun `the throw is measured from the held end, so a hold that moved the photo changes the way`() {
+        val hold = MediaFlightHold(Offset(0f, -450f), 1f, velocity = Offset(0f, 900f))
+        val held = VIEWER.held(hold)
+
+        // Held at (300, 0) the bubble's centre (200, 150) is down and to the left: a throw down is towards it.
+        assertEquals(-900f * 150f / 32_500f, hold.thrownTowards(BUBBLE, held), DELTA)
+        // From where the viewer rests, the bubble is above it: the same throw is away.
+        assertEquals(0f, hold.thrownTowards(BUBBLE, VIEWER), DELTA)
+    }
+
+    private fun holdAt(velocity: Offset) = MediaFlightHold(Offset.Zero, 1f, velocity = velocity)
 
     private fun assertFrame(
         picture: Rect,
