@@ -354,7 +354,7 @@ private fun Bitmap.opaque(): Bitmap {
 }
 
 /** Writes this bitmap to [target] as a JPEG of [quality]; false when that fails. */
-private fun Bitmap.writeJpeg(
+internal fun Bitmap.writeJpeg(
     target: File,
     quality: Int = JPEG_QUALITY,
 ): Boolean =
