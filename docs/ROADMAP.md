@@ -355,8 +355,11 @@ the misses for v2.7.0):
   without (budget 5) (2026-12-13)
 - [x] `CallsAndStoriesBenchmark.recentCalls` measures frames (#1622): 68 frames per iteration in both modes on the S24
   Ultra (2026-12-20); frame CPU P90 8.5 ms with the profile and 7.0 ms without, P99 20.3 and 24.2 ms
-- [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
-  Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
+- [x] Bookmarks and opening a photo measured again, in the v2.8.0 release run on the S24 Ultra (2026-12-19,
+  `benchmark/baselines/galaxy-s24-ultra.json`). `BookmarksScrollBenchmark`: 390 frames with the profile and 387
+  without, frame CPU P90 5.6 and 6.3 ms, stutter 0.10% and 0.11%. `OpenMediaBenchmark`: about 220 frames,
+  `closeMediaSumMs` 828 and 842 ms, frame CPU P99 19.3 and 26.5 ms. Opening a photo again on 2026-12-20, `main` with
+  the profile: `closeMediaSumMs` 812 and 816 ms in two runs, P99 19.2 and 18.5 ms
 
 Translations (the owner, on Weblate):
 - [x] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
@@ -386,8 +389,8 @@ Fixes, in this order:
 - [x] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
   (2026-12-10)
 - [x] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02 (2026-12-11; #1469,
-  #1473, #1475, #1477). Not yet measured on the phone: it waits on "Bookmarks and opening a photo measured again"
-  above
+  #1473, #1475, #1477). Measured on the phone in the v2.8.0 release run: see "Bookmarks and opening a photo measured
+  again" above
 - [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
   AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
 
