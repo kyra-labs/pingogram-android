@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -27,42 +29,77 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.editing.aspect
+import dev.kyralabs.pingogram.feature.media.editing.pinchPanGestures
 import dev.kyralabs.pingogram.feature.media.photoeditor.CropGeometry.toRect
+import kotlinx.coroutines.launch
 
 /**
  * The photo as the editor shows it (`docs/adr/0054-photo-editor.md` §6, §7), turned and flipped as [state]'s edit
  * says, on `surfaceContainerLowest`. While cropping: the whole photo, the crop frame in `onSurface` over a 50% `scrim`
- * outside it, and its handles. While drawing: the photo as cropped, with `large` corners. Turning, flipping, a new
- * frame and the change of mode move on the motion scheme's springs, read in the draw phase.
+ * outside it, and its handles; a handle resizes the frame, a finger inside moves it, two fingers zoom and pan the
+ * photo. While drawing: the photo as cropped, with `large` corners. Gestures change state read in the draw phase and
+ * send the frame once the finger lifts; turning, flipping, a new frame and the change of mode move on the motion
+ * scheme's springs. Screen readers hear the frame, and move, resize and zoom it through custom actions.
  */
 @Composable
 internal fun PhotoEditorCanvas(
     state: PhotoEditorUiState,
     photo: Painter,
+    onEvent: (PhotoEditorEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val currentOnEvent by rememberUpdatedState(onEvent)
+    val shown = CropFrame.shown(state.edit)
     val cropping = state.mode == EditorMode.Crop
-    val canvas = remember { CanvasState(CropFrame.shown(state.edit).toRect(), cropping) }
+    val canvas = remember { CanvasState(shown.toRect(), cropping) }
     val scope = rememberCoroutineScope()
     canvas.Follow(state.edit, cropping, scope)
     val aspect = state.shownAspect ?: CropFrame.shownAspect(photo.aspect(), state.edit)
+    val ratio = state.frameRatio
     val look = canvasLook()
-    val description = stringResource(R.string.photo_editor_photo)
+    val description = if (cropping) cropDescription(state, shown) else stringResource(R.string.photo_editor_photo)
+    val actions =
+        if (cropping) {
+            cropActions(shown, aspect, canvas, look) { currentOnEvent(PhotoEditorEvent.Cropped(it)) }
+        } else {
+            listOf()
+        }
     Box(
         modifier
             .clipToBounds()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .drawBehind { drawEditor(photo, state, aspect, canvas, look) }
-            .semantics { contentDescription = description },
+            .pointerInput(cropping, aspect, ratio, look) {
+                if (cropping) {
+                    frameGestures(canvas, aspect, ratio, look) { frame ->
+                        scope.launch { canvas.settle(frame) }
+                        currentOnEvent(PhotoEditorEvent.Cropped(frame))
+                    }
+                }
+            }.pointerInput(cropping, aspect, look) {
+                if (cropping) {
+                    pinchPanGestures(
+                        oneFingerPans = false,
+                        onChange = { zoom, pan -> canvas.zoom(zoom, pan, size.toSize(), aspect, look.margin) },
+                        onEnd = {},
+                    )
+                }
+            }.drawBehind { drawEditor(photo, state, aspect, canvas, look) }
+            .semantics {
+                contentDescription = description
+                customActions = actions
+            },
     )
 }
 

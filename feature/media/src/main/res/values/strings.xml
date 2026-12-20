@@ -455,5 +455,19 @@
     <string name="make_sticker_no_share">No app on this phone can share the link</string>
 
     <!-- The photo editor (docs/adr/0054-photo-editor.md): its canvas -->
+    <string name="photo_editor_crop_description">Crop, %1$s, %2$d%% of the photo</string>
     <string name="photo_editor_photo">The photo as edited</string>
+    <string name="photo_editor_ratio_free">Free</string>
+    <string name="photo_editor_ratio_original">Original</string>
+    <string name="photo_editor_ratio_square">Square</string>
+    <!-- A crop ratio, its width then its height, e.g. "4 : 3" -->
+    <string name="photo_editor_ratio_value">%1$d : %2$d</string>
+    <string name="photo_editor_move_left">Move left</string>
+    <string name="photo_editor_move_right">Move right</string>
+    <string name="photo_editor_move_up">Move up</string>
+    <string name="photo_editor_move_down">Move down</string>
+    <string name="photo_editor_larger">Larger</string>
+    <string name="photo_editor_smaller">Smaller</string>
+    <string name="photo_editor_zoom_in">Zoom in</string>
+    <string name="photo_editor_zoom_out">Zoom out</string>
 </resources>
