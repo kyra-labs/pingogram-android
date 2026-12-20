@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -22,9 +23,11 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -40,6 +43,7 @@ import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
@@ -58,7 +62,9 @@ import kotlin.math.abs
 
 /**
  * The viewer's side of a media's flight (`docs/adr/0053-media-viewer-flight.md`): the screen draws no scrim of its own
- * while a media is away, and the page, fitted in the viewer, is where the flight ends and takes it over.
+ * while a media is away, and the page, fitted in the viewer, is where the flight ends and takes it over. A swipe on a
+ * viewer that rests open writes the finger's hold to the flight, which springs back to none on a short swipe and stays
+ * where it was let go on one that closes the viewer.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = COMPACT)
@@ -394,8 +400,92 @@ class MediaViewerFlightTest {
         assertTrue(samples.any { it.third })
     }
 
+    private var backs = 0
+
+    /** A viewer that rests open on its flight, whose back is counted in [backs]. */
+    private fun restOpen() {
+        showOverlay(viewer = { MediaViewerScreen(state = MediaPreviewData.photo, onEvent = {}, onBack = { backs++ }) })
+        openViewer()
+        framesUntil { flight.phase == MediaFlightPhase.Open }
+        frame()
+        assertEquals(MESSAGE, flight.away)
+    }
+
+    /** Swipes down by [fraction] of the screen's height slowly enough not to be a fling, and holds there. */
+    private fun TouchInjectionScope.dragDown(fraction: Float) {
+        down(center)
+        val steps = DRAG_STEPS
+        repeat(steps) { moveBy(Offset(0f, height * fraction / steps), delayMillis = DRAG_STEP_MS) }
+    }
+
+    @Test
+    fun `a swipe down on a flown viewer writes the finger's hold to the flight as it moves`() {
+        restOpen()
+        assertEquals(MediaFlightHold.None, flight.hold)
+
+        composeRule.onRoot().performTouchInput { dragDown(SHORT_DRAG) }
+        frame()
+
+        val first = flight.hold
+        assertTrue("the offset did not follow the drag: $first", first.offset.y > 0f)
+        assertTrue("the scrim did not fade: $first", first.scrim < 1f && flight.scrim < 1f)
+        assertEquals(1f, first.scale, 0f)
+        composeRule.onRoot().performTouchInput { moveBy(Offset(0f, 2 * viewConfiguration.touchSlop)) }
+        frame()
+        assertTrue("the hold did not move on: ${flight.hold}", flight.hold.offset.y > first.offset.y)
+        assertTrue("the scrim rose: ${flight.hold}", flight.hold.scrim < first.scrim)
+        assertEquals(flight.hold.scrim, flight.fade, 0.0001f)
+    }
+
+    @Test
+    fun `a short swipe springs the hold back to none and keeps the viewer open`() {
+        restOpen()
+        composeRule.onRoot().performTouchInput {
+            dragDown(SHORT_DRAG)
+            advanceEventTime(RELEASE_WAIT_MS)
+            up()
+        }
+        frame()
+        assertTrue("never held: ${flight.hold}", flight.hold.offset.y > 0f || flight.hold.moves)
+
+        framesUntil { flight.hold == MediaFlightHold.None }
+
+        assertEquals(0, backs)
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertEquals(MESSAGE, flight.away)
+        assertEquals(1f, flight.scrim, 0f)
+    }
+
+    @Test
+    fun `a swipe past the threshold closes the viewer once and leaves the hold where it was let go`() {
+        restOpen()
+        composeRule.onRoot().performTouchInput { dragDown(FAR_DRAG) }
+        frame()
+        val dragged = flight.hold
+        assertTrue("not far enough: $dragged", dragged.scrim < 1f)
+        composeRule.onRoot().performTouchInput {
+            advanceEventTime(RELEASE_WAIT_MS)
+            up()
+        }
+        repeat(2) { frame() }
+
+        assertEquals(1, backs)
+        assertEquals(dragged.offset.y, flight.hold.offset.y, 0.5f)
+        assertEquals(dragged.scale, flight.hold.scale, 0f)
+        assertEquals(dragged.scrim, flight.hold.scrim, 0.0001f)
+        repeat(SETTLE_FRAMES) { frame() }
+        assertEquals(1, backs)
+        assertEquals(dragged.offset.y, flight.hold.offset.y, 0.5f)
+    }
+
     private companion object {
         const val TAKE_OVER_FRAMES = 1
+        const val SHORT_DRAG = 0.08f
+        const val FAR_DRAG = 0.4f
+        const val DRAG_STEPS = 4
+        const val DRAG_STEP_MS = 200L
+        const val RELEASE_WAIT_MS = 500L
+        const val SETTLE_FRAMES = 10
         const val MESSAGE = 1L
         const val OTHER_MESSAGE = 2L
 
