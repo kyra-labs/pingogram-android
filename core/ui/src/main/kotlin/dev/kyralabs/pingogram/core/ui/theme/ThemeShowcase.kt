@@ -19,12 +19,14 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -205,6 +207,50 @@ internal fun CjkFallbackShowcase(modifier: Modifier = Modifier) {
 }
 
 private const val SHORT_CJK_SAMPLE_ROWS = 6
+
+/**
+ * [sample], in a script Google Sans Flex does not draw, at the styles whose tracking Material's tokens set: the
+ * system's font with Material's letter spacing, as text from people in that script takes it ([typographyFor]).
+ */
+@Composable
+internal fun ScriptTrackingShowcase(
+    sample: String,
+    modifier: Modifier = Modifier,
+) {
+    val type = MaterialTheme.typographyFor(remember(sample) { trackingOf(sample) })
+    val rows =
+        listOf(
+            "titleMedium" to type.titleMedium,
+            "titleSmall" to type.titleSmall,
+            "bodyLarge" to type.bodyLarge,
+            "bodyMedium" to type.bodyMedium,
+            "bodySmall" to type.bodySmall,
+            "labelLarge" to type.labelLarge,
+            "labelMedium" to type.labelMedium,
+            "labelSmall" to type.labelSmall,
+            "bodyLargeEmphasized" to type.bodyLargeEmphasized,
+            "labelLargeEmphasized" to type.labelLargeEmphasized,
+        )
+    Column(
+        modifier = modifier.padding(MaterialTheme.spacing.large),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+    ) {
+        rows.forEach { (name, style) ->
+            Text(
+                text = sample,
+                style = style.copy(textDirection = TextDirection.Content),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+            )
+            Text(
+                text = "$name ${style.letterSpacing}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
 private class TypeRow(
     val name: String,

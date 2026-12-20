@@ -148,6 +148,8 @@ data class MessagePlayback(
  * @property onlineCount the members of a group online now, as TDLib last said for the open chat; 0 while unknown.
  * @property members up to five people who wrote last in a group, of the messages loaded, for the top bar's cluster;
  *   empty for other chats.
+ * @property emojiStatusId the custom emoji of the other user's emoji status, after the name as on their profile; 0 for
+ *   none, in groups and channels, Saved Messages and a deleted account's chat.
  */
 @Immutable
 data class ChatHeader(
@@ -167,6 +169,7 @@ data class ChatHeader(
     val canSetWallpaper: Boolean = false,
     val onlineCount: Int = 0,
     val members: ImmutableList<HeaderMember> = persistentListOf(),
+    val emojiStatusId: Long = 0,
 ) {
     override fun toString() = "ChatHeader(chatId=$chatId, subtitle=$subtitle, secret=$secret, …)"
 }

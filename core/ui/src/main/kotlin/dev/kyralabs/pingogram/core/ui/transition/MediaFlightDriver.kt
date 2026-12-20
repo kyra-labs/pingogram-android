@@ -24,19 +24,19 @@ internal class MediaFlightDriver(
     private var run: Job? = null
 
     /**
-     * Sends message [messageId]'s media off to the viewer, in the caller's frame: the still is the bubble's picture
+     * Sends [key]'s media off to the viewer, in the caller's frame: the still is the bubble's picture
      * where the bubble shows it, and the spring has started when this returns. False, and nothing changed, without a
      * bubble that shows it or with reduced motion: the viewer then comes in as any overlay.
      */
-    fun depart(messageId: Long): Boolean {
-        val origin = flight.origins[messageId]?.takeUnless { reducedMotion }
+    fun depart(key: MediaFlightKey): Boolean {
+        val origin = flight.origins[key]?.takeUnless { reducedMotion }
         val specs = specs
         val leaves = origin != null && specs != null && origin.end() != null
         if (origin != null && specs != null && leaves) {
             run?.cancel()
             flight.page = null
             flight.still = origin.picture()
-            flight.away = messageId
+            flight.away = key
             OverlayTrace.begin(OverlayTrace.ENTER)
             // Undispatched: the flight is on its way before the frame of the tap is drawn.
             run =
@@ -90,7 +90,7 @@ internal class MediaFlightDriver(
         run = null
         scope.launch {
             running?.cancelAndJoin()
-            flight.reset()
+            flight.rest()
         }
     }
 

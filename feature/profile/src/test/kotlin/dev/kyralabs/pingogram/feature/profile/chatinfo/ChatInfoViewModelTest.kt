@@ -192,6 +192,22 @@ class ChatInfoViewModelTest : GroupViewModelTest() {
         }
 
     @Test
+    fun `the header takes the chat's background emoji with its profile color, none without one`() =
+        runTest {
+            answerSupergroup(isChannel = true)
+            val viewModel = viewModel()
+
+            client.emit(TdApi.UpdateChatAccentColors(CHAT, 0, 0, null, 4, 66))
+            runCurrent()
+            val withColor = viewModel.content.header.backgroundEmojiId
+            client.emit(TdApi.UpdateChatAccentColors(CHAT, 0, 0, null, -1, 66))
+            runCurrent()
+
+            assertEquals(66L, withColor)
+            assertEquals(0L, viewModel.content.header.backgroundEmojiId)
+        }
+
+    @Test
     fun `a private channel's reader sees no link, no members and no administration`() =
         runTest {
             answerSupergroup(

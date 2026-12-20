@@ -182,6 +182,28 @@ internal suspend fun CustomEmojiRenderer.play(
     still(still, sizePx)?.let(show)
 }
 
+/**
+ * One picture of [emoji] at [sizePx] × [sizePx] that never plays: an animated one's first frame, else its still
+ * picture, from the caches where they hold it; null if neither loads.
+ */
+internal suspend fun CustomEmojiRenderer.firstPicture(
+    emoji: CustomEmoji,
+    sizePx: Int,
+): ImageBitmap? {
+    val sticker = emoji.sticker
+    val stickers = stickers
+    val first =
+        if (sticker.format == StickerFormat.Tgs && stickers != null) {
+            stickers
+                .animation(sticker.file.id)
+                ?.let { stickers.firstFrame(sticker.file.id, it, sizePx, sizePx) }
+                ?.asImageBitmap()
+        } else {
+            null
+        }
+    return first ?: sticker.stillPicture()?.let { still(it, sizePx) }
+}
+
 /** The file of this sticker's still picture: itself if it is one, else its thumbnail if that is a picture. */
 internal fun Sticker.stillPicture(): Int? =
     if (format == StickerFormat.Webp) {

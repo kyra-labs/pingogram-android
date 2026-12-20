@@ -27,7 +27,7 @@ class MediaFlightDriverTest : MediaFlightSceneTest() {
 
         assertTrue(depart())
 
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(KEY, flight.away)
         assertSame(picture, flight.still)
         assertEquals(MediaFlightPhase.Opening, flight.phase)
     }
@@ -115,7 +115,7 @@ class MediaFlightDriverTest : MediaFlightSceneTest() {
 
         assertTrue(depart())
 
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(KEY, flight.away)
         assertEquals(MediaFlightPhase.Opening, flight.phase)
         stepUntil({ flight.phase == MediaFlightPhase.Open })
         assertEquals(1f, flight.scrim, 0f)

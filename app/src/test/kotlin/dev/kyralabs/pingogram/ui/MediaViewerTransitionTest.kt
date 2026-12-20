@@ -4,6 +4,10 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -15,6 +19,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModel
@@ -45,6 +50,7 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
 import dev.kyralabs.pingogram.di.DispatchersModule
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
@@ -73,6 +79,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.lang.management.ManagementFactory
 import java.time.LocalTime
+import kotlin.math.abs
 import kotlin.reflect.KClass
 import dev.kyralabs.pingogram.core.ui.R as UiR
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
@@ -386,7 +393,7 @@ class MediaViewerTransitionTest {
             scrims += flight.scrim
         }
 
-        assertEquals(PHOTO_MESSAGE, flight.away)
+        assertEquals(MediaFlightKey(ADA, PHOTO_MESSAGE), flight.away)
         assertEquals(MediaFlightPhase.Opening, flight.phase)
         assertTrue(navController.currentDestination?.hasRoute<MediaViewerRoute>() == true)
         composeRule.onNode(viewerPage).assertExists()
@@ -425,13 +432,19 @@ class MediaViewerTransitionTest {
         flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
 
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
-        var closed = 0
-        while (!conversationBack(flight) && closed < CLOSE_FRAMES) {
+        // The back press is handled in the first frame after it: the conversation is the screen from then, with
+        // nothing of the viewer over it, and what is left is the photo's way home.
+        frames(1)
+        assertTrue(navController.currentDestination?.hasRoute<ChatsRoute>() == true)
+        assertTrue("the photo's bubble is not in the tree", bubbleNodes() > 0)
+        assertEquals(0, composeRule.onAllNodes(viewerPage).fetchSemanticsNodes().size)
+        var closed = 1
+        while (!conversationBack(flight) && closed < FLIGHT_BACK_FRAMES) {
             frames(1)
             closed++
         }
 
-        assertTrue("the conversation did not come back within $CLOSE_FRAMES frames", closed < CLOSE_FRAMES)
+        assertTrue("the flight did not end within $FLIGHT_BACK_FRAMES frames", conversationBack(flight))
         assertTrue(navController.currentDestination?.hasRoute<ChatsRoute>() == true)
         assertNull(flight.away)
         assertEquals(MediaFlightPhase.Idle, flight.phase)
@@ -449,7 +462,7 @@ class MediaViewerTransitionTest {
         frames(1)
 
         assertEquals(MediaFlightPhase.Closing, flight.phase)
-        assertEquals(PHOTO_MESSAGE, flight.away)
+        assertEquals(MediaFlightKey(ADA, PHOTO_MESSAGE), flight.away)
         assertTrue("the photo's bubble is not in the tree", bubbleNodes() > 0)
         assertEquals(0, composeRule.onAllNodes(viewerPage).fetchSemanticsNodes().size)
         assertTrue(navController.currentDestination?.hasRoute<ChatsRoute>() == true)
@@ -512,13 +525,13 @@ class MediaViewerTransitionTest {
         composeRule.waitForIdle()
         composeRule.mainClock.autoAdvance = false
         flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
-        assertEquals(PHOTO_MESSAGE, flight.away)
+        assertEquals(MediaFlightKey(ADA, PHOTO_MESSAGE), flight.away)
 
         val previous =
             customAction(composeRule.onNode(viewerPageOf(2)).fetchSemanticsNode(), MediaR.string.media_show_older)
         composeRule.runOnUiThread { previous.action() }
         var turned = 0
-        while (!isShownPage(viewerPageOf(1)) || flight.away != NEIGHBOUR_MESSAGE) {
+        while (!isShownPage(viewerPageOf(1)) || flight.away != MediaFlightKey(ADA, NEIGHBOUR_MESSAGE)) {
             check(++turned < OPEN_FRAMES) { "the older photo's page never showed, away is ${flight.away}" }
             frames(1)
         }
@@ -526,7 +539,7 @@ class MediaViewerTransitionTest {
         frames(1)
 
         assertEquals(MediaFlightPhase.Closing, flight.phase)
-        assertEquals(NEIGHBOUR_MESSAGE, flight.away)
+        assertEquals(MediaFlightKey(ADA, NEIGHBOUR_MESSAGE), flight.away)
         flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Idle }, limit = CLOSE_FRAMES)
         assertEquals(MediaFlightPhase.Idle, flight.phase)
         assertNull(flight.away)
@@ -540,6 +553,70 @@ class MediaViewerTransitionTest {
         flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
         check(flight.phase == MediaFlightPhase.Open) { "the flight did not open" }
     }
+
+    @Test
+    fun `the conversation stays under the flight's scrim in the first frames of a flight`() {
+        val flight = MediaFlight()
+        showConversation(flight)
+        val conversation = rootPixels()
+        val probes = PROBES.map { (x, y) -> Triple(x, y, conversation.pixelAt(x, y)) }
+        probes.forEach { (x, y, colour) ->
+            assertTrue("the probe ($x, $y) is dark in the conversation itself: $colour", colour.luminance() > MIN_LIGHT)
+        }
+        assertTrue("the conversation is covered before the tap", flight.coversBelow)
+
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        repeat(FLIGHT_FIRST_FRAMES + 1) { frame ->
+            frames(1)
+            val pixels = rootPixels()
+            assertFalse("covered in frame $frame", flight.coversBelow)
+            probes.forEach { (x, y, colour) ->
+                val kept = 1f - flight.scrim
+                val expected = Color(colour.red * kept, colour.green * kept, colour.blue * kept)
+                val actual = pixels.pixelAt(x, y)
+                assertTrue(
+                    "frame $frame, ($x, $y): $actual, expected the conversation's $colour under a scrim of " +
+                        "${flight.scrim}: $expected",
+                    actual.near(expected),
+                )
+            }
+        }
+        assertEquals(MediaFlightPhase.Opening, flight.phase)
+
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
+        frames(1)
+
+        assertEquals(1f, flight.scrim, 0f)
+        assertTrue("the viewer does not cover the conversation once open", flight.coversBelow)
+    }
+
+    @Test
+    fun `the viewer is not settled in the first frames of a flight and is once the flight is open`() {
+        val flight = MediaFlight()
+        showConversation(flight)
+
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        repeat(FLIGHT_FIRST_FRAMES) {
+            frames(1)
+            assertEquals(MediaFlightPhase.Opening, flight.phase)
+            composeRule.onNodeWithTag(SETTLED_TAG, useUnmergedTree = true).assertDoesNotExist()
+        }
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
+        frames(1)
+
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        composeRule.onNodeWithTag(SETTLED_TAG, useUnmergedTree = true).assertExists()
+    }
+
+    private fun rootPixels(): PixelMap = composeRule.onRoot().captureToImage().toPixelMap()
+
+    private fun PixelMap.pixelAt(
+        x: Float,
+        y: Float,
+    ): Color = this[(width * x).toInt(), (height * y).toInt()]
+
+    private fun Color.near(other: Color) =
+        maxOf(abs(red - other.red), abs(green - other.green), abs(blue - other.blue)) <= PIXEL_TOLERANCE
 
     @Test
     fun `without a bubble for it the viewer opens with no flight`() {
@@ -850,6 +927,12 @@ class MediaViewerTransitionTest {
         const val OPEN_FRAMES = 60
         const val CLOSE_FRAMES = 60
         const val AFTER_LANDING_FRAMES = 2
+
+        /** Where the conversation is seen under the flight: the left edge, clear of the bars and of the photo. */
+        val PROBES = listOf(0.004f to 0.25f, 0.004f to 0.3f, 0.004f to 0.35f)
+        const val MIN_LIGHT = 0.1f
+        const val PIXEL_TOLERANCE = 0.03f
+        const val SETTLED_TAG = "media_viewer_settled"
 
         /** Frames of a flight within which the viewer's page and controls are there and the flight is Opening. */
         const val FLIGHT_FIRST_FRAMES = 2

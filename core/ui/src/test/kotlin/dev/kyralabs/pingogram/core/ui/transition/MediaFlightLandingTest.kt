@@ -58,7 +58,7 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
         stepUntil({ landed > 0 }) {
             if (landed == 0) {
                 assertEquals(MediaFlightPhase.Closing, flight.phase)
-                assertEquals(MESSAGE, flight.away)
+                assertEquals(KEY, flight.away)
             }
         }
         assertEquals(1, landed)
@@ -110,7 +110,7 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
     fun `landing with the media paged to another message lands on that message's bubble`() {
         otherBubbleShown = true
         open()
-        composeRule.runOnIdle { flight.away = OTHER_MESSAGE }
+        composeRule.runOnIdle { flight.away = OTHER_KEY }
         assertTrue(land())
         var last = flyingNow()
 
