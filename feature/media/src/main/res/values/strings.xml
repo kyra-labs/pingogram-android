@@ -486,6 +486,20 @@
     <string name="photo_editor_rotate">Rotate left</string>
     <string name="photo_editor_flip">Flip</string>
     <string name="photo_editor_reset">Reset</string>
+    <string name="photo_editor_pen">Pen</string>
+    <string name="photo_editor_marker">Marker</string>
+    <string name="photo_editor_eraser">Eraser</string>
+    <!-- One of the theme's three colours offered for drawing, for screen readers: "Theme colour 1" -->
+    <string name="photo_editor_ink_theme">Theme colour %1$d</string>
+    <string name="photo_editor_ink_white">White</string>
+    <string name="photo_editor_ink_black">Black</string>
+    <string name="photo_editor_ink_red">Red</string>
+    <string name="photo_editor_ink_yellow">Yellow</string>
+    <string name="photo_editor_ink_green">Green</string>
+    <string name="photo_editor_ink_blue">Blue</string>
+    <string name="photo_editor_size">Line size</string>
+    <!-- The chosen line size for screen readers: "2 of 5" -->
+    <string name="photo_editor_size_value">%1$d of %2$d</string>
     <string name="photo_editor_discard_title">Discard your edits?</string>
     <string name="photo_editor_keep_editing">Keep editing</string>
     <string name="photo_editor_discard">Discard</string>
