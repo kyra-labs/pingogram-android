@@ -27,6 +27,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A profile's header takes the color nearest the profile color its owner chose, also for colors Telegram adds
   later, rather than one picked by the color's number.
 - The profile page has more room around its header, and round back and menu buttons like the other pages.
+- The navigation bar and its New chat button are in place as the app opens, rather than fading in.
 
 ## [2.8.0] - 2026-12-19
 
