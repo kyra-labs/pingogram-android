@@ -177,7 +177,10 @@ class MediaFlight {
         still = null
     }
 
-    /** Message [messageId]'s media in its bubble as a flight's end, where it is now; null while no bubble shows it. */
+    /**
+     * Message [messageId]'s media in its bubble as a flight's end, where it is now; null while no bubble shows it:
+     * none is in the layout, or their screen is not placed (under an opaque overlay).
+     */
     fun origin(messageId: Long): MediaFlightEnd? = origins[messageId]?.end()
 
     /** The picture message [messageId]'s bubble is drawing; null while no bubble shows it or it has none yet. */

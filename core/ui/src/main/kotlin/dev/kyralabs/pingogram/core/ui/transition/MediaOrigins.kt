@@ -2,18 +2,27 @@ package dev.kyralabs.pingogram.core.ui.transition
 
 /**
  * The bubbles' media now in the layout, by message ([mediaOrigin]): where a flight leaves from and lands. A message
- * shown twice (a list recycling its items) is the one published last, and withdrawing the earlier one leaves it.
+ * shown twice (a list recycling its items, two panes) is the one published last; withdrawing either leaves the other.
+ * While the screen they are on is not placed ([placed], which its host says), no bubble shows anything: a bubble
+ * that is attached but not placed would answer with the bounds it had when it last was.
  */
 internal class MediaOrigins {
-    private val nodes = HashMap<Long, MediaOriginNode>()
+    private val nodes = HashMap<Long, ArrayList<MediaOriginNode>>()
 
-    operator fun get(messageId: Long): MediaOriginNode? = nodes[messageId]
+    /** Whether the screen the bubbles are on is placed; true until a host says otherwise. */
+    var placed: () -> Boolean = { true }
+
+    operator fun get(messageId: Long): MediaOriginNode? = nodes[messageId]?.lastOrNull()?.takeIf { placed() }
 
     fun publish(node: MediaOriginNode) {
-        nodes[node.messageId] = node
+        val shown = nodes.getOrPut(node.messageId) { ArrayList(1) }
+        shown.remove(node)
+        shown.add(node)
     }
 
     fun withdraw(node: MediaOriginNode) {
-        if (nodes[node.messageId] === node) nodes.remove(node.messageId)
+        val shown = nodes[node.messageId] ?: return
+        shown.remove(node)
+        if (shown.isEmpty()) nodes.remove(node.messageId)
     }
 }
