@@ -52,7 +52,7 @@ internal class CanvasState(
     /**
      * Follows [edit]: a new frame moves there on the fast spatial spring; a turn or a flip turns or mirrors the photo
      * on the default one (in [scope], so the next edit does not stop it halfway) and starts the zoom over. A change to
-     * [cropping] moves [cropShown] on the default spatial spring.
+     * [cropping] moves [cropShown] on the default spatial spring. The lines a rub hid are gone from a new edit.
      */
     @Composable
     fun Follow(
@@ -63,6 +63,7 @@ internal class CanvasState(
         val motion = MaterialTheme.motionScheme
         LaunchedEffect(cropping) { cropShown.animateTo(if (cropping) 1f else 0f, motion.defaultSpatialSpec()) }
         LaunchedEffect(edit) {
+            lines.erasing = emptySet()
             val before = shownEdit ?: edit
             shownEdit = edit
             val target = CropFrame.shown(edit).toRect()

@@ -33,7 +33,9 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -54,7 +56,7 @@ import kotlinx.coroutines.launch
  * photo. While drawing: the photo as cropped, with `large` corners, and one finger draws ([strokeInput]). The lines
  * show in both. Gestures change state read in the draw phase and send the frame or the line once the finger lifts;
  * turning, flipping, a new frame and the change of mode move on the motion scheme's springs. Screen readers hear the
- * frame, and move, resize and zoom it through custom actions.
+ * frame, and move, resize and zoom it through custom actions; while drawing, how many lines there are, and clear them.
  */
 @Composable
 internal fun PhotoEditorCanvas(
@@ -76,12 +78,18 @@ internal fun PhotoEditorCanvas(
     val look = canvasLook()
     val pen = strokePen(state.drawing)
     SideEffect { strokes.update(state, aspect, look, pen, currentOnEvent) }
-    val description = if (cropping) cropDescription(state, shown) else stringResource(R.string.photo_editor_photo)
+    val lines = state.edit.strokes.size
+    val description =
+        if (cropping) {
+            cropDescription(state, shown)
+        } else {
+            pluralStringResource(R.plurals.photo_editor_drawing, lines, lines)
+        }
     val actions =
         if (cropping) {
             cropActions(shown, aspect, canvas, look) { currentOnEvent(PhotoEditorEvent.Cropped(it)) }
         } else {
-            listOf()
+            drawingActions(lines) { currentOnEvent(PhotoEditorEvent.ClearDrawing) }
         }
     Box(
         modifier
@@ -109,6 +117,16 @@ internal fun PhotoEditorCanvas(
                 customActions = actions
             },
     )
+}
+
+/** "Clear drawing" for screen readers once there are [lines]. */
+@Composable
+private fun drawingActions(
+    lines: Int,
+    onClear: () -> Unit,
+): List<CustomAccessibilityAction> {
+    val clear = stringResource(R.string.photo_editor_clear_drawing)
+    return if (lines > 0) listOf(CustomAccessibilityAction(clear) { true.also { onClear() } }) else listOf()
 }
 
 /** The frame and its handles in `onSurface` over the `scrim`, the photo's corners `large` while drawing. */

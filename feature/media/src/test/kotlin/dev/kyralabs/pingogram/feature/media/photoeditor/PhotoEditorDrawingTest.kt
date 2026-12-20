@@ -9,15 +9,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
 import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.media.ui.COMPACT
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +33,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Drawing on the photo editor's canvas: a finger's line goes to the view model once, on lift, in fractions of the
- * photo, as wide as the pen or three times that for the marker; a second finger drops the line.
+ * photo; the eraser sends the lines it touched; a second finger drops the line; screen readers hear how many lines
+ * there are and can clear them.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -57,7 +61,7 @@ class PhotoEditorDrawingTest {
         var pen = 0f
         var crop = Rect.Zero
 
-        composeRule.onNodeWithContentDescription("The photo as edited").performTouchInput {
+        composeRule.onNodeWithContentDescription("Drawing, 0 strokes").performTouchInput {
             crop = shownCrop()
             pen = 4.dp.toPx()
             swipe(crop.center - Offset(crop.width / 4f, 0f), crop.center + Offset(crop.width / 4f, 0f))
@@ -81,7 +85,7 @@ class PhotoEditorDrawingTest {
         var marker = 0f
         var crop = Rect.Zero
 
-        composeRule.onNodeWithContentDescription("The photo as edited").performTouchInput {
+        composeRule.onNodeWithContentDescription("Drawing, 0 strokes").performTouchInput {
             crop = shownCrop()
             marker = 3 * 2.dp.toPx()
             swipe(crop.center, crop.center + Offset(0f, crop.height / 4f))
@@ -94,10 +98,32 @@ class PhotoEditorDrawingTest {
     }
 
     @Test
+    fun `the eraser sends the lines it touched, and nothing when it touched none`() {
+        val lines = persistentListOf(ACROSS, PhotoStroke(StrokeTool.Pen, RED, WIDTH, floatArrayOf(0.2f, 0.2f)))
+        val state =
+            PhotoEditorUiState(
+                edit = PhotoEditorPreviewData.drawing.edit.copy(strokes = lines),
+                mode = EditorMode.Draw,
+                drawing = DrawSettings(tool = DrawTool.Eraser),
+                sourceAspect = 4f / 3f,
+            )
+        show(state)
+
+        composeRule.onNodeWithContentDescription("Drawing, 2 strokes").performTouchInput {
+            val crop = shownCrop()
+            // Down the crop's right edge, where no line is; then across the middle one.
+            swipe(Offset(crop.right - 1f, crop.top + 1f), Offset(crop.right - 1f, crop.center.y - crop.height / 4f))
+            swipe(crop.center - Offset(0f, crop.height / 4f), crop.center + Offset(0f, crop.height / 4f))
+        }
+
+        assertEquals(listOf(PhotoEditorEvent.Erased(setOf(0))), events)
+    }
+
+    @Test
     fun `a second finger drops the line`() {
         show(PhotoEditorPreviewData.drawing)
 
-        composeRule.onNodeWithContentDescription("The photo as edited").performTouchInput {
+        composeRule.onNodeWithContentDescription("Drawing, 0 strokes").performTouchInput {
             val crop = shownCrop()
             down(0, crop.center)
             moveTo(0, crop.center + Offset(crop.width / 8f, 0f))
@@ -108,6 +134,17 @@ class PhotoEditorDrawingTest {
         }
 
         assertEquals(emptyList<PhotoEditorEvent>(), events)
+    }
+
+    @Test
+    fun `screen readers hear how many lines there are and clear them`() {
+        val edit = PhotoEditorPreviewData.drawing.edit.copy(strokes = persistentListOf(ACROSS))
+        show(PhotoEditorPreviewData.drawing.copy(edit = edit))
+
+        val canvas = composeRule.onNodeWithContentDescription("Drawing, 1 stroke").fetchSemanticsNode()
+        canvas.config[SemanticsActions.CustomActions].single { it.label == "Clear drawing" }.action()
+
+        assertEquals(listOf(PhotoEditorEvent.ClearDrawing), events)
     }
 
     private fun show(state: PhotoEditorUiState) {
@@ -125,11 +162,15 @@ class PhotoEditorDrawingTest {
 
     private companion object {
         const val TOLERANCE = 0.005f
+        const val WIDTH = 0.01f
 
         /** Half the minimum touch target: the canvas's margin around the photo. */
         const val MARGIN = 24
 
         /** `DrawingInk.Red`. */
         const val RED = 0xFFE53935.toInt()
+
+        /** A line across the crop's middle, a quarter of it either side of its centre. */
+        val ACROSS = PhotoStroke(StrokeTool.Pen, RED, WIDTH, floatArrayOf(0.275f, 0.51f, 0.665f, 0.51f))
     }
 }

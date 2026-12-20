@@ -1,6 +1,9 @@
 package dev.kyralabs.pingogram.feature.media.photoeditor
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -21,15 +24,17 @@ import kotlin.math.ceil
 
 /**
  * The edit's finished lines (`docs/adr/0054-photo-editor.md` §6), recorded into [layer] where the photo showed then
- * and drawn scaled to wherever it shows now: recorded again only when the edit changes, so a frame draws one layer
- * however many lines there are.
+ * and drawn scaled to wherever it shows now: recorded again only when the edit or [erasing] changes, so a frame
+ * draws one layer however many lines there are. The lines the eraser has touched ([erasing]) hide until it lifts.
  */
 @Stable
 internal class StrokeLayer(
     private val layer: GraphicsLayer,
 ) {
+    var erasing by mutableStateOf(emptySet<Int>())
     private var recordedEdit: PhotoEdit? = null
     private var recordedAspect = 0f
+    private var recordedErasing: Set<Int>? = null
     private var recordedWidth = 0f
 
     /** Draws [edit]'s lines on a photo [sourceAspect] times wider than tall, upright, turned to fill [place]. */
@@ -39,9 +44,10 @@ internal class StrokeLayer(
         sourceAspect: Float,
         place: Rect,
     ) {
+        val hidden = erasing
         if (edit.strokes.isEmpty() || place.isEmpty) return
-        if (edit !== recordedEdit || sourceAspect != recordedAspect) {
-            scope.record(edit, sourceAspect, place.size)
+        if (edit !== recordedEdit || sourceAspect != recordedAspect || hidden !== recordedErasing) {
+            scope.record(edit, sourceAspect, place.size, hidden)
         }
         val scale = place.width / recordedWidth
         scope.withTransform({
@@ -54,21 +60,25 @@ internal class StrokeLayer(
         edit: PhotoEdit,
         sourceAspect: Float,
         size: Size,
+        hidden: Set<Int>,
     ) {
         val space = StrokeSpace(edit, sourceAspect)
         val at = Rect(Offset.Zero, size)
         layer.record(IntSize(ceil(size.width).toInt(), ceil(size.height).toInt())) {
-            edit.strokes.forEach { stroke ->
-                drawLine(
-                    space.path(at, stroke),
-                    DrawingInk.stored(stroke.color),
-                    stroke.tool,
-                    space.widthOnCanvas(at, stroke.width),
-                )
+            edit.strokes.forEachIndexed { index, stroke ->
+                if (index !in hidden) {
+                    drawLine(
+                        space.path(at, stroke),
+                        DrawingInk.stored(stroke.color),
+                        stroke.tool,
+                        space.widthOnCanvas(at, stroke.width),
+                    )
+                }
             }
         }
         recordedEdit = edit
         recordedAspect = sourceAspect
+        recordedErasing = hidden
         recordedWidth = size.width
     }
 }
