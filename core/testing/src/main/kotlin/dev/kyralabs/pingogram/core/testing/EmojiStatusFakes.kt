@@ -1,4 +1,4 @@
-package dev.kyralabs.pingogram.feature.profile.ui
+package dev.kyralabs.pingogram.core.testing
 
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -16,7 +16,7 @@ import kotlinx.collections.immutable.toImmutableMap
  * Emoji statuses for tests and goldens: still custom emoji drawn on the test's canvas, with no TDLib file behind them,
  * a two-color star and a single-color heart that takes the name's color.
  */
-internal object EmojiStatusFakes {
+object EmojiStatusFakes {
     const val STAR = 1L
 
     const val HEART = 2L

@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.profile.ui
 
+import dev.kyralabs.pingogram.core.testing.EmojiStatusFakes
 import dev.kyralabs.pingogram.core.testing.FakeCustomEmojiRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

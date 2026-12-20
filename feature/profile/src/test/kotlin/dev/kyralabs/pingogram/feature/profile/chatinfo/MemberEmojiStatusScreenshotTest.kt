@@ -6,11 +6,11 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
+import dev.kyralabs.pingogram.core.testing.EmojiStatusFakes
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
 import dev.kyralabs.pingogram.feature.profile.chatinfo.preview.ChatInfoPreviewData
 import dev.kyralabs.pingogram.feature.profile.ui.COMPACT
 import dev.kyralabs.pingogram.feature.profile.ui.ComponentActivityRegistration
-import dev.kyralabs.pingogram.feature.profile.ui.EmojiStatusFakes
 import dev.kyralabs.pingogram.feature.profile.ui.ScreenshotTheme
 import dev.kyralabs.pingogram.feature.profile.ui.ScreenshotVariant
 import kotlinx.collections.immutable.toImmutableList
