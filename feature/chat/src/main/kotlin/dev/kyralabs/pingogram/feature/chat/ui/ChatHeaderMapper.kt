@@ -66,6 +66,7 @@ internal fun HeaderSources.toHeader(): ChatHeader {
         canSetWallpaper = canSetWallpaper,
         onlineCount = groupOnlineCount(),
         members = members(),
+        emojiStatusId = user?.takeUnless { isSavedMessages || isDeletedAccount }?.emojiStatusId ?: 0,
     )
 }
 

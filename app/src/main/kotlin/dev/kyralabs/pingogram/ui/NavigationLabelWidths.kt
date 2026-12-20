@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.theme.pingogramTypography
+import dev.kyralabs.pingogram.core.ui.theme.trackingOf
 import dev.kyralabs.pingogram.navigation.TopLevelDestination
 import java.util.concurrent.ConcurrentHashMap
 
@@ -62,7 +63,11 @@ internal object NavigationLabelWidths {
     fun warmUp(context: Context) {
         val configuration = context.resources.configuration
         val density = Density(context)
-        val typography = pingogramTypography(fontWeightAdjustment = configuration.weightAdjustment())
+        val typography =
+            pingogramTypography(
+                fontWeightAdjustment = configuration.weightAdjustment(),
+                tracking = trackingOf(configuration.locales[0]),
+            )
         val key =
             Key(
                 labels = TopLevelDestination.entries.map { context.getString(it.label) },

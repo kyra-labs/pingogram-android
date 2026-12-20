@@ -9,12 +9,23 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+
+- The chat list shows a person's emoji status after their name, as their profile does.
+- A conversation's top bar shows the other person's emoji status after their name, as their profile does.
+- A group's member lists show each person's emoji status after their name, as their profile does.
+- A profile's or channel's header shows the emoji pattern its owner chose beside the photo, in the header's color.
+
 ### Changed
 
 - Emoji suggestions after ":" also match words in the language your keyboard types in now, first, even when the app
   is set to another language; a keyboard that does not say its language leaves them in your languages, as before.
 - Scheduled messages: a tapped link that leaves Pingogram asks first with its full address, as in the chat, and a
   long press on a link shows its own menu.
+- Text in Japanese, Chinese, Korean, Arabic, Tamil, Hindi, Thai, Cyrillic, Greek and other scripts beyond Latin is
+  spaced as Material intends for them, in the app and in your messages and chat list.
+- A profile's header takes the color nearest the profile color its owner chose, also for colors Telegram adds
+  later, rather than one picked by the color's number.
 
 ## [2.8.0] - 2026-12-19
 

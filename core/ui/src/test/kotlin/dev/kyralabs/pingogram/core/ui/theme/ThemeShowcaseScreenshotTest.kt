@@ -89,6 +89,25 @@ class ThemeShowcaseScreenshotTest {
     @Config(qualifiers = "+h1100dp")
     fun cjkFallbackDark() = capture(ThemeMode.Dark) { CjkFallbackShowcase() }
 
+    // Scripts Google Sans Flex does not draw, in the system's fonts with Material's letter spacing.
+    @Test
+    fun scriptTrackingTamilLight() = capture(ThemeMode.Light) { ScriptTrackingShowcase(TAMIL) }
+
+    @Test
+    fun scriptTrackingTamilDark() = capture(ThemeMode.Dark) { ScriptTrackingShowcase(TAMIL) }
+
+    @Test
+    fun scriptTrackingJapaneseLight() = capture(ThemeMode.Light) { ScriptTrackingShowcase(JAPANESE) }
+
+    @Test
+    fun scriptTrackingJapaneseDark() = capture(ThemeMode.Dark) { ScriptTrackingShowcase(JAPANESE) }
+
+    @Test
+    fun scriptTrackingArabicLight() = capture(ThemeMode.Light) { ScriptTrackingShowcase(ARABIC) }
+
+    @Test
+    fun scriptTrackingArabicDark() = capture(ThemeMode.Dark) { ScriptTrackingShowcase(ARABIC) }
+
     @Test
     fun shapesLight() = capture(ThemeMode.Light) { ShapesShowcase() }
 
@@ -129,5 +148,10 @@ class ThemeShowcaseScreenshotTest {
     private companion object {
         /** A warm photo's seed for both themes. */
         val WARM = ChatWallpaperSeeds(light = 0xFFB5651D.toInt(), dark = 0xFFB5651D.toInt())
+
+        // "Hello, how are you?"
+        const val TAMIL = "வணக்கம், எப்படி இருக்கிறீர்கள்?"
+        const val JAPANESE = "こんにちは、お元気ですか？"
+        const val ARABIC = "مرحبا، كيف حالك؟"
     }
 }

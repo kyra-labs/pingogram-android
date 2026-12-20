@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
+import dev.kyralabs.pingogram.core.ui.sticker.rememberCustomEmojiRenderer
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
@@ -241,6 +243,7 @@ private fun ChatListDestination(
     headerActions: ChatListHeaderActions? = null,
     moreEffects: @Composable (SnackbarHostState) -> Unit = {},
     swipesViewModel: ChatSwipesViewModel = hiltViewModel(),
+    emojiStatuses: EmojiStatusesViewModel = hiltViewModel(),
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     moreEffects(snackbarHostState)
@@ -262,7 +265,11 @@ private fun ChatListDestination(
                 }
             }
         }
-    CompositionLocalProvider(LocalChatSwipes provides swipes) {
+    LoadEmojiStatuses(state.content, emojiStatuses)
+    CompositionLocalProvider(
+        LocalChatSwipes provides swipes,
+        LocalCustomEmoji provides rememberCustomEmojiRenderer(emojiStatuses.customEmoji),
+    ) {
         ChatListScreen(
             state = state,
             onEvent = onEvent,
@@ -278,6 +285,25 @@ private fun ChatListDestination(
             neighbours = neighbours,
         )
     }
+}
+
+/**
+ * Loads the emoji statuses [content]'s rows show, in one batch whenever the set of them changes: a row changing
+ * otherwise (a new message, a typing user) loads nothing.
+ */
+@Composable
+private fun LoadEmojiStatuses(
+    content: ChatListContent,
+    viewModel: EmojiStatusesViewModel,
+) {
+    val ids =
+        remember(content) {
+            (content as? ChatListContent.Content)
+                ?.allRows
+                ?.mapNotNullTo(HashSet()) { row -> row.emojiStatusId.takeIf { it != 0L } }
+                .orEmpty()
+        }
+    LaunchedEffect(viewModel, ids) { viewModel.show(ids) }
 }
 
 /**
