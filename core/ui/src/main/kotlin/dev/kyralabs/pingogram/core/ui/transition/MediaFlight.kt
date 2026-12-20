@@ -61,7 +61,8 @@ class MediaFlight {
 
     /**
      * The picture the host's stand-in draws along the flight while no page does: the bubble's own decoded copy, set
-     * before a flight opens and again at the landing; null while the viewer's page draws the media itself.
+     * before a flight opens and again at the landing; null while the viewer's page draws the media itself, and once
+     * the flight has ended, so no decoded picture is held between flights.
      */
     var still by mutableStateOf<ImageBitmap?>(null)
 
@@ -158,13 +159,14 @@ class MediaFlight {
         }
     }
 
-    /** At rest at the bubble with no scrim: idle. */
+    /** At rest at the bubble with no scrim and no still: idle. */
     private suspend fun rest() {
         progress.snapTo(0f)
         scrimAlpha.snapTo(0f)
         phase = MediaFlightPhase.Idle
         hold = MediaFlightHold.None
         landed = false
+        still = null
     }
 
     /**
