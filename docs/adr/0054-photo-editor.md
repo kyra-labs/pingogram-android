@@ -1,6 +1,6 @@
 # 0054. A photo editor before sending: crop, rotate and draw
 
-- Status: proposed (2026-12-20)
+- Status: accepted (owner, 2026-12-20)
 - Issue: #1263, scheduled by the owner on 2026-12-20 for crop, rotate and draw; video trimming is a later
   step
 - Concerns `core:domain` (the edit), `core:data` (`attachment/`: applying it), `core:navigation` (the route), `core:ui`
@@ -86,9 +86,10 @@ Limits:
 - **Compressed** output never passes `MAX_PHOTO_SIDE`, so it is always within what Telegram takes as a photo (at most
   10 MB, width + height at most 10,000, a side at most 20 times the other). The crop cannot be made thinner than 1 : 20
   (`MAX_PHOTO_ASPECT`), so an edit never turns a photo into a document.
-- **An edited original** is written at most `EDITED_ORIGINAL_MAX_SIDE` on its longer side (4096 proposed, question 1),
-  because the JPEG encoder needs the whole output bitmap: 8192 × 6144 would hold 201 MB, more than the low-end phone
-  of `docs/PERFORMANCE.md` (a Redmi Note 5A, 2.7 GB) gives an app. An unedited original still goes as today.
+- **An edited original** is written at most `EDITED_ORIGINAL_MAX_SIDE` on its longer side (4096, owner decision
+  2026-12-20), because the JPEG encoder needs the whole output bitmap: 8192 × 6144 would hold 201 MB, more than the
+  low-end phone of `docs/PERFORMANCE.md` (a Redmi Note 5A, 2.7 GB) gives an app. An unedited original still goes as
+  today.
 - If the output bitmap cannot be allocated or the file not written, the call fails with a new
   `DomainError.PhotoEditFailed`: the preview keeps the unedited photo and says "Couldn't apply the edits" in a
   snackbar; the edit is kept, so "Edit" opens it again. A source that cannot be read fails with the existing
@@ -138,7 +139,7 @@ The attach preview comes first (PR 5): it is where #1263 asks for it. The story 
   current one's centre.
 - **Rotate** by 90° counter-clockwise, one button; **flip** horizontally, one button: it costs one sign in the matrix.
 - **Draw**: pen (opaque, round), marker (50% alpha, three times the pen's width), eraser (removes each stroke it
-  touches; question 2), a colour, and a stroke size.
+  touches; owner decision 2026-12-20), a colour, and a stroke size.
 - **Colours**: the theme's `primary`, `secondary` and `tertiary`, resolved to ARGB when drawn (a drawing does not
   change with the theme later), then six fixed ones the same in every theme: white, black, red, yellow, green, blue.
   The fixed ones are `core:ui`'s `DrawingInk`, as `StickerInk` is for stickers (content that goes to others, not
@@ -178,7 +179,8 @@ stays open for the coordinator.
 
 ### 7. Design (`docs/DESIGN_SYSTEM.md`, M3 Expressive)
 
-Our own look, following the app's theme (light, dark, AMOLED, high contrast; question 5) like the sticker maker:
+Our own look, following the app's theme (light, dark, AMOLED, high contrast; owner decision 2026-12-20) like the
+sticker maker:
 
 - **Top**: a small `TopAppBar`: Close (`ic_close`), "Edit photo" in `titleLargeEmphasized` (a heading), Undo and
   Redo `IconButton`s with tooltips (disabled when there is nothing to undo or redo), and "Done", a default `Button`
@@ -267,23 +269,18 @@ CHANGELOG, Unreleased, one line per PR a user sees:
 
 - Pingogram gains its first navigation result (`core:ui`'s `PhotoEditBundle` and key); later results (a picked
   location, a picked contact) can take the same way.
-- An edited original is at most 4096 px on its longer side (if question 1 is answered so); an unedited one is not.
+- An edited original is at most 4096 px on its longer side; an unedited one is not.
 - The sticker maker's gestures move to a shared file in `feature:media`, unchanged.
 - `docs/ARCHITECTURE.md` (Files and media), `docs/DESIGN_SYSTEM.md` (§6 "Photo editor", §13) and
   `docs/PERFORMANCE.md` (§1's new rows, §9) are updated by the PRs that build them.
 
-## Questions for the owner
+## Questions put to the owner, answered 2026-12-20
 
-1. **An edited original's size.** The encoder needs the whole picture in memory. Recommended: at most 4096 px on the
-   longer side (about 52 MB at peak), the same on every phone. Otherwise: a cap from the phone's memory (bigger on
-   high-end phones, but the same edit gives different files on different phones).
-2. **The eraser.** Recommended: it removes whole strokes it touches (cheap, exact undo, no second layer). Otherwise:
-   it rubs out parts of strokes, which needs an offscreen layer on screen and doubles the export's memory.
-3. **The fixed colours.** Recommended: white, black, red, yellow, green and blue, after the theme's three. Otherwise:
-   another set, or the theme's colours only.
-4. **Several photos.** Recommended: "Edit" on each photo, one at a time. Otherwise: an editor that pages through the
-   preview's photos (larger, and the result hand-over becomes a list).
-5. **The editor's colours.** Recommended: the app's theme, as the sticker maker. Otherwise: dark only, as the media
-   viewer is, which judges a photo on a dark ground.
-6. **Text and stickers.** Left out, as the reply on #1263 says; recommended to keep them out until crop, rotate and
-   draw have shipped.
+The owner accepted each recommendation:
+
+1. **An edited original's size**: at most 4096 px on the longer side (about 52 MB at peak), the same on every phone.
+2. **The eraser**: removes each whole stroke it touches; no offscreen layer.
+3. **The fixed colours**: white, black, red, yellow, green and blue, after the theme's three.
+4. **Several photos**: "Edit" on each photo, one at a time.
+5. **The editor's colours**: the app's theme, as the sticker maker.
+6. **Text and stickers**: left out until crop, rotate and draw have shipped.
