@@ -97,8 +97,16 @@ internal fun Modifier.belowCovered(
     flown: NavBackStackEntry?,
     navigator: OverlayNavigator,
 ): Modifier {
-    val hidden = { cover?.hidesBelow == true }
-    if (flown == null) return placedUnless(hidden)
-    val carried = { navigator.carriage(flown) != null }
-    return placedUnless { hidden() && !carried() }.drawnUnless { hidden() && carried() }
+    val unplaced = { !navigator.belowPlaced(cover, flown) }
+    if (flown == null) return placedUnless(unplaced)
+    return placedUnless(unplaced).drawnUnless { cover?.hidesBelow == true && navigator.carriage(flown) != null }
 }
+
+/**
+ * Whether the screen below [cover] is placed: always, unless the overlay hides it, and even then under the one
+ * overlay the flight carried in ([flown]). Its bubbles are a flight's ends only while it is.
+ */
+internal fun OverlayNavigator.belowPlaced(
+    cover: OverlayCover?,
+    flown: NavBackStackEntry?,
+): Boolean = cover?.hidesBelow != true || (flown != null && carriage(flown) != null)
