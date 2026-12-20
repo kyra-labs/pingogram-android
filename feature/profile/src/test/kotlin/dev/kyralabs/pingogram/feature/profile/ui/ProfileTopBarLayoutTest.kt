@@ -24,9 +24,9 @@ import org.robolectric.annotation.Config
 import kotlin.math.abs
 
 /**
- * The profile header's room (`docs/DESIGN_SYSTEM.md` §6 "Profile header", owner decision 2026-12-20): `spacing.extraLarge`
- * under the status line, inside the tint, at every font scale; the bar exactly as tall as its content, so the avatar
- * starts right under the collapsed row and the collapse ends on the collapsed row's height.
+ * The profile header's room (`docs/DESIGN_SYSTEM.md` §6 "Profile header", owner decision 2026-12-20):
+ * `spacing.extraLarge` under the status line, inside the tint, at every font scale; the bar exactly as tall as its
+ * content, so the avatar starts right under the collapsed row and the collapse ends on the collapsed row's height.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @RunWith(RobolectricTestRunner::class)
