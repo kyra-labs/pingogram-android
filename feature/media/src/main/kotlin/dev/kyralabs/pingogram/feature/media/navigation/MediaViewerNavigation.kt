@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.toRoute
 import dagger.hilt.android.EntryPointAccessors
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
 import dev.kyralabs.pingogram.core.ui.navigation.overlay
@@ -35,7 +36,7 @@ fun NavGraphBuilder.mediaViewerScreen(
     onMakeSticker: (fileId: Int) -> Unit = {},
     notices: @Composable (SnackbarHostState) -> Unit = {},
 ) {
-    overlay<MediaViewerRoute> {
+    overlay<MediaViewerRoute>(media = { it.toRoute<MediaViewerRoute>().messageId }) {
         ProvideNavAnimatedVisibilityScope(this) {
             MediaViewer(
                 onBack = onBack,

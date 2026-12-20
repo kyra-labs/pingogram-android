@@ -61,6 +61,7 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.PingogramDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.rememberEnterSettled
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.preview.MediaViewerPreviewStates
@@ -135,10 +136,9 @@ internal fun MediaViewerScreen(
         ImmersiveSystemBars(hidden = content != null && !chrome.visible, appDark = appDark)
         val zoom = remember { ZoomState() }
         val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
-        val scrim = MaterialTheme.colorScheme.scrim
         BoxWithConstraints(modifier.fillMaxSize().viewerKeys(zoom, zoomable = content?.current?.zooms == true, leave)) {
             val height = constraints.maxHeight.toFloat()
-            Box(Modifier.matchParentSize().drawBehind { drawRect(scrim, alpha = 1f - dismiss.fraction(height)) })
+            ViewerScrim(dismiss, height)
             // The opaque scrim hides the screen below while nothing drags or gestures the viewer away: it is not drawn
             // under it then, nor its stickers and indicators played (docs/PERFORMANCE.md, "Overdraw").
             val opaque = remember(dismiss, height) { { dismiss.fraction(height) == 0f } }
@@ -321,9 +321,11 @@ internal fun Chrome(
     val motionScheme = MaterialTheme.motionScheme
     val visibleState = remember { MutableTransitionState(visible && !afterEnter) }
     visibleState.targetState = visible
+    val flight = LocalMediaFlight.current
     AnimatedVisibility(
         visibleState = visibleState,
-        modifier = modifier.graphicsLayer { alpha = 1f - dismiss.fraction(height) },
+        // With a media on its flight, the bars come in with the flight's scrim.
+        modifier = modifier.graphicsLayer { alpha = (1f - dismiss.fraction(height)) * (flight?.fade ?: 1f) },
         enter = fadeIn(motionScheme.defaultEffectsSpec()),
         exit = fadeOut(motionScheme.fastEffectsSpec()),
     ) {

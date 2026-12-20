@@ -55,7 +55,6 @@ import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import dev.kyralabs.pingogram.core.ui.transition.sharedMediaViewerBounds
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomBounds
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
@@ -132,7 +131,7 @@ internal fun MediaPage(
             Modifier
                 .align(Alignment.Center)
                 .size(fittedDp)
-                .sharedMediaViewerBounds(item.messageId, enabled = sharesBounds && !zoomed)
+                .arrivingFromBubble(item.messageId, shares = sharesBounds && !zoomed)
                 .zoomedBy(zoomState),
         ) {
             MediaLayers(item, files, playback, videoSurface)
