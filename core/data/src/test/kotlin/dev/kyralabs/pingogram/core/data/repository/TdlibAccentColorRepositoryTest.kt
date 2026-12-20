@@ -80,14 +80,16 @@ class TdlibAccentColorRepositoryTest {
         }
 
     @Test
-    fun `a user carries their profile color and emoji status`() {
+    fun `a user carries their profile color, its background emoji and their emoji status`() {
         val user =
             TdApiFixtures.user(id = 7).apply {
                 profileAccentColorId = 3
+                profileBackgroundCustomEmojiId = 55
                 emojiStatus = TdApi.EmojiStatus(TdApi.EmojiStatusTypeCustomEmoji(99), 0)
             }
         with(user.toUser()) {
             assertEquals(3, profileAccentColorId)
+            assertEquals(55L, profileBackgroundCustomEmojiId)
             assertEquals(99L, emojiStatusId)
         }
     }

@@ -27,6 +27,7 @@ internal fun TdApi.User.toUser(): User {
         haveAccess = haveAccess,
         accentColorId = accentColorId,
         profileAccentColorId = profileAccentColorId,
+        profileBackgroundCustomEmojiId = profileBackgroundCustomEmojiId,
         emojiStatusId = (emojiStatus?.type as? TdApi.EmojiStatusTypeCustomEmoji)?.customEmojiId ?: 0,
         restrictionReason = restrictionInfo?.restrictionReason.orEmpty(),
         hasMainMiniApp = (type as? TdApi.UserTypeBot)?.hasMainWebApp == true,

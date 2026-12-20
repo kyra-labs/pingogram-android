@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -45,9 +46,12 @@ import dev.kyralabs.pingogram.core.ui.component.HiddenTitle
 import dev.kyralabs.pingogram.core.ui.component.rememberPolygon
 import dev.kyralabs.pingogram.core.ui.component.rememberTwoRowTitles
 import dev.kyralabs.pingogram.core.ui.sticker.EmojiStatus
+import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
+import dev.kyralabs.pingogram.core.ui.sticker.customEmojiPattern
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.core.ui.text.userContent
+import dev.kyralabs.pingogram.core.ui.theme.SenderHue
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.rememberMorphShape
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -132,12 +136,13 @@ internal fun ProfileTopBar(
  * colors; transparent without a profile color.
  */
 @Composable
-private fun profileTint(profileColor: Int?): Color {
-    if (profileColor == null || profileColor < 0) return Color.Transparent
-    val hue = LocalProfileHues.current[profileColor] ?: profileColor
-    return MaterialTheme.pingogramColors.senderHues[hue]
-        .tinted.container
-}
+private fun profileTint(profileColor: Int?): Color =
+    if (profileColor == null || profileColor < 0) Color.Transparent else profileHue(profileColor).tinted.container
+
+/** The theme's sender hue of profile color [profileColor], 0 or more ([profileTint]). */
+@Composable
+private fun profileHue(profileColor: Int): SenderHue =
+    MaterialTheme.pingogramColors.senderHues[LocalProfileHues.current[profileColor] ?: profileColor]
 
 /**
  * The bar's expanded height: its collapsed row, then the avatar, the name's line, the status's line and the room the
@@ -207,7 +212,10 @@ private fun ProfileTitle(
     }
 }
 
-/** The avatar at [MaterialTheme.sizes]' `avatarProfile`, clipped to the shape that morphs while [collapsing]. */
+/**
+ * The avatar at [MaterialTheme.sizes]' `avatarProfile`, clipped to the shape that morphs while [collapsing], with the
+ * header's background emoji as a pattern beside it, where there is one ([rememberPatternInk]).
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProfileAvatar(
@@ -218,16 +226,43 @@ private fun ProfileAvatar(
     val size = MaterialTheme.sizes.avatarProfile
     val start = header.avatarShape.rememberPolygon(size)
     val shape = rememberMorphShape(start, MaterialShapes.Cookie9Sided, morphed = collapsing)
+    val renderer = LocalCustomEmoji.current
+    val ink = rememberPatternInk(header)
+    val pattern =
+        if (renderer != null && ink != null) {
+            Modifier.customEmojiPattern(renderer, header.backgroundEmojiId, ink)
+        } else {
+            Modifier
+        }
     Avatar(
         photo = header.photo,
         name = name,
         id = header.userId,
         size = size,
         shape = header.avatarShape,
-        modifier = Modifier.clip(shape),
+        modifier = pattern.clip(shape),
         placeholderIcon = header.placeholderIcon,
         contentDescription = stringResource(R.string.profile_photo_description, name),
     )
+}
+
+/**
+ * The color of the header's background emoji pattern (td_api.tl `profile_background_custom_emoji_id`) beside the
+ * avatar: the ink of its profile color's hue (§13.12, owner decision 2026-12-19). The pattern is decorative and stays
+ * within the avatar's height, so never behind the name, the status or the pills. Null without a profile color or the
+ * emoji: no pattern.
+ */
+@Composable
+private fun rememberPatternInk(header: ProfileHeader): ColorProducer? {
+    val ink =
+        if (header.backgroundEmojiId == 0L ||
+            header.profileColor < 0
+        ) {
+            null
+        } else {
+            profileHue(header.profileColor).ink
+        }
+    return remember(ink) { ink?.let { color -> ColorProducer { color } } }
 }
 
 /**
