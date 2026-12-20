@@ -8,13 +8,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +39,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The profile's top bar actions (owner decisions 2026-11-15, board 24): "Call" once the bar collapsed past half way,
  * where the user can be called (not a bot, oneself or a deleted account; the voice and video menu where both are
- * possible, [CallButtonMenu]), fading in and out on the effects springs; then "More options" (⋮, a tonal circle,
- * [RoundMenuButton]), an expressive [DropdownMenuPopup] with "Secret chat", where the user may start one.
+ * possible, [CallButtonMenu]), a tonal circle ([RoundCallButton]) fading in and out on the effects springs; then
+ * "More options" (⋮, a tonal circle, [RoundMenuButton]), an expressive [DropdownMenuPopup] with "Secret chat", where
+ * the user may start one.
  */
 @Composable
 internal fun ProfileTopBarActions(
@@ -51,17 +58,34 @@ internal fun ProfileTopBarActions(
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.fastEffectsSpec()),
         ) {
-            CallButtonMenu(userId = callUserId, calls = calls) { onClick, menu ->
-                IconButton(onClick = onClick, modifier = menu, shapes = IconButtonDefaults.shapes()) {
-                    Icon(
-                        painter = painterResource(UiR.drawable.ic_call),
-                        contentDescription = stringResource(R.string.profile_action_call),
-                    )
-                }
-            }
+            CallButtonMenu(userId = callUserId, calls = calls) { onClick, menu -> RoundCallButton(onClick, menu) }
         }
     }
     if (actions.canStartSecretChat) MoreOptions(actions, onEvent)
+}
+
+/**
+ * "Call" as a tonal circle, as back and "More options" beside it: a [FilledTonalIconButton] in Material's 40 dp
+ * icon-button container, laid out as its 48 dp touch target, whose shape morphs on press, with "Call" as its name and
+ * tooltip. [modifier] anchors its menu.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RoundCallButton(
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val label = stringResource(R.string.profile_action_call)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+        modifier = modifier,
+    ) {
+        FilledTonalIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+            Icon(painter = painterResource(UiR.drawable.ic_call), contentDescription = label)
+        }
+    }
 }
 
 /** "More options" (⋮) and its menu: "Secret chat", waiting while one is being started. */
