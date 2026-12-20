@@ -52,6 +52,12 @@ class MediaFlight {
 
     internal val origins = MediaOrigins()
 
+    /** What starts and ends this flight's runs, while a host shows it. */
+    internal var driver: MediaFlightDriver? = null
+
+    /** The viewer's page of the media that is [away], once it is laid out: where the flight ends. */
+    internal var page: MediaFlightPageNode? = null
+
     var phase by mutableStateOf(MediaFlightPhase.Idle)
         private set
 
@@ -77,8 +83,31 @@ class MediaFlight {
     var landed by mutableStateOf(false)
         private set
 
-    /** The scrim's alpha, and that of what fades with it. */
+    /** The scrim's alpha. */
     val scrim: Float get() = scrimAlpha.value
+
+    /** The alpha of the viewer's controls: the scrim's while a media is [away], so they come in with it; else 1. */
+    val fade: Float get() = if (away == null) 1f else scrimAlpha.value
+
+    /**
+     * Sends message [messageId]'s media off to the viewer, in the caller's frame. False, and nothing changed, without
+     * a host, without a bubble that shows that media, or with reduced motion: the viewer then comes in as any overlay.
+     */
+    fun depart(messageId: Long): Boolean = driver?.depart(messageId) == true
+
+    /** Ends a flight that [depart] started where it is: the bubble draws its media again at once. */
+    fun drop() {
+        driver?.drop()
+    }
+
+    /** Back to idle at the bubble, with no scrim. */
+    internal suspend fun reset() {
+        progress.snapTo(0f)
+        scrimAlpha.snapTo(0f)
+        phase = MediaFlightPhase.Idle
+        hold = MediaFlightHold.None
+        landed = false
+    }
 
     /**
      * Flies from [bubble] to [viewer] and returns at rest, [MediaFlightPhase.Open]. Without a bubble to leave from

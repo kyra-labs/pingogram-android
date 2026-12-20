@@ -1,0 +1,119 @@
+package dev.kyralabs.pingogram.core.ui.transition
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.LayoutAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.traverseDescendants
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.toSize
+
+/**
+ * The media box of the viewer's page for message [messageId], laid out where the media rests in the viewer
+ * (`docs/adr/0053-media-viewer-flight.md`, decision 3). It is where that message's flight ends, and while the flight is
+ * on its way the box draws its content at the flight's frame, in the draw phase: nothing is measured to moving bounds.
+ * Until it has a picture to draw ([mediaFlightPagePicture], or the very bitmap that is flying) it draws nothing and
+ * the host's still flies; from then it flies itself and the still stops. Without a flight for it, it changes nothing.
+ */
+fun Modifier.mediaFlightPage(messageId: Long): Modifier = this then MediaFlightPageElement(messageId)
+
+private data class MediaFlightPageElement(
+    val messageId: Long,
+) : ModifierNodeElement<MediaFlightPageNode>() {
+    override fun create() = MediaFlightPageNode(messageId)
+
+    override fun update(node: MediaFlightPageNode) {
+        node.messageId = messageId
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "mediaFlightPage"
+        properties["messageId"] = messageId
+    }
+}
+
+/** A viewer's page as its flight's end and its follower ([mediaFlightPage]). */
+internal class MediaFlightPageNode(
+    var messageId: Long,
+) : Modifier.Node(),
+    DrawModifierNode,
+    LayoutAwareModifierNode,
+    CompositionLocalConsumerModifierNode {
+    private var flight: MediaFlight? = null
+    private var coordinates: LayoutCoordinates? = null
+    private val follower = MediaFlightFollower()
+
+    override fun onPlaced(coordinates: LayoutCoordinates) {
+        this.coordinates = coordinates
+        flight = currentValueOf(LocalMediaFlight)
+    }
+
+    override fun onDetach() {
+        if (flight?.page === this) flight?.page = null
+        flight = null
+        coordinates = null
+    }
+
+    /** Where the media rests in the viewer: this box in the window, whole, with square corners. */
+    fun end(): MediaFlightEnd? =
+        coordinates?.takeIf { it.isAttached }?.let { MediaFlightEnd(Rect(it.positionInWindow(), it.size.toSize())) }
+
+    override fun ContentDrawScope.draw() {
+        val flight = flight?.takeIf { it.away == messageId && it.phase != MediaFlightPhase.Idle }
+        if (flight == null) {
+            drawContent()
+        } else {
+            flight.page = this@MediaFlightPageNode
+            val still = flight.still
+            if (still != null && shows(still)) flight.still = null
+            if (flight.still == null) drawFollowing(flight)
+        }
+    }
+
+    /** The content at the flight's frame while it opens; as it is laid out once the flight is at rest. */
+    private fun ContentDrawScope.drawFollowing(flight: MediaFlight) {
+        val placed = coordinates?.takeIf { flight.phase == MediaFlightPhase.Opening && flight.frame(follower.frame) }
+        if (placed == null) {
+            drawContent()
+        } else {
+            val content = this
+            follower.origin = placed.positionInWindow()
+            with(follower) {
+                draw(flight) { picture ->
+                    translate(picture.left, picture.top) {
+                        scale(picture.width / size.width, picture.height / size.height, Offset.Zero) {
+                            content.drawContent()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether this page has a picture to draw in [still]'s place: one of its own, or [still] itself. */
+    private fun shows(still: ImageBitmap): Boolean {
+        var shows = false
+        traverseDescendants(MEDIA_FLIGHT_PAGE_PICTURE_KEY) { node ->
+            shows = (node as MediaFlightPagePictureNode).shown()
+            if (shows) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
+        }
+        if (!shows) {
+            traverseDescendants(MEDIA_ORIGIN_PICTURE_KEY) { node ->
+                shows = (node as MediaOriginPictureNode).picture() === still
+                if (shows) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
+            }
+        }
+        return shows
+    }
+}

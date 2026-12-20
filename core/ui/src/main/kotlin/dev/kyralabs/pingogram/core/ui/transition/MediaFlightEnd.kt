@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /** A flying media's corner radii in pixels, as the window sees them: already mirrored in right-to-left layouts. */
 @Immutable
@@ -58,6 +59,21 @@ internal fun MediaFlightEnd.held(hold: MediaFlightHold): MediaFlightEnd {
         )
     return copy(picture = picture.held(), visible = visible.held())
 }
+
+/**
+ * Where this end's whole picture rests when it fits [bounds] from their centre, with square corners: where a flight
+ * heads until the viewer's page is laid out. Null without a picture or bounds to fit.
+ */
+internal fun MediaFlightEnd.fittedIn(bounds: Rect): MediaFlightEnd? =
+    if (picture.isEmpty || bounds.isEmpty) {
+        null
+    } else {
+        val scale = min(bounds.width / picture.width, bounds.height / picture.height)
+        val halfWidth = picture.width * scale / 2f
+        val halfHeight = picture.height * scale / 2f
+        val center = bounds.center
+        MediaFlightEnd(Rect(center.x - halfWidth, center.y - halfHeight, center.x + halfWidth, center.y + halfHeight))
+    }
 
 /** The farthest any edge of the picture or of its visible part moves between [bubble] and [viewer], in pixels. */
 internal fun mediaFlightTravel(
