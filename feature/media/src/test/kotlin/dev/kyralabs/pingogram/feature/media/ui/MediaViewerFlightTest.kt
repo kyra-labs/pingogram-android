@@ -68,16 +68,7 @@ import kotlin.math.abs
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = COMPACT)
-class MediaViewerFlightTest {
-    @get:Rule(order = 0)
-    val componentActivity = ComponentActivityRegistration()
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
-
-    private val flight = MediaFlight()
-    private lateinit var navController: NavHostController
-
+class MediaViewerFlightTest : MediaViewerFlightScene() {
     private fun showScreen() {
         composeRule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true, LocalMediaFlight provides flight) {
@@ -92,8 +83,6 @@ class MediaViewerFlightTest {
         }
         composeRule.waitForIdle()
     }
-
-    private fun pixels(): PixelMap = composeRule.onRoot().captureToImage().toPixelMap()
 
     private fun PixelMap.isBackdropAt(
         x: Int,
@@ -136,53 +125,6 @@ class MediaViewerFlightTest {
         composeRule.waitForIdle()
 
         assertTrue("scrim missing", !pixels().isBackdropAt(pixels().width / 2, pixels().height / ABOVE_PHOTO))
-    }
-
-    private fun showOverlay(
-        viewer: @Composable () -> Unit = {
-            MediaViewerScreen(
-                state = MediaPreviewData.photo,
-                onEvent = {},
-                onBack = {},
-            )
-        },
-    ) {
-        val bubble =
-            ImageBitmap(PICTURE_SIZE, PICTURE_SIZE).also {
-                val paint = Paint().apply { color = Color.Red }
-                Canvas(it).drawRect(0f, 0f, PICTURE_SIZE.toFloat(), PICTURE_SIZE.toFloat(), paint)
-            }
-        composeRule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
-                PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
-                    PreviewImages {
-                        val controller = rememberNavController().also { navController = it }
-                        val overlays = rememberOverlayNavigator(controller)
-                        OverlayHost(overlays, flight = flight) {
-                            NavHost(controller, startDestination = ChatsRoute) {
-                                composable<ChatsRoute> {
-                                    Box(Modifier.fillMaxSize()) {
-                                        Box(
-                                            Modifier
-                                                .offset(BUBBLE_OFFSET.dp, BUBBLE_OFFSET.dp)
-                                                .size(BUBBLE_SIZE.dp)
-                                                .mediaOrigin(MESSAGE, RoundedCornerShape(BUBBLE_CORNER.dp)),
-                                        ) {
-                                            Box(Modifier.fillMaxSize().mediaOriginPicture { bubble })
-                                        }
-                                    }
-                                }
-                                overlay<MediaViewerRoute>(media = { it.toRoute<MediaViewerRoute>().messageId }) {
-                                    viewer()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        composeRule.waitForIdle()
-        composeRule.mainClock.autoAdvance = false
     }
 
     @Test
@@ -228,24 +170,6 @@ class MediaViewerFlightTest {
 
     /** Whether the follower is composed: it is put in once the flight is open, as the viewer's page is swiped. */
     private var followerOn by mutableStateOf(false)
-
-    private fun openViewer() {
-        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = 1, messageId = MESSAGE)) }
-    }
-
-    private fun frame() {
-        composeRule.mainClock.advanceTimeByFrame()
-        pixels()
-    }
-
-    private fun framesUntil(done: () -> Boolean) {
-        var frames = 0
-        while (!done() && frames < MAX_FRAMES) {
-            frame()
-            frames++
-        }
-        assertTrue("not done after $frames frames", frames < MAX_FRAMES)
-    }
 
     private fun showFollower() = showOverlay(viewer = { FlightFollowsPage(follows) })
 
@@ -486,17 +410,11 @@ class MediaViewerFlightTest {
         const val DRAG_STEP_MS = 200L
         const val RELEASE_WAIT_MS = 500L
         const val SETTLE_FRAMES = 10
-        const val MESSAGE = 1L
         const val OTHER_MESSAGE = 2L
 
         // Between the top bar and the photo, which is as wide as the screen.
         const val ABOVE_PHOTO = 5
         const val TOLERANCE = 0.02f
-        const val PICTURE_SIZE = 16
-        const val BUBBLE_OFFSET = 24
-        const val BUBBLE_SIZE = 120
-        const val BUBBLE_CORNER = 12
-        const val MAX_FRAMES = 300
         val BACKDROP = Color.Magenta
     }
 }

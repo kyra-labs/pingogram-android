@@ -71,8 +71,9 @@ internal class DismissFlight(
 
 /**
  * The media viewer's [DismissState]: it writes its gestures to the viewer's flight, where there is one, as the
- * finger's hold, with the shown photo's [zoom]. The viewer fills the window, so the page is the window's size: a back gesture moves the media aside
- * by up to a twentieth of its width less a margin, which its scale then leaves between it and the window's edge.
+ * finger's hold, with the shown photo's [zoom]. The viewer fills the window, so the page is the window's size: a back
+ * gesture moves the media aside by up to a twentieth of its width less a margin, which its scale then leaves between
+ * it and the window's edge.
  */
 @Composable
 internal fun rememberViewerDismissState(zoom: ZoomState): DismissState {
