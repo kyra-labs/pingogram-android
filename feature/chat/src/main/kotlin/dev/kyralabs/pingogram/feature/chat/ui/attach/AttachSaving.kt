@@ -8,22 +8,62 @@ import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
 // The attach preview in a SavedStateHandle, which keeps only Bundle types, for process death (the poll form:
 // PollSaving.kt; the checklist form: ChecklistSaving.kt): each attachment as one string of its fields, separated by a
 // NUL character, which neither paths nor the cleaned file names of copies hold. Attachments still being prepared are
-// not kept: their picker's read grant does not survive.
+// not kept: their picker's read grant does not survive. An edited photo keeps its unedited copy and its edit
+// (SavedEdits) beside it, as long as the edits' lines take at most EDITS_ROOM bytes in all; past that, a photo
+// stays as it was edited, and editing it again starts from it.
 
-/** Keeps the preview's [kind] and its ready [attachments]; nothing for no preview. */
+/** Keeps the preview's [kind] and its ready [items], with their edits; nothing for no preview. */
 internal fun SavedStateHandle.savePreview(
     kind: AttachmentKind?,
-    attachments: List<Attachment>,
+    items: List<PreviewItem>,
 ) {
+    val ready = items.filterIsInstance<PreviewItem.Ready>()
+    var room = EDITS_ROOM
+    val edits =
+        ready.map { item ->
+            val edit = item.edited?.edit ?: return@map null
+            val size = edit.strokes.sumOf { it.points.size } * Float.SIZE_BYTES
+            if (size > room) return@map null
+            room -= size
+            edit
+        }
     this[KEY_PREVIEW_KIND] = kind?.name
-    this[KEY_PREVIEW_ITEMS] = attachments.mapTo(ArrayList()) { it.saved() }
+    this[KEY_PREVIEW_ITEMS] = ready.mapTo(ArrayList()) { it.attachment.saved() }
+    // Every unedited copy, so that one whose edit is not kept can be deleted once restored.
+    this[KEY_PREVIEW_SOURCES] =
+        ready.mapTo(ArrayList()) {
+            it.edited
+                ?.source
+                ?.saved()
+                .orEmpty()
+        }
+    val saved = SavedEdits.of(edits)
+    this[KEY_PREVIEW_EDIT_INTS] = saved.ints
+    this[KEY_PREVIEW_EDIT_FLOATS] = saved.floats
 }
 
-/** The preview [savePreview] kept: its kind and attachments; null when there was none or nothing is left of it. */
-internal fun SavedStateHandle.restoredPreview(): Pair<AttachmentKind, List<Attachment>>? {
+/**
+ * The preview [savePreview] kept: its kind and attachments, each with its edit if it was edited; null when there was
+ * none or nothing is left of it. The unedited copy of a photo whose edit was not kept goes to [discard].
+ */
+internal fun SavedStateHandle.restoredPreview(
+    discard: (List<Attachment>) -> Unit = {},
+): Pair<AttachmentKind, List<Pair<Attachment, EditedPhoto?>>>? {
     val kind = get<String>(KEY_PREVIEW_KIND)?.let { name -> AttachmentKind.entries.firstOrNull { it.name == name } }
-    val attachments = get<ArrayList<String>>(KEY_PREVIEW_ITEMS).orEmpty().mapNotNull(::restoredAttachment)
-    return if (kind != null && attachments.isNotEmpty()) kind to attachments else null
+    val saved = get<ArrayList<String>>(KEY_PREVIEW_ITEMS).orEmpty()
+    val sources = get<ArrayList<String>>(KEY_PREVIEW_SOURCES).orEmpty()
+    val ints = get<IntArray>(KEY_PREVIEW_EDIT_INTS)
+    val floats = get<FloatArray>(KEY_PREVIEW_EDIT_FLOATS)
+    val edits = if (ints != null && floats != null) SavedEdits(ints, floats).read(saved.size) else emptyList()
+    val items =
+        saved.mapIndexedNotNull { index, string ->
+            val attachment = restoredAttachment(string) ?: return@mapIndexedNotNull null
+            val source = sources.getOrNull(index)?.let(::restoredAttachment) as? Attachment.Photo
+            val edit = edits.getOrNull(index)
+            if (source != null && edit == null) discard(listOf(source))
+            attachment to source?.let { edit?.let { EditedPhoto(source, it) } }
+        }
+    return if (kind != null && items.isNotEmpty()) kind to items else null
 }
 
 /** This attachment as one string of its fields; [restoredAttachment] reads it back. */
@@ -119,6 +159,16 @@ internal const val KEY_PREVIEW_KIND = "chat.attachKind"
 
 /** The preview's ready attachments ([saved]), for process death. */
 internal const val KEY_PREVIEW_ITEMS = "chat.attachItems"
+
+/** The unedited copies of the preview's edited photos ([saved]), by item, empty for the others; for process death. */
+internal const val KEY_PREVIEW_SOURCES = "chat.attachSources"
+
+/** The edits of the preview's edited photos ([SavedEdits]), by item, for process death. */
+internal const val KEY_PREVIEW_EDIT_INTS = "chat.attachEditInts"
+internal const val KEY_PREVIEW_EDIT_FLOATS = "chat.attachEditFloats"
+
+/** How many bytes the lines of the preview's edits may take in its saved state, all photos together. */
+internal const val EDITS_ROOM = 16 * 1024
 
 /** The file the camera app was asked to write a photo into, while it is open; for process death. */
 internal const val KEY_CAMERA_FILE = "chat.cameraFile"

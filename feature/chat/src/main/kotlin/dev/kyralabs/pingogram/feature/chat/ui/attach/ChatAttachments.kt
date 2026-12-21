@@ -61,8 +61,9 @@ import kotlinx.coroutines.launch
  *   [takeReplacement] hands over once ready, its copy then the taker's.
  * - **Camera** ([takePhoto]): a new file for the camera app ([ChatEffect.LaunchCamera]), whose photo joins the preview
  *   ([photoTaken]); not taken, the file is deleted.
- * - **Process death**: the preview's ready attachments, the caption, the poll form and the camera's file are kept in
- *   [savedState]; items still being prepared are dropped, as their picker's grant does not survive.
+ * - **Process death**: the preview's ready attachments with their edits, the caption, the poll form and the camera's
+ *   file are kept in [savedState]; items still being prepared are dropped, as their picker's grant does not survive,
+ *   and an edit being applied is lost.
  *
  * Runs in [scope], the view model's, on the main thread like the text fields, keeping the caption and the poll form
  * in [savedState] from [start] on. [release] deletes what was never sent when the conversation is left.
@@ -93,9 +94,14 @@ internal class ChatAttachments(
 
     private val mutablePreview =
         MutableStateFlow(
-            savedState.restoredPreview()?.let { (kind, attachments) ->
-                val items = attachments.map { PreviewItem.Ready(nextKey++, it) }.toPersistentList()
-                PreviewDraft(kind, items, replacing = savedState[KEY_REPLACING])
+            savedState.restoredPreview(repository::discard)?.let { (kind, items) ->
+                val ready = items.map { (attachment, edited) -> PreviewItem.Ready(nextKey++, attachment, edited) }
+                PreviewDraft(
+                    kind,
+                    ready.toPersistentList(),
+                    replacing = savedState[KEY_REPLACING],
+                    editing = savedState[KEY_EDITING],
+                )
             },
         )
 
@@ -684,8 +690,9 @@ internal class ChatAttachments(
 
     private fun setPreview(draft: PreviewDraft?) {
         mutablePreview.value = draft
-        savedState.savePreview(draft?.kind, draft?.attachments.orEmpty())
+        savedState.savePreview(draft?.kind, draft?.items.orEmpty())
         savedState[KEY_REPLACING] = draft?.replacing
+        savedState[KEY_EDITING] = draft?.editing
     }
 
     private fun setPollOpen(open: Boolean) {
@@ -707,6 +714,9 @@ internal class ChatAttachments(
 
         /** The message whose media the preview replaces, for process death. */
         const val KEY_REPLACING = "chat.attachReplacing"
+
+        /** The request key of the photo editor opened on a photo of the preview, for process death. */
+        const val KEY_EDITING = "chat.attachEditing"
 
         /** What the photo editor's request key starts with, before the path of the photo it opened on. */
         const val EDIT_REQUEST_PREFIX = "attach:"

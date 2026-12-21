@@ -4,6 +4,11 @@ import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
+import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -31,6 +36,38 @@ class AttachSavingTest {
     }
 
     @Test
+    fun `photo edits read back as they were saved, by item`() {
+        val edits =
+            listOf(
+                PhotoEdit(CropRect(0.1f, 0.2f, 0.9f, 0.7f), quarterTurns = 3, flipped = true),
+                null,
+                PhotoEdit(
+                    strokes =
+                        persistentListOf(
+                            PhotoStroke(StrokeTool.Pen, 0xFF00FF00.toInt(), 0.01f, floatArrayOf(0.1f, 0.1f)),
+                            PhotoStroke(StrokeTool.Marker, -1, 0.03f, floatArrayOf(0.2f, 0.3f, 0.4f, 0.5f)),
+                        ),
+                ),
+            )
+        val saved = SavedEdits.of(edits)
+
+        assertEquals(edits, SavedEdits(saved.ints, saved.floats).read(edits.size))
+    }
+
+    @Test
+    fun `saved edits that are cut short or name no tool read as no edits`() {
+        val saved =
+            SavedEdits.of(
+                listOf(
+                    PhotoEdit(strokes = persistentListOf(PhotoStroke(StrokeTool.Pen, 0, 0.01f, floatArrayOf(0f, 0f)))),
+                ),
+            )
+
+        assertEquals(listOf(null), SavedEdits(saved.ints, saved.floats.copyOf(saved.floats.size - 1)).read(1))
+        assertEquals(listOf(null), SavedEdits(saved.ints.copyOf().also { it[4] = 99 }, saved.floats).read(1))
+    }
+
+    @Test
     fun `strings that are no saved attachment read as nothing`() {
         assertNull(restoredAttachment(""))
         assertNull(restoredAttachment("photo\u0000/path\u0000not-a-size\u00001\u00001"))
@@ -41,8 +78,11 @@ class AttachSavingTest {
     fun `the preview reads back with its kind, and an empty one as none`() {
         val handle = SavedStateHandle()
 
-        handle.savePreview(AttachmentKind.Media, attachments)
-        assertEquals(AttachmentKind.Media to attachments, handle.restoredPreview())
+        handle.savePreview(
+            AttachmentKind.Media,
+            attachments.mapIndexed { key, attachment -> PreviewItem.Ready(key.toLong(), attachment) },
+        )
+        assertEquals(AttachmentKind.Media to attachments.map { it to null }, handle.restoredPreview())
         handle.savePreview(null, emptyList())
 
         assertNull(handle.restoredPreview())

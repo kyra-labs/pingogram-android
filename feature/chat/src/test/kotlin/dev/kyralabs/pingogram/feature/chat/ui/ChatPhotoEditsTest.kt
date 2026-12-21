@@ -7,6 +7,8 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
@@ -14,6 +16,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.FakeAttachmentRepository.Companion.photo
 import dev.kyralabs.pingogram.feature.chat.ui.attach.EditedPhoto
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PreviewItem
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -195,6 +198,36 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
             val edited = viewModel.previewItems.single().attachment
             clear(viewModel)
             assertEquals(listOf(edited, photo("b")), attachments.discarded.drop(2))
+        }
+
+    @Test
+    fun `after a process death an edited photo comes back with its edit, and so does an open editor`() =
+        runViewModelTest {
+            val handle = SavedStateHandle()
+            val viewModel = privateChat(handle = handle)
+            editedA(viewModel)
+            send(viewModel, ChatEvent.EditPhoto(viewModel.previewItems.last().key))
+
+            val restored = privateChat(handle = handle)
+
+            assertEquals(viewModel.previewItems.first().attachment, restored.previewItems.first().attachment)
+            assertEquals(EditedPhoto(photo("a"), TURNED), restored.previewItems.first().edited)
+            assertNull(restored.previewItems.last().edited)
+            assertEquals("attach:" + photo("b").path, restored.preview?.editing)
+        }
+
+    @Test
+    fun `an edit too large for the saved state comes back as a plain photo, its unedited copy deleted`() =
+        runViewModelTest {
+            val handle = SavedStateHandle()
+            val viewModel = privateChat(handle = handle)
+            val drawn = PhotoEdit(strokes = persistentListOf(PhotoStroke(StrokeTool.Pen, 0, 0.01f, FloatArray(8_200))))
+            editedA(viewModel, drawn)
+
+            val restored = privateChat(handle = handle)
+
+            assertEquals(PreviewItem.Ready(0, viewModel.previewItems.first().attachment), restored.previewItems.first())
+            assertEquals(listOf(photo("a")), attachments.discarded)
         }
 
     @Test
