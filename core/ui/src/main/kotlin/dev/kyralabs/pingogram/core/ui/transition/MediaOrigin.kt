@@ -2,7 +2,6 @@ package dev.kyralabs.pingogram.core.ui.transition
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequesterModifierNode
 import androidx.compose.ui.geometry.MutableRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -14,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -63,13 +63,15 @@ private data class MediaOriginElement(
 internal class MediaOriginNode(
     var messageId: Long,
     private var shape: CornerBasedShape,
-) : Modifier.Node(),
+) : DelegatingNode(),
     DrawModifierNode,
     LayoutAwareModifierNode,
     CompositionLocalConsumerModifierNode,
-    FocusRequesterModifierNode,
     TraversableNode {
     override val traverseKey: Any = MEDIA_ORIGIN_KEY
+
+    /** Where focus goes as the media lands here. */
+    val landingFocus = delegate(MediaOriginFocusNode())
     private var flight: MediaFlight? = null
     private var coordinates: LayoutCoordinates? = null
 

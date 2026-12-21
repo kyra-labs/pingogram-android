@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.ui.transition
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -102,6 +103,9 @@ abstract class MediaFlightSceneTest {
     /** A box of this colour marked for the flight like the overlay, but outside any bubble; null: none. */
     protected var outsideOverlayColour by mutableStateOf<Color?>(null)
 
+    /** Whether a focusable box tagged [FOCUSABLE], at [FOCUS_SPOT], is in the scene, for a test to move focus to. */
+    protected var focusableShown by mutableStateOf(false)
+
     private var withHost = true
     private var withPageMarker = true
     private var withBars = false
@@ -149,6 +153,7 @@ abstract class MediaFlightSceneTest {
                 if (otherBubbleShown) OtherBubble()
             }
             outsideOverlayColour?.let { OutsideOverlay(it) }
+            if (focusableShown) FocusableBox()
             // The conversation's message area; its bars are drawn in the strips its padding keeps clear,
             // over the bubbles and below the flight.
             if (withBars) Bars()
@@ -232,6 +237,20 @@ abstract class MediaFlightSceneTest {
                     drawRect(BAR, Offset.Zero, Size(size.width, BAR_TOP.toFloat()))
                     drawRect(BAR, Offset(0f, size.height - BAR_BOTTOM), Size(size.width, BAR_BOTTOM.toFloat()))
                 },
+        )
+    }
+
+    @Composable
+    private fun FocusableBox() {
+        val density = LocalDensity.current
+
+        fun Float.dp() = with(density) { toInt().toDp() }
+        Box(
+            Modifier
+                .offset { IntOffset(FOCUS_SPOT.left.toInt(), FOCUS_SPOT.top.toInt()) }
+                .size(FOCUS_SPOT.width.dp(), FOCUS_SPOT.height.dp())
+                .testTag(FOCUSABLE)
+                .focusable(),
         )
     }
 
@@ -333,6 +352,7 @@ abstract class MediaFlightSceneTest {
 
     protected companion object {
         const val SCENE = "scene"
+        const val FOCUSABLE = "focusable"
         const val MESSAGE = 7L
         const val OTHER_MESSAGE = 8L
         val KEY = MediaFlightKey(0L, MESSAGE)
@@ -347,6 +367,7 @@ abstract class MediaFlightSceneTest {
         val BUBBLE = Rect(40f, 100f, 160f, 190f)
         val OVERLAY_START = Rect(10f, 10f, 40f, 30f)
         val OVERLAY_CENTRED = Rect(45f, 35f, 75f, 55f)
+        val FOCUS_SPOT = Rect(200f, 20f, 240f, 60f)
         val OUTSIDE = Rect(350f, 20f, 380f, 40f)
         val OTHER_BUBBLE = Rect(200f, 690f, 360f, 780f)
         val PAGE = Rect(50f, 150f, 350f, 650f)
