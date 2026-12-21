@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "undo" (wght 400, FILL 0), Apache License 2.0: npm @material-symbols/svg-400
-     0.49.0, rounded/undo.svg. Generated from the SVG; the group moves its viewBox (0 -960 960 960) to 0,0. -->
+<!-- Material Symbols Rounded "undo" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="960" android:viewportHeight="960"
-    android:autoMirrored="true">
+    android:width="24dp"
+    android:height="24dp"
+    android:autoMirrored="true"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
     <group android:translateY="960">
-        <path android:fillColor="@android:color/white" android:pathData="M289-200q-13 0-21.5-8.5T259-230q0-13 8.5-21.5T289-260h280q70 0 120.5-46.5T740-422q0-69-50.5-115.5T569-584H274l93 93q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-593q-5-5-7-10t-2-11q0-6 2-11t7-10l144-144q9-9 21-9t21 9q9 9 9 21t-9 21l-93 93h294q95 0 163.5 64T800-422q0 94-68.5 158T568-200H289Z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M320-200q-17 0-28.5-11.5t-11.5-28.5t11.5-28.5t28.5-11.5h244q63 0 109.5-40t46.5-100t-46.5-100t-109.5-40h-252l76 76q11 11 11 28t-11 28t-28 11t-28-11l-144-144q-6-6-8.5-13t-2.5-15t2.5-15t8.5-13l144-144q11-11 28-11t28 11t11 28t-11 28l-76 76h252q97 0 166.5 63t69.5 157t-69.5 157t-166.5 63Z" />
     </group>
 </vector>

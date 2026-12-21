@@ -331,20 +331,30 @@ abstract class MediaViewerTransitionScaffold {
     protected fun print(
         phase: String,
         frames: List<FrameRecord>,
-    ) {
-        println("== $phase: ${frames.size} frames, ${frames.first().time} to ${frames.last().time}")
-        println("frame  start         cpu_us  composed")
-        frames.forEach { frame ->
-            val composed =
-                frame.recomposed
-                    .groupingBy { it }
-                    .eachCount()
-                    .entries
-                    .joinToString { "${it.key}×${it.value}" }
-            val start = frame.time.toString().take(TIME_LENGTH)
-            println("%5d  %-12s  %6d  %s".format(frame.index, start, frame.cpuMicros, composed))
-        }
-    }
+    ) = println(table(phase, frames))
+
+    /**
+     * The table of [frames]: what each composed, its CPU time and when it started. A failed assertion carries it in
+     * its message, so a failure shows which frame composed what wherever it is read, not only in the report's output.
+     */
+    protected fun table(
+        phase: String,
+        frames: List<FrameRecord>,
+    ): String =
+        buildString {
+            appendLine("== $phase: ${frames.size} frames, ${frames.first().time} to ${frames.last().time}")
+            appendLine("frame  start         cpu_us  composed")
+            frames.forEach { frame ->
+                val composed =
+                    frame.recomposed
+                        .groupingBy { it }
+                        .eachCount()
+                        .entries
+                        .joinToString { "${it.key}×${it.value}" }
+                val start = frame.time.toString().take(TIME_LENGTH)
+                appendLine("%5d  %-12s  %6d  %s".format(frame.index, start, frame.cpuMicros, composed))
+            }
+        }.trimEnd()
 
     protected fun List<FrameRecord>.composed(): List<String> =
         flatMap { frame -> frame.recomposed.map { "${frame.index}:$it" } }

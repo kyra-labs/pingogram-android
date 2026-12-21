@@ -64,19 +64,24 @@ internal class MiniAppPreparedMessages(
         }
     }
 
-    /** Takes each result the app leaves in [saved], the Mini App destination's, so that it answers the page once. */
-    suspend fun takeResults(saved: SavedStateHandle) {
-        saved.getStateFlow<Array<String>?>(PreparedMessageResult.KEY, null).collect { stored ->
-            val result = PreparedMessageResult.fromSaved(stored) ?: return@collect
-            saved.remove<Array<String>>(PreparedMessageResult.KEY)
-            ended(result)
-        }
-    }
-
     private fun failed(error: String) = onEffect(MiniAppEffect.Answer(RequestAnswers.preparedMessageFailed(error)))
 
     private companion object {
         const val USER_DECLINED = "USER_DECLINED"
         const val SEND_FAILED = "MESSAGE_SEND_FAILED"
+    }
+}
+
+/**
+ * Hands [onResult] each end of a prepared message's sheet that the app leaves in this saved state, the one of the
+ * back-stack entry the Mini App is drawn in ([PreparedMessageResult.KEY]), and clears it once handled, so that it
+ * answers the page once. A view model of that entry is given a saved state of its own, which never sees it. Cleared to
+ * null rather than removed: removing the key also drops its flow, which would hear no later result.
+ */
+internal suspend fun SavedStateHandle.takePreparedMessageResults(onResult: (PreparedMessageResult) -> Unit) {
+    getStateFlow<Array<String>?>(PreparedMessageResult.KEY, null).collect { stored ->
+        val result = PreparedMessageResult.fromSaved(stored) ?: return@collect
+        onResult(result)
+        set(PreparedMessageResult.KEY, null)
     }
 }

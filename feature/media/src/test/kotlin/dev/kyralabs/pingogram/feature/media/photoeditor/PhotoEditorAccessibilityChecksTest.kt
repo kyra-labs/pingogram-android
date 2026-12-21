@@ -5,11 +5,14 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
@@ -29,8 +32,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * The photo editor has named controls with 48 dp touch targets ([assertAccessible]); the crop frame moves and resizes
- * through its custom actions, as a screen reader user does it, and under a finger dragging its corner.
+ * The photo editor has named controls with 48 dp touch targets ([assertAccessible]), in both modes; the crop frame
+ * moves and resizes through its custom actions, as a screen reader user does it, and under a finger dragging its
+ * corner.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -79,6 +83,38 @@ class PhotoEditorAccessibilityChecksTest {
             ),
             events,
         )
+    }
+
+    @Test
+    fun `the drawing options are named and reachable, and each sends its event`() {
+        show(PhotoEditorPreviewData.drawn)
+
+        composeRule.assertAccessible()
+        composeRule.onNodeWithContentDescription("Marker").performClick()
+        composeRule.onNodeWithContentDescription("Eraser").performClick()
+        composeRule.onNodeWithContentDescription("Red").performClick()
+        composeRule.onNodeWithContentDescription("Theme colour 1").assertIsSelected()
+        composeRule.onNodeWithContentDescription("Line size").performSemanticsAction(SemanticsActions.SetProgress) {
+            it(4f)
+        }
+
+        assertEquals(
+            listOf(
+                PhotoEditorEvent.ChooseTool(DrawTool.Marker),
+                PhotoEditorEvent.ChooseTool(DrawTool.Eraser),
+                PhotoEditorEvent.ChooseInk(Ink.Red),
+                PhotoEditorEvent.ChooseSize(4),
+            ),
+            events,
+        )
+    }
+
+    @Test
+    fun `the eraser needs no ink`() {
+        show(PhotoEditorPreviewData.erasing)
+
+        composeRule.onNodeWithContentDescription("Red").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Line size").assertIsEnabled()
     }
 
     @Test

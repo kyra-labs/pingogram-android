@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Material Symbols Rounded "emoji_objects" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
-     https://fonts.google.com/icons. From @material-symbols/svg-400 0.48.0; the group moves its viewBox (0 -960 960 960)
-     to 0,0. -->
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -10,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M480-80q-27 0-47.5-13T406-129h-14q-24 0-42-18t-18-42v-143q-66-43-104-110t-38-148q0-121 84.5-205.5T480-880q121 0 205.5 84.5T770-590q0 81-38 148T628-332v143q0 24-18 42t-42 18h-14q-6 23-26.5 36T480-80Zm-88-109h176v-44H392v44Zm0-84h176v-40H392v40Zm-9-100h74v-137l-77-77q-7-7-6.5-15.5T381-618q7-7 15.5-7t15.5 7l68 69 69-69q7-7 15.5-6.5T580-617q7 7 7 15t-7 15l-77 77v137h74q60-28 96.5-87T710-590q0-97-66.5-163.5T480-820q-97 0-163.5 66.5T250-590q0 71 36.5 130t96.5 87Zm97-176Zm0-48Z" />
+            android:pathData="M480-80q-26 0-47-12.5t-33-33.5q-33 0-56.5-23.5t-23.5-56.5v-142q-59-39-94.5-103t-35.5-139q0-121 84.5-205.5t205.5-84.5t205.5 84.5t84.5 205.5q0 77-35.5 140t-94.5 102v142q0 33-23.5 56.5t-56.5 23.5q-12 21-33 33.5t-47 12.5ZM400-206h160v-36h-160ZM400-282h160v-38h-160ZM392-400h58v-108l-67-67q-9-9-9-21t9-21t21-9t21 9l55 55l55-55q9-9 21-9t21 9t9 21t-9 21l-67 67v108h58q54-26 88-76.5t34-113.5q0-88-61-149t-149-61t-149 61t-61 149q0 63 34 113.5t88 76.5Z" />
     </group>
 </vector>

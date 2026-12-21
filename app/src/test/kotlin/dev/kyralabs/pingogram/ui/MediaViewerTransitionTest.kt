@@ -201,7 +201,8 @@ class MediaViewerTransitionTest : MediaViewerTransitionScaffold() {
         print("opening", opening)
 
         val transform = opening.transitionFrames()
-        assertTrue("the way in was cut short: $transform frames", transform >= FULL_TRANSFORM_FRAMES)
+        val table = table("opening", opening)
+        assertTrue("the way in was cut short: $transform frames\n$table", transform >= FULL_TRANSFORM_FRAMES)
         // Until the way in has settled the pager holds the opened photo alone: the neighbour's coming composes neither
         // the pager nor a page again in the frames of the transform (ADR 0052, PR 1).
         val pages =
@@ -209,7 +210,7 @@ class MediaViewerTransitionTest : MediaViewerTransitionScaffold() {
                 .subList(NEIGHBOUR_FRAMES, opening.transitionSettled())
                 .composed()
                 .filter { PAGER in it || PAGE in it }
-        assertEquals("the pages composed before the way in settled", emptyList<String>(), pages)
+        assertEquals("the pages composed before the way in settled\n$table\n", emptyList<String>(), pages)
     }
 
     @Test
@@ -309,7 +310,9 @@ class MediaViewerTransitionTest : MediaViewerTransitionScaffold() {
     /** The positions in these frames of those the overlay's transition started and settled in. */
     private fun List<FrameRecord>.tracedFrames(): List<Int> {
         val traced = indices.filter { index -> this[index].recomposed.any { OVERLAY_TRACE in it } }
-        check(traced.size >= 2) { "the overlay's transition did not start and settle in these frames" }
+        check(traced.size >= 2) {
+            "the overlay's transition did not start and settle in these frames\n${table("frames", this)}"
+        }
         return traced
     }
 

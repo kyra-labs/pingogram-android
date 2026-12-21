@@ -117,9 +117,9 @@ Limits:
   Why this and not the alternatives: a feature never calls another, and a `@Singleton` holder (the `ShareResults`
   way) would lose the edit if the process died between the editor closing and the caller collecting it, and would be
   shared state for every screen. The saved-state handoff survives process death on both sides and needs no new
-  holder. An edit whose encoding passes 256 KB (only after hundreds of long strokes) is written beside the photo,
-  in its upload directory, and the handle keeps only that file's path, so a saved state never nears Android's
-  transaction limit.
+  holder. An edit whose encoding passes the editor's saved-state budget (§8) is written beside the photo, in its
+  upload directory, and the handle keeps only that file's path, so a saved state never nears Android's transaction
+  limit.
 
 ### 4. Entry points
 
@@ -137,7 +137,8 @@ The attach preview comes first (PR 5): it is where #1263 asks for it. The story 
 - **Crop**: a frame over the photo with corner and edge handles (48 dp touch targets), the photo pinched and panned
   under it, and the ratios as one single-choice group: Free, Original, Square, 3 : 2, 4 : 3, 16 : 9, with a
   "Portrait" toggle that swaps them (2 : 3, 3 : 4, 9 : 16). A new ratio fits the largest such frame around the
-  current one's centre.
+  current one's centre. The toggle follows the frame: a turn, an undo or a redo that leaves it taller than wide sets
+  it.
 - **Rotate** by 90° counter-clockwise, one button; **flip** horizontally, one button: it costs one sign in the matrix.
 - **Draw**: pen (opaque, round), marker (50% alpha, three times the pen's width), eraser (removes each stroke it
   touches; owner decision 2026-12-20), a colour, and a stroke size.
@@ -216,7 +217,12 @@ strokes"), and undo, redo, "Clear drawing" (a custom action) and reset; the ADR 
 
 - **Process death mid-edit**: the editor's state (the edit, the history's position, the mode) is saved as in §3 and
   comes back; the source photo is in the caller's upload directory and survives with it. If the source is gone (the
-  cache was cleared), the editor says "This photo isn't available anymore" with Close.
+  cache was cleared), the editor says "This photo isn't available anymore" with Close. The whole history stays in
+  memory, but the saved state keeps within a fixed budget of 40 KB (Android advises under 50 KB; near 1 MB it throws
+  `TransactionTooLargeException`, owner decision 2026-12-21): the edit shown first, then undo steps from newest to
+  oldest, then redo steps, so a restored editor loses only its oldest steps. When the edit shown does not fit on its
+  own, its lines go to a file in `noBackupFilesDir` (`PhotoDrawingRepository`) and the saved state keeps only that
+  step, without them, and the file's name; the file goes when the editor closes.
 - **Leaving with unsaved edits**: asks first (§7).
 - **Offline**: nothing in the editor or §2 touches the network.
 - **HEIC and other formats**: the editor never opens the gallery file; it opens the preparer's JPEG, which Android

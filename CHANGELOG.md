@@ -34,6 +34,14 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Your profile picture in the Chats header is a circle as big as the search button beside it.
 - The Chats header is tidier: search and your profile picture stay at the top, and shortcuts like Mentions, Drafts and
   Downloads show as labelled chips.
+- Icons have the same line weight everywhere: some, like the microphone, the call arrows and the emoji tabs, were
+  drawn thinner than the rest.
+
+### Fixed
+
+- When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
+  a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
+  couldn't offer a second.
 
 ## [2.8.0] - 2026-12-19
 

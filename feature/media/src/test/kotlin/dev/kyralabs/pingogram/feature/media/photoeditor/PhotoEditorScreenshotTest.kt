@@ -16,9 +16,10 @@ import org.robolectric.annotation.Config
 /**
  * Goldens of the photo editor (`docs/adr/0054-photo-editor.md` §7, `docs/TESTING.md`): cropping in light, dark, AMOLED,
  * high contrast, right to left, 200% font, landscape and a 700 dp window; turned and flipped with a fixed ratio, the
- * drawing mode's cropped photo, with lines on it in light and dark, and the lines on the photo turned and flipped;
- * opening, the photo gone or unreadable, and the discard question. Brand colours; the photo is a gradient of the
- * theme's colours with a block in its top left quarter.
+ * drawing mode's cropped photo, with lines on it in every theme, at 200% font, in landscape and right to left, with the
+ * red marker chosen and with the eraser, and the lines on the photo turned and flipped; opening, the photo gone or
+ * unreadable, and the discard question. Brand colours; the photo is a gradient of the theme's colours with a block in
+ * its top left quarter.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -64,6 +65,29 @@ class PhotoEditorScreenshotTest {
 
     @Test
     fun drawnDark() = capture(PhotoEditorPreviewData.drawn, ThemeMode.Dark)
+
+    @Test
+    fun drawnAmoled() = capture(PhotoEditorPreviewData.drawn, ThemeMode.Dark, amoled = true)
+
+    @Test
+    fun drawnHighContrast() = capture(PhotoEditorPreviewData.drawn, contrast = Contrast.High)
+
+    @Test
+    fun drawnRtl() = capture(PhotoEditorPreviewData.drawn, layoutDirection = LayoutDirection.Rtl)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun drawnFontScale200() = capture(PhotoEditorPreviewData.drawn)
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun drawnLandscape() = capture(PhotoEditorPreviewData.drawn)
+
+    @Test
+    fun markingLight() = capture(PhotoEditorPreviewData.marking)
+
+    @Test
+    fun erasingDark() = capture(PhotoEditorPreviewData.erasing, ThemeMode.Dark)
 
     @Test
     fun turnedDrawnLight() = capture(PhotoEditorPreviewData.turnedDrawn)

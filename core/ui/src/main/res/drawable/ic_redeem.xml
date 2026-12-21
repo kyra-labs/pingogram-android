@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "redeem" (wght 400, GRAD 0, opsz 48, FILL 0; npm @material-symbols/svg-400 0.48.1), Apache
-     License 2.0: https://fonts.google.com/icons. Generated from the SVG; the group moves its viewBox (0 -960 960 960)
-     to 0,0. -->
+<!-- Material Symbols Rounded "redeem" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -10,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M140-277v97h680v-97H140Zm0-443h125q-5-9-8-22.5t-3-24.5q0-47 33-80t79-33q31 0 57 15.5t41 39.5l16 26 17-26q16-25 41-40t54-15q48 0 81 32.5t33 80.5q0 11-2.5 22t-7.5 25h124q24 0 42 18t18 42v480q0 24-18 42t-42 18H140q-24 0-42-18t-18-42v-480q0-24 18-42t42-18Zm0 336h680v-276H571l83 115q8 10 5.5 22T647-503q-10 8-22 6t-20-13L480-683 355-510q-8 11-19.5 13t-22.5-6q-10-8-12.5-20t5.5-22l83-115H140v276Zm264.5-345.5Q420-745 420-767t-15.5-37.5Q389-820 367-820t-37.5 15.5Q314-789 314-767t15.5 37.5Q345-714 367-714t37.5-15.5ZM592-714q23 0 38.5-15.5T646-767q0-22-15.5-37.5T592-820q-21 0-36.5 15.5T540-767q0 22 15.5 37.5T592-714Z" />
+            android:pathData="M160-280v80h640v-80ZM160-720h88q-5-9-6.5-19t-1.5-21q0-50 35-85t85-35q30 0 55.5 15.5t44.5 38.5l20 26l20-26q18-24 44-39t56-15q50 0 85 35t35 85q0 11-1.5 21t-6.5 19h88q33 0 56.5 23.5t23.5 56.5v440q0 33-23.5 56.5t-56.5 23.5h-640q-33 0-56.5-23.5t-23.5-56.5v-440q0-33 23.5-56.5t56.5-23.5ZM160-400h640v-240h-204l60 82q10 14 8 29.5t-16 25.5t-29.5 7.5t-25.5-15.5l-113-153l-113 153q-10 13-25.5 15.5t-29.5-7.5t-16.5-25.5t7.5-29.5l59-82h-202ZM388.5-731.5q11.5-11.5 11.5-28.5t-11.5-28.5t-28.5-11.5t-28.5 11.5t-11.5 28.5t11.5 28.5t28.5 11.5t28.5-11.5ZM600-720q17 0 28.5-11.5t11.5-28.5t-11.5-28.5t-28.5-11.5t-28.5 11.5t-11.5 28.5t11.5 28.5t28.5 11.5Z" />
     </group>
 </vector>
