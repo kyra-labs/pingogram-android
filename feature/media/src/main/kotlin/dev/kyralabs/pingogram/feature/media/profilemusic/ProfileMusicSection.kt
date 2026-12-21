@@ -119,7 +119,7 @@ internal fun ProfileMusicContent(
 ) {
     val track = content.currentTrack
     Surface(
-        modifier = modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.small),
+        modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surface,
     ) {
