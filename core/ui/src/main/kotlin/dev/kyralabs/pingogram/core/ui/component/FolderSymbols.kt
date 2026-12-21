@@ -13,7 +13,7 @@ val FolderSymbols: Map<String, Int> =
         "All" to R.drawable.ic_chat,
         "Unread" to R.drawable.ic_mark_chat_unread,
         "Unmuted" to R.drawable.ic_notifications,
-        "Private" to R.drawable.ic_person_filled,
+        "Private" to R.drawable.ic_person,
         "Groups" to R.drawable.ic_contacts,
         "Channels" to R.drawable.ic_public,
         "Custom" to R.drawable.ic_folder,
