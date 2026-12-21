@@ -61,8 +61,8 @@ import dev.kyralabs.pingogram.feature.settings.R
 
 /**
  * The color of a settings page, behind its groups and its top bar (`docs/DESIGN_SYSTEM.md` §2.2): `surfaceContainer`,
- * Android Settings' own page color, with its rows on `surfaceBright` ([settingsRowContainerColor]), so rows sit above
- * the page in both themes (owner decision 2026-12-21). The floating navigation bar's `surfaceContainerHigh` is one step
+ * with its rows on `surfaceBright` ([settingsRowContainerColor]), so rows sit above the page in both themes (owner
+ * decision 2026-12-21). The floating navigation bar's `surfaceContainerHigh` is one step
  * above the page it floats over. With AMOLED black the page is true black (`surface`) and its rows move to
  * `surfaceContainer` ([settingsRowColors], owner decision D22).
  */
