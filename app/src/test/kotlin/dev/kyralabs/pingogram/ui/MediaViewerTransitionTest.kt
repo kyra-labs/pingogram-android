@@ -2,17 +2,25 @@ package dev.kyralabs.pingogram.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -26,6 +34,9 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import dev.kyralabs.pingogram.MainActivityUiState
+import dev.kyralabs.pingogram.core.common.ApplicationScope
+import dev.kyralabs.pingogram.core.common.Dispatcher
+import dev.kyralabs.pingogram.core.common.PingogramDispatchers
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
 import dev.kyralabs.pingogram.core.tdlib.AuthState
@@ -37,13 +48,27 @@ import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
+import dev.kyralabs.pingogram.di.DispatchersModule
+import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
 import dev.kyralabs.pingogram.feature.media.ui.MediaViewerUiState
 import dev.kyralabs.pingogram.feature.media.ui.MediaViewerViewModel
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.drinkless.tdlib.TdApi
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +79,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.lang.management.ManagementFactory
 import java.time.LocalTime
+import kotlin.math.abs
 import kotlin.reflect.KClass
 import dev.kyralabs.pingogram.core.ui.R as UiR
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
@@ -70,7 +96,7 @@ import dev.kyralabs.pingogram.feature.media.R as MediaR
  * samples the printed times place.
  */
 @HiltAndroidTest
-@UninstallModules(TdlibModule::class)
+@UninstallModules(TdlibModule::class, DispatchersModule::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class, qualifiers = COMPACT)
 class MediaViewerTransitionTest {
@@ -90,6 +116,9 @@ class MediaViewerTransitionTest {
      * conversation. None unless a test sets it.
      */
     private var neighbour: TdApi.Message? = null
+
+    /** A photo TDLib knows (GetMessage) that the conversation's history does not show: no bubble on screen. */
+    private var offscreen: TdApi.Message? = null
 
     /** Holds TDLib's answer to the viewer's searches (its neighbouring pages) until completed; none unless set. */
     private var searchAnswered: CompletableDeferred<Unit>? = null
@@ -128,7 +157,12 @@ class MediaViewerTransitionTest {
                 TdResult.Success(TdApi.Messages(messages.size, messages))
             }
             tdlib.on(TdApi.GetMessage::class) { request ->
-                history.firstOrNull { it.id == request.messageId }?.let { TdResult.Success(it) }
+                (
+                    history +
+                        listOfNotNull(
+                            offscreen,
+                        )
+                ).firstOrNull { it.id == request.messageId }?.let { TdResult.Success(it) }
                     ?: TdResult.Failure(TdError(NOT_FOUND, "Not Found"))
             }
             tdlib.on(TdApi.SearchChatMessages::class) {
@@ -150,7 +184,33 @@ class MediaViewerTransitionTest {
     @JvmField
     val tdlibClient: TdlibClient = tdlib
 
+    /**
+     * The app's dispatchers and scope all run on the main looper, as the test clock does: the view models' and
+     * repositories' hops (`flowOn`, `withContext`) come back through the looper in the order they were posted, not at
+     * a real-time moment that a loaded machine moves into another frame. `Main`, not `Main.immediate`: a hop still
+     * takes a looper turn, as `Dispatchers.Default` takes a thread switch, so the frames count as they do on a phone.
+     */
+    @BindValue
+    @JvmField
+    @field:Dispatcher(PingogramDispatchers.Default)
+    val defaultDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+    @BindValue
+    @JvmField
+    @field:Dispatcher(PingogramDispatchers.IO)
+    val ioDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+    @BindValue
+    @JvmField
+    @field:ApplicationScope
+    val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     private lateinit var navController: NavHostController
+
+    @After
+    fun cancelApplicationScope() {
+        applicationScope.cancel()
+    }
 
     @Test
     fun `opening and closing a photo composes nothing per frame of the transform`() {
@@ -251,7 +311,7 @@ class MediaViewerTransitionTest {
         setApp()
         awaitNode(adaRow)
         composeRule.onNode(adaRow).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { bubblePhotos().size == 2 }
+        awaitUntil("both photos' bubbles") { bubblePhotos().size == 2 }
         val open = openAction(newestPhotoBubble())
         composeRule.runOnUiThread { open.action() }
         composeRule.waitForIdle()
@@ -320,6 +380,182 @@ class MediaViewerTransitionTest {
         // The conversation leaves, uncovering the chat list.
         composeRule.onNode(adaRow).assertExists()
     }
+
+    @Test
+    fun `opening a photo with a flight shows the viewer's page and controls from the first frames`() {
+        val flight = MediaFlight()
+        showConversation(flight)
+
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        val scrims = mutableListOf<Float>()
+        repeat(FLIGHT_FIRST_FRAMES) {
+            frames(1)
+            scrims += flight.scrim
+        }
+
+        assertEquals(MediaFlightKey(ADA, PHOTO_MESSAGE), flight.away)
+        assertEquals(MediaFlightPhase.Opening, flight.phase)
+        assertTrue(navController.currentDestination?.hasRoute<MediaViewerRoute>() == true)
+        composeRule.onNode(viewerPage).assertExists()
+        composeRule.onNode(hasContentDescription(string(MediaR.string.media_back))).assertExists()
+        assertEquals("the conversation's bubble is still in the tree", 0, bubbleNodes())
+        flightFrames(flight, scrims, until = { flight.phase == MediaFlightPhase.Open })
+        assertEquals("the scrim never rose monotonically to one: $scrims", scrims.sorted(), scrims)
+        assertEquals(1f, flight.scrim, 0f)
+        assertTrue("the flight is not open within $OPEN_FRAMES frames", flight.phase == MediaFlightPhase.Open)
+    }
+
+    @Test
+    fun `the frames of a flight compose nothing in the conversation`() {
+        val flight = MediaFlight()
+        showConversation(flight)
+        counter.start()
+        counter.reset()
+
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        val opening = mutableListOf<FrameRecord>()
+        while (flight.phase != MediaFlightPhase.Open && opening.size < OPEN_FRAMES) opening += frames(1)
+
+        val viewerShown = opening.indexOfFirst { it.recomposed.any { name -> VIEWER_SCREEN in name } }
+        assertTrue("the viewer's screen never composed: $opening", viewerShown >= 0)
+        val after = opening.drop(viewerShown + 1)
+        assertTrue("no frames after the viewer composed", after.isNotEmpty())
+        val items = after.composed().filter { it.isConversationItem() || MESSAGE_LIST in it }
+        assertEquals("the conversation composed during the flight", emptyList<String>(), items)
+    }
+
+    @Test
+    fun `closing a flown photo gives the conversation back at once`() {
+        val flight = MediaFlight()
+        showConversation(flight)
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+
+        // The back press is handled in the first frame after it, which ends the flight and gives back the route.
+        frames(1)
+        assertTrue(navController.currentDestination?.hasRoute<ChatsRoute>() == true)
+        assertNull(flight.away)
+        frames(BACK_FRAMES - 1)
+        assertTrue("the conversation did not come back within $BACK_FRAMES frames", conversationBack(flight))
+        assertTrue(navController.currentDestination?.hasRoute<ChatsRoute>() == true)
+        assertNull(flight.away)
+        assertEquals(MediaFlightPhase.Idle, flight.phase)
+        assertTrue("the photo's bubble is not in the tree", bubbleNodes() > 0)
+        assertEquals(0, composeRule.onAllNodes(viewerPage).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `the conversation stays under the flight's scrim in the first frames of a flight`() {
+        val flight = MediaFlight()
+        showConversation(flight)
+        val conversation = rootPixels()
+        val probes = PROBES.map { (x, y) -> Triple(x, y, conversation.pixelAt(x, y)) }
+        probes.forEach { (x, y, colour) ->
+            assertTrue("the probe ($x, $y) is dark in the conversation itself: $colour", colour.luminance() > MIN_LIGHT)
+        }
+        assertTrue("the conversation is covered before the tap", flight.coversBelow)
+
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        repeat(FLIGHT_FIRST_FRAMES + 1) { frame ->
+            frames(1)
+            val pixels = rootPixels()
+            assertFalse("covered in frame $frame", flight.coversBelow)
+            probes.forEach { (x, y, colour) ->
+                val kept = 1f - flight.scrim
+                val expected = Color(colour.red * kept, colour.green * kept, colour.blue * kept)
+                val actual = pixels.pixelAt(x, y)
+                assertTrue(
+                    "frame $frame, ($x, $y): $actual, expected the conversation's $colour under a scrim of " +
+                        "${flight.scrim}: $expected",
+                    actual.near(expected),
+                )
+            }
+        }
+        assertEquals(MediaFlightPhase.Opening, flight.phase)
+
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
+        frames(1)
+
+        assertEquals(1f, flight.scrim, 0f)
+        assertTrue("the viewer does not cover the conversation once open", flight.coversBelow)
+    }
+
+    @Test
+    fun `the viewer is not settled in the first frames of a flight and is once the flight is open`() {
+        val flight = MediaFlight()
+        showConversation(flight)
+
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        repeat(FLIGHT_FIRST_FRAMES) {
+            frames(1)
+            assertEquals(MediaFlightPhase.Opening, flight.phase)
+            composeRule.onNodeWithTag(SETTLED_TAG, useUnmergedTree = true).assertDoesNotExist()
+        }
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
+        frames(1)
+
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        composeRule.onNodeWithTag(SETTLED_TAG, useUnmergedTree = true).assertExists()
+    }
+
+    private fun rootPixels(): PixelMap = composeRule.onRoot().captureToImage().toPixelMap()
+
+    private fun PixelMap.pixelAt(
+        x: Float,
+        y: Float,
+    ): Color = this[(width * x).toInt(), (height * y).toInt()]
+
+    private fun Color.near(other: Color) =
+        maxOf(abs(red - other.red), abs(green - other.green), abs(blue - other.blue)) <= PIXEL_TOLERANCE
+
+    @Test
+    fun `without a bubble for it the viewer opens with no flight`() {
+        offscreen = photo(OFFSCREEN_MESSAGE)
+        val flight = MediaFlight()
+        showConversation(flight)
+
+        composeRule.runOnUiThread { navController.navigateToMediaViewer(ADA, OFFSCREEN_MESSAGE) }
+        frames(FLIGHT_FIRST_FRAMES)
+
+        assertTrue(navController.currentDestination?.hasRoute<MediaViewerRoute>() == true)
+        assertNull(flight.away)
+        assertEquals(MediaFlightPhase.Idle, flight.phase)
+        composeRule.onNode(hasContentDescription(string(MediaR.string.media_back))).assertExists()
+        assertFalse("a bubble was on screen for it", bubbleNodes() > 0)
+    }
+
+    /** The conversation, opened on Ada's chat with the test clock held, [flight] given to the shell. */
+    private fun showConversation(flight: MediaFlight) {
+        setApp(flight)
+        awaitNode(adaRow)
+        composeRule.onNode(adaRow).performClick()
+        awaitPhotoBubble()
+        composeRule.mainClock.autoAdvance = false
+    }
+
+    /** Steps frames, recording the flight's scrim in [scrims], until [until] holds, for at most [OPEN_FRAMES]. */
+    private fun flightFrames(
+        flight: MediaFlight,
+        scrims: MutableList<Float>,
+        until: () -> Boolean,
+    ) {
+        var count = 0
+        while (!until() && count < OPEN_FRAMES) {
+            frames(1)
+            scrims += flight.scrim
+            count++
+        }
+    }
+
+    /** Whether the conversation is back: on the chat, the flight over, the viewer gone. */
+    private fun conversationBack(flight: MediaFlight): Boolean =
+        navController.currentDestination?.hasRoute<ChatsRoute>() == true &&
+            flight.away == null &&
+            flight.phase == MediaFlightPhase.Idle
+
+    private fun bubbleNodes(): Int = composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().size
 
     /** Lets TDLib answer the searches it held ([searchAnswered]); no frame passes. */
     private fun answered(answer: CompletableDeferred<Unit>): List<FrameRecord> {
@@ -417,24 +653,21 @@ class MediaViewerTransitionTest {
         }
 
     /**
-     * Waits, in real time and without advancing the test clock, until the viewer shown has its first page, if it is
-     * still loading it. The page comes from TDLib (`ChatMediaRepository.opened`) through work that may leave the main
-     * thread, whose continuation [androidx.compose.ui.test.junit4.ComposeTestRule.waitForIdle] runs only if it is
-     * already queued: on a slow machine it came frames later on the test clock, holding the way in back
-     * (`PostponeOverlayEnter`) so long that the transition no longer settled within the frames this test watches.
-     * Waited for after each frame, it always comes in the frame after the viewer first composed, as on a phone, where
-     * TDLib answers from memory within a frame. `waitUntil` would not do: it does not run the main looper here.
+     * Lets the main looper run what is due, without advancing the test clock, until the viewer shown has its first
+     * page, if it is still loading it. The page comes from TDLib (`ChatMediaRepository.opened`) and the dispatchers
+     * of this test run on the main looper, so its continuations are queued there in order and a drain reaches them:
+     * after each frame the page has come in, as on a phone, where TDLib answers from memory within a frame. No
+     * wall-clock wait: a page still missing after [DRAIN_TURNS] drains is a failure, not a slow machine.
      */
     private fun awaitViewerPage() {
         val viewer = viewerViewModel() ?: return
-        val deadline = System.nanoTime() + TIMEOUT_MILLIS * NANOS_PER_MILLI
-        while (viewer.uiState.value is MediaViewerUiState.Loading) {
-            check(System.nanoTime() < deadline) { "the viewer's first page never came" }
-            // Runs what is due on the main looper (the answer's continuation, the view model's flows) without advancing
-            // the test clock: no frame passes while waiting.
+        var turns = 0
+        while (viewer.uiState.value is MediaViewerUiState.Loading &&
+            turns++ < DRAIN_TURNS
+        ) {
             ShadowLooper.idleMainLooper()
-            Thread.yield()
         }
+        check(viewer.uiState.value !is MediaViewerUiState.Loading) { "the viewer's first page never came" }
     }
 
     /** The shown viewer's view model, once its route created it; null before (and without a viewer). */
@@ -486,10 +719,20 @@ class MediaViewerTransitionTest {
     /** The composables of a photo bubble's media, which its shared-element modifier composes again. */
     private fun String.isSharedMedia(): Boolean = SHARED_MEDIA.any { it in this }
 
-    private fun setApp() = composeRule.setContent { App() }
+    /** The app on the test clock; with a [flight], the shell's overlay host is given it, as a build with flights is. */
+    private fun setApp(flight: MediaFlight? = null) = composeRule.setContent { App(flight) }
 
     @Composable
-    private fun App() {
+    private fun App(flight: MediaFlight?) {
+        if (flight == null) {
+            Shell()
+        } else {
+            CompositionLocalProvider(LocalMediaFlight provides flight) { Shell() }
+        }
+    }
+
+    @Composable
+    private fun Shell() {
         PingogramTheme(dynamicColor = false) {
             PingogramApp(
                 uiState = MainActivityUiState.SignedIn,
@@ -499,13 +742,31 @@ class MediaViewerTransitionTest {
     }
 
     private fun awaitPhotoBubble() {
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().isNotEmpty()
-        }
+        awaitUntil("the photo's bubble") { composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun awaitNode(matcher: SemanticsMatcher) {
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        awaitUntil(
+            "a node of ${matcher.description}",
+        ) { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /**
+     * Idles the app, then steps the test clock a frame at a time (before it is held) until [condition] holds, for at
+     * most [OPEN_FRAMES]: what the app waits for is on the main looper or the test clock, so no wall-clock time passes
+     * in the wait.
+     */
+    private fun awaitUntil(
+        what: String,
+        condition: () -> Boolean,
+    ) {
+        composeRule.waitForIdle()
+        var frames = 0
+        while (!condition()) {
+            check(frames++ < OPEN_FRAMES) { "$what never came within $OPEN_FRAMES frames" }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
     }
 
     /** The photo's bubble in the conversation: the one row that offers to open its content. */
@@ -544,18 +805,30 @@ class MediaViewerTransitionTest {
     ): String = RuntimeEnvironment.getApplication().getString(id)
 
     private companion object {
-        const val TIMEOUT_MILLIS = 5_000L
+        const val DRAIN_TURNS = 100
         const val ME = 1L
         const val PHOTO_MESSAGE = ADA * 1_000 + 100
         const val NEIGHBOUR_MESSAGE = PHOTO_MESSAGE - 1
+        const val OFFSCREEN_MESSAGE = PHOTO_MESSAGE + 5
         const val TEXTS = 30
         const val NOT_FOUND = 404
         const val NANOS_PER_MICRO = 1_000L
-        const val NANOS_PER_MILLI = 1_000_000L
 
         /** Frames of the test clock (16 ms each) for each way: the springs settle well within them. */
         const val OPEN_FRAMES = 60
         const val CLOSE_FRAMES = 60
+
+        /** Frames in which the way back ends: the flight is gone at once, the viewer's exit is what is left. */
+        const val BACK_FRAMES = 2
+
+        /** Where the conversation is seen under the flight: the left edge, clear of the bars and of the photo. */
+        val PROBES = listOf(0.004f to 0.25f, 0.004f to 0.3f, 0.004f to 0.35f)
+        const val MIN_LIGHT = 0.1f
+        const val PIXEL_TOLERANCE = 0.03f
+        const val SETTLED_TAG = "media_viewer_settled"
+
+        /** Frames of a flight within which the viewer's page and controls are there and the flight is Opening. */
+        const val FLIGHT_FIRST_FRAMES = 2
 
         /** Frames after the viewer's or the overlay's composition in which the sides of the transform still compose. */
         const val SETTLE_FRAMES = 4

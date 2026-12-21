@@ -342,12 +342,25 @@ The rest of the review of 2026-11-23, in this order:
     measurably: warm trace median 123.4 → 122.9 ms.
   - Composing the tabs' player pill only once something played (#1656, closed) saved 0.2–1.8 ms of composition,
     layout and draw recording per start, inside the spread; time to full display did not move.
-  - Main-thread time (layout 1.2 → 3.6 ms, draw recording 5.7 → 7.6 ms, `activityResume` 3.4 → 6.0 ms) was summed
-    over the starts (`tools/perfetto/startup.sql`), so one slow start can move it: main's warm `activityResume` since
-    has a median of 3.8–4.3 ms, with one start at 21.4 ms. Compare v2.5.0's and main's per-start values first.
-  - `Compose:onForgotten`: 2.6–25 ms per warm start on main, 0.2 ms per cold one. `startup.sh` and Macrobenchmark make
-    a warm start with `CLEAR_TASK`, which destroys the previous activity, so this is probably its composition torn
-    down inside the measured window, not the new one's; not yet read from the traces, nor compared with v2.5.0.
+  - Per start, v2.5.0 and main recorded back to back (2026-12-21): main's warm `activityResume` has a median of
+    3.0 ms against 4.1 ms, so the earlier +2.6 ms was a mean moved by one slow start. `Compose:onForgotten` runs under
+    `activityDestroy` in both builds, 15–50 ms after the start: the previous activity's composition, torn down because
+    `startup.sh` and Macrobenchmark start with `CLEAR_TASK`. `activityDestroy` is not longer on main (23.3 → 20.5 ms).
+  - Main-thread running time is 23.8 ms longer to the first frame on a warm start but 7.0 ms longer to
+    `reportFullyDrawn` (cold: 23.7 and 8.3 ms). Most of it moved: v2.5.0's `MainActivity` composed nothing until the
+    screen privacy setting arrived, then composed the shell in a recomposition, while main composes it in the first
+    traversal. That move is most of time to initial display's 12.5 ms.
+  - What main adds is composable code: `Compose:recompose` to `reportFullyDrawn` takes 7.5 ms more per warm start and
+    3.6 ms more per cold one, as its own time. Class verification, JIT, GC, locks and resource loads differ by about
+    1 ms at most, and both builds run on the prime core. Candidates from the code, not measured: the chat rows'
+    change animations (about six `AnimatedOnChange` wrappers per row, none in v2.5.0), the Loading-to-chats
+    crossfade that composes both while it fades, two more view models made in composition (`HeaderDownloadsViewModel`,
+    `EmojiStatusesViewModel`) and the covering panes' layer around the list. CPU sampling of both builds is to name it
+    first; composition tracing in the benchmark builds only if sampling cannot (the owner's decision of 2026-12-21).
+  - Cold starts only: `app.inject`'s own time is 4.1 → 16.7 ms. The account's update caches, made in it on the main
+    thread, went from 33 to 38; one of them, `ChatOpeningRecorder` (#1024), needs the chat lock repository, which
+    makes the passcode, app lock and locked chats stores there too, where v2.5.0 made them later. Cold starts also
+    wait about 31 ms more before the first frame, not yet broken down.
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):

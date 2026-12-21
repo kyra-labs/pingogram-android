@@ -62,8 +62,9 @@ switching "Send without compression" on after editing applies the same edit to t
 
 ### 2. Applying it: `core:data`, off the main thread, never the whole picture
 
-`AttachmentRepository` gains `edit(photo: Attachment.Photo, edit: PhotoEdit, maxSide: Int): Outcome<Attachment.Photo>`
-and `prepare(uri, kind, edit)`, both on the injected IO dispatcher, implemented by a new `attachment/PhotoEditWriter`:
+`AttachmentRepository` gains `edit(photo: Attachment.Photo, edit: PhotoEdit): Outcome<Attachment.Photo>` (its longer
+side at most `MAX_PHOTO_SIDE`, the constant an unedited photo uses, so callers pass no size) and
+`prepare(uri, kind, edit)`, both on the injected IO dispatcher, implemented by a new `attachment/PhotoEditWriter`:
 
 1. `BitmapRegionDecoder` opens the source JPEG (always one the preparer wrote: the compressed copy, upright; or the
    original prepared again at send time, whose pixels are as the camera stored them, with its EXIF orientation kept

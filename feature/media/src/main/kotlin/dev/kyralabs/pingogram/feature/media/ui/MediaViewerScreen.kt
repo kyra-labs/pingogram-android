@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -61,6 +62,8 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.PingogramDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.rememberEnterSettled
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.preview.MediaViewerPreviewStates
@@ -135,14 +138,14 @@ internal fun MediaViewerScreen(
         ImmersiveSystemBars(hidden = content != null && !chrome.visible, appDark = appDark)
         val zoom = remember { ZoomState() }
         val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
-        val scrim = MaterialTheme.colorScheme.scrim
         BoxWithConstraints(modifier.fillMaxSize().viewerKeys(zoom, zoomable = content?.current?.zooms == true, leave)) {
             val height = constraints.maxHeight.toFloat()
-            Box(Modifier.matchParentSize().drawBehind { drawRect(scrim, alpha = 1f - dismiss.fraction(height)) })
+            ViewerScrim(dismiss, height)
             // The opaque scrim hides the screen below while nothing drags or gestures the viewer away: it is not drawn
             // under it then, nor its stickers and indicators played (docs/PERFORMANCE.md, "Overdraw").
-            val opaque = remember(dismiss, height) { { dismiss.fraction(height) == 0f } }
-            CoverBelow(opaque)
+            // A media on its flight has the flight's scrim for a background: opaque once that is.
+            val flight = LocalMediaFlight.current
+            CoverBelow(rememberOpaque(dismiss, height, flight))
             Scaffold(
                 topBar = {
                     Chrome(visible = chrome.visible || content == null, dismiss, height) {
@@ -158,7 +161,7 @@ internal fun MediaViewerScreen(
                                 content.current,
                                 content.playback,
                                 onEvent,
-                                modifier = Modifier.testTag(MEDIA_VIEWER_SETTLED_TEST_TAG),
+                                modifier = Modifier.settledTag(flight),
                                 actions = actionsOf(content, onEvent),
                                 canPictureInPicture = canPictureInPicture,
                             )
@@ -319,11 +322,20 @@ internal fun Chrome(
     // start.
     if (afterEnter && !rememberEnterSettled()) return
     val motionScheme = MaterialTheme.motionScheme
-    val visibleState = remember { MutableTransitionState(visible && !afterEnter) }
+    val flight = LocalMediaFlight.current
+    // With a media on its flight, the bars come in with the flight's scrim, the bottom one too: no fade of its own.
+    val flown = flight?.away != null
+    val visibleState = remember { MutableTransitionState(visible && (flown || !afterEnter)) }
     visibleState.targetState = visible
     AnimatedVisibility(
         visibleState = visibleState,
-        modifier = modifier.graphicsLayer { alpha = 1f - dismiss.fraction(height) },
+        // With a media on its flight, the bars come in with the flight's scrim, each of their draws at its alpha: a
+        // buffer the size of a bar is not rendered in every frame of the flight.
+        modifier =
+            modifier.graphicsLayer {
+                alpha = (1f - dismiss.fraction(height)) * (flight?.fade ?: 1f)
+                if (flight != null) compositingStrategy = CompositingStrategy.ModulateAlpha
+            },
         enter = fadeIn(motionScheme.defaultEffectsSpec()),
         exit = fadeOut(motionScheme.fastEffectsSpec()),
     ) {
