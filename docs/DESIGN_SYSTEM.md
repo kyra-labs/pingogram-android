@@ -852,8 +852,17 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
 
 ## 8. Iconography & imagery
 
-- **Material Symbols Rounded**, weight 400, filled for selected nav items; import as vector
-  drawables from the Material Symbols site with the `ROND`-matching rounded style. Size 24 dp.
+- **Material Symbols Rounded** at weight 400, grade 0 and **optical size 24**, so every stroke has the same weight.
+  Size 24 dp. Icons are outlined (FILL 0), or filled (FILL 1, named `_filled`) for selected nav items and the rows
+  of §13.10. Import each as a vector drawable of the 24 px Rounded symbol: from fonts.google.com/icons (Rounded,
+  weight 400, grade 0, optical size 24), or from google/material-design-icons'
+  `symbols/android/<name>/materialsymbolsrounded/`. Never use:
+  - the npm `@material-symbols/svg-*` packages, whose SVGs are optical size 48 and so draw strokes a quarter
+    thinner at 24 dp;
+  - Android Studio's Clip Art, which is the older Material Icons.
+
+  Pingogram draws its own symbol only where Material Symbols has none (`ic_bot_commands`). It draws it at the
+  symbols' stroke width (80 on the 960 grid) with round caps. `docs/audit/icons-2026-12.md` lists every icon.
 - Launcher icon: adaptive (foreground / background / **monochrome** layers), themed icon
   support; splash via `core-splashscreen` using the same vector. Notification small icon:
   monochrome 24 dp glyph.
