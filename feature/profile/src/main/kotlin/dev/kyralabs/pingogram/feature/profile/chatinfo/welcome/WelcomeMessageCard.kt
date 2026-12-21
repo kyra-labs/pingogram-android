@@ -181,7 +181,8 @@ private fun KindPill(kind: String) {
  * `extraLarge` corners) on a panel in the rows' color ([profileRowContainerColor]) with `extraLarge` corners, under
  * "Welcome message · only they see this" in `labelMedium` `primary`. The bubbles are on `surfaceContainerHigh`, below
  * the panel and above the page, and on `surfaceContainerHighest` with AMOLED black, the same tone one step down the
- * AMOLED ladder (owner decision 2026-12-21). Each bubble shows its photo (`sizes.avatarSmall`)
+ * AMOLED ladder; a bubble's photo placeholder sits one step above it ([previewPhotoPlaceholderColor]) (owner decision
+ * 2026-12-21). Each bubble shows its photo (`sizes.avatarSmall`)
  * and three lines of its text. Screen readers hear the panel as one item.
  */
 @Composable
@@ -237,7 +238,9 @@ private fun PreviewBubble(
         horizontalArrangement = Arrangement.spacedBy(spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        photo?.let { WelcomePhotoImage(it, MaterialTheme.sizes.avatarSmall) }
+        photo?.let {
+            WelcomePhotoImage(it, MaterialTheme.sizes.avatarSmall, placeholderColor = previewPhotoPlaceholderColor())
+        }
         if (text.text.isNotBlank()) {
             Text(
                 text = text.text,
@@ -261,12 +264,29 @@ private fun previewBubbleColor(): Color =
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
 
-/** A message's photo at [size] with `large` corners, dimmed in dark theme as media are; decorative. */
+/**
+ * The placeholder behind a preview bubble's photo, one step above the bubble: `surfaceContainerHighest`, or
+ * `surfaceBright` with AMOLED black, which leaves `surfaceBright` where it is while the bubble moves up to
+ * `surfaceContainerHighest`.
+ */
+@Composable
+private fun previewPhotoPlaceholderColor(): Color =
+    if (isAmoledBlack()) {
+        MaterialTheme.colorScheme.surfaceBright
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+
+/**
+ * A message's photo at [size] with `large` corners, dimmed in dark theme as media are, over [placeholderColor] until
+ * it loads; decorative.
+ */
 @Composable
 internal fun WelcomePhotoImage(
     photo: Photo,
     size: Dp,
     modifier: Modifier = Modifier,
+    placeholderColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
     ProfileImage(
@@ -274,6 +294,7 @@ internal fun WelcomePhotoImage(
         sizePx = sizePx,
         modifier = modifier.size(size).clip(MaterialTheme.shapes.large),
         colorFilter = MaterialTheme.pingogramColors.mediaColorFilter,
+        placeholderColor = placeholderColor,
     )
 }
 
