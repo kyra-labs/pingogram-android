@@ -1,11 +1,14 @@
 package dev.kyralabs.pingogram.feature.media.photoeditor
 
+import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
 import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
+import dev.kyralabs.pingogram.core.testing.FakePhotoDrawingRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -15,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * The photo editor's steps: crop, ratios, turns, flips, lines and reset, undone and redone, kept across process death;
@@ -24,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class PhotoEditorViewModelTest {
     private val handle = SavedStateHandle()
+    private val drawings = FakePhotoDrawingRepository()
     private val viewModel = editor()
 
     @Test
@@ -182,7 +187,56 @@ class PhotoEditorViewModelTest {
         assertFalse(viewModel.uiState.value.canUndo)
     }
 
-    private fun editor() = PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), handle)
+    @Test
+    fun `a drawing too long for the saved state comes back from its file after a process death`() {
+        repeat(LONG_DRAWING) { viewModel.onEvent(PhotoEditorEvent.Drew(longLine(it, pairs = 100))) }
+        idle()
+        val drawn = viewModel.uiState.value.edit
+
+        val restored = editor()
+        idle()
+
+        assertTrue(savedSize(handle) <= PhotoEditorSaving.BUDGET)
+        assertEquals(drawn, restored.uiState.value.edit)
+        assertTrue(restored.uiState.value.changed)
+    }
+
+    @Test
+    fun `what comes in while the drawing is read back waits for it`() {
+        repeat(LONG_DRAWING) { viewModel.onEvent(PhotoEditorEvent.Drew(longLine(it, pairs = 100))) }
+        idle()
+        val drawn = viewModel.uiState.value.edit
+
+        val read = CompletableDeferred<Unit>()
+        drawings.beforeRead = { read.await() }
+
+        val restored = editor()
+        restored.onEvent(PhotoEditorEvent.Flip)
+        idle()
+        assertEquals("Nothing happens before the lines are back", PhotoEdit(), restored.uiState.value.edit)
+        read.complete(Unit)
+        idle()
+
+        assertEquals(drawn.mirrored(), restored.uiState.value.edit)
+        assertTrue(restored.uiState.value.canUndo)
+    }
+
+    @Test
+    fun `a drawing whose file cannot be read comes back without its lines`() {
+        viewModel.onEvent(PhotoEditorEvent.Rotate)
+        repeat(LONG_DRAWING) { viewModel.onEvent(PhotoEditorEvent.Drew(longLine(it, pairs = 100))) }
+        idle()
+        drawings.failing = true
+
+        val restored = editor()
+        idle()
+
+        assertEquals(PhotoEdit(quarterTurns = 1), restored.uiState.value.edit)
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun editor() = PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), handle, drawings)
 
     private fun assertCrop(
         expected: CropRect,
@@ -200,6 +254,7 @@ class PhotoEditorViewModelTest {
         val DOT = PhotoStroke(StrokeTool.Pen, color = -1, width = 0.01f, points = floatArrayOf(0.4f, 0.4f))
         const val PATH = "/uploads/1/photo.jpg"
         const val TOLERANCE = 1e-4f
+        const val LONG_DRAWING = 80
         val FRAME = CropRect(0.1f, 0.2f, 0.8f, 0.9f)
     }
 }

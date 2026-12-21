@@ -38,7 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation.NavController
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -98,6 +97,7 @@ import dev.kyralabs.pingogram.navigation.TopLevelDestination
 import dev.kyralabs.pingogram.navigation.isFullScreen
 import dev.kyralabs.pingogram.navigation.isInHierarchy
 import dev.kyralabs.pingogram.navigation.isInMainGraph
+import dev.kyralabs.pingogram.navigation.isRoute
 import dev.kyralabs.pingogram.navigation.navigateToTopLevelDestination
 import dev.kyralabs.pingogram.navigation.openSettings
 import dev.kyralabs.pingogram.navigation.screenEntryAsState
@@ -365,7 +365,8 @@ private fun NavController.openSearch(
 ) {
     if (docked) {
         search.isDocked = true
-        if (currentDestination?.hasRoute<ChatsRoute>() != true) navigateToTopLevelDestination(TopLevelDestination.Chats)
+        val inChats = currentDestination?.isRoute(ChatsRoute.serializer()) == true
+        if (!inChats) navigateToTopLevelDestination(TopLevelDestination.Chats)
     } else {
         navigate(SearchRoute) { launchSingleTop = true }
     }

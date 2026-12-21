@@ -117,9 +117,9 @@ Limits:
   Why this and not the alternatives: a feature never calls another, and a `@Singleton` holder (the `ShareResults`
   way) would lose the edit if the process died between the editor closing and the caller collecting it, and would be
   shared state for every screen. The saved-state handoff survives process death on both sides and needs no new
-  holder. An edit whose encoding passes 256 KB (only after hundreds of long strokes) is written beside the photo,
-  in its upload directory, and the handle keeps only that file's path, so a saved state never nears Android's
-  transaction limit.
+  holder. An edit whose encoding passes the editor's saved-state budget (§8) is written beside the photo, in its
+  upload directory, and the handle keeps only that file's path, so a saved state never nears Android's transaction
+  limit.
 
 ### 4. Entry points
 
@@ -216,7 +216,12 @@ strokes"), and undo, redo, "Clear drawing" (a custom action) and reset; the ADR 
 
 - **Process death mid-edit**: the editor's state (the edit, the history's position, the mode) is saved as in §3 and
   comes back; the source photo is in the caller's upload directory and survives with it. If the source is gone (the
-  cache was cleared), the editor says "This photo isn't available anymore" with Close.
+  cache was cleared), the editor says "This photo isn't available anymore" with Close. The whole history stays in
+  memory, but the saved state keeps within a fixed budget of 40 KB (Android advises under 50 KB; near 1 MB it throws
+  `TransactionTooLargeException`, owner decision 2026-12-21): the edit shown first, then undo steps from newest to
+  oldest, then redo steps, so a restored editor loses only its oldest steps. When the edit shown does not fit on its
+  own, its lines go to a file in `noBackupFilesDir` (`PhotoDrawingRepository`) and the saved state keeps only that
+  step, without them, and the file's name; the file goes when the editor closes.
 - **Leaving with unsaved edits**: asks first (§7).
 - **Offline**: nothing in the editor or §2 touches the network.
 - **HEIC and other formats**: the editor never opens the gallery file; it opens the preparer's JPEG, which Android

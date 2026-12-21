@@ -12,6 +12,18 @@ private fun DrawnPreview() = DrawingEditorPreview(PhotoEditorPreviewData.drawn)
 @Composable
 private fun TurnedDrawnPreview() = DrawingEditorPreview(PhotoEditorPreviewData.turnedDrawn)
 
+@Preview(name = "Edit photo, drawing with the red marker", heightDp = 891)
+@Composable
+private fun MarkingPreview() = DrawingEditorPreview(PhotoEditorPreviewData.marking)
+
+@Preview(name = "Edit photo, erasing", heightDp = 891)
+@Composable
+private fun ErasingPreview() = DrawingEditorPreview(PhotoEditorPreviewData.erasing)
+
+@Preview(name = "Edit photo, drawn on, landscape", widthDp = 891, heightDp = 411)
+@Composable
+private fun DrawnLandscapePreview() = DrawingEditorPreview(PhotoEditorPreviewData.drawn)
+
 @Composable
 private fun DrawingEditorPreview(state: PhotoEditorUiState) =
     PingogramPreview { PhotoEditorScreen(state = state, photo = previewEditorPhoto(), onEvent = {}) }

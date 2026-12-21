@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -63,13 +65,20 @@ class SharedMediaViewportFlightTest {
     private var height by mutableStateOf(300)
     private var topPadding by mutableStateOf(40)
     private var bottomPadding by mutableStateOf(60)
+    private var scale by mutableStateOf(1f)
 
     private fun window(): Rect? = composeRule.runOnIdle { flight.viewports.window }
 
     @Composable
     private fun Viewports() {
         density = LocalDensity.current.density
-        Column {
+        Column(
+            Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0f, 0f)
+            },
+        ) {
             if (firstShown) {
                 Box(
                     Modifier
@@ -171,6 +180,19 @@ class SharedMediaViewportFlightTest {
         assertEquals(30 * density + 200 * density, rect.right, 0.5f)
         assertEquals(firstBounds.top + 40 * density, rect.top, 0.5f)
         assertEquals(firstBounds.top + (300 - 60) * density, rect.bottom, 0.5f)
+    }
+
+    @Test
+    fun `under an ancestor's scale the window rect is the scaled list without its scaled padding`() {
+        scale = 0.5f
+        show()
+
+        val rect = checkNotNull(window())
+        assertEquals(200 * density * 0.5f, firstBounds.width, 0.5f)
+        assertEquals(firstBounds.left, rect.left, 0.5f)
+        assertEquals(firstBounds.right, rect.right, 0.5f)
+        assertEquals(firstBounds.top + 40 * density * 0.5f, rect.top, 0.5f)
+        assertEquals(firstBounds.bottom - 60 * density * 0.5f, rect.bottom, 0.5f)
     }
 
     @Test

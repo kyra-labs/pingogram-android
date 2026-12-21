@@ -2,11 +2,13 @@ package dev.kyralabs.pingogram.feature.media.photoeditor
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEditHistory
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.repository.PhotoDrawingRepository
 import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.Channel
@@ -16,21 +18,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
  * Editing the route's photo before it is sent (`docs/adr/0054-photo-editor.md`): crop, ratio, turn, flip, drawing and
  * reset as steps of a [PhotoEditHistory] to undo and redo, all kept across process death ([PhotoEditorSaving]). Nothing
  * here touches the photo: "Done" hands the edit to the screen that opened the editor ([PhotoEditorEffect.Finish]),
- * which applies it; leaving with changes asks first.
+ * which applies it; leaving with changes asks first. Lines too long for the saved state are kept in a file
+ * ([DrawingKeeper]) while the editor is open; after a process death, what comes in meanwhile waits until they are read
+ * back.
  */
 @HiltViewModel
 class PhotoEditorViewModel internal constructor(
     route: PhotoEditorRoute,
     handle: SavedStateHandle,
+    drawings: PhotoDrawingRepository,
 ) : ViewModel() {
     @Inject
-    constructor(handle: SavedStateHandle) : this(handle.toRoute<PhotoEditorRoute>(), handle)
+    constructor(
+        handle: SavedStateHandle,
+        drawings: PhotoDrawingRepository,
+    ) : this(handle.toRoute<PhotoEditorRoute>(), handle, drawings)
 
     /** The photo's file, which the screen draws. */
     internal val path = route.path
@@ -45,7 +54,30 @@ class PhotoEditorViewModel internal constructor(
     private val effectChannel = Channel<PhotoEditorEffect>(Channel.BUFFERED)
     val effects: Flow<PhotoEditorEffect> = effectChannel.receiveAsFlow()
 
+    private val keeper = DrawingKeeper(saving, drawings, viewModelScope)
+
+    /** What came in while the lines saved in a file are read back; null once they are. */
+    private var held: MutableList<PhotoEditorEvent>? = null
+
+    init {
+        addCloseable { keeper.discard() }
+        if (saving.drawingInFile) {
+            held = mutableListOf()
+            viewModelScope.launch {
+                keeper.restore(history)?.let(::step)
+                val waited = held.orEmpty()
+                held = null
+                waited.forEach(::apply)
+            }
+        }
+    }
+
     fun onEvent(event: PhotoEditorEvent) {
+        val waiting = held
+        if (waiting != null) waiting += event else apply(event)
+    }
+
+    private fun apply(event: PhotoEditorEvent) {
         when (event) {
             is PhotoEditorEvent.PhotoShown -> state.update { it.copy(sourceAspect = event.aspect, problem = null) }
             is PhotoEditorEvent.PhotoFailed -> state.update { it.copy(problem = event.problem) }
@@ -74,12 +106,12 @@ class PhotoEditorViewModel internal constructor(
     /** A new ratio fits the largest such frame around the current one's centre. */
     private fun chooseRatio(ratio: CropRatio) {
         tools { it.copy(ratio = ratio) }
-        fit()
+        state.value.fitted(history.current)?.let { push(it) }
     }
 
     private fun togglePortrait() {
         tools { it.copy(portrait = !it.portrait) }
-        if (state.value.ratio.portraitSwaps) fit()
+        if (state.value.ratio.portraitSwaps) state.value.fitted(history.current)?.let { push(it) }
     }
 
     /** The frame turns with the photo, so a fixed ratio's frame turns from wide to tall, or back. */
@@ -92,13 +124,6 @@ class PhotoEditorViewModel internal constructor(
         tools { it.copy(ratio = CropRatio.Free, portrait = false) }
         step(history.reset())
         effectChannel.trySend(PhotoEditorEffect.Announce(EditChange.Reset))
-    }
-
-    private fun fit() {
-        val ui = state.value
-        val aspect = ui.shownAspect ?: return
-        val frame = CropFrame.fitted(CropFrame.shown(history.current), aspect, ui.frameRatio)
-        push(CropFrame.showing(history.current, frame))
     }
 
     private fun close() {
@@ -125,9 +150,15 @@ class PhotoEditorViewModel internal constructor(
     /** Changes what the screen shows of the tools, and keeps it with the history. */
     private inline fun tools(change: (PhotoEditorUiState) -> PhotoEditorUiState) {
         state.update(change)
-        saving.save(history, state.value)
+        keeper.save(history, state.value)
     }
 }
+
+/** [edit] with the largest frame of this ratio around its frame's centre; null until the photo is drawn. */
+private fun PhotoEditorUiState.fitted(edit: PhotoEdit): PhotoEdit? =
+    shownAspect?.let { aspect ->
+        CropFrame.showing(edit, CropFrame.fitted(CropFrame.shown(edit), aspect, frameRatio))
+    }
 
 /** The edit [history] is at, what it can undo and redo, and whether it differs from [start]. */
 private fun PhotoEditorUiState.showing(

@@ -23,7 +23,7 @@ internal fun rememberSearchOpen(
     search: GlobalSearchState,
 ): State<Boolean> {
     val currentEntry = navController.currentBackStackEntryAsState()
-    val lastSearch = remember(navController) { lastRouteEntry<SearchRoute>() }
+    val lastSearch = remember(navController) { lastRouteEntry(SearchRoute.serializer()) }
     return remember(navController, currentEntry, search, lastSearch) {
         derivedStateOf {
             // Read for every change of the destination, which is when the back stack changes.

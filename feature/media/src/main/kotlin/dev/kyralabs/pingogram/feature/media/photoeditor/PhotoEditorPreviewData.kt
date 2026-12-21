@@ -58,6 +58,10 @@ internal object PhotoEditorPreviewData {
 
     val turnedDrawn = turned.copy(edit = turned.edit.copy(strokes = lines))
 
+    val marking = drawn.copy(drawing = DrawSettings(DrawTool.Marker, Ink.Red, size = 3))
+
+    val erasing = drawn.copy(drawing = DrawSettings(tool = DrawTool.Eraser))
+
     val opening = PhotoEditorUiState()
 
     val missing = PhotoEditorUiState(problem = PhotoProblem.Missing)
