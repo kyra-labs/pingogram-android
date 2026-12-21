@@ -33,6 +33,7 @@
     <string name="error_username_invalid">Telegram doesn\'t accept this username.</string>
     <string name="error_username_for_sale">This username is for sale on Fragment.</string>
     <string name="error_bio_too_long">Your bio is too long.</string>
+    <string name="error_photo_edit_failed">Couldn\'t apply the edits</string>
     <string name="error_photo_invalid">This image can\'t be used as a profile photo. Try another one.</string>
     <string name="error_title_invalid">Enter a name.</string>
     <string name="error_too_many_chats">You\'re in too many groups and channels. Leave one to create or join another.</string>
