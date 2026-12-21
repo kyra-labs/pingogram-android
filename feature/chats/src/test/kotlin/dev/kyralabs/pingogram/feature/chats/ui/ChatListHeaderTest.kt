@@ -186,6 +186,14 @@ class ChatListHeaderTest {
             ChatSwipes(draftsButton = false),
         )
 
+    /** The account without a photo: its initials on the usual placeholder colors in a 32 dp circle. */
+    @Test
+    fun avatarPlaceholderLight() = captureExpanded("avatarPlaceholder.light", ChatListPreviewData.summary)
+
+    @Test
+    fun avatarPlaceholderDark() =
+        captureExpanded("avatarPlaceholder.dark", ChatListPreviewData.summary, variant = ScreenshotVariant.Dark)
+
     @Test
     fun `scrolling the list collapses the header to its title and buttons`() {
         show()
@@ -221,8 +229,9 @@ class ChatListHeaderTest {
         name: String,
         summary: ChatListSummary,
         swipes: ChatSwipes = ChatSwipes(),
+        variant: ScreenshotVariant = ScreenshotVariant.Light,
     ) {
-        show(summary = summary, swipes = swipes)
+        show(variant = variant, summary = summary, swipes = swipes)
         captureScreenRoboImage(goldenPath(javaClass, name))
     }
 
