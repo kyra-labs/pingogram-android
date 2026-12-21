@@ -6,6 +6,16 @@ plugins {
     alias(libs.plugins.pingogram.kotlin.warnings)
 }
 
+// The media viewer's way in and out while it is rewritten (docs/adr/0053-media-viewer-flight.md, "Rollout"):
+// -Ppingogram.mediaFlight=new builds the flight, old (the default) what 2.8 ships. Temporary.
+val mediaFlight = providers.gradleProperty("pingogram.mediaFlight").orElse("old").get()
+require(mediaFlight == "old" || mediaFlight == "new") { "pingogram.mediaFlight is old or new, not \"$mediaFlight\"." }
+
+android {
+    buildFeatures.buildConfig = true
+    defaultConfig.buildConfigField("boolean", "MEDIA_FLIGHT", (mediaFlight == "new").toString())
+}
+
 dependencies {
     api(libs.androidx.compose.material3)
     // TdlibFileImage's fetcher and keyer are Coil components, which :app registers in its ImageLoader, and features

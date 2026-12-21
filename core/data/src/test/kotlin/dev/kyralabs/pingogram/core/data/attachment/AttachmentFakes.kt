@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.data.attachment
 
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
@@ -86,6 +87,25 @@ internal class FakeMediaProcessor : MediaProcessor {
         if (source.firstByte() !in jpegs) return false
         target.writeBytes(strippedBytes)
         return true
+    }
+
+    /** What [writeEditedPhoto] answers, writing [writtenBytes] when it is written. */
+    var edited: EditedPhoto = EditedPhoto.Written(1200, 900)
+
+    /** Each edit [writeEditedPhoto] applied, with its longer side and its quality. */
+    val edits = mutableListOf<Triple<PhotoEdit, Int, Int>>()
+
+    override suspend fun writeEditedPhoto(
+        source: File,
+        info: ImageInfo,
+        edit: PhotoEdit,
+        maxSide: Int,
+        target: File,
+        quality: Int,
+    ): EditedPhoto {
+        edits += Triple(edit, maxSide, quality)
+        if (edited is EditedPhoto.Written) target.writeBytes(writtenBytes)
+        return edited
     }
 
     /** The first bytes of the files [hasTransparentPixels] finds transparent. */

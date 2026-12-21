@@ -298,11 +298,14 @@ internal fun settingsRowColors(
         supportingContentColor = supportingContentColor,
     )
 
-/** The container of a settings row: `surface`, or `surfaceContainer` with AMOLED black (§2.2, owner decision D22). */
+/**
+ * The container of a settings row: `surfaceBright` (owner decision 2026-12-21), or `surfaceContainer` with AMOLED black
+ * (§2.2, owner decision D22).
+ */
 @Composable
 @ReadOnlyComposable
 internal fun settingsRowContainerColor(): Color =
-    if (isAmoledBlack()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
+    if (isAmoledBlack()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceBright
 
 /** A row icon's color (`docs/DESIGN_SYSTEM.md` §13.10): the row's text color, or `error` for a destructive row. */
 internal enum class SettingsIconTone { Default, Error }

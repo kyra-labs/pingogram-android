@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.media.navigation
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -10,9 +11,12 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.toRoute
 import dagger.hilt.android.EntryPointAccessors
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
 import dev.kyralabs.pingogram.core.ui.navigation.overlay
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.feature.media.pip.PipEntryPoint
 import dev.kyralabs.pingogram.feature.media.ui.MediaViewerRoute as MediaViewer
@@ -35,15 +39,21 @@ fun NavGraphBuilder.mediaViewerScreen(
     onMakeSticker: (fileId: Int) -> Unit = {},
     notices: @Composable (SnackbarHostState) -> Unit = {},
 ) {
-    overlay<MediaViewerRoute> {
-        ProvideNavAnimatedVisibilityScope(this) {
-            MediaViewer(
-                onBack = onBack,
-                onShowInChat = onShowInChat,
-                onForward = onForward,
-                onMakeSticker = onMakeSticker,
-                notices = notices,
-            )
+    overlay<MediaViewerRoute>(
+        media = { entry -> entry.toRoute<MediaViewerRoute>().let { MediaFlightKey(it.chatId, it.messageId) } },
+    ) { entry ->
+        // The viewer shows one chat's media: its pages are the ends of that chat's flights.
+        val chatId = remember(entry) { entry.toRoute<MediaViewerRoute>().chatId }
+        CompositionLocalProvider(LocalMediaFlightChat provides chatId) {
+            ProvideNavAnimatedVisibilityScope(this) {
+                MediaViewer(
+                    onBack = onBack,
+                    onShowInChat = onShowInChat,
+                    onForward = onForward,
+                    onMakeSticker = onMakeSticker,
+                    notices = notices,
+                )
+            }
         }
     }
 }

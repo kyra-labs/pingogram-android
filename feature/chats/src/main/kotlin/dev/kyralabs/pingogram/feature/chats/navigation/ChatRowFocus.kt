@@ -27,6 +27,9 @@ class ChatRowFocus {
 
     /** Focuses chat [chatId]'s row if the list shows it on screen; false if not (scrolled out, or left the list). */
     fun focus(chatId: Long): Boolean = list?.focus(chatId) == true
+
+    /** Focuses the list's first row on screen, never the header above it; false if it shows no row. */
+    fun focusFirstRow(): Boolean = list?.focus(chatId = null) == true
 }
 
 /** The [ChatRowFocus] the list shown registers with, provided once; null for none (the archive, other lists). */
@@ -67,7 +70,16 @@ internal class RowFocusListNode(
     /** Whether the focus is in the list. */
     private var hasFocus = false
 
-    fun focus(chatId: Long): Boolean = listState.shows(chatId) && rows[chatId]?.requestFocus() == true
+    /** Focuses chat [chatId]'s row on screen, or with no [chatId] the first row on screen; false if none. */
+    fun focus(chatId: Long?): Boolean {
+        val row =
+            if (chatId == null) {
+                listState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { rows[it.key as? Long] }
+            } else {
+                rows[chatId].takeIf { listState.shows(chatId) }
+            }
+        return row?.requestFocus() == true
+    }
 
     override fun onFocusEvent(focusState: FocusState) {
         hasFocus = focusState.hasFocus
@@ -82,9 +94,7 @@ internal class RowFocusListNode(
         if (!isAttached) return
         coroutineScope.launch {
             if (hasFocus || listState.shows(chatId)) return@launch
-            listState.layoutInfo.visibleItemsInfo
-                .firstNotNullOfOrNull { rows[it.key as? Long] }
-                ?.requestFocus()
+            focus(chatId = null)
         }
     }
 
