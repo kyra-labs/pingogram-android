@@ -171,18 +171,21 @@ On back, a swipe, or the back button:
 
 A follower of the flight (the stand-in, or the page's media box) is drawn by:
 
-- one layer that only translates and scales (no alpha, no clip), so it is a transform, not a buffer;
+- a translation and a scale on the canvas it already draws on (no layer of its own, no alpha, no clip), so it is a
+  transform, not a buffer, and not even a display list;
 - a rectangle clip for the crop, so a photo cropped in its bubble uncrops as it grows;
 - the corners by quadrant: the content is drawn once per distinct corner radius, each time under a whole-pixel
   rectangle clip and one rounded rectangle of a single radius. That pair is the combination #1610 measured with no
   mask upload (its setup (a)); a bubble with two radii is two or four such draws instead of a mask or three layers.
   Corners under half a pixel draw once with no clip.
 
-The rectangles, paths and matrices are allocated once per flight and rewritten each frame.
+The follower's rectangles, corner parts, bands and path are allocated once and rewritten each frame. An end (the
+bubble's media, the viewer's page) builds its rectangles again only when its bounds, picture or shape change, so a
+flight between two ends that stay where they are allocates nothing per frame; an end the finger holds is built again
+as the finger moves.
 
-Whether the quadrant draws are mask-free for the two-radius case is the one rendering assumption this ADR makes that
-no trace has confirmed. PR 3 measures it first; if it uploads masks, the fallback is #1610's corner layers inside the
-follower, with nothing else in the design changing.
+The quadrant draws are mask-free for the two-radius case: the phone trace of 2026-12-20 (Galaxy S24 Ultra, #1643's
+head with the switch at `new`) shows no mask-sized upload in either direction.
 
 ### 6. Under the conversation's bars
 
@@ -340,16 +343,17 @@ owner's hand check. The session that writes them merges none.
 |---|---|---|
 | 1 | Measurement: query 8 fixed, the rt-wait query, `docs/PERFORMANCE.md` §9 | 150 |
 | 2 | `core:ui`: `MediaFlight`'s state and arithmetic (rectangles, crop, corner quadrants, the spring with its threshold token, the landing, new rectangles mid-flight), unit-tested, drawn nowhere | 350 |
-| 3 | `core:ui`: the follower's drawing and the stand-in, the build switch, a frame-stepped test of the drawing. First phone measurement: the mask question of decision 5 | 350 |
-| 4 | `core:ui` and `feature:chat`: `mediaOrigin` (bounds, corners, the picture or minithumbnail the bubble draws, overlay layer, the hole), published beside today's modifier under the switch | 300 |
-| 5 | Opening: the host starts the flight at the tap; the scrim; the page follows and takes over; focus on the page; `MediaViewerTransitionTest` steps it | 400 |
+| 3 | `core:ui`: the follower's drawing and the stand-in, the build switch, a frame-stepped test of the drawing | 350 |
+| 4 | `core:ui`, then `feature:chat`: `mediaOrigin` (bounds, corners, the picture or minithumbnail the bubble draws, the hole), published beside today's modifier under the switch | 300 each |
+| 5 | Opening: the host starts the flight at the tap; the scrim; the page follows and takes over; focus on the page; `MediaViewerTransitionTest` steps it. First phone measurement, with decision 5's mask question | 400 |
+| 7 | Closing, in four: touches and focus at once with the live target and the system bars asked back at the start; the two-part draw at the bars and the list pane; the landing, with the screen below kept placed at alpha 0; what the bubble draws over its media riding on the flight | 400 each |
+| 8 | Predictive back and the swipe down write the flight's offset; cancel and commit. Then the close from a zoomed photo | 300 |
 | 6 | The viewer's screen composed in slices; controls, position and neighbours with the first state; the settle gates removed on the new path. Its phone measurement decides the fallback (controls drawn over 50 ms at 120 Hz: the screen kept composed between openings) | 350 |
-| 7 | Closing: touches and focus at once, the screen below kept placed at alpha 0, the live target, the overlay riding, the landing, the system bars asked back at the start, the two-part draw at the bars and the list pane | 400 |
-| 8 | Predictive back and the swipe down write the flight's offset; cancel and commit | 300 |
-| 9 | Video and GIF: the playing frame as the still, `coverSurface`, the surface following the flight on the way back; the low-RAM decode rule; the default flips to `new` | 350 |
+| 9 | Video and GIF: the playing frame as the still, `coverSurface`, the surface following the flight on the way back; the low-RAM decode rule; the bubble's dark-theme dim carried into the flight's first frames; the default flips to `new` | 350 |
 | 10 | The old path deleted (`sharedMediaBounds`, `sharedMediaViewerBounds`, the blended viewport clip, the corner layers, the enter gate and exit hold) with its tests; `docs/DESIGN_SYSTEM.md` §5 and §5.1, `docs/ARCHITECTURE.md` and `docs/PERFORMANCE.md` §9 updated | deletions mostly |
 
-PRs 3 to 9 are stacked where one needs another, with "Depends on #N" at the top.
+PRs 3 to 9 are stacked where one needs another, with "Depends on #N" at the top, in the order of the table: PR 6
+comes after PR 8, once PR 5's phone measurement is in.
 
 ## Consequences
 

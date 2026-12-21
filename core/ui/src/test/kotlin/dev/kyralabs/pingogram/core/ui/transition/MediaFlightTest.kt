@@ -1,0 +1,226 @@
+package dev.kyralabs.pingogram.core.ui.transition
+
+import androidx.compose.runtime.MonotonicFrameClock
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import dev.kyralabs.pingogram.core.ui.theme.ExpressiveMotionScheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.math.abs
+
+/**
+ * A flight opens from its bubble to rest at the viewer within ADR 0053's floor, closes back from wherever the finger
+ * holds it onto the bubble as it is in each frame, lands once, ends Idle, and a close interrupting an opening carries
+ * on from where it was.
+ */
+class MediaFlightTest {
+    private val flight = MediaFlight()
+    private val specs =
+        MediaFlightSpecs(
+            spatial = ExpressiveMotionScheme.defaultSpatialSpec(),
+            scrimIn = ExpressiveMotionScheme.defaultEffectsSpec(),
+            scrimOut = ExpressiveMotionScheme.fastEffectsSpec(),
+        )
+    private val into = MediaFlightFrame()
+    private var bubbleRect: Rect? = BUBBLE.picture
+    private val tops = mutableListOf<Float>()
+    private val phases = mutableListOf<MediaFlightPhase>()
+    private val landings = mutableListOf<Boolean>()
+    private var onFrame: () -> Unit = {}
+
+    @Test
+    fun `a new flight is idle with no scrim and nothing to follow`() {
+        assertEquals(MediaFlightPhase.Idle, flight.phase)
+        assertEquals(0f, flight.scrim)
+        assertFalse(flight.frame(into))
+    }
+
+    @Test
+    fun `opening shows the bubble's frame first, moves in the next, never snaps and rests open at the viewer`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertTrue(MediaFlightPhase.Opening in phases)
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertEquals(1f, flight.scrim)
+        assertTrue(flight.frame(into))
+        assertEquals(VIEWER.picture.top, into.picture.top, 1f)
+        assertEquals(BUBBLE.picture.top, tops.first(), 0.01f)
+        assertTrue(abs(tops[1] - BUBBLE.picture.top) > 1f, "no motion in the second frame: $tops")
+        assertTrue(maxStep() < TRAVEL / 10, "snapped: $tops")
+    }
+
+    @Test
+    fun `a flight of 1500 px rests within 600 ms of frames`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertTrue(tops.size * FRAME_MS <= MAX_REST_MS, "took ${tops.size} frames")
+    }
+
+    @Test
+    fun `closing lands once the picture reaches the bubble then ends idle`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        tops.clear()
+        landings.clear()
+        run { flight.close(specs) }
+
+        val reached = tops.indexOfFirst { it <= BUBBLE.picture.top }
+        assertTrue(reached > 0, "never reached the bubble: $tops")
+        assertEquals(List(tops.size) { it >= reached }, landings)
+        assertTrue(MediaFlightPhase.Closing in phases)
+        assertIdle()
+    }
+
+    @Test
+    fun `a bubble that moves while closing is followed to where it ends`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        tops.clear()
+        onFrame = { if (tops.size == MOVE_AT_FRAME) bubbleRect = BUBBLE.picture.translate(0f, -MOVE) }
+        run { flight.close(specs) }
+
+        assertEquals(BUBBLE.picture.top - MOVE, tops.last(), 1f)
+        assertTrue(maxStep() < MOVE + TRAVEL / 10, "jumped: $tops")
+        assertIdle()
+    }
+
+    @Test
+    fun `a hold moves the viewer's end, a close leaves from it and lands, and the hold is dropped after`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        val hold = MediaFlightHold(Offset(0f, 120f), 0.9f)
+        flight.hold = hold
+        val held = VIEWER.held(hold).picture
+        assertTrue(flight.frame(into))
+        assertEquals(held.top, into.picture.top, 0.01f)
+        assertEquals(held.height, into.picture.height, 0.01f)
+
+        tops.clear()
+        run { flight.close(specs) }
+
+        assertTrue(abs(tops.first() - held.top) < abs(tops.first() - VIEWER.picture.top), "left from $tops")
+        assertEquals(BUBBLE.picture.top, tops.last(), 1f)
+        assertTrue(landings.last())
+        assertEquals(MediaFlightHold.None, flight.hold)
+    }
+
+    @Test
+    fun `without a bubble there is no flight, the flight is open at once and closing ends idle`() {
+        bubbleRect = null
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertEquals(1f, flight.scrim)
+        assertFalse(flight.frame(into))
+        assertTrue(tops.isEmpty())
+
+        run { flight.close(specs) }
+        assertIdle()
+    }
+
+    @Test
+    fun `closing a flight that is not open does nothing and runs no frame`() {
+        run { flight.close(specs) }
+
+        assertTrue(phases.isEmpty())
+        assertIdle()
+    }
+
+    @Test
+    fun `a close that interrupts the opening carries on from where it was and ends at the bubble`() {
+        var openingEnded = false
+        run {
+            launch {
+                flight.open(::bubble, ::viewer, specs)
+                openingEnded = true
+            }
+            launch {
+                while (tops.size < INTERRUPT_AT_FRAME) yield()
+                tops.add(Float.NaN)
+                flight.close(specs)
+            }
+        }
+
+        val at = tops.indexOf(Float.NaN)
+        tops.removeAt(at)
+        assertFalse(openingEnded, "the opening went on to Open")
+        assertTrue(abs(tops[at] - tops[at - 1]) < TRAVEL / 10, "jumped at the close: ${tops[at - 1]} to ${tops[at]}")
+        assertTrue(maxStep() < TRAVEL / 10, "jumped: $tops")
+        assertIdle()
+    }
+
+    private fun bubble() = bubbleRect?.let { MediaFlightEnd(it) }
+
+    private fun viewer() = MediaFlightEnd(VIEWER.picture)
+
+    private fun maxStep() = tops.zipWithNext { a, b -> abs(b - a) }.max()
+
+    private fun assertIdle() {
+        assertEquals(MediaFlightPhase.Idle, flight.phase)
+        assertEquals(0f, flight.scrim)
+        assertFalse(flight.landed)
+        assertFalse(flight.frame(into))
+    }
+
+    private fun run(block: suspend CoroutineScope.() -> Unit) =
+        runTest {
+            val clock =
+                FramesAt120Hz {
+                    phases += flight.phase
+                    landings += flight.landed
+                    if (flight.frame(into)) tops += into.picture.top
+                    onFrame()
+                }
+            withContext(clock) {
+                val display = launch { clock.run() }
+                coroutineScope { block() }
+                display.cancel()
+            }
+        }
+
+    /**
+     * A 120 Hz display's frames, one after another: every animation waiting for a frame gets the same one, and
+     * [afterFrame] runs once each frame has.
+     */
+    private class FramesAt120Hz(
+        private val afterFrame: () -> Unit,
+    ) : MonotonicFrameClock {
+        private val waiting = mutableListOf<(Long) -> Unit>()
+        private var time = 0L
+
+        override suspend fun <R> withFrameNanos(onFrame: (frameTimeNanos: Long) -> R): R =
+            suspendCancellableCoroutine { continuation ->
+                waiting += { if (continuation.isActive) continuation.resumeWith(runCatching { onFrame(it) }) }
+            }
+
+        suspend fun run() {
+            while (true) {
+                yield()
+                if (waiting.isEmpty()) continue
+                time += FRAME_NANOS
+                val frame = waiting.toList()
+                waiting.clear()
+                frame.forEach { it(time) }
+                afterFrame()
+            }
+        }
+    }
+
+    private companion object {
+        const val FRAME_NANOS = 1_000_000_000L / 120
+        const val FRAME_MS = 1000f / 120
+        const val MAX_REST_MS = 600f
+        const val TRAVEL = 1500f
+        const val MOVE = 200f
+        const val MOVE_AT_FRAME = 10
+        const val INTERRUPT_AT_FRAME = 6
+        val BUBBLE = MediaFlightEnd(Rect(0f, 0f, 400f, 300f))
+        val VIEWER = MediaFlightEnd(Rect(100f, TRAVEL, 500f, TRAVEL + 300f))
+    }
+}
