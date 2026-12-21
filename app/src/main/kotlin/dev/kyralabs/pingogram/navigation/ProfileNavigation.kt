@@ -1,7 +1,6 @@
 package dev.kyralabs.pingogram.navigation
 
 import androidx.compose.runtime.State
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
@@ -73,7 +72,8 @@ private fun NavHostController.openChatFromProfile(
     besideList: Boolean,
 ) {
     val below = previousBackStackEntry
-    val isBelow = below?.destination?.hasRoute<ChatRoute>() == true && below.toRoute<ChatRoute>().chatId == chatId
+    val isBelow =
+        below?.destination?.isRoute(ChatRoute.serializer()) == true && below.toRoute<ChatRoute>().chatId == chatId
     if (isBelow) popBackStack() else navigateToChat(chatId, inPane = besideList)
 }
 
