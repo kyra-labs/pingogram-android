@@ -210,7 +210,7 @@ private fun ModeOptions(
     ) { mode ->
         when (mode) {
             EditorMode.Crop -> CropOptions(state, onEvent, enabled = state.problem == null)
-            EditorMode.Draw -> Box(Modifier.fillMaxWidth())
+            EditorMode.Draw -> DrawOptions(state, onEvent, enabled = state.problem == null)
         }
     }
 }

@@ -131,13 +131,13 @@ internal fun MediaViewerScreen(
         val chrome = rememberSaveable(saver = ChromeState.Saver) { ChromeState() }
         val touchExploration = rememberTouchExploration()
         SideEffect { chrome.keptShown = touchExploration }
-        val dismiss = rememberViewerDismissState()
+        val zoom = remember { ZoomState() }
+        val dismiss = rememberViewerDismissState(zoom)
         // Every way out closes the viewer once, however quickly the next one follows (DismissState.dismiss).
         val leave = remember(dismiss, onBack) { { dismiss.dismiss(onBack) } }
         PredictiveBackDismiss(dismiss, onBack)
         FlightFollowsPage(content?.current?.messageId)
         ImmersiveSystemBars(hidden = content != null && !chrome.visible && !isFlightLanding(), appDark = appDark)
-        val zoom = remember { ZoomState() }
         val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
         BoxWithConstraints(modifier.fillMaxSize().viewerKeys(zoom, zoomable = content?.current?.zooms == true, leave)) {
             val height = constraints.maxHeight.toFloat()

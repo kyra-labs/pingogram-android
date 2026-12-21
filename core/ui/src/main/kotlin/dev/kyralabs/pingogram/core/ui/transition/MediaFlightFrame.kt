@@ -15,6 +15,9 @@ internal class MediaFlightFrame {
     /** The part of [picture] that shows: what the picture is cropped to. */
     val visible = MutableRect(0f, 0f, 0f, 0f)
 
+    /** The part of the picture that shows in its bubble: where the flight leaves from and lands. */
+    val origin = MutableRect(0f, 0f, 0f, 0f)
+
     /** The radii of [visible]'s corners: top left, top right, bottom right, bottom left. */
     val corners = FloatArray(MEDIA_FLIGHT_CORNERS)
 
@@ -29,6 +32,7 @@ internal class MediaFlightFrame {
     ) {
         picture.setLerp(bubble.picture, viewer.picture, progress)
         visible.setLerp(bubble.visible, viewer.visible, progress)
+        origin.set(bubble.visible.left, bubble.visible.top, bubble.visible.right, bubble.visible.bottom)
         val within = progress.coerceIn(0f, 1f)
         corners[TOP_LEFT] = lerp(bubble.corners.topLeft, viewer.corners.topLeft, within)
         corners[TOP_RIGHT] = lerp(bubble.corners.topRight, viewer.corners.topRight, within)

@@ -189,7 +189,7 @@ private fun ToolIcon(
 /** The connected group's shapes for the button at [index] of [count]: round outer ends, squarer inner ones. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun connectedShapes(
+internal fun connectedShapes(
     index: Int,
     count: Int,
 ): ToggleButtonShapes =

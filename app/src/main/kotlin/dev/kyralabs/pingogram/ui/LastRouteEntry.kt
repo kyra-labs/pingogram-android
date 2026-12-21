@@ -4,7 +4,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
-import androidx.navigation.NavDestination.Companion.hasRoute
+import dev.kyralabs.pingogram.navigation.isRoute
+import kotlinx.serialization.KSerializer
 
 /**
  * The last entry of one route seen as the current destination: that route can be on the back stack only until the entry
@@ -30,5 +31,5 @@ internal class LastRouteEntry(
     }
 }
 
-/** A [LastRouteEntry] for route [T]. */
-internal inline fun <reified T : Any> lastRouteEntry(): LastRouteEntry = LastRouteEntry { it.hasRoute<T>() }
+/** A [LastRouteEntry] for the route of [serializer], e.g. `SearchRoute.serializer()`. */
+internal fun lastRouteEntry(serializer: KSerializer<*>): LastRouteEntry = LastRouteEntry { it.isRoute(serializer) }

@@ -21,6 +21,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - The button that transcribes a voice message, a bot's Mini App button and a bot command's fill-in arrow use
   Material's own symbols.
+- In dark theme, settings cards now stand out from the page.
 - Emoji suggestions after ":" also match words in the language your keyboard types in now, first, even when the app
   is set to another language; a keyboard that does not say its language leaves them in your languages, as before.
 - Scheduled messages: a tapped link that leaves Pingogram asks first with its full address, as in the chat, and a

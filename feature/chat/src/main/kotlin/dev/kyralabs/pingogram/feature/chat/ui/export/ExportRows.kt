@@ -152,12 +152,16 @@ internal fun ExportRadioRow(
     }
 }
 
-/** The rows' colors: the segmented list item's on `surface`, or `surfaceContainer` with AMOLED black. */
+/** The rows' colors: the segmented list item's on `surfaceBright`, or `surfaceContainer` with AMOLED black. */
 @Composable
 internal fun exportRowColors(contentColor: Color = Color.Unspecified): ListItemColors =
     ListItemDefaults.segmentedColors(
         containerColor =
-            if (isAmoledBlack()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
+            if (isAmoledBlack()) {
+                MaterialTheme.colorScheme.surfaceContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceBright
+            },
         contentColor = contentColor,
     )
 

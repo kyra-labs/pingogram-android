@@ -9,7 +9,6 @@ import androidx.navigation.FloatingWindow
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navOptions
@@ -27,7 +26,8 @@ import dev.kyralabs.pingogram.core.navigation.StoryViewerRoute
 import dev.kyralabs.pingogram.feature.auth.navigation.navigateToAuth
 
 /** Whether this destination belongs to the signed-in app, [MainGraph]. */
-internal fun NavDestination?.isInMainGraph(): Boolean = this?.hierarchy?.any { it.hasRoute<MainGraph>() } == true
+internal fun NavDestination?.isInMainGraph(): Boolean =
+    this?.hierarchy?.any { it.isRoute(MainGraph.serializer()) } == true
 
 /**
  * Whether this destination of the signed-in app takes the whole window, without the navigation bar or rail: the media
@@ -35,22 +35,22 @@ internal fun NavDestination?.isInMainGraph(): Boolean = this?.hierarchy?.any { i
  * sticker, [MakeStickerRoute], editing a photo, [PhotoEditorRoute], the QR code scanner, [QrScannerRoute], and a bot's
  * Mini App, [MiniAppRoute].
  */
-internal fun NavDestination?.isFullScreen(): Boolean = this != null && FULL_SCREEN.any { route -> hasRoute(route) }
+internal fun NavDestination?.isFullScreen(): Boolean = this != null && FULL_SCREEN.any { route -> isRoute(route) }
 
 /** The destinations [isFullScreen] names. */
 private val FULL_SCREEN =
     listOf(
-        MediaViewerRoute::class,
-        StoryViewerRoute::class,
-        NewStoryRoute::class,
-        MakeStickerRoute::class,
-        PhotoEditorRoute::class,
-        QrScannerRoute::class,
-        MiniAppRoute::class,
+        MediaViewerRoute.serializer(),
+        StoryViewerRoute.serializer(),
+        NewStoryRoute.serializer(),
+        MakeStickerRoute.serializer(),
+        PhotoEditorRoute.serializer(),
+        QrScannerRoute.serializer(),
+        MiniAppRoute.serializer(),
     )
 
 /** Whether this destination is the login flow, [AuthRoute]. */
-internal fun NavDestination?.isAuth(): Boolean = this?.hasRoute<AuthRoute>() == true
+internal fun NavDestination?.isAuth(): Boolean = this?.isRoute(AuthRoute.serializer()) == true
 
 /** Replaces the whole back stack with the main graph, after logging in: Back leaves the app from there. */
 internal fun NavController.navigateToMainGraph() {
@@ -83,7 +83,8 @@ internal fun NavController.showMessageInChat(
 ) {
     if (currentDestination.isFullScreen()) popBackStack()
     val below = currentBackStackEntry
-    val sameChat = below?.destination?.hasRoute<ChatRoute>() == true && below.toRoute<ChatRoute>().chatId == chatId
+    val sameChat =
+        below?.destination?.isRoute(ChatRoute.serializer()) == true && below.toRoute<ChatRoute>().chatId == chatId
     navigate(ChatRoute(chatId, messageId)) {
         if (sameChat) popUpTo<ChatRoute> { inclusive = true }
     }
