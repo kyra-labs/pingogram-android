@@ -102,6 +102,24 @@ class FilePhotoDrawingRepositoryTest {
             assertTrue(directory.list().isNullOrEmpty())
         }
 
+    @Test
+    fun `a write that fails leaves no temporary file, and discarding deletes one left`() =
+        scope.runTest {
+            val name = PhotoDrawingRepository.newName()
+            // A folder where the drawing goes, with a file in it, cannot be replaced.
+            directory.resolve(name).mkdirs()
+            directory.resolve(name).resolve("in the way").writeText("")
+
+            assertEquals(Outcome.Failure(DomainError.FileUnavailable), drawings.keep(name, strokes))
+            assertFalse(directory.resolve("$name.tmp").exists())
+
+            val other = PhotoDrawingRepository.newName()
+            directory.resolve("$other.tmp").writeText("half")
+            drawings.discard(other)
+            testScheduler.advanceUntilIdle()
+            assertFalse(directory.resolve("$other.tmp").exists())
+        }
+
     private companion object {
         const val RED = 0xFFE53935.toInt()
         const val YELLOW = 0xFFFDD835.toInt()
