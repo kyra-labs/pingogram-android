@@ -94,16 +94,15 @@ class MediaFlight {
     var landed by mutableStateOf(false)
         private set
 
-    /** The scrim's alpha. */
-    val scrim: Float get() = scrimAlpha.value
+    /** The scrim's alpha: the flight's own, less what the finger's [hold] takes of it. */
+    val scrim: Float get() = scrimAlpha.value * hold.scrim
 
     /**
      * Whether the viewer hides what is below it: always while no media is [away] (it came in as any overlay), else
-     * only once the flight is open under a full scrim. Until then the screen below shows through the flight.
+     * only once the flight is open under a full scrim. Until then, and while the finger's [hold] takes of the
+     * scrim, the screen below shows through the flight.
      */
-    val coversBelow: Boolean by derivedStateOf {
-        away == null || (phase == MediaFlightPhase.Open && scrimAlpha.value >= 1f)
-    }
+    val coversBelow: Boolean by derivedStateOf { away == null || (phase == MediaFlightPhase.Open && scrim >= 1f) }
 
     /**
      * Whether a media on its way back has left the screen below uncovered: the scrim is gone, though the spring has
@@ -115,7 +114,7 @@ class MediaFlight {
     val arrived: Boolean get() = away == null || phase == MediaFlightPhase.Open
 
     /** The alpha of the viewer's controls: the scrim's while a media is [away], so they come in with it; else 1. */
-    val fade: Float get() = if (away == null) 1f else scrimAlpha.value
+    val fade: Float get() = if (away == null) 1f else scrim
 
     /**
      * Sends [key]'s media off to the viewer, in the caller's frame. False, and nothing changed, without
@@ -175,9 +174,10 @@ class MediaFlight {
 
     /**
      * Flies back to the bubble, from where the finger holds the photo, and returns [MediaFlightPhase.Idle]. It starts
-     * at the speed the flight has, so a close that interrupts an opening turns round without a jolt, plus
-     * [initialVelocity] (in progress per second). Without a bubble to land on only the scrim fades out. A flight that
-     * is not open has nothing to close; interrupted by an [open], it leaves the flight to that opening.
+     * at the speed the flight has, so a close that interrupts an opening turns round without a jolt, plus the
+     * velocity the finger let go at and [initialVelocity] (in progress per second). Without a bubble to land on only
+     * the scrim fades out. A flight that is not open has nothing to close; interrupted by an [open], it leaves the
+     * flight to that opening.
      */
     suspend fun close(
         specs: MediaFlightSpecs,
@@ -189,14 +189,21 @@ class MediaFlight {
         untilInterrupted(run) {
             coroutineScope {
                 launch { scrimAlpha.animateTo(0f, specs.scrimOut) }
-                val travel = travel
-                if (travel == null) {
+                val from = bubble()
+                val to = viewer()?.held(hold)
+                if (from == null || to == null) {
                     // Nothing flies: an opening that interrupts this fade leaves from the bubble.
                     progress.snapTo(0f)
                 } else {
-                    val spring = mediaFlightSpec(specs.spatial, travel)
-                    progress.animateTo(0f, spring, progress.velocity + initialVelocity) {
-                        if (value <= 0f) landed = true
+                    val spring = mediaFlightSpec(specs.spatial, mediaFlightTravel(from, to))
+                    val velocity = progress.velocity + initialVelocity + hold.thrownTowards(from, to)
+                    progress.animateTo(0f, spring, velocity) {
+                        if (value <= 0f && !landed) {
+                            // From here the bubble's very picture flies, where it has one: the flight's last frames
+                            // and the bubble, which draws its own again, are the same pixels.
+                            landed = true
+                            away?.let(::originPicture)?.let { still = it }
+                        }
                     }
                 }
             }

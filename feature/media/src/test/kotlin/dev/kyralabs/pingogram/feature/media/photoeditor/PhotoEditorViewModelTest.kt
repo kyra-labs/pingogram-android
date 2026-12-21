@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.feature.media.photoeditor
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -15,9 +17,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The photo editor's steps: crop, ratios, turns, flips and reset, undone and redone, kept across process death; leaving
- * at once without changes and asking first with them; "Done" handing the edit back. Robolectric, for the bundles the
- * steps are saved as.
+ * The photo editor's steps: crop, ratios, turns, flips, lines and reset, undone and redone, kept across process death;
+ * leaving at once without changes and asking first with them; "Done" handing the edit back. Robolectric, for the
+ * bundles the steps are saved as.
  */
 @RunWith(RobolectricTestRunner::class)
 class PhotoEditorViewModelTest {
@@ -149,6 +151,37 @@ class PhotoEditorViewModelTest {
         assertEquals(PhotoProblem.Missing, viewModel.uiState.value.problem)
     }
 
+    @Test
+    fun `lines drawn, erased and cleared are steps to undo, and the drawing settings come back`() {
+        viewModel.onEvent(PhotoEditorEvent.ChooseTool(DrawTool.Marker))
+        viewModel.onEvent(PhotoEditorEvent.ChooseInk(Ink.Yellow))
+        viewModel.onEvent(PhotoEditorEvent.ChooseSize(3))
+        viewModel.onEvent(PhotoEditorEvent.Drew(LINE))
+        viewModel.onEvent(PhotoEditorEvent.Drew(DOT))
+        assertEquals(listOf(LINE, DOT), viewModel.uiState.value.edit.strokes)
+        assertTrue(viewModel.uiState.value.changed)
+
+        viewModel.onEvent(PhotoEditorEvent.Erased(setOf(0)))
+        assertEquals(listOf(DOT), viewModel.uiState.value.edit.strokes)
+        viewModel.onEvent(PhotoEditorEvent.Undo)
+        assertEquals(listOf(LINE, DOT), viewModel.uiState.value.edit.strokes)
+
+        viewModel.onEvent(PhotoEditorEvent.ClearDrawing)
+        assertEquals(emptyList<PhotoStroke>(), viewModel.uiState.value.edit.strokes)
+        viewModel.onEvent(PhotoEditorEvent.Undo)
+        assertEquals(listOf(LINE, DOT), viewModel.uiState.value.edit.strokes)
+
+        assertEquals(DrawSettings(DrawTool.Marker, Ink.Yellow, size = 3), editor().uiState.value.drawing)
+    }
+
+    @Test
+    fun `erasing nothing and clearing no lines are no steps`() {
+        viewModel.onEvent(PhotoEditorEvent.Erased(emptySet()))
+        viewModel.onEvent(PhotoEditorEvent.ClearDrawing)
+
+        assertFalse(viewModel.uiState.value.canUndo)
+    }
+
     private fun editor() = PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), handle)
 
     private fun assertCrop(
@@ -162,6 +195,9 @@ class PhotoEditorViewModelTest {
     }
 
     private companion object {
+        val LINE =
+            PhotoStroke(StrokeTool.Marker, color = -256, width = 0.03f, points = floatArrayOf(0.1f, 0.1f, 0.5f, 0.6f))
+        val DOT = PhotoStroke(StrokeTool.Pen, color = -1, width = 0.01f, points = floatArrayOf(0.4f, 0.4f))
         const val PATH = "/uploads/1/photo.jpg"
         const val TOLERANCE = 1e-4f
         val FRAME = CropRect(0.1f, 0.2f, 0.8f, 0.9f)

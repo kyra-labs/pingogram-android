@@ -86,3 +86,27 @@ internal fun Modifier.landingOut(shift: MediaPageShift): Modifier =
 
 /** Farther than any window is wide, and small enough that positions keep a fraction of a pixel. */
 private const val LANDING_SHIFT_PX = 1 shl 16
+
+/**
+ * The screen below while the overlay over it hides it ([cover]): not placed, as under any overlay. Where that overlay
+ * is the only one and the host's flight carried it in ([flown], the overlay), placed still and drawn at alpha 0, so
+ * the media's way back uncovers it with nothing to lay out or record again.
+ */
+internal fun Modifier.belowCovered(
+    cover: OverlayCover?,
+    flown: NavBackStackEntry?,
+    navigator: OverlayNavigator,
+): Modifier {
+    val unplaced = { !navigator.belowPlaced(cover, flown) }
+    if (flown == null) return placedUnless(unplaced)
+    return placedUnless(unplaced).drawnUnless { cover?.hidesBelow == true && navigator.carriage(flown) != null }
+}
+
+/**
+ * Whether the screen below [cover] is placed: always, unless the overlay hides it, and even then under the one
+ * overlay the flight carried in ([flown]). Its bubbles are a flight's ends only while it is.
+ */
+internal fun OverlayNavigator.belowPlaced(
+    cover: OverlayCover?,
+    flown: NavBackStackEntry?,
+): Boolean = cover?.hidesBelow != true || (flown != null && carriage(flown) != null)

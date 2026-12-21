@@ -197,6 +197,35 @@ abstract class MediaViewerTransitionScaffold {
         composeRule.mainClock.autoAdvance = false
     }
 
+    /** The conversation with its photo flown to the viewer, resting open. */
+    protected fun showFlownViewer(flight: MediaFlight) {
+        showConversation(flight)
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
+        check(flight.phase == MediaFlightPhase.Open) { "the flight did not open" }
+    }
+
+    /** Steps frames, recording the flight's scrim in [scrims], until [until] holds, for at most [OPEN_FRAMES]. */
+    protected fun flightFrames(
+        flight: MediaFlight,
+        scrims: MutableList<Float>,
+        until: () -> Boolean,
+        limit: Int = OPEN_FRAMES,
+    ) {
+        var count = 0
+        while (!until() && count < limit) {
+            frames(1)
+            scrims += flight.scrim
+            count++
+        }
+    }
+
+    /** Whether the conversation is back: on the chat, the flight over, the viewer gone. */
+    protected fun conversationBack(flight: MediaFlight): Boolean =
+        navController.currentDestination?.hasRoute<ChatsRoute>() == true &&
+            flight.away == null &&
+            flight.phase == MediaFlightPhase.Idle
+
     protected fun bubbleNodes(): Int = composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().size
 
     /** The photos' nodes in the conversation's bubbles, where they are laid out (on their way, during a transform). */

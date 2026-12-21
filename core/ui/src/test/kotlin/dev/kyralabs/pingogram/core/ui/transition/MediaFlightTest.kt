@@ -20,7 +20,8 @@ import kotlin.math.abs
 /**
  * A flight opens from its bubble to rest at the viewer within ADR 0053's floor, closes back from wherever the finger
  * holds it onto the bubble as it is in each frame, lands once, ends Idle, and a close interrupting an opening carries
- * on from where it was.
+ * on from where it was. The scrim is the flight's alpha times what the hold leaves of it, and a close leaves with the
+ * part of the finger's velocity that points at the bubble.
  */
 class MediaFlightTest {
     private val flight = MediaFlight()
@@ -33,9 +34,9 @@ class MediaFlightTest {
     private val into = MediaFlightFrame()
     private var bubbleRect: Rect? = BUBBLE.picture
     private val tops = mutableListOf<Float>()
+    private val scrims = mutableListOf<Float>()
     private val phases = mutableListOf<MediaFlightPhase>()
     private val landings = mutableListOf<Boolean>()
-    private val scrims = mutableListOf<Float>()
     private val covers = mutableListOf<Boolean>()
     private val arrivals = mutableListOf<Boolean>()
     private val uncovereds = mutableListOf<Boolean>()
@@ -289,6 +290,114 @@ class MediaFlightTest {
         assertFalse(flight.uncovered)
     }
 
+    @Test
+    fun `the scrim is the flight's alpha times the hold's`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        assertEquals(1f, flight.scrim)
+
+        flight.hold = MediaFlightHold(Offset.Zero, 1f, scrim = 0.25f)
+        assertEquals(0.25f, flight.scrim, 0.001f)
+        flight.hold = MediaFlightHold(Offset(0f, 40f), 0.95f, scrim = 0.6f)
+        assertEquals(0.6f, flight.scrim, 0.001f)
+        flight.hold = MediaFlightHold.None
+        assertEquals(1f, flight.scrim)
+    }
+
+    @Test
+    fun `the controls fade is 1 with nothing away and the held scrim with something away`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        flight.hold = MediaFlightHold(Offset.Zero, 1f, scrim = 0.25f)
+
+        assertEquals(1f, flight.fade)
+
+        flight.away = KEY
+        assertEquals(0.25f, flight.fade, 0.001f)
+        flight.hold = MediaFlightHold.None
+        assertEquals(1f, flight.fade, 0.001f)
+    }
+
+    @Test
+    fun `a close from a throw towards the bubble is farther along in its first frames than one without`() {
+        val plain = closeTops(MediaFlightHold.None)
+        val thrown = closeTops(MediaFlightHold(Offset.Zero, 1f, velocity = Offset(0f, -THROW)))
+
+        val ahead = (1..THROWN_FRAMES).all { thrown[it] < plain[it] - 1f }
+        assertTrue(ahead, "thrown ${thrown.take(5)}, plain ${plain.take(5)}")
+        assertEquals(BUBBLE.picture.top, thrown.last(), 1f)
+    }
+
+    @Test
+    fun `a close from a throw away from the bubble is exactly a close without one`() {
+        val plain = closeTops(MediaFlightHold.None)
+        val thrown = closeTops(MediaFlightHold(Offset.Zero, 1f, velocity = Offset(0f, THROW)))
+
+        assertEquals(plain, thrown)
+    }
+
+    @Test
+    fun `a close adds the throw to the velocity it is given`() {
+        val given = closeTops(MediaFlightHold.None, initialVelocity = -1f)
+        val both = closeTops(MediaFlightHold(Offset.Zero, 1f, velocity = Offset(0f, -THROW)), initialVelocity = -1f)
+        val thrown = closeTops(MediaFlightHold(Offset.Zero, 1f, velocity = Offset(0f, -THROW)))
+
+        assertTrue(both[1] < given[1] - 1f, "both ${both.take(4)}, given ${given.take(4)}")
+        assertTrue(both[1] < thrown[1] - 1f, "both ${both.take(4)}, thrown ${thrown.take(4)}")
+    }
+
+    @Test
+    fun `a close from a thrown hold with nothing to interrupt lands once and ends idle`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        flight.hold = MediaFlightHold(Offset(0f, 120f), 0.9f, scrim = HELD_SCRIM, velocity = Offset(0f, -THROW))
+        tops.clear()
+        landings.clear()
+        run { flight.close(specs) }
+
+        val reached = tops.indexOfFirst { it <= BUBBLE.picture.top }
+        assertTrue(reached > 0, "never reached the bubble: $tops")
+        assertEquals(List(tops.size) { it >= reached }, landings)
+        assertIdle()
+    }
+
+    @Test
+    fun `what is below is covered again when the hold lets go of the scrim`() {
+        flight.away = KEY
+        run { flight.open(::bubble, ::viewer, specs) }
+        assertTrue(flight.coversBelow)
+
+        flight.hold = MediaFlightHold(Offset(0f, 40f), 0.95f, scrim = 0.6f)
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertFalse(flight.coversBelow, "covering under a held scrim of ${flight.scrim}")
+
+        flight.hold = MediaFlightHold.None
+        assertEquals(1f, flight.scrim)
+        assertTrue(flight.coversBelow)
+    }
+
+    @Test
+    fun `a close from a held scrim starts at the held value, never rises and ends at nothing`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        flight.hold = MediaFlightHold(Offset(0f, 120f), 0.9f, scrim = HELD_SCRIM)
+        scrims.clear()
+        run { flight.close(specs) }
+
+        assertEquals(HELD_SCRIM, scrims.first(), 0.01f)
+        assertTrue(scrims.zipWithNext().all { (a, b) -> b <= a + 0.0001f }, "the scrim rose: $scrims")
+        assertEquals(0f, scrims.last())
+        assertEquals(0f, flight.scrim)
+    }
+
+    /** The picture's top in each frame of a close from [hold], after the flight has opened to rest. */
+    private fun closeTops(
+        hold: MediaFlightHold,
+        initialVelocity: Float = 0f,
+    ): List<Float> {
+        run { flight.open(::bubble, ::viewer, specs) }
+        flight.hold = hold
+        tops.clear()
+        run { flight.close(specs, initialVelocity) }
+        return tops.toList()
+    }
+
     private fun bubble() = bubbleRect?.let { MediaFlightEnd(it) }
 
     private fun viewer() = MediaFlightEnd(VIEWER.picture)
@@ -358,6 +467,9 @@ class MediaFlightTest {
         const val MOVE = 200f
         const val MOVE_AT_FRAME = 10
         const val INTERRUPT_AT_FRAME = 6
+        const val THROW = 3000f
+        const val THROWN_FRAMES = 3
+        const val HELD_SCRIM = 0.5f
         val KEY = MediaFlightKey(1L, 7L)
         val BUBBLE = MediaFlightEnd(Rect(0f, 0f, 400f, 300f))
         val VIEWER = MediaFlightEnd(Rect(100f, TRAVEL, 500f, TRAVEL + 300f))

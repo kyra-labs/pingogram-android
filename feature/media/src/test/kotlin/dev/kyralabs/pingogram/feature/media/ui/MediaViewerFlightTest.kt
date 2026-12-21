@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -26,10 +27,12 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -47,6 +50,7 @@ import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightEnd
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightSpecs
@@ -73,25 +77,19 @@ import kotlin.math.abs
 
 /**
  * The viewer's side of a media's flight (`docs/adr/0053-media-viewer-flight.md`): the screen draws no scrim of its own
- * while a media is away, and the page, fitted in the viewer, is where the flight ends and takes it over.
+ * while a media is away, and the page, fitted in the viewer, is where the flight ends and takes it over. A swipe on a
+ * viewer that rests open writes the finger's hold to the flight, which springs back to none on a short swipe and stays
+ * where it was let go on one that closes the viewer.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = COMPACT)
-class MediaViewerFlightTest {
-    @get:Rule(order = 0)
-    val componentActivity = ComponentActivityRegistration()
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
-
-    private val flight = MediaFlight()
+class MediaViewerFlightTest : MediaViewerFlightScene() {
     private val specs =
         MediaFlightSpecs(
             spring(),
             spring(),
             spring(),
         )
-    private lateinit var navController: NavHostController
 
     private var content by mutableStateOf<MediaViewerUiState>(MediaPreviewData.photo)
     private lateinit var scope: CoroutineScope
@@ -112,8 +110,6 @@ class MediaViewerFlightTest {
         }
         composeRule.waitForIdle()
     }
-
-    private fun pixels(): PixelMap = composeRule.onRoot().captureToImage().toPixelMap()
 
     private fun PixelMap.isBackdropAt(
         x: Int,
@@ -248,59 +244,6 @@ class MediaViewerFlightTest {
         assertNull(flight.still)
     }
 
-    private fun showOverlay(
-        viewer: @Composable () -> Unit = {
-            MediaViewerScreen(
-                state = MediaPreviewData.photo,
-                onEvent = {},
-                onBack = {},
-            )
-        },
-    ) {
-        val bubble =
-            ImageBitmap(PICTURE_SIZE, PICTURE_SIZE).also {
-                val paint = Paint().apply { color = Color.Red }
-                Canvas(it).drawRect(0f, 0f, PICTURE_SIZE.toFloat(), PICTURE_SIZE.toFloat(), paint)
-            }
-        composeRule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true, LocalMediaFlightChat provides CHAT) {
-                PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
-                    PreviewImages {
-                        val controller = rememberNavController().also { navController = it }
-                        val overlays = rememberOverlayNavigator(controller)
-                        OverlayHost(overlays, flight = flight) {
-                            NavHost(controller, startDestination = ChatsRoute) {
-                                composable<ChatsRoute> {
-                                    Box(Modifier.fillMaxSize()) {
-                                        Box(
-                                            Modifier
-                                                .offset(BUBBLE_OFFSET.dp, BUBBLE_OFFSET.dp)
-                                                .size(BUBBLE_SIZE.dp)
-                                                .mediaOrigin(MESSAGE, RoundedCornerShape(BUBBLE_CORNER.dp)),
-                                        ) {
-                                            Box(Modifier.fillMaxSize().mediaOriginPicture { bubble })
-                                        }
-                                    }
-                                }
-                                overlay<MediaViewerRoute>(
-                                    media = {
-                                        it.toRoute<MediaViewerRoute>().let { r ->
-                                            MediaFlightKey(r.chatId, r.messageId)
-                                        }
-                                    },
-                                ) {
-                                    viewer()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        composeRule.waitForIdle()
-        composeRule.mainClock.autoAdvance = false
-    }
-
     @Test
     fun `a flight from a bubble to the viewer's page is taken over by the page and ends open`() {
         showOverlay()
@@ -344,24 +287,6 @@ class MediaViewerFlightTest {
 
     /** Whether the follower is composed: it is put in once the flight is open, as the viewer's page is swiped. */
     private var followerOn by mutableStateOf(false)
-
-    private fun openViewer() {
-        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = CHAT, messageId = MESSAGE)) }
-    }
-
-    private fun frame() {
-        composeRule.mainClock.advanceTimeByFrame()
-        pixels()
-    }
-
-    private fun framesUntil(done: () -> Boolean) {
-        var frames = 0
-        while (!done() && frames < MAX_FRAMES) {
-            frame()
-            frames++
-        }
-        assertTrue("not done after $frames frames", frames < MAX_FRAMES)
-    }
 
     private fun showFollower() = showOverlay(viewer = { FlightFollowsPage(follows) })
 
@@ -516,7 +441,91 @@ class MediaViewerFlightTest {
         assertTrue(samples.any { it.third })
     }
 
+    private var backs = 0
+
+    /** A viewer that rests open on its flight, whose back is counted in [backs]. */
+    private fun restOpen() {
+        showOverlay(viewer = { MediaViewerScreen(state = MediaPreviewData.photo, onEvent = {}, onBack = { backs++ }) })
+        openViewer()
+        framesUntil { flight.phase == MediaFlightPhase.Open }
+        frame()
+        assertEquals(FLOWN_KEY, flight.away)
+    }
+
+    /** Swipes down by [fraction] of the screen's height slowly enough not to be a fling, and holds there. */
+    private fun TouchInjectionScope.dragDown(fraction: Float) {
+        down(center)
+        val steps = DRAG_STEPS
+        repeat(steps) { moveBy(Offset(0f, height * fraction / steps), delayMillis = DRAG_STEP_MS) }
+    }
+
+    @Test
+    fun `a swipe down on a flown viewer writes the finger's hold to the flight as it moves`() {
+        restOpen()
+        assertEquals(MediaFlightHold.None, flight.hold)
+
+        composeRule.onRoot().performTouchInput { dragDown(SHORT_DRAG) }
+        frame()
+
+        val first = flight.hold
+        assertTrue("the offset did not follow the drag: $first", first.offset.y > 0f)
+        assertTrue("the scrim did not fade: $first", first.scrim < 1f && flight.scrim < 1f)
+        assertEquals(1f, first.scale, 0f)
+        composeRule.onRoot().performTouchInput { moveBy(Offset(0f, 2 * viewConfiguration.touchSlop)) }
+        frame()
+        assertTrue("the hold did not move on: ${flight.hold}", flight.hold.offset.y > first.offset.y)
+        assertTrue("the scrim rose: ${flight.hold}", flight.hold.scrim < first.scrim)
+        assertEquals(flight.hold.scrim, flight.fade, 0.0001f)
+    }
+
+    @Test
+    fun `a short swipe springs the hold back to none and keeps the viewer open`() {
+        restOpen()
+        composeRule.onRoot().performTouchInput {
+            dragDown(SHORT_DRAG)
+            advanceEventTime(RELEASE_WAIT_MS)
+            up()
+        }
+        frame()
+        assertTrue("never held: ${flight.hold}", flight.hold.offset.y > 0f || flight.hold.moves)
+
+        framesUntil { flight.hold == MediaFlightHold.None }
+
+        assertEquals(0, backs)
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertEquals(FLOWN_KEY, flight.away)
+        assertEquals(1f, flight.scrim, 0f)
+    }
+
+    @Test
+    fun `a swipe past the threshold closes the viewer once and leaves the hold where it was let go`() {
+        restOpen()
+        composeRule.onRoot().performTouchInput { dragDown(FAR_DRAG) }
+        frame()
+        val dragged = flight.hold
+        assertTrue("not far enough: $dragged", dragged.scrim < 1f)
+        composeRule.onRoot().performTouchInput {
+            advanceEventTime(RELEASE_WAIT_MS)
+            up()
+        }
+        repeat(2) { frame() }
+
+        assertEquals(1, backs)
+        assertEquals(dragged.offset.y, flight.hold.offset.y, 0.5f)
+        assertEquals(dragged.scale, flight.hold.scale, 0f)
+        assertEquals(dragged.scrim, flight.hold.scrim, 0.0001f)
+        repeat(SETTLE_FRAMES) { frame() }
+        assertEquals(1, backs)
+        assertEquals(dragged.offset.y, flight.hold.offset.y, 0.5f)
+    }
+
     private companion object {
+        const val SHORT_DRAG = 0.08f
+        const val FAR_DRAG = 0.4f
+        const val DRAG_STEPS = 4
+        const val DRAG_STEP_MS = 200L
+        const val RELEASE_WAIT_MS = 500L
+        const val SETTLE_FRAMES = 10
         const val PAGE_SIZE = 100
         const val HALF = 0.5f
         const val FROM = 20f
@@ -525,21 +534,13 @@ class MediaViewerFlightTest {
 
         /** The first drawn frame finds the page ready; the next one has the hand-over. */
         const val TAKE_OVER_FRAMES = 2
-        const val MESSAGE = 1L
         const val OTHER_MESSAGE = 2L
-        const val CHAT = 3L
         val KEY = MediaFlightKey(0L, MESSAGE)
-        val FLOWN_KEY = MediaFlightKey(CHAT, MESSAGE)
         val OTHER_FLOWN_KEY = MediaFlightKey(CHAT, OTHER_MESSAGE)
 
         // Between the top bar and the photo, which is as wide as the screen.
         const val ABOVE_PHOTO = 5
         const val TOLERANCE = 0.02f
-        const val PICTURE_SIZE = 16
-        const val BUBBLE_OFFSET = 24
-        const val BUBBLE_SIZE = 120
-        const val BUBBLE_CORNER = 12
-        const val MAX_FRAMES = 300
         val BACKDROP = Color.Magenta
     }
 }

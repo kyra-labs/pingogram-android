@@ -262,6 +262,7 @@ private fun NavGraphBuilder.mainGraph(
         chatFolderInvite(navController)
         oauthLogin(navController)
         mediaViewer(navController)
+        photoEditor(navController)
         stories(navController, shares)
         share(navController)
         // A Conversation widget's "Choose a chat" (board 33), a sheet above whatever shows.

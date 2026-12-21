@@ -2,17 +2,21 @@ package dev.kyralabs.pingogram.core.ui.transition
 
 import android.os.Looper
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PixelMap
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import kotlin.math.abs
 
 /**
  * `flight.land` through a [MediaFlightHost]'s driver (`docs/adr/0053-media-viewer-flight.md`, decision 4): the media
@@ -182,7 +186,9 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
         stepToLanding { pixels ->
             if (flight.phase == MediaFlightPhase.Closing) {
                 val flying = flyingNow()
-                pixels.assertAt(flying.center.x.toInt(), flying.center.y.toInt(), PAGE_COLOUR)
+                // From the landing on, the bubble's own picture flies in the page's place.
+                val flown = if (flight.landed) BUBBLE_PICTURE else PAGE_COLOUR
+                pixels.assertAt(flying.center.x.toInt(), flying.center.y.toInt(), flown)
                 val outside = outsideFlying(flying)
                 if (outside != null) {
                     pixels.assertNotAt(outside.first, outside.second, PAGE_COLOUR)
@@ -232,6 +238,162 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
         }
     }
 
+    /** What one frame of a closing flight showed: its pixels, the flight's state after it, and its rectangle. */
+    private class ClosingFrame(
+        val pixels: PixelMap,
+        val landed: Boolean,
+        val still: ImageBitmap?,
+        val flying: Rect?,
+    )
+
+    /** Every frame from the call of `land` to the one in which the flight ended, the last. */
+    private fun closingFrames(): List<ClosingFrame> {
+        val frames = mutableListOf<ClosingFrame>()
+        stepUntil({ landed > 0 }) {
+            val closing = flight.phase == MediaFlightPhase.Closing
+            frames += ClosingFrame(it, flight.landed, flight.still, if (closing) flyingNow() else null)
+        }
+        return frames
+    }
+
+    /** The index of the first frame in which the flight had reached the bubble, with a frame before and after it. */
+    private fun List<ClosingFrame>.landingIndex(): Int {
+        val index = indexOfFirst { it.landed }
+        assertTrue("never landed: ${map { it.landed }}", index > 0)
+        assertTrue("no frame between the landing and the end", index < size - 1)
+        return index
+    }
+
+    private fun PixelMap.assertNoneOf(colour: Color) {
+        for (x in 0 until SCENE_WIDTH step GRID) {
+            for (y in 0 until SCENE_HEIGHT step GRID) assertNotAt(x, y, colour)
+        }
+    }
+
+    @Test
+    fun `when the page has flown the bubble's picture becomes the still in the frame it lands and stays to the end`() {
+        open()
+        land()
+
+        val frames = closingFrames()
+        val first = frames.landingIndex()
+
+        assertTrue(frames.subList(0, first).all { it.still == null })
+        val picture = checkNotNull(flight.originPicture(KEY))
+        assertSame(bubblePicture, picture)
+        frames.subList(first, frames.size - 1).forEach { assertSame(picture, it.still) }
+        assertNull(frames.last().still)
+        assertNull(flight.still)
+        assertFalse(flight.landed)
+    }
+
+    @Test
+    fun `from the landing the bubble's picture is drawn at the flight's rectangle and nothing of the page is`() {
+        open()
+        land()
+
+        val frames = closingFrames()
+        val first = frames.landingIndex()
+
+        frames.subList(0, first).forEach { frame ->
+            val centre = checkNotNull(frame.flying).center
+            frame.pixels.assertAt(centre.x.toInt(), centre.y.toInt(), PAGE_COLOUR)
+        }
+        frames.subList(first, frames.size - 1).forEach { frame ->
+            val centre = checkNotNull(frame.flying).center
+            frame.pixels.assertAt(centre.x.toInt(), centre.y.toInt(), BUBBLE_PICTURE)
+            frame.pixels.assertNoneOf(PAGE_COLOUR)
+        }
+        frames.last().pixels.assertNoneOf(BUBBLE_PICTURE)
+    }
+
+    @Test
+    fun `at the hand-over the picture's edges move on by no more than the frames before them did`() {
+        open()
+        land()
+
+        val frames = closingFrames()
+        val first = frames.landingIndex()
+
+        val earlier = checkNotNull(frames[first - 2].pixels.boundsOf(PAGE_COLOUR))
+        val before = checkNotNull(frames[first - 1].pixels.boundsOf(PAGE_COLOUR))
+        val at = checkNotNull(frames[first].pixels.boundsOf(BUBBLE_PICTURE))
+        // The page and the still are clipped to the same visible part, so their edges are those of the same picture.
+        val lastMove =
+            listOf(
+                abs(before.left - earlier.left),
+                abs(before.top - earlier.top),
+                abs(before.right - earlier.right),
+                abs(before.bottom - earlier.bottom),
+            )
+        val handOver =
+            listOf(
+                abs(at.left - before.left),
+                abs(at.top - before.top),
+                abs(at.right - before.right),
+                abs(at.bottom - before.bottom),
+            )
+        handOver.zip(lastMove).forEach { (jump, move) ->
+            assertTrue("edges jumped $handOver after moving $lastMove", jump <= move + NEAR_PX)
+        }
+    }
+
+    @Test
+    fun `a bubble without a picture leaves the still null and the page flying to the end`() {
+        open()
+        bubblePicture = null
+        land()
+
+        val frames = closingFrames()
+        val first = frames.landingIndex()
+
+        assertTrue(frames.all { it.still == null })
+        frames.subList(0, frames.size - 1).forEach { frame ->
+            val centre = checkNotNull(frame.flying).center
+            frame.pixels.assertAt(centre.x.toInt(), centre.y.toInt(), PAGE_COLOUR)
+        }
+        assertTrue(first < frames.size - 1)
+        frames.last().pixels.assertAt(BUBBLE.center.x.toInt(), BUBBLE.center.y.toInt(), BUBBLE_OWN)
+    }
+
+    @Test
+    fun `landing on another message's bubble the still is that bubble's picture`() {
+        otherBubbleShown = true
+        open()
+        composeRule.runOnIdle {
+            pageId = OTHER_MESSAGE
+            flight.away = OTHER_KEY
+        }
+        step()
+        land()
+
+        val frames = closingFrames()
+        val first = frames.landingIndex()
+
+        val picture = checkNotNull(flight.originPicture(OTHER_KEY))
+        assertSame(otherBubblePicture, picture)
+        assertTrue(picture !== bubblePicture)
+        assertSame(picture, frames[first].still)
+        frames.subList(first, frames.size - 1).forEach { assertSame(picture, it.still) }
+        assertNull(frames.last().still)
+        val centre = checkNotNull(frames[first].flying).center
+        frames[first].pixels.assertAt(centre.x.toInt(), centre.y.toInt(), OTHER_BUBBLE_PICTURE)
+    }
+
+    /** The box of the pixels that are [colour] (coarsely, every other pixel), null without one. */
+    private fun PixelMap.boundsOf(colour: Color): Rect? {
+        val xs = (0 until width step 2).filter { x -> (0 until height step 2).any { this[x, it].isNear(colour) } }
+        val ys = (0 until height step 2).filter { y -> (0 until width step 2).any { this[it, y].isNear(colour) } }
+        return if (xs.isEmpty() || ys.isEmpty()) {
+            null
+        } else {
+            Rect(xs.first().toFloat(), ys.first().toFloat(), xs.last() + 1f, ys.last() + 1f)
+        }
+    }
+
+    private fun Color.isNear(other: Color) =
+        maxOf(abs(red - other.red), abs(green - other.green), abs(blue - other.blue)) <= COLOUR_TOLERANCE
+
     private fun outsideFlying(flying: Rect): Pair<Int, Int>? =
         listOf(
             PAGE.left + EDGE to PAGE.top + EDGE,
@@ -253,5 +415,7 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
         const val HANDFUL = 5
         const val EDGE = 6
         const val NEAR_PX = 3f
+        const val GRID = 8
+        const val COLOUR_TOLERANCE = 2f / 255f
     }
 }

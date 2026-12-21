@@ -260,13 +260,15 @@ fun OverlayHost(
     // from then, not from the spring's rest.
     val uncovered = rememberUpdatedState(shown.size == 1 && flight?.uncovered == true)
     val paused = remember(outer) { { (overlaid.value && !uncovered.value) || outer() } }
+    // The one overlay the flight carried in keeps the screen below placed under it.
+    val flown = backStack.singleOrNull()?.takeIf { flight != null }
     HoldBarInsets(overlaid = shown.isNotEmpty())
     Box(if (shown.isEmpty()) modifier else modifier.testTag(OVERLAY_TEST_TAG)) {
         Box(
             Modifier
                 .fillMaxSize()
                 .then(if (backStack.isEmpty()) Modifier else Covered)
-                .placedUnless { topCover?.hidesBelow == true },
+                .belowCovered(topCover, flown, navigator),
         ) {
             CompositionLocalProvider(
                 LocalAnimationsPaused provides paused,
@@ -274,7 +276,7 @@ fun OverlayHost(
                 content = below,
             )
         }
-        if (flight != null) OverlayFlight(navigator, flight, belowPlaced = { topCover?.hidesBelow != true })
+        if (flight != null) OverlayFlight(navigator, flight, belowPlaced = { navigator.belowPlaced(topCover, flown) })
         shown.forEach { entry ->
             key(entry.id) {
                 CompositionLocalProvider(

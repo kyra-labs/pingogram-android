@@ -279,14 +279,6 @@ class MediaViewerFlightBackTest : MediaViewerTransitionScaffold() {
         assertEquals("both photos' bubbles are in the tree", 2, bubbleNodes())
     }
 
-    /** The conversation with its photo flown to the viewer, resting open. */
-    private fun showFlownViewer(flight: MediaFlight) {
-        showConversation(flight)
-        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
-        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
-        check(flight.phase == MediaFlightPhase.Open) { "the flight did not open" }
-    }
-
     @Test
     fun `the conversation stays under the flight's scrim in the first frames of a flight`() {
         val flight = MediaFlight()
@@ -366,27 +358,6 @@ class MediaViewerFlightBackTest : MediaViewerTransitionScaffold() {
         composeRule.onNode(hasContentDescription(string(MediaR.string.media_back))).assertExists()
         assertFalse("a bubble was on screen for it", bubbleNodes() > 0)
     }
-
-    /** Steps frames, recording the flight's scrim in [scrims], until [until] holds, for at most [OPEN_FRAMES]. */
-    private fun flightFrames(
-        flight: MediaFlight,
-        scrims: MutableList<Float>,
-        until: () -> Boolean,
-        limit: Int = OPEN_FRAMES,
-    ) {
-        var count = 0
-        while (!until() && count < limit) {
-            frames(1)
-            scrims += flight.scrim
-            count++
-        }
-    }
-
-    /** Whether the conversation is back: on the chat, the flight over, the viewer gone. */
-    private fun conversationBack(flight: MediaFlight): Boolean =
-        navController.currentDestination?.hasRoute<ChatsRoute>() == true &&
-            flight.away == null &&
-            flight.phase == MediaFlightPhase.Idle
 
     private companion object {
         /** Where the conversation is seen under the flight: the left edge, clear of the bars and of the photo. */
