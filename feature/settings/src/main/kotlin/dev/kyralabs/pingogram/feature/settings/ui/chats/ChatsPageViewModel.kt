@@ -81,7 +81,7 @@ sealed interface ChatsPageEvent {
         val enabled: Boolean,
     ) : ChatsPageEvent
 
-    /** "Drafts button" turned on or off. */
+    /** "Drafts shortcut" turned on or off. */
     data class SetShowDraftsButton(
         val show: Boolean,
     ) : ChatsPageEvent
@@ -101,7 +101,7 @@ sealed interface ChatsPageEvent {
         val enabled: Boolean,
     ) : ChatsPageEvent
 
-    /** "Unanswered button" turned on or off. */
+    /** "Unanswered shortcut" turned on or off. */
     data class SetShowUnansweredButton(
         val show: Boolean,
     ) : ChatsPageEvent

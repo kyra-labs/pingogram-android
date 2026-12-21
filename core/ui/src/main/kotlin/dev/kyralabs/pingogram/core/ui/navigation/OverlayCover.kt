@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.navigation.NavBackStackEntry
 
@@ -97,3 +98,9 @@ internal fun Modifier.placedUnless(hidden: () -> Boolean): Modifier =
         val placeable = measurable.measure(constraints)
         layout(placeable.width, placeable.height) { if (!hidden()) placeable.place(0, 0) }
     }
+
+/**
+ * Placed as ever and drawn at alpha 0 while [hidden]: what it recorded is kept, so uncovering it lays out and records
+ * nothing again. Read as it is drawn.
+ */
+internal fun Modifier.drawnUnless(hidden: () -> Boolean): Modifier = graphicsLayer { alpha = if (hidden()) 0f else 1f }

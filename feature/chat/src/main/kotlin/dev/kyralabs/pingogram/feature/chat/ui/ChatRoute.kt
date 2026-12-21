@@ -44,6 +44,7 @@ import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
 import dev.kyralabs.pingogram.core.ui.transition.LocalSharedMediaShapes
 import dev.kyralabs.pingogram.core.ui.wallpaper.PhotoSeedEffect
 import dev.kyralabs.pingogram.feature.chat.R
@@ -415,6 +416,7 @@ internal fun ConversationRoute(
         LocalVideoNoteSurface provides videoNoteSurface,
         LocalConversationWallpaper provides conversationWallpaper,
         LocalChatMenuEnd provides menuEnd,
+        LocalMediaFlightChat provides chatId,
     ) {
         // What TDLib suggests about a chat someone new started; a topic's or thread's conversation has no bar.
         // The conversation in its wallpaper's colors (docs/adr/0041-chat-colors-from-the-wallpaper.md).

@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.core.domain.model.NewPoll
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 
 /**
@@ -34,6 +35,17 @@ internal class FakeAttachmentRepository : AttachmentRepository {
         prepared += uri to kind
         return onPrepare(uri)
     }
+
+    override suspend fun prepare(
+        uri: String,
+        kind: AttachmentKind,
+        edit: PhotoEdit,
+    ): Outcome<Attachment> = prepare(uri, kind)
+
+    override suspend fun edit(
+        photo: Attachment.Photo,
+        edit: PhotoEdit,
+    ): Outcome<Attachment.Photo> = Outcome.Success(photo)
 
     override suspend fun newCameraFile(): Outcome<String> = cameraFile
 
