@@ -16,6 +16,7 @@ internal class ChatListPreviewStates : PreviewParameterProvider<ChatListUiState>
             "Hidden archive row" to ChatListPreviewData.contentWithHiddenArchive,
             "Selecting" to ChatListPreviewData.selecting,
             "Connecting" to ChatListPreviewData.connecting,
+            "Through a proxy" to ChatListPreviewData.throughProxy,
             "Loading" to ChatListPreviewData.loading,
             "Empty" to ChatListPreviewData.empty,
             "Empty folder" to ChatListPreviewData.emptyFolder,

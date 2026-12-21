@@ -1,0 +1,169 @@
+package dev.kyralabs.pingogram.feature.media.photoeditor
+
+import androidx.lifecycle.SavedStateHandle
+import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The photo editor's steps: crop, ratios, turns, flips and reset, undone and redone, kept across process death; leaving
+ * at once without changes and asking first with them; "Done" handing the edit back. Robolectric, for the bundles the
+ * steps are saved as.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PhotoEditorViewModelTest {
+    private val handle = SavedStateHandle()
+    private val viewModel = editor()
+
+    @Test
+    fun `an editor that changed nothing leaves at once`() =
+        runTest {
+            val ui = viewModel.uiState.value
+            assertEquals(PhotoEdit(), ui.edit)
+            assertFalse(ui.canUndo || ui.canRedo || ui.changed)
+
+            viewModel.onEvent(PhotoEditorEvent.Close)
+
+            assertEquals(PhotoEditorEffect.Close, viewModel.effects.first())
+            assertFalse(viewModel.uiState.value.discarding)
+        }
+
+    @Test
+    fun `a crop is a step to undo and redo, and leaving with it asks first`() =
+        runTest {
+            viewModel.onEvent(PhotoEditorEvent.Cropped(FRAME))
+            assertEquals(FRAME, viewModel.uiState.value.edit.crop)
+            assertTrue(viewModel.uiState.value.canUndo)
+
+            viewModel.onEvent(PhotoEditorEvent.Undo)
+            assertEquals(CropRect.FULL, viewModel.uiState.value.edit.crop)
+            assertTrue(viewModel.uiState.value.canRedo)
+            assertFalse(viewModel.uiState.value.changed)
+
+            viewModel.onEvent(PhotoEditorEvent.Redo)
+            viewModel.onEvent(PhotoEditorEvent.Close)
+            assertTrue(viewModel.uiState.value.discarding)
+            viewModel.onEvent(PhotoEditorEvent.KeepEditing)
+            assertFalse(viewModel.uiState.value.discarding)
+            viewModel.onEvent(PhotoEditorEvent.Close)
+            viewModel.onEvent(PhotoEditorEvent.Discard)
+            assertEquals(PhotoEditorEffect.Close, viewModel.effects.first())
+        }
+
+    @Test
+    fun `a ratio fits the largest such frame, and portrait swaps it`() {
+        viewModel.onEvent(PhotoEditorEvent.PhotoShown(aspect = 4f / 3f))
+        viewModel.onEvent(PhotoEditorEvent.ChooseRatio(CropRatio.Square))
+        assertCrop(CropRect(0.125f, 0f, 0.875f, 1f), viewModel.uiState.value.edit.crop)
+
+        viewModel.onEvent(PhotoEditorEvent.ChooseRatio(CropRatio.SixteenNine))
+        assertCrop(CropRect(0f, 0.125f, 1f, 0.875f), viewModel.uiState.value.edit.crop)
+
+        viewModel.onEvent(PhotoEditorEvent.TogglePortrait)
+        assertCrop(CropRect(0.2890625f, 0f, 0.7109375f, 1f), viewModel.uiState.value.edit.crop)
+        assertEquals(CropRatio.SixteenNine, viewModel.uiState.value.ratio)
+        assertTrue(viewModel.uiState.value.portrait)
+    }
+
+    @Test
+    fun `turning turns the frame with the photo, from wide to tall, and is announced`() =
+        runTest {
+            viewModel.onEvent(PhotoEditorEvent.PhotoShown(aspect = 4f / 3f))
+            viewModel.onEvent(PhotoEditorEvent.ChooseRatio(CropRatio.ThreeTwo))
+
+            viewModel.onEvent(PhotoEditorEvent.Rotate)
+
+            val ui = viewModel.uiState.value
+            val frame = CropFrame.shown(ui.edit)
+            assertEquals(1, ui.edit.quarterTurns)
+            assertTrue(ui.portrait)
+            assertEquals(2f / 3f, ui.frameRatio!!, TOLERANCE)
+            assertEquals(2f / 3f, frame.width * ui.shownAspect!! / frame.height, TOLERANCE)
+            assertEquals(PhotoEditorEffect.Announce(EditChange.Turned), viewModel.effects.first())
+        }
+
+    @Test
+    fun `flipping mirrors the photo as it shows, and is announced`() =
+        runTest {
+            viewModel.onEvent(PhotoEditorEvent.Rotate)
+            viewModel.onEvent(PhotoEditorEvent.Flip)
+
+            assertEquals(PhotoEdit(quarterTurns = 1).mirrored(), viewModel.uiState.value.edit)
+            assertEquals(PhotoEditorEffect.Announce(EditChange.Turned), viewModel.effects.first())
+            assertEquals(PhotoEditorEffect.Announce(EditChange.Flipped), viewModel.effects.first())
+        }
+
+    @Test
+    fun `reset goes back to the photo as it was, as a step to undo`() =
+        runTest {
+            viewModel.onEvent(PhotoEditorEvent.PhotoShown(aspect = 1f))
+            viewModel.onEvent(PhotoEditorEvent.ChooseRatio(CropRatio.FourThree))
+            viewModel.onEvent(PhotoEditorEvent.Reset)
+
+            assertEquals(PhotoEdit(), viewModel.uiState.value.edit)
+            assertEquals(CropRatio.Free, viewModel.uiState.value.ratio)
+            assertEquals(PhotoEditorEffect.Announce(EditChange.Reset), viewModel.effects.first())
+            viewModel.onEvent(PhotoEditorEvent.Undo)
+            assertCrop(CropRect(0f, 0.125f, 1f, 0.875f), viewModel.uiState.value.edit.crop)
+        }
+
+    @Test
+    fun `done hands the edit back`() =
+        runTest {
+            viewModel.onEvent(PhotoEditorEvent.Cropped(FRAME))
+            viewModel.onEvent(PhotoEditorEvent.Done)
+
+            assertEquals(PhotoEditorEffect.Finish(PhotoEdit(crop = FRAME)), viewModel.effects.first())
+        }
+
+    @Test
+    fun `the steps, the mode and the ratio come back after process death`() {
+        viewModel.onEvent(PhotoEditorEvent.Cropped(FRAME))
+        viewModel.onEvent(PhotoEditorEvent.Rotate)
+        viewModel.onEvent(PhotoEditorEvent.Undo)
+        viewModel.onEvent(PhotoEditorEvent.ChooseRatio(CropRatio.Original))
+        viewModel.onEvent(PhotoEditorEvent.ChooseMode(EditorMode.Draw))
+
+        val restored = editor().uiState.value
+
+        assertEquals(PhotoEdit(crop = FRAME), restored.edit)
+        assertTrue(restored.canUndo && restored.canRedo && restored.changed)
+        assertEquals(CropRatio.Original, restored.ratio)
+        assertEquals(EditorMode.Draw, restored.mode)
+        assertNull(restored.sourceAspect)
+    }
+
+    @Test
+    fun `a photo that cannot be drawn says why`() {
+        viewModel.onEvent(PhotoEditorEvent.PhotoFailed(PhotoProblem.Missing))
+
+        assertEquals(PhotoProblem.Missing, viewModel.uiState.value.problem)
+    }
+
+    private fun editor() = PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), handle)
+
+    private fun assertCrop(
+        expected: CropRect,
+        actual: CropRect,
+    ) {
+        assertEquals(expected.left, actual.left, TOLERANCE)
+        assertEquals(expected.top, actual.top, TOLERANCE)
+        assertEquals(expected.right, actual.right, TOLERANCE)
+        assertEquals(expected.bottom, actual.bottom, TOLERANCE)
+    }
+
+    private companion object {
+        const val PATH = "/uploads/1/photo.jpg"
+        const val TOLERANCE = 1e-4f
+        val FRAME = CropRect(0.1f, 0.2f, 0.8f, 0.9f)
+    }
+}

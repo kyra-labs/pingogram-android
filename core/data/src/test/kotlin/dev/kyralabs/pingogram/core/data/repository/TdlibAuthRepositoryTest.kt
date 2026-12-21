@@ -353,7 +353,7 @@ class TdlibAuthRepositoryTest {
     @Test
     fun `connection status follows the client`() =
         runTest {
-            TdlibConnectionRepository(client).connectionStatus.test {
+            TdlibConnectionRepository(client, TdlibProxyRepository(client)).connectionStatus.test {
                 assertEquals(ConnectionStatus.Connecting, awaitItem())
 
                 client.connectionState.value = ConnectionState.WaitingForNetwork
