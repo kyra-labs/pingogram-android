@@ -4,16 +4,23 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -43,6 +50,7 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
 import dev.kyralabs.pingogram.di.DispatchersModule
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
@@ -71,17 +79,19 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.lang.management.ManagementFactory
 import java.time.LocalTime
+import kotlin.math.abs
 import kotlin.reflect.KClass
 import dev.kyralabs.pingogram.core.ui.R as UiR
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
 import dev.kyralabs.pingogram.feature.media.R as MediaR
 
 /**
- * What the media viewer's transition tests share: the app's shell on a [FakeTdlibClient] with the chats of
- * [ChatsScript], its dispatchers on the main looper as the test clock is, the test clock's frames with what each
- * composed ([RecompositionCounter]), and the steps that open a photo from its bubble into the viewer.
+ * The app shell on a [FakeTdlibClient] with the chats of [ChatsScript], on the test clock: the fixtures, the frame
+ * stepping and the semantics matchers that `MediaViewerTransitionTest` and `MediaViewerFlightBackTest` share, for what
+ * a photo's way between its bubble and the media viewer composes and draws. Each of them is a `@HiltAndroidTest`
+ * that binds [tdlib], the main looper's dispatchers and [applicationScope].
  */
-abstract class MediaViewerTransitionHarness {
+abstract class MediaViewerTransitionScaffold {
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
 
@@ -163,27 +173,19 @@ abstract class MediaViewerTransitionHarness {
         }
 
     /**
-     * The scope the app's work runs in, on the main looper as the test clock does: the view models' and repositories'
-     * hops (`flowOn`, `withContext`) come back through the looper in the order they were posted, not at a real-time
-     * moment that a loaded machine moves into another frame. `Main`, not `Main.immediate`: a hop still takes a looper
-     * turn, as `Dispatchers.Default` takes a thread switch, so the frames count as they do on a phone. A test class
-     * binds it, with the dispatchers, as `@BindValue` fields: Hilt takes those from a `@HiltAndroidTest` class only.
+     * The app's scope runs on the main looper, as the dispatchers the concrete tests bind do and the test clock does:
+     * the view models' and repositories' hops (`flowOn`, `withContext`) come back through the looper in the order they
+     * were posted, not at a real-time moment that a loaded machine moves into another frame. `Main`, not
+     * `Main.immediate`: a hop still takes a looper turn, as `Dispatchers.Default` takes a thread switch, so the
+     * frames count as they do on a phone.
      */
-    protected val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    protected val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     protected lateinit var navController: NavHostController
 
     @After
     fun cancelApplicationScope() {
-        appScope.cancel()
-    }
-
-    /** The conversation with its photo flown to the viewer, resting open. */
-    protected fun showFlownViewer(flight: MediaFlight) {
-        showConversation(flight)
-        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
-        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
-        check(flight.phase == MediaFlightPhase.Open) { "the flight did not open" }
+        applicationScope.cancel()
     }
 
     /** The conversation, opened on Ada's chat with the test clock held, [flight] given to the shell. */
@@ -193,6 +195,14 @@ abstract class MediaViewerTransitionHarness {
         composeRule.onNode(adaRow).performClick()
         awaitPhotoBubble()
         composeRule.mainClock.autoAdvance = false
+    }
+
+    /** The conversation with its photo flown to the viewer, resting open. */
+    protected fun showFlownViewer(flight: MediaFlight) {
+        showConversation(flight)
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        flightFrames(flight, mutableListOf(), until = { flight.phase == MediaFlightPhase.Open })
+        check(flight.phase == MediaFlightPhase.Open) { "the flight did not open" }
     }
 
     /** Steps frames, recording the flight's scrim in [scrims], until [until] holds, for at most [OPEN_FRAMES]. */
@@ -217,31 +227,6 @@ abstract class MediaViewerTransitionHarness {
             flight.phase == MediaFlightPhase.Idle
 
     protected fun bubbleNodes(): Int = composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().size
-
-    /** Lets TDLib answer the searches it held ([searchAnswered]); no frame passes. */
-    protected fun answered(answer: CompletableDeferred<Unit>): List<FrameRecord> {
-        answer.complete(Unit)
-        return emptyList()
-    }
-
-    /**
-     * How many frames the overlay's transition ran: from the frame it started (its trace composed for the new target)
-     * until the frame it settled (composed again), counted over the frames as recorded.
-     */
-    protected fun List<FrameRecord>.transitionFrames(): Int {
-        val traced = tracedFrames()
-        return traced[1] - traced[0]
-    }
-
-    /** The position in these frames of the one the overlay's transition settled in. */
-    protected fun List<FrameRecord>.transitionSettled(): Int = tracedFrames()[1]
-
-    /** The positions in these frames of those the overlay's transition started and settled in. */
-    protected fun List<FrameRecord>.tracedFrames(): List<Int> {
-        val traced = indices.filter { index -> this[index].recomposed.any { OVERLAY_TRACE in it } }
-        check(traced.size >= 2) { "the overlay's transition did not start and settle in these frames" }
-        return traced
-    }
 
     /** The photos' nodes in the conversation's bubbles, where they are laid out (on their way, during a transform). */
     protected fun bubblePhotos(): List<Rect> =
@@ -278,13 +263,6 @@ abstract class MediaViewerTransitionHarness {
                 .orEmpty()
                 .any { it.label == string(MediaR.string.media_zoom_in) }
         }
-
-    /**
-     * The frames of the transform: from [from] until the overlay's entry composes again (the transition settled, or the
-     * overlay is gone).
-     */
-    protected fun List<FrameRecord>.transformFrames(from: Int): List<FrameRecord> =
-        drop(from).takeWhile { frame -> frame.recomposed.none { OVERLAY_ENTRY in it } }
 
     /**
      * One frame of the test clock: what Pingogram's own composables composed again, the main thread's CPU µs, and when
@@ -377,9 +355,6 @@ abstract class MediaViewerTransitionHarness {
     protected fun String.isConversationItem(): Boolean =
         ITEM_FILES.any { "feature.chat.ui.$it." in this || "feature.chat.ui.content.$it." in this }
 
-    /** The composables of a photo bubble's media, which its shared-element modifier composes again. */
-    protected fun String.isSharedMedia(): Boolean = SHARED_MEDIA.any { it in this }
-
     /** The app on the test clock; with a [flight], the shell's overlay host is given it, as a build with flights is. */
     protected fun setApp(flight: MediaFlight? = null) = composeRule.setContent { App(flight) }
 
@@ -467,60 +442,42 @@ abstract class MediaViewerTransitionHarness {
 
     protected companion object {
         const val DRAIN_TURNS = 100
+
         const val ME = 1L
+
         const val PHOTO_MESSAGE = ADA * 1_000 + 100
+
         const val NEIGHBOUR_MESSAGE = PHOTO_MESSAGE - 1
+
         const val OFFSCREEN_MESSAGE = PHOTO_MESSAGE + 5
+
         const val TEXTS = 30
+
         const val NOT_FOUND = 404
+
         const val NANOS_PER_MICRO = 1_000L
 
         /** Frames of the test clock (16 ms each) for each way: the springs settle well within them. */
         const val OPEN_FRAMES = 60
-        const val CLOSE_FRAMES = 60
-        const val AFTER_LANDING_FRAMES = 2
 
-        /** Frames of a flight within which the viewer's page and controls are there and the flight is Opening. */
-        const val FLIGHT_FIRST_FRAMES = 2
+        const val CLOSE_FRAMES = 60
+
+        const val AFTER_LANDING_FRAMES = 2
 
         /** Frames after the viewer's or the overlay's composition in which the sides of the transform still compose. */
         const val SETTLE_FRAMES = 4
 
-        /** The frame back waits in while the conversation the viewer hid is placed again (`rememberExitReleased`). */
-        const val HELD_FRAMES = 1
-
-        /** A system property with how many times to open and close; 1 unless a profiling run sets it. */
-        const val REPEATS_PROPERTY = "pingogram.mediaTransitionRepeats"
-
         /** The least frames a transform takes on the test clock before its transition settles. */
         const val TRANSFORM_FRAMES = 20
-
-        /**
-         * The least frames a whole container transform takes on the test clock: about 49 for its spatial springs. One
-         * cut short, its shared bounds dropped on the way, ends with the fades, in about 24.
-         */
-        const val FULL_TRANSFORM_FRAMES = 40
-
-        /** Frames of the opening before TDLib answers the viewer's searches, once the photo has started growing. */
-        const val NEIGHBOUR_FRAMES = 2
-
-        /** Frames into the way out at which the media is on its way back. */
-        const val MID_CLOSE_FRAMES = 10
 
         /** "HH:MM:SS.mmm" of a frame's start. */
         const val TIME_LENGTH = 12
 
         const val OWN_PACKAGE = "dev.kyralabs.pingogram."
-        const val VIEWER_SCREEN = "MediaViewerScreenKt.MediaViewerScreen"
-        const val OVERLAY_ENTRY = "OverlayNavigatorKt.OverlayEntry"
-        const val OVERLAY_TRACE = "OverlayNavigatorKt.OverlayTransitionTrace"
-        const val MESSAGE_LIST = "ChatScreenKt.MessageList"
-        const val PAGER = "MediaViewerScreenKt.MediaPager"
-        const val PAGE = "MediaPageKt.MediaPage"
 
-        /** What `sharedMediaBounds` composes again in a photo's bubble as a transition starts and ends. */
-        val SHARED_MEDIA =
-            listOf("MessageContentBodyKt.MediaContent", "MessagePhotoKt.MessagePhoto", "MessagePhotoKt.PhotoImage")
+        const val VIEWER_SCREEN = "MediaViewerScreenKt.MediaViewerScreen"
+
+        const val MESSAGE_LIST = "ChatScreenKt.MessageList"
 
         /** The files whose composables draw the conversation's entries (`feature:chat`'s `ChatRecompositionTest`). */
         val ITEM_FILES =

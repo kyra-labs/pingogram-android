@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.media.ui
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +15,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -26,6 +30,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -42,21 +47,31 @@ import dev.kyralabs.pingogram.core.ui.navigation.overlay
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightEnd
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightSpecs
+import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPage
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
+import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.preview.MediaPreviewData
 import dev.kyralabs.pingogram.feature.media.ui.preview.PreviewImages
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.math.abs
 
@@ -76,15 +91,26 @@ class MediaViewerFlightTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val flight = MediaFlight()
+    private val specs =
+        MediaFlightSpecs(
+            spring(),
+            spring(),
+            spring(),
+        )
     private lateinit var navController: NavHostController
 
-    private fun showScreen() {
+    private var content by mutableStateOf<MediaViewerUiState>(MediaPreviewData.photo)
+    private lateinit var scope: CoroutineScope
+
+    private fun showScreen(state: MediaViewerUiState = MediaPreviewData.photo) {
+        content = state
         composeRule.setContent {
+            scope = rememberCoroutineScope()
             CompositionLocalProvider(LocalInspectionMode provides true, LocalMediaFlight provides flight) {
                 PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
                     PreviewImages {
                         Box(Modifier.fillMaxSize().background(BACKDROP)) {
-                            MediaViewerScreen(state = MediaPreviewData.photo, onEvent = {}, onBack = {})
+                            MediaViewerScreen(state = content, onEvent = {}, onBack = {})
                         }
                     }
                 }
@@ -119,7 +145,7 @@ class MediaViewerFlightTest {
 
     @Test
     fun `the screen draws no scrim of its own while its media is away`() {
-        flight.away = MESSAGE
+        flight.away = KEY
         showScreen()
 
         val pixels = pixels()
@@ -129,13 +155,103 @@ class MediaViewerFlightTest {
 
     @Test
     fun `the scrim is back once the media is no longer away`() {
-        flight.away = MESSAGE
+        flight.away = KEY
         showScreen()
 
         flight.away = null
         composeRule.waitForIdle()
 
         assertTrue("scrim missing", !pixels().isBackdropAt(pixels().width / 2, pixels().height / ABOVE_PHOTO))
+    }
+
+    /** Pixels of [bounds] that differ between this capture and [other]. */
+    private fun PixelMap.differences(
+        other: PixelMap,
+        bounds: Rect,
+    ): Int {
+        var differing = 0
+        for (y in bounds.top.toInt() until bounds.bottom.toInt()) {
+            for (x in bounds.left.toInt() until bounds.right.toInt()) {
+                val a = this[x, y]
+                val b = other[x, y]
+                if (maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue)) >= TOLERANCE) differing++
+            }
+        }
+        return differing
+    }
+
+    @Test
+    fun `what is shown over the media is drawn at the flight's fade, not at all before it and whole once open`() {
+        flight.away = VIDEO_KEY
+        val waiting = MediaPreviewData.videoWaitingForTap
+        showScreen(waiting)
+        val bounds =
+            composeRule
+                .onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(R.string.media_play))
+                .fetchSemanticsNode()
+                .boundsInRoot
+        assertEquals(0f, flight.fade, 0f)
+        val faded = pixels()
+
+        // The same page with no play button, at the same fade: what the button's place shows without it.
+        content = waiting.copy(playback = waiting.playback?.copy(waitsForTap = false))
+        composeRule.waitForIdle()
+        val without = pixels()
+        assertEquals("the button shows at a fade of 0", 0, faded.differences(without, bounds))
+
+        content = waiting
+        composeRule.runOnIdle { scope.launch { flight.open({ null }, { null }, specs) } }
+        composeRule.waitForIdle()
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertEquals(1f, flight.fade, 0f)
+        assertTrue("the button is not drawn once open", pixels().differences(without, bounds) > 0)
+    }
+
+    @Test
+    fun `a page picture that is shown but not yet opaque does not take the still over, and does once it is`() {
+        val alpha = Animatable(1f)
+        composeRule.setContent {
+            scope = rememberCoroutineScope()
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalMediaFlight provides flight) {
+                PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
+                    PreviewImages {
+                        Box(Modifier.size(PAGE_SIZE.dp).mediaFlightPage(MESSAGE)) {
+                            ViewerImage(fileId = 1, widthPx = PAGE_SIZE, heightPx = PAGE_SIZE, alpha = alpha)
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        val still = ImageBitmap(1, 1)
+        flight.away = KEY
+        flight.still = still
+        composeRule.runOnIdle {
+            scope.launch {
+                alpha.snapTo(HALF)
+                flight.open(
+                    { MediaFlightEnd(Rect(0f, 0f, FROM, FROM)) },
+                    { MediaFlightEnd(Rect(0f, 0f, PAGE_SIZE.toFloat(), PAGE_SIZE.toFloat())) },
+                    specs,
+                )
+            }
+        }
+
+        repeat(FADE_FRAMES) {
+            composeRule.mainClock.advanceTimeByFrame()
+            pixels()
+        }
+        assertEquals(MediaFlightPhase.Opening, flight.phase)
+        assertSame("taken over by a picture that is half there", still, flight.still)
+
+        composeRule.runOnIdle { scope.launch { alpha.snapTo(1f) } }
+        repeat(FADE_FRAMES) {
+            composeRule.mainClock.advanceTimeByFrame()
+            pixels()
+        }
+
+        assertNull(flight.still)
     }
 
     private fun showOverlay(
@@ -153,7 +269,7 @@ class MediaViewerFlightTest {
                 Canvas(it).drawRect(0f, 0f, PICTURE_SIZE.toFloat(), PICTURE_SIZE.toFloat(), paint)
             }
         composeRule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalMediaFlightChat provides CHAT) {
                 PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
                     PreviewImages {
                         val controller = rememberNavController().also { navController = it }
@@ -172,7 +288,13 @@ class MediaViewerFlightTest {
                                         }
                                     }
                                 }
-                                overlay<MediaViewerRoute>(media = { it.toRoute<MediaViewerRoute>().messageId }) {
+                                overlay<MediaViewerRoute>(
+                                    media = {
+                                        it.toRoute<MediaViewerRoute>().let { r ->
+                                            MediaFlightKey(r.chatId, r.messageId)
+                                        }
+                                    },
+                                ) {
                                     viewer()
                                 }
                             }
@@ -189,8 +311,8 @@ class MediaViewerFlightTest {
     fun `a flight from a bubble to the viewer's page is taken over by the page and ends open`() {
         showOverlay()
 
-        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = 1, messageId = MESSAGE)) }
-        assertEquals(MESSAGE, flight.away)
+        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = CHAT, messageId = MESSAGE)) }
+        assertEquals(FLOWN_KEY, flight.away)
         assertNotNull(flight.still)
         var frames = 0
         // A frame is drawn only when captured here, and the page takes over in its draw.
@@ -208,10 +330,10 @@ class MediaViewerFlightTest {
     }
 
     @Test
-    fun `the page has taken over in the first drawn frame of the flight`() {
+    fun `the page has taken over a frame after the first drawn frame of the flight`() {
         showOverlay()
 
-        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = 1, messageId = MESSAGE)) }
+        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = CHAT, messageId = MESSAGE)) }
         var frames = 0
         while (flight.still != null && frames < TAKE_OVER_FRAMES) {
             composeRule.mainClock.advanceTimeByFrame()
@@ -230,7 +352,7 @@ class MediaViewerFlightTest {
     private var followerOn by mutableStateOf(false)
 
     private fun openViewer() {
-        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = 1, messageId = MESSAGE)) }
+        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = CHAT, messageId = MESSAGE)) }
     }
 
     private fun frame() {
@@ -254,16 +376,16 @@ class MediaViewerFlightTest {
         showOverlay(viewer = { if (followerOn) FlightFollowsPage(follows) })
         openViewer()
         framesUntil { flight.phase == MediaFlightPhase.Open }
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(FLOWN_KEY, flight.away)
 
         follows = OTHER_MESSAGE
         followerOn = true
         repeat(2) { frame() }
 
-        assertEquals(OTHER_MESSAGE, flight.away)
+        assertEquals(OTHER_FLOWN_KEY, flight.away)
         follows = MESSAGE
         repeat(2) { frame() }
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(FLOWN_KEY, flight.away)
     }
 
     @Test
@@ -276,7 +398,7 @@ class MediaViewerFlightTest {
         frame()
 
         assertEquals(MediaFlightPhase.Opening, flight.phase)
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(FLOWN_KEY, flight.away)
     }
 
     @Test
@@ -288,19 +410,19 @@ class MediaViewerFlightTest {
         framesUntil { flight.phase == MediaFlightPhase.Open }
         frame()
 
-        assertEquals(OTHER_MESSAGE, flight.away)
+        assertEquals(OTHER_FLOWN_KEY, flight.away)
     }
 
     @Test
     fun `a flight that is idle keeps what is away`() {
-        flight.away = MESSAGE
+        flight.away = KEY
         composeRule.setContent {
             CompositionLocalProvider(LocalMediaFlight provides flight) { FlightFollowsPage(OTHER_MESSAGE) }
         }
         composeRule.waitForIdle()
 
         assertEquals(MediaFlightPhase.Idle, flight.phase)
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(KEY, flight.away)
     }
 
     @Test
@@ -319,7 +441,7 @@ class MediaViewerFlightTest {
 
     @Test
     fun `what fades with the flight is drawn at the scrim's alpha over what is behind`() {
-        flight.away = MESSAGE
+        flight.away = KEY
         composeRule.setContent {
             CompositionLocalProvider(LocalMediaFlight provides flight) {
                 Box(Modifier.fillMaxSize().background(BACKDROP)) {
@@ -408,7 +530,7 @@ class MediaViewerFlightTest {
         openViewer()
         framesUntil { flight.phase == MediaFlightPhase.Open }
         frame()
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(FLOWN_KEY, flight.away)
     }
 
     /** Swipes down by [fraction] of the screen's height slowly enough not to be a fling, and holds there. */
@@ -452,7 +574,7 @@ class MediaViewerFlightTest {
 
         assertEquals(0, backs)
         assertEquals(MediaFlightPhase.Open, flight.phase)
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(FLOWN_KEY, flight.away)
         assertEquals(1f, flight.scrim, 0f)
     }
 
@@ -479,15 +601,26 @@ class MediaViewerFlightTest {
     }
 
     private companion object {
-        const val TAKE_OVER_FRAMES = 1
         const val SHORT_DRAG = 0.08f
         const val FAR_DRAG = 0.4f
         const val DRAG_STEPS = 4
         const val DRAG_STEP_MS = 200L
         const val RELEASE_WAIT_MS = 500L
         const val SETTLE_FRAMES = 10
+        const val PAGE_SIZE = 100
+        const val HALF = 0.5f
+        const val FROM = 20f
+        const val FADE_FRAMES = 3
+        val VIDEO_KEY = MediaFlightKey(0L, 2L)
+
+        /** The first drawn frame finds the page ready; the next one has the hand-over. */
+        const val TAKE_OVER_FRAMES = 2
         const val MESSAGE = 1L
         const val OTHER_MESSAGE = 2L
+        const val CHAT = 3L
+        val KEY = MediaFlightKey(0L, MESSAGE)
+        val FLOWN_KEY = MediaFlightKey(CHAT, MESSAGE)
+        val OTHER_FLOWN_KEY = MediaFlightKey(CHAT, OTHER_MESSAGE)
 
         // Between the top bar and the photo, which is as wide as the screen.
         const val ABOVE_PHOTO = 5

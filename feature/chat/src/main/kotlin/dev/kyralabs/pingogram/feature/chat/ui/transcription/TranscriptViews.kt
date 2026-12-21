@@ -46,6 +46,7 @@ import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.theme.trackingOf
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.TranscriptionEvent
@@ -174,6 +175,7 @@ private fun TranscriptText(
     onEvent: (ChatEvent) -> Unit,
 ) {
     var overflows by remember(transcript.text) { mutableStateOf(false) }
+    val tracking = remember(transcript.text) { trackingOf(transcript.text) }
     val lines = if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) LARGE_FONT_LINES else COLLAPSED_LINES
     val cut = overflows && !transcript.isExpanded
     val fade = colors.container
@@ -206,7 +208,7 @@ private fun TranscriptText(
                 maxLines = if (transcript.isExpanded) Int.MAX_VALUE else lines,
                 overflow = TextOverflow.Clip,
                 onTextLayout = { if (!transcript.isExpanded) overflows = it.hasVisualOverflow },
-                style = MaterialTheme.chatStyle.messageText.userContent,
+                style = MaterialTheme.chatStyle.messageTextFor(tracking).userContent,
             )
         }
         TranscriptActions(messageId, transcript, showsMore = cut, colors, onEvent)

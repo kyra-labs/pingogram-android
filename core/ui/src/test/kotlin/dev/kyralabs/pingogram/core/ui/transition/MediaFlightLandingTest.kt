@@ -62,7 +62,7 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
         stepUntil({ landed > 0 }) {
             if (landed == 0) {
                 assertEquals(MediaFlightPhase.Closing, flight.phase)
-                assertEquals(MESSAGE, flight.away)
+                assertEquals(KEY, flight.away)
             }
         }
         assertEquals(1, landed)
@@ -114,7 +114,7 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
     fun `landing with the media paged to another message lands on that message's bubble`() {
         otherBubbleShown = true
         open()
-        composeRule.runOnIdle { flight.away = OTHER_MESSAGE }
+        composeRule.runOnIdle { flight.away = OTHER_KEY }
         assertTrue(land())
         var last = flyingNow()
 
@@ -279,7 +279,7 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
         val first = frames.landingIndex()
 
         assertTrue(frames.subList(0, first).all { it.still == null })
-        val picture = checkNotNull(flight.originPicture(MESSAGE))
+        val picture = checkNotNull(flight.originPicture(KEY))
         assertSame(bubblePicture, picture)
         frames.subList(first, frames.size - 1).forEach { assertSame(picture, it.still) }
         assertNull(frames.last().still)
@@ -362,7 +362,7 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
         open()
         composeRule.runOnIdle {
             pageId = OTHER_MESSAGE
-            flight.away = OTHER_MESSAGE
+            flight.away = OTHER_KEY
         }
         step()
         land()
@@ -370,7 +370,7 @@ class MediaFlightLandingTest : MediaFlightSceneTest() {
         val frames = closingFrames()
         val first = frames.landingIndex()
 
-        val picture = checkNotNull(flight.originPicture(OTHER_MESSAGE))
+        val picture = checkNotNull(flight.originPicture(OTHER_KEY))
         assertSame(otherBubblePicture, picture)
         assertTrue(picture !== bubblePicture)
         assertSame(picture, frames[first].still)

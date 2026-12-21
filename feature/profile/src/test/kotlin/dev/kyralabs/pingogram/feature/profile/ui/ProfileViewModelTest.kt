@@ -306,18 +306,32 @@ class ProfileViewModelTest {
         }
 
     @Test
-    fun `the header carries the user's profile color and emoji status`() =
+    fun `the header carries the user's profile color, its background emoji and emoji status`() =
         runTest {
             answerProfile(
                 ada.apply {
                     profileAccentColorId = 3
+                    profileBackgroundCustomEmojiId = 55
                     emojiStatus = TdApi.EmojiStatus(TdApi.EmojiStatusTypeCustomEmoji(99), 0)
                 },
             )
             with(viewModel().content.header) {
                 assertEquals(3, profileColor)
+                assertEquals(55L, backgroundEmojiId)
                 assertEquals(99L, emojiStatusId)
             }
+        }
+
+    @Test
+    fun `a background emoji without a profile color draws no pattern`() =
+        runTest {
+            answerProfile(
+                ada.apply {
+                    profileAccentColorId = -1
+                    profileBackgroundCustomEmojiId = 55
+                },
+            )
+            assertEquals(0L, viewModel().content.header.backgroundEmojiId)
         }
 
     @Test

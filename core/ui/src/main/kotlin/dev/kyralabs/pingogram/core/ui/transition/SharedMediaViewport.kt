@@ -8,7 +8,7 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -99,19 +99,28 @@ internal class SharedMediaViewportNode(
     private var viewports: SharedMediaViewports? = null
     private var flights: SharedMediaViewports? = null
 
-    /** The list's bounds without its [padding], in the window, as it is placed now. */
+    private var window: Rect? = null
+
+    /**
+     * The list's bounds without its [padding], in the window, as it is placed now. A flight asks in every frame, so
+     * the rectangle is built again only when the list has moved or changed.
+     */
     fun windowBounds(): Rect? {
         val coordinates = if (isAttached) requireLayoutCoordinates().takeIf { it.isAttached } else null
-        return coordinates?.let {
-            val box = it.boundsInWindow(clipBounds = false)
+        if (coordinates == null) {
+            window = null
+        } else {
+            val at = coordinates.positionInWindow()
             val density = requireDensity()
-            Rect(
-                box.left,
-                box.top + with(density) { padding.calculateTopPadding().toPx() },
-                box.right,
-                box.bottom - with(density) { padding.calculateBottomPadding().toPx() },
-            )
+            val top = at.y + with(density) { padding.calculateTopPadding().toPx() }
+            val right = at.x + coordinates.size.width
+            val bottom = at.y + coordinates.size.height - with(density) { padding.calculateBottomPadding().toPx() }
+            val last = window
+            val across = last != null && last.left == at.x && last.right == right
+            val same = across && last.top == top && last.bottom == bottom
+            if (!same) window = Rect(at.x, top, right, bottom)
         }
+        return window
     }
 
     /** Sets [bounds] as placing the node would, for the clip's tests. */

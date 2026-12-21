@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackShift
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.TestScope
@@ -25,7 +26,7 @@ import kotlin.math.abs
  */
 class DismissStateTest {
     private val scope = TestScope()
-    private val flight = MediaFlight().apply { away = MESSAGE }
+    private val flight = MediaFlight().apply { away = KEY }
 
     @Test
     fun `a swipe past the threshold closes the viewer`() {
@@ -266,7 +267,7 @@ class DismissStateTest {
 
         flight.away = null
         assertFalse(state.flown)
-        flight.away = MESSAGE
+        flight.away = KEY
         assertTrue(state.flown)
         state.flight = null
         assertFalse(state.flown)
@@ -350,6 +351,7 @@ class DismissStateTest {
 
     private companion object {
         const val MESSAGE = 7L
+        val KEY = MediaFlightKey(0L, MESSAGE)
         const val SHIFT = 40f
         const val DELTA = 0.001f
         const val DRAG_FADE = 0.5f

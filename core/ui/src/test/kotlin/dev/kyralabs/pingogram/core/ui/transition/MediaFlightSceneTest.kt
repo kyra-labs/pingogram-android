@@ -72,6 +72,10 @@ abstract class MediaFlightSceneTest {
     /** The message the page is for. */
     protected var pageId by mutableStateOf(MESSAGE)
 
+    /** The chat the bubble is in, and the chat the page is for. */
+    protected var bubbleChat by mutableStateOf(0L)
+    protected var pageChat by mutableStateOf(0L)
+
     /** What the page's picture says: whether it has something to draw. */
     protected var pageShown by mutableStateOf(false)
 
@@ -87,6 +91,10 @@ abstract class MediaFlightSceneTest {
     private var withHost = true
     private var withPageMarker = true
     private var withBars = false
+    private var withPageOriginMarker = true
+
+    /** How far the page's box is moved from the centre, in pixels. */
+    protected var pageShift by mutableStateOf(IntOffset.Zero)
 
     /** The scene's top left in the window, in pixels. */
     protected var origin = Offset.Zero
@@ -96,10 +104,12 @@ abstract class MediaFlightSceneTest {
         host: Boolean = true,
         pageMarker: Boolean = true,
         bars: Boolean = false,
+        pageOriginMarker: Boolean = true,
     ) {
         withBars = bars
         withHost = host
         withPageMarker = pageMarker
+        withPageOriginMarker = pageOriginMarker
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 CompositionLocalProvider(LocalMediaFlight provides flight) { Scene() }
@@ -120,67 +130,78 @@ abstract class MediaFlightSceneTest {
 
         fun Int.dp() = with(density) { toDp() }
         Box(Modifier.size(SCENE_WIDTH.dp(), SCENE_HEIGHT.dp()).background(BACKGROUND).testTag(SCENE)) {
-            if (bubbleShown) {
-                Box(
-                    Modifier
-                        .offset { IntOffset(BUBBLE.left.toInt(), BUBBLE.top.toInt()) }
-                        .size(BUBBLE.width.toInt().dp(), BUBBLE.height.toInt().dp())
-                        .mediaOrigin(MESSAGE, RoundedCornerShape(0))
-                        .background(BUBBLE_OWN),
-                ) {
+            CompositionLocalProvider(LocalMediaFlightChat provides bubbleChat) {
+                if (bubbleShown) {
                     Box(
                         Modifier
-                            .size(
-                                BUBBLE.width.toInt().dp(),
-                                BUBBLE.height.toInt().dp(),
-                            ).mediaOriginPicture { bubblePicture },
-                    )
+                            .offset { IntOffset(BUBBLE.left.toInt(), BUBBLE.top.toInt()) }
+                            .size(BUBBLE.width.toInt().dp(), BUBBLE.height.toInt().dp())
+                            .mediaOrigin(MESSAGE, RoundedCornerShape(0))
+                            .background(BUBBLE_OWN),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(
+                                    BUBBLE.width.toInt().dp(),
+                                    BUBBLE.height.toInt().dp(),
+                                ).mediaOriginPicture { bubblePicture },
+                        )
+                    }
                 }
-            }
-            if (otherBubbleShown) {
-                Box(
-                    Modifier
-                        .offset { IntOffset(OTHER_BUBBLE.left.toInt(), OTHER_BUBBLE.top.toInt()) }
-                        .size(OTHER_BUBBLE.width.toInt().dp(), OTHER_BUBBLE.height.toInt().dp())
-                        .mediaOrigin(OTHER_MESSAGE, RoundedCornerShape(0))
-                        .background(OTHER_BUBBLE_OWN),
-                ) {
+                if (otherBubbleShown) {
                     Box(
                         Modifier
+                            .offset { IntOffset(OTHER_BUBBLE.left.toInt(), OTHER_BUBBLE.top.toInt()) }
                             .size(OTHER_BUBBLE.width.toInt().dp(), OTHER_BUBBLE.height.toInt().dp())
-                            .mediaOriginPicture { otherBubblePicture },
-                    )
+                            .mediaOrigin(OTHER_MESSAGE, RoundedCornerShape(0))
+                            .background(OTHER_BUBBLE_OWN),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(OTHER_BUBBLE.width.toInt().dp(), OTHER_BUBBLE.height.toInt().dp())
+                                .mediaOriginPicture { otherBubblePicture },
+                        )
+                    }
                 }
             }
-            // The conversation's message area; its bars are drawn in the strips its padding keeps clear,
-            // over the bubbles and below the flight.
-            if (withBars) {
+            if (withBars) Bars()
+            if (withHost) MediaFlightHost(flight)
+            CompositionLocalProvider(LocalMediaFlightChat provides pageChat) {
                 Box(
                     Modifier
-                        .fillMaxSize()
-                        .sharedMediaViewport(PaddingValues(top = BAR_TOP.dp(), bottom = BAR_BOTTOM.dp()))
-                        .drawBehind {
-                            drawRect(BAR, Offset.Zero, Size(size.width, BAR_TOP.toFloat()))
-                            drawRect(BAR, Offset(0f, size.height - BAR_BOTTOM), Size(size.width, BAR_BOTTOM.toFloat()))
-                        },
-                )
-            }
-            if (withHost) MediaFlightHost(flight)
-            Box(
-                Modifier
-                    .align(Alignment.Center)
-                    .size(PAGE.width.toInt().dp(), PAGE.height.toInt().dp())
-                    .mediaFlightPage(pageId)
-                    .background(PAGE_COLOUR),
-            ) {
-                if (withPageMarker) Box(Modifier.size(1.dp()).mediaFlightPagePicture { pageShown })
-                Box(Modifier.size(1.dp()).mediaOriginPicture { pageOriginPicture })
+                        .align(Alignment.Center)
+                        .offset { pageShift }
+                        .size(PAGE.width.toInt().dp(), PAGE.height.toInt().dp())
+                        .mediaFlightPage(pageId)
+                        .background(PAGE_COLOUR),
+                ) {
+                    if (withPageMarker) Box(Modifier.size(1.dp()).mediaFlightPagePicture { pageShown })
+                    if (withPageOriginMarker) Box(Modifier.size(1.dp()).mediaOriginPicture { pageOriginPicture })
+                }
             }
         }
     }
 
+    /** The conversation's message area; its bars are drawn in the strips its padding keeps clear, over the bubbles. */
+    @Composable
+    private fun Bars() {
+        val density = LocalDensity.current
+        val top = with(density) { BAR_TOP.toDp() }
+        val bottom = with(density) { BAR_BOTTOM.toDp() }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .sharedMediaViewport(PaddingValues(top = top, bottom = bottom))
+                .drawBehind {
+                    drawRect(BAR, Offset.Zero, Size(size.width, BAR_TOP.toFloat()))
+                    drawRect(BAR, Offset(0f, size.height - BAR_BOTTOM), Size(size.width, BAR_BOTTOM.toFloat()))
+                },
+        )
+    }
+
     /** Departs from the bubble, in the caller's frame. */
-    protected fun depart(id: Long = MESSAGE): Boolean = composeRule.runOnIdle { flight.depart(id) }
+    protected fun depart(id: Long = MESSAGE): Boolean =
+        composeRule.runOnIdle { flight.depart(MediaFlightKey(bubbleChat, id)) }
 
     /** One frame on, and what it drew. */
     protected fun step(): PixelMap {
@@ -249,6 +270,8 @@ abstract class MediaFlightSceneTest {
         const val SCENE = "scene"
         const val MESSAGE = 7L
         const val OTHER_MESSAGE = 8L
+        val KEY = MediaFlightKey(0L, MESSAGE)
+        val OTHER_KEY = MediaFlightKey(0L, OTHER_MESSAGE)
         const val SCENE_WIDTH = 400
         const val SCENE_HEIGHT = 800
         const val MAX_FRAMES = 300

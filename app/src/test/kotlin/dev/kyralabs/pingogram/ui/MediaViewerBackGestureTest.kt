@@ -46,6 +46,7 @@ import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
 import dev.kyralabs.pingogram.di.DispatchersModule
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
@@ -88,12 +89,11 @@ import dev.kyralabs.pingogram.feature.media.R as MediaR
 @UninstallModules(TdlibModule::class, DispatchersModule::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class, qualifiers = COMPACT)
-class MediaViewerBackGestureTest : MediaViewerTransitionHarness() {
+class MediaViewerBackGestureTest : MediaViewerTransitionScaffold() {
     @BindValue
     @JvmField
     val tdlibClient: TdlibClient = tdlib
 
-    // The app's dispatchers and scope all run on the main looper ([appScope]).
     @BindValue
     @JvmField
     @field:Dispatcher(PingogramDispatchers.Default)
@@ -107,7 +107,7 @@ class MediaViewerBackGestureTest : MediaViewerTransitionHarness() {
     @BindValue
     @JvmField
     @field:ApplicationScope
-    val applicationScope: CoroutineScope = appScope
+    val boundApplicationScope: CoroutineScope = applicationScope
 
     @Test
     fun `a back gesture from the left edge holds the flown photo in its frame and moves it aside to the right`() {
@@ -191,7 +191,7 @@ class MediaViewerBackGestureTest : MediaViewerTransitionHarness() {
         assertTrue("the hold did not settle within $CLOSE_FRAMES frames: ${flight.hold}", settled < CLOSE_FRAMES)
         assertEquals(MediaFlightHold.None, flight.hold)
         assertEquals(MediaFlightPhase.Open, flight.phase)
-        assertEquals(PHOTO_MESSAGE, flight.away)
+        assertEquals(MediaFlightKey(ADA, PHOTO_MESSAGE), flight.away)
         assertEquals(1f, flight.scrim, 0f)
         assertTrue(navController.currentDestination?.hasRoute<MediaViewerRoute>() == true)
         composeRule.onNode(viewerPage).assertExists()
