@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A drag handle: two columns of three dots, drawn for Pingogram in the geometry of Material Symbols'
-     "drag_indicator" (24 dp grid, dots of radius 2 at x 9 and 15, y 6, 12 and 18). -->
+<!-- Material Symbols Rounded "drag_indicator" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:autoMirrored="true"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="@android:color/white"
-        android:pathData="M9,4a2,2 0,1 1,0 4a2,2 0,1 1,0 -4ZM15,4a2,2 0,1 1,0 4a2,2 0,1 1,0 -4ZM9,10a2,2 0,1 1,0 4a2,2 0,1 1,0 -4ZM15,10a2,2 0,1 1,0 4a2,2 0,1 1,0 -4ZM9,16a2,2 0,1 1,0 4a2,2 0,1 1,0 -4ZM15,16a2,2 0,1 1,0 4a2,2 0,1 1,0 -4Z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M360-160q-33 0-56.5-23.5t-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5ZM600-160q-33 0-56.5-23.5t-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5ZM360-400q-33 0-56.5-23.5t-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5ZM600-400q-33 0-56.5-23.5t-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5ZM360-640q-33 0-56.5-23.5t-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5ZM600-640q-33 0-56.5-23.5t-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5Z" />
+    </group>
 </vector>

@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Two chevrons pointing apart, as Material Symbols Rounded "unfold_more" (wght 400, opsz 24) draws them: Pingogram's
-     own vector, stroked with round caps and joins at the symbols' stroke width. -->
+<!-- Material Symbols Rounded "unfold_more" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="960"
     android:viewportHeight="960">
-    <path
-        android:pathData="M300,360L480,240L660,360M300,600L480,720L660,600"
-        android:strokeWidth="80"
-        android:strokeColor="@android:color/white"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M480-236l93-93q12-12 29-12t29 12t12 29t-12 29l-123 123q-6 6-13 8.5t-15 2.5t-15-2.5t-13-8.5l-123-123q-12-12-12-29t12-29t29-12t29 12ZM480-720l-93 93q-12 12-29 12t-29-12t-12-29t12-29l123-123q6-6 13-8.5t15-2.5t15 2.5t13 8.5l123 123q12 12 12 29t-12 29t-29 12t-29-12Z" />
+    </group>
 </vector>

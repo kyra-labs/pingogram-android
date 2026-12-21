@@ -61,7 +61,7 @@ internal fun CatchUpChip(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_bolt),
+                painter = painterResource(R.drawable.ic_bolt_filled),
                 contentDescription = null,
                 modifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall),
                 tint = MaterialTheme.colorScheme.primary,

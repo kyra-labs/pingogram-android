@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "translate" (wght 400, GRAD 0, FILL 0), Apache License 2.0:
-     https://fonts.google.com/icons (material-symbols 0.48.1). The group moves the SVG's viewBox (0 -960 960 960) to
-     0,0. Not mirrored: its letters read the same in both directions. -->
+<!-- Material Symbols Rounded "translate" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0.
+     Not mirrored: its letters read the same in both directions. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -10,6 +11,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="m584-197-38 98q-3 8-10.5 13.5T519-80q-16 0-25-13t-3-28l160-415q4-11 13.5-17.5T685-560h29q11 0 20.5 6.5T748-536l160 415q6 15-3 28t-25 13q-10 0-17.5-5.5T852-100l-38-97H584ZM363-401 183-222q-9 8-21 8.5t-21-8.5q-9-9-9-21t9-21l180-180q-51-53-85.5-107.5T183-660h65q16 43 43.5 85t72.5 88q46-48 85-117.5T505-740H70q-13 0-21.5-8.5T40-770q0-13 8.5-21.5T70-800h260v-50q0-13 8.5-21.5T360-880q13 0 21.5 8.5T390-850v50h260q13 0 21.5 8.5T680-770q0 13-8.5 21.5T650-740h-83q-17 78-61.5 159.5T406-443l102 104-24 63-121-125Zm242 149h188l-94-248-94 248Z" />
+            android:pathData="M603-202l-34 97q-4 11-14 18t-22 7q-20 0-32.5-16.5t-4.5-36.5l152-402q5-11 15-18t22-7h30q12 0 22 7t15 18l152 403q8 19-4 35.5t-32 16.5q-13 0-22.5-7t-14.5-19l-34-96ZM362-401l-174 173q-11 11-27.5 11.5t-28.5-11.5q-11-11-11-28t11-28l174-174q-35-35-63.5-80t-52.5-102h84q20 39 40 68t48 58q33-33 68.5-92.5t53.5-113.5h-404q-17 0-28.5-11.5t-11.5-28.5t11.5-28.5t28.5-11.5h240v-40q0-17 11.5-28.5t28.5-11.5t28.5 11.5t11.5 28.5v40h240q17 0 28.5 11.5t11.5 28.5t-11.5 28.5t-28.5 11.5h-76q-21 72-63 148t-83 116l96 98l-30 82ZM628-272h144l-72-204Z" />
     </group>
 </vector>

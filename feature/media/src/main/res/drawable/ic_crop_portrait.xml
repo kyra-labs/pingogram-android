@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "crop_portrait" (wght 400, FILL 0), Apache License 2.0: npm @material-symbols/svg-400
-     0.49.0, rounded/crop_portrait.svg. Generated from the SVG; the group moves its viewBox (0 -960 960 960) to 0,0. -->
+<!-- Material Symbols Rounded "crop_portrait" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="960" android:viewportHeight="960">
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
     <group android:translateY="960">
-        <path android:fillColor="@android:color/white" android:pathData="M740-80H220q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h520q24 0 42 18t18 42v680q0 24-18 42t-42 18Zm-520-60h520v-680H220v680Zm0 0v-680 680Z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M720-80h-480q-33 0-56.5-23.5t-23.5-56.5v-640q0-33 23.5-56.5t56.5-23.5h480q33 0 56.5 23.5t23.5 56.5v640q0 33-23.5 56.5t-56.5 23.5ZM240-160h480v-640h-480Z" />
     </group>
 </vector>
