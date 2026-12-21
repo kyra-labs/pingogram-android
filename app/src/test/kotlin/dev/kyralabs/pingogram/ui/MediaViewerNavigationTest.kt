@@ -168,10 +168,10 @@ class MediaViewerNavigationTest {
         // The viewer is an overlay: the conversation stays composed and started below it, out of screen readers' reach.
         assertEquals(Lifecycle.State.STARTED, navController.previousBackStackEntry?.lifecycle?.currentState)
         composeRule.onAllNodes(photoBubble).assertCountEquals(0)
-        // The viewer opens on the photo alone, then searches once on each side of it; the conversation's pinned
-        // messages bar searches for the pins.
+        // The conversation's history holds the whole chat, so the viewer knows its only photo is 1 of 1 without a
+        // search; the conversation's pinned messages bar searches for the pins.
         assertEquals(
-            2,
+            0,
             tdlib.sentOf<TdApi.SearchChatMessages>().count { it.filter !is TdApi.SearchMessagesFilterPinned },
         )
 
