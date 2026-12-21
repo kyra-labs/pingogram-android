@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -41,6 +42,7 @@ import dev.kyralabs.pingogram.core.ui.text.rememberFormattedTextStyles
 import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.core.ui.text.toAnnotatedString
 import dev.kyralabs.pingogram.core.ui.text.userContent
+import dev.kyralabs.pingogram.core.ui.theme.isAmoledBlack
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -175,10 +177,11 @@ private fun KindPill(kind: String) {
 }
 
 /**
- * What new members see: "What new members see" over the messages as incoming bubbles (`surfaceContainerHigh`,
+ * What new members see: "What new members see" over the messages as incoming bubbles ([previewBubbleColor],
  * `extraLarge` corners) on a panel in the rows' color ([profileRowContainerColor]) with `extraLarge` corners, under
- * "Welcome message · only they see this" in `labelMedium` `primary`. The bubbles stay on `surfaceContainerHigh`,
- * below the panel and above the page (owner decision 2026-12-21). Each bubble shows its photo (`sizes.avatarSmall`)
+ * "Welcome message · only they see this" in `labelMedium` `primary`. The bubbles are on `surfaceContainerHigh`, below
+ * the panel and above the page, and on `surfaceContainerHighest` with AMOLED black, the same tone one step down the
+ * AMOLED ladder (owner decision 2026-12-21). Each bubble shows its photo (`sizes.avatarSmall`)
  * and three lines of its text. Screen readers hear the panel as one item.
  */
 @Composable
@@ -229,7 +232,7 @@ private fun PreviewBubble(
         modifier =
             Modifier
                 .widthIn(max = MaterialTheme.sizes.bubbleMaxWidth)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge)
+                .background(previewBubbleColor(), MaterialTheme.shapes.extraLarge)
                 .padding(horizontal = spacing.medium, vertical = spacing.small),
         horizontalArrangement = Arrangement.spacedBy(spacing.small),
         verticalAlignment = Alignment.CenterVertically,
@@ -245,6 +248,18 @@ private fun PreviewBubble(
         }
     }
 }
+
+/**
+ * A preview bubble's color: `surfaceContainerHigh`, or `surfaceContainerHighest` with AMOLED black, where every
+ * container sits one step lower (`withAmoledSurfaces`), so the bubble keeps its dark-theme tone above the panel.
+ */
+@Composable
+private fun previewBubbleColor(): Color =
+    if (isAmoledBlack()) {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
 
 /** A message's photo at [size] with `large` corners, dimmed in dark theme as media are; decorative. */
 @Composable
