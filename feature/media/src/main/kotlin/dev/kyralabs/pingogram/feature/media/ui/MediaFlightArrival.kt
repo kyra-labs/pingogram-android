@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
@@ -31,7 +33,11 @@ internal fun FlightFollowsPage(messageId: Long?) {
     val flight = LocalMediaFlight.current
     // Read here, so that a page shown while the flight was still opening is told once it rests.
     if (flight != null && messageId != null && flight.phase == MediaFlightPhase.Open) {
-        SideEffect { if (flight.away != null) flight.away = messageId }
+        SideEffect {
+            val away = flight.away
+            // The same chat: the viewer pages within the conversation it was opened from.
+            if (away != null && away.messageId != messageId) flight.away = away.copy(messageId = messageId)
+        }
     }
 }
 
@@ -129,3 +135,18 @@ internal fun Modifier.arrivingFromBubble(
     } else {
         sharedMediaViewerBounds(messageId, enabled = shares)
     }
+
+/** Whether the viewer hides the screen below: nothing drags it away, and a flown media's scrim is whole. */
+@Composable
+internal fun rememberOpaque(
+    dismiss: DismissState,
+    height: Float,
+    flight: MediaFlight?,
+): () -> Boolean =
+    remember(dismiss, height, flight) {
+        { dismiss.fraction(height) == 0f && flight?.coversBelow != false }
+    }
+
+/** Marks the way in as ended: for a flown viewer when its flight is open, not as it is composed. */
+internal fun Modifier.settledTag(flight: MediaFlight?): Modifier =
+    if (flight?.arrived != false) testTag(MEDIA_VIEWER_SETTLED_TEST_TAG) else this

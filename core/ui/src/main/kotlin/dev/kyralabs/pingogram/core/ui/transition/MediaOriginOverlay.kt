@@ -86,7 +86,7 @@ internal class MediaOriginOverlayNode :
                 }
             val content = this
             layer.record { content.drawContent() }
-            if (!origin.isCarried()) {
+            if (!origin.isCarried) {
                 layer.alpha = 1f
                 drawLayer(layer)
             }

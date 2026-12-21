@@ -6,7 +6,7 @@ import androidx.compose.ui.util.lerp
 
 /**
  * Where a flying media is in one frame. One instance lives as long as its follower and is rewritten each frame
- * ([set]), so following a flight allocates nothing.
+ * ([set]), so the frame itself allocates nothing; the two ends it is set from are their owners' to keep.
  */
 internal class MediaFlightFrame {
     /** The whole picture's rectangle. */

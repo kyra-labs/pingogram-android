@@ -21,7 +21,9 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -59,6 +61,8 @@ class SharedMediaViewportFlightTest {
     private var secondShown by mutableStateOf(false)
     private var shift by mutableStateOf(0)
     private var height by mutableStateOf(300)
+    private var topPadding by mutableStateOf(40)
+    private var bottomPadding by mutableStateOf(60)
 
     private fun window(): Rect? = composeRule.runOnIdle { flight.viewports.window }
 
@@ -72,7 +76,7 @@ class SharedMediaViewportFlightTest {
                         .offset(x = shift.dp)
                         .size(200.dp, height.dp)
                         .onGloballyPositioned { firstBounds = it.boundsInWindow(clipBounds = false) }
-                        .sharedMediaViewport(PaddingValues(top = 40.dp, bottom = 60.dp)),
+                        .sharedMediaViewport(PaddingValues(top = topPadding.dp, bottom = bottomPadding.dp)),
                 )
             }
             if (secondShown) {
@@ -155,5 +159,83 @@ class SharedMediaViewportFlightTest {
 
         assertNull(window())
         assertNotNull(firstBounds)
+    }
+
+    @Test
+    fun `the window rect is placed from the node's window position, its size and its padding`() {
+        shift = 30
+        show()
+
+        val rect = checkNotNull(window())
+        assertEquals(30 * density, rect.left, 0.5f)
+        assertEquals(30 * density + 200 * density, rect.right, 0.5f)
+        assertEquals(firstBounds.top + 40 * density, rect.top, 0.5f)
+        assertEquals(firstBounds.top + (300 - 60) * density, rect.bottom, 0.5f)
+    }
+
+    @Test
+    fun `the same rect instance is returned while the list has not moved or changed`() {
+        show()
+
+        val first = checkNotNull(window())
+        composeRule.waitForIdle()
+
+        assertSame(first, window())
+        assertSame(first, window())
+    }
+
+    @Test
+    fun `a moved list gives a new rect at its new position`() {
+        show()
+        val before = checkNotNull(window())
+
+        shift = 25
+        composeRule.waitForIdle()
+
+        val after = checkNotNull(window())
+        assertNotSame(before, after)
+        assertEquals(before.left + 25 * density, after.left, 0.5f)
+        assertEquals(before.right + 25 * density, after.right, 0.5f)
+        assertEquals(before.top, after.top, 0.5f)
+        assertEquals(before.bottom, after.bottom, 0.5f)
+        assertSame(after, window())
+    }
+
+    @Test
+    fun `a resized list gives a new rect with its new height`() {
+        show()
+        val before = checkNotNull(window())
+
+        height = 380
+        composeRule.waitForIdle()
+
+        val after = checkNotNull(window())
+        assertNotSame(before, after)
+        assertEquals(before.top, after.top, 0.5f)
+        assertEquals(before.bottom + 80 * density, after.bottom, 0.5f)
+        assertSame(after, window())
+    }
+
+    @Test
+    fun `changed padding gives a new rect with the new insets`() {
+        show()
+        val before = checkNotNull(window())
+
+        topPadding = 70
+        bottomPadding = 20
+        composeRule.waitForIdle()
+
+        val after = checkNotNull(window())
+        assertNotSame(before, after)
+        assertEquals(before.left, after.left, 0.5f)
+        assertEquals(before.right, after.right, 0.5f)
+        assertEquals(before.top + 30 * density, after.top, 0.5f)
+        assertEquals(before.bottom + 40 * density, after.bottom, 0.5f)
+        assertEquals(firstBounds.withoutPadding(70, 20), after)
+    }
+
+    @Test
+    fun `a node that is not attached has no window rect`() {
+        assertNull(SharedMediaViewportNode(PaddingValues(top = 40.dp, bottom = 60.dp)).windowBounds())
     }
 }

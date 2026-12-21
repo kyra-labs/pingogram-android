@@ -239,6 +239,7 @@ private fun RowInputs.toItem(sources: RowSources): ChatListItemModel {
         isSavedMessages = isSavedMessages,
         isOnline = !isSavedMessages && user?.showsOnlineAt(now) == true,
         badge = titleBadge(user, supergroup),
+        emojiStatusId = user?.takeUnless { isSavedMessages || isDeletedAccount }?.emojiStatusId ?: 0,
         isSecret = chat.type is ChatType.Secret,
         isMuted = chat.isMuted,
         isPinned = isPinned,

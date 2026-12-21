@@ -39,6 +39,9 @@ class MediaFlightTest {
     private val rides = mutableListOf<Float>()
     private val phases = mutableListOf<MediaFlightPhase>()
     private val landings = mutableListOf<Boolean>()
+    private val covers = mutableListOf<Boolean>()
+    private val arrivals = mutableListOf<Boolean>()
+    private val uncovereds = mutableListOf<Boolean>()
     private var onFrame: () -> Unit = {}
 
     @Test
@@ -160,6 +163,136 @@ class MediaFlightTest {
     }
 
     @Test
+    fun `a viewer with nothing away covers what is below and has arrived, in every frame of an opening`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertTrue(covers.isNotEmpty() && covers.all { it }, "not always covering: $covers")
+        assertTrue(arrivals.all { it }, "not always arrived: $arrivals")
+        assertTrue(flight.coversBelow)
+        assertTrue(flight.arrived)
+    }
+
+    @Test
+    fun `with a media away what is below shows from the first moment until the flight is open under a full scrim`() {
+        flight.away = KEY
+        assertFalse(flight.coversBelow, "covering before the first frame")
+        assertFalse(flight.arrived, "arrived before the first frame")
+
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertTrue(phases.size > 1)
+        phases.indices.forEach { frame ->
+            val open = phases[frame] == MediaFlightPhase.Open
+            assertEquals(open && scrims[frame] >= 1f, covers[frame], "frame $frame of $phases, scrim ${scrims[frame]}")
+            assertEquals(open, arrivals[frame], "frame $frame of $phases")
+        }
+        assertFalse(covers.first(), "covering in the first frame")
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertEquals(1f, flight.scrim)
+        assertTrue(flight.coversBelow)
+        assertTrue(flight.arrived)
+    }
+
+    @Test
+    fun `a close of a media that is away uncovers what is below from its first frame`() {
+        flight.away = KEY
+        run { flight.open(::bubble, ::viewer, specs) }
+        assertTrue(flight.coversBelow)
+        covers.clear()
+        arrivals.clear()
+
+        run { flight.close(specs) }
+
+        assertTrue(covers.isNotEmpty() && covers.none { it }, "covering during the close: $covers")
+        assertTrue(arrivals.none { it }, "arrived during the close: $arrivals")
+        assertFalse(flight.coversBelow)
+    }
+
+    @Test
+    fun `an opening that is told to leave from the bubble snaps there from a way back in progress`() {
+        run {
+            flight.open(::bubble, ::viewer, specs)
+            tops.clear()
+            val closing = launch { flight.close(specs) }
+            launch {
+                while (tops.size < INTERRUPT_AT_FRAME) yield()
+                tops.add(Float.NaN)
+                // The driver cancels the run it replaces before it starts the next.
+                closing.cancel()
+                flight.open(::bubble, ::viewer, specs, fromBubble = true)
+            }
+        }
+
+        val at = tops.indexOf(Float.NaN)
+        tops.removeAt(at)
+        assertTrue(abs(tops[at - 1] - BUBBLE.picture.top) > TRAVEL / 10, "not away from the bubble: $tops")
+        assertEquals(BUBBLE.picture.top, tops[at], 0.01f)
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertEquals(VIEWER.picture.top, tops.last(), 1f)
+    }
+
+    @Test
+    fun `an opening that is not told to leave from the bubble goes on from where a way back is`() {
+        run {
+            flight.open(::bubble, ::viewer, specs)
+            tops.clear()
+            launch { flight.close(specs) }
+            launch {
+                while (tops.size < INTERRUPT_AT_FRAME) yield()
+                tops.add(Float.NaN)
+                flight.open(::bubble, ::viewer, specs)
+            }
+        }
+
+        val at = tops.indexOf(Float.NaN)
+        tops.removeAt(at)
+        assertTrue(abs(tops[at] - tops[at - 1]) < TRAVEL / 10, "jumped: ${tops[at - 1]} to ${tops[at]}")
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+    }
+
+    @Test
+    fun `an opening that is told to leave from the bubble snaps there from the viewer too`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        tops.clear()
+
+        run { flight.open(::bubble, ::viewer, specs, fromBubble = true) }
+
+        assertEquals(BUBBLE.picture.top, tops.first(), 0.01f)
+        assertEquals(VIEWER.picture.top, tops.last(), 1f)
+    }
+
+    @Test
+    fun `the screen below is not uncovered while idle, opening or open`() {
+        assertFalse(flight.uncovered)
+
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertTrue(uncovereds.isNotEmpty() && uncovereds.none { it }, "uncovered while opening: $uncovereds")
+        assertFalse(flight.uncovered)
+    }
+
+    @Test
+    fun `the screen below is uncovered only while closing and once the scrim has reached zero`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        phases.clear()
+        scrims.clear()
+        uncovereds.clear()
+
+        run { flight.close(specs) }
+
+        phases.indices.forEach { frame ->
+            val expected = phases[frame] == MediaFlightPhase.Closing && scrims[frame] <= 0f
+            assertEquals(expected, uncovereds[frame], "frame $frame: ${phases[frame]}, scrim ${scrims[frame]}")
+        }
+        val covered = phases.indices.count { phases[it] == MediaFlightPhase.Closing && scrims[it] > 0f }
+        assertTrue(covered > 0, "the scrim was gone in the first frame: $scrims")
+        val seen = phases.indices.count { uncovereds[it] }
+        println("closing: ${phases.size} frames, $covered with a scrim, $seen uncovered while closing")
+        assertTrue(seen > 0, "never uncovered while closing: ${phases.size} frames, scrims $scrims")
+        assertFalse(flight.uncovered)
+    }
+
+    @Test
     fun `the scrim is the flight's alpha times the hold's`() {
         run { flight.open(::bubble, ::viewer, specs) }
         assertEquals(1f, flight.scrim)
@@ -179,7 +312,7 @@ class MediaFlightTest {
 
         assertEquals(1f, flight.fade)
 
-        flight.away = AWAY_MESSAGE
+        flight.away = KEY
         assertEquals(0.25f, flight.fade, 0.001f)
         flight.hold = MediaFlightHold.None
         assertEquals(1f, flight.fade, 0.001f)
@@ -214,6 +347,35 @@ class MediaFlightTest {
     }
 
     @Test
+    fun `a close from a thrown hold with nothing to interrupt lands once and ends idle`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        flight.hold = MediaFlightHold(Offset(0f, 120f), 0.9f, scrim = HELD_SCRIM, velocity = Offset(0f, -THROW))
+        tops.clear()
+        landings.clear()
+        run { flight.close(specs) }
+
+        val reached = tops.indexOfFirst { it <= BUBBLE.picture.top }
+        assertTrue(reached > 0, "never reached the bubble: $tops")
+        assertEquals(List(tops.size) { it >= reached }, landings)
+        assertIdle()
+    }
+
+    @Test
+    fun `what is below is covered again when the hold lets go of the scrim`() {
+        flight.away = KEY
+        run { flight.open(::bubble, ::viewer, specs) }
+        assertTrue(flight.coversBelow)
+
+        flight.hold = MediaFlightHold(Offset(0f, 40f), 0.95f, scrim = 0.6f)
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertFalse(flight.coversBelow, "covering under a held scrim of ${flight.scrim}")
+
+        flight.hold = MediaFlightHold.None
+        assertEquals(1f, flight.scrim)
+        assertTrue(flight.coversBelow)
+    }
+
+    @Test
     fun `a close from a held scrim starts at the held value, never rises and ends at nothing`() {
         run { flight.open(::bubble, ::viewer, specs) }
         flight.hold = MediaFlightHold(Offset(0f, 120f), 0.9f, scrim = HELD_SCRIM)
@@ -229,13 +391,13 @@ class MediaFlightTest {
     @Test
     fun `what a bubble draws over its media does not ride while the flight is idle, whatever is away`() {
         assertEquals(0f, flight.ride)
-        flight.away = AWAY_MESSAGE
+        flight.away = KEY
         assertEquals(0f, flight.ride)
     }
 
     @Test
     fun `it rides at the opposite of the flight's scrim while opening, from 1 in the first frame to 0 at rest`() {
-        flight.away = AWAY_MESSAGE
+        flight.away = KEY
         run { flight.open(::bubble, ::viewer, specs) }
 
         assertEquals(1f - scrims.first(), rides.first(), 0f)
@@ -257,7 +419,7 @@ class MediaFlightTest {
 
     @Test
     fun `the finger's scrim does not change how it rides`() {
-        flight.away = AWAY_MESSAGE
+        flight.away = KEY
         run { flight.open(::bubble, ::viewer, specs) }
         flight.hold = MediaFlightHold(Offset(0f, 120f), 0.9f, scrim = HELD_SCRIM)
         assertEquals(HELD_SCRIM, flight.scrim, 0.001f)
@@ -277,7 +439,7 @@ class MediaFlightTest {
 
     @Test
     fun `it keeps riding at the opposite of the scrim once the closing media has landed`() {
-        flight.away = AWAY_MESSAGE
+        flight.away = KEY
         run { flight.open(::bubble, ::viewer, specs) }
         rides.clear()
         landings.clear()
@@ -292,7 +454,7 @@ class MediaFlightTest {
     @Test
     fun `the away origin is null with nothing away and with no bubble that shows what is`() {
         assertNull(flight.awayOrigin)
-        flight.away = AWAY_MESSAGE
+        flight.away = KEY
         assertNull(flight.awayOrigin)
     }
 
@@ -329,6 +491,9 @@ class MediaFlightTest {
                     landings += flight.landed
                     scrims += flight.scrim
                     rides += flight.ride
+                    covers += flight.coversBelow
+                    arrivals += flight.arrived
+                    uncovereds += flight.uncovered
                     if (flight.frame(into)) tops += into.picture.top
                     onFrame()
                 }
@@ -375,12 +540,12 @@ class MediaFlightTest {
         const val MOVE = 200f
         const val MOVE_AT_FRAME = 10
         const val INTERRUPT_AT_FRAME = 6
-        const val AWAY_MESSAGE = 7L
         const val THROW = 3000f
         const val THROWN_FRAMES = 3
         const val HELD_SCRIM = 0.5f
         const val RIDE_DELTA = 0.05f
         const val HALF = 0.5f
+        val KEY = MediaFlightKey(1L, 7L)
         val BUBBLE = MediaFlightEnd(Rect(0f, 0f, 400f, 300f))
         val VIEWER = MediaFlightEnd(Rect(100f, TRAVEL, 500f, TRAVEL + 300f))
     }

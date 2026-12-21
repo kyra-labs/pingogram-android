@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 /**
- * A chat's action bar and profile color, as TDLib announces them with the chat and changes them with
- * `updateChatActionBar` and `updateChatAccentColors`.
+ * A chat's action bar, profile color and profile background emoji, as TDLib announces them with the chat and changes
+ * them with `updateChatActionBar` and `updateChatAccentColors`.
  */
 class TdlibChatRepositoryActionBarTest {
     private val client = FakeTdlibClient()
@@ -44,6 +44,28 @@ class TdlibChatRepositoryActionBarTest {
 
             client.emit(TdApi.UpdateChatAccentColors(CHAT_ID, 0, 0, null, -1, 0))
             assertEquals(-1, repository.chat(CHAT_ID).first()?.profileAccentColorId)
+        }
+
+    @Test
+    fun `a chat carries its profile's background emoji, and follows updateChatAccentColors`() =
+        runTest {
+            val repository =
+                TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
+            client.emit(
+                updateNewChat(
+                    chat(id = CHAT_ID).apply {
+                        profileAccentColorId = 3
+                        profileBackgroundCustomEmojiId = 77
+                    },
+                ),
+            )
+            assertEquals(77L, repository.chat(CHAT_ID).first()?.profileBackgroundCustomEmojiId)
+
+            client.emit(TdApi.UpdateChatAccentColors(CHAT_ID, 0, 0, null, 3, 88))
+            assertEquals(88L, repository.chat(CHAT_ID).first()?.profileBackgroundCustomEmojiId)
+
+            client.emit(TdApi.UpdateChatAccentColors(CHAT_ID, 0, 0, null, -1, 0))
+            assertEquals(0L, repository.chat(CHAT_ID).first()?.profileBackgroundCustomEmojiId)
         }
 
     private companion object {

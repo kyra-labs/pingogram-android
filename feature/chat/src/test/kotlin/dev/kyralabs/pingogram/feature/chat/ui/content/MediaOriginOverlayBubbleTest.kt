@@ -31,6 +31,7 @@ import dev.kyralabs.pingogram.core.ui.image.TdlibFileImageKeyer
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaBounds
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
@@ -113,7 +114,7 @@ class MediaOriginOverlayBubbleTest {
     private fun drawn(): PixelMap = composeRule.onNodeWithTag(BUBBLE).captureToImage().toPixelMap()
 
     private fun away(id: Long?) {
-        composeRule.runOnIdle { flight.away = id }
+        composeRule.runOnIdle { flight.away = id?.let { MediaFlightKey(0L, it) } }
         composeRule.waitForIdle()
     }
 

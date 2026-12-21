@@ -398,7 +398,7 @@ class MediaOriginOverlayTest : MediaFlightSceneTest() {
     @Test
     fun `a bubble composed while its media is already away draws no overlay in place and survives a flight`() {
         overlayColour = OVERLAY
-        composeRule.runOnIdle { flight.away = MESSAGE }
+        composeRule.runOnIdle { flight.away = KEY }
         show()
 
         val away = step()

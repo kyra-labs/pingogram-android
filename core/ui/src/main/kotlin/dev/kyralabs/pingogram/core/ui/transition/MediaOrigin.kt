@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequesterModifierNode
 import androidx.compose.ui.geometry.MutableRect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
@@ -24,12 +25,14 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
 import kotlin.math.max
 
 /**
- * Marks a bubble's media as where message [messageId]'s flight to the viewer starts and ends
+ * Marks a bubble's media as where the flight to the viewer of message [messageId], of the chat the conversation
+ * says ([LocalMediaFlightChat]), starts and ends
  * (`docs/adr/0053-media-viewer-flight.md`, decision 2). It composes nothing: the app's [MediaFlight] asks it, when a
  * flight needs them, for its bounds in the window as they are then, its corners ([shape]) and the picture it is
  * drawing (what is marked with [mediaOriginPicture] inside it). While that message's media is away
@@ -70,10 +73,38 @@ internal class MediaOriginNode(
     private var flight: MediaFlight? = null
     private var coordinates: LayoutCoordinates? = null
 
+    /** The chat and message this media is published under; the chat is known once the node is placed. */
+    var key = MediaFlightKey(0L, messageId)
+        private set
+    private var end: MediaFlightEnd? = null
+    private var endAt = Offset.Unspecified
+    private var endSize = IntSize.Zero
+    private var endStill: ImageBitmap? = null
+    private var endShape: CornerBasedShape? = null
+    private var endDensity: Density? = null
+    private var endDirection: LayoutDirection? = null
+    private var shownPicture: ImageBitmap? = null
+    private var placeholderPicture: ImageBitmap? = null
+
+    // Kept, so asking for the picture in every frame of a flight allocates nothing.
+    private val findPicture: (TraversableNode) -> TraverseDescendantsAction = { node ->
+        val source = node as MediaOriginPictureNode
+        val bitmap = source.picture()
+        if (bitmap != null && source.placeholder) {
+            placeholderPicture = placeholderPicture ?: bitmap
+        } else if (bitmap != null) {
+            shownPicture = bitmap
+        }
+        val found = shownPicture != null
+        if (found) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
+    }
+
     override fun onDetach() {
         flight?.origins?.withdraw(this)
         flight = null
         coordinates = null
+        end = null
+        endStill = null
     }
 
     fun update(
@@ -81,9 +112,8 @@ internal class MediaOriginNode(
         shape: CornerBasedShape,
     ) {
         if (messageId != this.messageId) {
-            flight?.origins?.withdraw(this)
             this.messageId = messageId
-            flight?.origins?.publish(this)
+            publishAs(MediaFlightKey(key.chatId, messageId), flight)
         }
         this.shape = shape
     }
@@ -92,24 +122,33 @@ internal class MediaOriginNode(
     override fun onPlaced(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
         val current = currentValueOf(LocalMediaFlight)
-        if (current !== flight) {
-            flight?.origins?.withdraw(this)
-            flight = current
-            current?.origins?.publish(this)
+        val chatId = currentValueOf(LocalMediaFlightChat)
+        if (current !== flight || chatId != key.chatId) {
+            publishAs(if (chatId == key.chatId) key else MediaFlightKey(chatId, messageId), current)
         }
     }
 
+    private fun publishAs(
+        key: MediaFlightKey,
+        flight: MediaFlight?,
+    ) {
+        this.flight?.origins?.withdraw(this)
+        this.key = key
+        this.flight = flight
+        flight?.origins?.publish(this)
+    }
+
     /** Whether this media is away from its bubble, in flight or in the viewer, and has not landed. */
-    fun isAway(): Boolean = isCarried() && flight?.landed != true
+    private val isAway: Boolean get() = isCarried && flight?.landed != true
 
     /**
      * Whether the flight has this media, landed or not: what is drawn over it rides until the flight ends, as the
      * picture that flies still covers the bubble's own along the landing's overshoot.
      */
-    fun isCarried(): Boolean = flight?.away == messageId
+    val isCarried: Boolean get() = flight?.away == key
 
     override fun ContentDrawScope.draw() {
-        if (isAway()) {
+        if (isAway) {
             // Nothing of it shows, but what it draws over its media is recorded for the flight ([mediaOriginOverlay]).
             clipRect(right = 0f, bottom = 0f) { this@draw.drawContent() }
         } else {
@@ -134,34 +173,57 @@ internal class MediaOriginNode(
      * placeholder; null while it has none. Asked of the layout as it is now, so nothing registers and nothing is stale.
      */
     fun picture(): ImageBitmap? {
-        var shown: ImageBitmap? = null
-        var placeholder: ImageBitmap? = null
-        traverseDescendants(MEDIA_ORIGIN_PICTURE_KEY) { node ->
-            val source = node as MediaOriginPictureNode
-            val bitmap = source.picture()
-            if (bitmap != null && source.placeholder) {
-                placeholder = placeholder ?: bitmap
-            } else if (bitmap != null) {
-                shown = bitmap
-            }
-            val found = shown != null
-            if (found) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
-        }
-        return shown ?: placeholder
+        traverseDescendants(MEDIA_ORIGIN_PICTURE_KEY, findPicture)
+        val picture = shownPicture ?: placeholderPicture
+        shownPicture = null
+        placeholderPicture = null
+        return picture
     }
 
-    /** This media as a flight's end, where it is in the window now; null while it is not laid out. */
-    fun end(): MediaFlightEnd? =
-        coordinates?.takeIf { it.isAttached }?.let { placed ->
+    /**
+     * This media as a flight's end, where it is in the window now; null while it is not laid out. A flight asks in
+     * every frame, so the end is built again only when its bounds, picture, shape or density change. Attached but
+     * not placed (its screen under an opaque overlay), it still answers, with the bounds it had when it last was
+     * placed: the flight asks only while its [MediaOrigins] are placed.
+     */
+    fun end(): MediaFlightEnd? {
+        val placed = coordinates?.takeIf { it.isAttached }
+        val at = placed?.positionInWindow()
+        val still = if (placed == null) null else picture()
+        if (placed == null || at == null) {
+            end = null
+        } else if (end == null || !builtFrom(placed, at, still)) {
             val size = placed.size.toSize()
-            val visible = Rect(placed.positionInWindow(), size)
-            val still = picture()
-            MediaFlightEnd(
-                picture = if (still == null) visible else cropFill(visible, still.width, still.height),
-                visible = visible,
-                corners = shape.flightCorners(size, currentValueOf(LocalDensity), currentValueOf(LocalLayoutDirection)),
-            )
+            val visible = Rect(at, size)
+            val density = currentValueOf(LocalDensity)
+            val direction = currentValueOf(LocalLayoutDirection)
+            end =
+                MediaFlightEnd(
+                    picture = if (still == null) visible else cropFill(visible, still.width, still.height),
+                    visible = visible,
+                    corners = shape.flightCorners(size, density, direction),
+                )
+            endAt = at
+            endSize = placed.size
+            endStill = still
+            endShape = shape
+            endDensity = density
+            endDirection = direction
         }
+        return end
+    }
+
+    /** Whether [end] was built from these bounds and this picture, with the shape and density of now. */
+    private fun builtFrom(
+        placed: LayoutCoordinates,
+        at: Offset,
+        still: ImageBitmap?,
+    ): Boolean =
+        endAt == at &&
+            endSize == placed.size &&
+            endStill === still &&
+            endShape == shape &&
+            (endDensity == currentValueOf(LocalDensity) && endDirection == currentValueOf(LocalLayoutDirection))
 }
 
 /**

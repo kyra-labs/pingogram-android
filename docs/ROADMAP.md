@@ -327,15 +327,22 @@ The rest of the review of 2026-11-23, in this order:
   reporter without work per scroll frame (it reports exactly what it does today)
 - [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
   allocations, QR scanning cropped to its frame
-- [ ] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
-  warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143)
+- [x] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
+  warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143).
+  `main.awaitSettings` on a warm start in v2.8.0: 1.8 ms with the profile, 3.1 ms without, against 55.7 and 56.1 ms
+  in v2.5.0 (#994, #1049, #1108, #1496). Not the same span: since #1496 it ends once the settings are known, where
+  v2.5.0's ended at the first composition and so held the activity's creation too
+- [ ] Warm start's first frame back to v2.5.0's: 84.0 → 95.6 ms with the profile, 94.7 → 130.7 ms without (v2.8.0
+  release run). Traced on the phone first, then fixed
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):
 - [ ] Idle chat list memory: 230–267 MB PSS against `docs/PERFORMANCE.md` §1's 120 MB, the first PSS reading. Of the
   benchmark's 261 MB median: graphics 95, native heap 84, code 38, Java heap 33, system 5. Find what holds the
   graphics and native memory (buffers and bitmaps; TDLib's caches and decoders), then the owner sets the budget in an
-  ADR
+  ADR. Found on the S24 Ultra on 2026-12-20 (`docs/audit/chat-list-idle-memory-2026-12.md` §5): of 221 MB PSS,
+  graphics 94 is mostly the window's four 1440×3120 buffers (72 MB), which Home frees; of the native heap, TDLib holds
+  27 MB and the renderer 13. What is left is the owner's budget ADR
 - [x] Chat list scroll back under budget. Stutter is within budget again (2026-12-12, A/B/A on the S24 Ultra):
   0.49% → 0.03% with the profile and 1.18% → 0.22% without, frame CPU P99 27–35% lower, no journey regressed by more
   than 10%, "list at rest" frames 24 → 1 per mode. The cause was forums subscribing to their topics again each time
@@ -346,7 +353,8 @@ the misses for v2.7.0):
   RenderThread's wait for a display buffer (buffer stuffing on 94–97% of frames;
   `docs/adr/0051-scroll-p90-informational.md`). Frames over 32 ms in the same run: 0 with the profile (budget 0), 1
   without (budget 5) (2026-12-13)
-- [ ] `CallsAndStoriesBenchmark.recentCalls` measures frames: its trace had none in either mode
+- [x] `CallsAndStoriesBenchmark.recentCalls` measures frames (#1622): 68 frames per iteration in both modes on the S24
+  Ultra (2026-12-20); frame CPU P90 8.5 ms with the profile and 7.0 ms without, P99 20.3 and 24.2 ms
 - [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
   Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
 
@@ -411,7 +419,8 @@ Settings and features:
   inserted by the keyboard, images, GIFs and files open the attach preview: #1572 delivered that part. A sticker from
   the keyboard is sent at once as a sticker, its background transparent (#1586, #1589), and a GIF shows its first
   frame in the attach preview (2026-12-15). The owner's hand tests with Gboard, incognito too, are still to come
-- [ ] Material's letter spacing for scripts Google Sans Flex does not cover (TY-02)
+- [x] Material's letter spacing for scripts Google Sans Flex does not cover (TY-02): by the app language's script for
+  Pingogram's strings, by their own for messages, chat names and previews in one script (2026-12-19)
 - [x] "Open this link?" in the scheduled messages too: that page shows a message's parts' menus as the conversation
   does, so a tapped link there that leaves Pingogram asks first (owner decision 2026-12-13)
 
