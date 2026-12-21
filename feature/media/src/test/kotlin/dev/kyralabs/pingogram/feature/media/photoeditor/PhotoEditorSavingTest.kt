@@ -17,14 +17,20 @@ class PhotoEditorSavingTest {
     private val handle = SavedStateHandle()
 
     @Test
-    fun `the history, its position, the mode and the ratio come back`() {
+    fun `the history, its position, the mode, the ratio and the drawing settings come back`() {
         val history =
             PhotoEditHistory
                 .startingAt()
                 .push(PhotoEdit(crop = CropRect(0.1f, 0.2f, 0.8f, 0.9f)))
                 .push(PhotoEdit(crop = CropRect(0.1f, 0.2f, 0.8f, 0.9f), quarterTurns = 1))
                 .undo()
-        val state = PhotoEditorUiState(mode = EditorMode.Draw, ratio = CropRatio.SixteenNine, portrait = true)
+        val state =
+            PhotoEditorUiState(
+                mode = EditorMode.Draw,
+                ratio = CropRatio.SixteenNine,
+                portrait = true,
+                drawing = DrawSettings(DrawTool.Eraser, Ink.Tertiary, size = 4),
+            )
 
         PhotoEditorSaving(handle).save(history, state)
         val saving = PhotoEditorSaving(handle)

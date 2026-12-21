@@ -6,7 +6,9 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEditHistory
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
 import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,10 +19,10 @@ import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
 /**
- * Editing the route's photo before it is sent (`docs/adr/0054-photo-editor.md`): crop, ratio, turn, flip and reset as
- * steps of a [PhotoEditHistory] to undo and redo, all kept across process death ([PhotoEditorSaving]). Nothing here
- * touches the photo: "Done" hands the edit to the screen that opened the editor ([PhotoEditorEffect.Finish]), which
- * applies it; leaving with changes asks first.
+ * Editing the route's photo before it is sent (`docs/adr/0054-photo-editor.md`): crop, ratio, turn, flip, drawing and
+ * reset as steps of a [PhotoEditHistory] to undo and redo, all kept across process death ([PhotoEditorSaving]). Nothing
+ * here touches the photo: "Done" hands the edit to the screen that opened the editor ([PhotoEditorEffect.Finish]),
+ * which applies it; leaving with changes asks first.
  */
 @HiltViewModel
 class PhotoEditorViewModel internal constructor(
@@ -53,6 +55,12 @@ class PhotoEditorViewModel internal constructor(
             PhotoEditorEvent.TogglePortrait -> togglePortrait()
             PhotoEditorEvent.Rotate -> rotate()
             PhotoEditorEvent.Flip -> push(history.current.mirrored(), EditChange.Flipped)
+            is PhotoEditorEvent.ChooseTool -> tools { it.copy(drawing = it.drawing.copy(tool = event.tool)) }
+            is PhotoEditorEvent.ChooseInk -> tools { it.copy(drawing = it.drawing.copy(ink = event.ink)) }
+            is PhotoEditorEvent.ChooseSize -> tools { it.copy(drawing = it.drawing.copy(size = event.size)) }
+            is PhotoEditorEvent.Drew -> push(history.current.drawn(history.current.strokes + event.stroke))
+            is PhotoEditorEvent.Erased -> push(history.current.erased(event.indices))
+            PhotoEditorEvent.ClearDrawing -> push(history.current.drawn(emptyList()))
             PhotoEditorEvent.Reset -> reset()
             PhotoEditorEvent.Undo -> step(history.undo())
             PhotoEditorEvent.Redo -> step(history.redo())
@@ -131,3 +139,9 @@ private fun PhotoEditorUiState.showing(
     canRedo = history.canRedo,
     changed = history.current != start,
 )
+
+/** This edit with [strokes] as its lines: no step when they are its own (the history drops the same edit). */
+private fun PhotoEdit.drawn(strokes: List<PhotoStroke>) = copy(strokes = strokes.toImmutableList())
+
+/** This edit without its lines at [indices]. */
+private fun PhotoEdit.erased(indices: Set<Int>) = drawn(strokes.filterIndexed { index, _ -> index !in indices })

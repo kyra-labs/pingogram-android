@@ -2,15 +2,18 @@ package dev.kyralabs.pingogram.core.ui.transition
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequesterModifierNode
+import androidx.compose.ui.geometry.MutableRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -60,11 +63,15 @@ private data class MediaOriginElement(
 internal class MediaOriginNode(
     var messageId: Long,
     private var shape: CornerBasedShape,
-) : Modifier.Node(),
+) : DelegatingNode(),
     DrawModifierNode,
     LayoutAwareModifierNode,
     CompositionLocalConsumerModifierNode,
-    FocusRequesterModifierNode {
+    TraversableNode {
+    override val traverseKey: Any = MEDIA_ORIGIN_KEY
+
+    /** Where focus goes as the media lands here. */
+    val landingFocus = delegate(MediaOriginFocusNode())
     private var flight: MediaFlight? = null
     private var coordinates: LayoutCoordinates? = null
 
@@ -133,10 +140,34 @@ internal class MediaOriginNode(
         flight?.origins?.publish(this)
     }
 
+    /** Whether this media is away from its bubble, in flight or in the viewer, and has not landed. */
+    private val isAway: Boolean get() = isCarried && flight?.landed != true
+
+    /**
+     * Whether the flight has this media, landed or not: what is drawn over it rides until the flight ends, as the
+     * picture that flies still covers the bubble's own along the landing's overshoot.
+     */
+    val isCarried: Boolean get() = flight?.away == key
+
     override fun ContentDrawScope.draw() {
-        val flight = flight
-        val away = flight != null && flight.away == key && !flight.landed
-        if (!away) drawContent()
+        if (isAway) {
+            // Nothing of it shows, but what it draws over its media is recorded for the flight ([mediaOriginOverlay]).
+            clipRect(right = 0f, bottom = 0f) { this@draw.drawContent() }
+        } else {
+            drawContent()
+        }
+    }
+
+    /** Draws what this media draws over itself along its flight ([MediaOriginOverlayNode.ride]). */
+    fun DrawScope.ride(
+        from: MutableRect,
+        to: MutableRect,
+        alpha: Float,
+    ) {
+        traverseDescendants(MEDIA_ORIGIN_OVERLAY_KEY) { node ->
+            with(node as MediaOriginOverlayNode) { ride(from, to, alpha) }
+            TraverseDescendantsAction.ContinueTraversal
+        }
     }
 
     /**
@@ -232,3 +263,5 @@ internal fun CornerBasedShape.flightCorners(
         MediaFlightCorners(topEnd, topStart, bottomStart, bottomEnd)
     }
 }
+
+internal const val MEDIA_ORIGIN_KEY = "dev.kyralabs.pingogram.core.ui.transition.MediaOrigin"
