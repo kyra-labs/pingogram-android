@@ -39,6 +39,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.component.clipCorners
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.mediaOriginOverlay
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaBounds
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.BubbleDownloads
@@ -126,7 +127,7 @@ internal fun MediaAlbum(
                         MediaUploadProgress(
                             upload = upload,
                             onCancel = { onCancelUpload(messageId) },
-                            modifier = Modifier.align(Alignment.Center),
+                            modifier = Modifier.align(Alignment.Center).mediaOriginOverlay(),
                         )
                     }
                 }

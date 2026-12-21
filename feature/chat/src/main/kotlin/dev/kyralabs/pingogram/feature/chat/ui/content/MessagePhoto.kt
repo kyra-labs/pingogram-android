@@ -24,6 +24,7 @@ import dev.kyralabs.pingogram.core.ui.component.clipCorners
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.mediaOriginOverlay
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.BubbleDownloads
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
@@ -159,7 +160,7 @@ internal fun PhotoImage(
                     isDownloading = downloads.requestedState(fileId).value,
                     onDownload = { onDownload(fileId) },
                     onCancel = { onCancelDownload(fileId) },
-                    modifier = Modifier.align(Alignment.Center),
+                    modifier = Modifier.align(Alignment.Center).mediaOriginOverlay(),
                 )
             }
         }

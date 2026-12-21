@@ -136,6 +136,12 @@ internal const val JPEG_QUALITY = 87
  */
 internal const val ORIGINAL_MAX_SIDE = 8192
 
+/**
+ * The longest side of an edited photo sent without compression (`docs/adr/0054-photo-editor.md` §2): the encoder needs
+ * the whole edited picture in memory, 52 MB at 4096 × 3072 (owner decision 2026-12-20).
+ */
+internal const val EDITED_ORIGINAL_MAX_SIDE = 4096
+
 /** The JPEG quality of a photo sent without compression that is written anew. */
 internal const val ORIGINAL_JPEG_QUALITY = 100
 

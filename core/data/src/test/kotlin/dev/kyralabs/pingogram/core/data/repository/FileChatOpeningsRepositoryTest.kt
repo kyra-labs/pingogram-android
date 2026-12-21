@@ -29,6 +29,7 @@ class FileChatOpeningsRepositoryTest {
     private val client = FakeTdlibClient()
     private val openChats = OpenChats()
     private val chatLock = FakeChatLockRepository(locked = setOf(LOCKED))
+    private var chatLockFetches = 0
     private var now: Instant = BEGUN
 
     private val clock =
@@ -45,7 +46,7 @@ class FileChatOpeningsRepositoryTest {
     private fun TestScope.repository(file: File? = this@FileChatOpeningsRepositoryTest.file) =
         FileChatOpeningsRepository(client, clock, backgroundScope, file, StandardTestDispatcher(testScheduler)).also {
             val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), openChats)
-            ChatOpeningRecorder(openChats, it, chats, chatLock, backgroundScope)
+            ChatOpeningRecorder(openChats, it, chats, { chatLock.also { chatLockFetches++ } }, backgroundScope)
             testScheduler.runCurrent()
         }
 
@@ -78,6 +79,18 @@ class FileChatOpeningsRepositoryTest {
             testScheduler.runCurrent()
 
             assertEquals(persistentMapOf(7L to LATER), repository.openings.first().lastOpened)
+        }
+
+    @Test
+    fun `the chat lock is fetched only once a chat opens`() =
+        runTest {
+            repository()
+            assertEquals(0, chatLockFetches)
+
+            openChats.open(7)
+            testScheduler.runCurrent()
+
+            assertEquals(1, chatLockFetches)
         }
 
     @Test
