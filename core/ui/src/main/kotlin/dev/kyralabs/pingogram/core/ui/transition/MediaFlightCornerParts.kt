@@ -12,7 +12,7 @@ import kotlin.math.round
  * rectangle of one radius, so the visible part is drawn once per [count] parts, each under a whole-pixel rectangle
  * ([clips]) and the visible rectangle rounded by that part's one radius ([radii]). Corners that share a radius along a
  * side share a part: one part for equal corners, two for a grouped bubble's two radii, four at most. Rewritten each
- * frame ([set]).
+ * frame ([set]), in place: a follower keeps one for as long as it lives, and a frame allocates nothing.
  */
 internal class MediaFlightCornerParts {
     /** How many parts the frame takes: 1, 2 or 4. */

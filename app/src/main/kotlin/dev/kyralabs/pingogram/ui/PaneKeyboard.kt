@@ -64,12 +64,15 @@ internal class PaneKeyboard(
     /** The focus back to the list pane, at the row that had it last. */
     fun focusList(): Boolean = listFocus.requestFocus(FocusDirection.Enter)
 
-    /** The focus to chat [chatId]'s row in [rows] as Back uncovers the list; to the list if it is not on screen. */
+    /**
+     * The focus to chat [chatId]'s row in [rows] as Back or Esc goes back to the list; if it is not on screen, to the
+     * list's first row on screen, not to the header's controls above it; with no row, to the list pane.
+     */
     fun focusRow(
         rows: ChatRowFocus,
         chatId: Long,
     ) {
-        if (!rows.focus(chatId)) focusList()
+        if (!rows.focus(chatId) && !rows.focusFirstRow()) focusList()
     }
 }
 
@@ -89,14 +92,16 @@ internal fun Modifier.listPaneFocus(keyboard: PaneKeyboard): Modifier =
 
 /**
  * Esc that nothing in this conversation took gives the focus back to the list, where the list shows beside it
- * ([enabled]).
+ * ([enabled]): to chat [chatId]'s row in [rows] ([PaneKeyboard.focusRow]).
  */
 internal fun Modifier.escapeToList(
     keyboard: PaneKeyboard,
     enabled: Boolean,
+    rows: ChatRowFocus,
+    chatId: Long,
 ): Modifier =
     onKeyEvent { event ->
         if (!enabled || event.key != Key.Escape) return@onKeyEvent false
-        if (event.type == KeyEventType.KeyDown) keyboard.focusList()
+        if (event.type == KeyEventType.KeyDown) keyboard.focusRow(rows, chatId)
         true
     }

@@ -98,8 +98,8 @@ data class ChatListSummary(
     val hasDrafts: Boolean = false,
     val hasUnanswered: Boolean = false,
 ) {
-    /** The status line shows: something is unread. */
-    val hasStatus: Boolean get() = unreadChats > 0 || mentionChats > 0
+    /** The status line shows: a chat is unread (the mentions are on their chip, owner decision 2026-12-21). */
+    val hasStatus: Boolean get() = unreadChats > 0
 
     /** The header offers Catch-up: from `CatchUpChats.MIN_CHATS` chats to catch up on (owner decision 2026-11-15). */
     val offersCatchUp: Boolean get() = catchUpChats >= CatchUpChats.MIN_CHATS
