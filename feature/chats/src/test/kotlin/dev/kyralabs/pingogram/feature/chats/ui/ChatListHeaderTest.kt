@@ -62,10 +62,11 @@ class ChatListHeaderTest {
         )
 
     @Test
-    fun `the status line says the unread chats and mentions in one text`() {
+    fun `the status line says the unread chats alone, the mentions on their chip`() {
         show()
 
-        composeRule.onNodeWithText("12 unread · 3 mentions").assertExists()
+        composeRule.onNodeWithText("12 unread").assertExists()
+        composeRule.onNodeWithText("mention", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -186,13 +187,21 @@ class ChatListHeaderTest {
             ChatSwipes(draftsButton = false),
         )
 
+    /** The account without a photo: its initials on the usual placeholder colors in a 32 dp circle. */
+    @Test
+    fun avatarPlaceholderLight() = captureExpanded("avatarPlaceholder.light", ChatListPreviewData.summary)
+
+    @Test
+    fun avatarPlaceholderDark() =
+        captureExpanded("avatarPlaceholder.dark", ChatListPreviewData.summary, variant = ScreenshotVariant.Dark)
+
     @Test
     fun `scrolling the list collapses the header to its title and buttons`() {
         show()
 
         collapse()
 
-        composeRule.onNodeWithText("12 unread · 3 mentions").assertDoesNotExist()
+        composeRule.onNodeWithText("12 unread").assertDoesNotExist()
         composeRule.onNodeWithContentDescription(string(R.string.chat_list_search)).assertExists()
     }
 
@@ -221,8 +230,9 @@ class ChatListHeaderTest {
         name: String,
         summary: ChatListSummary,
         swipes: ChatSwipes = ChatSwipes(),
+        variant: ScreenshotVariant = ScreenshotVariant.Light,
     ) {
-        show(summary = summary, swipes = swipes)
+        show(variant = variant, summary = summary, swipes = swipes)
         captureScreenRoboImage(goldenPath(javaClass, name))
     }
 
