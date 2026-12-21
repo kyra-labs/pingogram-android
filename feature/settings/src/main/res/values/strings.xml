@@ -1567,12 +1567,12 @@
     <string name="settings_direct_share_summary">Android\'s share sheet shows your recent chats, with their names and photos. Turned off, it shows only Pingogram, and you choose the chat here</string>
     <!-- Settings → Appearance → Chat list. -->
     <string name="settings_section_chat_list">Chat list</string>
-    <string name="settings_drafts_button">Drafts button</string>
-    <string name="settings_drafts_button_summary">Shows a button for your unsent messages at the top of Chats</string>
+    <string name="settings_drafts_button">Drafts shortcut</string>
+    <string name="settings_drafts_button_summary">Shows a shortcut to your unsent messages at the top of Chats</string>
     <!-- Whether the top of Chats offers Catch-up, its "Catch up · 12 chats" chip (feature:chats catch_up_chip). -->
     <string name="settings_catch_up">Catch up</string>
     <string name="settings_catch_up_summary">Offers to go through your unread chats one at a time, at the top of Chats</string>
-    <string name="settings_unanswered_button">Unanswered button</string>
+    <string name="settings_unanswered_button">Unanswered shortcut</string>
     <!-- Settings → Chats → Cleanup suggestions (FR-X24). -->
     <string name="settings_cleanup">Cleanup suggestions</string>
     <string name="settings_cleanup_summary">Chats you haven\'t opened in a while, one at a time</string>
@@ -1606,7 +1606,7 @@
     <string name="settings_daily_digest">Daily digest</string>
     <string name="settings_daily_digest_summary">One quiet notification each morning with your unread chats, mentions and the day\'s reminders</string>
     <string name="settings_daily_digest_time">Time</string>
-    <string name="settings_unanswered_button_summary">Shows a button at the top of Chats for people still waiting for your answer</string>
+    <string name="settings_unanswered_button_summary">Shows a shortcut at the top of Chats to people still waiting for your answer</string>
     <string name="settings_unanswered_after">Unanswered after</string>
     <string name="settings_unanswered_after_summary">How long a private chat waits for your answer before it shows there</string>
     <plurals name="settings_unanswered_days">

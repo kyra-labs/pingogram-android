@@ -13,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -46,23 +45,6 @@ import dev.kyralabs.pingogram.feature.chats.navigation.searchButtonTransform
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The proxy in use (`docs/DESIGN_SYSTEM.md` §6 "Chat list top bar", `REQUIREMENTS.md` FR-X27): a [TopBarAction] with
- * the VPN lock symbol, composed only while a proxy the user turned on carries the connection
- * ([ChatListTopBarState.throughProxy]), and a tap opens the Proxy page ([onClick]). Its tooltip says "Proxy on";
- * screen readers hear "Proxy on, button" and, for a double tap, "open proxy settings".
- */
-@Composable
-internal fun HeaderProxyButton(onClick: () -> Unit) {
-    TopBarAction(
-        label = stringResource(R.string.chat_list_proxy_on),
-        onClick = onClick,
-        clickLabel = stringResource(R.string.chat_list_proxy_open),
-    ) {
-        Icon(painterResource(UiR.drawable.ic_vpn_lock), contentDescription = null)
-    }
-}
-
-/**
  * The header's search button (`docs/DESIGN_SYSTEM.md` §6 "Chat list top bar", "Global search"; owner decision
  * 2026-11-06): a [TopBarAction] with the search symbol, which opens global search ([ChatListHeaderActions.openSearch])
  * and grows into it ([SearchButtonSlot]). Without [actions] (previews, tests) it does nothing.
@@ -87,7 +69,7 @@ internal fun HeaderSearchButton(actions: ChatListHeaderActions?) {
 
 /**
  * The signed-in user's avatar at the header's end ([summary]'s account, read here alone, so the counts changing
- * recompose nothing of it; the person symbol until TDLib named them), an icon
+ * recompose nothing of it; the person symbol until TDLib named them): a 32 dp circle centred in a plain 48 dp icon
  * button named "Your profile" with its tooltip, which opens the Settings tab ([ChatListHeaderActions.openAccount]).
  * A long press opens the account menu where the app offers one ([ChatListHeaderActions.accountMenu]), as the Settings
  * tab's long press does. The avatar is decorative: the button says what it does.
@@ -107,21 +89,15 @@ internal fun HeaderAccountButton(
             tooltip = { PlainTooltip { Text(label) } },
             state = rememberTooltipState(),
         ) {
-            // The avatar (docs/DESIGN_SYSTEM.md §13.3): a 48 dp square with `large` corners on `primary`, the
-            // placeholder colors of a selected row.
-            val avatarSize = MaterialTheme.sizes.headerAction
+            // The avatar (docs/DESIGN_SYSTEM.md §13.3): Material's app bar avatar size, a circle as a person's avatar
+            // in the list, in a standard icon button with no container.
             IconButton(
                 onClick = { actions?.openAccount?.invoke() },
                 modifier =
                     menuModifier
-                        .size(avatarSize)
+                        .size(MaterialTheme.sizes.headerAction)
                         .semantics { contentDescription = label }
                         .testTag(CHAT_LIST_ACCOUNT_TEST_TAG),
-                shapes =
-                    IconButtonShapes(
-                        shape = MaterialTheme.shapes.large,
-                        pressedShape = MaterialTheme.shapes.medium,
-                    ),
             ) {
                 val shown = account
                 if (shown != null) {
@@ -129,15 +105,14 @@ internal fun HeaderAccountButton(
                         photo = shown.photo,
                         name = shown.name.resolve(),
                         id = shown.id,
-                        size = avatarSize,
-                        shape = AvatarShape.RoundedSquare,
-                        onSelection = true,
+                        size = MaterialTheme.sizes.avatarExtraSmall,
+                        shape = AvatarShape.Circle,
                     )
                 } else {
                     Icon(
                         painter = painterResource(UiR.drawable.ic_person_filled),
                         contentDescription = null,
-                        modifier = Modifier.size(MaterialTheme.sizes.avatarExtraSmall),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

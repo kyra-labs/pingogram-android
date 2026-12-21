@@ -34488,14 +34488,14 @@ PLdev/kyralabs/pingogram/core/data/repository/ChatDeletionKt$chatDeletion$1;-><i
 PLdev/kyralabs/pingogram/core/data/repository/ChatDeletionKt$chatDeletion$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Ldev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder;
 SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder;-><clinit>()V
-SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder;-><init>(Ldev/kyralabs/pingogram/core/data/repository/OpenChats;Ldev/kyralabs/pingogram/core/domain/repository/ChatOpeningsRepository;Ldev/kyralabs/pingogram/core/domain/repository/ChatRepository;Ldev/kyralabs/pingogram/core/domain/repository/ChatLockRepository;Lkotlinx/coroutines/CoroutineScope;)V
+SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder;-><init>(Ldev/kyralabs/pingogram/core/data/repository/OpenChats;Ldev/kyralabs/pingogram/core/domain/repository/ChatOpeningsRepository;Ldev/kyralabs/pingogram/core/domain/repository/ChatRepository;Ldagger/Lazy;Lkotlinx/coroutines/CoroutineScope;)V
 PLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder;->access$getCompanion$p()Ldev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$Companion;
 Ldev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1;
-SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1;-><init>(Ldev/kyralabs/pingogram/core/data/repository/OpenChats;Ldev/kyralabs/pingogram/core/domain/repository/ChatLockRepository;Ldev/kyralabs/pingogram/core/domain/repository/ChatRepository;Ldev/kyralabs/pingogram/core/domain/repository/ChatOpeningsRepository;Lkotlin/coroutines/Continuation;)V
+SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1;-><init>(Ldev/kyralabs/pingogram/core/data/repository/OpenChats;Ldagger/Lazy;Ldev/kyralabs/pingogram/core/domain/repository/ChatRepository;Ldev/kyralabs/pingogram/core/domain/repository/ChatOpeningsRepository;Lkotlin/coroutines/Continuation;)V
 SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Ldev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1$1;
-SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1$1;-><init>(Lkotlin/jvm/internal/Ref$ObjectRef;Ldev/kyralabs/pingogram/core/domain/repository/ChatLockRepository;Ldev/kyralabs/pingogram/core/domain/repository/ChatRepository;Ldev/kyralabs/pingogram/core/domain/repository/ChatOpeningsRepository;)V
+SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1$1;-><init>(Lkotlin/jvm/internal/Ref$ObjectRef;Ldagger/Lazy;Ldev/kyralabs/pingogram/core/domain/repository/ChatRepository;Ldev/kyralabs/pingogram/core/domain/repository/ChatOpeningsRepository;)V
 SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1$1;->emit(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLdev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1$1;->emit(Lkotlinx/collections/immutable/ImmutableSet;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 Ldev/kyralabs/pingogram/core/data/repository/ChatOpeningRecorder$1$1$emit$1;

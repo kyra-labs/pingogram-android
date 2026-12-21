@@ -33,3 +33,12 @@ internal fun predictiveBackFade(scale: FiniteAnimationSpec<Float>): FiniteAnimat
 internal const val PREDICTIVE_BACK_FADE_FROM = 0.7f
 
 private const val NANOS_PER_MILLI = 1_000_000L
+
+/**
+ * How far aside a surface that a predictive back gesture has brought down to [scale] ([predictiveBackScale]) has moved,
+ * of the [range] it moves in all (§5): in step with its scale.
+ */
+fun predictiveBackShift(
+    scale: Float,
+    range: Float,
+): Float = range * (1f - scale) / (1f - PREDICTIVE_BACK_MIN_SCALE)

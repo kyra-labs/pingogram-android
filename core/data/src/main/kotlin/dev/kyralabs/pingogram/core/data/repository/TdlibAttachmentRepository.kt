@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.data.attachment.AndroidContentSource
 import dev.kyralabs.pingogram.core.data.attachment.AndroidMediaProcessor
 import dev.kyralabs.pingogram.core.data.attachment.AttachmentPreparer
 import dev.kyralabs.pingogram.core.data.attachment.ContentSource
+import dev.kyralabs.pingogram.core.data.attachment.MAX_PHOTO_SIDE
 import dev.kyralabs.pingogram.core.data.attachment.MediaProcessor
 import dev.kyralabs.pingogram.core.data.attachment.UploadFiles
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
@@ -40,6 +41,7 @@ import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.model.StickerSetLimits
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import kotlinx.coroutines.CoroutineDispatcher
@@ -112,6 +114,17 @@ class TdlibAttachmentRepository internal constructor(
         uri: String,
         kind: AttachmentKind,
     ): Outcome<Attachment> = withContext(io) { preparer.prepare(uri, kind) }
+
+    override suspend fun prepare(
+        uri: String,
+        kind: AttachmentKind,
+        edit: PhotoEdit,
+    ): Outcome<Attachment> = withContext(io) { preparer.prepare(uri, kind, edit = edit) }
+
+    override suspend fun edit(
+        photo: Attachment.Photo,
+        edit: PhotoEdit,
+    ): Outcome<Attachment.Photo> = withContext(io) { preparer.edit(photo, edit, MAX_PHOTO_SIDE) }
 
     override suspend fun newCameraFile(): Outcome<String> =
         withContext(io) {
