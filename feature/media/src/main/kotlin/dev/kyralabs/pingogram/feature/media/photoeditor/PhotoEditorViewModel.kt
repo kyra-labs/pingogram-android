@@ -140,14 +140,18 @@ class PhotoEditorViewModel internal constructor(
         if (state.value != before) effectChannel.trySend(PhotoEditorEffect.Announce(EditChange.Reset))
     }
 
-    /** Leaves once, with [effect]; with changes and [asking], asks first instead. */
+    /**
+     * Leaves once, with [effect]; with changes and [asking], asks first instead. Nothing once it is leaving, so a close
+     * after "Done" does not show the question while the editor goes.
+     */
     private fun leave(
         effect: PhotoEditorEffect,
         asking: Boolean = false,
     ) {
+        if (leaving) return
         if (asking && state.value.changed) {
             state.update { it.copy(discarding = true) }
-        } else if (!leaving) {
+        } else {
             leaving = true
             effectChannel.trySend(effect)
         }

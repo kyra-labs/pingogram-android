@@ -282,15 +282,18 @@ class PhotoEditorViewModelTest {
         }
 
     @Test
-    fun `done twice, or closing while it leaves, finishes once`() =
+    fun `done twice, or closing while it leaves, finishes once and asks nothing`() =
         runTest {
             viewModel.onEvent(PhotoEditorEvent.Cropped(FRAME))
             viewModel.onEvent(PhotoEditorEvent.Done)
             viewModel.onEvent(PhotoEditorEvent.Done)
             viewModel.onEvent(PhotoEditorEvent.Discard)
+            viewModel.onEvent(PhotoEditorEvent.Close)
 
             assertEquals(PhotoEditorEffect.Finish(PhotoEdit(crop = FRAME)), viewModel.effects.first())
             assertNull(withTimeoutOrNull(1_000) { viewModel.effects.first() })
+            // The changes are not asked about while the editor goes.
+            assertFalse(viewModel.uiState.value.discarding)
         }
 
     @Test
