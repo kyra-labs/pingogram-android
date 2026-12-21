@@ -9,8 +9,6 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
@@ -23,13 +21,12 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * The Chats header's Downloads button (`docs/DESIGN_SYSTEM.md` §6 "Downloads", Entry (1)): only while downloads run or
- * just ended, saying how many and how far, opening the page; with goldens of it running and done.
+ * The Chats header's Downloads chip (`docs/DESIGN_SYSTEM.md` §6 "Downloads", Entry (1)): only while downloads run or
+ * just ended, saying how many and how far, opening the page. Its goldens are [HeaderShortcutChipsTest]'s.
  */
-@OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
-class HeaderDownloadsButtonTest {
+class HeaderDownloadsChipTest {
     @get:Rule(order = 0)
     val componentActivity = ComponentActivityRegistration()
 
@@ -85,23 +82,5 @@ class HeaderDownloadsButtonTest {
 
         assertEquals("Downloads, 1 file", downloadsLabel(HeaderDownloads.Running(1, null), resources))
         assertEquals("Downloads, 2 files, 100%", downloadsLabel(HeaderDownloads.Running(2, 0.999f), resources))
-    }
-
-    @Test
-    fun downloadsButtonLight() =
-        capture(ScreenshotVariant.Light, "downloadsButton.light", HeaderDownloads.Running(3, 0.45f))
-
-    @Test
-    fun downloadsButtonDoneDark() = capture(ScreenshotVariant.Dark, "downloadsButtonDone.dark", HeaderDownloads.Done)
-
-    private fun capture(
-        variant: ScreenshotVariant,
-        name: String,
-        state: HeaderDownloads,
-    ) {
-        downloads = state
-        show(variant)
-        composeRule.waitForIdle()
-        captureScreenRoboImage(goldenPath(javaClass, name))
     }
 }

@@ -4,12 +4,14 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -359,5 +361,77 @@ class AttachmentPreparerTest {
     private companion object {
         const val PHOTO: Byte = 1
         const val VIDEO: Byte = 2
+    }
+
+    private val turned = PhotoEdit(quarterTurns = 1)
+
+    /** A photo [AttachmentPreparer.prepare] wrote, 2560 × 1920, in an upload directory of its own. */
+    private fun preparedPhoto(): Attachment.Photo {
+        val directory = File(uploads, "prepared").apply { mkdirs() }
+        val file = File(directory, "photo.jpg").apply { writeBytes(byteArrayOf(PHOTO)) }
+        media.images[PHOTO] = ImageInfo(2560, 1920, Orientation.Normal)
+        return Attachment.Photo(file.path, 1, 2560, 1920)
+    }
+
+    @Test
+    fun `an edited photo is written anew in a directory of its own, and the photo it came from stays`() {
+        val photo = preparedPhoto()
+
+        val edited = runBlocking { preparer().edit(photo, turned, 2560) }.value()
+
+        assertEquals(listOf(1200, 900), listOf(edited.width, edited.height))
+        assertEquals(Triple(turned, 2560, JPEG_QUALITY), media.edits.single())
+        assertTrue(File(photo.path).exists())
+        assertNotEquals(File(photo.path).parentFile, File(edited.path).parentFile)
+    }
+
+    @Test
+    fun `an edit that fails says why and leaves nothing behind`() {
+        val photo = preparedPhoto()
+        media.edited = EditedPhoto.Failed
+        assertEquals(Outcome.Failure(DomainError.PhotoEditFailed), runBlocking { preparer().edit(photo, turned, 2560) })
+        media.edited = EditedPhoto.Unreadable
+        assertEquals(Outcome.Failure(DomainError.PhotoInvalid), runBlocking { preparer().edit(photo, turned, 2560) })
+        media.images.clear()
+        assertEquals(Outcome.Failure(DomainError.PhotoInvalid), runBlocking { preparer().edit(photo, turned, 2560) })
+        assertEquals(listOf("photo.jpg"), leftFiles())
+    }
+
+    @Test
+    fun `a picked photo prepared with an edit is edited from its copy, which is deleted`() {
+        content.add("content://photo", "IMG_1.jpg", "image/jpeg", bytes = byteArrayOf(PHOTO))
+        media.images[PHOTO] = ImageInfo(4000, 3000, Orientation.fromExif(6))
+
+        val photo = runBlocking { preparer().prepare("content://photo", AttachmentKind.Media, edit = turned) }.value()
+
+        assertEquals(Attachment.Photo((photo as Attachment.Photo).path, 10, 1200, 900), photo)
+        assertEquals(Triple(turned, MAX_PHOTO_SIDE, JPEG_QUALITY), media.edits.single())
+        assertEquals(listOf(File(photo.path).name), leftFiles())
+    }
+
+    @Test
+    fun `without compression an edited photo goes as a document, at most 4096 pixels and at full quality`() {
+        content.add("content://photo", "IMG_1.jpg", "image/jpeg", bytes = byteArrayOf(PHOTO))
+        media.images[PHOTO] = ImageInfo(8160, 6120, Orientation.Normal)
+
+        val original = runBlocking { preparer().prepare("content://photo", AttachmentKind.Original, edit = turned) }
+
+        val document = original.value() as Attachment.Document
+        assertEquals("IMG_1.jpg", document.fileName)
+        assertEquals(Triple(turned, EDITED_ORIGINAL_MAX_SIDE, ORIGINAL_JPEG_QUALITY), media.edits.single())
+        assertEquals(listOf("IMG_1.jpg"), leftFiles())
+    }
+
+    @Test
+    fun `an edit that changes nothing, or a file that is no photo, is prepared as without one`() {
+        content.add("content://photo", "IMG_1.jpg", "image/jpeg", bytes = byteArrayOf(PHOTO))
+        content.add("content://doc", "notes.pdf", "application/pdf", bytes = byteArrayOf(1))
+        media.images[PHOTO] = ImageInfo(4000, 3000, Orientation.Normal)
+
+        runBlocking { preparer().prepare("content://photo", AttachmentKind.Media, edit = PhotoEdit()) }.value()
+        runBlocking { preparer().prepare("content://doc", AttachmentKind.Media, edit = turned) }.value()
+
+        assertTrue(media.edits.isEmpty())
+        assertEquals(1, media.plans.size)
     }
 }

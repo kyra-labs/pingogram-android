@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -27,7 +28,8 @@ import kotlinx.coroutines.launch
  * A square image of the profile (a profile photo in the carousel, a photo, video or GIF in the shared media grid):
  * TDLib file [fileId] decoded by Coil at [sizePx] × [sizePx] (`docs/PERFORMANCE.md` §4), downloaded at visible priority
  * by the fetcher, faded in on the motion scheme's default effects spring over a tonal placeholder in
- * `surfaceContainerHighest` once it is loaded from disk, at once when Coil's memory cache has it, so a grid does not
+ * [placeholderColor] (`surfaceContainerHighest` unless the caller's container asks for another) once it is loaded
+ * from disk, at once when Coil's memory cache has it, so a grid does not
  * flicker while it scrolls. [colorFilter] tints it, e.g. the dark theme's dim of media
  * (`pingogramColors.mediaColorFilter`, `docs/DESIGN_SYSTEM.md` §10). Without a file only the placeholder shows.
  * Decorative: the item around it describes it.
@@ -38,8 +40,9 @@ internal fun ProfileImage(
     sizePx: Int,
     modifier: Modifier = Modifier,
     colorFilter: ColorFilter? = null,
+    placeholderColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+    Box(modifier.background(placeholderColor)) {
         if (fileId != null) {
             val alpha = remember(fileId) { Animatable(0f) }
             val context = LocalPlatformContext.current

@@ -63,23 +63,27 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 // "Settings rows"): features share no code, so these are that pattern's parts this page needs.
 
 /**
- * The color of the page, behind its groups and its transparent top bar: `surfaceContainerHigh`, true black (`surface`)
+ * The color of the page, behind its groups and its transparent top bar: `surfaceContainer`, true black (`surface`)
  * with AMOLED black, where the rows move to `surfaceContainer` ([pageRowColors], `docs/DESIGN_SYSTEM.md` §2.2).
  */
 @Composable
 @ReadOnlyComposable
 internal fun archivePageColor(): Color =
-    if (isAmoledBlack()) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh
+    if (isAmoledBlack()) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
 
 /**
- * The colors of a row: the segmented list item's on `surface`, or `surfaceContainer` with AMOLED black, where the page
- * itself is black.
+ * The colors of a row: the segmented list item's on `surfaceBright`, or `surfaceContainer` with AMOLED black, where
+ * the page itself is black.
  */
 @Composable
 internal fun pageRowColors(): ListItemColors =
     ListItemDefaults.segmentedColors(
         containerColor =
-            if (isAmoledBlack()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
+            if (isAmoledBlack()) {
+                MaterialTheme.colorScheme.surfaceContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceBright
+            },
     )
 
 /**
