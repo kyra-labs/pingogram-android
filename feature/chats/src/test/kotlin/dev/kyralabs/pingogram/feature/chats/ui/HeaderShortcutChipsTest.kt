@@ -10,11 +10,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -89,15 +92,28 @@ class HeaderShortcutChipsTest {
     fun `each chip shows under its condition and opens its page`() {
         show(Chips.All)
 
-        composeRule.onNodeWithContentDescription(ARCHIVE_SPOKEN).performClick()
-        composeRule.onNodeWithContentDescription(MENTIONS_SPOKEN).performClick()
-        composeRule.onNodeWithContentDescription("Drafts").performClick()
-        composeRule.onNodeWithContentDescription("Unanswered").performClick()
-        composeRule.onNodeWithContentDescription(DOWNLOADS_SPOKEN).performClick()
-        composeRule.onNodeWithContentDescription("Proxy on").performClick()
+        ALL_SPOKEN.forEach { composeRule.onNodeWithContentDescription(it).performScrollTo().performClick() }
 
         assertEquals(1, events.count { it == ChatListEvent.OpenArchive })
         assertEquals(listOf("mentions", "drafts", "unanswered", "downloads", "proxies"), opened)
+    }
+
+    @Test
+    fun `at 360 dp the chips stay on one line and scroll sideways to the last`() {
+        show(Chips.All)
+
+        val tops =
+            ALL_SPOKEN.map {
+                composeRule
+                    .onNodeWithContentDescription(it)
+                    .fetchSemanticsNode()
+                    .positionInRoot.y
+            }
+        assertEquals(1, tops.distinct().size)
+        composeRule.onNodeWithContentDescription("Proxy on").assertIsNotDisplayed()
+
+        composeRule.onNodeWithContentDescription("Proxy on").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(ARCHIVE_SPOKEN).assertIsNotDisplayed()
     }
 
     @Test
@@ -112,7 +128,7 @@ class HeaderShortcutChipsTest {
     fun `screen readers hear what they heard from the header buttons, and the chips are accessible`() {
         show(Chips.All)
 
-        listOf(ARCHIVE_SPOKEN, MENTIONS_SPOKEN, "Drafts", "Unanswered", DOWNLOADS_SPOKEN, "Proxy on").forEach {
+        ALL_SPOKEN.forEach {
             composeRule
                 .onNodeWithContentDescription(it)
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
@@ -147,7 +163,7 @@ class HeaderShortcutChipsTest {
         composeRule.onNode(hasTestTag("chat_list")).performTouchInput { swipeUp() }
         composeRule.waitForIdle()
 
-        listOf(ARCHIVE_SPOKEN, MENTIONS_SPOKEN, "Drafts", "Unanswered", DOWNLOADS_SPOKEN, "Proxy on").forEach {
+        ALL_SPOKEN.forEach {
             composeRule.onNodeWithContentDescription(it).assertDoesNotExist()
         }
         composeRule.onNodeWithContentDescription(string(R.string.chat_list_search)).assertExists()
@@ -156,6 +172,12 @@ class HeaderShortcutChipsTest {
 
     @Test
     fun allLight() = capture("all.light", Chips.All)
+
+    @Test
+    fun scrolledToEndLight() = capture("scrolledToEnd.light", Chips.All, scrolledToEnd = true)
+
+    @Test
+    fun scrolledToEndDark() = capture("scrolledToEnd.dark", Chips.All, ScreenshotVariant.Dark, scrolledToEnd = true)
 
     @Test
     fun allDark() = capture("all.dark", Chips.All, ScreenshotVariant.Dark)
@@ -235,8 +257,10 @@ class HeaderShortcutChipsTest {
         variant: ScreenshotVariant = ScreenshotVariant.Light,
         collapsed: Boolean = false,
         focus: Boolean = false,
+        scrolledToEnd: Boolean = false,
     ) {
         show(chips, variant = variant, focus = focus)
+        if (scrolledToEnd) composeRule.onNodeWithContentDescription("Proxy on").performScrollTo()
         if (collapsed) {
             composeRule.onNode(hasTestTag("chat_list")).performTouchInput { swipeUp() }
             composeRule.waitForIdle()
@@ -282,10 +306,13 @@ class HeaderShortcutChipsTest {
         const val MENTIONS_SPOKEN = "Mentions & replies, 3 chats with unread mentions"
         const val DOWNLOADS_SPOKEN = "Downloads, 3 files, 45%"
 
+        /** What screen readers hear from every chip, in order. */
+        val ALL_SPOKEN = listOf(ARCHIVE_SPOKEN, MENTIONS_SPOKEN, "Drafts", "Unanswered", DOWNLOADS_SPOKEN, "Proxy on")
+
         /** A phone on its side. */
         const val LANDSCAPE_PHONE = "w891dp-h411dp-land-xxhdpi"
     }
 }
 
-/** A 360 dp wide phone, where all six chips take two lines. */
+/** A 360 dp wide phone, where all six chips are wider than the screen and scroll. */
 private const val NARROW = "w360dp-h780dp-xxhdpi"

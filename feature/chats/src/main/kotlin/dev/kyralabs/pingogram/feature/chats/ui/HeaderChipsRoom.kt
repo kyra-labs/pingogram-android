@@ -2,7 +2,7 @@ package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -17,10 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.kyralabs.pingogram.core.ui.theme.spacing
 
 /**
- * How tall [HeaderShortcutChips] are with the gap above them, in pixels as they last measured, for the header's room
+ * How tall [HeaderShortcutChips]' row is, in pixels as they last measured, for the header's room
  * ([headerChipsRoom]). Main thread only, as composition is.
  */
 @Stable
@@ -45,9 +44,9 @@ internal class HeaderChipsRoom {
 }
 
 /**
- * The room the header gives its chips while they [shows]: their measured height, one line of chips until they
- * measured, growing and shrinking with them on the motion scheme's spring once they did. A first measurement of one
- * line, the estimate's height to the pixel, composes nothing again.
+ * The room the header gives its chips while they [shows]: their row's measured height, the chips' 48 dp touch height
+ * until it measured, growing and shrinking with it on the motion scheme's spring once it did (a chip taller at a large
+ * font). A first measurement of the estimate's height to the pixel composes nothing again.
  */
 @Composable
 internal fun headerChipsRoom(
@@ -55,9 +54,10 @@ internal fun headerChipsRoom(
     shows: Boolean,
 ): State<Dp> {
     val density = LocalDensity.current
-    val gap = MaterialTheme.spacing.small
+    // The chips' row is their touch height, unless a large font makes a chip taller.
+    val row = LocalMinimumInteractiveComponentSize.current
     val currentShows by rememberUpdatedState(shows)
-    val target by remember(room, density, gap) {
+    val target by remember(room, density, row) {
         derivedStateOf {
             with(density) {
                 when {
@@ -66,8 +66,7 @@ internal fun headerChipsRoom(
                     }
 
                     room.height == HeaderChipsRoom.UNMEASURED -> {
-                        AssistChipDefaults.Height.roundToPx().toDp() +
-                            gap.roundToPx().toDp()
+                        row.roundToPx().toDp()
                     }
 
                     else -> {

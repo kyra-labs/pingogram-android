@@ -1,10 +1,12 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Badge
@@ -13,18 +15,18 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -38,6 +40,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
+import dev.kyralabs.pingogram.core.ui.component.fadingEdges
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.feature.chats.R
@@ -49,12 +53,13 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The Chats header's shortcuts (`docs/DESIGN_SYSTEM.md` §6 "Chat list top bar", owner decision 2026-12-21): Material's
- * assist chips with their default colors under the status line (or the connection pill) and the Focus pill, lined up
- * with the title, `spacing.small` apart and wrapping to more lines, never scrolling or hiding: the archive while its
- * row is hidden, Mentions & replies (always), Drafts (while a chat has one and its setting is on), Unanswered,
- * Downloads, and the proxy while one carries the connection (both from [state]). Only the chips that show are
- * composed, and each reads only its own part of [summary]. Each chip lays out at its 32 dp and Compose's hit testing
- * widens its touches to 48 dp, so the lines keep `spacing.small` apart; their height goes to [room].
+ * assist chips with their default colors under the status line (or the connection pill) and the Focus pill, in one
+ * row that scrolls sideways, fading at the edges it can scroll past as the folder tabs do: the row is the chips'
+ * 48 dp touch height, the chips 32 dp and `spacing.small` apart, the first lined up with the title. The row reaches
+ * the bar's edges ([bleedHorizontally]), so chips scroll out under the fades rather than at the title's margin. The
+ * archive while its row is hidden, Mentions & replies (always), Drafts (while a chat has one and its setting is on),
+ * Unanswered, Downloads, and the proxy while one carries the connection (both from [state]). Only the chips that show
+ * are composed, and each reads only its own part of [summary]; the row's height goes to [room].
  */
 @Composable
 internal fun HeaderShortcutChips(
@@ -65,27 +70,52 @@ internal fun HeaderShortcutChips(
     onOpenArchive: () -> Unit = {},
     onMarkAllMentionsRead: () -> Unit = {},
 ) {
-    val gap = MaterialTheme.spacing.small
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-        FlowRow(
-            modifier =
-                Modifier
-                    .onSizeChanged { room.report(it.height) }
-                    .padding(top = gap),
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            verticalArrangement = Arrangement.spacedBy(gap),
-        ) {
-            state.hiddenArchive?.let { HiddenArchiveChip(it, onOpenArchive) }
-            MentionsChip(summary, { actions?.openMentions?.invoke() }, onMarkAllMentionsRead)
-            if (LocalChatSwipes.current.draftsButton) {
-                PageChip(HeaderPage.Drafts, summary, onClick = { actions?.openDrafts?.invoke() })
-            }
-            PageChip(HeaderPage.Unanswered, summary, onClick = { actions?.openUnanswered?.invoke() })
-            HeaderDownloadsChip(onClick = { actions?.openDownloads?.invoke() })
-            if (state.throughProxy) ProxyChip(onClick = { actions?.openProxies?.invoke() })
+    val margin = MaterialTheme.spacing.windowMarginCompact
+    val scroll = rememberScrollState()
+    Row(
+        modifier =
+            Modifier
+                .onSizeChanged { room.report(it.height) }
+                .bleedHorizontally(margin)
+                .fadingEdges(scroll)
+                .horizontalScroll(scroll)
+                .padding(horizontal = margin),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        state.hiddenArchive?.let { HiddenArchiveChip(it, onOpenArchive) }
+        MentionsChip(summary, { actions?.openMentions?.invoke() }, onMarkAllMentionsRead)
+        if (LocalChatSwipes.current.draftsButton) {
+            PageChip(HeaderPage.Drafts, summary, onClick = { actions?.openDrafts?.invoke() })
         }
+        PageChip(HeaderPage.Unanswered, summary, onClick = { actions?.openUnanswered?.invoke() })
+        HeaderDownloadsChip(onClick = { actions?.openDownloads?.invoke() })
+        if (state.throughProxy) ProxyChip(onClick = { actions?.openProxies?.invoke() })
     }
 }
+
+/**
+ * Lays this out [by] wider on each side than the room it is given, reaching past the title's margin to the bar's
+ * edges, while taking only that room in its parent.
+ */
+private fun Modifier.bleedHorizontally(by: Dp): Modifier =
+    layout { measurable, constraints ->
+        val bleed = by.roundToPx()
+        val wider =
+            if (constraints.hasBoundedWidth) {
+                constraints.copy(
+                    minWidth = constraints.minWidth + 2 * bleed,
+                    maxWidth =
+                        constraints.maxWidth + 2 * bleed,
+                )
+            } else {
+                constraints
+            }
+        val placeable = measurable.measure(wider)
+        layout(constraints.constrainWidth(placeable.width - 2 * bleed), placeable.height) {
+            placeable.placeRelative(-bleed, 0)
+        }
+    }
 
 /**
  * A shortcut of the header: an [AssistChip] with Material's default colors, [text] after its [leadingIcon] (in
@@ -137,8 +167,9 @@ private fun ChipIcon(icon: Int) {
 }
 
 /**
- * The archive while its row is hidden: "Archived chats" after the archive symbol, its unread chats in a muted badge,
- * as the archive row's is. Screen readers hear "Archived chats, 2 unread chats".
+ * The archive while its row is hidden: "Archived chats" after the archive symbol, its unread chats in a muted chat's
+ * badge colors, so it doesn't compete with the unread counts (owner decision 2026-12-21). Screen readers hear
+ * "Archived chats, 2 unread chats".
  */
 @Composable
 private fun HiddenArchiveChip(
@@ -163,7 +194,7 @@ private fun HiddenArchiveChip(
             if (count > 0) {
                 {
                     val (container, content) =
-                        MaterialTheme.colorScheme.unreadBadgeColors(muted = true, onSelectedRow = true)
+                        MaterialTheme.colorScheme.unreadBadgeColors(muted = true)
                     Badge(containerColor = container, contentColor = content) { Text(unreadCountText(count)) }
                 }
             } else {
