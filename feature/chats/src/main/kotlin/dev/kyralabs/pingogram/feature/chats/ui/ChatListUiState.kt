@@ -268,6 +268,8 @@ sealed interface FolderTab {
  *   preview, as Telegram's apps do (owner decision 2026-11-15); null where it is no forum, or before they are loaded.
  * @property keyword the word of the user's keyword alerts the chat matched, as a chip, on the "Keyword alerts" tab
  *   only (board 30); null elsewhere.
+ * @property emojiStatusId the custom emoji of the user's emoji status, after the name as on their profile; 0 for none,
+ *   in groups and channels, Saved Messages and a deleted account.
  */
 @Immutable
 data class ChatListItemModel(
@@ -293,6 +295,7 @@ data class ChatListItemModel(
     val unreadTopicCount: Int? = null,
     val topics: ImmutableList<RowTopic>? = null,
     val keyword: String? = null,
+    val emojiStatusId: Long = 0,
 ) {
     /** Unread messages, or marked as unread: the title is emphasized. */
     val isUnread: Boolean get() = unreadCount > 0 || isMarkedAsUnread

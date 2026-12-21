@@ -120,7 +120,7 @@ class SharedMediaOriginTest {
     fun `without the scopes the media is the flight's origin at its place with the shape's corners`() {
         show { Media() }
 
-        val end = checkNotNull(flight.origin(ID))
+        val end = checkNotNull(flight.origin(KEY))
 
         assertEquals(placeInWindow(), end.visible)
         assertEquals(MediaFlightCorners(12f, 24f, 36f, 48f), end.corners)
@@ -130,7 +130,7 @@ class SharedMediaOriginTest {
     fun `with the scopes the media is also the flight's origin`() {
         show(scopes = true) { Media() }
 
-        val end = checkNotNull(flight.origin(ID))
+        val end = checkNotNull(flight.origin(KEY))
 
         assertEquals(placeInWindow(), end.visible)
         assertEquals(MediaFlightCorners(12f, 24f, 36f, 48f), end.corners)
@@ -140,14 +140,14 @@ class SharedMediaOriginTest {
     fun `disabled, the media publishes no origin`() {
         show { Media(enabled = false) }
 
-        assertNull(flight.origin(ID))
+        assertNull(flight.origin(KEY))
     }
 
     @Test
     fun `disabled in the scopes, the media publishes no origin`() {
         show(scopes = true) { Media(enabled = false) }
 
-        assertNull(flight.origin(ID))
+        assertNull(flight.origin(KEY))
     }
 
     @Test
@@ -155,8 +155,8 @@ class SharedMediaOriginTest {
         show(provided = null) { Media() }
 
         composeRule.onNodeWithTag(TAG).assertExists()
-        assertNull(MediaFlight().origin(ID))
-        assertNull(flight.origin(ID))
+        assertNull(MediaFlight().origin(KEY))
+        assertNull(flight.origin(KEY))
     }
 
     @Test
@@ -168,8 +168,8 @@ class SharedMediaOriginTest {
 
         val blurred = checkNotNull(blurredMinithumbnail(minithumbnail))
 
-        assertSame(blurred, flight.originPicture(ID))
-        assertNotNull(flight.origin(ID))
+        assertSame(blurred, flight.originPicture(KEY))
+        assertNotNull(flight.origin(KEY))
     }
 
     @Test
@@ -179,7 +179,7 @@ class SharedMediaOriginTest {
             Media { BlurredMinithumbnail(minithumbnail, fallback = Gray, modifier = Modifier.size(BOX_SIZE.dp)) }
         }
 
-        assertSame(blurredMinithumbnail(minithumbnail), flight.originPicture(ID))
+        assertSame(blurredMinithumbnail(minithumbnail), flight.originPicture(KEY))
     }
 
     @Test
@@ -188,12 +188,13 @@ class SharedMediaOriginTest {
             Media { BlurredMinithumbnail(null, fallback = Gray, modifier = Modifier.size(BOX_SIZE.dp)) }
         }
 
-        assertNotNull(flight.origin(ID))
-        assertNull(flight.originPicture(ID))
+        assertNotNull(flight.origin(KEY))
+        assertNull(flight.originPicture(KEY))
     }
 
     private companion object {
         const val ID = 5L
+        val KEY = MediaFlightKey(0L, ID)
         const val TAG = "media"
         const val BOX_SIZE = 100
         const val PX = 300f

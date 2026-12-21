@@ -74,12 +74,15 @@ internal fun ViewerImage(
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     // Whether there is anything to draw yet, the copy in memory included: the page's flight asks (ADR 0053).
     val shown = if (LocalMediaFlight.current != null) remember(request) { mutableStateOf(false) } else null
+    // Not before it is opaque: a still handed over to a picture that is fading in would show through it.
+    val pagePicture =
+        if (shown != null) Modifier.mediaFlightPagePicture { shown.value && alpha.value >= 1f } else Modifier
     AsyncImage(
         model = request,
         contentDescription = null,
         modifier =
             modifier
-                .then(if (shown != null) Modifier.mediaFlightPagePicture { shown.value } else Modifier)
+                .then(pagePicture)
                 .graphicsLayer { this.alpha = alpha.value },
         contentScale = ContentScale.Crop,
         onLoading = { state -> if (state.painter != null) shown?.value = true },
