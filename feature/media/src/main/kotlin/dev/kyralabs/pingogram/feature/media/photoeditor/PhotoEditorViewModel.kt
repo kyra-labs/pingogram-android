@@ -59,6 +59,9 @@ class PhotoEditorViewModel internal constructor(
     /** What came in while the lines saved in a file are read back; null once they are. */
     private var held: MutableList<PhotoEditorEvent>? = null
 
+    /** Whether the editor is leaving: a second "Done" or close while it goes does nothing. */
+    private var leaving = false
+
     init {
         addCloseable { keeper.discard() }
         if (saving.drawingInFile) {
@@ -96,10 +99,10 @@ class PhotoEditorViewModel internal constructor(
             PhotoEditorEvent.Reset -> reset()
             PhotoEditorEvent.Undo -> step(history.undo())
             PhotoEditorEvent.Redo -> step(history.redo())
-            PhotoEditorEvent.Close -> close()
+            PhotoEditorEvent.Close -> leave(PhotoEditorEffect.Close, asking = true)
             PhotoEditorEvent.KeepEditing -> state.update { it.copy(discarding = false) }
-            PhotoEditorEvent.Discard -> effectChannel.trySend(PhotoEditorEffect.Close)
-            PhotoEditorEvent.Done -> effectChannel.trySend(PhotoEditorEffect.Finish(history.current))
+            PhotoEditorEvent.Discard -> leave(PhotoEditorEffect.Close)
+            PhotoEditorEvent.Done -> leave(PhotoEditorEffect.Finish(history.current))
         }
     }
 
@@ -114,23 +117,27 @@ class PhotoEditorViewModel internal constructor(
         if (state.value.ratio.portraitSwaps) state.value.fitted(history.current)?.let { push(it) }
     }
 
-    /** The frame turns with the photo, so a fixed ratio's frame turns from wide to tall, or back. */
-    private fun rotate() {
-        if (state.value.ratio.portraitSwaps) tools { it.copy(portrait = !it.portrait) }
-        push(history.current.turnedCounterClockwise(), EditChange.Turned)
-    }
+    /** The frame turns with the photo, so a fixed ratio's frame turns from wide to tall, or back ([facingFrame]). */
+    private fun rotate() = push(history.current.turnedCounterClockwise(), EditChange.Turned)
 
+    /** Says so only when something was reset. */
     private fun reset() {
+        val before = state.value
         tools { it.copy(ratio = CropRatio.Free, portrait = false) }
         step(history.reset())
-        effectChannel.trySend(PhotoEditorEffect.Announce(EditChange.Reset))
+        if (state.value != before) effectChannel.trySend(PhotoEditorEffect.Announce(EditChange.Reset))
     }
 
-    private fun close() {
-        if (state.value.changed) {
+    /** Leaves once, with [effect]; with changes and [asking], asks first instead. */
+    private fun leave(
+        effect: PhotoEditorEffect,
+        asking: Boolean = false,
+    ) {
+        if (asking && state.value.changed) {
             state.update { it.copy(discarding = true) }
-        } else {
-            effectChannel.trySend(PhotoEditorEffect.Close)
+        } else if (!leaving) {
+            leaving = true
+            effectChannel.trySend(effect)
         }
     }
 
@@ -144,7 +151,7 @@ class PhotoEditorViewModel internal constructor(
 
     private fun step(next: PhotoEditHistory) {
         history = next
-        tools { it.showing(next, start) }
+        tools { it.showing(next, start).facingFrame() }
     }
 
     /** Changes what the screen shows of the tools, and keeps it with the history. */
@@ -159,6 +166,16 @@ private fun PhotoEditorUiState.fitted(edit: PhotoEdit): PhotoEdit? =
     shownAspect?.let { aspect ->
         CropFrame.showing(edit, CropFrame.fitted(CropFrame.shown(edit), aspect, frameRatio))
     }
+
+/**
+ * With a ratio "Portrait" swaps, portrait while the frame shows taller than wide: a turn, an undo or a redo moves the
+ * frame, and the toggle follows it, so the next drag keeps the frame's shape.
+ */
+private fun PhotoEditorUiState.facingFrame(): PhotoEditorUiState {
+    val aspect = shownAspect?.takeIf { ratio.portraitSwaps } ?: return this
+    val frame = CropFrame.shown(edit)
+    return copy(portrait = frame.width * aspect < frame.height)
+}
 
 /** The edit [history] is at, what it can undo and redo, and whether it differs from [start]. */
 private fun PhotoEditorUiState.showing(

@@ -136,7 +136,8 @@ The attach preview comes first (PR 5): it is where #1263 asks for it. The story 
 - **Crop**: a frame over the photo with corner and edge handles (48 dp touch targets), the photo pinched and panned
   under it, and the ratios as one single-choice group: Free, Original, Square, 3 : 2, 4 : 3, 16 : 9, with a
   "Portrait" toggle that swaps them (2 : 3, 3 : 4, 9 : 16). A new ratio fits the largest such frame around the
-  current one's centre.
+  current one's centre. The toggle follows the frame: a turn, an undo or a redo that leaves it taller than wide sets
+  it.
 - **Rotate** by 90° counter-clockwise, one button; **flip** horizontally, one button: it costs one sign in the matrix.
 - **Draw**: pen (opaque, round), marker (50% alpha, three times the pen's width), eraser (removes each stroke it
   touches; owner decision 2026-12-20), a colour, and a stroke size.

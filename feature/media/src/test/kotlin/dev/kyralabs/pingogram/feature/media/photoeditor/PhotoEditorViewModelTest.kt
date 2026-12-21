@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.testing.FakePhotoDrawingRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -233,6 +234,59 @@ class PhotoEditorViewModelTest {
 
         assertEquals(PhotoEdit(quarterTurns = 1), restored.uiState.value.edit)
     }
+
+    @Test
+    fun `lines drawn while their file is written wait for it, and the file ends with the last of them`() {
+        val written = CompletableDeferred<Unit>()
+        drawings.beforeKeep = { written.await() }
+        repeat(LONG_DRAWING) { viewModel.onEvent(PhotoEditorEvent.Drew(longLine(it, pairs = 100))) }
+        idle()
+        written.complete(Unit)
+        idle()
+
+        assertEquals(1, drawings.mostWriters)
+        assertEquals(viewModel.uiState.value.edit.strokes, drawings.kept.values.single())
+        val restored = editor()
+        idle()
+        assertEquals(viewModel.uiState.value.edit, restored.uiState.value.edit)
+    }
+
+    @Test
+    fun `turning with a fixed ratio, then undoing, keeps the frame's shape for the next drag`() {
+        viewModel.onEvent(PhotoEditorEvent.PhotoShown(aspect = 4f / 3f))
+        viewModel.onEvent(PhotoEditorEvent.ChooseRatio(CropRatio.ThreeTwo))
+        viewModel.onEvent(PhotoEditorEvent.Rotate)
+        assertTrue(viewModel.uiState.value.portrait)
+
+        viewModel.onEvent(PhotoEditorEvent.Undo)
+        assertFalse(viewModel.uiState.value.portrait)
+        assertEquals(3f / 2f, viewModel.uiState.value.frameRatio!!, TOLERANCE)
+
+        viewModel.onEvent(PhotoEditorEvent.Redo)
+        assertTrue(viewModel.uiState.value.portrait)
+        assertEquals(2f / 3f, viewModel.uiState.value.frameRatio!!, TOLERANCE)
+    }
+
+    @Test
+    fun `reset says so only when it resets something`() =
+        runTest {
+            viewModel.onEvent(PhotoEditorEvent.Reset)
+            viewModel.onEvent(PhotoEditorEvent.Flip)
+
+            assertEquals(PhotoEditorEffect.Announce(EditChange.Flipped), viewModel.effects.first())
+        }
+
+    @Test
+    fun `done twice, or closing while it leaves, finishes once`() =
+        runTest {
+            viewModel.onEvent(PhotoEditorEvent.Cropped(FRAME))
+            viewModel.onEvent(PhotoEditorEvent.Done)
+            viewModel.onEvent(PhotoEditorEvent.Done)
+            viewModel.onEvent(PhotoEditorEvent.Discard)
+
+            assertEquals(PhotoEditorEffect.Finish(PhotoEdit(crop = FRAME)), viewModel.effects.first())
+            assertNull(withTimeoutOrNull(1_000) { viewModel.effects.first() })
+        }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
