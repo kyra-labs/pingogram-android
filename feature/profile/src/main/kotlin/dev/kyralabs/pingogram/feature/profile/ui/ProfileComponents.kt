@@ -24,17 +24,17 @@ import dev.kyralabs.pingogram.core.ui.theme.shrinkOutVertically
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 
 // The look the profile shares with settings pages (docs/DESIGN_SYSTEM.md §2.2, §6): the page on
-// surfaceContainerHigh (true black with AMOLED black), its rows Material 3 Expressive segmented list items on surface
-// (surfaceContainer with AMOLED black), each row its own container, ListItemDefaults.SegmentedGap apart.
+// surfaceContainer (true black with AMOLED black), its rows Material 3 Expressive segmented list items on
+// surfaceBright (surfaceContainer with AMOLED black), each row its own container, ListItemDefaults.SegmentedGap apart.
 
 /** The color of the profile page behind its rows and its transparent top bar, as a settings page's. */
 @Composable
 @ReadOnlyComposable
 internal fun profilePageColor(): Color =
-    if (isAmoledBlack()) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh
+    if (isAmoledBlack()) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
 
 /**
- * The colors of a profile row: the segmented list item's, on `surface`, or `surfaceContainer` with AMOLED black;
+ * The colors of a profile row: the segmented list item's, on `surfaceBright`, or `surfaceContainer` with AMOLED black;
  * [contentColor] replaces the list item's, e.g. `error` for Block and Report.
  */
 @Composable
@@ -48,7 +48,7 @@ internal fun profileRowColors(contentColor: Color = Color.Unspecified): ListItem
 @Composable
 @ReadOnlyComposable
 internal fun profileRowContainerColor(): Color =
-    if (isAmoledBlack()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface
+    if (isAmoledBlack()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceBright
 
 /**
  * A group of rows, Material 3 Expressive's segmented list: [title], if any, as a heading in `titleSmallEmphasized` and

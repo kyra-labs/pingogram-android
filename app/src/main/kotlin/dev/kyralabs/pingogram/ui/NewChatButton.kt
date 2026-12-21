@@ -320,7 +320,7 @@ private fun Modifier.keepingSize(kept: KeptSize): Modifier =
 @Composable
 internal fun rememberNewChatOpen(navController: NavController): State<Boolean> {
     val currentEntry = navController.currentBackStackEntryAsState()
-    val lastNewChat = remember(navController) { lastRouteEntry<NewChatRoute>() }
+    val lastNewChat = remember(navController) { lastRouteEntry(NewChatRoute.serializer()) }
     return remember(navController, currentEntry, lastNewChat) {
         derivedStateOf {
             // Read for every change of the destination, which is when the back stack changes.
