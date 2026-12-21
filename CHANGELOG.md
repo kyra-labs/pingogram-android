@@ -38,7 +38,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Fixed
 
 - When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
-  and a snackbar says why sending failed; before, the Mini App never heard back.
+  a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
+  couldn't offer a second.
 
 ## [2.8.0] - 2026-12-19
 
