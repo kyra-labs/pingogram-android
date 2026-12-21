@@ -858,6 +858,10 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
 - Launcher icon: adaptive (foreground / background / **monochrome** layers), themed icon
   support; splash via `core-splashscreen` using the same vector. Notification small icon:
   monochrome 24 dp glyph.
+- An icon that more than one module draws is one drawable in `core:ui`, used through `UiR`: the app keeps one
+  drawable per name, so copies would override each other. Following Material's bidirectionality guidance, icons that
+  point along the reading order (arrows, `open_in_new`, `backspace`, the volume speaker) set `android:autoMirrored`;
+  media playback controls (`skip_next`), clocks and physical objects do not.
 - Splash screen: the icon (static; the owner's artwork has no animated version) on the white icon circle, on the
   `background` of the theme the app starts in. The manifest's theme has the system's theme mode with dynamic color
   (Android 12+: the wallpaper's neutral palette, the platform's background roles from 14; brand colors before 12); on

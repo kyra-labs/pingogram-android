@@ -75,7 +75,7 @@ internal fun StoryViewsPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Icon(painterResource(R.drawable.ic_keyboard_arrow_up), contentDescription = null)
+            Icon(painterResource(UiR.drawable.ic_keyboard_arrow_up), contentDescription = null)
         }
     }
 }

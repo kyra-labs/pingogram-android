@@ -178,7 +178,11 @@ internal fun ChatSearchBottomBar(
         ) {
             BarButton(R.drawable.ic_calendar_month, stringResource(R.string.search_jump_to_date)) { pickingDate = true }
             SenderAndCounter(state, onEvent)
-            BarButton(R.drawable.ic_keyboard_arrow_up, stringResource(R.string.search_older), found?.hasOlder == true) {
+            BarButton(
+                UiR.drawable.ic_keyboard_arrow_up,
+                stringResource(R.string.search_older),
+                found?.hasOlder == true,
+            ) {
                 onEvent(ChatSearchEvent.Older)
             }
             BarButton(

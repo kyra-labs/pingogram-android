@@ -287,12 +287,12 @@ internal val MessageAction.icon: Int
             MessageAction.OpenInMaps -> UiR.drawable.ic_location_on
             MessageAction.Summarize, MessageAction.ShowFullText -> UiR.drawable.ic_summarize
             MessageAction.Forward -> UiR.drawable.ic_forward
-            MessageAction.Bookmark -> R.drawable.ic_bookmark
+            MessageAction.Bookmark -> UiR.drawable.ic_bookmark
             MessageAction.Edit -> UiR.drawable.ic_edit
             MessageAction.Pin, MessageAction.PinForSelf -> UiR.drawable.ic_push_pin
             MessageAction.Unpin -> UiR.drawable.ic_keep_off
             MessageAction.RetractVote -> UiR.drawable.ic_undo
-            MessageAction.StopPoll -> R.drawable.ic_block
+            MessageAction.StopPoll -> UiR.drawable.ic_block
             MessageAction.PollStatistics -> UiR.drawable.ic_bar_chart
             MessageAction.StickerSet -> UiR.drawable.ic_mood
             MessageAction.SaveToDownloads -> UiR.drawable.ic_download

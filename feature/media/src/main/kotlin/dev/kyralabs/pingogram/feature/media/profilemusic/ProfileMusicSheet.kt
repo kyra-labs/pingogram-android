@@ -337,7 +337,7 @@ private fun trackOptions(
             add(
                 TrackOption(
                     R.string.profile_music_move_up,
-                    R.drawable.ic_keyboard_arrow_up,
+                    UiR.drawable.ic_keyboard_arrow_up,
                     ProfileMusicEvent.MoveUp(index),
                 ),
             )

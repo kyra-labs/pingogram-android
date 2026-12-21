@@ -166,7 +166,7 @@ private fun LiveActions(
         }
         FilledTonalIconButton(onClick = onSkip, shapes = IconButtonDefaults.shapes()) {
             Icon(
-                painter = painterResource(R.drawable.ic_skip_next_filled),
+                painter = painterResource(UiR.drawable.ic_skip_next_filled),
                 contentDescription = stringResource(R.string.story_live_skip),
             )
         }

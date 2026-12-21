@@ -80,7 +80,7 @@ internal fun CatchUpStack(
                 )
                 Stamp(
                     text = stringResource(R.string.catch_up_stamp_skip),
-                    icon = R.drawable.ic_skip_next_filled,
+                    icon = UiR.drawable.ic_skip_next_filled,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier =
                         Modifier

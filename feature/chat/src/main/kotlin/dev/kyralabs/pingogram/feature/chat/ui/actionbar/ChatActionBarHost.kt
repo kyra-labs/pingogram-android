@@ -35,6 +35,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import dev.kyralabs.pingogram.core.ui.R as UiR
 import java.util.Locale as JavaLocale
 
 /**
@@ -123,7 +124,7 @@ internal fun BlockAlert(
                 Text(stringResource(R.string.action_bar_cancel), style = MaterialTheme.typography.labelLarge)
             }
         },
-        icon = { Icon(painter = painterResource(R.drawable.ic_block), contentDescription = null) },
+        icon = { Icon(painter = painterResource(UiR.drawable.ic_block), contentDescription = null) },
         title = {
             Text(
                 name?.let { stringResource(R.string.action_bar_block_title_named, it.bidiIsolated()) }

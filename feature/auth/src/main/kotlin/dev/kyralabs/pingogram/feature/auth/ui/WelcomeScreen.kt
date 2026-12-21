@@ -142,7 +142,7 @@ private fun ColumnScope.WelcomeActions(onEvent: (AuthEvent) -> Unit) {
         inProgress = false,
         modifier = if (isCompactWidthWindow()) Modifier.fillMaxWidth() else Modifier,
         hero = true,
-        trailingIcon = R.drawable.ic_arrow_forward,
+        trailingIcon = UiR.drawable.ic_arrow_forward,
     )
     Text(
         text = stringResource(R.string.auth_welcome_agreement),

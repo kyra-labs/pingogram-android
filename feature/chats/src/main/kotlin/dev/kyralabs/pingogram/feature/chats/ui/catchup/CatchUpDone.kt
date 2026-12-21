@@ -214,7 +214,7 @@ private fun DoneActions(
                 contentPadding = ButtonDefaults.contentPaddingFor(height),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_skip_next_filled),
+                    painter = painterResource(UiR.drawable.ic_skip_next_filled),
                     contentDescription = null,
                     modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
                 )

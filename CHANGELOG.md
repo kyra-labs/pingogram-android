@@ -40,6 +40,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   Downloads show as labelled chips.
 - Icons have the same line weight everywhere: some, like the microphone, the call arrows and the emoji tabs, were
   drawn thinner than the rest.
+- In right-to-left languages, skip buttons no longer flip, like other media controls, and the volume and call speaker
+  icons now do.
 
 ### Fixed
 

@@ -204,7 +204,7 @@ private fun Languages(
                 title = stringResource(R.string.settings_transcription_language_settings),
                 shapes = shapes,
                 supportingContent = { Text(stringResource(R.string.settings_transcription_language_settings_summary)) },
-                trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) },
+                trailingContent = { Icon(painterResource(UiR.drawable.ic_open_in_new), contentDescription = null) },
                 onClick = { onEvent(TranscriptionSettingsEvent.OpenLanguageSettings) },
             )
         }
