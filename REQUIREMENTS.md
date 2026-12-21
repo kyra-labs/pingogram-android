@@ -326,7 +326,7 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
 - FR-X16 Should: **Drafts** (owner decision 2026-11-23). One page, opened from a chip in the Chats tab's header
   (owner decision 2026-12-21) that shows while a chat has a draft, listing every main or archived chat with a message the user started and has
   not sent, newest draft first, as the chat list previews it (a draft that is only a reply is left out); a tap opens
-  the chat with the draft in the message box, and a draft sent or cleared there leaves the page. Settings → Chats → Chat list → "Drafts button", on by
+  the chat with the draft in the message box, and a draft sent or cleared there leaves the page. Settings → Chats → Chat list → "Drafts shortcut", on by
   default: off, the header has no Drafts chip.
 - FR-X17 Should: **Send typing status** (owner decision 2026-11-23). Settings → Privacy and security → "Send typing
   status", on by default: while on, a chat sees what the user is doing in it (typing, recording a voice or round video
@@ -363,7 +363,7 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   Telegram, and go into backups.
 - FR-X22 Should: **Unanswered** (owner decisions 2026-11-25). A chip in the Chats tab's header, as Drafts' (FR-X16; owner decision 2026-12-21),
   shown while at least one chat is unanswered, opens a page of the private chats whose last message is the other
-  person's and has had no answer for a chosen number of days (Settings → Chats → "Unanswered button", on by default,
+  person's and has had no answer for a chosen number of days (Settings → Chats → "Unanswered shortcut", on by default,
   "After 1 · 2 · 3 · 7 · 14 days", 3 by default). Never bots, Saved Messages, deleted accounts, locked or archived
   chats, nor a chat whose last message is older than 30 days. Each chat has Reply (it opens with the message box
   focused) and Dismiss (it leaves the page until a newer message comes; kept on the phone for the account, not in
