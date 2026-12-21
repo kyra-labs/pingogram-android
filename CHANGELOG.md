@@ -35,6 +35,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The Chats header is tidier: search and your profile picture stay at the top, and shortcuts like Mentions, Drafts and
   Downloads show as labelled chips.
 
+### Fixed
+
+- When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
+  and a snackbar says why sending failed; before, the Mini App never heard back.
+
 ## [2.8.0] - 2026-12-19
 
 ### Added
