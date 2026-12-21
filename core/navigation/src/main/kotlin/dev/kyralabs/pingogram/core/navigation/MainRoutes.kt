@@ -588,6 +588,17 @@ data class MakeStickerRoute(
 )
 
 /**
+ * Editing the photo at [path] before it is sent (`docs/adr/0054-photo-editor.md`), `:feature:media`: crop, turn, flip
+ * and draw, full screen without the navigation bar or rail. "Done" leaves the edit in the opening screen's saved state
+ * under `PhotoEditBundle.resultKey(requestKey)` and closes; the photo itself is never changed here.
+ */
+@Serializable
+data class PhotoEditorRoute(
+    val path: String,
+    val requestKey: String,
+)
+
+/**
  * The forward sheet (`REQUIREMENTS.md` FR-C6) for messages [messageIds] of chat [fromChatId], `:feature:chat`: a
  * dialog destination above the screen it is opened from, which stays visible below the sheet. The media viewer opens
  * it for its current item; the conversation shows the same sheet in place, for its own messages.

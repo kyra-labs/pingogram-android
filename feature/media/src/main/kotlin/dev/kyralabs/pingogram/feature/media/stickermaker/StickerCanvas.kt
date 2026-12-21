@@ -1,10 +1,6 @@
 package dev.kyralabs.pingogram.feature.media.stickermaker
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -51,6 +47,10 @@ import dev.kyralabs.pingogram.core.ui.theme.StickerInk
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.media.R
+import dev.kyralabs.pingogram.feature.media.editing.aspect
+import dev.kyralabs.pingogram.feature.media.editing.isSpecified
+import dev.kyralabs.pingogram.feature.media.editing.pinchPanGestures
+import dev.kyralabs.pingogram.feature.media.editing.zoomActions
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -98,16 +98,9 @@ internal fun StickerCanvas(
                 .semantics {
                     contentDescription = photoDescription
                     customActions =
-                        listOf(
-                            CustomAccessibilityAction(zoomIn) {
-                                currentOnEvent(MakeStickerEvent.Cropped(crop.copy(zoom = crop.zoom * ZOOM_STEP)))
-                                true
-                            },
-                            CustomAccessibilityAction(zoomOut) {
-                                currentOnEvent(MakeStickerEvent.Cropped(crop.copy(zoom = crop.zoom / ZOOM_STEP)))
-                                true
-                            },
-                        )
+                        zoomActions(zoomIn, zoomOut) { factor ->
+                            currentOnEvent(MakeStickerEvent.Cropped(crop.copy(zoom = crop.zoom * factor)))
+                        }
                 },
         ) {
             state.layers.forEach { layer ->
@@ -169,12 +162,6 @@ private fun Modifier.drawPhoto(
         }
     }
 
-/** Whether this size is known: a picture's, not a brush's. */
-private fun Size.isSpecified() = this != Size.Unspecified && width > 0f && height > 0f
-
-/** How many times wider than tall the painter's picture is; 1 while that is unknown. */
-private fun Painter.aspect(): Float = intrinsicSize.takeIf { it.isSpecified() }?.let { it.width / it.height } ?: 1f
-
 /**
  * Moves and zooms the photo while the fingers are down: [onCrop] with each change, kept within the photo's edges
  * ([photoAspect]); [onEnd] once they lift, whether anything changed. A gesture a layer took (consumed) does nothing.
@@ -185,34 +172,21 @@ private suspend fun PointerInputScope.cropGestures(
     onCrop: (StickerCrop) -> Unit,
     onEnd: (changed: Boolean) -> Unit,
 ) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
-        var changed = false
-        var taken = false
-        do {
-            val event = awaitPointerEvent()
-            if (event.changes.any { it.isConsumed }) {
-                taken = true
-                break
-            }
-            val zoom = event.calculateZoom()
-            val pan = event.calculatePan()
-            if (zoom != 1f || pan != Offset.Zero) {
-                val current = crop()
-                onCrop(
-                    current
-                        .copy(
-                            zoom = current.zoom * zoom,
-                            panX = current.panX + pan.x / size.width,
-                            panY = current.panY + pan.y / size.height,
-                        ).within(photoAspect),
-                )
-                event.changes.forEach { it.consume() }
-                changed = true
-            }
-        } while (event.changes.any { it.pressed })
-        if (!taken) onEnd(changed)
-    }
+    pinchPanGestures(
+        oneFingerPans = true,
+        onChange = { zoom, pan ->
+            val current = crop()
+            onCrop(
+                current
+                    .copy(
+                        zoom = current.zoom * zoom,
+                        panX = current.panX + pan.x / size.width,
+                        panY = current.panY + pan.y / size.height,
+                    ).within(photoAspect),
+            )
+        },
+        onEnd = onEnd,
+    )
 }
 
 /** [this] zoomed between 1 and [StickerMakerLimits.ZOOM_MAX] times, moved no further than the photo's edges. */
@@ -309,6 +283,3 @@ private fun StickerText(text: String) {
         Text(text = text, color = StickerInk.Text, textAlign = TextAlign.Center, style = style)
     }
 }
-
-/** How much one zoom action of screen readers zooms in or out. */
-private const val ZOOM_STEP = 1.25f
