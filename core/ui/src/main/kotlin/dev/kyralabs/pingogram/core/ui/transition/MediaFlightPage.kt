@@ -137,6 +137,7 @@ internal class MediaFlightPageNode(
                 handOver =
                     coroutineScope.launch {
                         handOver = null
+                        // Compose runs this after the draw and before the next frame's callback that lands a flight.
                         if (flight.page === this@MediaFlightPageNode && !flight.landed) flight.still = null
                     }
             }
