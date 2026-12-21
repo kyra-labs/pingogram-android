@@ -453,4 +453,47 @@
     <string name="make_sticker_share">Share link</string>
     <string name="make_sticker_done">Done</string>
     <string name="make_sticker_no_share">No app on this phone can share the link</string>
+
+    <!-- The photo editor (docs/adr/0054-photo-editor.md): its canvas -->
+    <string name="photo_editor_crop_description">Crop, %1$s, %2$d%% of the photo</string>
+    <string name="photo_editor_photo">The photo as edited</string>
+    <string name="photo_editor_ratio_free">Free</string>
+    <string name="photo_editor_ratio_original">Original</string>
+    <string name="photo_editor_ratio_square">Square</string>
+    <!-- A crop ratio, its width then its height, e.g. "4 : 3" -->
+    <string name="photo_editor_ratio_value">%1$d : %2$d</string>
+    <string name="photo_editor_move_left">Move left</string>
+    <string name="photo_editor_move_right">Move right</string>
+    <string name="photo_editor_move_up">Move up</string>
+    <string name="photo_editor_move_down">Move down</string>
+    <string name="photo_editor_larger">Larger</string>
+    <string name="photo_editor_smaller">Smaller</string>
+    <string name="photo_editor_zoom_in">Zoom in</string>
+    <string name="photo_editor_zoom_out">Zoom out</string>
+    <!-- The photo editor: its screen -->
+    <string name="photo_editor_title">Edit photo</string>
+    <string name="photo_editor_close">Close</string>
+    <string name="photo_editor_undo">Undo</string>
+    <string name="photo_editor_redo">Redo</string>
+    <string name="photo_editor_done">Done</string>
+    <string name="photo_editor_opening">Opening the photo</string>
+    <string name="photo_editor_missing">This photo isn\'t available anymore</string>
+    <string name="photo_editor_unreadable">Couldn\'t open this photo</string>
+    <string name="photo_editor_crop">Crop</string>
+    <string name="photo_editor_draw">Draw</string>
+    <!-- A crop ratio's button for screen readers: "Ratio 4 : 3", "Ratio Free" -->
+    <string name="photo_editor_ratio">Ratio %1$s</string>
+    <string name="photo_editor_portrait">Portrait</string>
+    <string name="photo_editor_rotate">Rotate left</string>
+    <string name="photo_editor_flip">Flip</string>
+    <string name="photo_editor_reset">Reset</string>
+    <string name="photo_editor_discard_title">Discard your edits?</string>
+    <string name="photo_editor_keep_editing">Keep editing</string>
+    <string name="photo_editor_discard">Discard</string>
+    <!-- Announced after a turn: how far the photo is turned counter-clockwise, e.g. "Turned 90°" -->
+    <string name="photo_editor_turned">Turned %1$d°</string>
+    <string name="photo_editor_upright">Turned back upright</string>
+    <string name="photo_editor_flipped">Flipped</string>
+    <string name="photo_editor_unflipped">Flipped back</string>
+    <string name="photo_editor_was_reset">Back to the photo as it was</string>
 </resources>

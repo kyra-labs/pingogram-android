@@ -266,13 +266,9 @@ private fun LazyGridScope.chatInfoItems(
     motion: ItemMotion,
     notes: ChatNoteSlot?,
 ) {
-    fullWidth(key = ACTIONS, inset = inset, motion = motion) {
-        ChatInfoActionsRow(
-            state.header.userId,
-            state.actions,
-            onEvent,
-            Modifier.padding(top = MaterialTheme.spacing.small),
-        )
+    // `spacing.extraLarge` under the header, as on a profile (owner decision 2026-12-20).
+    fullWidth(key = ACTIONS, inset = inset, motion = motion, gapAbove = true) {
+        ChatInfoActionsRow(state.header.userId, state.actions, onEvent)
     }
     if (state.description != null || state.link != null || state.id != null) {
         fullWidth(key = INFO, inset = inset, motion = motion, gapAbove = true) {

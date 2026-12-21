@@ -173,7 +173,7 @@ internal fun VoiceMessagesGroup(
 
 /**
  * "Chat list": the rows of Swipe actions, with the two swipes' actions as its summary, and of Chats shown first, then
- * "Drafts button", "Catch up", Unanswered's rows (`REQUIREMENTS.md` FR-X22), "Compact chat list" (FR-X19), "Notes and
+ * "Drafts shortcut", "Catch up", Unanswered's rows (`REQUIREMENTS.md` FR-X22), "Compact chat list" (FR-X19), "Notes and
  * names on this phone" (FR-X20), and the rows of Muted words (FR-X21) and Cleanup suggestions (FR-X24).
  */
 @Composable

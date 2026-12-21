@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.data.repository.TdlibAuthRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibConnectionRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibCountryRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibProxyRepository
 import dev.kyralabs.pingogram.core.domain.model.AuthCodeType
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.PasskeyAssertion
@@ -79,7 +80,7 @@ class AuthViewModelTest {
             savedStateHandle = handle,
             authRepository = authRepository,
             countryRepository = TdlibCountryRepository(client),
-            connectionRepository = TdlibConnectionRepository(client),
+            connectionRepository = TdlibConnectionRepository(client, TdlibProxyRepository(client)),
             deviceAccounts = deviceAccounts,
             demo = demo,
             timeSource = testScheduler.timeSource,

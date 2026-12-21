@@ -71,6 +71,7 @@ class ErrorTextTest {
                 DomainError.UsernameForSale,
                 DomainError.BioTooLong,
                 DomainError.PhotoInvalid,
+                DomainError.PhotoEditFailed,
                 DomainError.TitleInvalid,
                 DomainError.TooManyChats,
                 DomainError.TooManyPublicLinks,

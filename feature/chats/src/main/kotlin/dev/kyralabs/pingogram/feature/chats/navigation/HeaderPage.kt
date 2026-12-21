@@ -1,8 +1,11 @@
 package dev.kyralabs.pingogram.feature.chats.navigation
 
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -12,16 +15,16 @@ import dev.kyralabs.pingogram.core.ui.transition.FullBleedShape
 import dev.kyralabs.pingogram.core.ui.transition.containerTransform
 
 /**
- * The pages the Chats tab's header opens from a button of its own (`docs/DESIGN_SYSTEM.md` §5, §6 "Chat list top
- * bar"): Catch-up from its chip, Mentions & replies, Drafts, Unanswered and Downloads from their buttons. Each grows
- * out of its button and shrinks back into it as search does ([searchButtonTransform]): a container transform through
- * the app's shared transition scope, the button in the Chats tab's destination and the page in its own, sharing their
- * bounds as one destination comes and the other goes. Each value is the key of its own transform.
+ * The pages the Chats tab's header opens from a chip of its own (`docs/DESIGN_SYSTEM.md` §5, §6 "Chat list top
+ * bar"): Catch-up, Mentions & replies, Drafts, Unanswered and Downloads. Each grows out of its chip and shrinks back
+ * into it as search does from its button ([searchButtonTransform]): a container transform through the app's shared
+ * transition scope, the chip in the Chats tab's destination and the page in its own, sharing their bounds as one
+ * destination comes and the other goes. Each value is the key of its own transform.
  */
 internal enum class HeaderPage { CatchUp, Mentions, Drafts, Unanswered, Downloads }
 
 /**
- * Which [HeaderPage]s are about to open or composed, so a header button shares its bounds only then. The button's
+ * Which [HeaderPage]s are about to open or composed, so a header chip shares its bounds only then. The chip's
  * side animates on the Chats tab destination's own transition; shared at other times, it would lengthen that
  * transition whatever else comes and goes, and a back gesture from a conversation would seek the chat list's way in
  * more slowly. Main thread only, as composition is.
@@ -48,7 +51,7 @@ private object HeaderPages {
 }
 
 /**
- * [onClick] for [page]'s header button: it marks the page as opening first, so the button shares its bounds from the
+ * [onClick] for [page]'s header chip: it marks the page as opening first, so the chip shares its bounds from the
  * page's first frame.
  */
 internal fun opensHeaderPage(
@@ -60,12 +63,12 @@ internal fun opensHeaderPage(
         onClick()
     }
 
-/** The header button's side of [page]'s container transform, while the page opens or shows: its round corners. */
+/** The header chip's side of [page]'s container transform, while the page opens or shows: the chip's shape. */
 @Composable
 internal fun Modifier.headerButtonTransform(page: HeaderPage): Modifier =
     containerTransform(
         page,
-        shape = CircleShape,
+        shape = page.chipShape(),
         counterpartShape = FullBleedShape,
         enabled = HeaderPages.isShared(page),
     )
@@ -77,5 +80,14 @@ internal fun Modifier.headerPageTransform(page: HeaderPage): Modifier {
         HeaderPages.enter(page)
         onDispose { HeaderPages.leave(page) }
     }
-    return containerTransform(page, shape = FullBleedShape, counterpartShape = CircleShape, fixedLayout = true)
+    return containerTransform(page, shape = FullBleedShape, counterpartShape = page.chipShape(), fixedLayout = true)
 }
+
+/**
+ * The shape of the chip [this] page grows out of: Catch-up's round button, or the header's assist chips' own corners,
+ * the theme's small shape that `AssistChipDefaults.shape` is (owner decision 2026-12-21).
+ */
+@Composable
+@ReadOnlyComposable
+private fun HeaderPage.chipShape(): CornerBasedShape =
+    if (this == HeaderPage.CatchUp) CircleShape else MaterialTheme.shapes.small

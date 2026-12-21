@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.profile.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -313,13 +314,7 @@ private fun LazyGridScope.profileItems(
     // zero-height first item leaves the grid scrolling backward at its top, taking the scroll that expands the bar.
     val music: (@Composable () -> Unit)? =
         page.profileMusic?.let { slot -> { slot(state.header.userId, state.actions.isSelf, Modifier) } }
-    strangerItem(state, page, inset, motion, leading = music)
-    fullWidth(key = ACTIONS, inset = inset, motion = motion) {
-        Column {
-            if (state.stranger == null) music?.invoke()
-            ProfileActionsRow(state.actions, page.onEvent, Modifier.padding(top = MaterialTheme.spacing.small))
-        }
-    }
+    strangerAndActionsItems(state, page, inset, motion, music)
     if (state.isDeletedAccount) {
         fullWidth(key = DELETED, inset = inset, motion = motion) {
             DeletedAccountCard(Modifier.padding(top = MaterialTheme.spacing.large))
@@ -369,27 +364,41 @@ private fun LazyGridScope.profileItems(
 }
 
 /**
- * The card about someone not in the contacts who wrote first, read before the actions as it says why they matter, after
- * [leading] (the music).
+ * The card about someone not in the contacts who wrote first, read before the actions as it says why they matter, then
+ * the action buttons; [music] leads the first of them. `spacing.extraLarge` under the header and between the blocks
+ * (owner decision 2026-12-20); the music lays nothing out while it draws nothing, so no gap is left for it then.
  */
-private fun LazyGridScope.strangerItem(
+private fun LazyGridScope.strangerAndActionsItems(
     state: ProfileUiState.Content,
     page: ProfilePageParts,
     inset: Dp,
     motion: ItemMotion,
-    leading: (@Composable () -> Unit)?,
+    music: (@Composable () -> Unit)?,
 ) {
-    val stranger = state.stranger ?: return
-    fullWidth(key = STRANGER, inset = inset, motion = motion) {
-        Column {
-            leading?.invoke()
-            ProfileStrangerCard(
-                stranger = stranger,
-                actions = state.actions,
-                onEvent = page.onEvent,
-                modifier = Modifier.padding(top = MaterialTheme.spacing.small),
-                onAddContact = page.onEditContact,
-            )
+    val stranger = state.stranger
+    val spaced: @Composable (@Composable () -> Unit) -> Unit = { content ->
+        Column(
+            modifier = Modifier.padding(top = MaterialTheme.spacing.extraLarge),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraLarge),
+        ) { content() }
+    }
+    if (stranger != null) {
+        fullWidth(key = STRANGER, inset = inset, motion = motion) {
+            spaced {
+                music?.invoke()
+                ProfileStrangerCard(
+                    stranger = stranger,
+                    actions = state.actions,
+                    onEvent = page.onEvent,
+                    onAddContact = page.onEditContact,
+                )
+            }
+        }
+    }
+    fullWidth(key = ACTIONS, inset = inset, motion = motion) {
+        spaced {
+            if (stranger == null) music?.invoke()
+            ProfileActionsRow(state.actions, page.onEvent)
         }
     }
 }
