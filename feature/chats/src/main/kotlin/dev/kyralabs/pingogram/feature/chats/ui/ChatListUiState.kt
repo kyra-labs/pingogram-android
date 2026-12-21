@@ -21,6 +21,8 @@ import kotlinx.collections.immutable.persistentListOf
  *
  * @property kind the Chats tab or the archive.
  * @property connection [ConnectionStatus.Ready] hides the connection pill.
+ * @property throughProxy a proxy the user turned on carries the connection, or is being connected through: the Chats
+ *   tab's header shows the proxy button. Always false in the archive.
  * @property folderTabs the tabs above the list, "All chats" among the user's folders; empty without folders, which
  *   shows no tabs, and in the archive.
  * @property selectedFolderId the folder whose chats are shown; null for the main list ("All chats").
@@ -36,6 +38,7 @@ data class ChatListUiState(
     val kind: ChatListKind = ChatListKind.Chats,
     val content: ChatListContent = ChatListContent.Loading,
     val connection: ConnectionStatus = ConnectionStatus.Ready,
+    val throughProxy: Boolean = false,
     val folderTabs: ImmutableList<FolderTab> = persistentListOf(),
     val selectedFolderId: Int? = null,
     val archive: ArchiveEntry? = null,
@@ -55,10 +58,11 @@ internal data class ChatListTopBarState(
     val selectedCount: Int?,
     val connection: ConnectionStatus,
     val hiddenArchive: ArchiveEntry?,
+    val throughProxy: Boolean = false,
 )
 
 internal val ChatListUiState.topBar: ChatListTopBarState
-    get() = ChatListTopBarState(kind, selection?.chatIds?.size, connection, hiddenArchive)
+    get() = ChatListTopBarState(kind, selection?.chatIds?.size, connection, hiddenArchive, throughProxy)
 
 /** What the [FolderBar] shows of a [ChatListUiState]: equal while only the rows change, so the bar skips then. */
 @Immutable
@@ -94,8 +98,8 @@ data class ChatListSummary(
     val hasDrafts: Boolean = false,
     val hasUnanswered: Boolean = false,
 ) {
-    /** The status line shows: something is unread. */
-    val hasStatus: Boolean get() = unreadChats > 0 || mentionChats > 0
+    /** The status line shows: a chat is unread (the mentions are on their chip, owner decision 2026-12-21). */
+    val hasStatus: Boolean get() = unreadChats > 0
 
     /** The header offers Catch-up: from `CatchUpChats.MIN_CHATS` chats to catch up on (owner decision 2026-11-15). */
     val offersCatchUp: Boolean get() = catchUpChats >= CatchUpChats.MIN_CHATS

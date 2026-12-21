@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.domain.model.NewPoll
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 
 /**
  * What the composer's attach menu sends (`REQUIREMENTS.md` FR-C5): photos, videos and files the user picked, a photo
@@ -37,6 +38,28 @@ interface AttachmentRepository {
         uri: String,
         kind: AttachmentKind,
     ): Outcome<Attachment>
+
+    /**
+     * The file at [uri] prepared as [prepare] does, with [edit] applied when it is a photo
+     * (`docs/adr/0054-photo-editor.md`): written anew without metadata, as a photo or, without compression
+     * ([AttachmentKind.Original]), as a document at most 4096 pixels on its longer side. Fails as [prepare] does, and
+     * with `DomainError.PhotoEditFailed` when there is no memory or room for the edited picture.
+     */
+    suspend fun prepare(
+        uri: String,
+        kind: AttachmentKind,
+        edit: PhotoEdit,
+    ): Outcome<Attachment>
+
+    /**
+     * [photo], which [prepare] wrote, with [edit] applied, as a new photo of its own; [photo] stays as it is. Off the
+     * main thread, and stopped when the caller is cancelled. Fails with `DomainError.PhotoInvalid` when [photo] cannot
+     * be read, `DomainError.PhotoEditFailed` when there is no memory or room for the edited picture.
+     */
+    suspend fun edit(
+        photo: Attachment.Photo,
+        edit: PhotoEdit,
+    ): Outcome<Attachment.Photo>
 
     /**
      * A new, empty file in the app's cache for the camera app to write a photo into, by its path. Hand it over as a

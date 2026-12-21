@@ -2,9 +2,12 @@ package dev.kyralabs.pingogram.core.data.attachment
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.PixelSize
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
@@ -37,11 +40,15 @@ internal class AttachmentPreparer(
     private val content: ContentSource,
     private val media: MediaProcessor,
 ) {
-    /** The file at [uri] prepared as [kind] says; a photo at most [photoMaxSide] pixels on its longer side. */
+    /**
+     * The file at [uri] prepared as [kind] says; a photo at most [photoMaxSide] pixels on its longer side, with [edit]
+     * applied to it ([editedImage]) unless the edit changes nothing.
+     */
     suspend fun prepare(
         uri: String,
         kind: AttachmentKind,
         photoMaxSide: Int = MAX_PHOTO_SIDE,
+        edit: PhotoEdit = PhotoEdit(),
     ): Outcome<Attachment> {
         val info = content.describe(uri)
         if ((info.size ?: 0) > MAX_FILE_SIZE) return Outcome.Failure(DomainError.FileTooLarge)
@@ -58,9 +65,14 @@ internal class AttachmentPreparer(
 
                 is Copy.Done -> {
                     val type = info.mimeType ?: mimeTypeOf(copy.name)
-                    attachment(copy, copied.size, type, directory, kind, photoMaxSide)
-                        ?.let { Outcome.Success(it) }
-                        ?: Outcome.Failure(DomainError.FileUnavailable)
+                    val image = type != GIF && type?.startsWith(IMAGE) == true
+                    if (image && kind != AttachmentKind.Document && !edit.isIdentity) {
+                        editedImage(copy, directory, kind, edit, photoMaxSide)
+                    } else {
+                        attachment(copy, copied.size, type, directory, kind, photoMaxSide)
+                            ?.let { Outcome.Success(it) }
+                            ?: Outcome.Failure(DomainError.FileUnavailable)
+                    }
                 }
             }
         }
@@ -83,6 +95,74 @@ internal class AttachmentPreparer(
             kind == AttachmentKind.Original -> document()
             type?.startsWith(VIDEO) == true -> video(copy, size, directory) ?: document()
             else -> document()
+        }
+    }
+
+    /**
+     * [photo], which [prepare] wrote, with [edit] applied, as a new photo in a directory of its own at most [maxSide]
+     * pixels on its longer side; [photo] stays as it is. `DomainError.PhotoInvalid` when it cannot be read,
+     * `DomainError.PhotoEditFailed` when there is no memory or room for the edited picture.
+     */
+    suspend fun edit(
+        photo: Attachment.Photo,
+        edit: PhotoEdit,
+        maxSide: Int,
+    ): Outcome<Attachment.Photo> =
+        inNewDirectory { directory ->
+            val target = File.createTempFile(PHOTO_PREFIX, JPEG_SUFFIX, directory)
+            writeEdited(File(photo.path), edit, maxSide, target, JPEG_QUALITY)
+                .map { Attachment.Photo(target.path, target.length(), it.width, it.height) }
+        }
+
+    /**
+     * The picked image in [copy] with [edit] applied, written anew without metadata (`docs/adr/0054-photo-editor.md`):
+     * a photo at most [photoMaxSide] pixels on its longer side or, without compression, a document at most
+     * [EDITED_ORIGINAL_MAX_SIDE]. The copy, with its metadata, is deleted.
+     */
+    private suspend fun editedImage(
+        copy: File,
+        directory: File,
+        kind: AttachmentKind,
+        edit: PhotoEdit,
+        photoMaxSide: Int,
+    ): Outcome<Attachment> {
+        val original = kind == AttachmentKind.Original
+        val name = copy.nameWithoutExtension.ifEmpty { PHOTO_PREFIX } + JPEG_SUFFIX
+        val target =
+            if (original) {
+                File(directory, "$ORIGINAL_DIRECTORY/$name").apply { parentFile?.mkdirs() }
+            } else {
+                File.createTempFile(PHOTO_PREFIX, JPEG_SUFFIX, directory)
+            }
+        val written =
+            if (original) {
+                writeEdited(copy, edit, EDITED_ORIGINAL_MAX_SIDE, target, ORIGINAL_JPEG_QUALITY)
+            } else {
+                writeEdited(copy, edit, photoMaxSide, target, JPEG_QUALITY)
+            }
+        copy.delete()
+        return written.map { size ->
+            if (original) {
+                Attachment.Document(target.path, target.length(), target.name, JPEG_TYPE)
+            } else {
+                Attachment.Photo(target.path, target.length(), size.width, size.height)
+            }
+        }
+    }
+
+    /** The image in [source] with [edit] applied, written to [target]: the edited picture's size, or why not. */
+    private suspend fun writeEdited(
+        source: File,
+        edit: PhotoEdit,
+        maxSide: Int,
+        target: File,
+        quality: Int,
+    ): Outcome<PixelSize> {
+        val image = media.imageInfo(source) ?: return Outcome.Failure(DomainError.PhotoInvalid)
+        return when (val written = media.writeEditedPhoto(source, image, edit, maxSide, target, quality)) {
+            is EditedPhoto.Written -> Outcome.Success(PixelSize(written.width, written.height))
+            EditedPhoto.Unreadable -> Outcome.Failure(DomainError.PhotoInvalid)
+            EditedPhoto.Failed -> Outcome.Failure(DomainError.PhotoEditFailed)
         }
     }
 

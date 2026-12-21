@@ -15,9 +15,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A conversation's top bar shows the other person's emoji status after their name, as their profile does.
 - A group's member lists show each person's emoji status after their name, as their profile does.
 - A profile's or channel's header shows the emoji pattern its owner chose beside the photo, in the header's color.
+- While a proxy is on, the Chats header shows a proxy button that opens the proxy settings.
 
 ### Changed
 
+- In dark theme, settings cards now stand out from the page.
 - Emoji suggestions after ":" also match words in the language your keyboard types in now, first, even when the app
   is set to another language; a keyboard that does not say its language leaves them in your languages, as before.
 - Scheduled messages: a tapped link that leaves Pingogram asks first with its full address, as in the chat, and a
@@ -26,6 +28,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   spaced as Material intends for them, in the app and in your messages and chat list.
 - A profile's header takes the color nearest the profile color its owner chose, also for colors Telegram adds
   later, rather than one picked by the color's number.
+- The profile page has more room around its header and its music, and round back, call and menu buttons like the
+  other pages.
+- The navigation bar and its New chat button are in place as the app opens, rather than fading in.
+- Your profile picture in the Chats header is a small circle, like the pictures in the chat list.
+- The Chats header is tidier: search and your profile picture stay at the top, and shortcuts like Mentions, Drafts and
+  Downloads show as labelled chips.
 
 ## [2.8.0] - 2026-12-19
 
