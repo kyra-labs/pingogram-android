@@ -2,14 +2,15 @@
 -- tools/perfetto/media-viewer.sh (docs/PERFORMANCE.md §9, "Opening and closing media"; ADR 0052). To run it all:
 --   python3 tools/perfetto/summarize.py TRACE tools/perfetto/media-viewer-gaps.sql > gaps.txt
 -- which runs one statement at a time. Each numbered query also runs alone after the setup (everything above query 1:
--- two views and five tables): trace_processor_shell -q fails when more than one statement returns rows, so give it
+-- two views and six tables): trace_processor_shell -q fails when more than one statement returns rows, so give it
 -- the setup and one numbered query per file. In https://ui.perfetto.dev's "Query (SQL)" page, run the setup once.
 -- "Window" = from the input that started it (the tap's or back's deliverInputEvent on the main thread) until 100 ms
 -- after the first frame of its transform (overlayEnter / overlayExit), so a long first frame of the transform counts.
 
 DROP VIEW IF EXISTS mv_slice;
 CREATE VIEW mv_slice AS
-SELECT slice.id, slice.ts, slice.dur, slice.name, slice.depth, thread.is_main_thread AS main, thread.name AS tname
+SELECT slice.id, slice.ts, slice.dur, slice.name, slice.depth, slice.track_id, thread.is_main_thread AS main,
+  thread.name AS tname
 FROM slice JOIN thread_track AS tt ON slice.track_id = tt.id JOIN thread USING (utid) JOIN process USING (upid)
 WHERE process.name LIKE 'dev.kyralabs.pingogram%' AND (thread.is_main_thread OR thread.name = 'RenderThread');
 
@@ -88,6 +89,26 @@ FROM mv_transforms AS t
 JOIN mv_main_frames AS f ON f.ts >= t.first_frame_ts AND f.ts < t.transform_ts + 2000000000
 LEFT JOIN (SELECT vsync, MAX(dur) AS dur FROM mv_draws GROUP BY vsync) AS d ON d.vsync = f.vsync
 LEFT JOIN mv_frame_verdicts AS v ON v.vsync = f.vsync;
+
+-- The frames the RenderThread draws on its own during each transform: not sent by a main-thread frame but started by
+-- its own frame callback (a ripple, an animation it runs itself), so no main-thread frame has their vsync id. HWUI
+-- names them "prepareAndDraw", with the vsync id since Android 12, under "dispatchFrameCallbacks". Each is counted
+-- with the transform's frame it was drawn after (idx), from frame -1 to the end of the transform's section.
+DROP TABLE IF EXISTS mv_own_draws;
+CREATE TABLE mv_own_draws AS
+SELECT
+  t.gap_id,
+  t.kind,
+  t.transform_ts,
+  s.id,
+  s.ts,
+  s.dur,
+  s.track_id,
+  s.depth,
+  (SELECT MAX(f.idx) FROM mv_transform_frames AS f WHERE f.gap_id = t.gap_id AND f.ts <= s.ts) AS idx
+FROM mv_transforms AS t
+JOIN mv_slice AS s ON NOT s.main AND s.name GLOB 'prepareAndDraw*' AND s.ts >= t.first_frame_ts
+  AND s.ts < t.section_end;
 
 -- 1. Each opening and closing: input → section, input → first frame of the transform, frames drawn before it, and
 --    the longest main-thread frame and RenderThread draw in the window.
@@ -247,23 +268,60 @@ WHERE rank = 1
 ORDER BY kind, n;
 
 -- 8. What the RenderThread did drawing the transform's frames -1 to 1, summed over all openings (then closings):
---    bitmap uploads, recording layers, shader compiles and waiting for the GPU. Each draw is matched to its frame by
---    vsync id (Android 12 and later; empty before), and only the slices inside those draws are read.
+--    bitmap uploads, recording layers, shader compiles and waiting for the GPU. "the main thread's" are the draws of
+--    those frames, matched by vsync id (Android 12 and later; empty before); "its own" are the frames the RenderThread
+--    drew by itself after each of them (mv_own_draws above; any Android version). Only the slices inside those draws
+--    are read.
 SELECT
-  t.kind,
-  t.idx AS frame,
-  d.name AS slice,
+  kind,
+  frame,
+  draw,
+  slice,
   COUNT(*) AS times,
-  ROUND(SUM(d.dur) / 1e6, 1) AS total_ms,
-  ROUND(MAX(d.dur) / 1e6, 1) AS max_ms
-FROM mv_transform_frames AS t
-JOIN mv_draws AS r ON r.vsync = t.vsync
-JOIN slice AS d ON d.track_id = r.track_id AND d.ts >= r.ts AND d.ts < r.ts + r.dur AND d.depth BETWEEN 1 AND 6
-WHERE t.idx BETWEEN -1 AND 1
-GROUP BY t.kind, t.idx, d.name
+  ROUND(SUM(dur) / 1e6, 1) AS total_ms,
+  ROUND(MAX(dur) / 1e6, 1) AS max_ms
+FROM (
+  SELECT t.kind, t.idx AS frame, 'the main thread''s' AS draw, d.name AS slice, d.dur
+  FROM mv_transform_frames AS t
+  JOIN mv_draws AS r ON r.vsync = t.vsync
+  JOIN slice AS d ON d.track_id = r.track_id AND d.ts >= r.ts AND d.ts < r.ts + r.dur AND d.depth BETWEEN 1 AND 6
+  WHERE t.idx BETWEEN -1 AND 1
+  UNION ALL
+  SELECT o.kind, o.idx AS frame, 'its own' AS draw, d.name AS slice, d.dur
+  FROM mv_own_draws AS o
+  JOIN slice AS d ON d.track_id = o.track_id AND d.ts >= o.ts AND d.ts < o.ts + o.dur
+    AND d.depth BETWEEN o.depth + 1 AND o.depth + 6
+  WHERE o.idx BETWEEN -1 AND 1
+)
+GROUP BY kind, frame, draw, slice
 HAVING total_ms >= 1
-ORDER BY t.kind, t.idx, total_ms DESC
+ORDER BY kind, frame, draw DESC, total_ms DESC
 LIMIT 90;
+
+-- 8b. The frames the RenderThread drew on its own in each whole transform (n as in 6): how many, after which of the
+--     transform's frames the first and the longest came, and how long they took, with the pipeline compiles and
+--     texture uploads inside them. A transform that had none has no row.
+SELECT
+  o.kind,
+  (SELECT COUNT(*) FROM mv_transforms AS t WHERE t.kind = o.kind AND t.gap_id <= o.gap_id) AS n,
+  COUNT(*) AS own_draws,
+  MIN(o.idx) AS first_after_frame,
+  ROUND((MIN(o.ts) - o.transform_ts) / 1e6, 1) AS first_ms_after_start,
+  ROUND(SUM(o.dur) / 1e6, 1) AS total_ms,
+  ROUND(MAX(o.dur) / 1e6, 1) AS longest_ms,
+  (SELECT l.idx FROM mv_own_draws AS l WHERE l.gap_id = o.gap_id ORDER BY l.dur DESC LIMIT 1)
+    AS longest_after_frame,
+  (SELECT ROUND(COALESCE(SUM(c.dur), 0) / 1e6, 1) FROM mv_own_draws AS l
+   JOIN slice AS c ON c.track_id = l.track_id AND c.ts >= l.ts AND c.ts < l.ts + l.dur
+     AND c.name = 'CreateGraphicsPipeline'
+   WHERE l.gap_id = o.gap_id) AS compile_ms,
+  (SELECT ROUND(COALESCE(SUM(u.dur), 0) / 1e6, 1) FROM mv_own_draws AS l
+   JOIN slice AS u ON u.track_id = l.track_id AND u.ts >= l.ts AND u.ts < l.ts + l.dur
+     AND u.name GLOB 'Texture upload*'
+   WHERE l.gap_id = o.gap_id) AS upload_ms
+FROM mv_own_draws AS o
+GROUP BY o.kind, o.gap_id
+ORDER BY o.kind, o.gap_id;
 
 -- 9. What the main thread did in one frame of one transform, by the n and frame that 6 or 7 name (here the third
 --    opening's frame 1; change the two numbers): its slices down to Compose's phases, the layouts and compositions

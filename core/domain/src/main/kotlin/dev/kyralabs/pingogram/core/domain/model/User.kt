@@ -45,6 +45,11 @@ data class User(
      * subscribers set; -1 for none.
      */
     val profileAccentColorId: Int = -1,
+    /**
+     * The custom emoji drawn as a pattern behind the user's profile header (td_api.tl
+     * `user.profile_background_custom_emoji_id`), which Telegram Premium subscribers set; 0 for none.
+     */
+    val profileBackgroundCustomEmojiId: Long = 0,
     /** The custom emoji the user shows beside their name (td_api.tl `user.emoji_status`); 0 for none. */
     val emojiStatusId: Long = 0,
     /**

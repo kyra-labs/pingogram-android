@@ -84,8 +84,8 @@ class MediaOriginGeometryTest {
 
         origins.publish(node)
 
-        assertSame(node, origins[1L])
-        assertNull(origins[2L])
+        assertSame(node, origins[key(1L)])
+        assertNull(origins[key(2L)])
     }
 
     @Test
@@ -96,7 +96,7 @@ class MediaOriginGeometryTest {
 
         origins.withdraw(node)
 
-        assertNull(origins[1L])
+        assertNull(origins[key(1L)])
     }
 
     @Test
@@ -106,11 +106,11 @@ class MediaOriginGeometryTest {
         val second = node(1L)
         origins.publish(first)
         origins.publish(second)
-        assertSame(second, origins[1L])
+        assertSame(second, origins[key(1L)])
 
         origins.withdraw(first)
 
-        assertSame(second, origins[1L])
+        assertSame(second, origins[key(1L)])
     }
 
     @Test
@@ -122,11 +122,13 @@ class MediaOriginGeometryTest {
         origins.withdraw(node(1L))
         origins.withdraw(node(2L))
 
-        assertSame(published, origins[1L])
-        assertNull(origins[2L])
+        assertSame(published, origins[key(1L)])
+        assertNull(origins[key(2L)])
     }
 
     private fun node(messageId: Long) = MediaOriginNode(messageId, RoundedCornerShape(4.dp))
+
+    private fun key(messageId: Long) = MediaFlightKey(0L, messageId)
 
     private companion object {
         val DENSITY = Density(2.5f)

@@ -13,6 +13,8 @@ dependencies {
     api(libs.androidx.compose.ui.test.junit4)
     // FakeActivityResultRegistry: activity results without another app, for Compose UI tests.
     api(libs.androidx.activity.compose)
+    // EmojiStatusFakes: a custom emoji renderer for the emoji statuses' unit tests and goldens.
+    implementation(projects.core.ui)
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)

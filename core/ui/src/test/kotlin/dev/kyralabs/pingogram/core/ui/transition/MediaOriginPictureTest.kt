@@ -87,9 +87,9 @@ class MediaOriginPictureTest {
     fun `a picture marked on a child box is the origin's picture and sizes its crop`() {
         show { Origin { Real() } }
 
-        val end = checkNotNull(flight.origin(ID))
+        val end = checkNotNull(flight.origin(KEY))
 
-        assertSame(real, flight.originPicture(ID))
+        assertSame(real, flight.originPicture(KEY))
         assertEquals(cropFill(end.visible, REAL_WIDTH, REAL_HEIGHT), end.picture)
     }
 
@@ -104,14 +104,14 @@ class MediaOriginPictureTest {
             )
         }
 
-        assertSame(real, flight.originPicture(ID))
+        assertSame(real, flight.originPicture(KEY))
     }
 
     @Test
     fun `a picture marked on a grandchild is found`() {
         show { Origin { Box { Box { Real() } } } }
 
-        assertSame(real, flight.originPicture(ID))
+        assertSame(real, flight.originPicture(KEY))
     }
 
     @Test
@@ -123,7 +123,7 @@ class MediaOriginPictureTest {
             }
         }
 
-        assertSame(real, flight.originPicture(ID))
+        assertSame(real, flight.originPicture(KEY))
     }
 
     @Test
@@ -135,7 +135,7 @@ class MediaOriginPictureTest {
             }
         }
 
-        assertSame(real, flight.originPicture(ID))
+        assertSame(real, flight.originPicture(KEY))
     }
 
     @Test
@@ -147,10 +147,10 @@ class MediaOriginPictureTest {
             }
         }
         realResult = null
-        assertSame(blurred, flight.originPicture(ID))
+        assertSame(blurred, flight.originPicture(KEY))
 
         placeholderResult = null
-        assertNull(flight.originPicture(ID))
+        assertNull(flight.originPicture(KEY))
     }
 
     @Test
@@ -162,7 +162,7 @@ class MediaOriginPictureTest {
             }
         }
 
-        assertSame(blurred, flight.originPicture(ID))
+        assertSame(blurred, flight.originPicture(KEY))
     }
 
     @Test
@@ -172,7 +172,7 @@ class MediaOriginPictureTest {
             Real()
         }
 
-        assertNull(flight.originPicture(ID))
+        assertNull(flight.originPicture(KEY))
     }
 
     @Test
@@ -189,7 +189,7 @@ class MediaOriginPictureTest {
         repeat(FRAMES) { composeRule.mainClock.advanceTimeByFrame() }
         assertEquals(0, asked)
 
-        flight.originPicture(ID)
+        flight.originPicture(KEY)
 
         assertTrue("asked $asked times", asked >= 1)
     }
@@ -201,17 +201,18 @@ class MediaOriginPictureTest {
             compositions++
             Origin { Real() }
         }
-        assertSame(real, flight.originPicture(ID))
+        assertSame(real, flight.originPicture(KEY))
         val count = compositions
 
         realResult = other
 
-        assertSame(other, flight.originPicture(ID))
+        assertSame(other, flight.originPicture(KEY))
         assertEquals(count, compositions)
     }
 
     private companion object {
         const val ID = 7L
+        val KEY = MediaFlightKey(0L, ID)
         const val PARENT_SIZE = 300
         const val BOX_SIZE = 100
         const val SHIFT = 60
