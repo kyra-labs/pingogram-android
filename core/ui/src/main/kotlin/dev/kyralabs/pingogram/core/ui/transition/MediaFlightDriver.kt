@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.core.ui.transition
 
-import androidx.compose.ui.focus.requestFocus
 import androidx.compose.ui.geometry.Rect
 import dev.kyralabs.pingogram.core.ui.trace.OverlayTrace
 import kotlinx.coroutines.CoroutineScope
@@ -68,7 +67,7 @@ internal class MediaFlightDriver(
     /**
      * Sends the media that is away back to the bubble of its message, from where it is, and calls [onLanded] in the
      * frame the flight ends, or as another media departs before that: the bubble draws its own media again from the
-     * landing. Keyboard focus goes to that bubble now. False, and the flight just ends ([drop]), without a bubble that
+     * landing. Focus goes to that bubble now. False, and the flight just ends ([drop]), without a bubble that
      * shows that message or with reduced motion: the viewer then goes out as any overlay.
      */
     fun land(onLanded: () -> Unit): Boolean {
@@ -79,7 +78,7 @@ internal class MediaFlightDriver(
             run?.cancel()
             OverlayTrace.end(OverlayTrace.ENTER)
             OverlayTrace.begin(OverlayTrace.EXIT)
-            origin.requestFocus()
+            origin.landingFocus.request()
             landing = onLanded
             run =
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {

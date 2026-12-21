@@ -21,13 +21,14 @@ import kotlinx.coroutines.launch
 /**
  * What the editor's canvas holds while it shows the edit, all read in the draw phase: the frame as drawn (moving to
  * each new one, or held under the finger, [dragged]), the photo's last turn and flip playing out, the change of mode
- * ([cropShown], 1 while cropping and 0 while drawing), how it is zoomed ([view]) and the canvas's size, for a screen
- * reader's zoom.
+ * ([cropShown], 1 while cropping and 0 while drawing), how it is zoomed ([view]), the canvas's size, for a screen
+ * reader's zoom, and the finished [lines].
  */
 @Stable
 internal class CanvasState(
     frame: Rect,
     cropping: Boolean,
+    val lines: StrokeLayer,
 ) {
     val frame = Animatable(frame, Rect.VectorConverter)
     val cropShown = Animatable(if (cropping) 1f else 0f)
@@ -41,10 +42,17 @@ internal class CanvasState(
     /** The frame as drawn, fractions of the photo as shown. */
     val shownFrame: Rect get() = dragged ?: frame.value
 
+    /** Where the whole photo, [aspect] times wider than tall as shown, is drawn on a canvas of [size]. */
+    fun place(
+        size: Size,
+        aspect: Float,
+        margin: Float,
+    ): Rect = CropGeometry.photo(Fitting(size, margin), aspect, shownFrame, view, cropShown.value)
+
     /**
      * Follows [edit]: a new frame moves there on the fast spatial spring; a turn or a flip turns or mirrors the photo
      * on the default one (in [scope], so the next edit does not stop it halfway) and starts the zoom over. A change to
-     * [cropping] moves [cropShown] on the default spatial spring.
+     * [cropping] moves [cropShown] on the default spatial spring. The lines a rub hid are gone from a new edit.
      */
     @Composable
     fun Follow(
@@ -55,6 +63,7 @@ internal class CanvasState(
         val motion = MaterialTheme.motionScheme
         LaunchedEffect(cropping) { cropShown.animateTo(if (cropping) 1f else 0f, motion.defaultSpatialSpec()) }
         LaunchedEffect(edit) {
+            lines.erasing = emptySet()
             val before = shownEdit ?: edit
             shownEdit = edit
             val target = CropFrame.shown(edit).toRect()
@@ -83,7 +92,10 @@ internal class CanvasState(
     }
 }
 
-/** The canvas's colours and sizes, in pixels: read in composition, drawn in the draw phase. */
+/**
+ * The canvas's colours and sizes, in pixels: read in composition, drawn in the draw phase. A lifted line keeps the
+ * points it needs to stay within [thinning] of the finger's path.
+ */
 @Stable
 internal data class CanvasLook(
     val frame: Color,
@@ -93,4 +105,5 @@ internal data class CanvasLook(
     val line: Float,
     val handle: Float,
     val handleLength: Float,
+    val thinning: Float,
 )

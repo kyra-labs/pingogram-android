@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
@@ -137,7 +136,7 @@ private fun NavHostController.openLinkedChat(
     besideList: Boolean,
 ) {
     val current = currentBackStackEntry
-    val openChat = current?.takeIf { it.destination.hasRoute<ChatRoute>() }?.toRoute<ChatRoute>()
+    val openChat = current?.takeIf { it.destination.isRoute(ChatRoute.serializer()) }?.toRoute<ChatRoute>()
     val sameChat = openChat?.chatId == target.chatId
     if (sameChat && target.messageId == null) return
     if (besideList || fromOutside) {

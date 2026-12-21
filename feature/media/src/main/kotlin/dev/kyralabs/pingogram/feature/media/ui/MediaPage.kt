@@ -55,6 +55,8 @@ import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomBounds
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
@@ -132,7 +134,7 @@ internal fun MediaPage(
                 .align(Alignment.Center)
                 .size(fittedDp)
                 .arrivingFromBubble(item.messageId, shares = sharesBounds && !zoomed)
-                .zoomedBy(zoomState),
+                .zoomedBy(zoomState, LocalMediaFlight.current, item.messageId),
         ) {
             MediaLayers(item, files, playback, videoSurface)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
@@ -230,12 +232,20 @@ private fun Modifier.pageGestures(
     }.then(pinches.then(drags))
 }
 
-/** Scaled and moved as [zoom] says, in the draw phase; unchanged without one. */
-private fun Modifier.zoomedBy(zoom: ZoomState?): Modifier =
+/**
+ * Scaled and moved as [zoom] says, in the draw phase; unchanged without one, and while the finger holds message
+ * [messageId]'s media on its [flight] or the flight takes it home: the flight draws it zoomed then (`DismissState`).
+ */
+private fun Modifier.zoomedBy(
+    zoom: ZoomState?,
+    flight: MediaFlight?,
+    messageId: Long,
+): Modifier =
     if (zoom == null) {
         this
     } else {
         graphicsLayer {
+            if (flight?.away?.messageId == messageId && flight.hold.moves) return@graphicsLayer
             val current = zoom.zoom
             scaleX = current.scale
             scaleY = current.scale

@@ -59,6 +59,24 @@ class MediaFlightFrameTest {
     }
 
     @Test
+    fun `the origin is the bubble's visible rectangle at any progress`() {
+        listOf(-0.1f, 0f, 0.25f, 0.5f, 1f, 1.1f).forEach { progress ->
+            frame.set(BUBBLE, VIEWER, progress)
+            assertRect(BUBBLE.visible, frame.origin.rect())
+        }
+    }
+
+    @Test
+    fun `the origin follows a bubble that moved and ignores a hold on the viewer's end`() {
+        val scrolled =
+            BUBBLE.copy(picture = BUBBLE.picture.translate(0f, -50f), visible = BUBBLE.visible.translate(0f, -50f))
+
+        frame.set(scrolled, VIEWER.held(MediaFlightHold(Offset(30f, 40f), 0.8f)), 0.5f)
+
+        assertRect(Rect(20f, -10f, 380f, 210f), frame.origin.rect())
+    }
+
+    @Test
     fun `holding nothing returns the same end`() {
         assertSame(BUBBLE, BUBBLE.held(MediaFlightHold.None))
     }
@@ -69,6 +87,53 @@ class MediaFlightFrameTest {
         assertRect(Rect(30f, 35f, 390f, 305f), held.picture)
         assertRect(Rect(48f, 71f, 372f, 269f), held.visible)
         assertEquals(BUBBLE.corners, held.corners)
+    }
+
+    @Test
+    fun `a hold with a zoom's scale and pan is the zoomed rectangle`() {
+        listOf(
+            Rect(0f, 0f, 400f, 300f) to Zoom(2.5f, Offset(40f, -30f)),
+            Rect(100f, 200f, 500f, 700f) to Zoom(1.5f, Offset(-25f, 10f)),
+            Rect(-20f, 50f, 180f, 130f) to Zoom(5f, Offset(0f, 75f)),
+        ).forEach { (box, zoom) ->
+            val held = MediaFlightEnd(box).held(MediaFlightHold(zoom.pan, zoom.scale))
+
+            assertRect(zoomLayerRect(box, zoom), held.picture)
+        }
+    }
+
+    @Test
+    fun `a hold with a zoom and a back gesture's scale and shift is the zoom, then the back scale, then the shift`() {
+        val box = Rect(0f, 0f, 400f, 300f)
+        val zoom = Zoom(2.5f, Offset(40f, -30f))
+        val back = 0.93f
+        val shift = Offset(12f, 80f)
+
+        val held = MediaFlightEnd(box).held(MediaFlightHold(zoom.pan * back + shift, zoom.scale * back))
+
+        val zoomed = zoomLayerRect(box, zoom)
+        val centre = box.center
+        val expected =
+            Rect(
+                centre.x + (zoomed.left - centre.x) * back + shift.x,
+                centre.y + (zoomed.top - centre.y) * back + shift.y,
+                centre.x + (zoomed.right - centre.x) * back + shift.x,
+                centre.y + (zoomed.bottom - centre.y) * back + shift.y,
+            )
+        assertRect(expected, held.picture)
+    }
+
+    /** What a layer scaled about [box]'s centre by the zoom's scale then moved by its pan draws. */
+    private fun zoomLayerRect(
+        box: Rect,
+        zoom: Zoom,
+    ): Rect {
+        val centre = box.center
+
+        fun x(edge: Float) = centre.x + (edge - centre.x) * zoom.scale + zoom.pan.x
+
+        fun y(edge: Float) = centre.y + (edge - centre.y) * zoom.scale + zoom.pan.y
+        return Rect(x(box.left), y(box.top), x(box.right), y(box.bottom))
     }
 
     @Test
@@ -196,6 +261,12 @@ class MediaFlightFrameTest {
             DELTA,
         )
     }
+
+    /** A zoom as the viewer's zoom layer applies it: a scale about the box's centre, then a move by the pan. */
+    private data class Zoom(
+        val scale: Float,
+        val pan: Offset,
+    )
 
     private companion object {
         const val DELTA = 0.001f

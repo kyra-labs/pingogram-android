@@ -37,6 +37,7 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.mediaOriginOverlay
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -155,6 +156,7 @@ internal fun MediaLabel(
     Row(
         modifier =
             modifier
+                .mediaOriginOverlay()
                 .background(colors.mediaOverlay, CircleShape)
                 .padding(horizontal = MaterialTheme.spacing.small, vertical = MaterialTheme.spacing.extraSmall),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
@@ -170,7 +172,11 @@ internal fun MediaLabel(
 internal fun PlayBadge(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.pingogramColors
     Box(
-        modifier = modifier.size(MaterialTheme.sizes.playBadge).background(colors.mediaOverlay, CircleShape),
+        modifier =
+            modifier
+                .mediaOriginOverlay()
+                .size(MaterialTheme.sizes.playBadge)
+                .background(colors.mediaOverlay, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -192,6 +198,7 @@ internal fun GifBadge(modifier: Modifier = Modifier) {
     Box(
         modifier =
             modifier
+                .mediaOriginOverlay()
                 .sizeIn(minWidth = side, minHeight = side)
                 .background(colors.mediaOverlay, CircleShape)
                 .padding(horizontal = MaterialTheme.spacing.small),
