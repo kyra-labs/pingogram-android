@@ -236,9 +236,9 @@ class SettingsHomeTest {
     }
 
     @Test
-    fun `search finds the drafts button switch by its name`() {
+    fun `search finds the drafts shortcut switch by its name`() {
         show()
-        search("drafts button")
+        search("drafts shortcut")
 
         composeRule.onNode(hasText(string(R.string.settings_drafts_button)) and hasClickAction()).performClick()
 

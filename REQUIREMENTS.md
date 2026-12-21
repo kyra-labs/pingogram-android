@@ -248,7 +248,7 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   "Downloading" and "Downloaded" filters; a selection (long press, tap, "Select all") to pause, resume, remove from
   the list or delete from the phone, the confirmation saying which and the total size; "Clear downloaded" with the
   same choice; pause all and resume all; a row to Data and storage → Automatic download. The Chats tab's header shows
-  a Downloads button while a download the user started runs, its ring the total progress. In a chat, a selection with
+  a Downloads chip while a download the user started runs, its ring the total progress (owner decision 2026-12-21). In a chat, a selection with
   files offers "Save to Downloads" and, with photos or videos, "Save to gallery", one snackbar with the count; files
   not downloaded yet download first; protected content is never offered. Every download or save the user starts shows
   in the transfers notification, whose tap opens the page.
@@ -261,7 +261,8 @@ feature here can be turned off in Settings; a new behavior that changes an exist
 decision 2026-11-23). Two are on by default, as Telegram's own apps behave or as they only protect the user: sending
 the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decision 2026-11-26).
 
-- FR-X1 Should: **Mentions & replies.** One page, opened from the Chats tab's header, listing the messages that mention
+- FR-X1 Should: **Mentions & replies.** One page, opened from the Chats tab's header (its chip, always there; owner
+  decision 2026-12-21), listing the messages that mention
   the user and the replies to the user's messages, across all chats, newest first, unread first; each opens its chat
   at the message, and reading it there marks it read. Built from TDLib's mention and reply searches (check `TdApi`
   for what searches across chats and what only per chat); no new storage.
@@ -322,11 +323,11 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
 - FR-X15 Should: **What a double tap does** (owner decision 2026-11-23). Settings → Chats → Messages →
   "Double-tap to react": on others' messages and on the user's own, each React (the default), Reply or Nothing; the
   switches saved before read as React or Nothing.
-- FR-X16 Should: **Drafts** (owner decision 2026-11-23). One page, opened from a button in the Chats tab's header
-  that shows while a chat has a draft, listing every main or archived chat with a message the user started and has
+- FR-X16 Should: **Drafts** (owner decision 2026-11-23). One page, opened from a chip in the Chats tab's header
+  (owner decision 2026-12-21) that shows while a chat has a draft, listing every main or archived chat with a message the user started and has
   not sent, newest draft first, as the chat list previews it (a draft that is only a reply is left out); a tap opens
-  the chat with the draft in the message box, and a draft sent or cleared there leaves the page. Settings → Chats → Chat list → "Drafts button", on by
-  default: off, the header has no Drafts button.
+  the chat with the draft in the message box, and a draft sent or cleared there leaves the page. Settings → Chats → Chat list → "Drafts shortcut", on by
+  default: off, the header has no Drafts chip.
 - FR-X17 Should: **Send typing status** (owner decision 2026-11-23). Settings → Privacy and security → "Send typing
   status", on by default: while on, a chat sees what the user is doing in it (typing, recording a voice or round video
   message, uploading a photo, a video, a file or a voice or round video message; a GIF shows nothing), sent again at
@@ -360,9 +361,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   notifications say "Message with a muted word" instead of its text. Nothing is deleted; a collapsed message is read
   as any message the open chat shows (owner decision 2026-11-26). The words stay on the phone, are never sent to
   Telegram, and go into backups.
-- FR-X22 Should: **Unanswered** (owner decisions 2026-11-25). A button in the Chats tab's header, as Drafts' (FR-X16),
+- FR-X22 Should: **Unanswered** (owner decisions 2026-11-25). A chip in the Chats tab's header, as Drafts' (FR-X16; owner decision 2026-12-21),
   shown while at least one chat is unanswered, opens a page of the private chats whose last message is the other
-  person's and has had no answer for a chosen number of days (Settings → Chats → "Unanswered button", on by default,
+  person's and has had no answer for a chosen number of days (Settings → Chats → "Unanswered shortcut", on by default,
   "After 1 · 2 · 3 · 7 · 14 days", 3 by default). Never bots, Saved Messages, deleted accounts, locked or archived
   chats, nor a chat whose last message is older than 30 days. Each chat has Reply (it opens with the message box
   focused) and Dismiss (it leaves the page until a newer message comes; kept on the phone for the account, not in
@@ -398,8 +399,8 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   only when tapped and connecting through none of them. "Test all" pings every proxy and sorts them by speed. "Switch
   to a working proxy", off by default: after about 15 seconds of connecting through the proxy in use, Pingogram pings
   the others and uses the quickest that answers, on every account, and says which; it never turns the proxy off by
-  itself. The setting goes into backups. While a proxy is on, the Chats tab's header shows it, and a tap opens the
-  Proxy page.
+  itself. The setting goes into backups. While a proxy is on, the Chats tab's header shows a "Proxy on" chip (owner decision
+  2026-12-21), and a tap opens the Proxy page.
 - FR-X28 Should: **Theme and wallpaper as one look** (owner decisions 2026-11-29,
   `docs/adr/0045-theme-and-wallpaper-as-one-look.md`). Settings → Appearance → Theme offers "Chat wallpaper colors"
   beside "Phone wallpaper colors" (Android 12+) and the basic colors; the three exclude each other, and chat wallpaper

@@ -207,7 +207,7 @@ class ChatListRecompositionTest {
     }
 
     @Test
-    fun `a count in the status line changing recomposes the header's status alone`() {
+    fun `the header's counts changing recompose the status line and the Mentions chip alone`() {
         setScreen(connection = ConnectionStatus.Ready)
 
         // The counter sees a composable compose again only from its second time on: change the counts once first.
@@ -219,7 +219,11 @@ class ChatListRecompositionTest {
 
         val recomposed = counter.recomposedOwnFunctions
         assertTrue(recomposed.toString(), recomposed.isNotEmpty())
-        assertEquals(emptyList<String>(), recomposed.filterNot { HEADER in it || HEADER_STATUS in it })
+        // The unread count is the status line's, the mentions count the Mentions & replies chip's.
+        assertEquals(
+            emptyList<String>(),
+            recomposed.filterNot { HEADER in it || HEADER_STATUS in it || MENTIONS_CHIP in it },
+        )
     }
 
     @Test
@@ -497,5 +501,6 @@ class ChatListRecompositionTest {
         const val HEADER_ENTRY = "ChatListTopBarKt.ChatListScreenTopBar"
         const val BAR_ENTRY = "FolderBarKt.FolderBar"
         const val HEADER_STATUS = "ChatListHeaderStatusKt"
+        const val MENTIONS_CHIP = "HeaderChipsKt.MentionsChip"
     }
 }
