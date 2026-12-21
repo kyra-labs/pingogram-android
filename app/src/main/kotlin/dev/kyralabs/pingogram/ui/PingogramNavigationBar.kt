@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -80,6 +81,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * [selected] is the tab the user is on, also while a screen pushed above it hides the bar, so the bar slides away and
  * back as it was instead of deselecting its tab on the way out and selecting it again on the way in. [accountMenu] is
  * the Settings tab's ([PingogramNavigationBar]).
+ *
+ * At a start the shell's first frame knows no tab yet ([selected] null), so the bar is hidden; it comes with the first
+ * tab already in place, as nothing showed before it to slide or fade from. A fade there would draw the bar, its New
+ * chat button and the tab's icon into offscreen layers in every start (`docs/PERFORMANCE.md` §5).
  */
 @Composable
 internal fun FloatingNavigationBar(
@@ -91,22 +96,24 @@ internal fun FloatingNavigationBar(
     newChat: (@Composable () -> Unit)? = null,
 ) {
     val motionScheme = MaterialTheme.motionScheme
-    // 1 while shown, 0 while hidden: how far the bar is in its place, and its alpha.
-    val position = remember { Animatable(if (visible) 1f else 0f) }
-    val alpha = remember { Animatable(if (visible) 1f else 0f) }
-    val placed = remember { derivedStateOf { alpha.value > 0f } }
+    // 1 while shown, 0 while hidden: how far the bar is in its place, and its alpha. Made again once the first tab is
+    // known, from where the bar then is, so it starts there.
+    val tabKnown = selected != null
+    val position = remember(tabKnown) { Animatable(if (visible) 1f else 0f) }
+    val alpha = remember(tabKnown) { Animatable(if (visible) 1f else 0f) }
+    val placed = remember(alpha) { derivedStateOf { alpha.value > 0f } }
     // The same modifier whether shown or not, reading [visible] where it places the bar: coming back only places it
     // again, and measures nothing, in the frame that shows it (Back's second frame, which draws the list for the first
     // time).
     val shown = rememberUpdatedState(visible)
-    val placement = remember { Modifier.placedWhile { shown.value || placed.value } }
+    val placement = remember(placed) { Modifier.placedWhile { shown.value || placed.value } }
     // Read as the composition applies, so the mark lands in the frame that shows the bar again, not in a later one.
     val wasVisible = remember { booleanArrayOf(visible) }
     SideEffect {
         if (visible && !wasVisible[0]) CloseChatTrace.mark(CloseChatTrace.NAV_BAR_SHOW)
         wasVisible[0] = visible
     }
-    LaunchedEffect(visible) {
+    LaunchedEffect(visible, position, alpha) {
         val target = if (visible) 1f else 0f
         launch {
             position.animateTo(
@@ -232,22 +239,26 @@ private fun NavigationTabs(
         // The selected tab's pill and its content: a tinted pill (§6.1).
         val colors = MaterialTheme.colorScheme
         val selectedColors = colors.secondaryContainer to colors.onSecondaryContainer
-        TopLevelDestination.entries.forEach { destination ->
-            val isSelected = destination == selected
-            AccountMenuAnchor(
-                menu = accountMenu?.state?.takeIf { destination == TopLevelDestination.Settings },
-                onSwitch = { accountMenu?.onSwitch?.invoke(it) },
-                onAdd = { accountMenu?.onAdd?.invoke() },
-                modifier = Modifier.fillMaxHeight(),
-            ) { trigger ->
-                NavigationTab(
-                    destination = destination,
-                    selected = isSelected,
-                    showLabel = showLabels || isSelected,
-                    selectedColors = selectedColors,
-                    onClick = { onSelect(destination) },
-                    modifier = Modifier.fillMaxHeight().then(trigger),
-                )
+        // Made again when the first tab is selected, at a start: its icon, indicator and color are there at once, with
+        // nothing shown before to come from, and its icon draws no offscreen layer for a fade.
+        key(selected != null) {
+            TopLevelDestination.entries.forEach { destination ->
+                val isSelected = destination == selected
+                AccountMenuAnchor(
+                    menu = accountMenu?.state?.takeIf { destination == TopLevelDestination.Settings },
+                    onSwitch = { accountMenu?.onSwitch?.invoke(it) },
+                    onAdd = { accountMenu?.onAdd?.invoke() },
+                    modifier = Modifier.fillMaxHeight(),
+                ) { trigger ->
+                    NavigationTab(
+                        destination = destination,
+                        selected = isSelected,
+                        showLabel = showLabels || isSelected,
+                        selectedColors = selectedColors,
+                        onClick = { onSelect(destination) },
+                        modifier = Modifier.fillMaxHeight().then(trigger),
+                    )
+                }
             }
         }
     }

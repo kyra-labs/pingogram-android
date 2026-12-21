@@ -22,6 +22,11 @@
     <string name="chat_list_search">Search</string>
     <!-- The header's avatar of the signed-in user, which opens Settings, for its tooltip and screen readers. -->
     <string name="chat_list_your_profile">Your profile</string>
+    <!-- The header's button shown while a proxy the user turned on carries the connection, for its tooltip and screen
+         readers. -->
+    <string name="chat_list_proxy_on">Proxy on</string>
+    <!-- Screen readers, what a double tap on that button does: it opens Settings → Data and storage → Proxy. -->
+    <string name="chat_list_proxy_open">open proxy settings</string>
     <!-- The connection pill under the title while not connected. -->
     <string name="chat_list_waiting_for_network">Waiting for network…</string>
     <string name="chat_list_connecting_to_proxy">Connecting to proxy…</string>
