@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.media.photoeditor
 
 import android.os.Looper
+import android.os.Parcel
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
@@ -287,6 +288,31 @@ class PhotoEditorViewModelTest {
             assertEquals(PhotoEditorEffect.Finish(PhotoEdit(crop = FRAME)), viewModel.effects.first())
             assertNull(withTimeoutOrNull(1_000) { viewModel.effects.first() })
         }
+
+    @Test
+    fun `the steps come back the same through a real saved state, parcelled as Android does`() {
+        viewModel.onEvent(PhotoEditorEvent.PhotoShown(aspect = 4f / 3f))
+        viewModel.onEvent(PhotoEditorEvent.ChooseRatio(CropRatio.ThreeTwo))
+        viewModel.onEvent(PhotoEditorEvent.Rotate)
+        viewModel.onEvent(PhotoEditorEvent.ChooseMode(EditorMode.Draw))
+        viewModel.onEvent(PhotoEditorEvent.Drew(LINE))
+        viewModel.onEvent(PhotoEditorEvent.Undo)
+        val before = viewModel.uiState.value
+
+        val parcel = Parcel.obtain()
+        val restored =
+            try {
+                parcel.writeBundle(handle.savedStateProvider().saveState())
+                parcel.setDataPosition(0)
+                SavedStateHandle.createHandle(parcel.readBundle(javaClass.classLoader), null)
+            } finally {
+                parcel.recycle()
+            }
+        val after = PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), restored, drawings).uiState.value
+
+        assertEquals(before.copy(sourceAspect = null), after)
+        assertTrue(after.canRedo)
+    }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 

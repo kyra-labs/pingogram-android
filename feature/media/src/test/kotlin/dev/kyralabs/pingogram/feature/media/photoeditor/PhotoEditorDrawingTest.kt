@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -87,13 +88,25 @@ class PhotoEditorDrawingTest {
         show(PhotoEditorPreviewData.drawing.copy(drawing = DrawSettings(DrawTool.Marker, Ink.Red, size = 0)))
         var marker = 0f
         var crop = Rect.Zero
+        val canvas = composeRule.onNodeWithContentDescription("Drawing, 0 strokes")
+        canvas.performTouchInput { crop = shownCrop() }
+        val on = crop.center + Offset(0f, crop.height / 8f)
+        val photo = Color(canvas.captureToImage().toPixelMap()[on.x.toInt(), on.y.toInt()].toArgb())
 
-        composeRule.onNodeWithContentDescription("Drawing, 0 strokes").performTouchInput {
-            crop = shownCrop()
+        canvas.performTouchInput {
             marker = 3 * 2.dp.toPx()
-            swipe(crop.center, crop.center + Offset(0f, crop.height / 4f))
+            down(crop.center)
+            repeat(STEPS) { moveTo(crop.center + Offset(0f, crop.height / 4f * (it + 1) / STEPS)) }
         }
+        // While the finger is down, the line shows over the photo at half the ink's alpha.
+        val drawn = canvas.captureToImage().toPixelMap()[on.x.toInt(), on.y.toInt()]
+        canvas.performTouchInput { up() }
 
+        val red = Color(RED)
+        assertEquals(1f, drawn.alpha, CHANNEL)
+        assertEquals((red.red + photo.red) / 2f, drawn.red, CHANNEL)
+        assertEquals((red.green + photo.green) / 2f, drawn.green, CHANNEL)
+        assertEquals((red.blue + photo.blue) / 2f, drawn.blue, CHANNEL)
         val stroke = events.filterIsInstance<PhotoEditorEvent.Drew>().single().stroke
         assertEquals(StrokeTool.Marker, stroke.tool)
         assertEquals(RED, stroke.color)
@@ -198,6 +211,10 @@ class PhotoEditorDrawingTest {
 
     private companion object {
         const val TOLERANCE = 0.005f
+        const val STEPS = 8
+
+        /** One step of an 8-bit colour channel, and a little for rounding. */
+        const val CHANNEL = 2f / 255f
         const val WIDTH = 0.01f
 
         /** Half the minimum touch target: the canvas's margin around the photo. */
