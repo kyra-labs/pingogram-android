@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -58,7 +57,7 @@ internal fun NavGraphBuilder.share(navController: NavHostController) {
  * ([PreparedMessageResult.KEY]); nothing where it is gone.
  */
 private fun NavHostController.handToMiniApp(result: PreparedMessageResult) {
-    val miniApp = currentBackStackEntry?.takeIf { it.destination.hasRoute<MiniAppRoute>() } ?: return
+    val miniApp = currentBackStackEntry?.takeIf { it.destination.isRoute(MiniAppRoute.serializer()) } ?: return
     miniApp.savedStateHandle[PreparedMessageResult.KEY] = result.toSaved()
 }
 
@@ -132,7 +131,7 @@ private fun NavHostController.openSharedChat(
     fromOutside: Boolean,
 ) {
     val current = currentBackStackEntry
-    val openChat = current?.takeIf { it.destination.hasRoute<ChatRoute>() }?.toRoute<ChatRoute>()
+    val openChat = current?.takeIf { it.destination.isRoute(ChatRoute.serializer()) }?.toRoute<ChatRoute>()
     when {
         openChat?.chatId == chatId -> Unit
         fromOutside -> navigateToChat(chatId, inPane = true)

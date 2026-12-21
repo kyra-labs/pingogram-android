@@ -4,7 +4,6 @@
     <string name="search_searching">தேடுகிறது…</string>
     <string name="search_retry">மீண்டும் முயற்சிக்கவும்</string>
     <string name="chat_list_title">அரட்டைகள்</string>
-    <string name="chat_list_status">%1$s · %2$s</string>
     <plurals name="chat_list_status_unread">
         <item quantity="one">%d படிக்காதது</item>
         <item quantity="other">%d படிக்காதவை</item>

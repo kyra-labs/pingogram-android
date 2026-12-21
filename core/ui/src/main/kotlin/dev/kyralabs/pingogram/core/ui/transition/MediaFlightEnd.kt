@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /** A flying media's corner radii in pixels, as the window sees them: already mirrored in right-to-left layouts. */
 @Immutable
@@ -32,16 +33,39 @@ data class MediaFlightEnd(
     val corners: MediaFlightCorners = MediaFlightCorners.Square,
 )
 
-/** The finger's hold on the viewer's photo in a back gesture or a swipe: moved by [offset], scaled by [scale]. */
+/**
+ * The finger's hold on the viewer's photo in a back gesture or a swipe: moved by [offset], scaled by [scale], with
+ * the scrim and what fades with it at [scrim] of their alpha. [velocity] is the finger's as it lets go, in pixels per
+ * second: a closing flight leaves with it.
+ */
 @Immutable
 data class MediaFlightHold(
     val offset: Offset,
     val scale: Float,
+    val scrim: Float = 1f,
+    val velocity: Offset = Offset.Zero,
 ) {
+    /** Whether the photo is anywhere but where the viewer lays it out. */
+    val moves: Boolean get() = offset != Offset.Zero || scale != 1f
+
     companion object {
         /** The photo as the viewer lays it out. */
         val None = MediaFlightHold(Offset.Zero, 1f)
     }
+}
+
+/**
+ * The velocity a flight back from [held] to [bubble] starts at, in progress per second, for a finger that let go at
+ * [MediaFlightHold.velocity]: its part along the way to the bubble. Never away from the bubble: a throw the other way
+ * starts the flight at rest, so the progress does not pass the viewer's end.
+ */
+internal fun MediaFlightHold.thrownTowards(
+    bubble: MediaFlightEnd,
+    held: MediaFlightEnd,
+): Float {
+    val way = bubble.picture.center - held.picture.center
+    val length = way.getDistanceSquared()
+    return if (length <= 0f) 0f else min(0f, -(velocity.x * way.x + velocity.y * way.y) / length)
 }
 
 /** This end as the finger holds it: scaled about the picture's centre, then moved. Its corners stay. */
@@ -58,6 +82,21 @@ internal fun MediaFlightEnd.held(hold: MediaFlightHold): MediaFlightEnd {
         )
     return copy(picture = picture.held(), visible = visible.held())
 }
+
+/**
+ * Where this end's whole picture rests when it fits [bounds] from their centre, with square corners: where a flight
+ * heads until the viewer's page is laid out. Null without a picture or bounds to fit.
+ */
+internal fun MediaFlightEnd.fittedIn(bounds: Rect): MediaFlightEnd? =
+    if (picture.isEmpty || bounds.isEmpty) {
+        null
+    } else {
+        val scale = min(bounds.width / picture.width, bounds.height / picture.height)
+        val halfWidth = picture.width * scale / 2f
+        val halfHeight = picture.height * scale / 2f
+        val center = bounds.center
+        MediaFlightEnd(Rect(center.x - halfWidth, center.y - halfHeight, center.x + halfWidth, center.y + halfHeight))
+    }
 
 /** The farthest any edge of the picture or of its visible part moves between [bubble] and [viewer], in pixels. */
 internal fun mediaFlightTravel(

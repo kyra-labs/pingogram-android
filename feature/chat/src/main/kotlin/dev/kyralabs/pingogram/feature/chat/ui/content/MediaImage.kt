@@ -20,10 +20,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import coil3.BitmapImage
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.decode.DataSource
@@ -34,6 +36,9 @@ import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.mediaOriginOverlay
+import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -80,13 +85,19 @@ internal fun TdlibImage(
         }
     val scope = rememberCoroutineScope()
     val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // The decoded copy, for a flight to the media viewer to leave with (ADR 0053); kept only where there is a flight.
+    val shown = if (LocalMediaFlight.current != null) remember(request) { ShownPicture() } else null
     AsyncImage(
         model = request,
         contentDescription = null,
-        modifier = modifier.graphicsLayer { this.alpha = alpha.value },
+        modifier =
+            modifier
+                .then(if (shown != null) Modifier.mediaOriginPicture(picture = shown) else Modifier)
+                .graphicsLayer { this.alpha = alpha.value },
         contentScale = contentScale,
         colorFilter = colorFilter,
         onSuccess = { state ->
+            shown?.bitmap = (state.result.image as? BitmapImage)?.bitmap?.asImageBitmap()
             // Coil's own crossfade is a tween (DESIGN_SYSTEM.md §5), so the fade is ours, as in core:ui's Avatar.
             val loaded = state.result.dataSource
             if (loaded == DataSource.DISK || loaded == DataSource.NETWORK) {
@@ -145,6 +156,7 @@ internal fun MediaLabel(
     Row(
         modifier =
             modifier
+                .mediaOriginOverlay()
                 .background(colors.mediaOverlay, CircleShape)
                 .padding(horizontal = MaterialTheme.spacing.small, vertical = MaterialTheme.spacing.extraSmall),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
@@ -160,7 +172,11 @@ internal fun MediaLabel(
 internal fun PlayBadge(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.pingogramColors
     Box(
-        modifier = modifier.size(MaterialTheme.sizes.playBadge).background(colors.mediaOverlay, CircleShape),
+        modifier =
+            modifier
+                .mediaOriginOverlay()
+                .size(MaterialTheme.sizes.playBadge)
+                .background(colors.mediaOverlay, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -182,6 +198,7 @@ internal fun GifBadge(modifier: Modifier = Modifier) {
     Box(
         modifier =
             modifier
+                .mediaOriginOverlay()
                 .sizeIn(minWidth = side, minHeight = side)
                 .background(colors.mediaOverlay, CircleShape)
                 .padding(horizontal = MaterialTheme.spacing.small),

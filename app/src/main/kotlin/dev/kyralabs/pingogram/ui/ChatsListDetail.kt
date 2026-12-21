@@ -293,7 +293,7 @@ internal fun ChatsListDetail(
                             onOpenProfile = opener::openProfile,
                             onOpenChatInfo = opener::openChatInfo,
                             onBack = backUnless(listVisible && shownChatId != null, opener::closeChat),
-                            modifier = Modifier.escapeToList(keyboard, enabled = listVisible),
+                            modifier = Modifier.escapeToList(keyboard, enabled = listVisible, rowFocus, chatId),
                             focusComposer = keyboard.focusesComposerOf(chatId),
                             onOpenScheduledMessages = onOpenScheduledMessages,
                             onOpenWallpaper = onOpenWallpaper,
