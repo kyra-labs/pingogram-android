@@ -15,6 +15,7 @@ internal fun savedSize(handle: SavedStateHandle): Int {
             is Int -> bundle.putInt(key, value)
             is Boolean -> bundle.putBoolean(key, value)
             is ArrayList<*> -> bundle.putParcelableArrayList(key, ArrayList(value.map { it as Bundle }))
+            is Bundle -> bundle.putBundle(key, value)
             else -> error("Nothing else is saved: $key")
         }
     }

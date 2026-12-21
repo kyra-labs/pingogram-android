@@ -9,10 +9,14 @@ import kotlinx.collections.immutable.toImmutableList
 
 /**
  * A [PhotoEdit] in plain bundle types (`docs/adr/0054-photo-editor.md` §3): how the photo editor keeps its steps across
- * process death, and how it hands its result to the screen that opened it, under [resultKey] in that screen's
- * `SavedStateHandle`. The strokes are parallel arrays, their points one array, so a bundle stays small.
+ * process death, how it hands its result to the screen that opened it, under [resultKey] in that screen's
+ * `SavedStateHandle`, and how it is given the edit to start from, under [START_KEY] in its destination's. The strokes
+ * are parallel arrays, their points one array, so a bundle stays small.
  */
 object PhotoEditBundle {
+    /** Where the editor's destination keeps the edit it opens with: the photo's previous edit, if it has one. */
+    const val START_KEY = "photoEdit.start"
+
     /** Where the editor opened with [requestKey] leaves its result, in its caller's saved state. */
     fun resultKey(requestKey: String): String = RESULT_PREFIX + requestKey
 
