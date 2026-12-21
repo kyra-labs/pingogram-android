@@ -25,6 +25,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   long press on a link shows its own menu.
 - Text in Japanese, Chinese, Korean, Arabic, Tamil, Hindi, Thai, Cyrillic, Greek and other scripts beyond Latin is
   spaced as Material intends for them, in the app and in your messages and chat list.
+- Icons say what they do: Report in a message's menu shows a flag, the media viewer's back button an arrow, a
+  video's Speed item a speedometer, and the Private folder an outlined person like the other folder icons.
 - A profile's header takes the color nearest the profile color its owner chose, also for colors Telegram adds
   later, rather than one picked by the color's number.
 - The profile page has more room around its header and its music, and round back, call and menu buttons like the
