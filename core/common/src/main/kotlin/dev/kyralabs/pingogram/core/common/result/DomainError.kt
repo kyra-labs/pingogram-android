@@ -144,6 +144,9 @@ sealed interface DomainError {
      */
     data object PhotoInvalid : DomainError
 
+    /** A photo's edits could not be applied: no memory for the edited picture, or no room to write it. */
+    data object PhotoEditFailed : DomainError
+
     // Creating groups and channels (REQUIREMENTS.md FR-P4).
 
     /** The title of a new group or channel is empty, or Telegram does not accept it (`CHAT_TITLE_EMPTY`). */
