@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.buildlogic.ReleaseSigning
 import dev.kyralabs.pingogram.buildlogic.TelegramSecrets
 import dev.kyralabs.pingogram.buildlogic.configureKotlinAndroid
 import dev.kyralabs.pingogram.buildlogic.registerDebugOnlyChecks
+import dev.kyralabs.pingogram.buildlogic.registerIconSourcesCheck
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -85,6 +86,8 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             }
             // LeakCanary and other debug-only tools stay out of every other build type (docs/PERFORMANCE.md §9).
             registerDebugOnlyChecks()
+            // Icons are Material Symbols at optical size 24, with one stroke weight (docs/DESIGN_SYSTEM.md §8).
+            registerIconSourcesCheck()
         }
     }
 }

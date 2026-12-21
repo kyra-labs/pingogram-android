@@ -2354,6 +2354,12 @@ its folder or its password.
   debuggable, LeakCanary as `debugImplementation`), `release` (R8 full mode, resource shrinking, Baseline Profiles).
   `check<Variant>NoDebugTools` (`pingogram.android.application`) fails any variant of another build type whose runtime
   classpath has LeakCanary (`docs/PERFORMANCE.md` §9).
+- `checkIconSources` (`pingogram.android.library` and `pingogram.android.application`, run by each module's `check`)
+  fails a drawable that is not drawn at Material Symbols' weight (`docs/DESIGN_SYSTEM.md` §8). That is either:
+  - a comment citing npm `@material-symbols/svg-*`, whose SVGs are optical size 48;
+  - a stroked path in a 24 dp icon whose stroke is not 80 on the 960 grid.
+
+  Filled outlines are not measured.
 
 ## Naming conventions
 
