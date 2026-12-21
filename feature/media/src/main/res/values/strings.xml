@@ -453,4 +453,7 @@
     <string name="make_sticker_share">Share link</string>
     <string name="make_sticker_done">Done</string>
     <string name="make_sticker_no_share">No app on this phone can share the link</string>
+
+    <!-- The photo editor (docs/adr/0054-photo-editor.md): its canvas -->
+    <string name="photo_editor_photo">The photo as edited</string>
 </resources>
