@@ -177,9 +177,9 @@ private fun KindPill(kind: String) {
 /**
  * What new members see: "What new members see" over the messages as incoming bubbles (`surfaceContainerHigh`,
  * `extraLarge` corners) on a panel in the rows' color ([profileRowContainerColor]) with `extraLarge` corners, under
- * "Welcome message · only they see this" in `labelMedium` `primary`. The bubbles stay on `surfaceContainerHigh`, below
- * the panel and above the page (owner decision 2026-12-21). Each bubble shows its photo (`sizes.avatarSmall`) and three lines of
- * its text. Screen readers hear the panel as one item.
+ * "Welcome message · only they see this" in `labelMedium` `primary`. The bubbles stay on `surfaceContainerHigh`,
+ * below the panel and above the page (owner decision 2026-12-21). Each bubble shows its photo (`sizes.avatarSmall`)
+ * and three lines of its text. Screen readers hear the panel as one item.
  */
 @Composable
 internal fun WelcomePreview(
