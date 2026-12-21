@@ -365,7 +365,7 @@ the misses for v2.7.0):
   graphics and native memory (buffers and bitmaps; TDLib's caches and decoders), then the owner sets the budget in an
   ADR. Found on the S24 Ultra on 2026-12-20 (`docs/audit/chat-list-idle-memory-2026-12.md` §5): of 221 MB PSS,
   graphics 94 is mostly the window's four 1440×3120 buffers (72 MB), which Home frees; of the native heap, TDLib holds
-  27 MB and the renderer 13. What is left is the owner's budget ADR
+  27 MB and the renderer 13. What is left is the owner's decision on the budget, proposed in ADR 0055
 - [x] Chat list scroll back under budget. Stutter is within budget again (2026-12-12, A/B/A on the S24 Ultra):
   0.49% → 0.03% with the profile and 1.18% → 0.22% without, frame CPU P99 27–35% lower, no journey regressed by more
   than 10%, "list at rest" frames 24 → 1 per mode. The cause was forums subscribing to their topics again each time
