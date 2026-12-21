@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -20,6 +21,8 @@ import coil3.request.ImageRequest
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.image.largestImageKeys
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPagePicture
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -69,12 +72,22 @@ internal fun ViewerImage(
         }
     val scope = rememberCoroutineScope()
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // Whether there is anything to draw yet, the copy in memory included: the page's flight asks (ADR 0053).
+    val shown = if (LocalMediaFlight.current != null) remember(request) { mutableStateOf(false) } else null
+    // Not before it is opaque: a still handed over to a picture that is fading in would show through it.
+    val pagePicture =
+        if (shown != null) Modifier.mediaFlightPagePicture { shown.value && alpha.value >= 1f } else Modifier
     AsyncImage(
         model = request,
         contentDescription = null,
-        modifier = modifier.graphicsLayer { this.alpha = alpha.value },
+        modifier =
+            modifier
+                .then(pagePicture)
+                .graphicsLayer { this.alpha = alpha.value },
         contentScale = ContentScale.Crop,
+        onLoading = { state -> if (state.painter != null) shown?.value = true },
         onSuccess = { state ->
+            shown?.value = true
             val loaded = state.result.dataSource
             if (loaded == DataSource.DISK || loaded == DataSource.NETWORK) {
                 scope.launch { alpha.animateTo(1f, fade) }

@@ -27,7 +27,7 @@ import javax.inject.Inject
  * ([folderCounters], "Unread counters", on by default), whether those counters include muted chats
  * ([folderCountersIncludeMuted], off by default), whether the folder tabs sit at the bottom of the chat list
  * ([folderTabsAtBottom], off by default), and whether the header offers Drafts ([draftsButton],
- * Settings → Chats → "Drafts button", on by default), and whether rows are compact ([compact], Settings → Chats →
+ * Settings → Chats → "Drafts shortcut", on by default), and whether rows are compact ([compact], Settings → Chats →
  * "Compact chat list", off by default, `REQUIREMENTS.md` FR-X19).
  */
 @Immutable

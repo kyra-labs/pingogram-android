@@ -194,10 +194,13 @@ fun Modifier.sharedMediaBounds(
     shape: CornerBasedShape,
     enabled: Boolean = true,
 ): Modifier {
+    // Where there is a flight, the media is its origin and nothing else: the flight is its way to the viewer, and
+    // no transform is set up beside it (ADR 0053).
+    val flown = LocalMediaFlight.current != null
     val shapes =
         LocalSharedMediaShapes.current?.takeIf {
-            enabled && LocalSharedTransitionScope.current != null && !isReducedMotion()
-        } ?: return this
+            !flown && enabled && LocalSharedTransitionScope.current != null && !isReducedMotion()
+        } ?: return if (flown && enabled) mediaOrigin(messageId, shape) else this
     val inViewer by remember(shapes, messageId) { derivedStateOf { shapes.isShared(messageId) } }
     return if (inViewer) {
         // The viewer is an overlay above the conversation, which stays on screen (core:ui's OverlayNavigator): the

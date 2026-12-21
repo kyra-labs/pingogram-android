@@ -64,6 +64,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.preview.PingogramVariantPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
+import dev.kyralabs.pingogram.core.ui.theme.isAmoledBlack
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.profile.R
@@ -90,9 +91,9 @@ internal fun ProfilePanes(
 
 /**
  * Material's supporting pane canonical layout (`SupportingPaneScaffold` of `material3-adaptive`): [main] as the main
- * pane and [supporting] beside it, each in its own rounded container on the window's `surfaceContainer`
- * (`paneContainer`, as the chats' and settings' panes). The profile and a group's or channel's info page show their
- * shared media this way on expanded windows.
+ * pane and [supporting] beside it, each in its own rounded container (`paneContainer`, as settings' panes) in the
+ * page's color on the window's `surfaceDim`, `surfaceContainer` with AMOLED black (owner decision 2026-12-21). The
+ * profile and a group's or channel's info page show their shared media this way on expanded windows.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -122,7 +123,14 @@ internal fun SupportingPanes(
         supportingPane = {
             SchemeAnimatedPane(modifier = Modifier.paneContainer(twoPanes = true, last = true)) { supporting() }
         },
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer),
+        modifier =
+            modifier.background(
+                if (isAmoledBlack()) {
+                    MaterialTheme.colorScheme.surfaceContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceDim
+                },
+            ),
     )
 }
 
