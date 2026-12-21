@@ -4,6 +4,7 @@ import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.DeviceLocation
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ContentGrant
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ReceivedRoute
@@ -269,6 +270,17 @@ sealed interface ChatEvent {
     /** The remove button of item [key] of the preview. */
     data class RemoveAttachment(
         val key: Long,
+    ) : ChatEvent
+
+    /** The edit button of photo item [key] of the preview: the photo editor opens on it. */
+    data class EditPhoto(
+        val key: Long,
+    ) : ChatEvent
+
+    /** The photo editor opened with [requestKey] ([ChatEffect.OpenPhotoEditor]) handed back [edit]. */
+    data class PhotoEdited(
+        val requestKey: String,
+        val edit: PhotoEdit,
     ) : ChatEvent
 
     /** The preview was dismissed: nothing is sent. */

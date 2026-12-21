@@ -1,0 +1,221 @@
+package dev.kyralabs.pingogram.feature.chat.ui
+
+import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
+import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.Attachment
+import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
+import dev.kyralabs.pingogram.feature.chat.ui.FakeAttachmentRepository.Companion.photo
+import dev.kyralabs.pingogram.feature.chat.ui.attach.EditedPhoto
+import dev.kyralabs.pingogram.feature.chat.ui.attach.PreviewItem
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * Editing a photo of the attach preview (`docs/adr/0054-photo-editor.md`), in [ChatViewModel]: the editor opens on the
+ * unedited copy with the previous edit, what it hands back is applied as a new photo, failures, sending, the copies
+ * deleted, and process death.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatPhotoEditsTest : ChatViewModelHarness() {
+    private fun TestScope.privateChat(handle: SavedStateHandle = savedState): ChatViewModel {
+        chats.setChats(chat())
+        messages.setHistory(ADA, history(message(1)))
+        return viewModel(handle = handle)
+    }
+
+    private val ChatViewModel.preview get() = state.attachPreview
+
+    private val ChatViewModel.previewItems get() = preview?.items.orEmpty().map { it as PreviewItem.Ready }
+
+    /** Picks photos a and b and opens the editor on a, which hands back [edit]. */
+    private suspend fun TestScope.editedA(
+        viewModel: ChatViewModel,
+        edit: PhotoEdit = TURNED,
+    ) {
+        send(viewModel, ChatEvent.AttachMedia(listOf("content://a", "content://b")))
+        send(viewModel, ChatEvent.EditPhoto(viewModel.previewItems.first().key))
+        send(viewModel, ChatEvent.PhotoEdited(KEY_A, edit))
+    }
+
+    @Test
+    fun `edit opens the editor on the photo, and what it hands back shows as the edited photo`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            send(viewModel, ChatEvent.AttachMedia(listOf("content://a", "content://b")))
+
+            viewModel.effects.test {
+                send(viewModel, ChatEvent.EditPhoto(viewModel.previewItems.first().key))
+                assertEquals(ChatEffect.OpenPhotoEditor(photo("a").path, KEY_A, null), awaitItem())
+            }
+            assertEquals(KEY_A, viewModel.preview?.editing)
+
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, TURNED))
+
+            assertEquals(listOf(photo("a") to TURNED), attachments.edits)
+            val edited = viewModel.previewItems.first()
+            assertEquals(photo("a").copy(path = "/cache/uploads/a.edited1.jpg"), edited.attachment)
+            assertEquals(EditedPhoto(photo("a"), TURNED), edited.edited)
+            assertEquals(photo("b"), viewModel.previewItems.last().attachment)
+            assertNull(viewModel.preview?.editing)
+        }
+
+    @Test
+    fun `editing again starts from the unedited copy with the last edit, and the new photo replaces the last`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            editedA(viewModel)
+            val first = viewModel.previewItems.first()
+
+            viewModel.effects.test {
+                send(viewModel, ChatEvent.EditPhoto(first.key))
+                // After the first opening's.
+                assertEquals(ChatEffect.OpenPhotoEditor(photo("a").path, KEY_A, TURNED), expectMostRecentItem())
+            }
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, FLIPPED))
+
+            assertEquals(photo("a") to FLIPPED, attachments.edits.last())
+            assertEquals(listOf(first.attachment), attachments.discarded)
+            assertEquals(EditedPhoto(photo("a"), FLIPPED), viewModel.previewItems.first().edited)
+        }
+
+    @Test
+    fun `an edit that changes nothing takes the photo back to its copy, and the same edit changes nothing`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            editedA(viewModel)
+            val first = viewModel.previewItems.first()
+
+            send(viewModel, ChatEvent.EditPhoto(first.key))
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, TURNED))
+            assertEquals(first, viewModel.previewItems.first())
+
+            send(viewModel, ChatEvent.EditPhoto(first.key))
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, PhotoEdit()))
+
+            assertEquals(1, attachments.edits.size)
+            assertEquals(PreviewItem.Ready(first.key, photo("a")), viewModel.previewItems.first())
+            assertEquals(listOf(first.attachment), attachments.discarded)
+        }
+
+    @Test
+    fun `the preview waits while an edit is applied, and one that fails says so, the photo as it was`() =
+        runViewModelTest {
+            val applied = CompletableDeferred<Outcome<Attachment.Photo>>()
+            attachments.onEdit = { _, _ -> applied.await() }
+            val viewModel = privateChat()
+
+            viewModel.effects.test {
+                editedA(viewModel)
+                assertTrue(viewModel.previewItems.first().isApplying)
+                assertFalse(viewModel.preview!!.isReady)
+                send(viewModel, ChatEvent.SendAttachments())
+                assertTrue(attachments.sent.isEmpty())
+
+                applied.complete(Outcome.Failure(DomainError.PhotoEditFailed))
+                runCurrent()
+
+                assertEquals(ChatEffect.ShowError(DomainError.PhotoEditFailed), expectMostRecentItem())
+            }
+            assertEquals(
+                PreviewItem.Ready(viewModel.previewItems.first().key, photo("a")),
+                viewModel.previewItems.first(),
+            )
+            assertTrue(viewModel.preview!!.isReady)
+        }
+
+    @Test
+    fun `what an editor the preview did not open hands back changes nothing`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            send(viewModel, ChatEvent.AttachMedia(listOf("content://a")))
+
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, TURNED))
+            send(viewModel, ChatEvent.EditPhoto(viewModel.previewItems.first().key))
+            send(viewModel, ChatEvent.PhotoEdited("attach:/cache/uploads/b.jpg", TURNED))
+
+            assertTrue(attachments.edits.isEmpty())
+            assertEquals(listOf(photo("a")), viewModel.preview?.attachments)
+        }
+
+    @Test
+    fun `sending sends the edited photo and deletes its unedited copy`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            editedA(viewModel)
+            val edited = viewModel.previewItems.first().attachment
+
+            send(viewModel, ChatEvent.SendAttachments())
+
+            assertEquals(listOf(edited, photo("b")), attachments.sent.single().attachments)
+            assertEquals(listOf(photo("a")), attachments.discarded)
+        }
+
+    @Test
+    fun `without compression, the original is prepared again with the same edit`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            editedA(viewModel)
+            val edited = viewModel.previewItems.first().attachment
+            send(viewModel, ChatEvent.SetOriginalQuality(true))
+            attachments.onPrepare = { uri, kind -> Outcome.Success(photo(uri.removePrefix("content://") + kind.name)) }
+
+            send(viewModel, ChatEvent.SendAttachments())
+
+            assertEquals(listOf("content://a" to TURNED), attachments.preparedEdits)
+            assertEquals(listOf(photo("aOriginal"), photo("bOriginal")), attachments.sent.single().attachments)
+            assertEquals(setOf(photo("a"), edited, photo("b")), attachments.discarded.toSet())
+        }
+
+    @Test
+    fun `removing an edited photo deletes both its copies, as leaving the conversation does`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            editedA(viewModel)
+            val (first, second) = viewModel.previewItems
+
+            send(viewModel, ChatEvent.RemoveAttachment(first.key))
+            assertEquals(listOf(first.attachment, photo("a")), attachments.discarded)
+
+            send(viewModel, ChatEvent.EditPhoto(second.key))
+            send(viewModel, ChatEvent.PhotoEdited("attach:" + photo("b").path, FLIPPED))
+            val edited = viewModel.previewItems.single().attachment
+            clear(viewModel)
+            assertEquals(listOf(edited, photo("b")), attachments.discarded.drop(2))
+        }
+
+    @Test
+    fun `a video, or a replacement's photo, offers no edit`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            val video = Attachment.Video("/cache/uploads/v.mp4", 9, 1080, 1920, 12, null)
+            attachments.onPrepare = { _, _ -> Outcome.Success(video) }
+            send(viewModel, ChatEvent.AttachMedia(listOf("content://v")))
+
+            viewModel.effects.test {
+                send(viewModel, ChatEvent.EditPhoto(viewModel.previewItems.single().key))
+                expectNoEvents()
+            }
+            assertNull(viewModel.preview?.editing)
+            assertEquals(AttachmentKind.Media, viewModel.preview?.kind)
+        }
+
+    private companion object {
+        val KEY_A = "attach:" + photo("a").path
+        val TURNED = PhotoEdit(quarterTurns = 1)
+        val FLIPPED = PhotoEdit(flipped = true)
+    }
+}

@@ -83,6 +83,10 @@ internal class ChatAttachEvents(
 
             is ChatEvent.SetOriginalQuality -> attachments.setOriginal(event.original)
 
+            is ChatEvent.EditPhoto -> attachments.editPhoto(event.key)
+
+            is ChatEvent.PhotoEdited -> attachments.photoEdited(event.requestKey, event.edit)
+
             ChatEvent.DismissAttachments -> attachments.dismissPreview()
 
             is ChatEvent.SendAttachments -> attachments.sendPreview(event.options)
