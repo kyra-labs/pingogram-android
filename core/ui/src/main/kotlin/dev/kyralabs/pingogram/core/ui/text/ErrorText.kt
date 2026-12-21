@@ -85,6 +85,7 @@ private fun DomainError.messageRes(): Int =
         DomainError.UsernameForSale -> R.string.error_username_for_sale
         DomainError.BioTooLong -> R.string.error_bio_too_long
         DomainError.PhotoInvalid -> R.string.error_photo_invalid
+        DomainError.PhotoEditFailed -> R.string.error_photo_edit_failed
         DomainError.TitleInvalid -> R.string.error_title_invalid
         DomainError.TooManyChats -> R.string.error_too_many_chats
         DomainError.TooManyPublicLinks -> R.string.error_too_many_public_links

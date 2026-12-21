@@ -53,6 +53,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsLoading
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSegment
+import dev.kyralabs.pingogram.feature.settings.ui.settingsRowContainerColor
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -141,7 +142,7 @@ private fun ColorPreview(state: ProfileColorUiState.Content) {
             modifier =
                 Modifier
                     .clip(MaterialTheme.shapes.extraLarge)
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(settingsRowContainerColor())
                     .padding(horizontal = spacing.medium, vertical = spacing.small),
         ) {
             Text(

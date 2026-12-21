@@ -18,6 +18,7 @@ import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -29,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -47,6 +49,7 @@ import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
+import dev.kyralabs.pingogram.core.ui.theme.isAmoledBlack
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackPopEnter
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackPopExit
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXEnter
@@ -85,8 +88,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   stack are saved, so the page and what was pushed above it survive rotation and process death.
  * - **Results**: Edit profile in the detail pane closes it once it saved the profile and calls [onProfileSaved], so
  *   Settings home says so ([profileSaved], cleared with [onProfileSavedShown]) as after a pushed Edit profile.
- * - **Containers and motion**: each pane its own rounded container on the window's `surfaceContainer`, a drag handle
- *   between them, panes changing their bounds on the slow spatial spring (§5).
+ * - **Containers and motion**: each pane its own rounded container in the page's `surfaceContainer` on the window's
+ *   `surfaceDim` (`surfaceContainer` with AMOLED black, owner decision 2026-12-21), a drag handle between them, panes
+ *   changing their bounds on the slow spatial spring (§5).
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -154,7 +158,7 @@ internal fun SettingsListDetail(
             }
         },
         // The window's color between the panes; one pane covers it all, and paints what shows itself.
-        modifier = if (twoPanes) modifier.background(MaterialTheme.colorScheme.surfaceContainer) else modifier,
+        modifier = if (twoPanes) modifier.background(paneWindowColor()) else modifier,
         defaultBackBehavior = BACK_BEHAVIOR,
         paneExpansionDragHandle = { state -> PaneDragHandle(state) },
         paneExpansionState = paneExpansionState,
@@ -335,6 +339,12 @@ internal fun NoSettingsPageSelected(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** The window's color behind the two panes, below their page color: `surfaceDim`, true black's `surfaceContainer`. */
+@Composable
+@ReadOnlyComposable
+private fun paneWindowColor(): Color =
+    if (isAmoledBlack()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceDim
 
 /** The page of [name], or null for one this version does not know, e.g. from a history saved before an update. */
 private fun settingsPage(name: String): SettingsPage? = SettingsPage.entries.firstOrNull { it.name == name }

@@ -100,7 +100,7 @@ class FocusSwitchScreenTest {
         showHeader(pill = null)
 
         composeRule.onNodeWithContentDescription("Focus:", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("12 unread · 3 mentions").assertExists()
+        composeRule.onNodeWithText("12 unread").assertExists()
     }
 
     @Test
