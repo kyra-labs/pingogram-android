@@ -24,12 +24,13 @@ fun NavGraphBuilder.miniAppScreen(
     onSwitchInline: (route: SwitchInlineRoute, chatId: Long?) -> Unit,
     onOpenPreparedMessage: (PreparedMessageRoute) -> Unit,
 ) {
-    composable<MiniAppRoute> {
+    composable<MiniAppRoute> { entry ->
         MiniAppScreenRoute(
             onClose = onClose,
             onOpenLinkTarget = onOpenLinkTarget,
             onSwitchInline = onSwitchInline,
             onOpenPreparedMessage = onOpenPreparedMessage,
+            savedState = entry.savedStateHandle,
         )
     }
 }

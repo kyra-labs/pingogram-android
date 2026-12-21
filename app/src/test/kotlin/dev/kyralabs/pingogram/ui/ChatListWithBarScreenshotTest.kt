@@ -105,11 +105,11 @@ class ChatListWithBarScreenshotTest {
         const val FIRST_ID = 200L
         const val PINNED = 2
 
-        /** The ninth row, which a 891 dp phone shows behind the fade above the bar. */
-        const val UNDER_THE_FADE = 8
+        /** The eighth row, which a 891 dp phone shows behind the fade above the bar. */
+        const val UNDER_THE_FADE = 7
 
-        /** The tenth row, the last the phone shows, cut by its bottom edge. */
-        const val LAST_SHOWN = 9
+        /** The ninth row, the last the phone shows, cut by its bottom edge. */
+        const val LAST_SHOWN = 8
         const val MESSAGE_IDS = 1_000L
         const val MINUTE_SECONDS = 60
 

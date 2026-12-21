@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.ui.transition
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.layout.Measurable
@@ -12,6 +13,8 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Constraints
 
@@ -31,6 +34,9 @@ internal class SharedMediaViewports {
 
     /** The viewport the media's way between bubble and viewer is clipped to; null while no conversation shows. */
     val current: Rect? get() = nodes.lastOrNull()?.bounds
+
+    /** That viewport in the window, as it is now; null while no conversation shows. */
+    val window: Rect? get() = nodes.lastOrNull()?.windowBounds()
 
     fun placed(node: SharedMediaViewportNode) {
         if (nodes.lastOrNull() === node) return
@@ -91,6 +97,36 @@ internal class SharedMediaViewportNode(
         private set
 
     private var viewports: SharedMediaViewports? = null
+    private var flights: SharedMediaViewports? = null
+
+    private var window: Rect? = null
+
+    /**
+     * The list's bounds without its [padding], in the window, as it is placed now. A flight asks in every frame, so
+     * the rectangle is built again only when the list has moved or changed.
+     */
+    fun windowBounds(): Rect? {
+        val coordinates = if (isAttached) requireLayoutCoordinates().takeIf { it.isAttached } else null
+        if (coordinates == null) {
+            window = null
+        } else {
+            // Both corners through the node's own transform: an ancestor's scale moves them, and the padding with it.
+            val density = requireDensity()
+            val size = coordinates.size
+            val topPx = with(density) { padding.calculateTopPadding().toPx() }
+            val bottomPx = with(density) { padding.calculateBottomPadding().toPx() }
+            val at = coordinates.localToWindow(Offset(0f, topPx))
+            val end = coordinates.localToWindow(Offset(size.width.toFloat(), size.height - bottomPx))
+            val top = at.y
+            val right = end.x
+            val bottom = end.y
+            val last = window
+            val across = last != null && last.left == at.x && last.right == right
+            val same = across && last.top == top && last.bottom == bottom
+            if (!same) window = Rect(at.x, top, right, bottom)
+        }
+        return window
+    }
 
     /** Sets [bounds] as placing the node would, for the clip's tests. */
     @VisibleForTesting
@@ -106,6 +142,9 @@ internal class SharedMediaViewportNode(
         return layout(placeable.width, placeable.height) {
             placeable.place(0, 0)
             if (isLookingAhead) return@layout
+            val flown = currentValueOf(LocalMediaFlight)?.viewports
+            if (flights !== flown) flights?.removed(this@SharedMediaViewportNode)
+            flights = flown?.also { it.placed(this@SharedMediaViewportNode) }
             val scope = currentValueOf(LocalSharedTransitionScope) ?: return@layout
             val shapes = currentValueOf(LocalSharedMediaShapes) ?: return@layout
             val coordinates = coordinates ?: return@layout
@@ -123,6 +162,8 @@ internal class SharedMediaViewportNode(
     }
 
     override fun onDetach() {
+        flights?.removed(this)
+        flights = null
         viewports?.removed(this)
         viewports = null
         bounds = null

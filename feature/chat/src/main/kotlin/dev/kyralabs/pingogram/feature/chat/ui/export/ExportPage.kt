@@ -203,11 +203,11 @@ internal fun ExportColumn(
     }
 }
 
-/** The page's color: `surfaceContainerHigh`, as settings pages; `surface` (true black) with AMOLED black. */
+/** The page's color: `surfaceContainer`, as settings pages; `surface` (true black) with AMOLED black. */
 @Composable
 @ReadOnlyComposable
 internal fun exportPageColor(): Color =
-    if (isAmoledBlack()) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh
+    if (isAmoledBlack()) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
 
 /** The lines a title may take on the bar's expanded row, as Material's flexible bars wrap it. */
 private const val EXPANDED_TITLE_MAX_LINES = 2

@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -47,18 +46,16 @@ internal fun NavGraphBuilder.share(navController: NavHostController) {
             navController.openSharedChat(chatId, fromOutside = false)
         },
     )
-    preparedMessageSheet { result ->
-        navController.popBackStack<PreparedMessageRoute>(inclusive = true)
-        navController.handToMiniApp(result)
-    }
+    preparedMessageSheet { result -> navController.endPreparedMessage(result) }
 }
 
 /**
- * Hands [result] to the Mini App beneath the prepared message's sheet, on top again, in its destination's saved state
- * ([PreparedMessageResult.KEY]); nothing where it is gone.
+ * Leaves the sheet of a Mini App's prepared message, and hands how it ended, [result], to the Mini App beneath it, on
+ * top again, in its destination's saved state ([PreparedMessageResult.KEY]); nothing where it is gone.
  */
-private fun NavHostController.handToMiniApp(result: PreparedMessageResult) {
-    val miniApp = currentBackStackEntry?.takeIf { it.destination.hasRoute<MiniAppRoute>() } ?: return
+internal fun NavHostController.endPreparedMessage(result: PreparedMessageResult) {
+    popBackStack<PreparedMessageRoute>(inclusive = true)
+    val miniApp = currentBackStackEntry?.takeIf { it.destination.isRoute(MiniAppRoute.serializer()) } ?: return
     miniApp.savedStateHandle[PreparedMessageResult.KEY] = result.toSaved()
 }
 
@@ -132,7 +129,7 @@ private fun NavHostController.openSharedChat(
     fromOutside: Boolean,
 ) {
     val current = currentBackStackEntry
-    val openChat = current?.takeIf { it.destination.hasRoute<ChatRoute>() }?.toRoute<ChatRoute>()
+    val openChat = current?.takeIf { it.destination.isRoute(ChatRoute.serializer()) }?.toRoute<ChatRoute>()
     when {
         openChat?.chatId == chatId -> Unit
         fromOutside -> navigateToChat(chatId, inPane = true)
