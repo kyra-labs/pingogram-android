@@ -18,6 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.component.LocalCallStarter
+import dev.kyralabs.pingogram.core.ui.component.RoundMenuButton
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.listen.LocalListenToUnread
 import dev.kyralabs.pingogram.feature.chat.ui.menu.LocalChatMenuEnd
@@ -159,7 +160,7 @@ internal fun MoreMenu(
     // The label of the item whose own menu shows.
     var opened by remember { mutableStateOf<Int?>(null) }
     Box {
-        TonalBarButton(R.string.chat_more_options, UiR.drawable.ic_more_vert) { expanded = true }
+        RoundMenuButton(stringResource(R.string.chat_more_options), onClick = { expanded = true })
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             MoreMenuGroups(items, destructive) { item ->
                 expanded = false

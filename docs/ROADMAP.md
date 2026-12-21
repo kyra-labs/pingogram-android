@@ -332,8 +332,35 @@ The rest of the review of 2026-11-23, in this order:
   `main.awaitSettings` on a warm start in v2.8.0: 1.8 ms with the profile, 3.1 ms without, against 55.7 and 56.1 ms
   in v2.5.0 (#994, #1049, #1108, #1496). Not the same span: since #1496 it ends once the settings are known, where
   v2.5.0's ended at the first composition and so held the activity's creation too
-- [ ] Warm start's first frame back to v2.5.0's: 84.0 → 95.6 ms with the profile, 94.7 → 130.7 ms without (v2.8.0
-  release run). Traced on the phone first, then fixed
+- [ ] Warm start's time to full display back to v2.5.0's. Same-day runs on the S24 Ultra (2026-12-20, v2.5.0 → main
+  twice): 131.7 → 141.3 / 157.1 ms with the profile, 182.0 → 192.6 / 198.8 ms without. Time to initial display
+  (58.6 → 86.9 / 89.8 ms, 62.4 → 109.6 / 108.3 ms) compares unlike frames: v2.5.0's counted frame was nearly empty,
+  as `main.awaitSettings` held the shell back to a later frame, while main's holds the shell, which reaches the
+  screen at about the same moment in both. Checked since, each against main on the same day:
+  - The three offscreen layers that alpha forced (1440 × 187, 187 × 187 and 107 × 80 px; RenderThread's `flush layers`,
+    1.5 ms per warm start and 4.8 ms per cold one, none in v2.5.0) are gone (#1655). Time to full display did not move
+    measurably: warm trace median 123.4 → 122.9 ms.
+  - Composing the tabs' player pill only once something played (#1656, closed) saved 0.2–1.8 ms of composition,
+    layout and draw recording per start, inside the spread; time to full display did not move.
+  - Per start, v2.5.0 and main recorded back to back (2026-12-21): main's warm `activityResume` has a median of
+    3.0 ms against 4.1 ms, so the earlier +2.6 ms was a mean moved by one slow start. `Compose:onForgotten` runs under
+    `activityDestroy` in both builds, 15–50 ms after the start: the previous activity's composition, torn down because
+    `startup.sh` and Macrobenchmark start with `CLEAR_TASK`. `activityDestroy` is not longer on main (23.3 → 20.5 ms).
+  - Main-thread running time is 23.8 ms longer to the first frame on a warm start but 7.0 ms longer to
+    `reportFullyDrawn` (cold: 23.7 and 8.3 ms). Most of it moved: v2.5.0's `MainActivity` composed nothing until the
+    screen privacy setting arrived, then composed the shell in a recomposition, while main composes it in the first
+    traversal. That move is most of time to initial display's 12.5 ms.
+  - What main adds is composable code: `Compose:recompose` to `reportFullyDrawn` takes 7.5 ms more per warm start and
+    3.6 ms more per cold one, as its own time. Class verification, JIT, GC, locks and resource loads differ by about
+    1 ms at most, and both builds run on the prime core. Candidates from the code, not measured: the chat rows'
+    change animations (about six `AnimatedOnChange` wrappers per row, none in v2.5.0), the Loading-to-chats
+    crossfade that composes both while it fades, two more view models made in composition (`HeaderDownloadsViewModel`,
+    `EmojiStatusesViewModel`) and the covering panes' layer around the list. CPU sampling of both builds is to name it
+    first; composition tracing in the benchmark builds only if sampling cannot (the owner's decision of 2026-12-21).
+  - Cold starts only: `app.inject`'s own time is 4.1 → 16.7 ms. The account's update caches, made in it on the main
+    thread, went from 33 to 38; one of them, `ChatOpeningRecorder` (#1024), needs the chat lock repository, which
+    makes the passcode, app lock and locked chats stores there too, where v2.5.0 made them later. Cold starts also
+    wait about 31 ms more before the first frame, not yet broken down.
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):
@@ -355,8 +382,11 @@ the misses for v2.7.0):
   without (budget 5) (2026-12-13)
 - [x] `CallsAndStoriesBenchmark.recentCalls` measures frames (#1622): 68 frames per iteration in both modes on the S24
   Ultra (2026-12-20); frame CPU P90 8.5 ms with the profile and 7.0 ms without, P99 20.3 and 24.2 ms
-- [ ] Bookmarks and opening a photo measured again: the account needs a bookmark and a recent photo in Saved
-  Messages, or the Bookmarks journey's tap is fixed if the card shows and is not found
+- [x] Bookmarks and opening a photo measured again, in the v2.8.0 release run on the S24 Ultra (2026-12-19,
+  `benchmark/baselines/galaxy-s24-ultra.json`). `BookmarksScrollBenchmark`: 390 frames with the profile and 387
+  without, frame CPU P90 5.6 and 6.3 ms, stutter 0.10% and 0.11%. `OpenMediaBenchmark`: about 220 frames,
+  `closeMediaSumMs` 828 and 842 ms, frame CPU P99 19.3 and 26.5 ms. Opening a photo again on 2026-12-20, `main` with
+  the profile: `closeMediaSumMs` 812 and 816 ms in two runs, P99 19.2 and 18.5 ms
 
 Translations (the owner, on Weblate):
 - [x] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
@@ -386,8 +416,8 @@ Fixes, in this order:
 - [x] Group info: members shown by name, not as "Deleted account"; members can be added after the group is created
   (2026-12-10)
 - [x] Opening and closing a photo without lag: MV-03 and MV-05 first, then MV-01 and MV-02 (2026-12-11; #1469,
-  #1473, #1475, #1477). Not yet measured on the phone: it waits on "Bookmarks and opening a photo measured again"
-  above
+  #1473, #1475, #1477). Measured on the phone in the v2.8.0 release run: see "Bookmarks and opening a photo measured
+  again" above
 - [x] The smaller audit fixes: fade and exit specs (MO-01 to MO-06), the speed chip's 48 dp touch target (SP-03), the
   AMOLED incoming bubble and accents on selected rows (CO-02 to CO-04), a night notification accent (CO-13)
 
@@ -451,6 +481,13 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 - [x] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010) (2026-12-13)
 - [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
 
+## v2.9.0
+
+Scheduled by the owner on 2026-12-20.
+
+- [ ] A photo editor before sending: crop, rotate and draw, from the attach preview and the story composer
+  (#1263, `docs/adr/0054-photo-editor.md`, proposed); video trimming is a later step
+
 ## Later
 
 - [ ] Refactors from the review of 2026-11-23, each when a feature next touches its area: `CallManager` and
@@ -480,6 +517,5 @@ shipped with voice chats (ADR 0024); custom emoji packs, bot reply keyboards and
 
 - [ ] Reaction notifications, once TDLib handles reaction pushes (owner decision 2026-11-19; `docs/TDLIB.md`,
   "Reaction and poll-vote notifications")
-- [ ] A photo editor before sending (crop, rotate, draw), then perhaps video trimming (#1263)
 
 Features other clients have, with verdicts and priorities: `docs/audit/feature-gaps-octogram.md` (2026-10-24).
