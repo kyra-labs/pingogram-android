@@ -3,12 +3,12 @@ package dev.kyralabs.pingogram.core.ui.transition
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -110,11 +110,16 @@ internal class SharedMediaViewportNode(
         if (coordinates == null) {
             window = null
         } else {
-            val at = coordinates.positionInWindow()
+            // Both corners through the node's own transform: an ancestor's scale moves them, and the padding with it.
             val density = requireDensity()
-            val top = at.y + with(density) { padding.calculateTopPadding().toPx() }
-            val right = at.x + coordinates.size.width
-            val bottom = at.y + coordinates.size.height - with(density) { padding.calculateBottomPadding().toPx() }
+            val size = coordinates.size
+            val topPx = with(density) { padding.calculateTopPadding().toPx() }
+            val bottomPx = with(density) { padding.calculateBottomPadding().toPx() }
+            val at = coordinates.localToWindow(Offset(0f, topPx))
+            val end = coordinates.localToWindow(Offset(size.width.toFloat(), size.height - bottomPx))
+            val top = at.y
+            val right = end.x
+            val bottom = end.y
             val last = window
             val across = last != null && last.left == at.x && last.right == right
             val same = across && last.top == top && last.bottom == bottom
