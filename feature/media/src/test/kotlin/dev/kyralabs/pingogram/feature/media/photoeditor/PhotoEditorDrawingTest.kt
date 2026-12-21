@@ -9,8 +9,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
@@ -22,6 +24,7 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.media.ui.COMPACT
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -134,6 +137,39 @@ class PhotoEditorDrawingTest {
         }
 
         assertEquals(emptyList<PhotoEditorEvent>(), events)
+    }
+
+    @Test
+    fun `a cancelled line sends nothing`() {
+        show(PhotoEditorPreviewData.drawing)
+
+        composeRule.onNodeWithContentDescription("Drawing, 0 strokes").performTouchInput {
+            val crop = shownCrop()
+            down(crop.center)
+            moveTo(crop.center + Offset(crop.width / 4f, 0f))
+            cancel()
+        }
+
+        assertEquals(emptyList<PhotoEditorEvent>(), events)
+    }
+
+    @Test
+    fun `a line the edit does not take stops showing`() {
+        show(PhotoEditorPreviewData.drawing.copy(drawing = DrawSettings(DrawTool.Pen, Ink.Red, size = 4)))
+        var middle = Offset.Zero
+
+        val canvas = composeRule.onNodeWithContentDescription("Drawing, 0 strokes")
+        canvas.performTouchInput {
+            val crop = shownCrop()
+            middle = crop.center
+            swipe(crop.center - Offset(crop.width / 4f, 0f), crop.center + Offset(crop.width / 4f, 0f))
+        }
+        composeRule.waitForIdle()
+
+        // The view model here keeps the edit as it was: once the line has had its frames, the photo shows again.
+        assertEquals(1, events.size)
+        val pixels = canvas.captureToImage().toPixelMap()
+        assertNotEquals(RED, pixels[middle.x.toInt(), middle.y.toInt()].toArgb())
     }
 
     @Test

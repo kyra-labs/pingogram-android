@@ -80,33 +80,38 @@ internal class StrokeSpace(
             }
         }
 
-    /** The indices of [strokes] that a touch at [point], [reach] pixels around it, meets on the canvas. */
+    /**
+     * The indices of [strokes] that a finger moving from [from] to [to], [reach] pixels around it, meets on the canvas:
+     * its whole way, so a fast flick does not jump over a thin line.
+     */
     fun touched(
         place: Rect,
         strokes: List<PhotoStroke>,
-        point: Offset,
+        from: Offset,
+        to: Offset,
         reach: Float,
     ): Set<Int> =
         strokes.indices
             .filter { index ->
                 val stroke = strokes[index]
-                distance(place, stroke, point) <= reach + widthOnCanvas(place, stroke.width) / 2f
+                distance(place, stroke, from, to) <= reach + widthOnCanvas(place, stroke.width) / 2f
             }.toSet()
 
     private fun scale(place: Rect): Float = place.width / wholeSize.width
 
-    /** How far [point] is from [stroke]'s nearest segment, on the canvas. */
+    /** How far the segment [from]–[to] comes to [stroke]'s nearest segment, on the canvas. */
     private fun distance(
         place: Rect,
         stroke: PhotoStroke,
-        point: Offset,
+        from: Offset,
+        to: Offset,
     ): Float {
         val p = stroke.points
         var previous = toCanvas(place, p[0], p[1])
-        var nearest = (point - previous).getDistance()
+        var nearest = segmentDistance(previous, from, to)
         for (i in 1 until stroke.pointCount) {
             val next = toCanvas(place, p[2 * i], p[2 * i + 1])
-            nearest = min(nearest, segmentDistance(point, previous, next))
+            nearest = min(nearest, segmentsDistance(from, to, previous, next))
             previous = next
         }
         return nearest
@@ -117,6 +122,28 @@ internal class StrokeSpace(
         const val SIDE = 4096
     }
 }
+
+/** How far the segments [a]–[b] and [c]–[d] come to each other: 0 where they cross. */
+private fun segmentsDistance(
+    a: Offset,
+    b: Offset,
+    c: Offset,
+    d: Offset,
+): Float {
+    val crosses = side(a, b, c) * side(a, b, d) < 0f && side(c, d, a) * side(c, d, b) < 0f
+    return if (crosses) {
+        0f
+    } else {
+        minOf(segmentDistance(a, c, d), segmentDistance(b, c, d), segmentDistance(c, a, b), segmentDistance(d, a, b))
+    }
+}
+
+/** Which side of the line through [a] and [b] [point] is on: the sign of their cross product. */
+private fun side(
+    a: Offset,
+    b: Offset,
+    point: Offset,
+): Float = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x)
 
 /** How far [point] is from the segment [a]–[b]. */
 private fun segmentDistance(

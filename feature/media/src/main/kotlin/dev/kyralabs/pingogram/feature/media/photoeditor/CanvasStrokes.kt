@@ -55,25 +55,24 @@ internal class CanvasStrokes(
 
     override fun touched(
         size: Size,
-        point: Offset,
+        from: Offset,
+        to: Offset,
         reach: Float,
     ): Set<Int> {
         val place = look?.let { canvas.place(size, aspect, it.margin) }
-        return if (place == null || place.isEmpty) emptySet() else space().touched(place, strokes, point, reach)
+        return if (place == null || place.isEmpty) emptySet() else space().touched(place, strokes, from, to, reach)
     }
 
-    override fun erasing(indices: Set<Int>) {
-        canvas.lines.erasing = indices
-    }
+    override fun erasing(indices: Set<Int>) = canvas.lines.erase(strokes, indices)
 
     override fun drew(
         size: Size,
         points: FloatArray,
         pen: StrokePen,
-    ) {
-        val look = look ?: return
-        val place = canvas.place(size, aspect, look.margin)
-        if (place.isEmpty) return
+    ): Boolean {
+        val look = look
+        val place = look?.let { canvas.place(size, aspect, it.margin) }?.takeUnless { it.isEmpty || points.isEmpty() }
+        if (look == null || place == null) return false
         val space = space()
         val kept = StrokeThinning.thin(points, look.thinning)
         val fractions = FloatArray(kept.size)
@@ -84,6 +83,7 @@ internal class CanvasStrokes(
         }
         val width = space.widthOfPixels(place, pen.width)
         onEvent(PhotoEditorEvent.Drew(PhotoStroke(pen.tool.strokeTool, pen.color.toArgb(), width, fractions)))
+        return true
     }
 
     override fun erased(indices: Set<Int>) = onEvent(PhotoEditorEvent.Erased(indices))

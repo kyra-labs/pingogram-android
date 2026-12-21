@@ -10,9 +10,12 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.feature.media.photoeditor.CropGeometry.toRect
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +25,7 @@ import kotlinx.coroutines.launch
  * What the editor's canvas holds while it shows the edit, all read in the draw phase: the frame as drawn (moving to
  * each new one, or held under the finger, [dragged]), the photo's last turn and flip playing out, the change of mode
  * ([cropShown], 1 while cropping and 0 while drawing), how it is zoomed ([view]), the canvas's size, for a screen
- * reader's zoom, and the finished [lines].
+ * reader's zoom, the finished [lines], and where the photo shows, as cut ([cut]).
  */
 @Stable
 internal class CanvasState(
@@ -38,6 +41,9 @@ internal class CanvasState(
     var view by mutableStateOf(Viewport())
     var canvasSize by mutableStateOf(Size.Zero)
     private var shownEdit: PhotoEdit? = null
+    private val cutPath = Path()
+    private var cutAt = Rect.Zero
+    private var cutRadius = -1f
 
     /** The frame as drawn, fractions of the photo as shown. */
     val shownFrame: Rect get() = dragged ?: frame.value
@@ -49,10 +55,24 @@ internal class CanvasState(
         margin: Float,
     ): Rect = CropGeometry.photo(Fitting(size, margin), aspect, shownFrame, view, cropShown.value)
 
+    /** The photo's cut, [clip] with corners of [radius]: one path, built again only when the cut changes. */
+    fun cut(
+        clip: Rect,
+        radius: Float,
+    ): Path {
+        if (clip != cutAt || radius != cutRadius) {
+            cutPath.rewind()
+            cutPath.addRoundRect(RoundRect(clip, CornerRadius(radius)))
+            cutAt = clip
+            cutRadius = radius
+        }
+        return cutPath
+    }
+
     /**
      * Follows [edit]: a new frame moves there on the fast spatial spring; a turn or a flip turns or mirrors the photo
      * on the default one (in [scope], so the next edit does not stop it halfway) and starts the zoom over. A change to
-     * [cropping] moves [cropShown] on the default spatial spring. The lines a rub hid are gone from a new edit.
+     * [cropping] moves [cropShown] on the default spatial spring.
      */
     @Composable
     fun Follow(
@@ -63,7 +83,6 @@ internal class CanvasState(
         val motion = MaterialTheme.motionScheme
         LaunchedEffect(cropping) { cropShown.animateTo(if (cropping) 1f else 0f, motion.defaultSpatialSpec()) }
         LaunchedEffect(edit) {
-            lines.erasing = emptySet()
             val before = shownEdit ?: edit
             shownEdit = edit
             val target = CropFrame.shown(edit).toRect()
