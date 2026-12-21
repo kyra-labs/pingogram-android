@@ -35,6 +35,8 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -48,7 +50,8 @@ import dev.kyralabs.pingogram.feature.media.R
 /**
  * Crop's options (`docs/adr/0054-photo-editor.md` §7): the ratios as one horizontally scrolling connected group of
  * `ToggleButton`s, one chosen at a time (`ButtonGroupDefaults` connected shapes), "Portrait" for the ratios it swaps,
- * then Rotate and Flip and, at the end, Reset (`TextButton`).
+ * then Rotate and Flip and, at the end, Reset (`TextButton`). A ratio chosen ticks (`SegmentTick`), as a choice in a
+ * connected button group does (`docs/DESIGN_SYSTEM.md` §5).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -58,6 +61,7 @@ internal fun CropOptions(
     enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -68,7 +72,10 @@ internal fun CropOptions(
                 val name = stringResource(R.string.photo_editor_ratio, label)
                 ToggleButton(
                     checked = ratio == state.ratio,
-                    onCheckedChange = { onEvent(PhotoEditorEvent.ChooseRatio(ratio)) },
+                    onCheckedChange = {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onEvent(PhotoEditorEvent.ChooseRatio(ratio))
+                    },
                     modifier = Modifier.semantics { contentDescription = name },
                     enabled = enabled,
                     shapes = connectedShapes(index, CropRatio.entries.size),
@@ -100,7 +107,8 @@ internal fun CropOptions(
 
 /**
  * "Crop" and "Draw", the editor's modes, as connected `ToggleButton`s in the floating toolbar: icon and label in a
- * row, or the icon alone in a [vertical] toolbar, its label then a tooltip's and the screen reader's.
+ * row, or the icon alone in a [vertical] toolbar, its label then a tooltip's and the screen reader's. Switching ticks
+ * (`SegmentTick`).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -109,13 +117,17 @@ internal fun ModeToggles(
     onEvent: (PhotoEditorEvent) -> Unit,
     vertical: Boolean,
 ) {
+    val haptics = LocalHapticFeedback.current
     listOf(
         Triple(EditorMode.Crop, R.drawable.ic_crop, R.string.photo_editor_crop),
         Triple(EditorMode.Draw, R.drawable.ic_draw, R.string.photo_editor_draw),
     ).forEachIndexed { index, (mode, icon, label) ->
         ToggleButton(
             checked = state.mode == mode,
-            onCheckedChange = { onEvent(PhotoEditorEvent.ChooseMode(mode)) },
+            onCheckedChange = {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onEvent(PhotoEditorEvent.ChooseMode(mode))
+            },
             enabled = state.problem == null,
             shapes = connectedShapes(index, count = 2),
         ) {
