@@ -33,6 +33,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Your profile picture in the Chats header is a small circle, like the pictures in the chat list.
 - The Chats header is tidier: search and your profile picture stay at the top, and shortcuts like Mentions, Drafts and
   Downloads show as labelled chips.
+- Icons have the same line weight everywhere: some, like the microphone, the call arrows and the emoji tabs, were
+  drawn thinner than the rest.
 
 ## [2.8.0] - 2026-12-19
 
