@@ -45,6 +45,7 @@ internal fun TdApi.Chat.toChat(mutedScopes: Set<NotificationScope>): Chat? {
         hasScheduledMessages = hasScheduledMessages,
         actionBar = actionBar?.toChatActionBar(),
         profileAccentColorId = profileAccentColorId,
+        profileBackgroundCustomEmojiId = profileBackgroundCustomEmojiId,
         lists = chatLists.mapNotNull { it.toChatListType() }.toImmutableSet(),
     )
 }

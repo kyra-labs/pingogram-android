@@ -3,9 +3,12 @@ package dev.kyralabs.pingogram.core.ui.transition
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.unit.IntOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -179,7 +182,7 @@ class MediaFlightPageTest : MediaFlightSceneTest() {
     }
 
     @Test
-    fun `once the page has a picture it takes over in the next drawn frame and flies at the flight's rectangle`() {
+    fun `once the page has a picture it takes over a frame later and flies at the flight's rectangle`() {
         show()
         depart()
         repeat(FRAMES_IN) { step() }
@@ -187,9 +190,12 @@ class MediaFlightPageTest : MediaFlightSceneTest() {
         assertNotNull(flight.still)
 
         pageShown = true
+        step()
+        // The draw tells the flight after it, not inside it: the frame that follows has the hand-over.
+        composeRule.mainClock.advanceTimeByFrame()
+        assertNull(flight.still)
         val pixels = step()
 
-        assertNull(flight.still)
         val flying = flyingNow()
         pixels.assertAt(flying.center.x.toInt(), flying.center.y.toInt(), PAGE_COLOUR)
         val outside = outsideFlying()
@@ -202,6 +208,9 @@ class MediaFlightPageTest : MediaFlightSceneTest() {
         depart()
         repeat(FRAMES_IN) { step() }
         pageShown = true
+        step()
+        composeRule.mainClock.advanceTimeByFrame()
+        assertNull(flight.still)
         var followed = 0
 
         stepUntil({ !opening() }) { pixels ->
@@ -229,18 +238,20 @@ class MediaFlightPageTest : MediaFlightSceneTest() {
         step().assertAt(centre.x.toInt(), centre.y.toInt(), PAGE_COLOUR)
         stepUntil({ !opening() }) { it.assertAt(centre.x.toInt(), centre.y.toInt(), PAGE_COLOUR) }
         step().assertAt(centre.x.toInt(), centre.y.toInt(), PAGE_COLOUR)
-        assertEquals(MESSAGE, flight.away)
+        assertEquals(KEY, flight.away)
     }
 
     @Test
-    fun `a page whose origin picture is the very bitmap that flies takes over at once`() {
+    fun `a page whose origin picture is the very bitmap that flies takes over a frame after its first draw`() {
         pageOriginPicture = bubblePicture
         show(pageMarker = false)
         depart()
 
+        step()
+        composeRule.mainClock.advanceTimeByFrame()
+        assertNull(flight.still)
         val pixels = step()
 
-        assertNull(flight.still)
         val flying = flyingNow()
         pixels.assertAt(flying.center.x.toInt(), flying.center.y.toInt(), PAGE_COLOUR)
     }
@@ -256,7 +267,61 @@ class MediaFlightPageTest : MediaFlightSceneTest() {
         assertNotNull(flight.still)
     }
 
+    @Test
+    fun `a page of another chat than the flight's draws at rest and never becomes its page`() {
+        pageChat = OTHER_CHAT
+        show()
+        depart()
+        val centre = PAGE.center
+
+        repeat(FRAMES_IN) { step().assertAt(centre.x.toInt(), centre.y.toInt(), PAGE_COLOUR) }
+        stepUntil({ !opening() }) { it.assertAt(centre.x.toInt(), centre.y.toInt(), PAGE_COLOUR) }
+
+        assertNull(flight.page)
+        assertEquals(KEY, flight.away)
+    }
+
+    @Test
+    fun `a page with no picture inside takes over, a frame after the draw that found it so`() {
+        show(pageMarker = false, pageOriginMarker = false)
+        depart()
+        assertNotNull(flight.still)
+
+        step()
+        // The draw found no picture to wait for; what it says goes after the draw, not inside it.
+        assertNotNull("the still was handed over inside the draw", flight.still)
+        composeRule.mainClock.advanceTimeByFrame()
+
+        assertNull(flight.still)
+        val pixels = step()
+        val flying = flyingNow()
+        pixels.assertAt(flying.center.x.toInt(), flying.center.y.toInt(), PAGE_COLOUR)
+    }
+
+    @Test
+    fun `the page's end is the same one while its box has not moved and another one after it has`() {
+        show()
+        depart()
+        repeat(FRAMES_IN) { step() }
+        val page = checkNotNull(flight.page)
+
+        val first = checkNotNull(page.end())
+        assertSame(first, page.end())
+        step()
+        assertSame(first, page.end())
+
+        pageShift = IntOffset(SHIFT, 0)
+        step()
+        val moved = checkNotNull(page.end())
+
+        assertNotSame(first, moved)
+        assertEquals(first.visible.left + SHIFT, moved.visible.left, 0.5f)
+        assertSame(moved, page.end())
+    }
+
     private companion object {
+        const val SHIFT = 20
+        const val OTHER_CHAT = 2L
         const val FRAMES_IN = 4
         const val EDGE = 6f
         const val HOLD_DOWN = 100f

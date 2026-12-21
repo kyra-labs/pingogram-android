@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -37,7 +38,9 @@ import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.overlay
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
 import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPage
 import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPagePicture
@@ -128,24 +131,33 @@ class OverlayFlightBelowTest {
             PingogramTheme(dynamicColor = false) {
                 val controller = rememberNavController().also { navController = it }
                 val overlays = rememberOverlayNavigator(controller)
-                OverlayHost(overlays, flight = if (withFlight) flight else null) {
-                    NavHost(controller, startDestination = Screen) {
-                        composable<Screen> {
-                            BelowScreen(picture, bubbleOwnLayer)
-                        }
-                        overlay<Picture>(
-                            media = if (withMedia) ({ entry -> entry.toRoute<Picture>().messageId }) else null,
-                        ) { entry ->
-                            CoverBelow { true }
-                            Box(Modifier.fillMaxSize().testTag(OVERLAY)) {
-                                Box(
-                                    Modifier
-                                        .align(Alignment.Center)
-                                        .size(PAGE_WIDTH.dp, PAGE_HEIGHT.dp)
-                                        .mediaFlightPage(entry.toRoute<Picture>().messageId)
-                                        .background(PAGE_COLOUR),
-                                ) {
-                                    Box(Modifier.size(1.dp).mediaFlightPagePicture { true })
+                CompositionLocalProvider(LocalMediaFlightChat provides CHAT) {
+                    OverlayHost(overlays, flight = if (withFlight) flight else null) {
+                        NavHost(controller, startDestination = Screen) {
+                            composable<Screen> {
+                                BelowScreen(picture, bubbleOwnLayer)
+                            }
+                            overlay<Picture>(
+                                media =
+                                    if (withMedia) {
+                                        { entry ->
+                                            entry.toRoute<Picture>().let { MediaFlightKey(it.chatId, it.messageId) }
+                                        }
+                                    } else {
+                                        null
+                                    },
+                            ) { entry ->
+                                CoverBelow { true }
+                                Box(Modifier.fillMaxSize().testTag(OVERLAY)) {
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.Center)
+                                            .size(PAGE_WIDTH.dp, PAGE_HEIGHT.dp)
+                                            .mediaFlightPage(entry.toRoute<Picture>().messageId)
+                                            .background(PAGE_COLOUR),
+                                    ) {
+                                        Box(Modifier.size(1.dp).mediaFlightPagePicture { true })
+                                    }
                                 }
                             }
                         }
@@ -158,7 +170,7 @@ class OverlayFlightBelowTest {
     }
 
     private fun open(messageId: Long = MESSAGE) =
-        composeRule.runOnUiThread { navController.navigate(Picture(chatId = 1, messageId = messageId)) }
+        composeRule.runOnUiThread { navController.navigate(Picture(chatId = CHAT, messageId = messageId)) }
 
     private fun pop() = composeRule.runOnUiThread { navController.popBackStack() }
 
@@ -213,7 +225,7 @@ class OverlayFlightBelowTest {
         setContent()
         openSettled()
 
-        assertTrue("the flight did not carry the overlay in", flight.away == MESSAGE)
+        assertTrue("the flight did not carry the overlay in", flight.away == MediaFlightKey(CHAT, MESSAGE))
         assertTrue(belowPlaced())
     }
 
@@ -316,6 +328,7 @@ class OverlayFlightBelowTest {
         val BELOW_COLOUR = Color.Blue
         const val OVERLAY = "viewer-page"
         const val MESSAGE = 7L
+        const val CHAT = 1L
         const val OTHER_MESSAGE = 8L
         const val BUBBLE_SIZE = 80
         const val CORNER = 12

@@ -116,6 +116,21 @@ class ChatMembersViewModelTest : GroupViewModelTest() {
         }
 
     @Test
+    fun `a member's emoji status shows after their name, and a new one at once`() =
+        runTest {
+            answerSupergroup()
+            val viewModel = viewModel()
+            assertEquals(0L, viewModel.items.single().emojiStatusId)
+
+            val ada = TdApiFixtures.user(id = ADA, firstName = "Ada", lastName = "Lovelace")
+            ada.emojiStatus = TdApi.EmojiStatus(TdApi.EmojiStatusTypeCustomEmoji(EMOJI_STATUS), 0)
+            client.emit(TdApiFixtures.updateUser(ada))
+            runCurrent()
+
+            assertEquals(EMOJI_STATUS, viewModel.items.single().emojiStatusId)
+        }
+
+    @Test
     fun `a member sees no restricted or removed users, and no actions`() =
         runTest {
             answerSupergroup(status = TdApiFixtures.memberStatus())
@@ -373,5 +388,6 @@ class ChatMembersViewModelTest : GroupViewModelTest() {
 
     private companion object {
         val SEARCH_DELAY = 300.milliseconds
+        const val EMOJI_STATUS = 77L
     }
 }

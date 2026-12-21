@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.supergroup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.user
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -195,6 +196,45 @@ class ChatHeaderTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a person's emoji status shows after their name, loads, and a new one shows at once`() =
+        runTest {
+            users.setUsers(user(ADA, firstName = "Ada").copy(emojiStatusId = STATUS))
+            val viewModel = showing(chat(), history(message(1)))
+            advanceTimeBy(BATCH_WINDOW_MILLIS)
+            runCurrent()
+
+            assertEquals(STATUS, viewModel.state.header!!.emojiStatusId)
+            assertTrue(customEmoji.loads.any { STATUS in it }, "${customEmoji.loads}")
+
+            users.setUsers(user(ADA, firstName = "Ada").copy(emojiStatusId = STATUS + 1))
+            advanceTimeBy(BATCH_WINDOW_MILLIS)
+            runCurrent()
+
+            assertEquals(STATUS + 1, viewModel.state.header!!.emojiStatusId)
+            assertTrue(customEmoji.loads.any { STATUS + 1 in it }, "${customEmoji.loads}")
+        }
+
+    @Test
+    fun `Saved Messages shows no emoji status`() =
+        runTest {
+            users.setUsers(user(ME).copy(emojiStatusId = STATUS))
+
+            val viewModel = showing(chat(id = ME), history(message(1, chatId = ME)))
+
+            assertEquals(0L, viewModel.state.header!!.emojiStatusId)
+        }
+
+    @Test
+    fun `a deleted account's chat shows no emoji status`() =
+        runTest {
+            users.setUsers(user(ADA, type = UserType.Deleted).copy(emojiStatusId = STATUS))
+
+            val viewModel = showing(chat(), history(message(1)))
+
+            assertEquals(0L, viewModel.state.header!!.emojiStatusId)
+        }
+
+    @Test
     fun `a chat with a person, a group or a channel can be muted`() =
         runTest {
             val viewModel = showing(chat(), history(message(1)))
@@ -290,4 +330,11 @@ class ChatHeaderTest : ChatViewModelHarness() {
     private fun offline(at: Instant) = UserStatus.Offline(wasOnlineAtEpochSeconds = at.epochSecond)
 
     private fun status(text: UiText) = ChatSubtitle.Status(text)
+
+    private companion object {
+        const val STATUS = 77L
+
+        /** Longer than [ChatCustomEmoji]'s batch window, so the ids on screen have gone to the repository. */
+        const val BATCH_WINDOW_MILLIS = 200L
+    }
 }

@@ -98,6 +98,11 @@ data class Chat(
      */
     val profileAccentColorId: Int = -1,
     /**
+     * The custom emoji drawn as a pattern behind the chat's profile header (td_api.tl
+     * `chat.profile_background_custom_emoji_id`, `updateChatAccentColors`); 0 for none.
+     */
+    val profileBackgroundCustomEmojiId: Long = 0,
+    /**
      * The chat lists the chat belongs to (td_api.tl `chat.chat_lists`), which the lists' counts go by. Not always those
      * of [positions]: a chat can have a position in a list it does not belong to, and none in one it does.
      */

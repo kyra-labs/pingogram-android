@@ -79,6 +79,8 @@ class MediaOriginTest {
     private var picture: ImageBitmap? = null
     private var messageId by mutableStateOf(ID)
     private var present by mutableStateOf(true)
+    private var chat by mutableStateOf(0L)
+    private var second by mutableStateOf(false)
     private var left by mutableStateOf(LEFT)
     private lateinit var scope: CoroutineScope
     private var compositions = 0
@@ -91,7 +93,13 @@ class MediaOriginTest {
             scope = rememberCoroutineScope()
             CompositionLocalProvider(LocalMediaFlight provides provided) {
                 Box(Modifier.size(PARENT_SIZE.dp).background(BACKGROUND).testTag(PARENT)) {
-                    if (present) Media(messageId, shape)
+                    CompositionLocalProvider(LocalMediaFlightChat provides chat) {
+                        if (present) Media(messageId, shape)
+                    }
+                    // The same message id, in another chat's conversation, beside it.
+                    CompositionLocalProvider(LocalMediaFlightChat provides OTHER_CHAT) {
+                        if (second) Media(messageId, shape) { SECOND_LEFT }
+                    }
                 }
             }
         }
@@ -102,11 +110,12 @@ class MediaOriginTest {
     private fun Media(
         id: Long,
         shape: CornerBasedShape,
+        at: () -> Int = { left },
     ) {
         SideEffect { compositions++ }
         Box(
             Modifier
-                .offset { IntOffset(left, TOP) }
+                .offset { IntOffset(at(), TOP) }
                 .size(with(LocalDensity.current) { WIDTH.toDp() }, with(LocalDensity.current) { HEIGHT.toDp() })
                 .mediaOrigin(id, shape)
                 .background(FILL),
@@ -127,8 +136,11 @@ class MediaOriginTest {
         return composeRule.onNodeWithTag(PARENT).captureToImage().toPixelMap()
     }
 
-    private fun PixelMap.assertCentre(expected: Color) {
-        val x = left + WIDTH / 2
+    private fun PixelMap.assertCentre(
+        expected: Color,
+        from: Int = left,
+    ) {
+        val x = from + WIDTH / 2
         val y = TOP + HEIGHT / 2
         val actual = this[x, y]
         val off =
@@ -153,7 +165,7 @@ class MediaOriginTest {
         show()
         composeRule.waitForIdle()
 
-        val end = checkNotNull(flight.origin(ID))
+        val end = checkNotNull(flight.origin(KEY))
 
         assertEquals(expectedVisible(), end.visible)
         assertEquals(MediaFlightCorners(12f, 24f, 36f, 48f), end.corners)
@@ -165,7 +177,7 @@ class MediaOriginTest {
         show()
         composeRule.waitForIdle()
 
-        val end = checkNotNull(flight.origin(ID))
+        val end = checkNotNull(flight.origin(KEY))
 
         assertEquals(end.visible, end.picture)
     }
@@ -176,7 +188,7 @@ class MediaOriginTest {
         show()
         composeRule.waitForIdle()
 
-        val end = checkNotNull(flight.origin(ID))
+        val end = checkNotNull(flight.origin(KEY))
 
         assertEquals(cropFill(end.visible, WIDTH * 2, HEIGHT), end.picture)
         assertTrue(end.picture.width > end.visible.width)
@@ -189,7 +201,7 @@ class MediaOriginTest {
         show()
         composeRule.waitForIdle()
 
-        assertSame(still, flight.originPicture(ID))
+        assertSame(still, flight.originPicture(KEY))
     }
 
     @Test
@@ -198,21 +210,21 @@ class MediaOriginTest {
         show()
         composeRule.waitForIdle()
 
-        assertNull(flight.origin(OTHER_ID))
-        assertNull(flight.originPicture(OTHER_ID))
+        assertNull(flight.origin(OTHER_KEY))
+        assertNull(flight.originPicture(OTHER_KEY))
     }
 
     @Test
     fun `moving the box moves the origin on the next read without recomposing`() {
         show()
         composeRule.waitForIdle()
-        val before = checkNotNull(flight.origin(ID)).visible
+        val before = checkNotNull(flight.origin(KEY)).visible
         val count = compositions
 
         composeRule.runOnIdle { left += SHIFT }
         composeRule.waitForIdle()
 
-        val after = checkNotNull(flight.origin(ID)).visible
+        val after = checkNotNull(flight.origin(KEY)).visible
         assertEquals(before.left + SHIFT, after.left, 0.5f)
         assertEquals(before.top, after.top, 0.5f)
         assertEquals(count, compositions)
@@ -225,7 +237,7 @@ class MediaOriginTest {
         val count = compositions
         pixels().assertCentre(FILL)
 
-        flight.away = ID
+        flight.away = KEY
         pixels().assertCentre(BACKGROUND)
 
         flight.away = null
@@ -239,7 +251,7 @@ class MediaOriginTest {
         composeRule.waitForIdle()
         val count = compositions
 
-        flight.away = OTHER_ID
+        flight.away = OTHER_KEY
 
         pixels().assertCentre(FILL)
         assertEquals(count, compositions)
@@ -249,9 +261,9 @@ class MediaOriginTest {
     fun `once the closing media has landed the box draws again though its message is still away`() {
         show(framesByHand = true)
         composeRule.waitForIdle()
-        flight.away = ID
+        flight.away = KEY
         val viewer = MediaFlightEnd(Rect(0f, 0f, 1f, 1f).translate(Offset(0f, VIEWER_TOP)))
-        launch { flight.open({ flight.origin(ID) }, { viewer }, specs) }
+        launch { flight.open({ flight.origin(KEY) }, { viewer }, specs) }
         stepWhile { flight.phase == MediaFlightPhase.Opening }
         pixels().assertCentre(BACKGROUND)
 
@@ -259,7 +271,7 @@ class MediaOriginTest {
         stepWhile { !flight.landed && flight.phase == MediaFlightPhase.Closing }
 
         assertTrue("never landed", flight.landed)
-        assertEquals(ID, flight.away)
+        assertEquals(KEY, flight.away)
         pixels().assertCentre(FILL)
     }
 
@@ -267,12 +279,12 @@ class MediaOriginTest {
     fun `a box taken out of the composition is no longer an origin`() {
         show()
         composeRule.waitForIdle()
-        assertNotNull(flight.origin(ID))
+        assertNotNull(flight.origin(KEY))
 
         composeRule.runOnIdle { present = false }
         composeRule.waitForIdle()
 
-        assertNull(flight.origin(ID))
+        assertNull(flight.origin(KEY))
     }
 
     @Test
@@ -283,8 +295,8 @@ class MediaOriginTest {
         composeRule.runOnIdle { messageId = OTHER_ID }
         composeRule.waitForIdle()
 
-        assertNull(flight.origin(ID))
-        assertNotNull(flight.origin(OTHER_ID))
+        assertNull(flight.origin(KEY))
+        assertNotNull(flight.origin(OTHER_KEY))
     }
 
     @Test
@@ -293,7 +305,56 @@ class MediaOriginTest {
         composeRule.waitForIdle()
 
         pixels().assertCentre(FILL)
-        assertNull(flight.origin(ID))
+        assertNull(flight.origin(KEY))
+    }
+
+    @Test
+    fun `the same message id in two chats is two origins`() {
+        chat = CHAT
+        second = true
+        show()
+        composeRule.waitForIdle()
+
+        val first = checkNotNull(flight.origin(MediaFlightKey(CHAT, ID))).visible
+        val other = checkNotNull(flight.origin(MediaFlightKey(OTHER_CHAT, ID))).visible
+
+        assertEquals(left.toFloat(), first.left - parentOrigin().x, 0.5f)
+        assertEquals(SECOND_LEFT.toFloat(), other.left - parentOrigin().x, 0.5f)
+        assertNull("a chat that shows nothing has an origin", flight.origin(KEY))
+    }
+
+    @Test
+    fun `a message away in one chat leaves the bubble of the same id in another chat drawn`() {
+        chat = CHAT
+        second = true
+        show(framesByHand = true)
+        composeRule.waitForIdle()
+
+        flight.away = MediaFlightKey(CHAT, ID)
+        pixels().apply {
+            assertCentre(BACKGROUND)
+            assertCentre(FILL, SECOND_LEFT)
+        }
+
+        flight.away = MediaFlightKey(OTHER_CHAT, ID)
+        pixels().apply {
+            assertCentre(FILL)
+            assertCentre(BACKGROUND, SECOND_LEFT)
+        }
+    }
+
+    @Test
+    fun `a bubble whose chat changes is an origin of the new chat and no longer of the old`() {
+        chat = CHAT
+        show()
+        composeRule.waitForIdle()
+        assertNotNull(flight.origin(MediaFlightKey(CHAT, ID)))
+
+        composeRule.runOnIdle { chat = OTHER_CHAT }
+        composeRule.waitForIdle()
+
+        assertNotNull(flight.origin(MediaFlightKey(OTHER_CHAT, ID)))
+        assertNull(flight.origin(MediaFlightKey(CHAT, ID)))
     }
 
     private fun launch(block: suspend () -> Unit) {
@@ -312,7 +373,12 @@ class MediaOriginTest {
     private companion object {
         const val PARENT = "parent"
         const val ID = 7L
+        val KEY = MediaFlightKey(0L, ID)
         const val OTHER_ID = 8L
+        const val CHAT = 1L
+        const val OTHER_CHAT = 2L
+        const val SECOND_LEFT = 490
+        val OTHER_KEY = MediaFlightKey(0L, OTHER_ID)
         const val PARENT_SIZE = 300
         const val LEFT = 90
         const val TOP = 120

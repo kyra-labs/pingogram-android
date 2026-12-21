@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.feature.chats.ui
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
+import dev.kyralabs.pingogram.core.domain.model.User
+import dev.kyralabs.pingogram.core.domain.model.UserType
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.ME
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.NOW
 import dev.kyralabs.pingogram.feature.chats.ui.ChatListFixtures.chat
@@ -30,21 +32,25 @@ class ChatListItemMapperTest {
         true
     }
 
-    private fun sources(statusOf: Long) =
-        RowSources(
-            list = ChatListType.Main,
-            snapshot =
-                RowSnapshot(
-                    users = persistentMapOf(ME to user(ME), BOB to user(BOB), statusOf to user(statusOf, "Changed")),
-                    supergroups = persistentMapOf(),
-                    secretChats = persistentMapOf(),
-                    actionsByChat = persistentMapOf(),
-                    myUserId = ME,
-                    now = NOW,
-                    mutes = mutes,
-                ),
-            timeFormatter = formatter,
-        )
+    private fun sources(
+        statusOf: Long,
+        users: Map<Long, User> = emptyMap(),
+    ) = RowSources(
+        list = ChatListType.Main,
+        snapshot =
+            RowSnapshot(
+                users =
+                    persistentMapOf(ME to user(ME), BOB to user(BOB), statusOf to user(statusOf, "Changed"))
+                        .puttingAll(users),
+                supergroups = persistentMapOf(),
+                secretChats = persistentMapOf(),
+                actionsByChat = persistentMapOf(),
+                myUserId = ME,
+                now = NOW,
+                mutes = mutes,
+            ),
+        timeFormatter = formatter,
+    )
 
     @Test
     fun `a row kept as it was does not look for muted words again`() {
@@ -68,8 +74,35 @@ class ChatListItemMapperTest {
         assertEquals(2, matched)
     }
 
+    @Test
+    fun `a person's row shows their emoji status, Saved Messages, a deleted account and a group none`() {
+        val users =
+            mapOf(
+                ADA to user(ADA).copy(emojiStatusId = STATUS),
+                ME to user(ME).copy(emojiStatusId = STATUS),
+                GONE to user(GONE, type = UserType.Deleted).copy(emojiStatusId = STATUS),
+            )
+
+        val rows = ChatListItemMapper().map(listOf(chat(ADA), chat(ME), chat(GONE), group), sources(OTHER, users))
+
+        assertEquals(listOf(STATUS, 0L, 0L, 0L), rows.map { it.emojiStatusId })
+    }
+
+    @Test
+    fun `a new emoji status makes the row again`() {
+        val mapper = ChatListItemMapper()
+        mapper.map(listOf(chat(ADA)), sources(OTHER, mapOf(ADA to user(ADA))))
+
+        val rows = mapper.map(listOf(chat(ADA)), sources(OTHER, mapOf(ADA to user(ADA).copy(emojiStatusId = STATUS))))
+
+        assertEquals(STATUS, rows.single().emojiStatusId)
+    }
+
     private companion object {
         const val GROUP = -10L
+        const val ADA = 5L
+        const val GONE = 6L
+        const val STATUS = 77L
         const val BOB = 3L
         const val OTHER = 40L
     }

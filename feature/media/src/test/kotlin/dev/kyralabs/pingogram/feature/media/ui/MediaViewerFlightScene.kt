@@ -41,9 +41,9 @@ import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.overlay
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
-import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
-import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
@@ -91,7 +91,7 @@ abstract class MediaViewerFlightScene {
                 Canvas(it).drawRect(0f, 0f, PICTURE_SIZE.toFloat(), PICTURE_SIZE.toFloat(), paint)
             }
         composeRule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
+            CompositionLocalProvider(LocalInspectionMode provides true, LocalMediaFlightChat provides CHAT) {
                 PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
                     PreviewImages {
                         val controller = rememberNavController().also { navController = it }
@@ -110,7 +110,13 @@ abstract class MediaViewerFlightScene {
                                         }
                                     }
                                 }
-                                overlay<MediaViewerRoute>(media = { it.toRoute<MediaViewerRoute>().messageId }) {
+                                overlay<MediaViewerRoute>(
+                                    media = {
+                                        it.toRoute<MediaViewerRoute>().let { r ->
+                                            MediaFlightKey(r.chatId, r.messageId)
+                                        }
+                                    },
+                                ) {
                                     viewer()
                                 }
                             }
@@ -124,7 +130,7 @@ abstract class MediaViewerFlightScene {
     }
 
     protected fun openViewer() {
-        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = 1, messageId = MESSAGE)) }
+        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = CHAT, messageId = MESSAGE)) }
     }
 
     protected fun frame() {
@@ -143,6 +149,8 @@ abstract class MediaViewerFlightScene {
 
     protected companion object {
         const val MESSAGE = 1L
+        const val CHAT = 3L
+        val FLOWN_KEY = MediaFlightKey(CHAT, MESSAGE)
         const val PICTURE_SIZE = 16
         const val BUBBLE_OFFSET = 24
         const val BUBBLE_SIZE = 120
