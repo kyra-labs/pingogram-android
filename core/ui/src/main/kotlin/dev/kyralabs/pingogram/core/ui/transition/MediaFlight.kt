@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,8 +57,25 @@ class MediaFlight {
     /** Counts the runs ([open], [close]): only the last one started may say where the flight is. */
     private var runs = 0
 
+    internal val origins = MediaOrigins()
+
+    /** The message areas of the conversations on screen: what is outside the last one, a flight passes under. */
+    internal val viewports = SharedMediaViewports()
+
+    /** What starts and ends this flight's runs, while a host shows it. */
+    internal var driver: MediaFlightDriver? = null
+
+    /** The viewer's page of the media that is [away], once it is laid out: where the flight ends. */
+    internal var page: MediaFlightPageNode? = null
+
     var phase by mutableStateOf(MediaFlightPhase.Idle)
         private set
+
+    /**
+     * The chat and message whose media is away from its bubble, in flight or in the viewer: its bubble draws
+     * nothing in the media's place until it has [landed]. Null while the viewer shows nothing.
+     */
+    var away by mutableStateOf<MediaFlightKey?>(null)
 
     /**
      * The picture the host's stand-in draws along the flight while no page does: the bubble's own decoded copy, set
@@ -76,21 +94,60 @@ class MediaFlight {
     var landed by mutableStateOf(false)
         private set
 
-    /** The scrim's alpha, and that of what fades with it. */
+    /** The scrim's alpha. */
     val scrim: Float get() = scrimAlpha.value
+
+    /**
+     * Whether the viewer hides what is below it: always while no media is [away] (it came in as any overlay), else
+     * only once the flight is open under a full scrim. Until then the screen below shows through the flight.
+     */
+    val coversBelow: Boolean by derivedStateOf {
+        away == null || (phase == MediaFlightPhase.Open && scrimAlpha.value >= 1f)
+    }
+
+    /**
+     * Whether a media on its way back has left the screen below uncovered: the scrim is gone, though the spring has
+     * not come to rest. That screen is live again from then.
+     */
+    val uncovered: Boolean by derivedStateOf { phase == MediaFlightPhase.Closing && scrimAlpha.value <= 0f }
+
+    /** Whether the viewer is where it rests: no media is [away], or its flight is open. */
+    val arrived: Boolean get() = away == null || phase == MediaFlightPhase.Open
+
+    /** The alpha of the viewer's controls: the scrim's while a media is [away], so they come in with it; else 1. */
+    val fade: Float get() = if (away == null) 1f else scrimAlpha.value
+
+    /**
+     * Sends [key]'s media off to the viewer, in the caller's frame. False, and nothing changed, without
+     * a host, without a bubble that shows that media, or with reduced motion: the viewer then comes in as any overlay.
+     */
+    fun depart(key: MediaFlightKey): Boolean = driver?.depart(key) == true
+
+    /**
+     * Sends the media that is away back to its bubble and calls [onLanded] in the frame it has landed. False, and the
+     * flight just ends, without a bubble that shows it or with reduced motion.
+     */
+    fun land(onLanded: () -> Unit): Boolean = driver?.land(onLanded) == true
+
+    /** Ends a flight that [depart] started where it is: the bubble draws its media again at once. */
+    fun drop() {
+        driver?.drop()
+    }
 
     /**
      * Flies from [bubble] to [viewer] and returns at rest, [MediaFlightPhase.Open]. Without a bubble to leave from
      * there is no flight: the media is at the viewer at once and only the scrim fades in. Interrupted by a [close],
-     * it leaves the flight to that close.
+     * it leaves the flight to that close. It starts at the bubble from rest, and with [fromBubble] (another media's
+     * way back cut short) whatever was flying; else it goes on from where the flight is.
      */
     suspend fun open(
         bubble: () -> MediaFlightEnd?,
         viewer: () -> MediaFlightEnd?,
         specs: MediaFlightSpecs,
+        fromBubble: Boolean = false,
     ) {
         val run = ++runs
-        val fromRest = phase == MediaFlightPhase.Idle
+        val fromRest = fromBubble || phase == MediaFlightPhase.Idle
         this.bubble = bubble
         this.viewer = viewer
         landed = false
@@ -100,7 +157,7 @@ class MediaFlight {
             if (fromRest) progress.snapTo(0f)
             coroutineScope {
                 launch { scrimAlpha.animateTo(1f, specs.scrimIn) }
-                val travel = travel()
+                val travel = travel
                 if (travel == null) {
                     progress.snapTo(1f)
                 } else {
@@ -109,7 +166,11 @@ class MediaFlight {
             }
         }
         // A scrim that a close took over ends without a word: the flight is that close's from then.
-        if (run == runs) phase = MediaFlightPhase.Open
+        if (run == runs) {
+            phase = MediaFlightPhase.Open
+            // No page came to take the still's place: the viewer shows what it has, and no bitmap is kept.
+            if (page == null) still = null
+        }
     }
 
     /**
@@ -128,7 +189,7 @@ class MediaFlight {
         untilInterrupted(run) {
             coroutineScope {
                 launch { scrimAlpha.animateTo(0f, specs.scrimOut) }
-                val travel = travel()
+                val travel = travel
                 if (travel == null) {
                     // Nothing flies: an opening that interrupts this fade leaves from the bubble.
                     progress.snapTo(0f)
@@ -160,7 +221,7 @@ class MediaFlight {
     }
 
     /** At rest at the bubble with no scrim and no still: idle. */
-    private suspend fun rest() {
+    internal suspend fun rest() {
         progress.snapTo(0f)
         scrimAlpha.snapTo(0f)
         phase = MediaFlightPhase.Idle
@@ -168,6 +229,15 @@ class MediaFlight {
         landed = false
         still = null
     }
+
+    /**
+     * [key]'s media in its bubble as a flight's end, where it is now; null while no bubble shows it:
+     * none is in the layout, or their screen is not placed (under an opaque overlay).
+     */
+    fun origin(key: MediaFlightKey): MediaFlightEnd? = origins[key]?.end()
+
+    /** The picture the bubble of [key] is drawing; null while no bubble shows it or it has none yet. */
+    fun originPicture(key: MediaFlightKey): ImageBitmap? = origins[key]?.picture()
 
     /**
      * Writes where the media is now into [into]; false when there is nothing to follow: no flight, or an end that is
@@ -181,9 +251,11 @@ class MediaFlight {
         return flying
     }
 
-    private fun travel(): Float? {
-        val from = bubble()
-        val to = viewer()
-        return if (from != null && to != null) mediaFlightTravel(from, to.held(hold)) else null
-    }
+    /** How far the media flies between its ends as they are now, in pixels; null without both ends. */
+    private val travel: Float?
+        get() {
+            val from = bubble()
+            val to = viewer()
+            return if (from != null && to != null) mediaFlightTravel(from, to.held(hold)) else null
+        }
 }

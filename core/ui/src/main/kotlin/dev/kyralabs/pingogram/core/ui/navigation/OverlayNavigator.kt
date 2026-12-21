@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,9 +52,11 @@ import androidx.navigation.get
 import dev.kyralabs.pingogram.core.ui.trace.OverlayTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaPageShift
 import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
-import dev.kyralabs.pingogram.core.ui.transition.MediaFlightStandIn
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
+import dev.kyralabs.pingogram.core.ui.transition.MediaPageShift
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -79,6 +82,13 @@ class OverlayNavigator : Navigator<OverlayNavigator.Destination>() {
     /** Navigation's state of the overlays, once the `NavController` attached the navigator. */
     internal val navigatorState: StateFlow<NavigatorState?> = attached
 
+    /** The host's flight, which carries the media of the destinations that say which they open. */
+    internal var flight: MediaFlight? = null
+
+    // The entries whose media left its bubble as they were navigated to, and where that media is; state, so an
+    // entry composes again as its media lands.
+    private val carried = mutableStateMapOf<String, OverlayCarriage>()
+
     override fun onAttach(state: NavigatorState) {
         super.onAttach(state)
         attached.value = state
@@ -91,7 +101,41 @@ class OverlayNavigator : Navigator<OverlayNavigator.Destination>() {
         navOptions: NavOptions?,
         navigatorExtras: Extras?,
     ) {
-        entries.forEach { state.pushWithTransition(it) }
+        entries.forEach { entry ->
+            // In the frame of the tap, before anything of the destination is composed.
+            if (departs(entry)) carried[entry.id] = OverlayCarriage.Away
+            state.pushWithTransition(entry)
+        }
+    }
+
+    /** Sends [entry]'s media off on the host's flight, where there is one; its route is read only then. */
+    private fun departs(entry: NavBackStackEntry): Boolean {
+        val flight = flight ?: return false
+        val media = (entry.destination as? Destination)?.media?.invoke(entry)
+        return media != null && flight.depart(media)
+    }
+
+    /** Where the media of [entry] is on its flight; null for an entry whose media never left a bubble. */
+    internal fun carriage(entry: NavBackStackEntry): OverlayCarriage? = carried[entry.id]
+
+    /**
+     * [entry] is leaving: its media flies back to its bubble, and the entry stays as it is until it has landed.
+     * Without a bubble to land on the flight just ends, and the entry goes out as any overlay.
+     */
+    internal fun release(entry: NavBackStackEntry) {
+        if (carried[entry.id] == OverlayCarriage.Away) {
+            val lands = flight?.land { carried[entry.id] = OverlayCarriage.Landed } == true
+            if (lands) carried[entry.id] = OverlayCarriage.Landing else carried.remove(entry.id)
+        }
+    }
+
+    /**
+     * [entry] left the composition: nothing is kept of its media's flight. An entry whose media has landed has no
+     * flight any more: the one the host shows by then is another entry's.
+     */
+    internal fun forget(entry: NavBackStackEntry) {
+        val was = carried.remove(entry.id)
+        if (was != null && was != OverlayCarriage.Landed) flight?.drop()
     }
 
     override fun popBackStack(
@@ -104,9 +148,13 @@ class OverlayNavigator : Navigator<OverlayNavigator.Destination>() {
     /** [entry] finished coming in (it is resumed) or going out (it is destroyed). */
     internal fun onTransitionComplete(entry: NavBackStackEntry) = state.markTransitionComplete(entry)
 
-    /** An overlay destination: its [content], in the [AnimatedVisibilityScope] it fades in and out with. */
+    /**
+     * An overlay destination: its [content], in the [AnimatedVisibilityScope] it fades in and out with. With [media],
+     * the chat and message whose media an entry opens, that media flies out of its bubble as the entry is navigated to.
+     */
     class Destination(
         navigator: OverlayNavigator,
+        internal val media: ((NavBackStackEntry) -> MediaFlightKey?)? = null,
         internal val content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
     ) : NavDestination(navigator),
         FloatingWindow
@@ -122,21 +170,26 @@ class OverlayNavigatorDestinationBuilder(
     private val overlayNavigator: OverlayNavigator,
     route: KClass<*>,
     typeMap: Map<KType, @JvmSuppressWildcards NavType<*>>,
+    private val media: ((NavBackStackEntry) -> MediaFlightKey?)? = null,
     private val content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
 ) : NavDestinationBuilder<OverlayNavigator.Destination>(overlayNavigator, route, typeMap) {
     override fun instantiateDestination(): OverlayNavigator.Destination =
-        OverlayNavigator.Destination(overlayNavigator, content)
+        OverlayNavigator.Destination(overlayNavigator, media, content)
 }
 
 /**
  * Adds an overlay destination of route [T] ([OverlayNavigator]): [content] above the screen below, which stays.
- * The `NavController` must have the navigator ([rememberOverlayNavigator]).
+ * With [media], the chat and message whose media an entry opens, that media flies out of its bubble into the
+ * destination (`docs/adr/0053-media-viewer-flight.md`). The `NavController` must have the navigator
+ * ([rememberOverlayNavigator]).
  */
 inline fun <reified T : Any> NavGraphBuilder.overlay(
     typeMap: Map<KType, @JvmSuppressWildcards NavType<*>> = emptyMap(),
+    noinline media: ((NavBackStackEntry) -> MediaFlightKey?)? = null,
     noinline content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
 ) {
-    destination(OverlayNavigatorDestinationBuilder(provider[OverlayNavigator::class], T::class, typeMap, content))
+    val navigator = provider[OverlayNavigator::class]
+    destination(OverlayNavigatorDestinationBuilder(navigator, T::class, typeMap, media, content))
 }
 
 /**
@@ -165,8 +218,12 @@ fun rememberOverlayNavigator(navController: NavHostController): OverlayNavigator
  * after it, the bars' insets stay as if they were shown ([HoldBarInsets]): an overlay that hides them moves nothing
  * below it.
  *
- * With a [flight] (`docs/adr/0053-media-viewer-flight.md`), the host draws its still between the screens and the
- * overlays ([MediaFlightStandIn]) and hands the flight to both ([LocalMediaFlight]).
+ * With a [flight] (`docs/adr/0053-media-viewer-flight.md`), the host draws its scrim and its still between the screens
+ * and the overlays ([MediaFlightHost]) and hands the flight to both ([LocalMediaFlight]). An overlay whose media left
+ * its bubble as it was navigated to shows from its first frame, with no fade of its own and nothing holding it back:
+ * the flight's scrim is its background. As it leaves, its media flies back to its bubble: the overlay takes no
+ * touches from that frame, stays as it is until the media has landed, and is gone in the frame it does. By default
+ * the flight is one given from above the host, else the host's own where the build has flights on.
  *
  * While an overlay is drawn, until its way out ended, the host carries [OVERLAY_TEST_TAG]: an overlay's own content
  * leaves the semantics in the first frame of its way out, so the benchmarks wait for this tag to know it is gone.
@@ -175,7 +232,7 @@ fun rememberOverlayNavigator(navController: NavHostController): OverlayNavigator
 fun OverlayHost(
     navigator: OverlayNavigator,
     modifier: Modifier = Modifier,
-    flight: MediaFlight? = if (MEDIA_FLIGHT_ENABLED) remember { MediaFlight() } else null,
+    flight: MediaFlight? = LocalMediaFlight.current ?: if (MEDIA_FLIGHT_ENABLED) remember { MediaFlight() } else null,
     below: @Composable () -> Unit,
 ) {
     val navigatorState by navigator.navigatorState.collectAsState()
@@ -199,7 +256,10 @@ fun OverlayHost(
     val topCover = backStack.lastOrNull()?.let(covers::of)
     val outer = LocalAnimationsPaused.current
     val overlaid = rememberUpdatedState(shown.isNotEmpty())
-    val paused = remember(outer) { { overlaid.value || outer() } }
+    // The one overlay left is a viewer whose media flies back with the scrim gone: the screen below plays again
+    // from then, not from the spring's rest.
+    val uncovered = rememberUpdatedState(shown.size == 1 && flight?.uncovered == true)
+    val paused = remember(outer) { { (overlaid.value && !uncovered.value) || outer() } }
     HoldBarInsets(overlaid = shown.isNotEmpty())
     Box(if (shown.isEmpty()) modifier else modifier.testTag(OVERLAY_TEST_TAG)) {
         Box(
@@ -214,20 +274,22 @@ fun OverlayHost(
                 content = below,
             )
         }
-        if (flight != null) MediaFlightStandIn(flight)
+        if (flight != null) OverlayFlight(navigator, flight, belowPlaced = { topCover?.hidesBelow != true })
         shown.forEach { entry ->
             key(entry.id) {
                 CompositionLocalProvider(
                     LocalOverlayCover provides covers.of(entry),
                     LocalMediaFlight provides flight,
                 ) {
+                    val visible = entry in backStack
                     OverlayEntry(
                         navigator = navigator,
                         entry = entry,
-                        visible = entry in backStack,
-                        restored = entry !in transitions,
+                        visible = visible,
+                        restored = entry !in transitions || navigator.carriage(entry) != null,
                         saveableStateHolder = saveableStateHolder,
                     )
+                    if (!visible) SideEffect { navigator.release(entry) }
                 }
             }
         }
@@ -255,8 +317,12 @@ private fun OverlayEntry(
 ) {
     val destination = entry.destination as OverlayNavigator.Destination
     val gate = remember { OverlayEnterGate() }
+    val pageShift = remember { MediaPageShift() }
     val started = rememberEnterStarted(gate, restored)
-    val exitReleased = rememberExitReleased(visible)
+    val carriage = navigator.carriage(entry)
+    // A carried overlay never fades out: it stays as it is while its media flies back, from the composition that
+    // pops it (its media is still away then, sent back right after), and is gone when the media has landed.
+    val exitReleased = rememberExitReleased(visible) && carriage == null
     val state = remember { MutableTransitionState(if (restored) EnterExitState.Visible else EnterExitState.PreEnter) }
     state.targetState = overlayTarget(visible, exitReleased, started)
     val transition = rememberTransition(state, label = "overlay")
@@ -274,8 +340,10 @@ private fun OverlayEntry(
             label = "overlayAlpha",
         ) { if (it == EnterExitState.Visible) 1f else 0f }
     val scope = remember(transition) { OverlayVisibility(transition) }
-    val gone = !visible && state.isIdle && state.currentState == EnterExitState.PostExit
-    OverlayTransitionTrace(state)
+    val faded = !visible && state.isIdle && state.currentState == EnterExitState.PostExit
+    val gone = faded || carriage == OverlayCarriage.Landed
+    // A carried overlay's sections are its flight's, which traces them.
+    if (carriage == null) OverlayTransitionTrace(state)
     if (!gone) {
         // The overlay's fade multiplies each of its draws' alpha (ModulateAlpha) instead of rendering the whole window
         // into an offscreen buffer first in every frame of the fade, as a plain alpha layer does: its content is a
@@ -285,11 +353,14 @@ private fun OverlayEntry(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    this.alpha = alpha.value
+                    this.alpha = navigator.drawnAlpha(entry, alpha.value)
                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                }.overlayTouches(visible),
+                }.overlayTouches(visible, pageShift.takeIf { carriage != null }),
         ) {
-            CompositionLocalProvider(LocalOverlayEnterGate provides gate) {
+            CompositionLocalProvider(
+                LocalOverlayEnterGate provides gate,
+                LocalMediaPageShift provides pageShift,
+            ) {
                 entry.LocalOwnersProvider(saveableStateHolder) { destination.content(scope, entry) }
             }
         }
@@ -300,17 +371,7 @@ private fun OverlayEntry(
     if (settled) {
         LaunchedEffect(visible) { completeTransition(navigator, entry, visible, saveableStateHolder) }
     }
-    DisposableEffect(entry) {
-        // Left before its transition ended (e.g. the whole back stack replaced): Navigation still hears of it.
-        onDispose {
-            val onBackStack =
-                navigator.navigatorState.value
-                    ?.backStack
-                    ?.value
-                    .orEmpty()
-            if (entry !in onBackStack) navigator.onTransitionComplete(entry)
-        }
-    }
+    ForgetWhenLeft(navigator, entry)
 }
 
 /**
@@ -443,8 +504,19 @@ internal val Covered =
         .focusGroup()
         .focusProperties { onEnter = { cancelFocusChange() } }
 
-/** What an overlay does with touches: takes them all while [visible], none while it goes out. */
-private fun Modifier.overlayTouches(visible: Boolean): Modifier = then(if (visible) TouchBlocker else GoingOut)
+/**
+ * What an overlay does with touches: takes them all while [visible], none while it goes out, placed aside by
+ * [flownShift] where its media flies back.
+ */
+private fun Modifier.overlayTouches(
+    visible: Boolean,
+    flownShift: MediaPageShift?,
+): Modifier =
+    when {
+        visible -> then(TouchBlocker)
+        flownShift != null -> landingOut(flownShift)
+        else -> then(GoingOut)
+    }
 
 /**
  * An overlay going out: still drawn as it fades and its shared content shrinks back into the screen below, but out of

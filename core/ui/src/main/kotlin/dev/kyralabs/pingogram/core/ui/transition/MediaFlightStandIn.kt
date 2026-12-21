@@ -31,10 +31,10 @@ internal fun MediaFlightStandIn(
                 val still = flight.still
                 if (still != null) {
                     with(follower) {
-                        draw(flight) { picture ->
+                        draw(flight) { picture, alpha ->
                             translate(picture.left, picture.top) {
                                 scale(picture.width / still.width, picture.height / still.height, Offset.Zero) {
-                                    drawImage(still)
+                                    drawImage(still, alpha = alpha)
                                 }
                             }
                         }

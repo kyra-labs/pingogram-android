@@ -102,7 +102,11 @@ class MediaFlightStandInTest {
         composeRule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { block() } }
     }
 
-    private fun open() = launchFlight { flight.open({ bubble.shifted(origin) }, { viewer.shifted(origin) }, specs) }
+    private fun open() {
+        // The viewer's page is laid out and has no picture of its own yet, so the still stays until it hands over.
+        flight.page = MediaFlightPageNode(PAGE_MESSAGE)
+        launchFlight { flight.open({ bubble.shifted(origin) }, { viewer.shifted(origin) }, specs) }
+    }
 
     private fun close() = launchFlight { flight.close(specs) }
 
@@ -439,6 +443,7 @@ class MediaFlightStandInTest {
     }
 
     private companion object {
+        const val PAGE_MESSAGE = 7L
         const val TAG = "stand-in"
         const val BOX_WIDTH = 400
         const val BOX_HEIGHT = 800

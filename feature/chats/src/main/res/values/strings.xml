@@ -3,15 +3,13 @@
     <!-- Chat list (ChatListScreen) -->
     <!-- The Chats tab's title, in its header. -->
     <string name="chat_list_title">Chats</string>
-    <!-- The status line under the title, e.g. "12 unread · 3 mentions": [chat_list_status_unread], then
-         [chat_list_status_mentions]. -->
-    <string name="chat_list_status">%1$s · %2$s</string>
     <!-- Chats with unread messages, in the status line under the title. -->
     <plurals name="chat_list_status_unread">
         <item quantity="one">%d unread</item>
         <item quantity="other">%d unread</item>
     </plurals>
-    <!-- Chats where someone mentioned the user and they have not read it yet, in the status line under the title. -->
+    <!-- Chats where someone mentioned the user and they have not read it yet, on the header's Mentions & replies
+         chip. -->
     <plurals name="chat_list_status_mentions">
         <item quantity="one">%d mention</item>
         <item quantity="other">%d mentions</item>
@@ -329,12 +327,15 @@
     <string name="unanswered_dismiss">Dismiss %1$s</string>
     <!-- The Downloads page (REQUIREMENTS.md "Downloads"): the files the user downloaded with a tap, across chats. -->
     <string name="downloads_title">Downloads</string>
-    <!-- The Chats header's Downloads button, for its tooltip and screen readers: "Downloads, 3 files, 45%" -->
+    <!-- The Chats header's Downloads chip, for screen readers: "Downloads, 3 files, 45%" -->
     <string name="downloads_header_progress">%1$s, %2$s, %3$d%%</string>
     <!-- The same while no file's size is known yet: "Downloads, 3 files" -->
     <string name="downloads_header_files_only">%1$s, %2$s</string>
     <!-- The same for a few seconds after the last download ended: "Downloads, done" -->
     <string name="downloads_header_done">%1$s, done</string>
+    <!-- The Chats header's Downloads chip, as it shows: "Downloads, 45%"; %1$s: [downloads_title], %2$d: the
+         percentage. -->
+    <string name="downloads_chip_progress">%1$s, %2$d%%</string>
     <plurals name="downloads_header_files">
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>

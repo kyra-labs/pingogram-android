@@ -45,7 +45,7 @@ class ChatsPageScreenshotTest {
     @Test
     fun changedDark() = capture("changedDark", ThemeMode.Dark, changed)
 
-    /** The whole page, down to the Chat list group, with "Drafts button" off (`REQUIREMENTS.md` FR-X16). */
+    /** The whole page, down to the Chat list group, with "Drafts shortcut" off (`REQUIREMENTS.md` FR-X16). */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
     fun draftsButtonOffLight() =
@@ -55,7 +55,7 @@ class ChatsPageScreenshotTest {
             defaults.copy(chatList = ChatListSettings(showDraftsButton = false)),
         )
 
-    /** The whole page, down to the Chat list group, with "Unanswered button" off and its days dimmed (FR-X22). */
+    /** The whole page, down to the Chat list group, with "Unanswered shortcut" off and its days dimmed (FR-X22). */
     @Test
     @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
     fun unansweredOffLight() =

@@ -18,7 +18,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.nestedItemColors
 import kotlinx.collections.immutable.toImmutableList
 
 /**
- * Unanswered's rows (`REQUIREMENTS.md` FR-X22): "Unanswered button" for the Chats tab's header, then "Unanswered
+ * Unanswered's rows (`REQUIREMENTS.md` FR-X22): "Unanswered shortcut" for the Chats tab's header, then "Unanswered
  * after" with its days as [ChoiceRow]'s connected buttons, dimmed while the button is off: only it opens the page.
  */
 internal fun SettingsGroupScope.unansweredItems(

@@ -130,14 +130,14 @@ internal fun ChatListScreenTopBar(
  * Contacts and Settings), which [scrollBehavior] collapses as the list scrolls, in the layout phase. The folder tabs
  * float over the top of the list's sheet below it ([FolderTabs], owner decision 2026-11-13), collapsed or not.
  *
- * - **Expanded**: "Chats" in `displaySmallEmphasized`, and under it the status line ([StatusLine]: "12 unread · 3
- *   mentions" from [summary], read here alone, so a count changing recomposes nothing else), or while not connected
- *   the connection pill ([ConnectionPill]) in its place (`REQUIREMENTS.md` FR-L5).
+ * - **Expanded**: "Chats" in `displaySmallEmphasized`, and under it the status line ([StatusLine]: "12 unread" from
+ *   [summary], read here alone, so a count changing recomposes nothing else), or while not connected the connection
+ *   pill ([ConnectionPill]) in its place (`REQUIREMENTS.md` FR-L5); below them the Focus pill, then the shortcut chips
+ *   ([HeaderShortcutChips], owner decision 2026-12-21), the header as tall as they measure.
  * - **Collapsed**: "Chats" in `titleLargeEmphasized` on the dense bar's height (`sizes.denseTopAppBar`, §7); the
- *   status line goes, and while not connected one line says the connection's state.
- * - **Actions**: the archive while its row is hidden ([ChatListTopBarState.hiddenArchive]), Mentions & replies
- *   ([HeaderMentionsButton]), the proxy while one is on ([HeaderProxyButton]), search ([HeaderSearchButton]) and the
- *   signed-in user's avatar ([HeaderAccountButton]), from [actions].
+ *   status line and the chips go, and while not connected one line says the connection's state.
+ * - **Actions**: search ([HeaderSearchButton]) and the signed-in user's avatar ([HeaderAccountButton]), from
+ *   [actions], on both rows.
  *
  * The bar keeps the window margin ([windowMargin]): on medium and wider windows its title lines up with the rows'
  * content. In selection mode it shows how many chats are selected, with a button that clears the selection, no
@@ -169,6 +169,8 @@ internal fun ChatListTopBar(
     // Whether any of the expanded row shows: once the bar is collapsed, the pill there is hidden and its indicator
     // stops (`docs/PERFORMANCE.md` §4). Composes again only when that flips, not on every scrolled pixel.
     val expandedRowShows by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.collapsedFraction < 1f } }
+    val chips = remember { HeaderChipsRoom() }
+    val chipsRoom = headerChipsRoom(chips, shows = selectedCount == null)
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         // Behind the bar: what the user touches there stays the bar's.
         ConnectedAnnouncement(connection, Modifier.matchParentSize())
@@ -195,7 +197,7 @@ internal fun ChatListTopBar(
                             expandedRowShows = expandedRowShows,
                             focus = focus,
                             onCatchUp = { actions?.openCatchUp?.invoke() },
-                        )
+                        ) { HeaderShortcutChips(summary, state, actions, chips, onOpenArchive, onMarkAllMentionsRead) }
                     }
                 },
                 // The Catch-up chip's line (owner decision 2026-11-15), whether it shows or not, so nothing moves.
@@ -203,20 +205,11 @@ internal fun ChatListTopBar(
                 navigationIcon = { if (selectedCount != null) ClearSelectionButton(onClearSelection) },
                 actions = {
                     if (selectedCount == null) {
-                        state.hiddenArchive?.let { HiddenArchiveButton(it, onOpenArchive) }
-                        HeaderMentionsButton(summary, { actions?.openMentions?.invoke() }, onMarkAllMentionsRead)
-                        if (LocalChatSwipes.current.draftsButton) {
-                            HeaderDraftsButton(summary, onClick = { actions?.openDrafts?.invoke() })
-                        }
-                        HeaderUnansweredButton(summary, onClick = { actions?.openUnanswered?.invoke() })
-                        HeaderDownloadsButton(onClick = { actions?.openDownloads?.invoke() })
-                        // Just before search, so the buttons that come and go before it never move it.
-                        if (state.throughProxy) HeaderProxyButton(onClick = { actions?.openProxies?.invoke() })
                         HeaderSearchButton(actions)
                         HeaderAccountButton(summary, actions)
                     }
                 },
-                subtitleExtraHeight = pillRoom,
+                subtitleExtraHeight = pillRoom + chipsRoom.value,
             )
         }
     }
@@ -311,46 +304,8 @@ private fun SelectionTitle(
 }
 
 /**
- * The archive while its row is hidden: a [TopBarAction] with the archive symbol, its unread chats in a `secondary`
- * badge, muted beside the chats' `primary` ones as the row's is. Screen readers hear "Archived chats, 2 unread chats".
- */
-@Composable
-private fun HiddenArchiveButton(
-    archive: ArchiveEntry,
-    onClick: () -> Unit,
-) {
-    val title = stringResource(R.string.chat_list_archived_chats)
-    val resources = LocalResources.current
-    val count = archive.unreadCount
-    TopBarAction(
-        label = title,
-        onClick = onClick,
-        description = {
-            if (count > 0) {
-                val unread = resources.getQuantityString(R.plurals.chat_list_a11y_unread_chats, count, count)
-                resources.getString(R.string.chat_list_a11y_tab, title, unread)
-            } else {
-                title
-            }
-        },
-        badge = {
-            if (count > 0) {
-                // Muted, as the archive row's badge, on the button's secondaryContainer as on a selected row.
-                val (container, content) =
-                    MaterialTheme.colorScheme.unreadBadgeColors(muted = true, onSelectedRow = true)
-                Badge(containerColor = container, contentColor = content) { Text(unreadCountText(count)) }
-            }
-        },
-    ) { Icon(painterResource(UiR.drawable.ic_archive), contentDescription = null) }
-}
-
-/**
  * An action of a top bar: a `FilledTonalIconButton` showing [icon], named [label] in its plain tooltip (on a long
- * press or hover) and for screen readers, or by [description] for them, built only when they read it. A [badge] sits
- * over the button's top end, inside its 48 dp but not inside the button, which clips its content to its shape; its
- * text grows with the font up to [BADGE_MAX_FONT_SCALE] only, so at large fonts it neither hides the icon nor leaves
- * the window. Screen readers hear what it counts in the [description], and what a tap does in [clickLabel], where
- * the label alone does not say it.
+ * press or hover) and for screen readers.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -358,55 +313,22 @@ internal fun TopBarAction(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    description: (() -> String)? = null,
-    clickLabel: String? = null,
-    onLongClick: (() -> Unit)? = null,
-    customActions: (() -> List<CustomAccessibilityAction>)? = null,
-    badge: (@Composable () -> Unit)? = null,
     icon: @Composable () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
-        enableUserInput = onLongClick == null,
     ) {
         // 48 dp tonal circles (docs/DESIGN_SYSTEM.md §13.2).
-        val size = tabHeaderActionSize()
-        Box(modifier.longPressAction(onLongClick, haptics)) {
-            FilledTonalIconButton(
-                onClick = onClick,
-                modifier =
-                    Modifier
-                        .size(size)
-                        .semantics {
-                            contentDescription = description?.invoke() ?: label
-                            if (clickLabel != null) {
-                                this.onClick(label = clickLabel) {
-                                    onClick()
-                                    true
-                                }
-                            }
-                            val extra = customActions?.invoke().orEmpty()
-                            if (extra.isNotEmpty()) this.customActions = extra
-                        },
-                shapes = IconButtonDefaults.shapes(),
-                content = icon,
-            )
-            if (badge != null) {
-                Box(Modifier.align(Alignment.TopEnd).clearAndSetSemantics {}) {
-                    val density = LocalDensity.current
-                    val capped = Density(density.density, density.fontScale.coerceAtMost(BADGE_MAX_FONT_SCALE))
-                    CompositionLocalProvider(LocalDensity provides capped, content = badge)
-                }
-            }
-        }
+        FilledTonalIconButton(
+            onClick = onClick,
+            modifier = modifier.size(tabHeaderActionSize()).semantics { contentDescription = label },
+            shapes = IconButtonDefaults.shapes(),
+            content = icon,
+        )
     }
 }
-
-/** The largest font scale a [TopBarAction]'s badge follows, where it still leaves the button's icon to be seen. */
-private const val BADGE_MAX_FONT_SCALE = 1.3f
 
 /** Leaves selection mode, in the top bar's navigation slot. */
 @Composable
