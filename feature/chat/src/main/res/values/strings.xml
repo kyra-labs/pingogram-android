@@ -430,6 +430,12 @@
     <string name="attach_item_file">File %1$s</string>
     <!-- The remove button of an item of the preview: %1$s is the item, "Photo 2 of 3" or a file's name. -->
     <string name="attach_remove">Remove %1$s</string>
+    <!-- The edit button of a photo of the preview, which opens the photo editor: %1$s is the item, "Photo 2 of 3". -->
+    <string name="attach_edit">Edit %1$s</string>
+    <!-- The mark on a photo of the preview edited in the photo editor. -->
+    <string name="attach_edited">Edited</string>
+    <!-- Screen readers: an edited photo of the preview. %1$s is the item, "Photo 2 of 3". -->
+    <string name="attach_item_edited">%1$s, edited</string>
     <!-- The button over a photo, video or file being sent that stops sending it. -->
     <string name="attach_cancel_upload">Cancel upload</string>
 
