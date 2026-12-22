@@ -3,12 +3,20 @@ package dev.kyralabs.pingogram.feature.media.ui
 import android.app.Application
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase.Opening
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
+import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.preview.MediaPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
@@ -67,6 +75,59 @@ class MediaViewerNeighbourFramesTest : MediaViewerFlightScene() {
             held()
         }
 
+    /**
+     * What one frame shows while the pager is moved: the flight's phase, the pages that hold their content, and how
+     * far right the opened page is, null once it left the window. Its place tells that the older page is in view
+     * even while that page composes nothing.
+     */
+    private data class Turning(
+        val phase: MediaFlightPhase?,
+        val held: List<String>,
+        val shownLeft: Float?,
+    )
+
+    private fun turning(): Turning {
+        val shown =
+            composeRule
+                .onAllNodes(hasContentDescription("$SHOWN, ", substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .singleOrNull()
+        return Turning(flight.phase, held(), shown?.positionInRoot?.x)
+    }
+
+    private fun openUntilPlaced() {
+        openViewer()
+        repeat(PLACED_FRAME) { frame() }
+        assertEquals(MediaFlightPhase.Opening, flight.phase)
+        assertEquals(listOf(SHOWN), held())
+    }
+
+    /** Records each frame until the media rests open, and a few after it. */
+    private fun recordToRest(): List<Turning> {
+        val record = mutableListOf<Turning>()
+        do {
+            frame()
+            record += turning()
+        } while (flight.phase != MediaFlightPhase.Open && record.size < MAX_FRAMES)
+        assertEquals("the flight did not open: $record", MediaFlightPhase.Open, flight.phase)
+        repeat(FRAMES_AFTER_REST) {
+            frame()
+            record += turning()
+        }
+        return record
+    }
+
+    /** From the first frame with the older page in view, or holding its content if sooner, it holds it for good. */
+    private fun assertOlderPageHeldFromInView(record: List<Turning>) {
+        val inView = with(composeRule.density) { IN_VIEW.toPx() }
+        val from = record.indexOfFirst { BEFORE in it.held || it.shownLeft == null || it.shownLeft > inView }
+        assertTrue("the older page never came into view: $record", from >= 0)
+        assertEquals("it came into view only once the flight was over: $record", Opening, record[from].phase)
+        record.drop(from).forEachIndexed { index, turning ->
+            assertTrue("the older page is empty in frame ${from + index + 1}: $record", BEFORE in turning.held)
+        }
+    }
+
     /** The record from the first frame with more than the shown page. */
     private fun List<List<String>>.fromFirstNeighbour() = dropWhile { it.size <= 1 }
 
@@ -96,6 +157,39 @@ class MediaViewerNeighbourFramesTest : MediaViewerFlightScene() {
             listOf(listOf(SHOWN, AFTER), listOf(BEFORE, SHOWN, AFTER)),
             record.fromFirstNeighbour().take(2),
         )
+    }
+
+    @Test
+    fun `an older page dragged into view while the media flies holds its content from then on`() {
+        show(middle)
+        openUntilPlaced()
+
+        composeRule.onRoot().performTouchInput {
+            down(center)
+            moveBy(Offset(width * DRAGGED, 0f))
+        }
+        val record = recordToRest()
+
+        assertOlderPageHeldFromInView(record)
+        assertEquals("not every page at the end: $record", KINDS, record.last().held)
+    }
+
+    @Test
+    fun `an older page turned to while the media flies holds its content from then on`() {
+        show(middle)
+        openUntilPlaced()
+        val label = composeRule.activity.getString(R.string.media_show_older)
+        val action =
+            composeRule
+                .onNode(hasContentDescription("$SHOWN, ", substring = true))
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+                .single { it.label == label }
+
+        composeRule.runOnUiThread { action.action() }
+        val record = recordToRest()
+
+        assertOlderPageHeldFromInView(record)
     }
 
     @Test
@@ -172,5 +266,11 @@ class MediaViewerNeighbourFramesTest : MediaViewerFlightScene() {
         const val PLACED_FRAME = 3
         const val FRAMES_AFTER_REST = 6
         const val LAST_PAGE_FRAMES = 2
+
+        /** Of the pager's width: the older page is well in view, the opened one still is. */
+        const val DRAGGED = 0.4f
+
+        /** More than the gap between two pages: the opened one this far right shows the older one beside it. */
+        val IN_VIEW = 32.dp
     }
 }

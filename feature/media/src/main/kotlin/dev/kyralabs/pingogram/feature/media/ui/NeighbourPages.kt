@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.media.ui
 
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -53,12 +54,27 @@ internal fun rememberNeighbourPages(): Int {
     }
 }
 
-/** Whether [page] waits for its frame: it is before the shown page, [current], and [neighbours] are not both in. */
+/**
+ * Whether a page waits a frame for its content: one before the shown page ([before]), in the frame the page after
+ * got its own ([neighbours] is 1), that never had its content and that no scroll is bringing into view. Until then
+ * only a swipe or a page turn composes a page beside the shown one, and it gets its content at once and keeps it.
+ */
+@Composable
 internal fun pageWaits(
     neighbours: Int,
-    page: Int,
-    current: Int,
-): Boolean = neighbours < BOTH_NEIGHBOURS && page < current
+    before: Boolean,
+    pagerState: PagerState,
+): Boolean {
+    val content = remember { PageContent() }
+    val waits = before && neighbours == 1 && !content.had && !pagerState.isScrollInProgress
+    if (!waits) content.had = true
+    return waits
+}
+
+/** Whether a page has [had] its content, which it then keeps. */
+private class PageContent {
+    var had = false
+}
 
 /** [rememberNeighbourPages] with both neighbouring pages holding their content. */
 private const val BOTH_NEIGHBOURS = 2

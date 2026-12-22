@@ -143,7 +143,8 @@ On the tap, in the input handler:
   first state, so the pager has its list from the start. "2 of 14" is in the first state only where the loaded
   history holds the whole chat; otherwise it arrives with TDLib's local count, asked for without the server. The two
   neighbouring pages are composed once the media rests open, each in a frame of its own (the one after the shown
-  page first), and stay composed from then on; a swipe before that composes the page it turns to. TDLib's fuller answer may still extend the list at its ends later.
+  page first), and stay composed from then on; a swipe before that composes the page it turns to. TDLib's fuller
+  answer may still extend the list at its ends later.
 
   Amended 2026-12-22 (owner decision): as accepted, the position also came "with the first state, so the pager has
   its list from the start and "2 of 14" is in the top bar when it first draws". The loaded history gives the total

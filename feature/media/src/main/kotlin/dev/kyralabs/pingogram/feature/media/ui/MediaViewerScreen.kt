@@ -377,8 +377,8 @@ private fun MediaPager(
         userScrollEnabled = !zoomed,
         key = { index -> content.items[index].messageId },
     ) { page ->
-        // The page before the shown one waits a frame for the one after it: a swipe takes longer than that.
-        if (pageWaits(neighbours, page, content.currentIndex)) return@HorizontalPager
+        // Composed ahead as the media rests, the page before the shown one waits a frame for the one after it.
+        if (pageWaits(neighbours, before = page < content.currentIndex, pagerState)) return@HorizontalPager
         val item = content.items[page]
         val isShown = item.messageId == shownId
         val pageZoom = zoom.takeIf { isShown && item.media is ViewerMedia.Image && !item.isHidden }
