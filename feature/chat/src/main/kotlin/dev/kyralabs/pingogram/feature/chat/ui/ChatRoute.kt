@@ -600,7 +600,10 @@ internal fun ChatEffects(
                     }
 
                     is ChatEffect.OpenPhotoEditor -> {
-                        openPhotoEditor?.invoke(effect.path, effect.requestKey, effect.previous)
+                        openPhotoEditor?.let { open ->
+                            keepConversationsWhileCovered()
+                            open(effect.path, effect.requestKey, effect.previous)
+                        }
                         ""
                     }
 

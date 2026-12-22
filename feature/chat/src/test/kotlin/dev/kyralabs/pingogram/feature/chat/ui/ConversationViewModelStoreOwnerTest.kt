@@ -135,6 +135,49 @@ class ConversationViewModelStoreOwnerTest {
         assertTrue("The new view models cleared", probes.last().clearedInFrame == null)
     }
 
+    @Test
+    fun `covered by the photo editor, its view models are kept, and are its own again once it is back`() {
+        val lifecycle = TestLifecycle()
+        setContent(lifecycle)
+        val probe = probes.single()
+
+        cover(lifecycle)
+        assertEquals("Cleared while covered", null, probe.clearedInFrame)
+        uncover(lifecycle)
+        assertSame("Back with new view models", probe, probes.last())
+        assertEquals("Cleared once back", null, probe.clearedInFrame)
+
+        shown = false
+        composeRule.waitForIdle()
+        assertEquals("Not cleared once it left for good, or cleared in a frame", false, probe.clearedInFrame)
+    }
+
+    @Test
+    fun `covered by the photo editor, view models its screen no longer shows are cleared once it is back`() {
+        val lifecycle = TestLifecycle()
+        setContent(lifecycle)
+        val first = probes.single()
+
+        cover(lifecycle)
+        generation++
+        uncover(lifecycle)
+
+        assertNotSame("Another conversation with the old view models", first, probes.last())
+        assertEquals("The old view models not cleared, or cleared in a frame", false, first.clearedInFrame)
+        assertEquals("The new view models cleared", null, probes.last().clearedInFrame)
+    }
+
+    @Test
+    fun `left after a photo editor that closed before covering it, its view models are cleared`() {
+        setContent(TestLifecycle())
+        composeRule.runOnIdle { keepConversationsWhileCovered() }
+
+        shown = false
+        composeRule.waitForIdle()
+
+        assertEquals("Not cleared, or cleared in a frame", false, probes.single().clearedInFrame)
+    }
+
     private fun setContent(
         lifecycle: LifecycleOwner? = null,
         idle: Boolean = true,
@@ -183,6 +226,23 @@ class ConversationViewModelStoreOwnerTest {
         }
         check(disposals > 0) { "Not disposed of within $HIDING_FRAMES frames" }
         check(probe.clearedInFrame != true) { "Cleared in the frame that disposed of it" }
+    }
+
+    /** The photo editor opens over the content, whose entry it stops and whose composition it then disposes of. */
+    private fun cover(lifecycle: TestLifecycle) {
+        composeRule.runOnIdle {
+            keepConversationsWhileCovered()
+            lifecycle.registry.currentState = Lifecycle.State.CREATED
+        }
+        shown = false
+        composeRule.waitForIdle()
+    }
+
+    private fun uncover(lifecycle: TestLifecycle) {
+        composeRule.runOnIdle { lifecycle.registry.currentState = Lifecycle.State.STARTED }
+        shown = true
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
     }
 
     private fun show(shown: Boolean) {
