@@ -114,16 +114,21 @@ sealed interface PreviewItem {
 
     /**
      * Ready to send as [attachment]: a photo [edited] in the photo editor is that edit applied to its unedited copy,
-     * which is kept so that editing again starts from it; the edit being applied ([isApplying]) holds the preview.
+     * which is kept so that editing again starts from it. An edit handed back is [unapplied] while it is being applied
+     * ([isApplying]), which holds the preview, and stays so when that failed: editing again starts from it then.
      */
     data class Ready(
         override val key: Long,
         val attachment: Attachment,
         val edited: EditedPhoto? = null,
         val isApplying: Boolean = false,
+        val unapplied: PhotoEdit? = null,
     ) : PreviewItem {
         /** The photo the editor opens on: the unedited copy; null for what is not a photo. */
         val unedited: Attachment.Photo? get() = edited?.source ?: attachment as? Attachment.Photo
+
+        /** The edit the editor opens with: the last one handed back; null for a photo never edited. */
+        val lastEdit: PhotoEdit? get() = unapplied ?: edited?.edit
     }
 }
 

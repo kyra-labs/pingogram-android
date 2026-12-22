@@ -55,7 +55,8 @@ import kotlinx.coroutines.launch
  * - **Editing a photo** ([editPhoto], `docs/adr/0054-photo-editor.md`): the photo editor opens on the photo's
  *   unedited copy, from its previous edit; the edit it hands back ([photoEdited]) is applied to that copy as a new
  *   photo, which is what shows and is sent, the copy kept so that editing again starts from it. One that cannot be
- *   applied is a snackbar, the photo as it was. Sent without compression, the original gets the same edit.
+ *   applied is a snackbar, the photo as it was, and editing again starts from it. Sent without compression, the
+ *   original gets the edit the photo shows.
  * - **Replacing media** ([pickReplacement], `REQUIREMENTS.md` FR-C6): content picked to replace the media of a message
  *   being edited opens in a preview of its own, one item without a caption (the edit's text is the caption), which
  *   [takeReplacement] hands over once ready, its copy then the taker's.
@@ -63,7 +64,7 @@ import kotlinx.coroutines.launch
  *   ([photoTaken]); not taken, the file is deleted.
  * - **Process death**: the preview's ready attachments with their edits, the caption, the poll form and the camera's
  *   file are kept in [savedState]; items still being prepared are dropped, as their picker's grant does not survive,
- *   and an edit being applied is lost.
+ *   and an edit that was being applied is kept as one that could not be.
  *
  * Runs in [scope], the view model's, on the main thread like the text fields, keeping the caption and the poll form
  * in [savedState] from [start] on. [release] deletes what was never sent when the conversation is left.
@@ -95,7 +96,7 @@ internal class ChatAttachments(
     private val mutablePreview =
         MutableStateFlow(
             savedState.restoredPreview(repository::discard)?.let { (kind, items) ->
-                val ready = items.map { (attachment, edited) -> PreviewItem.Ready(nextKey++, attachment, edited) }
+                val ready = items.map { it.copy(key = nextKey++) }
                 PreviewDraft(
                     kind,
                     ready.toPersistentList(),
@@ -242,7 +243,8 @@ internal class ChatAttachments(
 
     /**
      * Opens the photo editor on photo item [key] ([ChatEffect.OpenPhotoEditor]): on its unedited copy, from its
-     * previous edit if it has one. Not for an item whose edit is being applied, nor in a replacement's preview.
+     * previous edit if it has one, also one that could not be applied. Not for an item whose edit is being applied, nor
+     * in a replacement's preview.
      */
     fun editPhoto(key: Long) {
         val draft = mutablePreview.value?.takeIf { it.replacing == null }
@@ -251,14 +253,14 @@ internal class ChatAttachments(
         if (draft == null || item == null || photo == null) return
         val requestKey = EDIT_REQUEST_PREFIX + photo.path
         setPreview(draft.copy(editing = requestKey))
-        onEffect(ChatEffect.OpenPhotoEditor(photo.path, requestKey, item.edited?.edit))
+        onEffect(ChatEffect.OpenPhotoEditor(photo.path, requestKey, item.lastEdit))
     }
 
     /**
      * The photo editor opened with [requestKey] handed back [edit]: applied to the photo's unedited copy as a new
      * photo, in place of the one shown, whose copy is deleted; an edit that changes nothing takes the photo back to
-     * its copy. One that cannot be applied is a snackbar, the photo as it was. Nothing for an editor this preview did
-     * not open, or a photo removed meanwhile.
+     * its copy. One that cannot be applied is a snackbar, the photo as it was and the edit kept for the next opening.
+     * Nothing for an editor this preview did not open, or a photo removed meanwhile.
      */
     fun photoEdited(
         requestKey: String,
@@ -269,16 +271,20 @@ internal class ChatAttachments(
         val path = requestKey.removePrefix(EDIT_REQUEST_PREFIX)
         val item = draft.items.firstOrNull { (it as? PreviewItem.Ready)?.unedited?.path == path } as? PreviewItem.Ready
         val source = item?.unedited
-        // Unchanged: PhotoEdit() is the unedited photo.
-        if (item == null || source == null || edit == (item.edited?.edit ?: PhotoEdit())) return
+        if (item == null || source == null) return
         when {
+            // What the photo shows already: PhotoEdit() is the unedited photo.
+            edit == (item.edited?.edit ?: PhotoEdit()) -> {
+                replace(item.key) { it.copy(unapplied = null) }
+            }
+
             edit.isIdentity -> {
                 repository.discard(listOf(item.attachment))
-                replace(item.key) { it.copy(attachment = source, edited = null) }
+                replace(item.key) { PreviewItem.Ready(it.key, source) }
             }
 
             else -> {
-                replace(item.key) { it.copy(isApplying = true) }
+                replace(item.key) { it.copy(isApplying = true, unapplied = edit) }
                 track(scope.launch { applied(item.key, source, edit, repository.edit(source, edit)) })
             }
         }
@@ -617,8 +623,9 @@ internal class ChatAttachments(
 
     /**
      * [edit] was applied to [source], photo item [key]'s unedited copy, as [result]: the item shows the new photo,
-     * the one it showed deleted, or it shows as it was with a snackbar. A removed item, or a closed preview, deletes
-     * the new photo instead.
+     * the one it showed deleted, or it shows as it was with a snackbar, [edit] still its [PreviewItem.Ready.unapplied].
+     * A removed item, or a closed preview, deletes the new photo instead, and says nothing of a failure: removing it
+     * deleted the copy being read.
      */
     private fun applied(
         key: Long,
@@ -629,8 +636,10 @@ internal class ChatAttachments(
         val item = mutablePreview.value?.ready(key)
         when (result) {
             is Outcome.Failure -> {
-                onEffect(ChatEffect.ShowError(result.error))
-                if (item != null) replace(key) { it.copy(isApplying = false) }
+                if (item != null) {
+                    onEffect(ChatEffect.ShowError(result.error))
+                    replace(key) { it.copy(isApplying = false) }
+                }
             }
 
             is Outcome.Success -> {

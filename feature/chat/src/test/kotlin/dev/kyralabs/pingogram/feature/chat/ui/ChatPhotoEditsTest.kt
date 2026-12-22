@@ -19,6 +19,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.attach.PreviewItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -115,7 +116,7 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
         }
 
     @Test
-    fun `the preview waits while an edit is applied, and one that fails says so, the photo as it was`() =
+    fun `the preview waits while an edit is applied, and one that fails says so, the photo as it was, edit kept`() =
         runViewModelTest {
             val applied = CompletableDeferred<Outcome<Attachment.Photo>>()
             attachments.onEdit = { _, _ -> applied.await() }
@@ -134,10 +135,70 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
                 assertEquals(ChatEffect.ShowError(DomainError.PhotoEditFailed), expectMostRecentItem())
             }
             assertEquals(
-                PreviewItem.Ready(viewModel.previewItems.first().key, photo("a")),
+                PreviewItem.Ready(viewModel.previewItems.first().key, photo("a"), unapplied = TURNED),
                 viewModel.previewItems.first(),
             )
             assertTrue(viewModel.preview!!.isReady)
+        }
+
+    @Test
+    fun `after an edit that could not be applied, edit opens on it again, and done tries it again`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            editedA(viewModel)
+            val first = viewModel.previewItems.first()
+            val applying = attachments.onEdit
+            attachments.onEdit = { _, _ -> Outcome.Failure(DomainError.PhotoEditFailed) }
+            send(viewModel, ChatEvent.EditPhoto(first.key))
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, FLIPPED))
+            assertEquals(first.copy(unapplied = FLIPPED), viewModel.previewItems.first())
+
+            attachments.onEdit = applying
+            viewModel.effects.test {
+                send(viewModel, ChatEvent.EditPhoto(first.key))
+                assertEquals(ChatEffect.OpenPhotoEditor(photo("a").path, KEY_A, FLIPPED), expectMostRecentItem())
+            }
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, FLIPPED))
+
+            val again = viewModel.previewItems.first()
+            assertEquals(EditedPhoto(photo("a"), FLIPPED), again.edited)
+            assertNull(again.unapplied)
+            assertEquals(listOf(first.attachment), attachments.discarded)
+        }
+
+    @Test
+    fun `going back to what the photo shows drops the edit that could not be applied`() =
+        runViewModelTest {
+            attachments.onEdit = { _, _ -> Outcome.Failure(DomainError.PhotoEditFailed) }
+            val viewModel = privateChat()
+            editedA(viewModel)
+            val key = viewModel.previewItems.first().key
+
+            send(viewModel, ChatEvent.EditPhoto(key))
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, PhotoEdit()))
+
+            assertEquals(PreviewItem.Ready(key, photo("a")), viewModel.previewItems.first())
+            assertTrue(attachments.discarded.isEmpty())
+        }
+
+    @Test
+    fun `an edit that fails for a photo removed meanwhile says nothing`() =
+        runViewModelTest {
+            val applied = CompletableDeferred<Outcome<Attachment.Photo>>()
+            attachments.onEdit = { _, _ -> applied.await() }
+            val viewModel = privateChat()
+            editedA(viewModel)
+
+            viewModel.effects.test {
+                // The editor's opening.
+                expectMostRecentItem()
+                send(viewModel, ChatEvent.RemoveAttachment(viewModel.previewItems.first().key))
+                applied.complete(Outcome.Failure(DomainError.PhotoInvalid))
+                runCurrent()
+
+                expectNoEvents()
+            }
+            assertEquals(listOf(photo("b")), viewModel.previewItems.map { it.attachment })
         }
 
     @Test
@@ -217,12 +278,29 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `after a process death an edit that was being applied is there to edit again`() =
+        runViewModelTest {
+            val handle = SavedStateHandle()
+            attachments.onEdit = { _, _ -> awaitCancellation() }
+            editedA(privateChat(handle = handle))
+
+            val restored = privateChat(handle = handle)
+
+            assertEquals(PreviewItem.Ready(0, photo("a"), unapplied = TURNED), restored.previewItems.first())
+            assertTrue(restored.preview!!.isReady)
+        }
+
+    @Test
     fun `an edit too large for the saved state comes back as a plain photo, its unedited copy deleted`() =
         runViewModelTest {
             val handle = SavedStateHandle()
             val viewModel = privateChat(handle = handle)
             val drawn = PhotoEdit(strokes = persistentListOf(PhotoStroke(StrokeTool.Pen, 0, 0.01f, FloatArray(8_200))))
             editedA(viewModel, drawn)
+            // An edit of the unedited copy, which goes with it.
+            attachments.onEdit = { _, _ -> Outcome.Failure(DomainError.PhotoEditFailed) }
+            send(viewModel, ChatEvent.EditPhoto(viewModel.previewItems.first().key))
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, TURNED))
 
             val restored = privateChat(handle = handle)
 
