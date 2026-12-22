@@ -24,13 +24,15 @@ data class MediaFlightCorners(
 /**
  * One end of a media's flight between its bubble and the viewer, in the window's pixels: the whole [picture]'s
  * rectangle, and the part of it that shows ([visible]) under [corners]. A bubble that crops its picture has a
- * [picture] larger than its [visible] box; the viewer shows all of it.
+ * [picture] larger than its [visible] box; the viewer shows all of it. [dim] is how much of its brightness this end
+ * takes from the picture (a bubble in dark theme).
  */
 @Immutable
 data class MediaFlightEnd(
     val picture: Rect,
     val visible: Rect = picture,
     val corners: MediaFlightCorners = MediaFlightCorners.Square,
+    val dim: Float = 0f,
 )
 
 /**

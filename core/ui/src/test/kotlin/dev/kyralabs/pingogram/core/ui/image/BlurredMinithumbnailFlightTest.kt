@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.InspectableValue
@@ -15,10 +16,14 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
+import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -59,15 +64,27 @@ class BlurredMinithumbnailFlightTest {
     private val flight = MediaFlight()
     private val minithumbnail = minithumbnail()
 
-    private fun show(provided: MediaFlight?) {
+    /** The dim the theme gave the last composition. */
+    private var themeDim = 0f
+
+    private fun show(
+        provided: MediaFlight?,
+        themeMode: ThemeMode = ThemeMode.Light,
+        filtered: Boolean = false,
+    ) {
         composeRule.setContent {
-            CompositionLocalProvider(LocalMediaFlight provides provided) {
-                Box(Modifier.size(BOX_SIZE.dp).mediaOrigin(ID, RoundedCornerShape(8.dp))) {
-                    BlurredMinithumbnail(
-                        minithumbnail,
-                        fallback = ComposeColor.Gray,
-                        modifier = Modifier.size(BOX_SIZE.dp).testTag(TAG),
-                    )
+            PingogramTheme(themeMode = themeMode, dynamicColor = false) {
+                themeDim = MaterialTheme.pingogramColors.mediaDim
+                val filter = if (filtered) MaterialTheme.pingogramColors.mediaColorFilter else null
+                CompositionLocalProvider(LocalMediaFlight provides provided) {
+                    Box(Modifier.size(BOX_SIZE.dp).mediaOrigin(ID, RoundedCornerShape(8.dp))) {
+                        BlurredMinithumbnail(
+                            minithumbnail,
+                            fallback = ComposeColor.Gray,
+                            modifier = Modifier.size(BOX_SIZE.dp).testTag(TAG),
+                            colorFilter = filter,
+                        )
+                    }
                 }
             }
         }
@@ -101,6 +118,28 @@ class BlurredMinithumbnailFlightTest {
         show(provided = flight)
 
         assertSame(blurredMinithumbnail(minithumbnail), flight.originPicture(KEY))
+    }
+
+    @Test
+    fun `in dark theme a filtered minithumbnail tells the flight how much it is dimmed`() {
+        show(provided = flight, themeMode = ThemeMode.Dark, filtered = true)
+
+        assertTrue("the dark theme dims nothing", themeDim > 0f)
+        assertEquals(themeDim, checkNotNull(flight.origin(KEY)).dim, 0f)
+    }
+
+    @Test
+    fun `in dark theme a minithumbnail drawn without a filter tells the flight of no dim`() {
+        show(provided = flight, themeMode = ThemeMode.Dark, filtered = false)
+
+        assertEquals(0f, checkNotNull(flight.origin(KEY)).dim, 0f)
+    }
+
+    @Test
+    fun `in light theme a minithumbnail tells the flight of no dim`() {
+        show(provided = flight, themeMode = ThemeMode.Light, filtered = true)
+
+        assertEquals(0f, checkNotNull(flight.origin(KEY)).dim, 0f)
     }
 
     private fun minithumbnail(): Minithumbnail {
