@@ -65,6 +65,7 @@ import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPagePicture
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import dev.kyralabs.pingogram.ui.ActivityRegistration
+import dev.kyralabs.pingogram.ui.RecompositionCounter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -442,6 +443,29 @@ class OverlayFlightTest : OverlayFlightScaffold() {
     }
 
     @Test
+    fun `the scrim's going on the way back composes nothing in the host`() {
+        setContent()
+        open()
+        frames { flight.phase == MediaFlightPhase.Open }
+        val counter = RecompositionCounter()
+        counter.start()
+
+        pop()
+        val seen = mutableListOf<String>()
+        var hostAsUncovered: List<String>? = null
+        while (flight.phase != MediaFlightPhase.Idle && seen.size < MAX_FRAMES) {
+            val before = flight.uncovered
+            counter.reset()
+            frame()
+            val host = counter.recomposedOwn.filter { OVERLAY_HOST in it }
+            seen += "uncovered ${flight.uncovered} host ${host.size}"
+            if (!before && flight.uncovered) hostAsUncovered = host
+        }
+
+        assertEquals("the host composed in the frame the scrim went: $seen", emptyList<String>(), hostAsUncovered)
+    }
+
+    @Test
     fun `an overlay for the same message id of another chat comes in with no flight`() {
         setContent()
 
@@ -480,3 +504,6 @@ class OverlayFlightTest : OverlayFlightScaffold() {
 
 /** Composed and applied in frame 1 (it exists, unplaced), measured ahead in frame 2, placed in frame 3. */
 private const val CONTENT_PLACED_FRAME = 3
+
+/** The overlays' host and its own lambdas, as the composition counter names them. */
+private const val OVERLAY_HOST = "OverlayNavigatorKt"

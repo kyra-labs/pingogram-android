@@ -254,12 +254,7 @@ fun OverlayHost(
     // What each overlay says of the screen below; the top one's decides whether it is placed.
     val covers = remember { OverlayCovers() }
     val topCover = backStack.lastOrNull()?.let(covers::of)
-    val outer = LocalAnimationsPaused.current
-    val overlaid = rememberUpdatedState(shown.isNotEmpty())
-    // The one overlay left is a viewer whose media flies back with the scrim gone: the screen below plays again
-    // from then, not from the spring's rest.
-    val uncovered = rememberUpdatedState(shown.size == 1 && flight?.uncovered == true)
-    val paused = remember(outer) { { (overlaid.value && !uncovered.value) || outer() } }
+    val paused = rememberBelowPaused(overlays = shown.size, flight)
     // The one overlay the flight carried in keeps the screen below placed under it.
     val flown = backStack.singleOrNull()?.takeIf { flight != null }
     HoldBarInsets(overlaid = shown.isNotEmpty())
