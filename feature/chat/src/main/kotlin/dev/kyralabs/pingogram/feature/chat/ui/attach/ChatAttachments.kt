@@ -15,6 +15,7 @@ import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
+import dev.kyralabs.pingogram.core.ui.trace.PhotoEditorTrace
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
@@ -251,6 +252,7 @@ internal class ChatAttachments(
         val item = draft?.ready(key)?.takeUnless { it.isApplying }
         val photo = item?.unedited
         if (draft == null || item == null || photo == null) return
+        PhotoEditorTrace.begin()
         val requestKey = EDIT_REQUEST_PREFIX + photo.path
         setPreview(draft.copy(editing = requestKey))
         onEffect(ChatEffect.OpenPhotoEditor(photo.path, requestKey, item.lastEdit))
