@@ -471,6 +471,14 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Nothing fades in at a start, where nothing was on screen before to fade from: the floating navigation bar, its New
   chat button and the selected tab's icon are in place in the shell's first frame with a tab. Their fades drew three
   offscreen layers (`flush layers`) in every start (`PingogramNavigationBarTest`).
+- The chats fade in over the loading list without a buffer of the list's size, for either side (`feature:chats`'
+  `ListCrossfade`). `AnimatedContent`'s own `fadeIn` and `fadeOut` cannot do that: they put the alpha on a layer of
+  their own and offer no compositing strategy, so any fade under 1 draws the content into a buffer first, an empty one
+  too. In the cold start trace of 2026-12-21 (S24 Ultra, `main` at `b2c46cdf3`) that was two layers of 1440×2322,
+  about 14 MB each, which the renderer still held once the start was over (`docs/adr/0055-idle-chat-list-memory-budget.md`).
+  `ListCrossfade` runs the same springs on a layer with `CompositingStrategy.ModulateAlpha`. Use it only where a
+  content's overlapping drawings share a color, as what a drawing covers shows through it on the way: an empty or
+  failed list, with its illustration, keeps the buffer (`ChatListStartFadeTest`, `ListCrossfadeTest`).
 - No path clips on scrolling content: the GPU clips rects and round rects analytically but turns a path into a mask
   on every draw. A group's, channel's, Saved Messages' or community's avatar photo is cut to its polygon once, off the
   main thread, and kept in Coil's memory cache as a hardware bitmap (`AvatarMask`), then drawn unclipped; circles and

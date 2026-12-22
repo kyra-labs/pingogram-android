@@ -17,7 +17,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
-import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.feature.chats.R
 
 /**
@@ -64,12 +63,19 @@ private fun FolderListCrossfade(
     shown: Any,
     current: State<FolderListArgs>,
 ) {
-    // Loading, empty, error and the chats crossfade into each other (audit MM-06); new chats in the list do not.
-    StateCrossfade(targetState = shown, contentKey = { it::class }, label = "chatListContent") { shown ->
+    // Loading, empty, error and the chats crossfade into each other (audit MM-06); new chats in the list do not. The
+    // rows draw opaque containers in the screen's own color, so they fade alike without a buffer (folderSlide); the
+    // drawings of an empty or failed list's illustration would show through each other.
+    ListCrossfade(
+        targetState = shown,
+        contentKey = { it::class },
+        fadesAsOne = { it is ChatListContent.Empty || it is ChatListContent.Error },
+        label = "chatListContent",
+    ) { shown, fade ->
         val args = current.value
         val state = args.state
         val onEvent = args.onEvent
-        val modifier = args.modifier
+        val modifier = fade.then(args.modifier)
         val contentPadding = args.contentPadding
         when (shown) {
             ChatListContent.Loading -> {
