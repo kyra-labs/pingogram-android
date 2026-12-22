@@ -140,12 +140,17 @@ On the tap, in the input handler:
 - **Neighbours and position.** For a conversation the neighbours come from the history already in memory, with the
   first state, so the pager has its list from the start. "2 of 14" is in the first state only where the loaded
   history holds the whole chat; otherwise it arrives with TDLib's local count, asked for without the server. The two
-  neighbouring pages are composed by the pager's own prefetch, which is the same sliced mechanism. TDLib's fuller
-  answer may still extend the list at its ends later.
+  neighbouring pages are composed once the media rests open, and stay composed from then on; a swipe before that
+  composes the page it turns to. TDLib's fuller answer may still extend the list at its ends later.
 
   Amended 2026-12-22 (owner decision): as accepted, the position also came "with the first state, so the pager has
   its list from the start and "2 of 14" is in the top bar when it first draws". The loaded history gives the total
   only where it reaches both ends of the chat.
+
+
+  Amended 2026-12-22 (owner decision): as accepted, "the two neighbouring pages are composed by the pager's own
+  prefetch, which is the same sliced mechanism". Foundation 1.12.1 keeps the pager's cache window internal and
+  creates it with its initial prefetch off, so it fills only on a scroll.
 - **The video.** The player is built and prepared off the main thread at the tap, as today. Its surface sits under
   the thumbnail and is uncovered when Media3 reports the first frame (`coverSurface`), whenever that is, not when the
   flight ends.
@@ -303,8 +308,12 @@ All on `benchmarkRelease`, animator scale 1, no accessibility service, battery a
 | Transform at rest (`overlayEnter`, `overlayExit`) | ≤ 600 ms each | the same |
 | Bounds-sized texture uploads and offscreen layers per transform | 0 | 0 |
 | Pipeline compiles after the first opening and closing since install | 0 | 0 |
-| Frames composed by the recomposer during a transform | none; the sliced composition and the pager's prefetch are the only composition, and never push a frame over its limit | the same |
+| Frames composed by the recomposer during a transform | none; the sliced composition is the only composition, and never pushes a frame over its limit | the same |
 | The photo over a conversation bar at full opacity; a block of colour at the landing; a page shift | never (frame-stepped test, and the owner's eye) | the same |
+
+Amended 2026-12-22 (owner decision): the composition row read "the sliced composition and the pager's prefetch are
+the only composition, and never push a frame over its limit". The neighbouring pages are composed after the
+transform, once the media rests open (decision 3).
 
 Against v2.8.0's release run on the S24 Ultra (`OpenMediaBenchmark`, baseline profile): `closeMediaSumMs` 828 →
 ≤ 600, `overlayExitSumMs` 796 → ≤ 600, frame P90 7.8 → ≤ 6.5 ms, frame P99 19.3 → ≤ 12 ms. `openMediaSumMs` (29.8 ms)
