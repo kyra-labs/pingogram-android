@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.pingogram.kotlin.warnings)
 }
 
+android.defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
 dependencies {
     api(projects.core.domain)
     implementation(projects.core.datastore)
@@ -28,4 +30,11 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.junit4)
     testRuntimeOnly(libs.junit.vintage.engine)
+
+    // PhotoExportMemoryTest, on a phone (docs/PERFORMANCE.md §9).
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }
+
+// The instrumented test needs a phone, so `check` only compiles it, as it does :benchmark.
+tasks.named("check") { dependsOn("compileDebugAndroidTestKotlin") }

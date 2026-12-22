@@ -26,6 +26,7 @@ androidxLifecycle = "2.11.0"
 androidxNavigation = "2.10.2"
 androidxProfileinstaller = "1.4.1"
 androidxTestExtJunit = "1.3.0"
+androidxTestRunner = "1.7.0"
 # androidx.webkit for Mini Apps' WebView (feature:miniapp, docs/adr/0044-mini-apps.md): a web message listener and a
 # document-start script for the page's bridge, which addJavascriptInterface cannot restrict to an origin, and a WebView
 # profile per account. First-party Jetpack, Apache-2.0, no network code of its own; approved on 2026-11-29.
@@ -138,6 +139,7 @@ androidx-lifecycle-viewmodel-savedstate = { group = "androidx.lifecycle", name =
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "androidxNavigation" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "androidxProfileinstaller" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "androidxGlance" }
 androidx-glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "androidxGlance" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "androidxWebkit" }
