@@ -45,6 +45,7 @@ import dev.kyralabs.pingogram.core.ui.file.tdlibFileUri
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
+import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.pip.VideoPipActivity
 import kotlinx.coroutines.CoroutineScope
@@ -117,6 +118,8 @@ internal fun MediaViewerRoute(
         LocalFileProgress provides fileProgress,
         // What the conversation decoded, indexed once as the viewer opens: its pages show it from the first frame.
         LocalCachedImages provides rememberCachedImages(),
+        // Only with the flight: the viewer 2.8 ships decodes as it did.
+        LocalLowRamDevice provides (MEDIA_FLIGHT_ENABLED && rememberLowRamDevice()),
     ) {
         MediaViewerScreen(
             state = state,
