@@ -79,14 +79,7 @@ private fun FolderListCrossfade(
         val contentPadding = args.contentPadding
         when (shown) {
             ChatListContent.Loading -> {
-                val loading = stringResource(R.string.chat_list_loading)
-                Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) {
-                    // Longer than TDLib takes to open at a start, so the screen stays still until the chats come.
-                    DelayedLoadingIndicator(
-                        Modifier.semantics { contentDescription = loading },
-                        delay = ChatListLoadingDelay,
-                    )
-                }
+                ChatListLoading(modifier.padding(contentPadding))
             }
 
             is ChatListContent.Empty -> {
@@ -131,6 +124,18 @@ private fun FolderListCrossfade(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChatListLoading(modifier: Modifier) {
+    val loading = stringResource(R.string.chat_list_loading)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        // Longer than TDLib takes to open at a start, so the screen stays still until the chats come.
+        DelayedLoadingIndicator(
+            Modifier.semantics { contentDescription = loading },
+            delay = ChatListLoadingDelay,
+        )
     }
 }
 

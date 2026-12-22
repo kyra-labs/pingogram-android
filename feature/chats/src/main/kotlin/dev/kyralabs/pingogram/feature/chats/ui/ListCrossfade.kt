@@ -19,9 +19,9 @@ import androidx.compose.ui.graphics.graphicsLayer
  * renderer keeps such buffers for 10 seconds and more once the fade is over, 14 MB for each side of the chat list on a
  * 1440×3120 screen, and every start fades the chats in (`docs/adr/0055-idle-chat-list-memory-budget.md`).
  *
- * `AnimatedContent`'s own `fadeIn` and `fadeOut` cannot do this: they set the alpha on a layer of their own, with no way
- * to choose how it is drawn. So it only swaps the contents here, and [content] puts the modifier it is given, which
- * fades, on what it draws.
+ * `AnimatedContent`'s own `fadeIn` and `fadeOut` cannot do this: they set the alpha on a layer of their own, with no
+ * way to choose how it is drawn. So it only swaps the contents here, and [content] puts the modifier it is given,
+ * which fades, on what it draws.
  *
  * What a drawing covers shows through it on the way, so a content whose drawings overlap in different colors can keep
  * the buffer: [fadesAsOne] says which. At rest both look the same.

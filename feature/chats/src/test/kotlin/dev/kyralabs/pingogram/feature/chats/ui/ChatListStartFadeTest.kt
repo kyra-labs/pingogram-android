@@ -90,7 +90,7 @@ class ChatListStartFadeTest {
         /** Enough for the default effects spring to settle. */
         const val FRAMES = 40
 
-        /** How much redder than gray a pixel is where the red shows through; the theme's surface alone is within 0.02. */
+        /** How much redder than gray a pixel is where the red shows through; the theme's surface is within 0.02. */
         const val SHOWN = 0.1f
     }
 }
