@@ -141,15 +141,22 @@ internal fun NumberBadge(
     }
 }
 
-/** A video's length, "0:14", on a `mediaOverlay` pill. Decorative: the item's description says it. */
+/** A video's length, "0:14". Decorative, as [MediaLabel] is. */
 @Composable
 internal fun DurationLabel(
     seconds: Int,
     modifier: Modifier = Modifier,
+) = MediaLabel(rememberDuration(seconds), modifier)
+
+/** What an item shows of itself, on a `mediaOverlay` pill. Decorative: the item's description says it. */
+@Composable
+internal fun MediaLabel(
+    text: String,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.pingogramColors
     Text(
-        rememberDuration(seconds),
+        text,
         style = MaterialTheme.typography.labelSmall.tabular(),
         color = colors.onMediaOverlay,
         modifier =

@@ -31,6 +31,7 @@ import dev.kyralabs.pingogram.core.ui.file.PhotoCapture
 import dev.kyralabs.pingogram.core.ui.file.rememberPhotoCapture
 import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditorLauncher
 import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditResult
+import dev.kyralabs.pingogram.core.ui.photoedit.canEditPhotos
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
@@ -87,6 +88,7 @@ internal fun NewStoryRoute(
                     state = state,
                     onEvent = viewModel::onEvent,
                     hasCamera = launchers.hasCamera,
+                    canEdit = canEditPhotos(),
                     snackbarHostState = snackbarHostState,
                 )
             }
