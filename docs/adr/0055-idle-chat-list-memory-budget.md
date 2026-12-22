@@ -1,8 +1,9 @@
 # 0055. The idle chat list's memory budget
 
-- Status: proposed (2026-12-21; option A reworked 2026-12-22 after five runs on the phone), for the owner to decide
+- Status: accepted, 2026-12-22 (owner decision): option A, the total without graphics, at 165 MB. Proposed 2026-12-21;
+  option A reworked 2026-12-22 after five runs on the phone
 - Concerns the "Memory, chat list idle" budget of `docs/PERFORMANCE.md` §1 (≤ 120 MB PSS), `benchmark/budgets.json` and
-  `ChatListIdleMemoryBenchmark`. This proposal changes none of them; a follow-up does once an option is accepted.
+  `ChatListIdleMemoryBenchmark`. This record changes none of them; a follow-up PR does.
 
 ## Context
 
@@ -26,8 +27,10 @@ show:
   screen, and any app drawn there pays the same. The rest of it is the avatars' hardware bitmaps (about 1 MB,
   `docs/audit/chat-list-idle-memory-2026-12.md` §5).
 - **`GL mtrack`, the GPU driver's memory for the app, has two states.** On 2026-12-22 it was 17 or 18 MB in two runs and
-  50 to 58 MB in three: 31 to 41 MB more, about two full-screen buffers (17.9 MB each). v2.8.0's graphics had the same
-  two states: 92 to 100 MB in three runs, 130 MB in two. What holds the extra memory is not known.
+  50 to 58 MB in three: 31 to 41 MB more. v2.8.0's graphics had the same two states: 92 to 100 MB in three runs, 130 MB
+  in two. Most of it is the chat list's crossfade from loading to the chats at a start: a start trace of 2026-12-21
+  (`main` at `b2c46cdf3`) shows an offscreen layer of 1440×2322 for each of its two sides, about 14 MB each, and 32 to
+  37 MB of the renderer's memory purgeable, but still held, after it.
 - **So the median of any figure with `GL mtrack` in it depends on how many of the five runs are in the higher state**:
   two in v2.8.0, three now. That is part of the total's 13% and of graphics' 24% over the baseline.
 - **Without graphics the app is steady, and 11% above v2.8.0** (128.8 to 142.7 MB). Code grew from 38.0 to 43.4 MB and is
@@ -39,21 +42,25 @@ above the baseline.
 
 ## Options
 
-### A. A budget without graphics: ≤ 150 MB (recommended)
+### A. A budget without graphics: ≤ 165 MB (accepted)
 
-- **Number.** The median of the five runs of 2026-12-22, 142.7 MB, plus 5%. Four of the five are under it, and the 7 MB
-  left are about twice what a median of five moves by chance (the runs' standard deviation is 7.4 MB). v2.8.0's 128.8 MB
-  plus 15% comes to the same (148); v2.7.0's run (about 166) fails. The usual 15% above these runs would be 165 MB, which
-  takes the growth since v2.8.0 as given before anyone has explained it.
-- **Check.** `MeminfoMetric` already reads the total and the Graphics row, and reports the one less the other as
+- **Number.** The median of the five runs of 2026-12-22, 142.7 MB, plus the usual 15%. All five runs are under it;
+  v2.7.0's run (about 166) is just over.
+- **What it takes as given.** 165 MB accepts the 11% growth since v2.8.0 (128.8 to 142.7 MB) before anyone has explained
+  it, and leaves room for 22 MB more. The budget will not catch either: the 10% check against the baseline has to. It
+  does so for this run, by the total (+13%), the Java heap (+30%) and code (+14%).
+- **The stricter proposal, not taken: 150 MB**, the same median plus 5%. Four of the five runs are under it, and the
+  7 MB left are about twice what a median of five moves by chance (the runs' standard deviation is 7.4 MB). v2.8.0's
+  128.8 MB plus 15% comes to the same (148), so it would have held the app to v2.8.0's size.
+- **Check.** `MeminfoMetric` already reads the total and the Graphics row, and will report the one less the other as
   `meminfoPssWithoutGraphicsKb`. `budgets.json` gets `ChatListIdleMemoryBenchmark.idle` with
-  `meminfoPssWithoutGraphicsKb.median` at 150000. `compare.py` needs no change: it checks any key of `budgets.json`, and
+  `meminfoPssWithoutGraphicsKb.median` at 165000. `compare.py` needs no change: it checks any key of `budgets.json`, and
   compares any figure ending in `Kb` with the baseline.
 - **For.** The steadiest figure: 125 to 152 MB over the ten runs of v2.8.0 and 2026-12-22, where the total goes from 225
   to 277. One number for every resolution and any number of buffers.
 - **Against.** The renderer's GPU memory and the hardware bitmaps leave the budget. Only the 10% check on the Graphics
   row still sees them, and with the two states that check passes or fails by chance: graphics has to be read run by run
-  until the extra memory is explained.
+  until the crossfade no longer leaves its layers behind.
 
 **Its first form**, the total without `EGL mtrack` only, at 170 MB, was the owner's choice on 2026-12-22 with the limit
 left open until these runs. It took the window's buffers for the part that moves. They do not move, and four of the five
@@ -80,24 +87,22 @@ about 60 MB unseen in a run of the lower state.
 - **Against.** The baseline is recorded again at each release, so memory can grow by up to 10% a release without anyone
   deciding it, and the two states alone can move the median by more than that.
 
-## Recommendation
+## Decision
 
-Option A, without all of graphics. It holds the app to memory it controls with a figure that repeats, and it keeps one
-number for all phones. The 10% check against the baseline stays beside it, for the total and for each row.
+Option A, without all of graphics, at 165 MB (owner, 2026-12-22). It holds the app to memory it controls with a figure
+that repeats, and it keeps one number for all phones. The 10% check against the baseline stays beside it, for the total
+and for each row, and is what catches growth below the limit.
 
-## Question for the owner
+Two findings of these runs are followed up apart from this decision, before the next release: the crossfade's 31 to
+41 MB of `GL mtrack`, and the 11% since v2.8.0.
 
-Is option A in its new form, 150 MB without graphics, the budget?
+## Consequences
 
-Two findings of these runs are looked into apart from this decision, before the next release: what holds the extra 31 to
-41 MB of `GL mtrack`, and what grew by 11% since v2.8.0. The limit stands either way; if the growth goes, it leaves 15%.
-
-## Consequences, once accepted
-
-- A follow-up PR changes §1's row, `budgets.json`, `MeminfoMetric` (options A and B), `compare.py` (option B) and the
-  reading by hand in `docs/RELEASE.md`.
-- With A or B, the new figure joins `benchmark/baselines/galaxy-s24-ultra.json` with the next recorded run. Until then,
-  `compare.py` run on that baseline file reports it as not measured.
+- A follow-up PR changes §1's row, `budgets.json`, `MeminfoMetric` and the reading by hand in `docs/RELEASE.md`. The
+  benchmark then also reports `EGL mtrack` and `GL mtrack` as figures of their own, so the two states show in each run.
+- The new figure joins `benchmark/baselines/galaxy-s24-ultra.json` with the next recorded run. Until then the 10% check
+  covers it only through the total and its rows, and `compare.py` run on that baseline file itself reports the figure as
+  not measured.
 - §1's 250 MB for a chat with 10,000 messages also counts graphics. It is not part of this decision.
 - Not offered: reaching 120 MB by cutting TDLib's caches or the accounts started at once. Both are product decisions,
   and TDLib's 27 MB would not be enough.
