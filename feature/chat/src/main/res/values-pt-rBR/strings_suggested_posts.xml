@@ -1,3 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="suggested_post_title">Publicação sugerida</string>
+    <string name="suggested_post_publishes_at">Será publicada em %1$s.</string>
+    <string name="suggested_post_any_time">Será publicada quando os administradores do canal decidirem.</string>
+    <string name="suggested_post_approved">Aprovada.</string>
+    <string name="suggested_post_declined">Recusada.</string>
+    <plurals name="suggested_post_offers_stars">
+        <item quantity="one">Oferece %1$d Telegram Star.</item>
+        <item quantity="many">Oferece %1$d Telegram Stars.</item>
+        <item quantity="other">Oferece %1$d Telegram Stars.</item>
+    </plurals>
+    <string name="suggested_post_offers_toncoin">Oferece %1$s TON.</string>
+    <string name="suggested_post_answer_elsewhere">O Pingogram não pode processar pagamentos: responda em outro app do Telegram.</string>
+    <string name="suggested_post_approve">Aprovar</string>
+    <string name="suggested_post_decline">Recusar</string>
+    <string name="suggested_post_approve_action">Aprovar publicação sugerida</string>
+    <string name="suggested_post_decline_action">Recusar publicação sugerida</string>
+    <string name="suggested_post_approve_title">Publicar esta publicação?</string>
+    <string name="suggested_post_approve_text">Ela será publicada no canal no horário solicitado pelo autor ou agora.</string>
+    <string name="suggested_post_decline_title">Recusar esta publicação?</string>
+    <string name="suggested_post_decline_text">O autor será avisado. Você pode explicar o motivo.</string>
+    <string name="suggested_post_comment">Comentário (opcional)</string>
+    <string name="suggested_post_publish">Publicar</string>
+    <string name="suggested_post_cancel">Cancelar</string>
+    <string name="composer_suggest_post">Sugerir como publicação</string>
 </resources>

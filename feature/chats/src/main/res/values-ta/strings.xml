@@ -165,6 +165,7 @@
         <item quantity="one">இன்றைய இலவசத் தேடலைப் பயன்படுத்திவிட்டீர்கள்</item>
         <item quantity="other">இன்றைய %1$d இலவசத் தேடல்களையும் பயன்படுத்திவிட்டீர்கள்</item>
     </plurals>
+    <string name="search_posts_exhausted_title_one">இன்றைய இலவசத் தேடலைப் பயன்படுத்திவிட்டீர்கள்</string>
     <string name="search_posts_exhausted_body">உங்கள் அடுத்த இலவசத் தேடல் %1$s அன்று. Telegram Stars-க்கு மேலும் தேடல்களை Telegram வழங்குகிறது; Pingogram-ஆல் அவற்றுக்குப் பணம் செலுத்த முடியாது.</string>
     <plurals name="search_posts_left">
         <item quantity="one">\'இன்று %2$d இலவசத் தேடல்களில் %1$d மீதமுள்ளது\'</item>
@@ -277,10 +278,14 @@
         <item quantity="one">%d கோப்பைப் பதிவிறக்கங்களிலிருந்து அகற்றவா?</item>
         <item quantity="other">%d கோப்புகளைப் பதிவிறக்கங்களிலிருந்து அகற்றவா?</item>
     </plurals>
+    <string name="downloads_remove_body_file">இது இந்த ஃபோனிலும் (%1$s) அதன் அரட்டையிலும் இருக்கும்.</string>
+    <string name="downloads_remove_body_files">அவை இந்த ஃபோனிலும் (%1$s) அவற்றின் அரட்டைகளிலும் இருக்கும்.</string>
     <plurals name="downloads_delete_title">
         <item quantity="one">%d கோப்பை இந்த ஃபோனிலிருந்து நீக்கவா?</item>
         <item quantity="other">%d கோப்புகளை இந்த ஃபோனிலிருந்து நீக்கவா?</item>
     </plurals>
+    <string name="downloads_delete_body_file">%1$s இடம் விடுவிக்கப்படும். இது அதன் அரட்டையில் இருக்கும், மீண்டும் பதிவிறக்கலாம்.</string>
+    <string name="downloads_delete_body_files">%1$s இடம் விடுவிக்கப்படும். அவை அவற்றின் அரட்டைகளில் இருக்கும், மீண்டும் பதிவிறக்கலாம்.</string>
     <plurals name="downloads_clear_title">
         <item quantity="one">பதிவிறக்கிய %d கோப்பை அழிக்கவா?</item>
         <item quantity="other">பதிவிறக்கிய %d கோப்புகளை அழிக்கவா?</item>
@@ -389,10 +394,12 @@
         <item quantity="one">உங்கள் ஸ்டோரியைப் பதிவிடுகிறது</item>
         <item quantity="other">%1$d ஸ்டோரிகளைப் பதிவிடுகிறது</item>
     </plurals>
+    <string name="stories_upload_title_one">உங்கள் ஸ்டோரியைப் பதிவிடுகிறது</string>
     <plurals name="stories_upload_failed_title">
         <item quantity="one">உங்கள் ஸ்டோரி பதிவிடப்படவில்லை</item>
         <item quantity="other">%1$d ஸ்டோரிகள் பதிவிடப்படவில்லை</item>
     </plurals>
+    <string name="stories_upload_failed_title_one">உங்கள் ஸ்டோரி பதிவிடப்படவில்லை</string>
     <string name="stories_upload_sent">%1$d%% அனுப்பப்பட்டது</string>
     <string name="stories_upload_waiting">அனுப்பக் காத்திருக்கிறது</string>
     <string name="stories_upload_note">பதிவிடும்போது Pingogram-ஐத் தொடர்ந்து பயன்படுத்துங்கள். நிறுத்தினால் இன்னும் பதிவிடப்படாதவை நீக்கப்படும்.</string>
@@ -479,16 +486,16 @@
         <item quantity="other">%d நிமிடங்கள்</item>
     </plurals>
     <plurals name="catch_up_done_read">
-        <item quantity="one">படித்தவை</item>
-        <item quantity="other">படித்தவை</item>
+        <item quantity="one">%1$d படித்தவை</item>
+        <item quantity="other">%1$d படித்தவை</item>
     </plurals>
     <plurals name="catch_up_done_replied">
-        <item quantity="one">பதிலளித்தவை</item>
-        <item quantity="other">பதிலளித்தவை</item>
+        <item quantity="one">%1$d பதிலளித்தவை</item>
+        <item quantity="other">%1$d பதிலளித்தவை</item>
     </plurals>
     <plurals name="catch_up_done_skipped">
-        <item quantity="one">தவிர்த்தவை</item>
-        <item quantity="other">தவிர்த்தவை</item>
+        <item quantity="one">%1$d தவிர்த்தவை</item>
+        <item quantity="other">%1$d தவிர்த்தவை</item>
     </plurals>
     <string name="catch_up_back">அரட்டைகளுக்குத் திரும்பு</string>
     <plurals name="catch_up_review_skipped">

@@ -388,7 +388,7 @@ the misses for v2.7.0):
 Translations (the owner, on Weblate):
 - [x] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
   needs to ship (2026-12-09)
-- [ ] Brazilian Portuguese added
+- [x] Brazilian Portuguese added (2026-12-22): 98.8% of the strings
 
 Features, in this order:
 - [ ] Two-line compact chat list rows, if the owner wants them after trying the one-line rows

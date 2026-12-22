@@ -1,3 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="miniapp_close">Fechar</string>
+    <string name="miniapp_more_options">Mais opções</string>
+    <string name="miniapp_reload">Recarregar</string>
+    <string name="miniapp_settings">Configurações</string>
+    <string name="miniapp_location">Localização</string>
+    <string name="miniapp_failed_title">Não foi possível abrir o app</string>
+    <string name="miniapp_failed_body">Verifique sua conexão e tente novamente.</string>
+    <string name="miniapp_try_again">Tentar novamente</string>
+    <string name="miniapp_insecure_title">Página não segura</string>
+    <string name="miniapp_insecure_body">O endereço deste Mini App não é seguro (HTTPS), então o Pingogram não o abre.</string>
+    <string name="miniapp_popup_ok">OK</string>
+    <string name="miniapp_popup_close">Fechar</string>
+    <string name="miniapp_popup_cancel">Cancelar</string>
+    <string name="miniapp_close_title">Fechar %1$s?</string>
+    <string name="miniapp_close_body">As alterações feitas nele podem não ser salvas.</string>
+    <string name="miniapp_close_confirm">Fechar</string>
+    <string name="miniapp_close_keep">Cancelar</string>
+    <string name="miniapp_write_access_title">Permitir que %1$s envie mensagens para você?</string>
+    <string name="miniapp_write_access_body">%1$s poderá enviar mensagens para você no chat dele. Você pode bloqueá-lo lá a qualquer momento.</string>
+    <string name="miniapp_allow">Permitir</string>
+    <string name="miniapp_phone_title">Compartilhar seu número de telefone com %1$s?</string>
+    <string name="miniapp_phone_body">%1$s receberá seu número e nome em uma mensagem no chat com ele.</string>
+    <string name="miniapp_share_phone">Compartilhar</string>
+    <string name="miniapp_cancel">Cancelar</string>
+    <string name="miniapp_no_inline_mode">Este bot não tem modo inline, então nada foi adicionado ao chat.</string>
+    <string name="miniapp_prepared_message_unsupported">O Pingogram ainda não consegue exibir esta mensagem, então ela não foi enviada.</string>
+    <string name="miniapp_location_title">Permitir que %1$s saiba sua localização?</string>
+    <string name="miniapp_location_body">O Mini App de %1$s receberá sua localização sempre que solicitá-la enquanto estiver aberto, nunca em segundo plano.</string>
+    <string name="miniapp_dont_allow">Não permitir</string>
+    <string name="miniapp_location_off">A localização do seu dispositivo está desativada, então o Mini App não a recebeu.</string>
+    <string name="miniapp_no_location_fix">O Pingogram não conseguiu encontrar sua localização, então o Mini App não a recebeu.</string>
+    <string name="miniapp_no_payments">O Pingogram não processa pagamentos, então este pagamento foi cancelado.</string>
+    <string name="miniapp_link_unavailable">O Pingogram não consegue abrir este link.</string>
+    <string name="miniapp_no_privacy_policy">Este bot não tem uma política de privacidade. Envie /privacy ao bot para saber como ele usa seus dados.</string>
+    <string name="miniapp_consent_title">Abrir %1$s?</string>
+    <string name="miniapp_consent_site">Ele abre %1$s, o próprio site do bot, criado pelo desenvolvedor, não pelo Telegram ou pelo Pingogram.</string>
+    <string name="miniapp_consent_data">O Telegram compartilha com ele seu nome, nome de usuário, foto, idioma e ID do Telegram. O que ele faz com esses dados depende do bot e da política de privacidade dele.</string>
+    <string name="miniapp_consent_data_no_policy">O Telegram compartilha com ele seu nome, nome de usuário, foto, idioma e ID do Telegram. O que ele faz com esses dados depende do bot: envie /privacy ao bot para saber como ele os usa.</string>
+    <string name="miniapp_consent_attachment_menu">Ao abrir, você também adiciona %1$s ao menu de anexos da sua conta do Telegram, exibido nos outros apps do Telegram, e aceita os termos dos Mini Apps.</string>
+    <string name="miniapp_consent_policy">Política de privacidade</string>
+    <string name="miniapp_consent_terms">Termos dos Mini Apps</string>
+    <string name="miniapp_consent_write_access">Permitir que %1$s me envie mensagens</string>
+    <string name="miniapp_consent_cancel">Cancelar</string>
+    <string name="miniapp_consent_open">Abrir</string>
 </resources>

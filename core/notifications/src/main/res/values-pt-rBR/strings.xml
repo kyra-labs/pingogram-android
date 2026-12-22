@@ -1,3 +1,127 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="notification_channel_private_chats">Conversas privadas</string>
+    <string name="notification_channel_private_chats_description">Novas mensagens em conversas individuais e secretas</string>
+    <string name="notification_channel_groups">Grupos</string>
+    <string name="notification_channel_groups_description">Novas mensagens em grupos</string>
+    <string name="notification_channel_channels">Canais</string>
+    <string name="notification_channel_channels_description">Novas publicações nos canais</string>
+    <string name="notification_channel_calls">Chamadas</string>
+    <string name="notification_channel_calls_description">Chamadas recebidas, com seu toque</string>
+    <string name="notification_channel_ongoing_calls">Chamadas em andamento</string>
+    <string name="notification_channel_ongoing_calls_description">A chamada da qual você está participando</string>
+    <string name="call_notification_incoming">Chamada de voz recebida</string>
+    <string name="call_notification_incoming_focus">Chamada recebida · Foco ativado</string>
+    <string name="call_notification_incoming_video">Chamada de vídeo recebida</string>
+    <string name="call_notification_incoming_video_focus">Chamada de vídeo recebida · Foco ativado</string>
+    <string name="call_notification_voice_chat">Bate-papo por voz</string>
+    <string name="call_notification_stop_sharing">Parar de compartilhar</string>
+    <string name="notification_channel_other">Outros</string>
+    <string name="notification_channel_other_description">Todo o resto, como respostas enviadas</string>
+    <string name="notification_channel_transfers">Transferências</string>
+    <string name="notification_channel_transfers_description">Progresso dos arquivos enviados e baixados e das exportações de conversas</string>
+    <string name="notification_channel_reminders">Lembretes</string>
+    <string name="notification_channel_reminders_description">Os lembretes de mensagens que você criou e que ficam neste celular. Eles tocam mesmo quando uma conversa está silenciada.</string>
+    <string name="reminder_notification_title">Lembrete · %1$s</string>
+    <string name="reminder_notification_deleted">A mensagem foi apagada</string>
+    <string name="reminder_notification_title_locked">Lembrete</string>
+    <string name="reminder_notification_locked">Uma mensagem em uma conversa bloqueada</string>
+    <string name="reminder_action_open">Abrir</string>
+    <string name="reminder_action_snooze">Adiar por 1 h</string>
+    <string name="birthday_notification_title">Aniversário de %1$s</string>
+    <string name="birthday_notification_title_unnamed">Aniversário hoje</string>
+    <string name="birthday_notification_text">Hoje é o aniversário dessa pessoa. Quer enviar uma mensagem?</string>
+    <string name="notification_channel_keyword_alerts">Alertas de palavras-chave</string>
+    <string name="notification_channel_keyword_alerts_description">Mensagens com as palavras-chave de alerta em conversas silenciadas, identificadas neste celular.</string>
+    <string name="notification_channel_daily_digest">Resumo diário</string>
+    <string name="notification_channel_daily_digest_description">Um resumo matinal discreto das conversas não lidas, menções e lembretes.</string>
+    <plurals name="daily_digest_unread">
+        <item quantity="one">%d conversa não lida</item>
+        <item quantity="many">%d conversas não lidas</item>
+        <item quantity="other">%d conversas não lidas</item>
+    </plurals>
+    <plurals name="daily_digest_mentions">
+        <item quantity="one">%d menção a você</item>
+        <item quantity="many">%d menções a você</item>
+        <item quantity="other">%d menções a você</item>
+    </plurals>
+    <plurals name="daily_digest_reminders">
+        <item quantity="one">%d lembrete hoje</item>
+        <item quantity="many">%d lembretes hoje</item>
+        <item quantity="other">%d lembretes hoje</item>
+    </plurals>
+    <string name="daily_digest_text">Toque para se atualizar</string>
+    <plurals name="daily_digest_more">
+        <item quantity="one">%1$s e mais %2$d</item>
+        <item quantity="many">%1$s e mais %2$d</item>
+        <item quantity="other">%1$s e mais %2$d</item>
+    </plurals>
+    <string name="keyword_alert_subtext">Palavra-chave: %1$s · silenciada</string>
+    <string name="keyword_alert_open">Abrir</string>
+    <string name="keyword_alert_mark_as_read">Marcar como lida</string>
+    <string name="keyword_alert_group">Alertas de palavras-chave</string>
+    <plurals name="keyword_alert_group_count">
+        <item quantity="one">%1$d mensagem com suas palavras</item>
+        <item quantity="many">%1$d mensagens com suas palavras</item>
+        <item quantity="other">%1$d mensagens com suas palavras</item>
+    </plurals>
+    <string name="notification_new_message">Nova mensagem</string>
+    <string name="notification_spoiler">Spoiler</string>
+    <string name="notification_new_secret_chat">Conversa secreta iniciada</string>
+    <string name="notification_incoming_call">Chamada recebida</string>
+    <string name="notification_someone">Alguém</string>
+    <string name="notification_unknown_chat">Conversa</string>
+    <string name="notification_you">Você</string>
+    <plurals name="notification_new_messages">
+        <item quantity="one">%d nova mensagem</item>
+        <item quantity="many">%d novas mensagens</item>
+        <item quantity="other">%d novas mensagens</item>
+    </plurals>
+    <string name="notification_reply">Responder</string>
+    <string name="notification_reply_label">Mensagem</string>
+    <string name="notification_mark_as_read">Marcar como lida</string>
+    <string name="notification_working">Atualizando suas conversas…</string>
+    <plurals name="transfer_sending">
+        <item quantity="one">Enviando %d arquivo</item>
+        <item quantity="many">Enviando %d arquivos</item>
+        <item quantity="other">Enviando %d arquivos</item>
+    </plurals>
+    <plurals name="transfer_downloading">
+        <item quantity="one">Baixando %d arquivo</item>
+        <item quantity="many">Baixando %d arquivos</item>
+        <item quantity="other">Baixando %d arquivos</item>
+    </plurals>
+    <plurals name="transfer_sending_and_downloading">
+        <item quantity="one">Enviando e baixando %d arquivo</item>
+        <item quantity="many">Enviando e baixando %d arquivos</item>
+        <item quantity="other">Enviando e baixando %d arquivos</item>
+    </plurals>
+    <string name="transfer_progress">%1$s de %2$s</string>
+    <string name="transfer_percent">%d%%</string>
+    <string name="transfer_cancel">Cancelar</string>
+    <string name="chat_export_notification_title">Exportando %1$s</string>
+    <plurals name="chat_export_notification_messages">
+        <item quantity="one">%s mensagem</item>
+        <item quantity="many">%s mensagens</item>
+        <item quantity="other">%s mensagens</item>
+    </plurals>
+    <string name="chat_export_notification_waiting">Aguardando %d s pelo Telegram</string>
+    <string name="chat_export_notification_cancel">Cancelar</string>
+    <string name="chat_export_notification_done">%1$s exportado</string>
+    <string name="chat_export_notification_failed">Não foi possível exportar %1$s</string>
+    <string name="chat_export_file_exported_on">Exportado do Pingogram em %1$s</string>
+    <plurals name="chat_export_file_messages">
+        <item quantity="one">%s mensagem</item>
+        <item quantity="many">%s mensagens</item>
+        <item quantity="other">%s mensagens</item>
+    </plurals>
+    <string name="chat_export_file_forwarded_from">Encaminhado de %1$s</string>
+    <string name="chat_export_file_in_reply_to">Em resposta a esta mensagem</string>
+    <string name="chat_export_file_reply_not_exported">Em resposta a uma mensagem que não está nesta exportação</string>
+    <string name="chat_export_file_edited">editada</string>
+    <string name="chat_export_file_not_exported">%1$s não exportado</string>
+    <string name="chat_export_file_too_large">%1$s não exportado: excede o limite de tamanho</string>
+    <string name="chat_export_file_self_destructing">%1$s não exportado: é autodestrutivo após ser visualizado</string>
+    <string name="chat_export_file_unavailable">%1$s não exportado: não está mais disponível</string>
+    <string name="chat_export_file_no_messages">Nenhuma mensagem</string>
 </resources>

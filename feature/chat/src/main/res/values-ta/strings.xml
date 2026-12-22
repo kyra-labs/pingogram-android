@@ -613,6 +613,7 @@
         <item quantity="one">ஒருவரைத் தேர்ந்தெடுக்கவும்</item>
         <item quantity="other">%1$d பேர் வரை தேர்ந்தெடுக்கவும்</item>
     </plurals>
+    <string name="bot_share_users_title_one">ஒருவரைத் தேர்ந்தெடுக்கவும்</string>
     <string name="bot_share_group_title">ஒரு குழுவைத் தேர்ந்தெடுக்கவும்</string>
     <string name="bot_share_channel_title">ஒரு சேனலைத் தேர்ந்தெடுக்கவும்</string>
     <string name="bot_share_users_note">%1$s நீங்கள் தேர்ந்தெடுக்கும் நபர்களை, அவர்கள் காட்டும் அளவுக்கு அவர்களின் பெயர்கள், பயனர்பெயர்கள் மற்றும் புகைப்படங்களுடன் பெறும்.</string>

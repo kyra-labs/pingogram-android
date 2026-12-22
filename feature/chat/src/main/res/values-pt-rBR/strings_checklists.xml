@@ -1,3 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="checklist_kicker">Lista de tarefas</string>
+    <plurals name="checklist_progress">
+        <item quantity="one">%1$d de %2$d concluídas</item>
+        <item quantity="many">%1$d de %2$d concluídas</item>
+        <item quantity="other">%1$d de %2$d concluídas</item>
+    </plurals>
+    <string name="checklist_add_task">Adicionar tarefa</string>
+    <string name="attach_checklist">Lista de tarefas</string>
+    <string name="checklist_new_task">Nova tarefa</string>
+    <string name="checklist_add">Adicionar</string>
+    <string name="checklist_cancel_add">Cancelar</string>
+    <string name="checklist_task_done">concluída</string>
+    <string name="checklist_task_done_by">concluída por %1$s</string>
+    <string name="checklist_task_not_done">não concluída</string>
+    <string name="checklist_task_sending">salvando</string>
+    <string name="checklist_mark_done">Marcar %1$s como concluída</string>
+    <string name="checklist_mark_not_done">Marcar %1$s como não concluída</string>
+    <string name="checklist_form_title">Nova lista de tarefas</string>
+    <string name="checklist_form_name">Título</string>
+    <string name="checklist_form_tasks">Tarefas</string>
+    <string name="checklist_form_task">Tarefa %1$d</string>
+    <string name="checklist_form_remove_task">Remover tarefa %1$d</string>
+    <string name="checklist_form_add_task">Adicionar uma tarefa</string>
+    <string name="checklist_form_task_repeated">Esta tarefa repete uma tarefa acima</string>
+    <string name="checklist_form_settings">Configurações</string>
+    <string name="checklist_form_others_mark">Outras pessoas podem marcar tarefas como concluídas</string>
+    <string name="checklist_form_others_mark_note">Qualquer pessoa no chat pode marcar e desmarcar tarefas</string>
+    <string name="checklist_form_others_add">Outras pessoas podem adicionar tarefas</string>
+    <string name="checklist_form_others_add_note">Qualquer pessoa no chat pode adicionar tarefas à lista</string>
 </resources>
