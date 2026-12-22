@@ -87,12 +87,14 @@ internal fun TdlibImage(
     val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     // The decoded copy, for a flight to the media viewer to leave with (ADR 0053); kept only where there is a flight.
     val shown = if (LocalMediaFlight.current != null) remember(request) { ShownPicture() } else null
+    // Any filter here is the theme's dim: the flight leaves as dim as the bubble draws the picture.
+    val dim = if (shown != null && colorFilter != null) MaterialTheme.pingogramColors.mediaDim else 0f
     AsyncImage(
         model = request,
         contentDescription = null,
         modifier =
             modifier
-                .then(if (shown != null) Modifier.mediaOriginPicture(picture = shown) else Modifier)
+                .then(if (shown != null) Modifier.mediaOriginPicture(dim = dim, picture = shown) else Modifier)
                 .graphicsLayer { this.alpha = alpha.value },
         contentScale = contentScale,
         colorFilter = colorFilter,
