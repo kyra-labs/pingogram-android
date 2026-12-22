@@ -21,6 +21,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
+import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditResults
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXEnter
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXExit
@@ -28,7 +29,6 @@ import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRoute
-import dev.kyralabs.pingogram.feature.chat.ui.attach.LocalPhotoEditResults
 import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
 import dev.kyralabs.pingogram.core.navigation.ChatRoute as ChatDestination
 
