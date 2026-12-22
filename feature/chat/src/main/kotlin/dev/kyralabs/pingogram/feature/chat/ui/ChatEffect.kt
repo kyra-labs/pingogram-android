@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -210,6 +211,18 @@ sealed interface ChatEffect {
         val path: String,
     ) : ChatEffect {
         override fun toString() = "LaunchCamera(…)"
+    }
+
+    /**
+     * Open the photo editor (`docs/adr/0054-photo-editor.md`) on the photo at [path], from [previous], its last edit,
+     * if it has one; the screen hands what it gives back under [requestKey] to `ChatEvent.PhotoEdited`.
+     */
+    data class OpenPhotoEditor(
+        val path: String,
+        val requestKey: String,
+        val previous: PhotoEdit?,
+    ) : ChatEffect {
+        override fun toString() = "OpenPhotoEditor(…)"
     }
 
     /** Show the point at [latitude], [longitude] (in degrees) in a maps app, named [label] if there is one. */

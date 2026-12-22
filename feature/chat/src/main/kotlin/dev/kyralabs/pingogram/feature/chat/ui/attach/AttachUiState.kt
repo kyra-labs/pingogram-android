@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserType
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
@@ -87,9 +88,15 @@ data class AttachPreview(
     /** They go without compression: as files, at their size, their metadata removed. */
     val original: Boolean = false,
     val isReplacement: Boolean = false,
+    /**
+     * The request key of the photo editor opened on one of the photos (`docs/adr/0054-photo-editor.md` §3), whose
+     * result the conversation hands back ([dev.kyralabs.pingogram.feature.chat.ui.ChatEvent.PhotoEdited]); null when
+     * none is open.
+     */
+    val editing: String? = null,
 ) {
     /** Every item is ready to send. */
-    val isReady: Boolean get() = items.isNotEmpty() && items.none { it is PreviewItem.Preparing }
+    val isReady: Boolean get() = items.isNotEmpty() && items.none { it.isBusy }
 
     /** The attachments ready to send, in their order. */
     val attachments: List<Attachment> get() = items.mapNotNull { (it as? PreviewItem.Ready)?.attachment }
@@ -105,12 +112,31 @@ sealed interface PreviewItem {
         override val key: Long,
     ) : PreviewItem
 
-    /** Ready to send as [attachment]. */
+    /**
+     * Ready to send as [attachment]: a photo [edited] in the photo editor is that edit applied to its unedited copy,
+     * which is kept so that editing again starts from it; the edit being applied ([isApplying]) holds the preview.
+     */
     data class Ready(
         override val key: Long,
         val attachment: Attachment,
-    ) : PreviewItem
+        val edited: EditedPhoto? = null,
+        val isApplying: Boolean = false,
+    ) : PreviewItem {
+        /** The photo the editor opens on: the unedited copy; null for what is not a photo. */
+        val unedited: Attachment.Photo? get() = edited?.source ?: attachment as? Attachment.Photo
+    }
 }
+
+/** Whether this item cannot be sent yet: being prepared, or an edit being applied to it. */
+internal val PreviewItem.isBusy: Boolean
+    get() = this is PreviewItem.Preparing || (this as? PreviewItem.Ready)?.isApplying == true
+
+/** A photo of the preview edited in the photo editor: its unedited copy, [source], and the [edit] applied to it. */
+@Immutable
+data class EditedPhoto(
+    val source: Attachment.Photo,
+    val edit: PhotoEdit,
+)
 
 /**
  * The form of a new poll, while it is open (`REQUIREMENTS.md` FR-C5); what it holds is the view model's `PollEditor`.

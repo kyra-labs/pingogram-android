@@ -115,16 +115,26 @@ class MediaViewerFlightBackTest : MediaViewerTransitionScaffold() {
     val boundApplicationScope: CoroutineScope = applicationScope
 
     @Test
-    fun `opening a photo with a flight shows the viewer's page and controls from the first frames`() {
+    fun `opening a photo with a flight places the viewer's page and controls three frames in, composed beside it`() {
         val flight = MediaFlight()
         showConversation(flight)
 
         composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
         val scrims = mutableListOf<Float>()
-        repeat(FLIGHT_FIRST_FRAMES) {
+        val back = hasContentDescription(string(MediaR.string.media_back))
+        repeat(VIEWER_PLACED_FRAME) { frame ->
             frames(1)
             scrims += flight.scrim
+            if (frame + 1 < VIEWER_PLACED_FRAME) {
+                assertFalse("the viewer is placed in frame ${frame + 1}", placed(viewerPage) || placed(back))
+            }
+            if (frame == 0) {
+                composeRule.onNode(viewerPage).assertDoesNotExist()
+                composeRule.onNode(back).assertDoesNotExist()
+            }
         }
+        assertTrue("the page is not placed in frame $VIEWER_PLACED_FRAME", placed(viewerPage))
+        assertTrue("the controls are not placed in frame $VIEWER_PLACED_FRAME", placed(back))
 
         assertEquals(MediaFlightKey(ADA, PHOTO_MESSAGE), flight.away)
         assertEquals(MediaFlightPhase.Opening, flight.phase)
@@ -369,7 +379,10 @@ class MediaViewerFlightBackTest : MediaViewerTransitionScaffold() {
 
         const val SETTLED_TAG = "media_viewer_settled"
 
-        /** Frames of a flight within which the viewer's page and controls are there and the flight is Opening. */
+        /** The viewer exists, unplaced, from frame 2 of a flight, is measured ahead then, and is placed in frame 3. */
+        const val VIEWER_PLACED_FRAME = 3
+
+        /** Frames at the start of a flight that other tests step through: it is Opening, the viewer not yet placed. */
         const val FLIGHT_FIRST_FRAMES = 2
     }
 }

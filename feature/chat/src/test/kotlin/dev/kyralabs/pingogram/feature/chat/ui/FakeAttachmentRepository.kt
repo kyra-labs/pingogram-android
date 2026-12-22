@@ -95,12 +95,29 @@ class FakeAttachmentRepository : AttachmentRepository {
         uri: String,
         kind: AttachmentKind,
         edit: PhotoEdit,
-    ): Outcome<Attachment> = prepare(uri, kind)
+    ): Outcome<Attachment> {
+        preparedEdits += uri to edit
+        return prepare(uri, kind)
+    }
+
+    /** The URIs prepared again with an edit, and the edit, in order. */
+    val preparedEdits = mutableListOf<Pair<String, PhotoEdit>>()
+
+    /** The photos edits were applied to, and the edits, in order. */
+    val edits = mutableListOf<Pair<Attachment.Photo, PhotoEdit>>()
+
+    /** What applying an edit gives: by default a new photo beside the one edited, numbered by the edits so far. */
+    var onEdit: suspend (Attachment.Photo, PhotoEdit) -> Outcome<Attachment.Photo> = { photo, _ ->
+        Outcome.Success(photo.copy(path = photo.path.removeSuffix(".jpg") + ".edited${edits.size}.jpg"))
+    }
 
     override suspend fun edit(
         photo: Attachment.Photo,
         edit: PhotoEdit,
-    ): Outcome<Attachment.Photo> = Outcome.Success(photo)
+    ): Outcome<Attachment.Photo> {
+        edits += photo to edit
+        return onEdit(photo, edit)
+    }
 
     override suspend fun newCameraFile(): Outcome<String> = cameraFile
 

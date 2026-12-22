@@ -1,6 +1,6 @@
 # 0054. A photo editor before sending: crop, rotate and draw
 
-- Status: accepted (owner, 2026-12-20)
+- Status: accepted (owner, 2026-12-20); §3's hand-over amended (owner, 2026-12-21)
 - Issue: #1263, scheduled by the owner on 2026-12-20 for crop, rotate and draw; video trimming is a later
   step
 - Concerns `core:domain` (the edit), `core:data` (`attachment/`: applying it), `core:navigation` (the route), `core:ui`
@@ -105,7 +105,14 @@ Limits:
   one `FloatArray` of points plus parallel arrays of tool, colour and width).
 - **The route**: `core:navigation` `PhotoEditorRoute(path: String, requestKey: String)`, full screen (`:app`'s
   `FULL_SCREEN` list, no navigation bar), wired in `:app` like `MakeStickerRoute`. The previous edit comes in through
-  the result key's saved state below (it does not fit a route argument).
+  the editor destination's own saved state, under `photoEdit.start` (it does not fit a route argument), which its
+  view model is given as an assisted argument; a feature opens the editor through `core:ui`'s
+  `LocalPhotoEditorLauncher`, which `:app` provides.
+
+  Amended 2026-12-21 (owner decision): as accepted, the previous edit came in "through the result key's saved state
+  below". Navigation keys a view model's `SavedStateHandle` apart from its back-stack entry's, so the start goes in
+  the editor entry's saved state, which the editor's screen hands its view model, and a feature opens the editor
+  through the launcher.
 - **The result** goes back through the **caller's back-stack entry's `SavedStateHandle`**, Navigation's own way of
   returning a result: the editor writes the encoded `PhotoEdit` under `photoEdit.<requestKey>` on
   `previousBackStackEntry` and pops; the caller's view model (`ChatViewModel` for the conversation and its attach

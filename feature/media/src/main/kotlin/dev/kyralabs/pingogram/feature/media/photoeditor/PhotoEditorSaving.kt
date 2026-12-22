@@ -13,17 +13,21 @@ import kotlinx.collections.immutable.toImmutableList
 
 /**
  * The editor in [handle], across process death (`docs/adr/0054-photo-editor.md` §8): the mode, the ratio, how the next
- * line is drawn, and as much of the history as fits [BUDGET] bytes with them, each step a [PhotoEditBundle]. The step
- * shown comes first, then those undo goes back to, newest first, then those redo goes to, so a restored editor loses
- * only its oldest steps. When the step shown does not fit on its own, its lines go to a file under [drawingName]
+ * line is drawn, and as much of the history as fits [BUDGET] bytes with them and with [started] (the edit it opened
+ * with, which the editor's destination keeps), each step a [PhotoEditBundle]. The step shown comes first, then those
+ * undo goes back to, newest first, then those redo goes to, so a restored editor loses only its oldest steps. When the step shown does not fit on its own, its lines go to a file under [drawingName]
  * ([PhotoDrawingRepository]) and the saved state keeps that step alone, without them. A step this version cannot read
  * drops the history.
  */
 internal class PhotoEditorSaving(
     private val handle: SavedStateHandle,
+    started: Bundle? = null,
 ) {
     /** The name this editor's lines are kept in a file under, when they are; the same after a process death. */
     val drawingName: String = handle[DRAWING] ?: PhotoDrawingRepository.newName().also { handle[DRAWING] = it }
+
+    /** What [started], the edit the editor opened with, takes of the same saved state, where its opener keeps it. */
+    private val startSize = started?.let(::parcelled) ?: 0
 
     /** Whether the saved step's lines are in [drawingName]'s file rather than in the saved state. */
     val drawingInFile: Boolean get() = handle[IN_FILE] ?: false
@@ -63,7 +67,7 @@ internal class PhotoEditorSaving(
     ): List<PhotoStroke>? {
         saveTools(state)
         val shown = history.current
-        val room = BUDGET - TOOLS_ROOM
+        val room = BUDGET - TOOLS_ROOM - startSize
         val measured = measure(shown, room)
         return when {
             measured != null -> {
@@ -134,15 +138,19 @@ internal class PhotoEditorSaving(
         // Its points alone take this much: no need to write out a step that cannot fit.
         if (edit.strokes.sumOf { it.points.size } * Float.SIZE_BYTES > room) return null
         val bundle = PhotoEditBundle.write(edit)
-        val parcel = Parcel.obtain()
-        val size =
-            try {
-                parcel.writeBundle(bundle)
-                parcel.dataSize()
-            } finally {
-                parcel.recycle()
-            }
+        val size = parcelled(bundle)
         return Measured(bundle, size).takeIf { size <= room }
+    }
+
+    /** How many bytes [bundle] takes in a parcel. */
+    private fun parcelled(bundle: Bundle): Int {
+        val parcel = Parcel.obtain()
+        return try {
+            parcel.writeBundle(bundle)
+            parcel.dataSize()
+        } finally {
+            parcel.recycle()
+        }
     }
 
     private class Measured(
