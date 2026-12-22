@@ -194,8 +194,12 @@ runs only as the photo is sent, and the benchmark, on the owner's own account, s
 in a test app of its own. Its rest is that app's, not the editor's; the rise above it is the export's either way.
 
 The 50 MP photo (8160 × 6120) is our own pixels, generated on the host by a script in `tools/benchmark/` and pushed
-with adb before the run; it is never committed. `benchmark/budgets.json` is protected: PR 7 proposes the budgets and
-stays open for the coordinator.
+with adb before the run; it is never committed. `benchmark/budgets.json` is protected, so the owner set the budgets
+after a run on the phone.
+
+**Measured** on the owner's S24 Ultra on 2026-12-22, and accepted as they are here: the editor opens in a median of
+82.3 ms with the profile and 89.7 ms without; the strokes have no frame over 32 ms either way, stutter 0.12% and 0.02%;
+the export rises 49.2 MB above rest (median of five, at most 90.1 MB). `docs/PERFORMANCE.md` §9 has the ranges.
 
 ### 7. Design (`docs/DESIGN_SYSTEM.md`, M3 Expressive)
 
