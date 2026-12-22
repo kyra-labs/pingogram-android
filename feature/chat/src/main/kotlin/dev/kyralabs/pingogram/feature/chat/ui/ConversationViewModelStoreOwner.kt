@@ -13,6 +13,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -47,8 +49,9 @@ internal fun rememberConversationViewModelStoreOwner(): ViewModelStoreOwner {
 /**
  * Keeps the view models of every conversation in the composition while the photo editor, which is about to open, covers
  * them (`docs/adr/0054-photo-editor.md` §3), as navigation keeps those of the back-stack entry it covers: the attach
- * preview the edit comes back to, and the copies the editor reads, are theirs. Once their screen shows a conversation
- * again, those it no longer shows are cleared.
+ * preview the edit comes back to, and the copies the editor reads, are theirs. Once their screen is back (RESUMED) with
+ * a conversation, those it no longer shows are cleared. A back swipe shows the screen before that, and may be
+ * cancelled: it clears nothing.
  */
 internal fun keepConversationsWhileCovered() = held.values.forEach { it.keptWhileCovered = true }
 
@@ -69,33 +72,46 @@ private fun storesOf(
 /**
  * The store of [key] among [parent]'s at [providerKey], cleared after it leaves the composition while [lifecycle] is at
  * least CREATED, as `rememberViewModelStoreOwner` does, in [ClearWhenNoFrameIsDue]; never on a configuration change
- * (DESTROYED), nor while the photo editor covers its screen ([keptWhileCovered]), which is then no longer RESUMED.
+ * (DESTROYED), nor while the photo editor covers its screen ([keptWhileCovered]), which is then not RESUMED.
  */
 private class LaterClearedStore(
     private val parent: ViewModelStoreOwner,
     private val providerKey: CompositeKeyHashCode,
     val key: String,
     private val lifecycle: Lifecycle,
-) : RememberObserver {
+) : RememberObserver,
+    LifecycleEventObserver {
     val provider = storesOf(parent, providerKey)
 
-    /** Set as the editor opens; without effect should it close again before it covered the screen. */
+    /** Set as the editor opens, until the screen is RESUMED again: only then has the editor gone for good. */
     var keptWhileCovered = false
 
     override fun onRemembered() {
         held[key] = this
-        val back = covered.filter { it.parent === parent.viewModelStore }
-        covered -= back.toSet()
+        keptWhileCovered = key in covered
+        lifecycle.addObserver(this)
+    }
+
+    /** The screen is back: the stores covered with it are its own again, or cleared if it no longer shows them. */
+    override fun onStateChanged(
+        source: LifecycleOwner,
+        event: Lifecycle.Event,
+    ) {
+        if (event != Lifecycle.Event.ON_RESUME) return
+        keptWhileCovered = false
+        val back = covered.filterValues { it.parent === parent.viewModelStore }
+        covered -= back.keys
         // Those shown again are held by the time their message runs, which then leaves them.
-        back.forEach { clearLater(storesOf(parent, it.providerKey), it.key) }
+        back.forEach { (key, store) -> clearLater(storesOf(parent, store.providerKey), key) }
     }
 
     override fun onForgotten() {
         held -= key
+        lifecycle.removeObserver(this)
         val state = lifecycle.currentState
         when {
             keptWhileCovered && state != Lifecycle.State.RESUMED -> {
-                covered += CoveredStore(parent.viewModelStore, providerKey, key)
+                covered[key] = CoveredStore(parent.viewModelStore, providerKey)
             }
 
             state.isAtLeast(Lifecycle.State.CREATED) -> {
@@ -115,11 +131,10 @@ private class LaterClearedStore(
     }
 }
 
-/** A store kept while the photo editor covers its screen, by what finds it again: nothing of the activity's. */
+/** Where to find a store kept while the photo editor covers its screen: nothing of the activity's. */
 private class CoveredStore(
     val parent: ViewModelStore,
     val providerKey: CompositeKeyHashCode,
-    val key: String,
 )
 
 /**
@@ -152,8 +167,8 @@ private class ClearWhenNoFrameIsDue(
 /** The stores in the composition, by key. Main thread only; their keys are random, so one map serves all. */
 private val held = HashMap<String, LaterClearedStore>()
 
-/** The stores that left it under the photo editor, until their screen is back. Main thread only. */
-private val covered = mutableListOf<CoveredStore>()
+/** The stores that left it under the photo editor, by key, until their screen is back. Main thread only. */
+private val covered = HashMap<String, CoveredStore>()
 
 private val mainThread by lazy { Handler(Looper.getMainLooper()) }
 
