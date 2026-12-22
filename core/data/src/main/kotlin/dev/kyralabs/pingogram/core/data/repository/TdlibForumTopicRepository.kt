@@ -59,6 +59,8 @@ import kotlin.reflect.KClass
  *   `setPinnedForumTopics`, `deleteForumTopic`, `toggleGeneralForumTopicIsHidden`): TDLib's updates carry most
  *   changes back; what no update says is applied once TDLib took it: a new topic fetched, the pinned topics' new
  *   order, a deleted topic dropped. One function per change td_api.tl offers (hence `TooManyFunctions`).
+ * - **Read**: while a screen of the forum is open ([topics], [topic]), TDLib is told once all its topics are read
+ *   ([ForumReads]). The chat list, which observes [recentTopics], tells nothing.
  */
 @Suppress("TooManyFunctions")
 @AccountScoped
@@ -67,6 +69,7 @@ class TdlibForumTopicRepository
     constructor(
         private val client: TdlibClient,
         @ApplicationScope private val scope: CoroutineScope,
+        private val reads: ForumReads,
     ) : ForumTopicRepository {
         private val store = UpdateStore(client, scope, TOPIC_UPDATES, TopicCache(), TopicCache::reduce)
 
@@ -79,7 +82,9 @@ class TdlibForumTopicRepository
         }
 
         override fun topics(chatId: Long): Flow<ForumTopicList> =
-            observing(chatId) { cache -> cache.forums[chatId]?.list() ?: EMPTY_LIST }
+            observing(chatId, whileObserved = { tellWhenRead(chatId) }) { cache ->
+                cache.forums[chatId]?.list() ?: EMPTY_LIST
+            }
 
         override fun recentTopics(
             chatId: Long,
@@ -96,7 +101,12 @@ class TdlibForumTopicRepository
             chatId: Long,
             topicId: Int,
         ): Flow<ForumTopic?> =
-            observing(chatId, fetch = topicId) { cache -> cache.forums[chatId]?.topics?.get(topicId) }
+            observing(chatId, fetch = topicId, whileObserved = { tellWhenRead(chatId) }) { cache ->
+                cache.forums[chatId]?.topics?.get(topicId)
+            }
+
+        private suspend fun tellWhenRead(chatId: Long) =
+            reads.follow(chatId, store.state.map { it.forums[chatId]?.readUpTo() }.distinctUntilChanged())
 
         override suspend fun loadMore(chatId: Long): Outcome<Unit> = loadPage(chatId, PAGE_SIZE)
 

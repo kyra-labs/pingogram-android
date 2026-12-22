@@ -46,6 +46,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- A group with topics no longer keeps an unread count after you've read all its topics, in the chat list, folder tabs,
+  widgets and notifications. If a group already shows one, open it once and the count goes away.
 - When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
   a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
   couldn't offer a second.

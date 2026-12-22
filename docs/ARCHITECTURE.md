@@ -1019,7 +1019,13 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   loaded topics hold the chat's unread messages (a read topic can come before unread ones), at most five more; the
   chat list's `ForumRowTopics` (a part of `ChatListViewModel`) asks only for the forums its rows showed
   (`ChatListEvent.RowsShown`), hands each its chat's unread count, and gives the rows the count and the five newest
-  topics, which a forum's row names above its preview (`ForumRowPreview`, owner decision 2026-11-15). `feature:chat`: `ChatRoute` decides what a chat opens to (`ChatOpeningViewModel`: a supergroup's `isForum` from
+  topics, which a forum's row names above its preview (`ForumRowPreview`, owner decision 2026-11-15). Reading a topic
+  lowers the topic's count alone in TDLib, never the chat's, which the row, the folder tabs, the widgets and the
+  notifications take: once every topic is read, `ForumReads` (`core:data`) sends what "Mark as read" does
+  (`viewMessages` with `force_read`), up to the topics' newest message (owner decision 2026-12-22). Only while a screen
+  of the forum is open (someone observes `topics` or `topic`; the chat list's `recentTopics` never sends), only when
+  the whole list is known (`ForumState.readUpTo`), not in a chat marked as unread by hand or where the newest message
+  has an unread mention, reaction or poll vote, and once for each newest message. `feature:chat`: `ChatRoute` decides what a chat opens to (`ChatOpeningViewModel`: a supergroup's `isForum` from
   `GroupRepository`), drawing the conversation's first frame meanwhile: the conversation (`ConversationRoute`), a
   forum's topic list (`ForumTopicsRoute`, `ForumTopicsViewModel`), or for a message found in a forum the conversation of
   its topic. `ChatRoute(chatId, topicId)` of `core:navigation` is a topic's conversation: `ChatViewModel` with a

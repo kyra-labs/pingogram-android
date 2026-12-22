@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -41,7 +42,10 @@ import org.junit.jupiter.api.Test
 class TdlibForumTopicRepositoryTest {
     private val client = FakeTdlibClient()
 
-    private fun TestScope.repository() = TdlibForumTopicRepository(client, backgroundScope)
+    private fun TestScope.repository(): TdlibForumTopicRepository {
+        val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
+        return TdlibForumTopicRepository(client, backgroundScope, ForumReads(client, chats, backgroundScope))
+    }
 
     private fun info(
         id: Int,
