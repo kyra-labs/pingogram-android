@@ -138,11 +138,12 @@ third-party action sees them. Telethon and cryptg are pinned with their hashes i
    adb shell cmd package compile -m speed-profile -f dev.kyralabs.pingogram
    ```
 
-   Then open Pingogram on the chat list, leave it idle for ten seconds and read its memory (the PSS budgets of
-   `docs/PERFORMANCE.md` §1; `ChatListIdleMemoryBenchmark` reads the same App Summary):
+   Then open Pingogram on the chat list, leave it idle for ten seconds and read its memory. The budget of
+   `docs/PERFORMANCE.md` §1 is on TOTAL PSS less Graphics, 165,000 kB (ADR 0055); `ChatListIdleMemoryBenchmark` reads
+   the same App Summary:
 
    ```bash
-   adb shell dumpsys meminfo dev.kyralabs.pingogram | grep "TOTAL PSS"
+   adb shell dumpsys meminfo dev.kyralabs.pingogram | grep -E "Graphics:|TOTAL PSS:"
    ```
 
    A budget miss, or a time or memory figure more than 10% above the baseline, stops the release until it is fixed,

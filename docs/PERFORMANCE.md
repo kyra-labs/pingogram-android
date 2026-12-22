@@ -22,7 +22,7 @@ on every pull request (§8).
 | Open the photo editor (tap "Edit" → the photo drawn) | ≤ 200 ms (`docs/adr/0054-photo-editor.md`) | ≤ 300 ms | `PhotoEditorBenchmark`: `TraceSectionMetric("openPhotoEditor")`, an async section from the tap in the attach preview (`feature:chat`) to the frame after the photo (`feature:media`'s `PhotoEditorTraceEffect`), §9 |
 | Draw 20 strokes in the photo editor | 0 frames > 32 ms, stutter ≤ 0.5% | ≤ 5 frames > 32 ms, stutter ≤ 0.5% | `PhotoEditorBenchmark` (frame timing), §9 |
 | Memory, exporting an edited 50 MP photo without compression | ≤ 100 MB PSS above rest at its peak | same: bitmaps, however the code is compiled | `PhotoExportMemoryTest`, the writer called in a test app of its own, §9 |
-| Memory, chat list idle | ≤ 120 MB PSS | — | `ChatListIdleMemoryBenchmark` (`dumpsys meminfo` on the chat list left idle, §9), on the owner's phone before each release |
+| Memory, chat list idle | ≤ 165 MB PSS without graphics (owner, 2026-12-22, `docs/adr/0055-idle-chat-list-memory-budget.md`) | — | `ChatListIdleMemoryBenchmark` (`dumpsys meminfo` on the chat list left idle: the total less the Graphics row, §9), on the owner's phone before each release |
 | Memory, 10k-message media chat | ≤ 250 MB PSS; no OOM at 2× font scale | — | `dumpsys meminfo` on the owner's phone before each release |
 | APK size (arm64-v8a) | ≤ 53 MB; universal ≤ 128 MB (raised from 35 / 60 MB for the call engine by the owner, 2026-10-22, `docs/adr/0015-call-media-engine.md`; set from the APKs with voice chats at their size plus a small margin, owner 2026-10-23, `docs/adr/0023-group-voice-chats-and-live-streams.md`; raised by 1 and 2 MB for TDLib 1.8.70 by the owner, 2026-11-11, `docs/adr/0038-apk-budget-for-tdlib-1-8-70.md`; raised by 2 and 3 MB for the features after v2.3.0 by the owner, 2026-11-20, `docs/adr/0040-apk-budget-after-v2-3-0.md`) | — | CI on every pull request and release (§8) |
 | Battery, 8 h background with 50 active chats | ≤ 1.5% (Battery Historian) | — | manual weekly |
@@ -958,7 +958,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   the frame time percentiles and the trace sections' medians; memory figures are `ChatListIdleMemoryBenchmark`'s medians
   in kB, read from the App Summary of `dumpsys meminfo` 10 s after the chat list is drawn (`MeminfoMetric`: the TOTAL
   line's `meminfoTotalPssKb`, `meminfoTotalRssKb` and `meminfoTotalSwapPssKb`, and the PSS of the Java heap, native
-  heap, code, graphics and System; a missing row fails the run rather than reading as 0); a time the baseline holds as
+  heap, code, graphics and System; from the table above it, `EGL mtrack` (the window's buffers) and `GL mtrack` (the
+  GPU driver's memory for the app); and `meminfoPssWithoutGraphicsKb`, the total less graphics, which §1 budgets; a
+  missing row fails the run rather than reading as 0); a time the baseline holds as
   0 (a section the run did not record) is not compared; the share of frames more than 16 ms late
   (`frameOverrunMs.stutterPercent`) is checked against its budget only, and the share of late frames (`latePercent`,
   any overrun at all) is printed for each scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a
