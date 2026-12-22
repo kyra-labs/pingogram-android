@@ -216,11 +216,16 @@
     <string name="new_story_add_more">Add more</string>
     <string name="new_story_camera">Camera</string>
     <string name="new_story_next">Next</string>
+    <string name="new_story_edit">Edit photo</string>
+    <!-- On an edited photo; screen readers hear new_story_a11y_edited. -->
+    <string name="new_story_edited">Edited</string>
     <string name="new_story_remove">Remove from story</string>
     <string name="new_story_move_earlier">Move earlier</string>
     <string name="new_story_move_later">Move later</string>
     <!-- Read by screen readers for a picked item: "Photo 1 of 4", "Video 3 of 4, 0:14". -->
     <string name="new_story_a11y_photo">Photo %1$d of %2$d</string>
+    <!-- %1$s is new_story_a11y_photo. -->
+    <string name="new_story_a11y_edited">%1$s, edited</string>
     <string name="new_story_a11y_video">Video %1$d of %2$d, %3$s</string>
     <string name="new_story_a11y_preparing">Adding a photo or video</string>
     <!-- Under the picked items; Pingogram never asks for the storage permission. -->

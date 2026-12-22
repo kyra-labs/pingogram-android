@@ -136,7 +136,7 @@ internal fun MediaPage(
                 .arrivingFromBubble(item.messageId, shares = sharesBounds && !zoomed)
                 .zoomedBy(zoomState, LocalMediaFlight.current, item.messageId),
         ) {
-            MediaLayers(item, files, playback, videoSurface)
+            MediaLayers(item, files, playback, videoSurface, zoomed)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
         // What is shown over the media comes and goes with the flight's scrim, as the bars do.
@@ -261,6 +261,7 @@ private fun BoxScope.MediaLayers(
     files: ImmutableMap<Int, FileState>,
     playback: VideoPlayback?,
     videoSurface: @Composable (Modifier) -> Unit,
+    zoomed: Boolean,
 ) {
     val media = item.media
     if (item.isHidden) {
@@ -270,7 +271,7 @@ private fun BoxScope.MediaLayers(
             is ViewerMedia.Image -> {
                 // A live photo's motion plays over the still once its first frame shows (a GIF's playback).
                 if (playback != null) videoSurface(Modifier.matchParentSize())
-                if (playback?.showsFrame != true) PhotoLayers(media, files)
+                if (playback?.showsFrame != true) PhotoLayers(media, files, zoomed)
             }
 
             is ViewerMedia.Clip -> {
@@ -289,6 +290,7 @@ private fun BoxScope.MediaLayers(
 private fun BoxScope.PhotoLayers(
     media: ViewerMedia.Image,
     files: ImmutableMap<Int, FileState>,
+    zoomed: Boolean,
 ) {
     // The bubble's copy of the full size, in memory: it shows at full opacity from the first frame, and the full size
     // decoded for the page takes its place without a fade, rather than both hidden behind the minithumbnail meanwhile.
@@ -318,8 +320,12 @@ private fun BoxScope.PhotoLayers(
         )
     }
     val window = LocalWindowInfo.current.containerSize
-    val decode = remember(media.full, window) { viewerDecodeSize(media.full.width, media.full.height, window) }
-    ViewerImage(media.full.file.id, decode.width, decode.height, Modifier.matchParentSize(), alpha = full)
+    if (LocalLowRamDevice.current) {
+        LowRamFullSize(media, window, full, zoomed)
+    } else {
+        val decode = remember(media.full, window) { viewerDecodeSize(media.full.width, media.full.height, window) }
+        ViewerImage(media.full.file.id, decode.width, decode.height, Modifier.matchParentSize(), alpha = full)
+    }
 }
 
 /**

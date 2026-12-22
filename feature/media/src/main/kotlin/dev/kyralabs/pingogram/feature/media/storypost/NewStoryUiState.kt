@@ -51,7 +51,10 @@ internal data class StoryPick(
     val durationSeconds: Int = 0,
     val isEdited: Boolean = false,
     val isApplying: Boolean = false,
-)
+) {
+    /** A photo, none of whose edits is being applied: the editor would open on what is about to change. */
+    val canBeEdited: Boolean get() = !isVideo && !isApplying
+}
 
 /** What the user does on the picking screen. */
 internal sealed interface NewStoryEvent {

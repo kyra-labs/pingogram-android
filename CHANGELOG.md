@@ -18,9 +18,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A profile's or channel's header shows the emoji pattern its owner chose beside the photo, in the header's color.
 - While a proxy is on, the Chats header shows a proxy button that opens the proxy settings.
 - Edit a photo before sending it: crop, rotate, flip and draw on it from the attach preview.
+- Edit a photo before posting it to your story.
 
 ### Changed
 
+- The button that transcribes a voice message, a bot's Mini App button and a bot command's fill-in arrow use
+  Material's own symbols.
 - A photo, video or GIF opened from a chat shows its place among the chat's media ("2 of 14") and can be swiped to
   its neighbours at once, from the messages the chat has loaded.
 - In dark theme, settings cards now stand out from the page.

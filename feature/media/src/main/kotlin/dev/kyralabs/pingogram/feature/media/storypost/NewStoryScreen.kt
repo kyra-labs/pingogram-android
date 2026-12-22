@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -20,11 +19,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -37,32 +34,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.text.countStringResource
-import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.media.R
-import java.io.File
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Picking the photos and videos of a new story (board 10a, `docs/DESIGN_SYSTEM.md` §6 "New story"): the shown item
- * large, with its number and "Remove from story"; "In this story", the picked items in the order they will be posted,
- * dragged to reorder; that Android's photo picker chose them; then "Camera" and "Next". At most `contentMaxWidth`
- * wide, centred. [hasCamera] false leaves "Camera" out.
+ * large, with its number, a photo's "Edit" and "Remove from story"; "In this story", the picked items in the order they
+ * will be posted, dragged to reorder; that Android's photo picker chose them; then "Camera" and "Next". At most
+ * `contentMaxWidth` wide, centred. [hasCamera] false leaves "Camera" out, [canEdit] false "Edit".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +59,7 @@ internal fun NewStoryScreen(
     onEvent: (NewStoryEvent) -> Unit,
     modifier: Modifier = Modifier,
     hasCamera: Boolean = true,
+    canEdit: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -81,7 +70,7 @@ internal fun NewStoryScreen(
         containerColor = MaterialTheme.colorScheme.surface,
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            NewStoryBody(state, onEvent, Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth))
+            NewStoryBody(state, canEdit, onEvent, Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth))
         }
     }
 }
@@ -135,6 +124,7 @@ private fun SelectedCount(count: Int) {
 @Composable
 private fun NewStoryBody(
     state: NewStoryUiState,
+    canEdit: Boolean,
     onEvent: (NewStoryEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -142,66 +132,13 @@ private fun NewStoryBody(
     Column(modifier.fillMaxSize()) {
         ShownItem(
             state = state,
-            onRemove = { key -> onEvent(NewStoryEvent.Remove(key)) },
+            canEdit = canEdit,
+            onEvent = onEvent,
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = spacing.medium),
         )
         StripHeader(reorderable = state.items.size > 1)
-        PickStrip(state, onEvent)
+        PickStrip(state, onEvent, canEdit = canEdit)
         if (state.items.isNotEmpty()) PickerNote(state.items.size)
-    }
-}
-
-/** The shown item, as large as the room allows, with its number and "Remove from story". */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ShownItem(
-    state: NewStoryUiState,
-    onRemove: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // Another item shown crossfades into its place on the effects springs.
-    StateCrossfade(
-        targetState = state.shown,
-        modifier =
-            modifier
-                .clip(MaterialTheme.shapes.extraLarge)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        contentKey = { it?.key },
-        label = "shownItem",
-    ) { shown ->
-        Box(Modifier.fillMaxSize()) {
-            when {
-                shown != null -> {
-                    ItemImage(shown.image, Modifier.fillMaxSize())
-                    // An item being removed fades out without its number, which it no longer has.
-                    val number = state.items.indexOf(shown) + 1
-                    if (number > 0) {
-                        NumberBadge(
-                            number,
-                            large = true,
-                            Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium),
-                        )
-                    }
-                    if (shown.isVideo) {
-                        DurationLabel(
-                            shown.durationSeconds,
-                            Modifier.align(Alignment.BottomStart).padding(MaterialTheme.spacing.medium),
-                        )
-                    }
-                    FilledTonalIconButton(
-                        onClick = { onRemove(shown.key) },
-                        shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier.align(Alignment.TopEnd).padding(MaterialTheme.spacing.small),
-                    ) {
-                        Icon(painterResource(UiR.drawable.ic_delete), stringResource(R.string.new_story_remove))
-                    }
-                }
-
-                state.preparing > 0 -> {
-                    LoadingIndicator(Modifier.align(Alignment.Center))
-                }
-            }
-        }
     }
 }
 

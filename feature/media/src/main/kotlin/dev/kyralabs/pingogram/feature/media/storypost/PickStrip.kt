@@ -69,14 +69,15 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * shown one ringed in `primary`), then those still being added and "Add more" while the post takes more. A tap shows an
  * item; a long press lifts it to drag it into its place, the others sliding aside on the motion scheme's spatial
  * spring, with a `SegmentTick` at each place it passes; dropped, it settles into its place on the default spatial
- * spring. Every tile comes, moves and goes on the theme's item motion. Screen readers hear "Photo 2 of 4" and move or
- * remove an item through its custom actions.
+ * spring. Every tile comes, moves and goes on the theme's item motion. Screen readers hear "Photo 2 of 4", or "Photo 2
+ * of 4, edited", and move, remove or, with [canEdit], edit an item through its custom actions.
  */
 @Composable
 internal fun PickStrip(
     state: NewStoryUiState,
     onEvent: (NewStoryEvent) -> Unit,
     modifier: Modifier = Modifier,
+    canEdit: Boolean = false,
 ) {
     val spacing = MaterialTheme.spacing
     val drag = remember { StripDrag() }
@@ -93,6 +94,7 @@ internal fun PickStrip(
                 pick = pick,
                 position = TilePosition(index, state.items.size),
                 selected = pick.key == state.shown?.key,
+                canEdit = canEdit && pick.canBeEdited,
                 onEvent = onEvent,
                 modifier =
                     if (dragged) {
@@ -219,13 +221,14 @@ private fun PickTile(
     pick: StoryPick,
     position: TilePosition,
     selected: Boolean,
+    canEdit: Boolean,
     onEvent: (NewStoryEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sizes = MaterialTheme.sizes
     val shape = MaterialTheme.shapes.large
     val description = tileDescription(pick, position)
-    val actions = tileActions(pick.key, position, onEvent)
+    val actions = tileActions(pick.key, position, canEdit, onEvent)
     val ring = if (selected) Modifier.border(sizes.avatarRing, MaterialTheme.colorScheme.primary, shape) else Modifier
     Box(
         modifier
@@ -253,7 +256,7 @@ private fun PickTile(
     }
 }
 
-/** "Photo 2 of 4", or "Video 3 of 4, 0:14". */
+/** "Photo 2 of 4", "Photo 2 of 4, edited", or "Video 3 of 4, 0:14". */
 @Composable
 private fun tileDescription(
     pick: StoryPick,
@@ -263,20 +266,25 @@ private fun tileDescription(
     return if (pick.isVideo) {
         stringResource(R.string.new_story_a11y_video, number, position.count, rememberDuration(pick.durationSeconds))
     } else {
-        stringResource(R.string.new_story_a11y_photo, number, position.count)
+        val photo = stringResource(R.string.new_story_a11y_photo, number, position.count)
+        if (pick.isEdited) stringResource(R.string.new_story_a11y_edited, photo) else photo
     }
 }
 
-/** "Move earlier", "Move later" where there is room, and "Remove from story". */
+/** "Edit photo" with [canEdit], "Move earlier", "Move later" where there is room, and "Remove from story". */
 @Composable
 private fun tileActions(
     key: String,
     position: TilePosition,
+    canEdit: Boolean,
     onEvent: (NewStoryEvent) -> Unit,
 ): List<CustomAccessibilityAction> {
     val resources = LocalResources.current
-    return remember(key, position, resources, onEvent) {
+    return remember(key, position, canEdit, resources, onEvent) {
         buildList {
+            if (canEdit) {
+                add(action(resources.getString(R.string.new_story_edit)) { onEvent(NewStoryEvent.Edit(key)) })
+            }
             if (position.index > 0) {
                 add(
                     action(resources.getString(R.string.new_story_move_earlier)) {
