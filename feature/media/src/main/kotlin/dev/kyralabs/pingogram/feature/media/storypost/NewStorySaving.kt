@@ -3,11 +3,17 @@ package dev.kyralabs.pingogram.feature.media.storypost
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
+import dev.kyralabs.pingogram.core.ui.photoedit.restoredPhotoEdits
+import dev.kyralabs.pingogram.core.ui.photoedit.savePhotoEdits
 
 // The picked items survive process death as one string of fields each (features share no code: the conversation's
 // attach preview keeps its own the same way). Only photos and videos are kept; their copies stay in the upload cache.
+// An edited photo keeps its unedited copy and its edit beside it, and any photo the edit not applied to it.
 
 private const val KEY_ITEMS = "newStory.items"
+private const val KEY_SOURCES = "newStory.sources"
+private const val KEY_EDITS = "newStory.edit"
 private const val KEY_SELECTED = "newStory.selected"
 private const val KEY_CAMERA_FILE = "newStory.cameraFile"
 private const val KEY_STARTED = "newStory.started"
@@ -26,15 +32,44 @@ private const val VIDEO_NUMBERS = 6
 private const val VIDEO_THUMBNAIL = 6
 
 internal fun SavedStateHandle.saveItems(
-    items: List<Attachment>,
+    items: List<PickedItem>,
     selected: String?,
 ) {
-    this[KEY_ITEMS] = items.mapNotNullTo(ArrayList()) { it.saved() }
+    this[KEY_ITEMS] = items.mapTo(ArrayList()) { it.attachment.saved().orEmpty() }
+    this[KEY_SOURCES] = items.mapTo(ArrayList()) { it.source?.saved().orEmpty() }
+    savePhotoEdits(KEY_EDITS, items.map { it.edit } + items.map { it.unapplied })
     this[KEY_SELECTED] = selected
 }
 
-internal fun SavedStateHandle.restoredItems(): List<Attachment> =
-    get<ArrayList<String>>(KEY_ITEMS).orEmpty().mapNotNull(::restoredAttachment)
+/**
+ * The items [saveItems] kept. The unedited copy of a photo whose edit was not kept, being too long, goes to [discard]:
+ * the photo stays as it was edited, and editing it again starts from it.
+ */
+internal fun SavedStateHandle.restoredItems(discard: (List<Attachment>) -> Unit): List<PickedItem> {
+    val saved = get<ArrayList<String>>(KEY_ITEMS).orEmpty()
+    val sources = get<ArrayList<String>>(KEY_SOURCES).orEmpty()
+    val edits = restoredPhotoEdits(KEY_EDITS, saved.size * 2)
+    return saved.mapIndexedNotNull { index, string ->
+        val attachment = restoredAttachment(string) ?: return@mapIndexedNotNull null
+        val source = sources.getOrNull(index)?.let(::restoredAttachment) as? Attachment.Photo
+        val unapplied = edits[saved.size + index]
+        restoredItem(attachment, source, edits[index], unapplied, discard)
+    }
+}
+
+private fun restoredItem(
+    attachment: Attachment,
+    source: Attachment.Photo?,
+    edit: SavedPhotoEdit?,
+    unapplied: SavedPhotoEdit?,
+    discard: (List<Attachment>) -> Unit,
+): PickedItem =
+    if (source != null && edit == null) {
+        discard(listOf(source))
+        PickedItem(attachment)
+    } else {
+        PickedItem(attachment, source, edit, unapplied)
+    }
 
 internal fun SavedStateHandle.restoredSelected(): String? = get<String>(KEY_SELECTED)
 

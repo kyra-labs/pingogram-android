@@ -112,7 +112,7 @@ internal fun ViewerTopBar(
         navigationIcon = {
             IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    painter = painterResource(UiR.drawable.ic_close),
+                    painter = painterResource(UiR.drawable.ic_arrow_back),
                     contentDescription = stringResource(R.string.media_back),
                 )
             }

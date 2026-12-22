@@ -1,4 +1,4 @@
-package dev.kyralabs.pingogram.feature.chat.ui.attach
+package dev.kyralabs.pingogram.core.ui.photoedit
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,23 +10,19 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
-import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditBundle
-import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
-import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
+import dev.kyralabs.pingogram.core.ui.component.ComponentActivityRegistration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
- * How the conversation hears the photo editor (`docs/adr/0054-photo-editor.md` §3): each edit it leaves in the saved
- * state of the conversation's back-stack entry is handed over once, a later one of the same photo too.
+ * How a screen hears the photo editor it opened (`docs/adr/0054-photo-editor.md` §3): each edit it leaves in the saved
+ * state of the screen's back-stack entry is handed over once, a later one of the same photo too.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = COMPACT)
 class PhotoEditResultTest {
     @get:Rule(order = 0)
     val componentActivity = ComponentActivityRegistration()

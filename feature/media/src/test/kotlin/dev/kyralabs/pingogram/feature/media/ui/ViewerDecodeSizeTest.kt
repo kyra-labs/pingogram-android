@@ -39,4 +39,20 @@ class ViewerDecodeSizeTest {
     fun `without a window size, the photo's own size`() {
         assertEquals(IntSize(2_560, 1_920), viewerDecodeSize(2_560, 1_920, IntSize.Zero))
     }
+
+    @Test
+    fun `with no headroom a large photo is scaled to at most the window's longer side`() {
+        assertEquals(IntSize(1_600, 1_200), viewerDecodeSize(2_560, 1_920, IntSize(720, 1_600), headroom = 1))
+    }
+
+    @Test
+    fun `with no headroom a photo smaller than the window keeps its own size`() {
+        assertEquals(IntSize(640, 480), viewerDecodeSize(640, 480, IntSize(720, 1_600), headroom = 1))
+    }
+
+    @Test
+    fun `with no headroom a photo is never decoded smaller than it is fitted in the window`() {
+        // A tablet's landscape window: the photo fills its height, 1600 px, so 2133 px wide, over the cap.
+        assertEquals(IntSize(2_133, 1_600), viewerDecodeSize(2_560, 1_920, IntSize(2_560, 1_600), headroom = 1))
+    }
 }

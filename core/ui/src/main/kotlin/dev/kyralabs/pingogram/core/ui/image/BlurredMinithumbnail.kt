@@ -6,6 +6,7 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
+import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import kotlin.math.ceil
@@ -52,10 +54,11 @@ fun BlurredMinithumbnail(
         // What a flight to the media viewer leaves with while no decoded copy is over it (ADR 0053); marked only
         // where there is a flight.
         val picture = if (LocalMediaFlight.current != null) remember(bitmap) { { bitmap } } else null
+        val dim = if (picture != null && colorFilter != null) MaterialTheme.pingogramColors.mediaDim else 0f
         Image(
             bitmap = bitmap,
             contentDescription = null,
-            modifier = if (picture != null) drawn.mediaOriginPicture(placeholder = true, picture) else drawn,
+            modifier = if (picture != null) drawn.mediaOriginPicture(placeholder = true, dim, picture) else drawn,
             contentScale = ContentScale.Crop,
             colorFilter = colorFilter,
         )

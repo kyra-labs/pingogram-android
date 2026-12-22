@@ -225,7 +225,7 @@ private fun Restore(onPickFile: () -> Unit) {
             SettingsRow(
                 title = stringResource(R.string.backup_restore_file),
                 shapes = shapes,
-                icon = UiR.drawable.ic_download,
+                icon = R.drawable.ic_file_open,
                 supportingContent = { Text(stringResource(R.string.backup_restore_file_summary)) },
                 onClick = onPickFile,
             )

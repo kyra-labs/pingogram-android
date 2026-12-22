@@ -1,4 +1,4 @@
-package dev.kyralabs.pingogram.feature.chat.ui.attach
+package dev.kyralabs.pingogram.core.ui.photoedit
 
 import android.os.Bundle
 import androidx.compose.runtime.Composable
@@ -8,22 +8,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
-import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditorLauncher
-import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditBundle
 import kotlinx.coroutines.flow.filterNotNull
 
 /**
- * Where the photo editor leaves what it hands back to the conversation (`docs/adr/0054-photo-editor.md` §3): the saved
- * state of the back-stack entry the conversation is drawn in, which the editor opens above, provided where the
- * conversation enters the graph. Not the view model's own: Navigation keeps an entry's handle apart from those of its
- * view models. Null where there is none (previews, tests).
+ * Where the photo editor leaves what it hands back to the screen that opened it (`docs/adr/0054-photo-editor.md` §3):
+ * the saved state of the back-stack entry that screen is drawn in, which the editor opens above, provided where the
+ * screen enters the graph. Not its view model's own: Navigation keeps an entry's handle apart from those of its view
+ * models. Null where there is none (previews, tests).
  */
-internal val LocalPhotoEditResults = staticCompositionLocalOf<SavedStateHandle?> { null }
+val LocalPhotoEditResults = staticCompositionLocalOf<SavedStateHandle?> { null }
 
-/** Whether the attach preview offers "Edit" on its photos: the app opens the editor, and its result can come back. */
+/** Whether a screen can offer "Edit" on its photos: the app opens the editor, and its result can come back. */
 @Composable
-internal fun canEditPhotos(): Boolean =
-    LocalPhotoEditorLauncher.current != null && LocalPhotoEditResults.current != null
+fun canEditPhotos(): Boolean = LocalPhotoEditorLauncher.current != null && LocalPhotoEditResults.current != null
 
 /**
  * Hands each edit the photo editor opened with [requestKey] gives back to [onEdited], once: cleared from
@@ -31,7 +28,7 @@ internal fun canEditPhotos(): Boolean =
  * key also drops its flow, which would hear no later edit. Nothing while no editor is open ([requestKey] null).
  */
 @Composable
-internal fun PhotoEditResult(
+fun PhotoEditResult(
     requestKey: String?,
     onEdited: (requestKey: String, edit: SavedPhotoEdit) -> Unit,
 ) {

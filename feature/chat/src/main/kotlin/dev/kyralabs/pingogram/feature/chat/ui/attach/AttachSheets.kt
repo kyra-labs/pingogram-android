@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.chat.ui.attach
 
 import androidx.compose.runtime.Composable
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
+import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditResult
+import dev.kyralabs.pingogram.core.ui.photoedit.canEditPhotos
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState

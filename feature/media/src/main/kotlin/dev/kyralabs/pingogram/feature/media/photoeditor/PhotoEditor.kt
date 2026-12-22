@@ -66,6 +66,7 @@ internal fun PhotoEditor(
     }
     BackHandler(enabled = state.changed && !state.discarding) { viewModel.onEvent(PhotoEditorEvent.Close) }
     PhotoEditorScreen(state, photo, viewModel::onEvent, modifier, announcement)
+    PhotoEditorTraceEffect(shown = state.sourceAspect != null)
 }
 
 /**

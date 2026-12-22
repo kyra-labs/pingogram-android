@@ -44,7 +44,10 @@ data class PingogramColors(
     val senderHues: SenderHues,
     val channelPostBubble: BubbleColors,
     val categories: CategoryPalette,
-)
+) {
+    /** How much of their brightness [mediaColorFilter] takes from media: for what dims them without a filter. */
+    val mediaDim: Float get() = if (mediaColorFilter != null) 1f - MEDIA_DIM else 0f
+}
 
 /**
  * A message bubble's roles (§2.2) and the colors of the content in it: text, reply quotes, voice messages, polls,
@@ -338,6 +341,9 @@ private const val MEDIA_DIM = 0.9f
 
 private val MediaDim =
     ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(MEDIA_DIM, MEDIA_DIM, MEDIA_DIM, 1f) })
+
+/** What a dim of media is as a shade over it: at the dim's alpha it takes the same brightness as the filter. */
+internal val MediaDimShade = Color.Black
 
 // A tint that shows as a lighter bar on either bubble.
 private const val TRACK_ALPHA = 0.16f

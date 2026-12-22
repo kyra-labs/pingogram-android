@@ -21,16 +21,19 @@ import dev.kyralabs.pingogram.core.ui.R
 // Each Focus profile's symbol in its shape (board 31: Work `Cookie9Sided`, Sleep `Cookie12Sided`, Weekend `Sunny`),
 // shared by Settings' Focus page and the chat list's Focus pill and switcher.
 
-/** The Material Symbol of this profile icon, as the owner's board 31 names it. */
+/**
+ * The Material Symbol of this profile icon, as the owner's board 31 names it, filled wherever it shows
+ * (`fitness_center` draws the same filled or outlined).
+ */
 @DrawableRes
 fun FocusIcon.symbol(): Int =
     when (this) {
-        FocusIcon.Work -> R.drawable.ic_work
-        FocusIcon.Sleep -> R.drawable.ic_bedtime
-        FocusIcon.Weekend -> R.drawable.ic_beach_access
-        FocusIcon.Reading -> R.drawable.ic_menu_book
+        FocusIcon.Work -> R.drawable.ic_work_filled
+        FocusIcon.Sleep -> R.drawable.ic_bedtime_filled
+        FocusIcon.Weekend -> R.drawable.ic_beach_access_filled
+        FocusIcon.Reading -> R.drawable.ic_menu_book_filled
         FocusIcon.Fitness -> R.drawable.ic_fitness_center
-        FocusIcon.Driving -> R.drawable.ic_directions_car
+        FocusIcon.Driving -> R.drawable.ic_directions_car_filled
     }
 
 /** The `MaterialShapes` polygon this profile icon sits on. */

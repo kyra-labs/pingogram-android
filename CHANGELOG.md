@@ -18,9 +18,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A profile's or channel's header shows the emoji pattern its owner chose beside the photo, in the header's color.
 - While a proxy is on, the Chats header shows a proxy button that opens the proxy settings.
 - Edit a photo before sending it: crop, rotate, flip and draw on it from the attach preview.
+- Edit a photo before posting it to your story.
 
 ### Changed
 
+- The button that transcribes a voice message, a bot's Mini App button and a bot command's fill-in arrow use
+  Material's own symbols.
 - A photo, video or GIF opened from a chat shows its place among the chat's media ("2 of 14") and can be swiped to
   its neighbours at once, from the messages the chat has loaded.
 - In dark theme, settings cards now stand out from the page.
@@ -30,11 +33,17 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   long press on a link shows its own menu.
 - Text in Japanese, Chinese, Korean, Arabic, Tamil, Hindi, Thai, Cyrillic, Greek and other scripts beyond Latin is
   spaced as Material intends for them, in the app and in your messages and chat list.
+- Icons say what they do: Report in a message's menu shows a flag, the media viewer's back button an arrow, a
+  video's Speed item a speedometer, Restore from file an open file, and the Groups folder a group.
+- Focus profiles' icons are filled everywhere; Save to gallery in menus and the Private folder's icon are outlined,
+  like the icons around them.
 - A profile's header takes the color nearest the profile color its owner chose, also for colors Telegram adds
   later, rather than one picked by the color's number.
 - The profile page has more room around its header and its music, and round back, call and menu buttons like the
   other pages.
 - The navigation bar and its New chat button are in place as the app opens, rather than fading in.
+- Opening the app no longer leaves two buffers of the chat list's size in graphics memory: the chats still fade in,
+  without them.
 - Your profile picture in the Chats header is a circle as big as the search button beside it.
 - The Chats header is tidier: search and your profile picture stay at the top, and shortcuts like Mentions, Drafts and
   Downloads show as labelled chips.
@@ -45,6 +54,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- A group with topics no longer keeps an unread count after you've read all its topics, in the chat list, folder tabs,
+  widgets and notifications. If a group already shows one, open it once and the count goes away.
 - When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
   a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
   couldn't offer a second.

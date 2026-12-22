@@ -361,12 +361,13 @@ The rest of the review of 2026-11-23, in this order:
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):
-- [ ] Idle chat list memory: 230–267 MB PSS against `docs/PERFORMANCE.md` §1's 120 MB, the first PSS reading. Of the
+- [x] Idle chat list memory: 230–267 MB PSS against `docs/PERFORMANCE.md` §1's 120 MB, the first PSS reading. Of the
   benchmark's 261 MB median: graphics 95, native heap 84, code 38, Java heap 33, system 5. Find what holds the
   graphics and native memory (buffers and bitmaps; TDLib's caches and decoders), then the owner sets the budget in an
   ADR. Found on the S24 Ultra on 2026-12-20 (`docs/audit/chat-list-idle-memory-2026-12.md` §5): of 221 MB PSS,
   graphics 94 is mostly the window's four 1440×3120 buffers (72 MB), which Home frees; of the native heap, TDLib holds
-  27 MB and the renderer 13. What is left is the owner's budget ADR
+  27 MB and the renderer 13. The owner set the budget on 2026-12-22: 165 MB without graphics (ADR 0055), in place in
+  §1, `budgets.json` and the benchmark (2026-12-22)
 - [x] Chat list scroll back under budget. Stutter is within budget again (2026-12-12, A/B/A on the S24 Ultra):
   0.49% → 0.03% with the profile and 1.18% → 0.22% without, frame CPU P99 27–35% lower, no journey regressed by more
   than 10%, "list at rest" frames 24 → 1 per mode. The cause was forums subscribing to their topics again each time
@@ -471,10 +472,11 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 - [x] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
   (2026-12-12)
 - [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
-- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap (done
-  2026-12-12); a proxy indicator in the Chats header while a proxy is on, opening the list, if the owner approves its
-  design (#1393, #1397)
-- [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
+- [x] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap
+  (2026-12-12); a proxy button in the Chats header while a proxy is on, opening the list (#1652, 2026-12-20) (#1393,
+  #1397)
+- [x] Mentions & replies: a long press on its header button marks every mention read (#1573, 2026-12-14)
+  (#1397)
 - [x] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010) (2026-12-13)
 - [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
 
@@ -482,8 +484,9 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 
 Scheduled by the owner on 2026-12-20.
 
-- [ ] A photo editor before sending: crop, rotate and draw, from the attach preview and the story composer
-  (#1263, `docs/adr/0054-photo-editor.md`, proposed); video trimming is a later step
+- [x] A photo editor before sending: crop, rotate, flip and draw, from the attach preview and the story composer
+  (#1263, `docs/adr/0054-photo-editor.md`) (2026-12-22); its budgets were met on the S24 Ultra the same day
+  (`docs/PERFORMANCE.md` §9). Video trimming, text and stickers are later steps
 
 ## Later
 

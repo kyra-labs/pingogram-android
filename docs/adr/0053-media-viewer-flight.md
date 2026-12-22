@@ -69,7 +69,7 @@ viewer already takes back.
 | Recorded draw layers (`GraphicsLayer.record`, `drawLayer`, `CompositingStrategy.ModulateAlpha`; `ui-graphics`) | Apache-2.0, already in the app, stable | Used: one node's drawing replayed by another without an offscreen buffer |
 | Paused precomposition (`SubcomposeLayoutState.createPausedPrecomposition`, `PrecomposedSlotHandle.premeasure`; [reference](https://developer.android.com/reference/kotlin/androidx/compose/ui/layout/SubcomposeLayoutState), added in ui 1.9, no opt-in; the lazy layouts' prefetch uses it by default since [Compose 1.10](https://developer.android.com/blog/posts/whats-new-in-the-jetpack-compose-december-release)) | Apache-2.0, already in the app | Used: the viewer's screen is composed in slices that stop when a frame runs short of time |
 | `PredictiveBackHandler` ([progress guide](https://developer.android.com/develop/ui/compose/system/predictive-back-progress)) | Apache-2.0, already used by the viewer | Kept; the gesture's x and y now reach the photo |
-| Media3 `PlayerSurface`, `PresentationState.coverSurface`, `ContentFrame` ([guide](https://developer.android.com/media/media3/ui/compose-customization), [surface types](https://developer.android.com/media/media3/ui/surface)) | Apache-2.0, already in the app (`@UnstableApi`, as today) | `coverSurface` replaces the viewer's own first-frame tracking. The surface stays a `TextureView`: it has to shrink and be clipped with the photo on the way back, which a `SurfaceView` cannot do with rounded corners |
+| Media3 `PlayerSurface`, `PresentationState.coverSurface`, `ContentFrame` ([guide](https://developer.android.com/media/media3/ui/compose-customization), [surface types](https://developer.android.com/media/media3/ui/surface)) | Apache-2.0, already in the app (`@UnstableApi`, as today) | `PlayerSurface` used; `coverSurface` not: the viewer's own `showsFrame` stays the one source for "first frame", which the view model needs too (cancelling a stream, the streaming and download statuses). Amended 2026-12-22 (owner decision): as accepted, "`coverSurface` replaces the viewer's own first-frame tracking". The surface stays a `TextureView`: it has to shrink and be clipped with the photo on the way back, which a `SurfaceView` cannot do with rounded corners |
 | Coil `placeholderMemoryCacheKey`, `MemoryCache` ([recipe](https://coil-kt.github.io/coil/recipes), [Android's shared-element note](https://developer.android.com/develop/ui/compose/animation/shared-elements/common-use-cases)) | Apache-2.0, already in the app | Kept for the page; the flight reads the bubble's decoded copy from the memory cache directly, with no request |
 | [Telephoto](https://github.com/saket/telephoto) (zoomable image, sub-sampling; 0.19.0) | Apache-2.0; size not measured; maintained | Not adopted. It replaces the zoom, which is not what is slow, and it would be a new dependency for the owner to approve. Worth a separate look if very large photos need sub-sampling |
 
@@ -114,12 +114,14 @@ Profiles' and chat info's media grids can adopt `mediaOrigin` later with no chan
 |---|---|---|
 | Its picture, decoded | That bitmap, whole, cropped as the bubble crops it and uncropping as it grows. The origin holds the bitmap the bubble is drawing, so it is there whether or not the memory cache still has it (evicted, low RAM) | When its own picture has drawn: the same copy first (the memory cache's, or the origin's when it was evicted), the full size replacing it in place |
 | Only the blurred minithumbnail (nothing downloaded or decoded yet) | The same blurred bitmap (`core:ui`'s `blurredMinithumbnail`, cached per minithumbnail), whole | The page draws that same bitmap under its picture, so the take-over is the same pixels; the picture then fades in over it on the effects spring wherever the photo is, mid-flight or at rest |
-| A GIF or a video preview, playing | The frame showing at the tap, copied once from the bubble's surface at the bubble's size; the bubble's player stops in that frame | The viewer's player starts at that frame's position (an exact seek), under the still; the still goes when Media3 reports the first frame, which is the same frame |
+| A GIF or a video preview, playing | The bubble's poster, as for a decoded picture | As for a decoded picture; the viewer's player starts from the beginning |
 | Nothing it can hand over (a picture that failed to decode) | A recording of the bubble's own drawing, at the bubble's crop of the flying rectangle | When the page has drawn anything for the picture |
 
-The copy of a playing frame is the one readback in the design: once per opening, of a bubble-sized surface, never per
-frame. PR 9 measures it against the first-frame target; if it does not fit, the bubble's poster flies instead and the
-viewer's player starts from the beginning, so the take-over still shows one picture.
+Amended 2026-12-22 (owner decision): as accepted, a playing GIF or video preview flew as "the frame showing at the
+tap, copied once from the bubble's surface at the bubble's size; the bubble's player stops in that frame", the
+viewer's player starting "at that frame's position (an exact seek), under the still", with the poster as the
+fallback "if it does not fit" the first-frame target. The poster flies: the readback is deferred, and is built only
+if the owner's hand check before the default flips finds the change from the playing frame to the poster wrong.
 
 ### 3. Opening
 
@@ -152,8 +154,11 @@ On the tap, in the input handler:
   prefetch, which is the same sliced mechanism". Foundation 1.12.1 keeps the pager's cache window internal and
   creates it with its initial prefetch off, so it fills only on a scroll.
 - **The video.** The player is built and prepared off the main thread at the tap, as today. Its surface sits under
-  the thumbnail and is uncovered when Media3 reports the first frame (`coverSurface`), whenever that is, not when the
-  flight ends.
+  the thumbnail and is uncovered when Media3 reports the first frame (the viewer's `showsFrame`), whenever that is,
+  not when the flight ends.
+
+  Amended 2026-12-22 (owner decision): as accepted, "uncovered when Media3 reports the first frame
+  (`coverSurface`)". `showsFrame` stays the one source for the first frame.
 
 ### 4. Closing
 
@@ -284,9 +289,10 @@ For a 1,500 px move the default spring (380, 0.8) reaches half a pixel in about 
 - **Shared elements with 1.12's configuration, a seekable transition for back.** Removes the hold at the start at
   best. Still moves the bubble's side, still measures by layout, still needs the corner layers and the blended clip.
 - **Keep the viewer's screen composed between openings.** Nothing to compose at the tap at all. It costs a standing
-  tree in memory and a second way for the screen to get its state, apart from its destination. Held back as the
-  fallback: if PR 6's phone measurement shows "controls drawn" over 50 ms at 120 Hz, the next PR keeps the viewer's
-  screen composed between openings, and the slices stay for its first composition only.
+  tree in memory and a second way for the screen to get its state, apart from its destination. It was held back as
+  the fallback for "controls drawn" over 50 ms at 120 Hz in PR 6's phone measurement, and is not needed: on the
+  Galaxy S24 Ultra (2026-12-22, ten openings of a photo) the controls were presented 44.4 ms after the tap in the
+  median, 77.5 ms at worst, in the process's first opening.
 - **Compose the viewer on press, before the tap ends.** Every scroll that starts on a photo would pay for it.
 - **The viewer inside the chat screen.** ADR 0052's option (b); its objections stand (module rules, panes, two
   paths).
@@ -362,8 +368,8 @@ owner's hand check. The session that writes them merges none.
 | 5 | Opening: the host starts the flight at the tap; the scrim; the page follows and takes over; focus on the page; `MediaViewerTransitionTest` steps it. First phone measurement, with decision 5's mask question | 400 |
 | 7 | Closing, in four: touches and focus at once with the live target and the system bars asked back at the start; the two-part draw at the bars and the list pane; the landing, with the screen below kept placed at alpha 0; what the bubble draws over its media riding on the flight | 400 each |
 | 8 | Predictive back and the swipe down write the flight's offset; cancel and commit. Then the close from a zoomed photo | 300 |
-| 6 | The viewer's screen composed in slices; controls, position and neighbours with the first state; the settle gates removed on the new path. Its phone measurement decides the fallback (controls drawn over 50 ms at 120 Hz: the screen kept composed between openings) | 350 |
-| 9 | Video and GIF: the playing frame as the still, `coverSurface`, the surface following the flight on the way back; the low-RAM decode rule; the bubble's dark-theme dim carried into the flight's first frames; the default flips to `new` | 350 |
+| 6 | The viewer's screen composed in slices; controls, position and neighbours with the first state; the settle gates removed on the new path. Its phone measurement decided the fallback: not needed (controls presented 44.4 ms after the tap in the median at 120 Hz) | 350 |
+| 9 | Video and GIF: the surface uncovered at the first frame and following the flight on the way back (the playing frame as the still is deferred, decision 2); the low-RAM decode rule; the bubble's dark-theme dim carried into the flight's first frames. The default flips to `new` in a PR of its own, last | 350 |
 | 10 | The old path deleted (`sharedMediaBounds`, `sharedMediaViewerBounds`, the blended viewport clip, the corner layers, the enter gate and exit hold) with its tests; `docs/DESIGN_SYSTEM.md` §5 and §5.1, `docs/ARCHITECTURE.md` and `docs/PERFORMANCE.md` §9 updated | deletions mostly |
 
 PRs 3 to 9 are stacked where one needs another, with "Depends on #N" at the top, in the order of the table: PR 6

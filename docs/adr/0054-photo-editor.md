@@ -187,11 +187,19 @@ Benchmarks (PR 7), in `benchmark/` as `PhotoEditorBenchmark`, both compilation m
 |---|---|---|---|
 | Open the editor (tap "Edit" → the photo drawn) | ≤ 200 ms median | ≤ 300 ms | `TraceSectionMetric("openPhotoEditor")`, an async section from the tap (`feature:chat`) to the frame after the photo (`photoeditor/`) |
 | Drawing (20 strokes) | 0 frames > 32 ms, stutter ≤ 0.5% | ≤ 5 frames > 32 ms, stutter ≤ 0.5% | `FrameTimingMetric` while UiAutomator draws, as the scroll benchmarks are budgeted (ADR 0042, 0051) |
-| Export of a 50 MP photo without compression | peak PSS ≤ 100 MB above the editor at rest | same | `MeminfoMetric` sampled during the export |
+| Export of a 50 MP photo without compression | peak PSS ≤ 100 MB above rest | same | `PhotoExportMemoryTest` (`core:data`, on the phone): PSS sampled while `PhotoEditWriter` writes |
+
+Amended 2026-12-22 (PR 7): as accepted, `MeminfoMetric` was to be sampled during the export in the app. That export
+runs only as the photo is sent, and the benchmark, on the owner's own account, sends nothing, so the writer is called
+in a test app of its own. Its rest is that app's, not the editor's; the rise above it is the export's either way.
 
 The 50 MP photo (8160 × 6120) is our own pixels, generated on the host by a script in `tools/benchmark/` and pushed
-with adb before the run; it is never committed. `benchmark/budgets.json` is protected: PR 7 proposes the budgets and
-stays open for the coordinator.
+with adb before the run; it is never committed. `benchmark/budgets.json` is protected, so the owner set the budgets
+after a run on the phone.
+
+**Measured** on the owner's S24 Ultra on 2026-12-22, and accepted as they are here: the editor opens in a median of
+82.3 ms with the profile and 89.7 ms without; the strokes have no frame over 32 ms either way, stutter 0.12% and 0.02%;
+the export rises 49.2 MB above rest (median of five, at most 90.1 MB). `docs/PERFORMANCE.md` §9 has the ranges.
 
 ### 7. Design (`docs/DESIGN_SYSTEM.md`, M3 Expressive)
 
