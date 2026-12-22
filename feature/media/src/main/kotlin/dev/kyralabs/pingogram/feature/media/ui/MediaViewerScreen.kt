@@ -351,8 +351,8 @@ internal fun Chrome(
  * by its message id and resets [zoom]. Only the settled page of a shown photo zooms, and only it moves between the
  * viewer and its bubble. A tap shows a spoiler, or else shows or hides [chrome]. With [dragOut], the settled page's
  * file can be dragged into another app where Telegram lets it leave the chat ([MediaActions.canSave]). Once the media
- * rests in the viewer ([rememberNeighboursAhead]), the pages beside the shown one are composed too, so a swipe finds
- * them decoded.
+ * rests in the viewer, the pages beside the shown one are composed too, each in a frame of its own
+ * ([neighbours] of them hold their content), so a swipe finds them decoded.
  */
 @Composable
 private fun MediaPager(
@@ -362,22 +362,23 @@ private fun MediaPager(
     onEvent: (MediaViewerEvent) -> Unit,
     videoSurface: @Composable (Modifier) -> Unit,
     dragOut: MediaDragOut? = null,
+    neighbours: Int = rememberNeighbourPages(),
 ) {
     val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
     val pagerState = content.pagerState
     val shownId by rememberSettledPage(pagerState, content.items, zoom, onEvent)
     val scope = rememberCoroutineScope()
-    // Taps, keys and screen readers turn the page as a swipe settles: on the default spatial spring.
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val turn: suspend (Int) -> Unit = { pagerState.animateScrollToPage(it, animationSpec = spec) }
+    val turn = rememberPageTurn(pagerState)
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize().pagesKeys(pagerState, content.current, content.playback, zoom, onEvent),
         pageSpacing = MaterialTheme.spacing.large,
-        beyondViewportPageCount = if (rememberNeighboursAhead()) 1 else 0,
+        beyondViewportPageCount = if (neighbours > 0) 1 else 0,
         userScrollEnabled = !zoomed,
         key = { index -> content.items[index].messageId },
     ) { page ->
+        // The page before the shown one waits a frame for the one after it: a swipe takes longer than that.
+        if (pageWaits(neighbours, page, content.currentIndex)) return@HorizontalPager
         val item = content.items[page]
         val isShown = item.messageId == shownId
         val pageZoom = zoom.takeIf { isShown && item.media is ViewerMedia.Image && !item.isHidden }

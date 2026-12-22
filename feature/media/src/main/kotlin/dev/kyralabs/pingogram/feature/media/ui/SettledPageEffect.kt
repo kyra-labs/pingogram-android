@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.media.ui
 
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -45,4 +46,11 @@ internal fun rememberSettledPage(
         }
     }
     return settled
+}
+
+/** Turns [pagerState] to a page as a swipe settles, on the default spatial spring: taps, keys, screen readers. */
+@Composable
+internal fun rememberPageTurn(pagerState: PagerState): suspend (Int) -> Unit {
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    return { pagerState.animateScrollToPage(it, animationSpec = spec) }
 }
