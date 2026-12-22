@@ -141,7 +141,17 @@ internal class CommunityAddChats(
             sending.value = false
             if (failure == null) close()
             if (added > 0) onEffect(CommunityEffect.CountNotice(R.plurals.community_chats_added, added))
-            if (requested > 0) onEffect(CommunityEffect.CountNotice(R.plurals.community_chats_suggested, requested))
+            when (requested) {
+                0 -> {}
+
+                1 -> {
+                    onEffect(CommunityEffect.Notice(R.string.community_chats_suggested_one))
+                }
+
+                else -> {
+                    onEffect(CommunityEffect.CountNotice(R.plurals.community_chats_suggested, requested))
+                }
+            }
             failure?.let { if (it != DomainError.Silent) onEffect(CommunityEffect.ShowError(it)) }
         }
     }

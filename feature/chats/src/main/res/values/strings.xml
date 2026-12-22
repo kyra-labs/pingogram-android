@@ -227,9 +227,11 @@
     </plurals>
     <string name="search_posts_search">Search posts</string>
     <plurals name="search_posts_exhausted_title">
-        <item quantity="one">You used today\'s free search</item>
+        <item quantity="one">You used today\'s %1$d free search</item>
         <item quantity="other">You used today\'s %1$d free searches</item>
     </plurals>
+    <!-- Exactly one free search a day; every other count uses search_posts_exhausted_title. -->
+    <string name="search_posts_exhausted_title_one">You used today\'s free search</string>
     <!-- %1$s: when the next free search comes, as the chat list words times ("6:40 PM", "Thu"). -->
     <string name="search_posts_exhausted_body">Your next free search is at %1$s. Telegram offers more searches for Telegram Stars, which Pingogram can\'t pay.</string>
     <plurals name="search_posts_left">
@@ -521,13 +523,17 @@
     <string name="stories_posting">Posting…</string>
     <string name="stories_not_posted">Not posted</string>
     <plurals name="stories_upload_title">
-        <item quantity="one">Posting your story</item>
+        <item quantity="one">Posting %1$d story</item>
         <item quantity="other">Posting %1$d stories</item>
     </plurals>
+    <!-- Exactly one story; every other count uses stories_upload_title. -->
+    <string name="stories_upload_title_one">Posting your story</string>
     <plurals name="stories_upload_failed_title">
-        <item quantity="one">Your story wasn\'t posted</item>
+        <item quantity="one">%1$d story wasn\'t posted</item>
         <item quantity="other">%1$d stories weren\'t posted</item>
     </plurals>
+    <!-- Exactly one story; every other count uses stories_upload_failed_title. -->
+    <string name="stories_upload_failed_title_one">Your story wasn\'t posted</string>
     <!-- How much of the stories being posted is sent: "62% sent". -->
     <string name="stories_upload_sent">%1$d%% sent</string>
     <string name="stories_upload_waiting">Waiting to send</string>
@@ -626,20 +632,20 @@
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>
     </plurals>
-    <!-- Under a count of "All caught up": the chats marked as read. -->
+    <!-- A count of "All caught up", drawn large apart from its words: the chats marked as read. -->
     <plurals name="catch_up_done_read">
-        <item quantity="one">read</item>
-        <item quantity="other">read</item>
+        <item quantity="one">%1$d read</item>
+        <item quantity="other">%1$d read</item>
     </plurals>
-    <!-- Under a count of "All caught up": the chats replied to. -->
+    <!-- A count of "All caught up", drawn large apart from its words: the chats replied to. -->
     <plurals name="catch_up_done_replied">
-        <item quantity="one">replied</item>
-        <item quantity="other">replied</item>
+        <item quantity="one">%1$d replied</item>
+        <item quantity="other">%1$d replied</item>
     </plurals>
-    <!-- Under a count of "All caught up": the chats skipped. -->
+    <!-- A count of "All caught up", drawn large apart from its words: the chats skipped. -->
     <plurals name="catch_up_done_skipped">
-        <item quantity="one">skipped</item>
-        <item quantity="other">skipped</item>
+        <item quantity="one">%1$d skipped</item>
+        <item quantity="other">%1$d skipped</item>
     </plurals>
     <string name="catch_up_back">Back to chats</string>
     <plurals name="catch_up_review_skipped">

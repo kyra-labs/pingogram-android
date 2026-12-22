@@ -839,9 +839,11 @@
     <string name="bot_phone_text">%1$s will get your phone number, %2$s, and your name as a contact in this chat.</string>
     <string name="bot_phone_share">Share</string>
     <plurals name="bot_share_users_title">
-        <item quantity="one">Choose a person</item>
+        <item quantity="one">Choose up to %1$d person</item>
         <item quantity="other">Choose up to %1$d people</item>
     </plurals>
+    <!-- The bot asks for exactly one person; every other count uses bot_share_users_title. -->
+    <string name="bot_share_users_title_one">Choose a person</string>
     <string name="bot_share_group_title">Choose a group</string>
     <string name="bot_share_channel_title">Choose a channel</string>
     <!-- %1$s is the bot, e.g. "@shop_bot". -->

@@ -16,7 +16,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.MessageGiveaway
 import dev.kyralabs.pingogram.feature.chat.ui.content.MessageGiveawayWinners
 import dev.kyralabs.pingogram.feature.chat.ui.content.PaidPostSamples
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.GiveawayInfoContent
+import dev.kyralabs.pingogram.feature.chat.ui.giveaway.whoText
 import dev.kyralabs.pingogram.feature.chat.ui.preview.GiveawayPreviewData
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -140,6 +142,23 @@ class GiveawayScreenTest {
         composeRule.assertAccessible()
 
         assertEquals(listOf<ChatEvent>(GiveawayEvent.RetryInfo, GiveawayEvent.DismissInfo), events)
+    }
+
+    @Test
+    fun `who takes part names one channel or several, and all subscribers or new ones`() {
+        fun who(
+            isOneChannel: Boolean,
+            onlyNewMembers: Boolean,
+        ): String {
+            val several = PaidPostSamples.giveaway().parameters.copy(onlyNewMembers = onlyNewMembers)
+            val parameters = if (isOneChannel) several.copy(additionalChatIds = persistentListOf()) else several
+            return string(parameters.whoText())
+        }
+
+        assertEquals("Among all subscribers of this channel", who(isOneChannel = true, onlyNewMembers = false))
+        assertEquals("Among new subscribers of this channel", who(isOneChannel = true, onlyNewMembers = true))
+        assertEquals("Among all subscribers of these channels", who(isOneChannel = false, onlyNewMembers = false))
+        assertEquals("Among new subscribers of these channels", who(isOneChannel = false, onlyNewMembers = true))
     }
 
     private fun string(

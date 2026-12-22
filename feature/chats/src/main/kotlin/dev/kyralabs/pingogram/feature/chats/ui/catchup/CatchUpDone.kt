@@ -44,6 +44,8 @@ import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
+import dev.kyralabs.pingogram.core.ui.text.CountSentence
+import dev.kyralabs.pingogram.core.ui.text.splitAtCount
 import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -126,45 +128,62 @@ private fun DoneIllustration() {
     }
 }
 
-/** The counts as tiles on `surfaceContainerHigh`, side by side, stacked from 150% font. */
+/**
+ * The counts as tiles on `surfaceContainerHigh`, side by side, stacked from 150% font. Each count is drawn large,
+ * between the words a language puts before and after it.
+ */
 @Composable
 private fun DoneStats(stage: CatchUpStage.Done) {
     val resources = LocalResources.current
+    val locale = resources.configuration.locales[0]
     val stats =
         listOf(
-            stage.read to resources.getQuantityString(R.plurals.catch_up_done_read, stage.read),
-            stage.replied to resources.getQuantityString(R.plurals.catch_up_done_replied, stage.replied),
-            stage.skipped to resources.getQuantityString(R.plurals.catch_up_done_skipped, stage.skipped),
-        )
-    val tile =
-        @Composable { count: Int, label: String, modifier: Modifier ->
-            Column(
-                modifier =
-                    modifier
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.large)
-                        .padding(MaterialTheme.spacing.medium)
-                        .semantics(mergeDescendants = true) {},
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(text = count.toString(), style = MaterialTheme.experimentalTypography.displaySmallCondensed)
-                Text(
-                    text = label,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            R.plurals.catch_up_done_read to stage.read,
+            R.plurals.catch_up_done_replied to stage.replied,
+            R.plurals.catch_up_done_skipped to stage.skipped,
+        ).map { (text, count) ->
+            splitAtCount(resources.getQuantityString(text, count, count), String.format(locale, "%d", count))
         }
     if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-        ) { stats.forEach { (count, label) -> tile(count, label, Modifier.fillMaxWidth()) } }
+        ) { stats.forEach { DoneStat(it, Modifier.fillMaxWidth()) } }
     } else {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-        ) { stats.forEach { (count, label) -> tile(count, label, Modifier.weight(1f)) } }
+        ) { stats.forEach { DoneStat(it, Modifier.weight(1f)) } }
     }
+}
+
+/** One count of "All caught up": [stat]'s number, large, and its words above or under it. */
+@Composable
+internal fun DoneStat(
+    stat: CountSentence,
+    modifier: Modifier,
+) {
+    Column(
+        modifier =
+            modifier
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.large)
+                .padding(MaterialTheme.spacing.medium)
+                .semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (stat.before.isNotEmpty()) StatWords(stat.before)
+        Text(text = stat.count, style = MaterialTheme.experimentalTypography.displaySmallCondensed)
+        if (stat.after.isNotEmpty()) StatWords(stat.after)
+    }
+}
+
+@Composable
+private fun StatWords(text: String) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelLarge,
+    )
 }
 
 @Composable
