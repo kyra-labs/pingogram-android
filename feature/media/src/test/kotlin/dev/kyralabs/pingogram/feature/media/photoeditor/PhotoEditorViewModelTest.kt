@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.feature.media.photoeditor
 
+import android.os.Bundle
 import android.os.Looper
+import android.os.Parcel
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
@@ -8,9 +10,13 @@ import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
 import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
 import dev.kyralabs.pingogram.core.testing.FakePhotoDrawingRepository
+import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditBundle
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -234,9 +240,117 @@ class PhotoEditorViewModelTest {
         assertEquals(PhotoEdit(quarterTurns = 1), restored.uiState.value.edit)
     }
 
+    @Test
+    fun `lines drawn while their file is written wait for it, and the file ends with the last of them`() {
+        val written = CompletableDeferred<Unit>()
+        drawings.beforeKeep = { written.await() }
+        repeat(LONG_DRAWING) { viewModel.onEvent(PhotoEditorEvent.Drew(longLine(it, pairs = 100))) }
+        idle()
+        written.complete(Unit)
+        idle()
+
+        assertEquals(1, drawings.mostWriters)
+        assertEquals(viewModel.uiState.value.edit.strokes, drawings.kept.values.single())
+        val restored = editor()
+        idle()
+        assertEquals(viewModel.uiState.value.edit, restored.uiState.value.edit)
+    }
+
+    @Test
+    fun `turning with a fixed ratio, then undoing, keeps the frame's shape for the next drag`() {
+        viewModel.onEvent(PhotoEditorEvent.PhotoShown(aspect = 4f / 3f))
+        viewModel.onEvent(PhotoEditorEvent.ChooseRatio(CropRatio.ThreeTwo))
+        viewModel.onEvent(PhotoEditorEvent.Rotate)
+        assertTrue(viewModel.uiState.value.portrait)
+
+        viewModel.onEvent(PhotoEditorEvent.Undo)
+        assertFalse(viewModel.uiState.value.portrait)
+        assertEquals(3f / 2f, viewModel.uiState.value.frameRatio!!, TOLERANCE)
+
+        viewModel.onEvent(PhotoEditorEvent.Redo)
+        assertTrue(viewModel.uiState.value.portrait)
+        assertEquals(2f / 3f, viewModel.uiState.value.frameRatio!!, TOLERANCE)
+    }
+
+    @Test
+    fun `reset says so only when it resets something`() =
+        runTest {
+            viewModel.onEvent(PhotoEditorEvent.Reset)
+            viewModel.onEvent(PhotoEditorEvent.Flip)
+
+            assertEquals(PhotoEditorEffect.Announce(EditChange.Flipped), viewModel.effects.first())
+        }
+
+    @Test
+    fun `done twice, or closing while it leaves, finishes once and asks nothing`() =
+        runTest {
+            viewModel.onEvent(PhotoEditorEvent.Cropped(FRAME))
+            viewModel.onEvent(PhotoEditorEvent.Done)
+            viewModel.onEvent(PhotoEditorEvent.Done)
+            viewModel.onEvent(PhotoEditorEvent.Discard)
+            viewModel.onEvent(PhotoEditorEvent.Close)
+
+            assertEquals(PhotoEditorEffect.Finish(PhotoEdit(crop = FRAME)), viewModel.effects.first())
+            assertNull(withTimeoutOrNull(1_000) { viewModel.effects.first() })
+            // The changes are not asked about while the editor goes.
+            assertFalse(viewModel.uiState.value.discarding)
+        }
+
+    @Test
+    fun `the steps come back the same through a real saved state, parcelled as Android does`() {
+        viewModel.onEvent(PhotoEditorEvent.PhotoShown(aspect = 4f / 3f))
+        viewModel.onEvent(PhotoEditorEvent.ChooseRatio(CropRatio.ThreeTwo))
+        viewModel.onEvent(PhotoEditorEvent.Rotate)
+        viewModel.onEvent(PhotoEditorEvent.ChooseMode(EditorMode.Draw))
+        viewModel.onEvent(PhotoEditorEvent.Drew(LINE))
+        viewModel.onEvent(PhotoEditorEvent.Undo)
+        val before = viewModel.uiState.value
+
+        val parcel = Parcel.obtain()
+        val restored =
+            try {
+                parcel.writeBundle(handle.savedStateProvider().saveState())
+                parcel.setDataPosition(0)
+                SavedStateHandle.createHandle(parcel.readBundle(javaClass.classLoader), null)
+            } finally {
+                parcel.recycle()
+            }
+        val after = PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), restored, drawings, null).uiState.value
+
+        assertEquals(before.copy(sourceAspect = null), after)
+        assertTrue(after.canRedo)
+    }
+
+    @Test
+    fun `an editor given the photo's last edit opens on it, unchanged, and resets to the photo itself`() {
+        val previous = PhotoEdit(crop = FRAME, quarterTurns = 1, strokes = persistentListOf(LINE))
+
+        val editor = editor(PhotoEditBundle.write(previous))
+        assertEquals(previous, editor.uiState.value.edit)
+        assertFalse(editor.uiState.value.changed || editor.uiState.value.canUndo)
+
+        editor.onEvent(PhotoEditorEvent.Reset)
+        assertEquals(PhotoEdit(), editor.uiState.value.edit)
+        assertTrue(editor.uiState.value.changed)
+    }
+
+    @Test
+    fun `the last edit it opened with counts against the saved state's budget`() {
+        val lines = List(LONG_DRAWING / 4) { longLine(it, pairs = 100) }
+        val started = PhotoEditBundle.write(PhotoEdit(strokes = lines.toPersistentList()))
+        val editor = editor(started)
+
+        repeat(LONG_DRAWING / 4) { editor.onEvent(PhotoEditorEvent.Drew(longLine(it + LONG_DRAWING, pairs = 100))) }
+        idle()
+
+        val startedSize = savedSize(SavedStateHandle(mapOf(PhotoEditBundle.START_KEY to started)))
+        assertTrue(savedSize(handle) + startedSize <= PhotoEditorSaving.BUDGET)
+    }
+
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private fun editor() = PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), handle, drawings)
+    private fun editor(started: Bundle? = null) =
+        PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), handle, drawings, started)
 
     private fun assertCrop(
         expected: CropRect,

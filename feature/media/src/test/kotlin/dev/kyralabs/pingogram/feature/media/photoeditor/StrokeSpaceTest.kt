@@ -68,11 +68,27 @@ class StrokeSpaceTest {
         val dot = PhotoStroke(StrokeTool.Marker, color = -1, width = 0.02f, points = floatArrayOf(0.8f, 0.2f))
         val strokes = listOf(line, dot)
 
-        assertEquals(setOf(0), space().touched(wide, strokes, Offset(50f, 53f), reach = 3f))
-        assertEquals(emptySet<Int>(), space().touched(wide, strokes, Offset(50f, 55f), reach = 3f))
-        assertEquals(setOf(1), space().touched(wide, strokes, Offset(161f, 21f), reach = 3f))
-        assertEquals(setOf(0, 1), space().touched(wide, strokes, Offset(120f, 35f), reach = 50f))
+        assertEquals(setOf(0), space().touched(wide, strokes, at(50f, 53f), at(50f, 53f), reach = 3f))
+        assertEquals(emptySet<Int>(), space().touched(wide, strokes, at(50f, 55f), at(50f, 55f), reach = 3f))
+        assertEquals(setOf(1), space().touched(wide, strokes, at(161f, 21f), at(161f, 21f), reach = 3f))
+        assertEquals(setOf(0, 1), space().touched(wide, strokes, at(120f, 35f), at(120f, 35f), reach = 50f))
     }
+
+    @Test
+    fun `a fast flick meets a line between the points it was sampled at`() {
+        // A 2 px line from (20, 50) to (80, 50); the finger is seen at (50, 30), then at (50, 70).
+        val line = PhotoStroke(StrokeTool.Pen, color = -1, width = 0.02f, points = floatArrayOf(0.1f, 0.5f, 0.4f, 0.5f))
+        val dot = PhotoStroke(StrokeTool.Pen, color = -1, width = 0.02f, points = floatArrayOf(0.5f, 0.5f))
+
+        assertEquals(setOf(0), space().touched(wide, listOf(line), at(50f, 30f), at(50f, 70f), reach = 3f))
+        assertEquals(setOf(0), space().touched(wide, listOf(dot), at(60f, 50f), at(140f, 50f), reach = 3f))
+        assertEquals(emptySet<Int>(), space().touched(wide, listOf(line), at(90f, 30f), at(90f, 70f), reach = 3f))
+    }
+
+    private fun at(
+        x: Float,
+        y: Float,
+    ) = Offset(x, y)
 
     private fun space(edit: PhotoEdit = PhotoEdit()) = StrokeSpace(edit, aspect = 2f)
 

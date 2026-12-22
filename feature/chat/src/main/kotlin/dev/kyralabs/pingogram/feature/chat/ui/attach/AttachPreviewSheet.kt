@@ -96,8 +96,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *
  * - **Photos and videos** ([AttachmentKind.Media]): a row of square thumbnails, decoded by Coil at their size, in
  *   `medium` corners; a video with its length and a play badge; an item being prepared as a [LoadingIndicator] on a
- *   tonal square. Each has a remove button on a `mediaOverlay` circle. Where they came from the gallery, a switch row
- *   below them, "Send without compression" ([AttachPreview.original]), sends them as files at their size.
+ *   tonal square. Each has a remove button on a `mediaOverlay` circle; a photo, where [canEdit], an edit button
+ *   beside it that opens the photo editor ([ChatEvent.EditPhoto]), and an "Edited" mark once edited. Where they came
+ *   from the gallery, a switch row below them, "Send without compression" ([AttachPreview.original]), sends them as
+ *   files at their size.
  * - **Files** ([AttachmentKind.Document]): one row each, its kind's icon, its name (shortened in the middle, so the
  *   extension stays) and size, and a remove button; the list scrolls where the window is short.
  * - **Caption** ([caption], the view model's): the composer's text field, formatting included; Enter on a hardware
@@ -121,6 +123,7 @@ internal fun AttachPreviewSheet(
     caption: ComposerText,
     onEvent: (ChatEvent) -> Unit,
     onSend: (SendOptions) -> Unit,
+    canEdit: Boolean = false,
     now: () -> Instant = Instant::now,
 ) {
     val sheetState =
@@ -155,6 +158,7 @@ internal fun AttachPreviewSheet(
             onLink = { linking = it },
             onReplace = replace,
             onChooseAnother = { onEvent(ReplyEvent.ReplaceMedia) },
+            onEdit = if (canEdit) ({ onEvent(ChatEvent.EditPhoto(it)) }) else null,
         )
     }
     linking?.let { selection ->
@@ -195,6 +199,7 @@ internal fun ColumnScope.AttachPreviewContent(
     onOriginalChange: (Boolean) -> Unit = {},
     onReplace: () -> Unit = {},
     onChooseAnother: () -> Unit = {},
+    onEdit: ((key: Long) -> Unit)? = null,
 ) {
     val spacing = MaterialTheme.spacing
     Column(Modifier.padding(horizontal = spacing.large).padding(bottom = spacing.medium)) {
@@ -223,6 +228,7 @@ internal fun ColumnScope.AttachPreviewContent(
                             position = index + 1,
                             count = count,
                             onRemove = { onRemove(item.key) },
+                            onEdit = onEdit?.takeIf { (item as? PreviewItem.Ready)?.unedited != null },
                             modifier =
                                 Modifier.animateItem(
                                     fadeInSpec = motionScheme.defaultEffectsSpec(),

@@ -46,17 +46,15 @@ internal fun NavGraphBuilder.share(navController: NavHostController) {
             navController.openSharedChat(chatId, fromOutside = false)
         },
     )
-    preparedMessageSheet { result ->
-        navController.popBackStack<PreparedMessageRoute>(inclusive = true)
-        navController.handToMiniApp(result)
-    }
+    preparedMessageSheet { result -> navController.endPreparedMessage(result) }
 }
 
 /**
- * Hands [result] to the Mini App beneath the prepared message's sheet, on top again, in its destination's saved state
- * ([PreparedMessageResult.KEY]); nothing where it is gone.
+ * Leaves the sheet of a Mini App's prepared message, and hands how it ended, [result], to the Mini App beneath it, on
+ * top again, in its destination's saved state ([PreparedMessageResult.KEY]); nothing where it is gone.
  */
-private fun NavHostController.handToMiniApp(result: PreparedMessageResult) {
+internal fun NavHostController.endPreparedMessage(result: PreparedMessageResult) {
+    popBackStack<PreparedMessageRoute>(inclusive = true)
     val miniApp = currentBackStackEntry?.takeIf { it.destination.isRoute(MiniAppRoute.serializer()) } ?: return
     miniApp.savedStateHandle[PreparedMessageResult.KEY] = result.toSaved()
 }

@@ -24,15 +24,11 @@
     <string name="giveaway_channel_unknown">Channel</string>
     <!-- When the winners are picked, over the date. -->
     <string name="giveaway_winners_date">Winners are picked on</string>
-    <!-- Who takes part, under the date; the quantity is how many channels take part. -->
-    <plurals name="giveaway_who_all">
-        <item quantity="one">Among all subscribers of this channel</item>
-        <item quantity="other">Among all subscribers of these channels</item>
-    </plurals>
-    <plurals name="giveaway_who_new">
-        <item quantity="one">Among new subscribers of this channel</item>
-        <item quantity="other">Among new subscribers of these channels</item>
-    </plurals>
+    <!-- Who takes part, under the date: "_channel" for a giveaway of one channel, "_channels" for one of several. -->
+    <string name="giveaway_who_all_channel">Among all subscribers of this channel</string>
+    <string name="giveaway_who_all_channels">Among all subscribers of these channels</string>
+    <string name="giveaway_who_new_channel">Among new subscribers of this channel</string>
+    <string name="giveaway_who_new_channels">Among new subscribers of these channels</string>
     <!-- Which countries' users take part: %1$s is a list of country names. -->
     <string name="giveaway_countries">From %1$s</string>
     <!-- What else the channel gives away: %1$s is its own description of the prize. -->

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Material Symbols Rounded "group" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
-     https://fonts.google.com/icons. From @material-symbols/svg-400 0.48.0; the group moves its viewBox (0 -960 960 960)
-     to 0,0. -->
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -10,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M38-254q0-35 18-63.5t50-42.5q73-32 131.5-46T358-420q62 0 120 14t131 46q32 14 50.5 42.5T678-254v34q0 25-17.5 42.5T618-160H98q-25 0-42.5-17.5T38-220v-34Zm824 94H724q5-15 9.5-29.5T738-220v-34q0-63-29-101.5T622-420q69 8 130 22t99 34q33 19 52 47t19 63v34q0 25-17.5 42.5T862-160ZM250-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42Zm426 0q-42 42-108 42-11 0-24.5-1.5T519-488q24-25 36.5-61.5T568-631q0-45-12.5-79.5T519-774q11-3 24.5-5t24.5-2q66 0 108 42t42 108q0 66-42 108ZM98-220h520v-34q0-16-9.5-31T585-306q-72-32-121-43t-106-11q-57 0-106.5 11T130-306q-14 6-23 21t-9 31v34Zm324.5-346.5Q448-592 448-631t-25.5-64.5Q397-721 358-721t-64.5 25.5Q268-670 268-631t25.5 64.5Q319-541 358-541t64.5-25.5ZM358-220Zm0-411Z" />
+            android:pathData="M40-272q0-34 17.5-62.5t46.5-43.5q62-31 126-46.5t130-15.5t130 15.5t126 46.5q29 15 46.5 43.5t17.5 62.5v32q0 33-23.5 56.5t-56.5 23.5h-480q-33 0-56.5-23.5t-23.5-56.5ZM840-160h-102q11-18 16.5-38.5t5.5-41.5v-40q0-44-24.5-84.5t-69.5-69.5q51 6 96 20.5t84 35.5q36 20 55 44.5t19 53.5v40q0 33-23.5 56.5t-56.5 23.5ZM247-527q-47-47-47-113t47-113t113-47t113 47t47 113t-47 113t-113 47t-113-47ZM600-480q-11 0-28-2.5t-28-5.5q27-32 41.5-71t14.5-81t-14.5-81t-41.5-71q14-5 28-6.5t28-1.5q66 0 113 47t47 113t-47 113t-113 47ZM120-240h480v-32q0-11-5.5-20t-14.5-14q-54-27-109-40.5t-111-13.5t-111 13.5t-109 40.5q-9 5-14.5 14t-5.5 20ZM416.5-583.5q23.5-23.5 23.5-56.5t-23.5-56.5t-56.5-23.5t-56.5 23.5t-23.5 56.5t23.5 56.5t56.5 23.5t56.5-23.5Z" />
     </group>
 </vector>

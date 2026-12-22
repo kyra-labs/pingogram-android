@@ -14,6 +14,8 @@ import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.savedSize
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 
 /**
@@ -95,12 +97,47 @@ class FakeAttachmentRepository : AttachmentRepository {
         uri: String,
         kind: AttachmentKind,
         edit: PhotoEdit,
-    ): Outcome<Attachment> = prepare(uri, kind)
+    ): Outcome<Attachment> {
+        preparedEdits += uri to edit
+        return prepare(uri, kind)
+    }
+
+    /** The URIs prepared again with an edit, and the edit, in order. */
+    val preparedEdits = mutableListOf<Pair<String, PhotoEdit>>()
+
+    /** The photos edits were applied to, and the edits, in order. */
+    val edits = mutableListOf<Pair<Attachment.Photo, PhotoEdit>>()
+
+    /** What applying an edit gives: by default a new photo beside the one edited, numbered by the edits so far. */
+    var onEdit: suspend (Attachment.Photo, PhotoEdit) -> Outcome<Attachment.Photo> = { photo, _ ->
+        Outcome.Success(photo.copy(path = photo.path.removeSuffix(".jpg") + ".edited${edits.size}.jpg"))
+    }
 
     override suspend fun edit(
         photo: Attachment.Photo,
         edit: PhotoEdit,
-    ): Outcome<Attachment.Photo> = Outcome.Success(photo)
+    ): Outcome<Attachment.Photo> {
+        edits += photo to edit
+        return onEdit(photo, edit)
+    }
+
+    /** The edits kept in files, by path. */
+    val editFiles = mutableMapOf<String, PhotoEdit>()
+
+    override suspend fun savedEdit(
+        photoPath: String,
+        edit: PhotoEdit,
+        room: Int,
+    ): SavedPhotoEdit {
+        if (edit.savedSize <= room) return SavedPhotoEdit.Whole(edit)
+        return SavedPhotoEdit.InFile("$photoPath.edit${editFiles.size}").also { editFiles[it.path] = edit }
+    }
+
+    override suspend fun readEdit(saved: SavedPhotoEdit): Outcome<PhotoEdit> =
+        when (saved) {
+            is SavedPhotoEdit.Whole -> saved.edit
+            is SavedPhotoEdit.InFile -> editFiles[saved.path]
+        }?.let { Outcome.Success(it) } ?: Outcome.Failure(DomainError.FileUnavailable)
 
     override suspend fun newCameraFile(): Outcome<String> = cameraFile
 

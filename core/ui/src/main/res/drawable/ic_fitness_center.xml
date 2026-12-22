@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "fitness_center" (wght 400, GRAD 0, opsz 48, FILL 0), Apache License 2.0:
-     npm @material-symbols/svg-400 0.49.0. Generated from the SVG; the group moves its viewBox (0 -960 960 960) to 0,0. -->
+<!-- Material Symbols Rounded "fitness_center" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -9,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M268-650 147-529q-9 9-21 9t-21-9q-8-8-8.5-20.5T104-571l36-37-35-35q-9-9-9-21t9-21l64-64-21-21q-9-9-9-21t9-21q8-8 20.5-8.5T190-813l22 21 63-63q9-9 21-9t21 9l35 35 37-36q9-8 21-8t21 9q9 9 9 21t-9 21L310-692l382 382 121-121q9-9 21-9t21 9q8 8 8.5 20.5T856-389l-36 37 35 35q9 9 9 21t-9 21l-65 65 21 21q9 9 9 21t-9 21q-9 9-21 9t-21-9l-21-21-63 63q-9 9-21 9t-21-9l-35-35-37 36q-9 8-21 8t-21-9q-9-9-9-21t9-21l121-121-382-382Z" />
+            android:pathData="M282-622l-114 114q-11 11-27.5 11.5t-28.5-11.5q-11-11-11.5-27.5t10.5-28.5l29-30l-28-28q-12-12-12-28t12-28l56-56l-29-30q-11-11-11-27.5t12-28.5q11-11 27.5-11.5t28.5 10.5l30 29l56-56q12-12 28-12t28 12l28 28l30-29q11-11 27.5-11t28.5 12q11 11 11 28t-11 28l-114 114l340 340l114-114q11-11 27.5-11.5t28.5 11.5q11 11 11.5 27.5t-10.5 28.5l-29 30l28 28q12 12 12 28t-12 28l-56 56l29 30q11 11 11 27.5t-12 28.5q-11 11-27.5 11.5t-28.5-10.5l-30-29l-56 56q-12 12-28 12t-28-12l-28-28l-30 29q-11 11-27.5 11t-28.5-12q-11-11-11-28t11-28l114-114Z" />
     </group>
 </vector>

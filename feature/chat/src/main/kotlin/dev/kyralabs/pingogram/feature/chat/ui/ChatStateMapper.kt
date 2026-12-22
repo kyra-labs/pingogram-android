@@ -98,6 +98,7 @@ internal class ChatStateMapper(
                         preview.offersOriginal,
                         preview.original,
                         isReplacement = preview.replacing != null,
+                        editing = preview.editing,
                     )
                 },
             poll = overlays.pollSheet(chat, canWrite, canSchedule, options),

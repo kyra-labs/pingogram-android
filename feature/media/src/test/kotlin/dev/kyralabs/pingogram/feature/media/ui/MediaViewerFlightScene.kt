@@ -37,6 +37,8 @@ import androidx.navigation.toRoute
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
+import dev.kyralabs.pingogram.core.testing.WholeSlices
+import dev.kyralabs.pingogram.core.ui.navigation.LocalOverlaySlices
 import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.overlay
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
@@ -91,7 +93,12 @@ abstract class MediaViewerFlightScene {
                 Canvas(it).drawRect(0f, 0f, PICTURE_SIZE.toFloat(), PICTURE_SIZE.toFloat(), paint)
             }
         composeRule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true, LocalMediaFlightChat provides CHAT) {
+            CompositionLocalProvider(
+                LocalInspectionMode provides true,
+                LocalMediaFlightChat provides CHAT,
+                // The viewer's screen composed whole in its first slice: the same frames on every machine.
+                LocalOverlaySlices provides WholeSlices,
+            ) {
                 PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
                     PreviewImages {
                         val controller = rememberNavController().also { navController = it }

@@ -31,6 +31,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +61,7 @@ import kotlin.math.roundToInt
  * named in a `PlainTooltip` and for screen readers, so they keep their size at any font scale and in landscape), the
  * inks as a scrolling row of swatches the size of a touch target (the chosen one morphs from a circle to
  * `MaterialShapes.Cookie9Sided` with a ring in `primary`; the eraser needs no ink), and the size as a `Slider` with
- * five stops, a dot beside it as wide as the pen draws. A tool or a size chosen ticks (`SegmentTick`).
+ * five stops, a dot beside it as wide as the pen draws. A new tool or size ticks (`SegmentTick`).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -93,7 +94,7 @@ internal fun DrawOptions(
                         ToggleButton(
                             checked = drawing.tool == tool,
                             onCheckedChange = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                if (tool != drawing.tool) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 onEvent(PhotoEditorEvent.ChooseTool(tool))
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -148,7 +149,10 @@ private fun InkSwatch(
     )
 }
 
-/** The five sizes as a `Slider`'s stops, a tick on each, and a dot as wide as the pen draws in the chosen ink. */
+/**
+ * The five sizes as a `Slider`'s stops, a tick on each, and a dot as wide as the pen draws in the chosen ink. One
+ * slider state for the slider's life, so a drag goes on across the stops; a size set elsewhere moves it.
+ */
 @Composable
 private fun SizeSlider(
     drawing: DrawSettings,
@@ -160,10 +164,13 @@ private fun SizeSlider(
     val value = stringResource(R.string.photo_editor_size_value, drawing.size + 1, DrawSettings.SIZES)
     val largest = DrawingInk.Sizes.last()
     val slider =
-        remember(drawing.size) {
+        remember {
             // The value, the steps between the ends, and the range: one step per size.
             SliderState(drawing.size.toFloat(), DrawSettings.SIZES - 2, 0f..(DrawSettings.SIZES - 1).toFloat())
         }
+    LaunchedEffect(drawing.size) {
+        if (slider.value.roundToInt() != drawing.size) slider.value = drawing.size.toFloat()
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Slider(
             state = slider,

@@ -18,20 +18,22 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
 import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import dev.kyralabs.pingogram.core.ui.theme.DrawingInk
 import kotlin.math.ceil
 
 /**
  * The edit's finished lines (`docs/adr/0054-photo-editor.md` §6), recorded into [layer] where the photo showed then
- * and drawn scaled to wherever it shows now: recorded again only when the edit or [erasing] changes, so a frame
- * draws one layer however many lines there are. The lines the eraser has touched ([erasing]) hide until it lifts.
+ * and drawn scaled to wherever it shows now: recorded again only when the edit or the rub changes, so a frame draws
+ * one layer however many lines there are. The lines the eraser has touched ([erase]) hide until it lifts; they are
+ * indices into the lines they were touched on, so the edit that removes them shows no other line hidden.
  */
 @Stable
 internal class StrokeLayer(
     private val layer: GraphicsLayer,
 ) {
-    var erasing by mutableStateOf(emptySet<Int>())
+    private var rub by mutableStateOf(Rub(emptyList(), emptySet()))
     private var recordedEdit: PhotoEdit? = null
     private var recordedAspect = 0f
     private var recordedErasing: Set<Int>? = null
@@ -44,7 +46,8 @@ internal class StrokeLayer(
         sourceAspect: Float,
         place: Rect,
     ) {
-        val hidden = erasing
+        val rub = rub
+        val hidden = if (rub.strokes === edit.strokes) rub.indices else emptySet()
         if (edit.strokes.isEmpty() || place.isEmpty) return
         if (edit !== recordedEdit || sourceAspect != recordedAspect || hidden !== recordedErasing) {
             scope.record(edit, sourceAspect, place.size, hidden)
@@ -54,6 +57,14 @@ internal class StrokeLayer(
             translate(place.left, place.top)
             scale(scale, scale, Offset.Zero)
         }) { drawLayer(layer) }
+    }
+
+    /** Hides [indices] of [strokes] while they are the edit's lines. */
+    fun erase(
+        strokes: List<PhotoStroke>,
+        indices: Set<Int>,
+    ) {
+        rub = Rub(strokes, indices)
     }
 
     private fun DrawScope.record(
@@ -82,6 +93,12 @@ internal class StrokeLayer(
         recordedWidth = size.width
     }
 }
+
+/** The lines at [indices] of [strokes], which a rub touched. */
+private class Rub(
+    val strokes: List<PhotoStroke>,
+    val indices: Set<Int>,
+)
 
 /** [path] as `core:data` draws a line: round caps and joins, the marker at half [color]'s alpha. */
 internal fun DrawScope.drawLine(

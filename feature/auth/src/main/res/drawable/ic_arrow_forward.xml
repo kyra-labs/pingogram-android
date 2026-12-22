@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "arrow_forward", weight 400 (Apache 2.0): "arrow_back" mirrored. -->
+<!-- Material Symbols Rounded "arrow_forward" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:autoMirrored="true"
     android:viewportWidth="960"
     android:viewportHeight="960">
-    <group
-        android:pivotX="480"
-        android:scaleX="-1">
+    <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M313,520L509,716Q521,728 520.5,744Q520,760 508,772Q496,783 480,783.5Q464,784 452,772L188,508Q182,502 179.5,495Q177,488 177,480Q177,472 179.5,465Q182,458 188,452L452,188Q463,177 479.5,177Q496,177 508,188Q520,200 520,216.5Q520,233 508,245L313,440L760,440Q777,440 788.5,451.5Q800,463 800,480Q800,497 788.5,508.5Q777,520 760,520L313,520Z" />
+            android:pathData="M647-440h-447q-17 0-28.5-11.5t-11.5-28.5t11.5-28.5t28.5-11.5h447l-196-196q-12-12-11.5-28t12.5-28q12-11 28-11.5t28 11.5l264 264q6 6 8.5 13t2.5 15t-2.5 15t-8.5 13l-264 264q-11 11-27.5 11t-28.5-11q-12-12-12-28.5t12-28.5Z" />
     </group>
 </vector>

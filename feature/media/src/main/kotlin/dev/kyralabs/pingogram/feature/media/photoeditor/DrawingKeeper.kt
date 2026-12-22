@@ -10,11 +10,14 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Saves the photo editor through [saving] and, when the saved state cannot hold the lines shown, writes them to their
  * file ([drawings]) on [scope]: one write at a time, of the latest lines, after which the editor is saved again as it
- * is by then (`docs/adr/0054-photo-editor.md` §8).
+ * is by then (`docs/adr/0054-photo-editor.md` §8). A write already under way cannot be stopped, so the next one waits
+ * for it rather than writing the same file at once.
  */
 internal class DrawingKeeper(
     private val saving: PhotoEditorSaving,
@@ -26,6 +29,7 @@ internal class DrawingKeeper(
     private var filing: List<PhotoStroke>? = null
     private var writing: Job? = null
     private var latest: Pair<PhotoEditHistory, PhotoEditorUiState>? = null
+    private val turn = Mutex()
 
     fun save(
         history: PhotoEditHistory,
@@ -38,12 +42,14 @@ internal class DrawingKeeper(
         writing?.cancel()
         writing =
             scope.launch {
-                drawings
-                    .keep(saving.drawingName, strokes)
-                    .onSuccess {
-                        filed = strokes
-                        latest?.let { (history, state) -> save(history, state) }
-                    }.onFailure { filing = null }
+                turn.withLock {
+                    drawings
+                        .keep(saving.drawingName, strokes)
+                        .onSuccess {
+                            filed = strokes
+                            latest?.let { (history, state) -> save(history, state) }
+                        }.onFailure { filing = null }
+                }
             }
     }
 

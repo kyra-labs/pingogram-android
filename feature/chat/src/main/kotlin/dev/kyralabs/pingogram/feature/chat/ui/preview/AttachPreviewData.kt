@@ -4,7 +4,9 @@ import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
 import dev.kyralabs.pingogram.core.domain.model.PollLimits
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachPreview
+import dev.kyralabs.pingogram.feature.chat.ui.attach.EditedPhoto
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollClosing
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollDraft
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PreviewItem
@@ -36,6 +38,33 @@ internal object AttachPreviewData {
                     ),
                     PreviewItem.Preparing(3),
                 ),
+        )
+
+    /**
+     * Photos with "Edit" (`docs/adr/0054-photo-editor.md`): one edited (turned), one whose edit is being applied, one
+     * as picked.
+     */
+    val edited =
+        AttachPreview(
+            kind = AttachmentKind.Media,
+            items =
+                persistentListOf(
+                    PreviewItem.Ready(
+                        0,
+                        Attachment.Photo("/cache/uploads/a/photo1.edited.jpg", 790_000, 1920, 2560),
+                        EditedPhoto(
+                            Attachment.Photo("/cache/uploads/a/photo1.jpg", 812_000, 2560, 1920),
+                            PhotoEdit(quarterTurns = 1),
+                        ),
+                    ),
+                    PreviewItem.Ready(
+                        1,
+                        Attachment.Photo("/cache/uploads/b/photo2.jpg", 640_000, 1920, 2560),
+                        isApplying = true,
+                    ),
+                    PreviewItem.Ready(2, Attachment.Photo("/cache/uploads/c/photo3.jpg", 700_000, 2560, 1920)),
+                ),
+            offersOriginal = true,
         )
 
     /** A photo and a GIF the keyboard inserted: the GIF goes as a file, shown by its first frame. */

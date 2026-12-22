@@ -311,7 +311,31 @@ class CommunityViewModelTest : GroupViewModelTest() {
 
             send(viewModel, CommunityEvent.AddChats, CommunityEvent.PickChat(OTHER_CHAT), CommunityEvent.SendChats)
 
-            assertEquals(listOf(CommunityEffect.CountNotice(R.plurals.community_chats_suggested, 1)), effects)
+            assertEquals(listOf(CommunityEffect.Notice(R.string.community_chats_suggested_one)), effects)
+        }
+
+    @Test
+    fun `several suggested chats are counted`() =
+        runTest {
+            answerChats()
+            client.on(
+                TdApi.GetSuitableCommunityChats::class,
+                TdResult.Success(TdApi.Chats(2, longArrayOf(CHAT, OTHER_CHAT))),
+            )
+            client.on(TdApi.AddCommunityChat::class, TdResult.Failure(TdError(400, "COMMUNITY_REQUEST_CREATED")))
+            val viewModel = viewModel()
+            client.emit(TdApi.UpdateCommunity(community(TdApi.CommunityMemberStatusMember())))
+            val effects = effectsOf(viewModel)
+
+            send(
+                viewModel,
+                CommunityEvent.AddChats,
+                CommunityEvent.PickChat(CHAT),
+                CommunityEvent.PickChat(OTHER_CHAT),
+                CommunityEvent.SendChats,
+            )
+
+            assertEquals(listOf(CommunityEffect.CountNotice(R.plurals.community_chats_suggested, 2)), effects)
         }
 
     @Test

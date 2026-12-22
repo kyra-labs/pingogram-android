@@ -1,12 +1,18 @@
 package dev.kyralabs.pingogram.feature.miniapp
 
+import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.PreparedMessageResult
 import dev.kyralabs.pingogram.core.navigation.PreparedMessageRoute
 import dev.kyralabs.pingogram.feature.miniapp.bridge.MiniAppEvent
 import dev.kyralabs.pingogram.feature.miniapp.bridge.RequestAnswers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,7 +21,8 @@ import org.robolectric.RobolectricTestRunner
 /**
  * A page's prepared messages (`docs/adr/0044-mini-apps.md` point 6): the sheet opens above the Mini App, one at a
  * time, and how it ended answers the page: sent, `USER_DECLINED`, or an error with a snackbar saying why, a message
- * Pingogram cannot show yet included (Robolectric for `org.json`).
+ * Pingogram cannot show yet included (Robolectric for `org.json`). The screen hands how the sheet ended over from the
+ * saved state of the Mini App's back-stack entry, where the app leaves it.
  */
 @RunWith(RobolectricTestRunner::class)
 class MiniAppPreparedMessagesTest {
@@ -85,6 +92,43 @@ class MiniAppPreparedMessagesTest {
 
         assertTrue(effects.isEmpty())
     }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `each end the app leaves in the Mini App's saved state is handed over once, then cleared`() =
+        runTest {
+            val saved = SavedStateHandle()
+            val handed = mutableListOf<PreparedMessageResult>()
+            backgroundScope.launch { saved.takePreparedMessageResults { handed += it } }
+            runCurrent()
+
+            saved[PreparedMessageResult.KEY] = PreparedMessageResult.Cancelled.toSaved()
+            runCurrent()
+            assertEquals(listOf(PreparedMessageResult.Cancelled), handed)
+            assertNull(saved.get<Array<String>>(PreparedMessageResult.KEY))
+
+            val failed = PreparedMessageResult.Failed("No connection", null)
+            saved[PreparedMessageResult.KEY] = failed.toSaved()
+            runCurrent()
+            assertEquals(listOf(PreparedMessageResult.Cancelled, failed), handed)
+            assertNull(saved.get<Array<String>>(PreparedMessageResult.KEY))
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `an end left before the screen reads it is handed over once it does, and anything else stays unread`() =
+        runTest {
+            val saved = SavedStateHandle(mapOf(PreparedMessageResult.KEY to PreparedMessageResult.Sent.toSaved()))
+            val handed = mutableListOf<PreparedMessageResult>()
+            backgroundScope.launch { saved.takePreparedMessageResults { handed += it } }
+            runCurrent()
+            assertEquals(listOf(PreparedMessageResult.Sent), handed)
+
+            saved[PreparedMessageResult.KEY] = arrayOf("other")
+            runCurrent()
+            assertEquals(listOf(PreparedMessageResult.Sent), handed)
+            assertTrue(saved.contains(PreparedMessageResult.KEY))
+        }
 
     private companion object {
         const val BOT = 20L

@@ -47,6 +47,8 @@ import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
+import dev.kyralabs.pingogram.core.testing.WholeSlices
+import dev.kyralabs.pingogram.core.ui.navigation.LocalOverlaySlices
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
@@ -226,6 +228,10 @@ abstract class MediaViewerTransitionScaffold {
             flight.away == null &&
             flight.phase == MediaFlightPhase.Idle
 
+    /** Whether a node that [matcher] matches is laid out and placed: a node may exist before, unplaced and undrawn. */
+    protected fun placed(matcher: SemanticsMatcher): Boolean =
+        composeRule.onAllNodes(matcher).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
+
     protected fun bubbleNodes(): Int = composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().size
 
     /** The photos' nodes in the conversation's bubbles, where they are laid out (on their way, during a transform). */
@@ -331,20 +337,30 @@ abstract class MediaViewerTransitionScaffold {
     protected fun print(
         phase: String,
         frames: List<FrameRecord>,
-    ) {
-        println("== $phase: ${frames.size} frames, ${frames.first().time} to ${frames.last().time}")
-        println("frame  start         cpu_us  composed")
-        frames.forEach { frame ->
-            val composed =
-                frame.recomposed
-                    .groupingBy { it }
-                    .eachCount()
-                    .entries
-                    .joinToString { "${it.key}×${it.value}" }
-            val start = frame.time.toString().take(TIME_LENGTH)
-            println("%5d  %-12s  %6d  %s".format(frame.index, start, frame.cpuMicros, composed))
-        }
-    }
+    ) = println(table(phase, frames))
+
+    /**
+     * The table of [frames]: what each composed, its CPU time and when it started. A failed assertion carries it in
+     * its message, so a failure shows which frame composed what wherever it is read, not only in the report's output.
+     */
+    protected fun table(
+        phase: String,
+        frames: List<FrameRecord>,
+    ): String =
+        buildString {
+            appendLine("== $phase: ${frames.size} frames, ${frames.first().time} to ${frames.last().time}")
+            appendLine("frame  start         cpu_us  composed")
+            frames.forEach { frame ->
+                val composed =
+                    frame.recomposed
+                        .groupingBy { it }
+                        .eachCount()
+                        .entries
+                        .joinToString { "${it.key}×${it.value}" }
+                val start = frame.time.toString().take(TIME_LENGTH)
+                appendLine("%5d  %-12s  %6d  %s".format(frame.index, start, frame.cpuMicros, composed))
+            }
+        }.trimEnd()
 
     protected fun List<FrameRecord>.composed(): List<String> =
         flatMap { frame -> frame.recomposed.map { "${frame.index}:$it" } }
@@ -363,7 +379,10 @@ abstract class MediaViewerTransitionScaffold {
         if (flight == null) {
             Shell()
         } else {
-            CompositionLocalProvider(LocalMediaFlight provides flight) { Shell() }
+            CompositionLocalProvider(
+                LocalMediaFlight provides flight,
+                LocalOverlaySlices provides WholeSlices,
+            ) { Shell() }
         }
     }
 

@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.media.photoeditor
 
 import android.content.res.Resources
+import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,16 +26,19 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * The photo editor, full screen (`docs/adr/0054-photo-editor.md`): hoists its [PhotoEditorViewModel], draws the photo
- * through Coil at the window's size, hands the edit to [onDone] or leaves through [onClose], asks before back loses
- * changes (back without changes leaves at once, with the system's predictive preview), and announces turns and flips.
+ * The photo editor, full screen (`docs/adr/0054-photo-editor.md`), opening on [started], the photo's previous edit as a
+ * `PhotoEditBundle` if it has one: hoists its [PhotoEditorViewModel], draws the photo through Coil at the window's
+ * size, hands the edit to [onDone] or leaves through [onClose], asks before back loses changes (back without changes
+ * leaves at once, with the system's predictive preview), and announces turns and flips.
  */
 @Composable
 internal fun PhotoEditor(
+    started: Bundle?,
     onDone: (PhotoEdit) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: PhotoEditorViewModel = hiltViewModel(),
+    viewModel: PhotoEditorViewModel =
+        hiltViewModel<PhotoEditorViewModel, PhotoEditorViewModel.Factory> { it.create(started) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val photo = rememberEditorPhoto(viewModel.path, viewModel::onEvent)

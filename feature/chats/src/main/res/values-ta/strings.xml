@@ -277,17 +277,9 @@
         <item quantity="one">%d கோப்பைப் பதிவிறக்கங்களிலிருந்து அகற்றவா?</item>
         <item quantity="other">%d கோப்புகளைப் பதிவிறக்கங்களிலிருந்து அகற்றவா?</item>
     </plurals>
-    <plurals name="downloads_remove_body">
-        <item quantity="one">இது இந்த ஃபோனிலும் (%1$s) அதன் அரட்டையிலும் இருக்கும்.</item>
-        <item quantity="other">அவை இந்த ஃபோனிலும் (%1$s) அவற்றின் அரட்டைகளிலும் இருக்கும்.</item>
-    </plurals>
     <plurals name="downloads_delete_title">
         <item quantity="one">%d கோப்பை இந்த ஃபோனிலிருந்து நீக்கவா?</item>
         <item quantity="other">%d கோப்புகளை இந்த ஃபோனிலிருந்து நீக்கவா?</item>
-    </plurals>
-    <plurals name="downloads_delete_body">
-        <item quantity="one">%1$s இடம் விடுவிக்கப்படும். இது அதன் அரட்டையில் இருக்கும், மீண்டும் பதிவிறக்கலாம்.</item>
-        <item quantity="other">%1$s இடம் விடுவிக்கப்படும். அவை அவற்றின் அரட்டைகளில் இருக்கும், மீண்டும் பதிவிறக்கலாம்.</item>
     </plurals>
     <plurals name="downloads_clear_title">
         <item quantity="one">பதிவிறக்கிய %d கோப்பை அழிக்கவா?</item>

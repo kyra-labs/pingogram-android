@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -187,13 +189,40 @@ class ChatListHeaderTest {
             ChatSwipes(draftsButton = false),
         )
 
-    /** The account without a photo: its initials on the usual placeholder colors in a 32 dp circle. */
+    /** The account without a photo: its initials on the usual placeholder colors, a circle as big as search. */
     @Test
     fun avatarPlaceholderLight() = captureExpanded("avatarPlaceholder.light", ChatListPreviewData.summary)
 
     @Test
     fun avatarPlaceholderDark() =
         captureExpanded("avatarPlaceholder.dark", ChatListPreviewData.summary, variant = ScreenshotVariant.Dark)
+
+    /** Before TDLib names the account: the person symbol in a tonal circle like the search button's. */
+    @Test
+    fun accountUnknownLight() =
+        captureExpanded("accountUnknown.light", ChatListPreviewData.summary.copy(account = null))
+
+    @Test
+    fun accountUnknownDark() =
+        captureExpanded(
+            "accountUnknown.dark",
+            ChatListPreviewData.summary.copy(account = null),
+            variant = ScreenshotVariant.Dark,
+        )
+
+    @Test
+    fun `the account button is as big as the search button, with or without the account`() {
+        listOf(ChatListPreviewData.summary, ChatListPreviewData.summary.copy(account = null)).forEach { summary ->
+            show(summary = summary)
+
+            listOf(R.string.chat_list_search, R.string.chat_list_your_profile).forEach { label ->
+                composeRule
+                    .onNodeWithContentDescription(string(label))
+                    .assertWidthIsEqualTo(48.dp)
+                    .assertHeightIsEqualTo(48.dp)
+            }
+        }
+    }
 
     @Test
     fun `scrolling the list collapses the header to its title and buttons`() {
