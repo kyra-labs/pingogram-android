@@ -38,6 +38,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The profile page has more room around its header and its music, and round back, call and menu buttons like the
   other pages.
 - The navigation bar and its New chat button are in place as the app opens, rather than fading in.
+- Opening the app no longer leaves two buffers of the chat list's size in graphics memory: the chats still fade in,
+  without them.
 - Your profile picture in the Chats header is a circle as big as the search button beside it.
 - The Chats header is tidier: search and your profile picture stay at the top, and shortcuts like Mentions, Drafts and
   Downloads show as labelled chips.
