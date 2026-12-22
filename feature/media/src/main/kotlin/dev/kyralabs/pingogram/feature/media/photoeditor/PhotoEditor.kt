@@ -21,6 +21,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.feature.media.R
 import java.io.File
 import java.io.FileNotFoundException
@@ -34,7 +35,7 @@ import java.io.FileNotFoundException
 @Composable
 internal fun PhotoEditor(
     started: Bundle?,
-    onDone: (PhotoEdit) -> Unit,
+    onDone: (SavedPhotoEdit) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PhotoEditorViewModel =

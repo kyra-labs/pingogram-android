@@ -4,6 +4,7 @@ import android.os.Bundle
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import kotlinx.collections.immutable.toImmutableList
 
@@ -11,7 +12,8 @@ import kotlinx.collections.immutable.toImmutableList
  * A [PhotoEdit] in plain bundle types (`docs/adr/0054-photo-editor.md` §3): how the photo editor keeps its steps across
  * process death, how it hands its result to the screen that opened it, under [resultKey] in that screen's
  * `SavedStateHandle`, and how it is given the edit to start from, under [START_KEY] in its destination's. The strokes
- * are parallel arrays, their points one array, so a bundle stays small.
+ * are parallel arrays, their points one array, so a bundle stays small; a long edit handed over is the path of the file
+ * that holds it ([writeSaved]).
  */
 object PhotoEditBundle {
     /** Where the editor's destination keeps the edit it opens with: the photo's previous edit, if it has one. */
@@ -51,6 +53,17 @@ object PhotoEditBundle {
             }
         }
 
+    /** [saved] as a bundle that [readSaved] turns back into it: the edit, as [write] has it, or its file's path. */
+    fun writeSaved(saved: SavedPhotoEdit): Bundle =
+        when (saved) {
+            is SavedPhotoEdit.Whole -> write(saved.edit)
+            is SavedPhotoEdit.InFile -> Bundle().apply { putString(FILE, saved.path) }
+        }
+
+    /** What [writeSaved] put into [bundle]; null without one, or when this version cannot read it. */
+    fun readSaved(bundle: Bundle?): SavedPhotoEdit? =
+        bundle?.getString(FILE)?.let(SavedPhotoEdit::InFile) ?: read(bundle)?.let(SavedPhotoEdit::Whole)
+
     private fun readOrThrow(bundle: Bundle): PhotoEdit {
         val crop = requireNotNull(bundle.getFloatArray(CROP)) { "No crop" }
         require(crop.size == CROP_SIZE) { "A crop is four fractions" }
@@ -80,6 +93,7 @@ object PhotoEditBundle {
     }
 
     private const val RESULT_PREFIX = "photoEdit."
+    private const val FILE = "file"
     private const val CROP = "crop"
     private const val CROP_SIZE = 4
     private const val TURNS = "quarterTurns"

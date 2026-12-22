@@ -6,7 +6,9 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -29,11 +31,13 @@ import coil3.fetch.ImageFetchResult
 import coil3.request.allowHardware
 import coil3.serviceLoaderEnabled
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
+import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.image.BlurredMinithumbnail
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImageKeyer
 import dev.kyralabs.pingogram.core.ui.image.blurredMinithumbnail
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
@@ -118,17 +122,33 @@ class MediaOriginPictureTest {
     @After
     fun noPictures() = SingletonImageLoader.reset()
 
+    /** The dim the theme gave the last composition. */
+    private var themeDim = 0f
+
     private fun show(
         provided: MediaFlight? = flight,
+        themeMode: ThemeMode = ThemeMode.Light,
         content: @Composable () -> Unit,
     ) {
         pictures()
         composeRule.setContent {
-            PingogramTheme(dynamicColor = false) {
+            PingogramTheme(themeMode = themeMode, dynamicColor = false) {
+                themeDim = MaterialTheme.pingogramColors.mediaDim
                 CompositionLocalProvider(LocalMediaFlight provides provided) { Box { content() } }
             }
         }
         composeRule.waitForIdle()
+    }
+
+    private fun showImage(
+        themeMode: ThemeMode,
+        filtered: Boolean,
+    ) = show(themeMode = themeMode) {
+        val filter = if (filtered) MaterialTheme.pingogramColors.mediaColorFilter else null
+        Box(Modifier.sharedMediaBounds(ID, shape)) {
+            val size = Modifier.size(IMAGE_SIDE.dp)
+            TdlibImage(IMAGE_FILE, DECODED_WIDTH, DECODED_HEIGHT, fade, size, colorFilter = filter)
+        }
     }
 
     private fun minithumbnail(): Minithumbnail {
@@ -300,7 +320,48 @@ class MediaOriginPictureTest {
         assertTrue(modifierNames(PLACEHOLDER).any { it == "mediaOriginPicture" })
     }
 
+    @Test
+    fun `in dark theme a filtered image tells the flight how much it is dimmed`() {
+        showImage(ThemeMode.Dark, filtered = true)
+        loadAndAwaitDecoded(ID)
+
+        assertTrue("the dark theme dims nothing", themeDim > 0f)
+        assertEquals(themeDim, checkNotNull(flight.origin(key(ID))).dim, 0f)
+    }
+
+    @Test
+    fun `in dark theme an image drawn without a filter tells the flight of no dim`() {
+        showImage(ThemeMode.Dark, filtered = false)
+        loadAndAwaitDecoded(ID)
+
+        assertEquals(0f, checkNotNull(flight.origin(key(ID))).dim, 0f)
+    }
+
+    @Test
+    fun `in light theme an image tells the flight of no dim`() {
+        showImage(ThemeMode.Light, filtered = true)
+        loadAndAwaitDecoded(ID)
+
+        assertEquals(0f, checkNotNull(flight.origin(key(ID))).dim, 0f)
+    }
+
+    @Test
+    fun `in dark theme a photo is dimmed for the flight both before and after it loads`() {
+        val content = ContentPreviewData.photo(minithumbnail())
+        show(themeMode = ThemeMode.Dark) {
+            MessagePhoto(content, onOpen = {}, modifier = Modifier.sharedMediaBounds(ID, shape))
+        }
+        assertSame(blurred(), flight.originPicture(key(ID)))
+        assertTrue("the dark theme dims nothing", themeDim > 0f)
+        assertEquals(themeDim, checkNotNull(flight.origin(key(ID))).dim, 0f)
+
+        loadAndAwaitDecoded(ID)
+
+        assertEquals(themeDim, checkNotNull(flight.origin(key(ID))).dim, 0f)
+    }
+
     private companion object {
+        const val IMAGE_SIDE = 100
         const val ID = 21L
         const val THUMB_WIDTH = 40
         const val THUMB_HEIGHT = 30

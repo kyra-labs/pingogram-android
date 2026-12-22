@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 
 /**
  * The photo editor (`docs/adr/0054-photo-editor.md`): the [edit] shown, whether there is a step to undo or redo, the
@@ -127,7 +128,7 @@ sealed interface PhotoEditorEffect {
 
     /** Hands [edit] to the screen that opened the editor, and leaves. */
     data class Finish(
-        val edit: PhotoEdit,
+        val edit: SavedPhotoEdit,
     ) : PhotoEditorEffect
 
     /** Says, politely, what a tap did that the photo alone may not show: a turn or a flip, or the reset. */

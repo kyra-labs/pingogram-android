@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
 import dev.kyralabs.pingogram.core.domain.model.PollLimits
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachPreview
 import dev.kyralabs.pingogram.feature.chat.ui.attach.EditedPhoto
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollClosing
@@ -54,7 +55,7 @@ internal object AttachPreviewData {
                         Attachment.Photo("/cache/uploads/a/photo1.edited.jpg", 790_000, 1920, 2560),
                         EditedPhoto(
                             Attachment.Photo("/cache/uploads/a/photo1.jpg", 812_000, 2560, 1920),
-                            PhotoEdit(quarterTurns = 1),
+                            SavedPhotoEdit.Whole(PhotoEdit(quarterTurns = 1)),
                         ),
                     ),
                     PreviewItem.Ready(

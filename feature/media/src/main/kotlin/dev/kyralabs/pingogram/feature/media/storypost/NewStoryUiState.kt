@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.media.storypost
 
 import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -19,11 +20,16 @@ internal data class NewStoryUiState(
     val selected: String? = null,
     val preparing: Int = 0,
     val step: NewStoryStep = NewStoryStep.Pick,
+    /**
+     * The request key of the photo editor opened on one of the photos (`docs/adr/0054-photo-editor.md` §3), whose
+     * result the screen hands over ([NewStoryEvent.PhotoEdited]); null when none is open.
+     */
+    val editing: String? = null,
 ) {
     /** How many more items the post takes. */
     val remaining: Int get() = (MAX_STORY_ITEMS - items.size - preparing).coerceAtLeast(0)
 
-    val canGoNext: Boolean get() = items.isNotEmpty() && preparing == 0
+    val canGoNext: Boolean get() = items.isNotEmpty() && preparing == 0 && items.none { it.isApplying }
 
     /** The item the large preview shows: the selected one, else the first. */
     val shown: StoryPick? get() = items.firstOrNull { it.key == selected } ?: items.firstOrNull()
@@ -34,7 +40,8 @@ internal enum class NewStoryStep { Pick, Compose }
 
 /**
  * One picked item: a photo, or a video of [durationSeconds]. [image] is what shows for it, the photo itself or the
- * video's still (null without one); [key] is its copy's path, unique while it is picked.
+ * video's still (null without one); [key] is the path of the copy it was picked as, unique while it is picked. A photo
+ * [isEdited] once an edit made in the photo editor shows on it, and [isApplying] while one is being applied to it.
  */
 @Immutable
 internal data class StoryPick(
@@ -42,6 +49,8 @@ internal data class StoryPick(
     val image: String?,
     val isVideo: Boolean,
     val durationSeconds: Int = 0,
+    val isEdited: Boolean = false,
+    val isApplying: Boolean = false,
 )
 
 /** What the user does on the picking screen. */
@@ -75,6 +84,17 @@ internal sealed interface NewStoryEvent {
         val to: Int,
     ) : NewStoryEvent
 
+    /** "Edit": photo [key] in the photo editor. */
+    data class Edit(
+        val key: String,
+    ) : NewStoryEvent
+
+    /** The photo editor opened with [requestKey] handed back [edit]. */
+    data class PhotoEdited(
+        val requestKey: String,
+        val edit: SavedPhotoEdit,
+    ) : NewStoryEvent
+
     /** On to composing the story. */
     data object Next : NewStoryEvent
 
@@ -105,6 +125,13 @@ internal sealed interface NewStoryEffect {
     /** Opens the camera app to take a photo into the file at [path]. */
     data class LaunchCamera(
         val path: String,
+    ) : NewStoryEffect
+
+    /** Opens the photo editor on the photo at [path], from [previous], its last edit, if it has one. */
+    data class OpenPhotoEditor(
+        val path: String,
+        val requestKey: String,
+        val previous: SavedPhotoEdit?,
     ) : NewStoryEffect
 
     data class Failed(

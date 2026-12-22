@@ -1,7 +1,7 @@
 package dev.kyralabs.pingogram.core.ui.photoedit
 
 import androidx.compose.runtime.staticCompositionLocalOf
-import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 
 /**
  * Opens the photo editor (`feature:media`, `docs/adr/0054-photo-editor.md` §3) from a feature that cannot depend on
@@ -11,4 +11,4 @@ import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
  * nothing offers editing.
  */
 val LocalPhotoEditorLauncher =
-    staticCompositionLocalOf<((path: String, requestKey: String, previous: PhotoEdit?) -> Unit)?> { null }
+    staticCompositionLocalOf<((path: String, requestKey: String, previous: SavedPhotoEdit?) -> Unit)?> { null }

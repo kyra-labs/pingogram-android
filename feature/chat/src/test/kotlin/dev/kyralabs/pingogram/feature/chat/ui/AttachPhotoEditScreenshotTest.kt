@@ -8,10 +8,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.SavedStateHandle
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditResults
 import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditorLauncher
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachInputs
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachPreview
-import dev.kyralabs.pingogram.feature.chat.ui.attach.LocalPhotoEditResults
 import dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages
 import dev.kyralabs.pingogram.feature.chat.ui.preview.AttachPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData

@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
@@ -48,7 +49,7 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
     /** Picks photos a and b and opens the editor on a, which hands back [edit]. */
     private suspend fun TestScope.editedA(
         viewModel: ChatViewModel,
-        edit: PhotoEdit = TURNED,
+        edit: SavedPhotoEdit = TURNED,
     ) {
         send(viewModel, ChatEvent.AttachMedia(listOf("content://a", "content://b")))
         send(viewModel, ChatEvent.EditPhoto(viewModel.previewItems.first().key))
@@ -69,7 +70,7 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
 
             send(viewModel, ChatEvent.PhotoEdited(KEY_A, TURNED))
 
-            assertEquals(listOf(photo("a") to TURNED), attachments.edits)
+            assertEquals(listOf(photo("a") to TURNED.edit), attachments.edits)
             val edited = viewModel.previewItems.first()
             assertEquals(photo("a").copy(path = "/cache/uploads/a.edited1.jpg"), edited.attachment)
             assertEquals(EditedPhoto(photo("a"), TURNED), edited.edited)
@@ -91,7 +92,7 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
             }
             send(viewModel, ChatEvent.PhotoEdited(KEY_A, FLIPPED))
 
-            assertEquals(photo("a") to FLIPPED, attachments.edits.last())
+            assertEquals(photo("a") to FLIPPED.edit, attachments.edits.last())
             assertEquals(listOf(first.attachment), attachments.discarded)
             assertEquals(EditedPhoto(photo("a"), FLIPPED), viewModel.previewItems.first().edited)
         }
@@ -108,7 +109,7 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
             assertEquals(first, viewModel.previewItems.first())
 
             send(viewModel, ChatEvent.EditPhoto(first.key))
-            send(viewModel, ChatEvent.PhotoEdited(KEY_A, PhotoEdit()))
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, UNEDITED))
 
             assertEquals(1, attachments.edits.size)
             assertEquals(PreviewItem.Ready(first.key, photo("a")), viewModel.previewItems.first())
@@ -175,7 +176,7 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
             val key = viewModel.previewItems.first().key
 
             send(viewModel, ChatEvent.EditPhoto(key))
-            send(viewModel, ChatEvent.PhotoEdited(KEY_A, PhotoEdit()))
+            send(viewModel, ChatEvent.PhotoEdited(KEY_A, UNEDITED))
 
             assertEquals(PreviewItem.Ready(key, photo("a")), viewModel.previewItems.first())
             assertTrue(attachments.discarded.isEmpty())
@@ -239,7 +240,7 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
 
             send(viewModel, ChatEvent.SendAttachments())
 
-            assertEquals(listOf("content://a" to TURNED), attachments.preparedEdits)
+            assertEquals(listOf("content://a" to TURNED.edit), attachments.preparedEdits)
             assertEquals(listOf(photo("aOriginal"), photo("bOriginal")), attachments.sent.single().attachments)
             assertEquals(setOf(photo("a"), edited, photo("b")), attachments.discarded.toSet())
         }
@@ -291,12 +292,59 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
         }
 
     @Test
-    fun `an edit too large for the saved state comes back as a plain photo, its unedited copy deleted`() =
+    fun `a long edit goes to a file beside the photo, which editing it and a process death both find`() =
         runViewModelTest {
             val handle = SavedStateHandle()
             val viewModel = privateChat(handle = handle)
-            val drawn = PhotoEdit(strokes = persistentListOf(PhotoStroke(StrokeTool.Pen, 0, 0.01f, FloatArray(8_200))))
-            editedA(viewModel, drawn)
+            editedA(viewModel, LONG)
+
+            val restored = privateChat(handle = handle)
+
+            val inFile = EditedPhoto(photo("a"), SavedPhotoEdit.InFile(photo("a").path + ".edit0"))
+            assertEquals(inFile, restored.previewItems.first().edited)
+            assertEquals(listOf(LONG.edit), attachments.editFiles.values.toList())
+            restored.effects.test {
+                send(restored, ChatEvent.EditPhoto(restored.previewItems.first().key))
+                assertEquals(ChatEffect.OpenPhotoEditor(photo("a").path, KEY_A, inFile.edit), awaitItem())
+            }
+        }
+
+    @Test
+    fun `a long edit the editor hands back in a file is applied from it, and kept there`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            val inFile = SavedPhotoEdit.InFile("/cache/uploads/a.edit")
+            attachments.editFiles[inFile.path] = LONG.edit
+
+            editedA(viewModel, inFile)
+            assertEquals(listOf(photo("a") to LONG.edit), attachments.edits)
+            assertEquals(EditedPhoto(photo("a"), inFile), viewModel.previewItems.first().edited)
+
+            send(viewModel, ChatEvent.SetOriginalQuality(true))
+            send(viewModel, ChatEvent.SendAttachments())
+            assertEquals(listOf("content://a" to LONG.edit), attachments.preparedEdits)
+        }
+
+    @Test
+    fun `an edit whose file is gone cannot be applied`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+
+            viewModel.effects.test {
+                editedA(viewModel, SavedPhotoEdit.InFile("/cache/uploads/gone.edit"))
+                assertEquals(ChatEffect.ShowError(DomainError.PhotoEditFailed), expectMostRecentItem())
+            }
+            assertEquals(photo("a"), viewModel.previewItems.first().attachment)
+            assertTrue(attachments.edits.isEmpty())
+        }
+
+    @Test
+    fun `a long edit no file can hold comes back as a plain photo, its unedited copy deleted`() =
+        runViewModelTest {
+            val handle = SavedStateHandle()
+            val viewModel = privateChat(handle = handle)
+            attachments.editFilesFail = true
+            editedA(viewModel, LONG)
             // An edit of the unedited copy, which goes with it.
             attachments.onEdit = { _, _ -> Outcome.Failure(DomainError.PhotoEditFailed) }
             send(viewModel, ChatEvent.EditPhoto(viewModel.previewItems.first().key))
@@ -326,7 +374,14 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
 
     private companion object {
         val KEY_A = "attach:" + photo("a").path
-        val TURNED = PhotoEdit(quarterTurns = 1)
-        val FLIPPED = PhotoEdit(flipped = true)
+        val TURNED = SavedPhotoEdit.Whole(PhotoEdit(quarterTurns = 1))
+        val FLIPPED = SavedPhotoEdit.Whole(PhotoEdit(flipped = true))
+        val UNEDITED = SavedPhotoEdit.Whole(PhotoEdit())
+
+        /** Over what the preview's saved state has room for. */
+        val LONG =
+            SavedPhotoEdit.Whole(
+                PhotoEdit(strokes = persistentListOf(PhotoStroke(StrokeTool.Pen, 0, 0.01f, FloatArray(8_200)))),
+            )
     }
 }
