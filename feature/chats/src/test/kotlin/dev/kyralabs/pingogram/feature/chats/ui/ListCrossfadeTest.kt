@@ -130,7 +130,7 @@ class ListCrossfadeTest {
 
     /** Black over red: the red shows only where the black over it is translucent on its own. */
     @Composable
-    private fun Covered(fade: Modifier) = Box(fade.size(SIDE).background(Color.Red).background(Color.Black))
+    private fun Covered(modifier: Modifier) = Box(modifier.size(SIDE).background(Color.Red).background(Color.Black))
 
     private fun Color.showsRed() = red - green > SHOWN
 
