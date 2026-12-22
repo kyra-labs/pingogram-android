@@ -13,7 +13,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
@@ -26,6 +28,7 @@ import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRoute
+import dev.kyralabs.pingogram.feature.chat.ui.attach.LocalPhotoEditResults
 import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
 import dev.kyralabs.pingogram.core.navigation.ChatRoute as ChatDestination
 
@@ -61,31 +64,42 @@ fun NavGraphBuilder.chatScreen(
 ) {
     composable<ChatDestination> { entry ->
         val route = entry.toRoute<ChatDestination>()
-        ProvideNavAnimatedVisibilityScope(this) {
-            ChatRoute(
-                chatId = route.chatId,
-                messageId = route.messageId,
-                topic = route.topic,
-                onBack = onBack,
-                onOpenMedia = onOpenMedia,
-                onOpenChat = onOpenChat,
-                focusComposer = route.focusComposer,
-                onOpenThread = { chatId, topic -> onOpenThread(destinationOf(chatId, topic)) },
-                onOpenProfile = onOpenProfile,
-                onOpenChatInfo = onOpenChatInfo,
-                onOpenScheduledMessages = onOpenScheduledMessages,
-                onOpenWallpaper = onOpenWallpaper,
-                onOpenNextChat = onOpenNextChat,
-                onOpenNextTopic =
-                    onOpenNextTopic?.let { open ->
-                        { chatId, topicId -> open(ChatDestination(chatId, topicId = topicId)) }
-                    },
-                onOpenMessage = onOpenMessage,
-                onOpenMiniApp = onOpenMiniApp,
-            )
+        // What the photo editor, opened above, hands back (docs/adr/0054-photo-editor.md §3).
+        CompositionLocalProvider(LocalPhotoEditResults provides entry.savedStateHandle) {
+            ProvideNavAnimatedVisibilityScope(this) {
+                ChatRoute(
+                    chatId = route.chatId,
+                    messageId = route.messageId,
+                    topic = route.topic,
+                    onBack = onBack,
+                    onOpenMedia = onOpenMedia,
+                    onOpenChat = onOpenChat,
+                    focusComposer = route.focusComposer,
+                    onOpenThread = { chatId, topic -> onOpenThread(destinationOf(chatId, topic)) },
+                    onOpenProfile = onOpenProfile,
+                    onOpenChatInfo = onOpenChatInfo,
+                    onOpenScheduledMessages = onOpenScheduledMessages,
+                    onOpenWallpaper = onOpenWallpaper,
+                    onOpenNextChat = onOpenNextChat,
+                    onOpenNextTopic =
+                        onOpenNextTopic?.let { open ->
+                            { chatId, topicId -> open(ChatDestination(chatId, topicId = topicId)) }
+                        },
+                    onOpenMessage = onOpenMessage,
+                    onOpenMiniApp = onOpenMiniApp,
+                )
+            }
         }
     }
 }
+
+/**
+ * The saved state of the back-stack entry the layout is drawn in, which the photo editor opens above and hands its
+ * edit back to (`docs/adr/0054-photo-editor.md` §3).
+ */
+@Composable
+private fun entryResults(): SavedStateHandle? =
+    (LocalViewModelStoreOwner.current as? NavBackStackEntry)?.savedStateHandle
 
 /**
  * The conversation of chat [chatId] in the detail pane of the Chats tab's list-detail layout (`docs/ARCHITECTURE.md`,
@@ -103,9 +117,10 @@ fun NavGraphBuilder.chatScreen(
  * scroll position), and a [ViewModelStoreOwner][androidx.lifecycle.ViewModelStoreOwner] of its own
  * ([rememberConversationViewModelStoreOwner]), which keeps the view model across rotations and clears it once the pane
  * shows another chat or leaves, closing the chat first: after the frame that disposes of the conversation, never in
- * it. In the store of the Chats tab every chat ever shown would keep its view model, and its messages, until logout
- * (`docs/PERFORMANCE.md` §3). The cost: the view model's `SavedStateHandle` (where the unread divider was) survives
- * rotations but not process death, since the tab's saved state holds only the handles of its own store.
+ * it; while the photo editor covers the pane it stays, with the photo being edited. In the store of the Chats tab
+ * every chat ever shown would keep its view model, and its messages, until logout (`docs/PERFORMANCE.md` §3). The
+ * cost: the view model's `SavedStateHandle` (where the unread divider was) survives rotations but not process death,
+ * since the tab's saved state holds only the handles of its own store.
  *
  * A forum topic or message thread opened in the pane (`REQUIREMENTS.md` FR-C9: a topic of the forum's topic list, a
  * post's comments) shows in the pane, in place of what opened it, on Material's shared axis X ([PaneThreads]); back,
@@ -161,7 +176,11 @@ fun ChatPane(
             contentKey = { it.lastOrNull() },
         ) { shown ->
             val top = shown.lastOrNull()
-            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner()) {
+            CompositionLocalProvider(
+                // Read before the conversation's own store, which is no back-stack entry, takes the owner's place.
+                LocalPhotoEditResults provides entryResults(),
+                LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner(),
+            ) {
                 tracedDisposal("chat.route.dispose") {
                     ChatRoute(
                         chatId = top?.chatId ?: chatId,

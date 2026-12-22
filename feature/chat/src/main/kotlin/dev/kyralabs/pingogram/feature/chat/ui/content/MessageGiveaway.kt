@@ -53,6 +53,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.giveaway.countriesText
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayDateText
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayNumber
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.toPluralCount
+import dev.kyralabs.pingogram.feature.chat.ui.giveaway.whoText
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.winnersWonText
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -114,8 +115,7 @@ private fun DrawDetails(
             color = colors.content,
             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
         )
-        val who = if (parameters.onlyNewMembers) R.plurals.giveaway_who_new else R.plurals.giveaway_who_all
-        SecondaryLine(pluralStringResource(who, parameters.chatIds.size), colors)
+        SecondaryLine(stringResource(parameters.whoText()), colors)
         if (parameters.countryCodes.isNotEmpty()) {
             val countries = remember(parameters.countryCodes, locale) { countriesText(parameters.countryCodes, locale) }
             SecondaryLine(stringResource(R.string.giveaway_countries, countries), colors)

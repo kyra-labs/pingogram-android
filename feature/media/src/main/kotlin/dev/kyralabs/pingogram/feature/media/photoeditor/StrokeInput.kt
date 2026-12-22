@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.media.photoeditor
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -20,6 +21,9 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
 import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** How the next line is drawn: with [tool] in [color], [width] pixels wide; the eraser reaches [reach] around it. */
 @Immutable
@@ -41,22 +45,23 @@ internal interface StrokeTarget {
     /** Where the photo shows on [scope]'s canvas, as cut: a line is drawn inside it only. */
     fun cut(scope: DrawScope): Path
 
-    /** The indices of the lines within [reach] of [point] on a canvas of [size]. */
+    /** The indices of the lines within [reach] of the finger's way from [from] to [to] on a canvas of [size]. */
     fun touched(
         size: Size,
-        point: Offset,
+        from: Offset,
+        to: Offset,
         reach: Float,
     ): Set<Int>
 
     /** The lines a rub has touched so far, hidden until it lifts. */
     fun erasing(indices: Set<Int>)
 
-    /** A line drawn through [points], x, y pairs on a canvas of [size], with [pen]. */
+    /** A line drawn through [points], x, y pairs on a canvas of [size], with [pen]; whether it was sent. */
     fun drew(
         size: Size,
         points: FloatArray,
         pen: StrokePen,
-    )
+    ): Boolean
 
     /** A rub that touched [indices] lifted. */
     fun erased(indices: Set<Int>)
@@ -64,8 +69,9 @@ internal interface StrokeTarget {
 
 /**
  * Drawing on the photo (`docs/adr/0054-photo-editor.md` §6): one finger draws a line, which this draws over what the
- * modifiers after it draw until the edit holds it; the eraser hides each line it touches. Points live in a path the
- * node holds, not snapshot state, so a line recomposes nothing until it lifts. A second finger drops the line.
+ * modifiers after it draw until the edit holds it; the eraser hides each line its finger's way touches. Points live
+ * in a path the node holds, not snapshot state, so a line recomposes nothing until it lifts. A second finger, or the
+ * gesture cancelled, drops the line; one that sends nothing, and any outside drawing, stops showing at once.
  */
 internal fun Modifier.strokeInput(target: StrokeTarget): Modifier = this then StrokeInputElement(target)
 
@@ -88,12 +94,25 @@ private class StrokeInputNode(
     private var count = 0
     private var pen: StrokePen? = null
     private var rubbed = emptySet<Int>()
+    private var rubbedFrom: Offset? = null
 
-    /** The lines when this line lifted: it shows until they change. */
+    /** The lines when this line lifted: it shows until they change, or until the edit has had time to. */
     private var sentWith: List<PhotoStroke>? = null
+    private var waiting: Job? = null
 
     init {
-        delegate(SuspendingPointerInputModifierNode { awaitEachGesture { gesture() } })
+        delegate(
+            SuspendingPointerInputModifierNode {
+                awaitEachGesture {
+                    try {
+                        gesture()
+                    } catch (cancelled: CancellationException) {
+                        drop()
+                        throw cancelled
+                    }
+                }
+            },
+        )
     }
 
     private suspend fun AwaitPointerEventScope.gesture() {
@@ -106,7 +125,8 @@ private class StrokeInputNode(
         while (true) {
             val event = awaitPointerEvent()
             val change = event.changes.firstOrNull { it.id == down.id }
-            if (change == null || event.changes.count { it.pressed } > 1) return drop()
+            // A change already consumed is the gesture cancelled (`onCancelPointerInput` lifts every finger so).
+            if (change == null || change.isConsumed || event.changes.count { it.pressed } > 1) return drop()
             change.historical.forEach { add(it.position) }
             add(change.position)
             change.consume()
@@ -115,16 +135,25 @@ private class StrokeInputNode(
         }
         if (pen.tool == DrawTool.Eraser) {
             if (rubbed.isNotEmpty()) target.erased(rubbed)
+        } else if (target.drew(size.toSize(), points.copyOf(count), pen)) {
+            val sent = target.strokes
+            sentWith = sent
+            waiting =
+                coroutineScope.launch {
+                    // A line taken is in the edit's lines by the frame after next; one not taken goes then.
+                    repeat(FRAMES_TO_TAKE) { withFrameNanos {} }
+                    if (sentWith === sent && target.strokes === sent) drop()
+                }
         } else {
-            target.drew(size.toSize(), points.copyOf(count), pen)
-            sentWith = target.strokes
+            drop()
         }
     }
 
     private fun AwaitPointerEventScope.add(point: Offset) {
         val pen = pen ?: return
         if (pen.tool == DrawTool.Eraser) {
-            val touched = target.touched(size.toSize(), point, pen.reach)
+            val touched = target.touched(size.toSize(), rubbedFrom ?: point, point, pen.reach)
+            rubbedFrom = point
             if (!rubbed.containsAll(touched)) {
                 rubbed = rubbed + touched
                 target.erasing(rubbed)
@@ -138,7 +167,7 @@ private class StrokeInputNode(
         line.lineTo(point.x, point.y)
     }
 
-    /** A second finger came down, or the finger went: no line, nothing erased. */
+    /** A second finger came down, the finger went or the gesture was cancelled: no line, nothing erased. */
     private fun drop() {
         if (rubbed.isNotEmpty()) target.erasing(emptySet())
         clear()
@@ -146,10 +175,13 @@ private class StrokeInputNode(
     }
 
     private fun clear() {
+        waiting?.cancel()
+        waiting = null
         line.reset()
         count = 0
         pen = null
         rubbed = emptySet()
+        rubbedFrom = null
         sentWith = null
     }
 
@@ -157,7 +189,7 @@ private class StrokeInputNode(
         drawContent()
         val pen = pen ?: return
         when {
-            sentWith != null && target.strokes !== sentWith -> clear()
+            target.pen == null || (sentWith != null && target.strokes !== sentWith) -> clear()
             pen.tool != DrawTool.Eraser && count > 0 -> drawLive(pen)
         }
     }
@@ -169,6 +201,9 @@ private class StrokeInputNode(
     private companion object {
         /** Room for this many points before the buffer grows. */
         const val INITIAL_POINTS = 256
+
+        /** Frames a lifted line waits for the edit to hold it. */
+        const val FRAMES_TO_TAKE = 2
     }
 }
 

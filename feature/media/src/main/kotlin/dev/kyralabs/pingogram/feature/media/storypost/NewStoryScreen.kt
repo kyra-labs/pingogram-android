@@ -50,6 +50,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
+import dev.kyralabs.pingogram.core.ui.text.countStringResource
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -244,7 +245,11 @@ private fun PickerNote(count: Int) {
             modifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall),
         )
         Text(
-            pluralStringResource(R.plurals.new_story_picker_note, count, count),
+            countStringResource(
+                R.string.new_story_picker_note_one,
+                R.plurals.new_story_picker_note,
+                count,
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

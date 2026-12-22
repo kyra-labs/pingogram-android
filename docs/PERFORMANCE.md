@@ -915,6 +915,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     background dispatcher, so it stalls no frame), a voice message whose `speechPcm` total is more than a tenth of its
     length (the recognizer waits for it), and a `qrDecode` median over 200 ms (the scanner reads at most five frames
     a second, and skips frames while one decodes). Any of them on the main thread is a bug whatever its time.
+  - **Measured** on the owner's S24 Ultra on 2026-12-22, all within those limits and none on the main thread:
+    `passcodeHash` 264 ms (one entry); `speechPcm` 117 ms in all for the 2,354 chunks transcribed, where a tenth of a
+    30 s message is 3,000 ms; `qrDecode` a median of 15 ms and at most 44 ms over 102 frames and images. Nothing was
+    changed for them.
 - Checking a run: `tools/benchmark/compare.py <results>` reads the run's `*-benchmarkData.json` files (or a baseline
   file, to check its figures against the budgets) and fails on a budget of §1 missed (`benchmark/budgets.json`, which
   mirrors the table: the `…BaselineProfile` tests against its budgets, the `…CompilationNone` ones against their own

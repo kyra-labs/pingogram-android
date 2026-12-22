@@ -39,6 +39,7 @@ import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import dev.kyralabs.pingogram.core.ui.text.IncognitoKeyboard
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
+import dev.kyralabs.pingogram.core.ui.text.getCountString
 import dev.kyralabs.pingogram.feature.calls.R
 import dev.kyralabs.pingogram.feature.calls.engine.ScreenCaptureConsent
 import dev.kyralabs.pingogram.feature.calls.service.CallActionReceiver
@@ -245,7 +246,13 @@ class GroupCallActivity : ComponentActivity() {
 
     private fun invitedText(effect: CallEffect.Invited): String =
         listOfNotNull(
-            effect.invited.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.call_invite_sent, it, it) },
+            effect.invited.takeIf { it > 0 }?.let {
+                resources.getCountString(
+                    R.string.call_invite_sent_one,
+                    R.plurals.call_invite_sent,
+                    it,
+                )
+            },
             effect.refused.takeIf { it > 0 }?.let {
                 resources.getQuantityString(
                     R.plurals.call_invite_refused,

@@ -1,3 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="keep_connected_channel">Conexão</string>
+    <string name="keep_connected_channel_description">Exibido enquanto o Pingogram permanece conectado em segundo plano</string>
+    <string name="keep_connected_notification_title">Conectado para receber novas mensagens</string>
+    <string name="keep_connected_notification_text">O Pingogram permanece conectado em segundo plano para que as mensagens cheguem na hora</string>
+    <string name="keep_connected_turn_off">Desativar</string>
+    <string name="unified_push_lost_title">Notificações push interrompidas</string>
+    <string name="unified_push_lost_text">Seu app de notificações push encerrou o registro do Pingogram. Ative as notificações push novamente em Configurações → Notificações ou use Manter conectado.</string>
+    <string name="unified_push_checking">Verificando novas mensagens</string>
 </resources>

@@ -267,7 +267,7 @@ class MediaViewerFlightTest : MediaViewerFlightScene() {
     }
 
     @Test
-    fun `the page has taken over a frame after the first drawn frame of the flight`() {
+    fun `the page has taken over a frame after it is first drawn, four frames into the flight`() {
         showOverlay()
 
         composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = CHAT, messageId = MESSAGE)) }
@@ -279,6 +279,7 @@ class MediaViewerFlightTest : MediaViewerFlightScene() {
         }
 
         assertNull("still flying after $frames frames", flight.still)
+        assertEquals("the still went before the page was drawn", TAKE_OVER_FRAMES, frames)
         assertEquals(MediaFlightPhase.Opening, flight.phase)
     }
 
@@ -532,8 +533,11 @@ class MediaViewerFlightTest : MediaViewerFlightScene() {
         const val FADE_FRAMES = 3
         val VIDEO_KEY = MediaFlightKey(0L, 2L)
 
-        /** The first drawn frame finds the page ready; the next one has the hand-over. */
-        const val TAKE_OVER_FRAMES = 2
+        /**
+         * The viewer's screen is composed beside the flight and applied in its first frame, measured ahead in the
+         * second and placed in the third, which draws the page; the fourth has no still.
+         */
+        const val TAKE_OVER_FRAMES = 4
         const val OTHER_MESSAGE = 2L
         val KEY = MediaFlightKey(0L, MESSAGE)
         val OTHER_FLOWN_KEY = MediaFlightKey(CHAT, OTHER_MESSAGE)

@@ -50,8 +50,8 @@ import dev.kyralabs.pingogram.feature.media.R
 /**
  * Crop's options (`docs/adr/0054-photo-editor.md` §7): the ratios as one horizontally scrolling connected group of
  * `ToggleButton`s, one chosen at a time (`ButtonGroupDefaults` connected shapes), "Portrait" for the ratios it swaps,
- * then Rotate and Flip and, at the end, Reset (`TextButton`). A ratio chosen ticks (`SegmentTick`), as a choice in a
- * connected button group does (`docs/DESIGN_SYSTEM.md` §5).
+ * then Rotate and Flip and, at the end, Reset (`TextButton`); the icons are named in a `PlainTooltip`. A new ratio
+ * ticks (`SegmentTick`), as a choice in a connected button group does (`docs/DESIGN_SYSTEM.md` §5).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -73,7 +73,7 @@ internal fun CropOptions(
                 ToggleButton(
                     checked = ratio == state.ratio,
                     onCheckedChange = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        if (ratio != state.ratio) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onEvent(PhotoEditorEvent.ChooseRatio(ratio))
                     },
                     modifier = Modifier.semantics { contentDescription = name },
@@ -83,12 +83,14 @@ internal fun CropOptions(
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconToggleButton(
-                checked = state.portrait,
-                onCheckedChange = { onEvent(PhotoEditorEvent.TogglePortrait) },
-                enabled = enabled && state.ratio.portraitSwaps,
-                shapes = IconButtonDefaults.toggleableShapes(),
-            ) { ToolIcon(R.drawable.ic_crop_portrait, R.string.photo_editor_portrait) }
+            WithTooltip(R.string.photo_editor_portrait) {
+                IconToggleButton(
+                    checked = state.portrait,
+                    onCheckedChange = { onEvent(PhotoEditorEvent.TogglePortrait) },
+                    enabled = enabled && state.ratio.portraitSwaps,
+                    shapes = IconButtonDefaults.toggleableShapes(),
+                ) { ToolIcon(R.drawable.ic_crop_portrait, R.string.photo_editor_portrait) }
+            }
             TooltipIconButton(R.string.photo_editor_rotate, R.drawable.ic_rotate_left, enabled) {
                 onEvent(PhotoEditorEvent.Rotate)
             }
@@ -107,8 +109,8 @@ internal fun CropOptions(
 
 /**
  * "Crop" and "Draw", the editor's modes, as connected `ToggleButton`s in the floating toolbar: icon and label in a
- * row, or the icon alone in a [vertical] toolbar, its label then a tooltip's and the screen reader's. Switching ticks
- * (`SegmentTick`).
+ * row, or the icon alone in a [vertical] toolbar, its label then a `PlainTooltip`'s and the screen reader's.
+ * Switching ticks (`SegmentTick`).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -122,26 +124,30 @@ internal fun ModeToggles(
         Triple(EditorMode.Crop, R.drawable.ic_crop, R.string.photo_editor_crop),
         Triple(EditorMode.Draw, R.drawable.ic_draw, R.string.photo_editor_draw),
     ).forEachIndexed { index, (mode, icon, label) ->
-        ToggleButton(
-            checked = state.mode == mode,
-            onCheckedChange = {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onEvent(PhotoEditorEvent.ChooseMode(mode))
-            },
-            enabled = state.problem == null,
-            shapes = connectedShapes(index, count = 2),
-        ) {
-            if (vertical) {
-                ToolIcon(icon, label)
-            } else {
-                Icon(
-                    painterResource(icon),
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                )
-                Text(stringResource(label), modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
+        val toggle =
+            @Composable {
+                ToggleButton(
+                    checked = state.mode == mode,
+                    onCheckedChange = {
+                        if (mode != state.mode) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onEvent(PhotoEditorEvent.ChooseMode(mode))
+                    },
+                    enabled = state.problem == null,
+                    shapes = connectedShapes(index, count = 2),
+                ) {
+                    if (vertical) {
+                        ToolIcon(icon, label)
+                    } else {
+                        Icon(
+                            painterResource(icon),
+                            contentDescription = null,
+                            modifier = Modifier.size(ButtonDefaults.IconSize),
+                        )
+                        Text(stringResource(label), modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
+                    }
+                }
             }
-        }
+        if (vertical) WithTooltip(label, beside = true) { toggle() } else toggle()
     }
 }
 
@@ -200,26 +206,40 @@ internal fun connectedShapes(
     }
 
 /** An `IconButton` named by [label], for screen readers and in a `PlainTooltip` on a long press or hover. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TooltipIconButton(
     @StringRes label: Int,
     @DrawableRes icon: Int,
     enabled: Boolean = true,
     onClick: () -> Unit,
+) = WithTooltip(label) {
+    IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+        Icon(
+            painterResource(icon),
+            contentDescription = stringResource(label),
+            modifier = Modifier.size(MaterialTheme.sizes.avatarInline),
+        )
+    }
+}
+
+/**
+ * [content], an icon-only control, named by [label] in a `PlainTooltip` on a long press or hover: below it, or
+ * [beside] it, towards the screen's middle, in a vertical toolbar at its end.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WithTooltip(
+    @StringRes label: Int,
+    beside: Boolean = false,
+    content: @Composable () -> Unit,
 ) {
     val text = stringResource(label)
+    val position = if (beside) TooltipAnchorPosition.Start else TooltipAnchorPosition.Below
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
         tooltip = { PlainTooltip { Text(text) } },
         state = rememberTooltipState(),
-    ) {
-        IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
-            Icon(
-                painterResource(icon),
-                contentDescription = text,
-                modifier = Modifier.size(MaterialTheme.sizes.avatarInline),
-            )
-        }
-    }
+        content = content,
+    )
 }

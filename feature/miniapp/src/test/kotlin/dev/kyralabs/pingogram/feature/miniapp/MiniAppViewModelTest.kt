@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.miniapp
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -26,6 +25,7 @@ import dev.kyralabs.pingogram.core.testing.FakeMiniAppConsentRepository
 import dev.kyralabs.pingogram.core.testing.FakeMiniAppRepository
 import dev.kyralabs.pingogram.feature.miniapp.bridge.HapticFeedback
 import dev.kyralabs.pingogram.feature.miniapp.bridge.MiniAppEvent
+import dev.kyralabs.pingogram.feature.miniapp.bridge.RequestAnswers
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -211,30 +211,20 @@ class MiniAppViewModelTest {
             assertEquals(listOf(FakeMiniAppRepository.LAUNCH_ID), repository.closed)
         }
 
-    /** The answers themselves are `MiniAppPreparedMessagesTest`'s (they need Robolectric for `org.json`). */
+    /** The other answers are `MiniAppPreparedMessagesTest`'s (they need Robolectric for `org.json`). */
     @Test
-    fun `a prepared message opens its sheet, and a result left with no sheet open is taken and answers nothing`() =
+    fun `a prepared message opens its sheet, and its end, from the screen, answers the page only while it is open`() =
         runTest {
-            val savedState = SavedStateHandle()
-            val viewModel =
-                MiniAppViewModel(
-                    MiniAppRoute(BOT, CHAT, MiniAppSource.Button.name, url = BUTTON_URL),
-                    repository,
-                    links,
-                    MiniAppAccess(consents, device),
-                    MiniAppBots(bots) { bot },
-                    backgroundScope,
-                    savedState,
-                ).also { created += it }
+            val viewModel = viewModel()
 
             viewModel.effects.test {
-                savedState[PreparedMessageResult.KEY] = PreparedMessageResult.Sent.toSaved()
-                runCurrent()
+                viewModel.onEvent(MiniAppScreenEvent.PreparedMessageEnded(PreparedMessageResult.Sent))
                 viewModel.onEvent(MiniAppScreenEvent.Page(MiniAppEvent.SendPreparedMessage("msg-1")))
-
                 assertEquals(MiniAppEffect.OpenPreparedMessage(PreparedMessageRoute(BOT, "msg-1")), awaitItem())
+
+                viewModel.onEvent(MiniAppScreenEvent.PreparedMessageEnded(PreparedMessageResult.Sent))
+                assertEquals(MiniAppEffect.Answer(RequestAnswers.preparedMessageSent()), awaitItem())
             }
-            assertTrue(PreparedMessageResult.KEY !in savedState.keys())
         }
 
     @Test

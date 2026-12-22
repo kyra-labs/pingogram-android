@@ -13,10 +13,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.ClipOp
@@ -181,7 +179,7 @@ internal fun DrawScope.photoCut(
     val cropping = canvas.cropShown.value
     val clip = lerp(CropGeometry.frame(place, canvas.shownFrame), place, cropping)
     val radius = look.corner.toPx(clip.size, this) * (1f - cropping)
-    return Path().apply { addRoundRect(RoundRect(clip, CornerRadius(radius))) }
+    return canvas.cut(clip, radius)
 }
 
 /** [photo], stored upright, turned and flipped as [edit] says to fill [place]. */

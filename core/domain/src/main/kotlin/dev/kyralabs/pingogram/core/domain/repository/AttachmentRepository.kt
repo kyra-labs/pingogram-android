@@ -13,6 +13,8 @@ import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.savedSize
 
 /**
  * What the composer's attach menu sends (`REQUIREMENTS.md` FR-C5): photos, videos and files the user picked, a photo
@@ -60,6 +62,23 @@ interface AttachmentRepository {
         photo: Attachment.Photo,
         edit: PhotoEdit,
     ): Outcome<Attachment.Photo>
+
+    /**
+     * [edit], of the photo that [prepare] wrote at [photoPath], as a saved state keeps it: whole while it takes at most
+     * [room] bytes ([savedSize]), otherwise in a file beside the photo, deleted with it. Whole, too, when that file
+     * cannot be written. Off the main thread.
+     */
+    suspend fun savedEdit(
+        photoPath: String,
+        edit: PhotoEdit,
+        room: Int,
+    ): SavedPhotoEdit
+
+    /**
+     * The edit [saved] keeps. Off the main thread. Fails with `DomainError.FileUnavailable` when its file is gone, or
+     * holds none this version can read.
+     */
+    suspend fun readEdit(saved: SavedPhotoEdit): Outcome<PhotoEdit>
 
     /**
      * A new, empty file in the app's cache for the camera app to write a photo into, by its path. Hand it over as a

@@ -4,6 +4,8 @@ import android.content.res.Resources
 import android.icu.text.DateFormat
 import android.icu.text.ListFormatter
 import android.icu.util.TimeZone
+import androidx.annotation.StringRes
+import dev.kyralabs.pingogram.core.domain.model.GiveawayParameters
 import dev.kyralabs.pingogram.core.domain.model.GiveawayPrize
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.regionName
@@ -48,6 +50,15 @@ internal fun giveawayNumber(
 
 /** A count of Telegram Stars as a plural's quantity, which the plural rules take as an Int. */
 internal fun Long.toPluralCount(): Int = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+
+/** Who takes part: all or only the new subscribers of the one channel, or of the several, the giveaway is for. */
+@StringRes
+internal fun GiveawayParameters.whoText(): Int =
+    if (chatIds.size == 1) {
+        if (onlyNewMembers) R.string.giveaway_who_new_channel else R.string.giveaway_who_all_channel
+    } else {
+        if (onlyNewMembers) R.string.giveaway_who_new_channels else R.string.giveaway_who_all_channels
+    }
 
 /** The prize as a phrase: "Telegram Premium for 3 months", "500 Telegram Stars". */
 internal fun Resources.prizeText(

@@ -42,6 +42,8 @@ class CropGeometryTest {
 
         assertEquals(CropHandle.TopLeft, CropGeometry.handleAt(frame, Offset(110f, 90f), REACH, cornersOnly = false))
         assertEquals(CropHandle.BottomRight, CropGeometry.handleAt(frame, Offset(520f, 410f), REACH, false))
+        assertEquals(CropHandle.BottomRight, CropGeometry.handleAt(frame, Offset(495f, 395f), REACH, false))
+        assertEquals(CropHandle.TopRight, CropGeometry.handleAt(frame, Offset(495f, 105f), REACH, false))
         assertEquals(CropHandle.Top, CropGeometry.handleAt(frame, Offset(300f, 110f), REACH, cornersOnly = false))
         assertEquals(CropHandle.Left, CropGeometry.handleAt(frame, Offset(90f, 250f), REACH, cornersOnly = false))
         assertNull(CropGeometry.handleAt(frame, Offset(300f, 110f), REACH, cornersOnly = true))

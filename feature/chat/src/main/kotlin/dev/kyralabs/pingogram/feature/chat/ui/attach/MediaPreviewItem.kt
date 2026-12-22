@@ -1,10 +1,15 @@
 package dev.kyralabs.pingogram.feature.chat.ui.attach
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -29,6 +34,8 @@ import coil3.request.ImageRequest
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
+import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -44,9 +51,12 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A photo, video or GIF of the attach preview ([AttachPreviewSheet]), [position] of [count]: its square thumbnail, or
- * a loading indicator while it is prepared, and its remove button at the top end. Screen readers hear "Photo 2 of 3",
- * "Video 1 of 2, 0:12" or "GIF 3 of 3".
+ * a loading indicator while it is prepared or its edit applied, and its remove button at the top end; a photo, with
+ * [onEdit], an edit button beside it, which gets the item's key, and an "Edited" mark at the bottom start once edited
+ * (`docs/adr/0054-photo-editor.md` §4); what comes and goes fades, and moves nothing. Screen readers hear "Photo 2 of
+ * 3", "Photo 2 of 3, edited", "Video 1 of 2, 0:12" or "GIF 3 of 3".
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MediaPreviewItem(
     item: PreviewItem,
@@ -54,10 +64,15 @@ internal fun MediaPreviewItem(
     count: Int,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    onEdit: ((key: Long) -> Unit)? = null,
 ) {
     val size = MaterialTheme.sizes.attachmentPreview
-    val attachment = (item as? PreviewItem.Ready)?.attachment
-    val description = mediaItemDescription(attachment, position, count)
+    val ready = item as? PreviewItem.Ready
+    val attachment = ready?.attachment
+    val shown = mediaItemDescription(attachment, position, count)
+    val description = if (ready?.edited != null) stringResource(R.string.attach_item_edited, shown) else shown
+    val enter = effectsEnter(MaterialTheme.motionScheme)
+    val exit = effectsExit(MaterialTheme.motionScheme)
     Box(modifier.size(size)) {
         Box(
             modifier =
@@ -69,28 +84,58 @@ internal fun MediaPreviewItem(
             contentAlignment = Alignment.Center,
         ) {
             MediaThumbnail(attachment, size)
+            AnimatedVisibility(ready?.isApplying == true, enter = enter, exit = exit) {
+                // In its container, as it is over the photo (Material's rule), whose colors could be the indicator's.
+                ContainedLoadingIndicator()
+            }
         }
-        val colors = MaterialTheme.pingogramColors
-        FilledIconButton(
-            onClick = onRemove,
-            modifier =
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(MaterialTheme.spacing.extraSmall)
-                    .size(IconButtonDefaults.extraSmallContainerSize()),
-            shapes = IconButtonDefaults.shapes(),
-            colors =
-                IconButtonDefaults.filledIconButtonColors(
-                    containerColor = colors.mediaOverlay,
-                    contentColor = colors.onMediaOverlay,
-                ),
+        AnimatedVisibility(
+            visible = ready?.edited != null,
+            modifier = Modifier.align(Alignment.BottomStart).padding(MaterialTheme.spacing.small),
+            enter = enter,
+            exit = exit,
         ) {
-            Icon(
-                painter = painterResource(UiR.drawable.ic_close),
-                contentDescription = stringResource(R.string.attach_remove, description),
-                modifier = Modifier.size(IconButtonDefaults.extraSmallIconSize),
-            )
+            MediaLabel(text = stringResource(R.string.attach_edited))
         }
+        Row(
+            modifier = Modifier.align(Alignment.TopEnd).padding(MaterialTheme.spacing.extraSmall),
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+        ) {
+            // Not while its edit is applied: the editor would open on what is about to change.
+            AnimatedVisibility(onEdit != null && ready?.isApplying == false, enter = enter, exit = exit) {
+                OverlayIconButton(
+                    UiR.drawable.ic_edit,
+                    stringResource(R.string.attach_edit, shown),
+                ) { onEdit?.invoke(item.key) }
+            }
+            OverlayIconButton(UiR.drawable.ic_close, stringResource(R.string.attach_remove, shown), onRemove)
+        }
+    }
+}
+
+/** A small button over the thumbnail, on a `mediaOverlay` circle: "Edit" and "Remove". */
+@Composable
+private fun OverlayIconButton(
+    @DrawableRes icon: Int,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.pingogramColors
+    FilledIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(IconButtonDefaults.extraSmallContainerSize()),
+        shapes = IconButtonDefaults.shapes(),
+        colors =
+            IconButtonDefaults.filledIconButtonColors(
+                containerColor = colors.mediaOverlay,
+                contentColor = colors.onMediaOverlay,
+            ),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = label,
+            modifier = Modifier.size(IconButtonDefaults.extraSmallIconSize),
+        )
     }
 }
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Material Symbols Rounded "emoji_food_beverage" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
-     https://fonts.google.com/icons. From @material-symbols/svg-400 0.48.0; the group moves its viewBox (0 -960 960 960)
-     to 0,0. -->
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -10,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M190-120q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h580q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H190Zm121-140q-63 0-107-43.5T160-410v-363q0-27.85 19.57-47.43Q199.15-840 227-840h593q24.75 0 42.38 17.62Q880-804.75 880-780v160q0 24.75-17.62 42.37Q844.75-560 820-560h-96v150q0 63-44 106.5T573-260H311Zm0-520h353-444 91Zm413 160h96v-160h-96v160ZM572.98-320q36.02 0 63.52-27.5T664-410v-370H397v33l71 58q1 1 9 18v150q0 9.6-7 16.8-7 7.2-18 7.2H301q-11 0-18-7.2t-7-16.8v-150q0-4 9-18l72-58v-33H220v370q0 35 28 62.5t63 27.5h261.98ZM357-780h40-40Z" />
+            android:pathData="M200-120q-17 0-28.5-11.5t-11.5-28.5t11.5-28.5t28.5-11.5h560q17 0 28.5 11.5t11.5 28.5t-11.5 28.5t-28.5 11.5ZM320-280q-66 0-113-47t-47-113v-311q0-37 26-63t63-26h551q33 0 56.5 23.5t23.5 56.5v120q0 33-23.5 56.5t-56.5 23.5h-80v120q0 66-47 113t-113 47ZM720-640h80v-120h-80ZM560-360q33 0 56.5-23.5t23.5-56.5v-320h-240v16l72 58q2 2 8 16v170q0 8-6 14t-14 6h-160q-8 0-14-6t-6-14v-170q0-2 8-16l72-58v-16h-120v320q0 33 23.5 56.5t56.5 23.5Z" />
     </group>
 </vector>

@@ -34,8 +34,8 @@ import javax.inject.Inject
  * ([MiniAppSource.Button]) is closed with `closeWebApp` however the screen ends: closed by the user, after the page
  * sent its message, or left (the view model cleared), on [applicationScope] so that leaving does not cancel it. What
  * the page posts and the user presses change the screen around it ([after], [afterBack]) and answer the page. How the
- * sheet of a prepared message ended comes through [savedState], the destination's, where the app leaves it (none in
- * tests that do not need it).
+ * sheet of a prepared message ended comes from the screen ([MiniAppScreenEvent.PreparedMessageEnded]), which reads it
+ * where the app leaves it.
  */
 @HiltViewModel
 class MiniAppViewModel internal constructor(
@@ -45,7 +45,6 @@ class MiniAppViewModel internal constructor(
     private val access: MiniAppAccess,
     private val bots: MiniAppBots,
     private val applicationScope: CoroutineScope,
-    savedState: SavedStateHandle? = null,
 ) : ViewModel() {
     @Inject
     internal constructor(
@@ -62,7 +61,6 @@ class MiniAppViewModel internal constructor(
         access,
         bots,
         applicationScope,
-        savedStateHandle,
     )
 
     private val source =
@@ -106,7 +104,7 @@ class MiniAppViewModel internal constructor(
             effectChannel.trySend(switch)
         }
 
-    /** The page's prepared messages, whose sheet leaves how it ended in [savedState]; after [effectChannel] too. */
+    /** The page's prepared messages, whose sheet's end the screen hands over; after [effectChannel] too. */
     private val preparedMessages = MiniAppPreparedMessages(route) { effectChannel.trySend(it) }
 
     private var theme: MiniAppTheme? = null
@@ -115,7 +113,6 @@ class MiniAppViewModel internal constructor(
 
     init {
         viewModelScope.launch { repository.messageSent.collect { if (it == launchId) close() } }
-        savedState?.let { saved -> viewModelScope.launch { preparedMessages.takeResults(saved) } }
     }
 
     fun onEvent(event: MiniAppScreenEvent) {
@@ -180,6 +177,10 @@ class MiniAppViewModel internal constructor(
 
             is MiniAppScreenEvent.PopupClosed -> {
                 apply(uiState.value.chrome.afterPopupClosed(event.buttonId))
+            }
+
+            is MiniAppScreenEvent.PreparedMessageEnded -> {
+                preparedMessages.ended(event.result)
             }
         }
     }

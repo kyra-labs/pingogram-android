@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.attach
 
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.domain.model.Animation
@@ -13,6 +14,8 @@ import dev.kyralabs.pingogram.core.domain.model.PollLimits
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
@@ -51,13 +54,19 @@ import kotlinx.coroutines.launch
  *   gallery's photos and videos are prepared again from their URIs when sent, as files at their size without their
  *   metadata (`AttachmentKind.Original`); one that cannot be keeps its compressed copy.
  * - **Shared files** ([addShared], direct share) join the preview like picked ones, their text as its caption.
+ * - **Editing a photo** ([editPhoto], `docs/adr/0054-photo-editor.md`): the photo editor opens on the photo's
+ *   unedited copy, from its previous edit; the edit it hands back ([photoEdited]) is applied to that copy as a new
+ *   photo, which is what shows and is sent, the copy kept so that editing again starts from it. One that cannot be
+ *   applied is a snackbar, the photo as it was, and editing again starts from it. Sent without compression, the
+ *   original gets the edit the photo shows.
  * - **Replacing media** ([pickReplacement], `REQUIREMENTS.md` FR-C6): content picked to replace the media of a message
  *   being edited opens in a preview of its own, one item without a caption (the edit's text is the caption), which
  *   [takeReplacement] hands over once ready, its copy then the taker's.
  * - **Camera** ([takePhoto]): a new file for the camera app ([ChatEffect.LaunchCamera]), whose photo joins the preview
  *   ([photoTaken]); not taken, the file is deleted.
- * - **Process death**: the preview's ready attachments, the caption, the poll form and the camera's file are kept in
- *   [savedState]; items still being prepared are dropped, as their picker's grant does not survive.
+ * - **Process death**: the preview's ready attachments with their edits, the caption, the poll form and the camera's
+ *   file are kept in [savedState]; items still being prepared are dropped, as their picker's grant does not survive,
+ *   and an edit that was being applied is kept as one that could not be.
  *
  * Runs in [scope], the view model's, on the main thread like the text fields, keeping the caption and the poll form
  * in [savedState] from [start] on. [release] deletes what was never sent when the conversation is left.
@@ -88,9 +97,14 @@ internal class ChatAttachments(
 
     private val mutablePreview =
         MutableStateFlow(
-            savedState.restoredPreview()?.let { (kind, attachments) ->
-                val items = attachments.map { PreviewItem.Ready(nextKey++, it) }.toPersistentList()
-                PreviewDraft(kind, items, replacing = savedState[KEY_REPLACING])
+            savedState.restoredPreview(repository::discard)?.let { (kind, items) ->
+                val ready = items.map { it.copy(key = nextKey++) }
+                PreviewDraft(
+                    kind,
+                    ready.toPersistentList(),
+                    replacing = savedState[KEY_REPLACING],
+                    editing = savedState[KEY_EDITING],
+                )
             },
         )
 
@@ -182,7 +196,7 @@ internal class ChatAttachments(
     fun remove(key: Long) {
         val draft = mutablePreview.value ?: return
         val item = draft.items.firstOrNull { it.key == key } ?: return
-        (item as? PreviewItem.Ready)?.let { repository.discard(listOf(it.attachment)) }
+        (item as? PreviewItem.Ready)?.let { repository.discard(it.files) }
         val items = draft.items.removing(item)
         sources -= key
         if (items.isEmpty()) close() else setPreview(draft.copy(items = items, offersOriginal = offersOriginal()))
@@ -197,7 +211,7 @@ internal class ChatAttachments(
     /** Closes the preview without sending: what is being prepared stops, and the copies are deleted. */
     fun dismissPreview() {
         val draft = mutablePreview.value ?: return
-        repository.discard(draft.attachments)
+        repository.discard(draft.files)
         close()
     }
 
@@ -229,9 +243,60 @@ internal class ChatAttachments(
         return Replacement(messageId, attachment)
     }
 
+    /**
+     * Opens the photo editor on photo item [key] ([ChatEffect.OpenPhotoEditor]): on its unedited copy, from its
+     * previous edit if it has one, also one that could not be applied. Not for an item whose edit is being applied, nor
+     * in a replacement's preview.
+     */
+    fun editPhoto(key: Long) {
+        val draft = mutablePreview.value?.takeIf { it.replacing == null }
+        val item = draft?.ready(key)?.takeUnless { it.isApplying }
+        val photo = item?.unedited
+        if (draft == null || item == null || photo == null) return
+        val requestKey = EDIT_REQUEST_PREFIX + photo.path
+        setPreview(draft.copy(editing = requestKey))
+        onEffect(ChatEffect.OpenPhotoEditor(photo.path, requestKey, item.lastEdit))
+    }
+
+    /**
+     * The photo editor opened with [requestKey] handed back [edit]: applied to the photo's unedited copy as a new
+     * photo, in place of the one shown, whose copy is deleted; an edit that changes nothing takes the photo back to
+     * its copy. One that cannot be applied is a snackbar, the photo as it was and the edit kept for the next opening.
+     * Nothing for an editor this preview did not open, or a photo removed meanwhile.
+     */
+    fun photoEdited(
+        requestKey: String,
+        edit: SavedPhotoEdit,
+    ) {
+        val draft = mutablePreview.value?.takeIf { it.editing == requestKey } ?: return
+        setPreview(draft.copy(editing = null))
+        val path = requestKey.removePrefix(EDIT_REQUEST_PREFIX)
+        val item = draft.items.firstOrNull { (it as? PreviewItem.Ready)?.unedited?.path == path } as? PreviewItem.Ready
+        val source = item?.unedited
+        if (item == null || source == null) return
+        when {
+            // What the photo shows already.
+            edit == (item.edited?.edit ?: UNEDITED) -> {
+                replace(item.key) { it.copy(unapplied = null) }
+            }
+
+            edit == UNEDITED -> {
+                repository.discard(listOf(item.attachment))
+                replace(item.key) { PreviewItem.Ready(it.key, source) }
+            }
+
+            else -> {
+                val room = draft.items.editsRoom()
+                replace(item.key) { it.copy(isApplying = true, unapplied = edit) }
+                track(scope.launch { apply(item.key, source, edit, room) })
+            }
+        }
+    }
+
     /** Sends the preview's items with its caption as [options] say, once all are ready. */
     fun sendPreview(options: SendOptions) {
         val draft = mutablePreview.value?.takeIf { it.isReady && it.replacing == null } ?: return
+        val unedited = draft.files - draft.attachments.toSet()
         val text = caption.content
         setPreview(null)
         caption.setContent(FormattedText.Empty)
@@ -247,6 +312,8 @@ internal class ChatAttachments(
         sources.clear()
         scope.launch {
             val attachments = if (originals.isEmpty()) draft.attachments else withOriginals(draft, originals.toMap())
+            // The edited photos go; the copies they were edited from are no longer needed.
+            repository.discard(unedited)
             val result = repository.send(chatId, attachments, text, options, replyTo)
             report(result, options, replyTo)
         }
@@ -254,16 +321,25 @@ internal class ChatAttachments(
 
     /**
      * The preview's attachments with each of [originals] prepared again from its gallery URI without compression, in
-     * their order; one that fails to keeps its compressed copy, which holds no metadata either.
+     * their order, with its edit if it has one; one that fails to keeps its compressed copy, which holds no metadata
+     * either.
      */
     private suspend fun withOriginals(
         draft: PreviewDraft,
         originals: Map<PreviewItem, String>,
     ): List<Attachment> =
         draft.items.mapNotNull { item ->
-            val compressed = (item as? PreviewItem.Ready)?.attachment ?: return@mapNotNull null
+            val ready = item as? PreviewItem.Ready ?: return@mapNotNull null
+            val compressed = ready.attachment
             val uri = originals[item] ?: return@mapNotNull compressed
-            when (val original = repository.prepare(uri, AttachmentKind.Original)) {
+            val edit = ready.edited?.edit
+            val prepared =
+                if (edit == null) {
+                    repository.prepare(uri, AttachmentKind.Original)
+                } else {
+                    withEdit(edit) { repository.prepare(uri, AttachmentKind.Original, it) }
+                }
+            when (val original = prepared) {
                 is Outcome.Success -> original.value.also { repository.discard(listOf(compressed)) }
                 is Outcome.Failure -> compressed
             }
@@ -475,7 +551,7 @@ internal class ChatAttachments(
     /** The conversation is left: the copies of a preview never sent, and a camera file never used, are deleted. */
     fun release() =
         TeardownTrace.section("chat.attachments.release") {
-            mutablePreview.value?.let { repository.discard(it.attachments) }
+            mutablePreview.value?.let { repository.discard(it.files) }
             savedState.get<String>(KEY_CAMERA_FILE)?.let(repository::discardCameraFile)
             poll.photo?.takeUnless { isPollOpen.value }?.let { repository.discard(listOf(it)) }
         }
@@ -548,6 +624,74 @@ internal class ChatAttachments(
         }
     }
 
+    /**
+     * Applies [edit] to [source], photo item [key]'s unedited copy ([applied]), once it is kept as the saved state can
+     * hold it: in a file when it takes more than [room] bytes.
+     */
+    private suspend fun apply(
+        key: Long,
+        source: Attachment.Photo,
+        edit: SavedPhotoEdit,
+        room: Int,
+    ) {
+        val kept = if (edit is SavedPhotoEdit.Whole) repository.savedEdit(source.path, edit.edit, room) else edit
+        replace(key) { it.copy(unapplied = kept) }
+        applied(key, source, kept, withEdit(kept) { repository.edit(source, it) })
+    }
+
+    /** What [use] makes of the edit [saved] keeps, read from its file if it is in one; without it, it fails. */
+    private suspend inline fun <T> withEdit(
+        saved: SavedPhotoEdit,
+        use: (PhotoEdit) -> Outcome<T>,
+    ): Outcome<T> =
+        when (val edit = repository.readEdit(saved)) {
+            is Outcome.Success -> use(edit.value)
+            is Outcome.Failure -> Outcome.Failure(DomainError.PhotoEditFailed)
+        }
+
+    /**
+     * [edit] was applied to [source], photo item [key]'s unedited copy, as [result]: the item shows the new photo,
+     * the one it showed deleted, or it shows as it was with a snackbar, [edit] still its [PreviewItem.Ready.unapplied].
+     * A removed item, or a closed preview, deletes the new photo instead, and says nothing of a failure: removing it
+     * deleted the copy being read.
+     */
+    private fun applied(
+        key: Long,
+        source: Attachment.Photo,
+        edit: SavedPhotoEdit,
+        result: Outcome<Attachment.Photo>,
+    ) {
+        val item = mutablePreview.value?.ready(key)
+        when (result) {
+            is Outcome.Failure -> {
+                if (item != null) {
+                    onEffect(ChatEffect.ShowError(result.error))
+                    replace(key) { it.copy(isApplying = false) }
+                }
+            }
+
+            is Outcome.Success -> {
+                if (item == null) {
+                    repository.discard(listOf(result.value))
+                } else {
+                    if (item.edited != null) repository.discard(listOf(item.attachment))
+                    replace(key) { PreviewItem.Ready(key, result.value, EditedPhoto(source, edit)) }
+                }
+            }
+        }
+    }
+
+    /** Puts [change] of ready item [key] in its place in the preview, if it is still there. */
+    private fun replace(
+        key: Long,
+        change: (PreviewItem.Ready) -> PreviewItem.Ready,
+    ) {
+        val draft = mutablePreview.value ?: return
+        val index = draft.items.indexOfFirst { it.key == key }
+        val item = draft.items.getOrNull(index) as? PreviewItem.Ready ?: return
+        setPreview(draft.copy(items = draft.items.replacingAt(index, change(item))))
+    }
+
     private fun track(job: Job) {
         preparing += job
         job.invokeOnCompletion { preparing -= job }
@@ -583,8 +727,9 @@ internal class ChatAttachments(
 
     private fun setPreview(draft: PreviewDraft?) {
         mutablePreview.value = draft
-        savedState.savePreview(draft?.kind, draft?.attachments.orEmpty())
+        savedState.savePreview(draft?.kind, draft?.items.orEmpty())
         savedState[KEY_REPLACING] = draft?.replacing
+        savedState[KEY_EDITING] = draft?.editing
     }
 
     private fun setPollOpen(open: Boolean) {
@@ -606,6 +751,15 @@ internal class ChatAttachments(
 
         /** The message whose media the preview replaces, for process death. */
         const val KEY_REPLACING = "chat.attachReplacing"
+
+        /** The request key of the photo editor opened on a photo of the preview, for process death. */
+        const val KEY_EDITING = "chat.attachEditing"
+
+        /** The edit that changes nothing, of the unedited photo. */
+        val UNEDITED = SavedPhotoEdit.Whole(PhotoEdit())
+
+        /** What the photo editor's request key starts with, before the path of the photo it opened on. */
+        const val EDIT_REQUEST_PREFIX = "attach:"
     }
 }
 
@@ -619,11 +773,22 @@ internal data class PreviewDraft(
     val offersOriginal: Boolean = false,
     val original: Boolean = false,
     val replacing: Long? = null,
+    val editing: String? = null,
 ) {
-    val isReady: Boolean get() = items.isNotEmpty() && items.none { it is PreviewItem.Preparing }
+    val isReady: Boolean get() = items.isNotEmpty() && items.none { it.isBusy }
 
     val attachments: List<Attachment> get() = items.mapNotNull { (it as? PreviewItem.Ready)?.attachment }
+
+    /** The copies the preview holds: its attachments, and the unedited copies of its edited photos. */
+    val files: List<Attachment> get() = items.flatMap { (it as? PreviewItem.Ready)?.files.orEmpty() }
+
+    /** Ready item [key]; null if it is not there, or not ready. */
+    fun ready(key: Long): PreviewItem.Ready? = items.firstOrNull { it.key == key } as? PreviewItem.Ready
 }
+
+/** The copies this item holds: its attachment, and the unedited copy of an edited photo. */
+private val PreviewItem.Ready.files: List<Attachment>
+    get() = listOfNotNull(attachment, edited?.source)
 
 /** What [ChatAttachments.takeReplacement] hands over: the [attachment] that replaces message [messageId]'s media. */
 internal class Replacement(

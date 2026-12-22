@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "sell" (wght 400, GRAD 0, opsz 48, FILL 0; npm @material-symbols/svg-400 0.49.0), Apache
-     License 2.0: https://fonts.google.com/icons. Generated from the SVG; the group moves its viewBox (0 -960 960 960)
-     to 0,0. -->
+<!-- Material Symbols Rounded "sell" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -10,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M863-404 557-97q-9 8.5-20.25 12.75T514.25-80Q503-80 492-84.5T472-97L98-472q-8-8-13-18.96-5-10.95-5-23.04v-306q0-24.75 17.63-42.38Q115.25-880 140-880h307q12.07 0 23.39 4.87Q481.7-870.25 490-862l373 373q9.39 9 13.7 20.25 4.3 11.25 4.3 22.5t-4.5 22.75Q872-412 863-404ZM516-138l306-307-375-375H140v304l376 378ZM245-664q21 0 36.5-15.5T297-716q0-21-15.5-36.5T245-768q-21 0-36.5 15.5T193-716q0 21 15.5 36.5T245-664Zm236 185Z" />
+            android:pathData="M856-390l-286 286q-12 12-27 18t-30 6t-30-6t-27-18l-353-353q-11-11-17-25.5t-6-30.5v-287q0-33 23.5-56.5t56.5-23.5h287q16 0 31 6.5t26 17.5l352 353q12 12 17.5 27t5.5 30t-5.5 29.5t-17.5 26.5ZM513-160l286-286l-353-354h-286v286ZM260-640q25 0 42.5-17.5t17.5-42.5t-17.5-42.5t-42.5-17.5t-42.5 17.5t-17.5 42.5t17.5 42.5t42.5 17.5Z" />
     </group>
 </vector>

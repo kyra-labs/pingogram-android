@@ -17,13 +17,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.text.countStringResource
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
@@ -72,9 +72,17 @@ internal fun StoryUploadContent(
         Text(
             text =
                 if (allFailed) {
-                    pluralStringResource(R.plurals.stories_upload_failed_title, upload.count, upload.count)
+                    countStringResource(
+                        R.string.stories_upload_failed_title_one,
+                        R.plurals.stories_upload_failed_title,
+                        upload.count,
+                    )
                 } else {
-                    pluralStringResource(R.plurals.stories_upload_title, upload.count, upload.count)
+                    countStringResource(
+                        R.string.stories_upload_title_one,
+                        R.plurals.stories_upload_title,
+                        upload.count,
+                    )
                 },
             style = MaterialTheme.typography.titleLargeEmphasized,
             modifier = Modifier.semantics { heading() },

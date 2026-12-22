@@ -68,6 +68,9 @@ internal data class MediaWindow(
         return copy(newerCount = (positionFromNewest - 1 - loadedNewer).coerceAtLeast(0))
     }
 
+    /** With [total] as the count of the chat's media of [filter], where no page told one yet. */
+    fun withTotal(total: Int): MediaWindow = if (totalCount == null) copy(totalCount = total) else this
+
     /** Without the deleted messages [ids]; the total drops by those it held. */
     fun without(ids: Set<Long>): MediaWindow {
         val kept = messages.removingAll { it.id in ids }
