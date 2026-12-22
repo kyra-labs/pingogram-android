@@ -443,7 +443,8 @@ Binding budgets and techniques are in `docs/PERFORMANCE.md`; headline targets:
   late, `docs/adr/0042-stutter-instead-of-late-frames.md`), and for the chat list 0 frames > 32 ms; frame CPU P90
   is reported, not budgeted (`docs/adr/0051-scroll-p90-informational.md`).
 - Open a cached chat ≤ 150 ms; optimistic send ≤ 50 ms.
-- Memory ≤ 120 MB idle, ≤ 250 MB in a 10k-message media chat; APK ≤ 53 MB arm64-v8a and
+- Memory ≤ 165 MB idle without graphics (owner 2026-12-22, `docs/adr/0055-idle-chat-list-memory-budget.md`), ≤ 250 MB
+  in a 10k-message media chat; APK ≤ 53 MB arm64-v8a and
   ≤ 128 MB universal (raised from 35 MB for the call engine, owner 2026-10-22; set from the APKs with voice chats plus
   a small margin, owner 2026-10-23; raised for TDLib 1.8.70, owner 2026-11-11, `docs/adr/0038-apk-budget-for-tdlib-1-8-70.md`; raised for the
   features after v2.3.0, owner 2026-11-20, `docs/adr/0040-apk-budget-after-v2-3-0.md`).

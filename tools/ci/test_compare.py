@@ -70,6 +70,17 @@ class CompareTest(unittest.TestCase):
         self.assertTrue(compare.is_memory("memoryRssAnonLastKb.median"))
         self.assertFalse(compare.is_memory("timeToInitialDisplayMs.median"))
 
+    def test_the_repository_budgets_hold_the_idle_chat_list_without_graphics(self):
+        test = "ChatListIdleMemoryBenchmark.idle"
+        budgets = {test: repository_budgets()[test]}
+
+        def misses(without_graphics_kb):
+            figures = {"meminfoPssWithoutGraphicsKb": {"median": without_graphics_kb}}
+            return compare.check_budgets({test: compare.flatten({"metrics": figures})}, budgets)
+
+        self.assertEqual([], misses(165000.0))
+        self.assertEqual(1, len(misses(165001.0)))
+
     def test_the_repository_budgets_hold_stutter_not_late_frames(self):
         budgets = repository_budgets()
         for scroll_class in ("ConversationScrollBenchmark", "ChatListScrollBenchmark"):

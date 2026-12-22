@@ -455,6 +455,24 @@ class NotificationRendererTest {
         }
 
     @Test
+    fun `the number is TDLib's count, which starts again once the chat was read`() =
+        runTest {
+            val harness = started()
+            harness.client.emit(updateNotificationGroup(added = listOf(messageNotification(id = 1)), totalCount = 5))
+            runCurrent()
+            assertEquals(5, harness.posted(7)!!.number)
+
+            // All topics of a forum read: TDLib takes the notification away, and counts from there.
+            harness.client.emit(updateNotificationGroup(removed = listOf(1), totalCount = 0))
+            runCurrent()
+            assertNull(harness.posted(7))
+            harness.client.emit(updateNotificationGroup(added = listOf(messageNotification(id = 2)), totalCount = 1))
+            runCurrent()
+
+            assertEquals(1, harness.posted(7)!!.number)
+        }
+
+    @Test
     fun `the summary is posted again only when what it says changes`() =
         runTest {
             val harness = started()

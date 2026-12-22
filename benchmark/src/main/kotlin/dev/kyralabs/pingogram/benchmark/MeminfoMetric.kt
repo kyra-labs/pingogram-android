@@ -5,19 +5,19 @@ import androidx.benchmark.macro.TraceMetric
 import androidx.benchmark.traceprocessor.TraceProcessor
 
 /**
- * The App Summary of `dumpsys meminfo`, the reading `docs/RELEASE.md` takes by hand, as metrics: the measure block
- * reads it with [read], and Macrobenchmark collects it with the iteration's other metrics. Macrobenchmark computes an
- * iteration's metrics right after that iteration's trace, so each reading lands in its own iteration; the trace itself
- * is not queried.
+ * The figures of `dumpsys meminfo` ([Meminfo]), the reading `docs/RELEASE.md` takes by hand, as metrics: the measure
+ * block reads it with [read], and Macrobenchmark collects it with the iteration's other metrics. Macrobenchmark
+ * computes an iteration's metrics right after that iteration's trace, so each reading lands in its own iteration; the
+ * trace itself is not queried.
  */
 @OptIn(ExperimentalMetricApi::class)
 internal class MeminfoMetric : TraceMetric() {
     private val readings = ArrayDeque<List<Measurement>>()
 
-    /** Keeps the App Summary of [dumpsys], the output of `dumpsys meminfo <package>`, for this iteration. */
+    /** Keeps the figures of [dumpsys], the output of `dumpsys meminfo <package>`, for this iteration. */
     fun read(dumpsys: String) {
         readings.addLast(
-            AppSummary.read(dumpsys).map { (metric, kb) -> Measurement(metric, kb.toDouble()) },
+            Meminfo.read(dumpsys).map { (metric, kb) -> Measurement(metric, kb.toDouble()) },
         )
     }
 
@@ -28,36 +28,54 @@ internal class MeminfoMetric : TraceMetric() {
         checkNotNull(readings.removeFirstOrNull()) { "No dumpsys meminfo was read in this iteration" }
 }
 
-internal object AppSummary {
-    /**
-     * Each metric and the App Summary row it is read from, in kB: a row's PSS, or the TOTAL line's PSS, RSS and swap
-     * PSS.
-     */
-    private val rows =
+/**
+ * The figures of one `dumpsys meminfo <package>`, in kB: the App Summary's rows, the two rows of the table above it
+ * that make up most of its Graphics (the window's buffers and the GPU driver's memory), and the total without Graphics,
+ * which is budgeted (`docs/adr/0055-idle-chat-list-memory-budget.md`).
+ */
+internal object Meminfo {
+    private const val APP_SUMMARY = "App Summary"
+    private const val TOTAL_PSS = "meminfoTotalPssKb"
+    private const val GRAPHICS_PSS = "meminfoGraphicsPssKb"
+
+    /** Each metric and the App Summary row it is read from: a row's PSS, or the TOTAL line's PSS, RSS and swap PSS. */
+    private val summaryRows =
         listOf(
-            "meminfoTotalPssKb" to "TOTAL PSS:",
+            TOTAL_PSS to "TOTAL PSS:",
             "meminfoTotalRssKb" to "TOTAL RSS:",
             "meminfoTotalSwapPssKb" to "TOTAL SWAP PSS:",
             "meminfoJavaHeapPssKb" to "Java Heap:",
             "meminfoNativeHeapPssKb" to "Native Heap:",
             "meminfoCodePssKb" to "Code:",
-            "meminfoGraphicsPssKb" to "Graphics:",
+            GRAPHICS_PSS to "Graphics:",
             "meminfoSystemPssKb" to "System:",
         )
 
-    /** Each metric's value in [dumpsys]; fails, naming the row, when the App Summary or one of its rows is missing. */
-    fun read(dumpsys: String): List<Pair<String, Long>> {
-        val summary = dumpsys.substringAfter("App Summary", missingDelimiterValue = "")
+    /** Each metric and the row of the table above the App Summary it is read from: its first column, the PSS. */
+    private val tableRows =
+        listOf(
+            "meminfoEglMtrackPssKb" to "EGL mtrack",
+            "meminfoGlMtrackPssKb" to "GL mtrack",
+        )
+
+    /** Each metric's value in [dumpsys]; fails, naming the row, when the App Summary or one of the rows is missing. */
+    fun read(dumpsys: String): Map<String, Long> {
+        val summary = dumpsys.substringAfter(APP_SUMMARY, missingDelimiterValue = "")
         check(summary.isNotEmpty()) { "dumpsys meminfo printed no App Summary:\n$dumpsys" }
-        return rows.map { (metric, row) ->
-            val kb =
-                Regex(Regex.escape(row) + """\s+(\d+)""")
-                    .find(summary)
-                    ?.groupValues
-                    ?.get(1)
-                    ?.toLong()
-                    ?: error("dumpsys meminfo's App Summary has no \"$row\" row:\n$summary")
-            metric to kb
-        }
+        val table = dumpsys.substringBefore(APP_SUMMARY)
+        val figures =
+            summaryRows.associate { (metric, row) -> metric to summary.kb(row) } +
+                tableRows.associate { (metric, row) -> metric to table.kb(row) }
+        val withoutGraphics = figures.getValue(TOTAL_PSS) - figures.getValue(GRAPHICS_PSS)
+        return figures + ("meminfoPssWithoutGraphicsKb" to withoutGraphics)
     }
+
+    /** The first number after [row], a name on its own: "GL mtrack" is not the end of "EGL mtrack". */
+    private fun String.kb(row: String): Long =
+        Regex("""(?<!\S)""" + Regex.escape(row) + """\s+(\d+)""")
+            .find(this)
+            ?.groupValues
+            ?.get(1)
+            ?.toLong()
+            ?: error("dumpsys meminfo has no \"$row\" row:\n$this")
 }

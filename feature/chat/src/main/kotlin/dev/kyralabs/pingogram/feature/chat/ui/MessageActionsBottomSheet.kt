@@ -296,9 +296,9 @@ internal val MessageAction.icon: Int
             MessageAction.PollStatistics -> UiR.drawable.ic_bar_chart
             MessageAction.StickerSet -> UiR.drawable.ic_mood
             MessageAction.SaveToDownloads -> UiR.drawable.ic_download
-            MessageAction.SaveToGallery -> UiR.drawable.ic_photo_library_filled
+            MessageAction.SaveToGallery -> UiR.drawable.ic_photo_library
             MessageAction.Select -> UiR.drawable.ic_check_circle
-            MessageAction.Report -> UiR.drawable.ic_error
+            MessageAction.Report -> UiR.drawable.ic_flag
             MessageAction.Delete -> UiR.drawable.ic_delete
         }
 

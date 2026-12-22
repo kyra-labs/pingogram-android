@@ -220,7 +220,7 @@ private fun SpeedItem(
         onClick = onClick,
         text = { Text(stringResource(R.string.media_speed)) },
         shape = MenuDefaults.itemShape(1, 2).shape,
-        leadingIcon = { Icon(painter = painterResource(UiR.drawable.ic_tune), contentDescription = null) },
+        leadingIcon = { Icon(painter = painterResource(R.drawable.ic_speed), contentDescription = null) },
         trailingContent = { Text(speedText(speed)) },
     )
 }

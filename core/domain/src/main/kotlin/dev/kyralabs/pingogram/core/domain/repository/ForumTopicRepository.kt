@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.Flow
  * topic, loaded a page at a time and kept up to date with TDLib's updates while someone observes them. Everything is
  * dropped when nobody does any more, and when TDLib closes (logout).
  *
+ * While someone observes [topics] or [topic], as the forum's own screens do, the forum counts as open: once all its
+ * topics are read, TDLib is told that it is, or its chat would keep an unread count (issue 1587). [recentTopics] tells
+ * nothing.
+ *
  * It also manages them, for members with the right (td_api.tl `chatAdministratorRights.can_manage_topics`, the
  * creator of a topic for their own, `chatPermissions.can_create_topics` to create): the changes come back through
  * the same updates, so the topics observed follow them. Telegram's refusals map to `DomainError`s:
