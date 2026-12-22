@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "wifi_off" (wght 400, FILL 0), Apache License 2.0: npm @material-symbols/svg-400
-     0.49.0, rounded/wifi_off.svg. Generated from the SVG; the group moves its viewBox (0 -960 960 960) to 0,0. -->
+<!-- Material Symbols Rounded "wifi_off" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -9,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M784-91 411-463q-42 10-78 29.5T267-389q-15 12-33.5 13.5T201-388q-14-14-13-32.5t15-31.5q29-26 62-46t75-37L229-646q-35 18-68.5 40.5T98-558q-15 13-34 13.5T31-558q-14-14-12.5-32.5T34-622q30-27 62-50t65-41l-71-71q-9-9-9-21.5t9-21.5q9-9 21.5-9t21.5 9l694 694q9 9 9 21t-9 21q-9 9-21.5 9T784-91Zm-367-63q-27-27-27-63t27-63q27-27 63-27t63 27q27 27 27 63t-27 63q-27 27-63 27t-63-27Zm343-235q-14 14-33 14t-34-13q-32-27-71.5-57T549-500l-12-9q-15-11-7-29t28-14q57 11 104.5 35.5T754-454q15 13 17.5 32T760-389Zm169-169q-14 14-33.5 13.5T861-558q-83-70-178-111t-203-41q-37 0-71 4.5T352-693q-18 6-34.5-2.5T295-722q-6-18 2.5-35.5T324-780q36-11 75.5-15.5T480-800q128 0 241.5 48.5T926-622q14 13 15.5 31.5T929-558Z" />
+            android:pathData="M762-84l-348-350q-31 7-59.5 19t-53.5 29q-21 14-46.5 14.5t-42.5-17.5q-18-18-16.5-43.5t21.5-40.5q23-17 48.5-31t52.5-26l-90-90q-26 14-50.5 29.5t-47.5 33.5q-20 16-45.5 16t-42.5-18q-18-18-17-43t21-41q22-18 45-34.5t49-30.5l-56-56q-11-11-11-28t11-28t28-11t28 11l679 679q12 12 12 28.5t-12 28.5q-12 11-28.5 11.5t-28.5-11.5ZM380-220q0-42 29-71t71-29t71 29t29 71q0 41-29 70.5t-71 29.5t-71-29.5t-29-70.5ZM753-395q-16 16-37.5 15.5t-37.5-16.5q-5-5-10-10t-10-10l-96-96q-13-13-5-27t28-9q45 11 85.5 31t75.5 47q18 14 20.5 36.5t-13.5 38.5ZM918-559q-17 18-42 18.5t-45-15.5q-72-59-161.5-91.5t-189.5-32.5q-21 0-40.5 1.5t-39.5 4.5q-25 4-45-10.5t-24-39.5t11-45t40-24q24-4 48.5-5.5t49.5-1.5q125 0 235.5 41.5t198.5 114.5q20 17 21 42t-17 43Z" />
     </group>
 </vector>

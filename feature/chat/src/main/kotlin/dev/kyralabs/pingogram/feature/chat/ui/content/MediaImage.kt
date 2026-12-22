@@ -37,6 +37,7 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.mediaOriginOverlay
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -86,12 +87,14 @@ internal fun TdlibImage(
     val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     // The decoded copy, for a flight to the media viewer to leave with (ADR 0053); kept only where there is a flight.
     val shown = if (LocalMediaFlight.current != null) remember(request) { ShownPicture() } else null
+    // Any filter here is the theme's dim: the flight leaves as dim as the bubble draws the picture.
+    val dim = if (shown != null && colorFilter != null) MaterialTheme.pingogramColors.mediaDim else 0f
     AsyncImage(
         model = request,
         contentDescription = null,
         modifier =
             modifier
-                .then(if (shown != null) Modifier.mediaOriginPicture(picture = shown) else Modifier)
+                .then(if (shown != null) Modifier.mediaOriginPicture(dim = dim, picture = shown) else Modifier)
                 .graphicsLayer { this.alpha = alpha.value },
         contentScale = contentScale,
         colorFilter = colorFilter,
@@ -155,6 +158,7 @@ internal fun MediaLabel(
     Row(
         modifier =
             modifier
+                .mediaOriginOverlay()
                 .background(colors.mediaOverlay, CircleShape)
                 .padding(horizontal = MaterialTheme.spacing.small, vertical = MaterialTheme.spacing.extraSmall),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
@@ -170,7 +174,11 @@ internal fun MediaLabel(
 internal fun PlayBadge(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.pingogramColors
     Box(
-        modifier = modifier.size(MaterialTheme.sizes.playBadge).background(colors.mediaOverlay, CircleShape),
+        modifier =
+            modifier
+                .mediaOriginOverlay()
+                .size(MaterialTheme.sizes.playBadge)
+                .background(colors.mediaOverlay, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -192,6 +200,7 @@ internal fun GifBadge(modifier: Modifier = Modifier) {
     Box(
         modifier =
             modifier
+                .mediaOriginOverlay()
                 .sizeIn(minWidth = side, minHeight = side)
                 .background(colors.mediaOverlay, CircleShape)
                 .padding(horizontal = MaterialTheme.spacing.small),

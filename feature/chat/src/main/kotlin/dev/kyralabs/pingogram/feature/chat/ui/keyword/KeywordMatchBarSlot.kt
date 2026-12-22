@@ -105,7 +105,7 @@ internal fun KeywordMatchBarRow(
                 style = style,
             )
         }
-        BarButton(R.drawable.ic_keyboard_arrow_up, R.string.keyword_match_older, bar.hasOlder) {
+        BarButton(UiR.drawable.ic_keyboard_arrow_up, R.string.keyword_match_older, bar.hasOlder) {
             onEvent(KeywordMatchEvent.Older)
         }
         BarButton(UiR.drawable.ic_keyboard_arrow_down, R.string.keyword_match_newer, bar.hasNewer) {

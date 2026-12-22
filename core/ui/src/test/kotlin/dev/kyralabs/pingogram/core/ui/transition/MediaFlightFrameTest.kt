@@ -59,6 +59,38 @@ class MediaFlightFrameTest {
     }
 
     @Test
+    fun `the frame takes the bubble end's dim and not the viewer end's at any progress`() {
+        val dimmed = BUBBLE.copy(dim = 0.1f)
+        val viewer = VIEWER.copy(dim = 0.5f)
+
+        listOf(0f, 0.5f, 1f, 1.1f).forEach { progress ->
+            frame.set(dimmed, viewer, progress)
+            assertEquals(0.1f, frame.dim)
+        }
+
+        frame.set(BUBBLE, viewer, 0.5f)
+        assertEquals(0f, frame.dim)
+    }
+
+    @Test
+    fun `the origin is the bubble's visible rectangle at any progress`() {
+        listOf(-0.1f, 0f, 0.25f, 0.5f, 1f, 1.1f).forEach { progress ->
+            frame.set(BUBBLE, VIEWER, progress)
+            assertRect(BUBBLE.visible, frame.origin.rect())
+        }
+    }
+
+    @Test
+    fun `the origin follows a bubble that moved and ignores a hold on the viewer's end`() {
+        val scrolled =
+            BUBBLE.copy(picture = BUBBLE.picture.translate(0f, -50f), visible = BUBBLE.visible.translate(0f, -50f))
+
+        frame.set(scrolled, VIEWER.held(MediaFlightHold(Offset(30f, 40f), 0.8f)), 0.5f)
+
+        assertRect(Rect(20f, -10f, 380f, 210f), frame.origin.rect())
+    }
+
+    @Test
     fun `holding nothing returns the same end`() {
         assertSame(BUBBLE, BUBBLE.held(MediaFlightHold.None))
     }

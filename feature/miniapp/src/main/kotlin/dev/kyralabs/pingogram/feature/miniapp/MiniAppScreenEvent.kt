@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.miniapp
 
 import dev.kyralabs.pingogram.core.domain.model.MiniAppTheme
+import dev.kyralabs.pingogram.core.navigation.PreparedMessageResult
 import dev.kyralabs.pingogram.feature.miniapp.bridge.MiniAppEvent
 import dev.kyralabs.pingogram.feature.miniapp.bridge.PageButton
 
@@ -70,5 +71,10 @@ sealed interface MiniAppScreenEvent {
     /** The page's popup closed by its button [buttonId], or dismissed (null). */
     data class PopupClosed(
         val buttonId: String?,
+    ) : MiniAppScreenEvent
+
+    /** How the sheet of the page's prepared message ended, [result], as the app left it for the Mini App. */
+    data class PreparedMessageEnded(
+        val result: PreparedMessageResult,
     ) : MiniAppScreenEvent
 }

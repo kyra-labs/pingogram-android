@@ -81,7 +81,10 @@ internal object CropGeometry {
         }
     }
 
-    /** Whether a handle moving the [start] or [end] side, or neither, is in reach along one axis. */
+    /**
+     * Whether a handle moving the [start] or [end] side, or neither, is in reach along one axis: one moving neither
+     * (an edge's) only away from both ends, so a finger in a corner takes the corner.
+     */
     private fun side(
         start: Boolean,
         end: Boolean,
@@ -92,7 +95,7 @@ internal object CropGeometry {
         when {
             start -> nearStart
             end -> nearEnd
-            else -> along
+            else -> along && !nearStart && !nearEnd
         }
 
     /** [this] as a rectangle of fractions, for drawing and animating. */

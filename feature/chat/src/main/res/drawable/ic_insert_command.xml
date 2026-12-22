@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pingogram's own "put into the field" arrow, pointing to the start and up as the fill-in arrow of search
-     suggestions does, drawn to match Material Symbols Rounded (wght 400, opsz 24, FILL 0) on its 960 grid; mirrored
-     in right-to-left layouts. -->
+<!-- Material Symbols Rounded "north_west" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0.
+     The fill-in arrow of a bot command, pointing to the start and up as a search suggestion's does; mirrored in
+     right-to-left layouts. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:autoMirrored="true"
     android:viewportWidth="960"
     android:viewportHeight="960">
-    <path
-        android:pathData="M720,720L280,280M280,600V280H600"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="80"
-        android:strokeColor="@android:color/white" />
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M280-624v224q0 17-11.5 28.5t-28.5 11.5t-28.5-11.5t-11.5-28.5v-320q0-17 11.5-28.5t28.5-11.5h320q17 0 28.5 11.5t11.5 28.5t-11.5 28.5t-28.5 11.5h-224l436 436q11 11 11 28t-11 28t-28 11t-28-11Z" />
+    </group>
 </vector>

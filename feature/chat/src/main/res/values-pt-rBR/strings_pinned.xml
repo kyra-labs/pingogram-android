@@ -1,3 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="pinned_short">Fixada</string>
+    <string name="pinned_short_of">Fixada · %1$d de %2$d</string>
+    <string name="pinned_show">Mostrar no chat</string>
+    <string name="pinned_list">Todas as mensagens fixadas</string>
+    <string name="pinned_unpin">Desafixar mensagem</string>
+    <string name="pinned_hide">Ocultar mensagens fixadas</string>
+    <string name="pinned_hidden">Mensagens fixadas ocultas. Elas voltarão a aparecer quando uma nova mensagem for fixada.</string>
+    <string name="pinned_page_title">Mensagens fixadas</string>
+    <plurals name="pinned_page_count">
+        <item quantity="one">%1$d mensagem</item>
+        <item quantity="many">%1$d mensagens</item>
+        <item quantity="other">%1$d mensagens</item>
+    </plurals>
+    <string name="pinned_back">Voltar ao chat</string>
+    <string name="pinned_search">Buscar mensagens fixadas</string>
+    <string name="pinned_unpin_all">Desafixar tudo</string>
+    <string name="pinned_jump">Ir para a mensagem</string>
+    <string name="pinned_empty_title">Nenhuma mensagem fixada</string>
+    <string name="pinned_empty_body">As mensagens fixadas neste chat aparecem aqui.</string>
+    <string name="pinned_none_found_title">Nenhuma mensagem fixada encontrada</string>
+    <string name="pinned_none_found_body">Tente outras palavras.</string>
+    <string name="pinned_error_title">Não foi possível carregar as mensagens fixadas</string>
+    <string name="pinned_unpin_all_title">Desafixar todas as mensagens?</string>
+    <string name="pinned_unpin_all_body">Elas continuarão no chat, mas deixarão de ficar fixadas para todos.</string>
+    <string name="pinned_unpin_all_confirm">Desafixar tudo</string>
+    <string name="pinned_unpin_all_cancel">Cancelar</string>
+    <string name="pinned_unpinned_all">Todas as mensagens foram desafixadas</string>
 </resources>

@@ -59,6 +59,8 @@ import kotlin.reflect.KClass
  *   `setPinnedForumTopics`, `deleteForumTopic`, `toggleGeneralForumTopicIsHidden`): TDLib's updates carry most
  *   changes back; what no update says is applied once TDLib took it: a new topic fetched, the pinned topics' new
  *   order, a deleted topic dropped. One function per change td_api.tl offers (hence `TooManyFunctions`).
+ * - **Read**: while a screen of the forum is open ([topics], [topic]), TDLib is told once all its topics are read
+ *   ([ForumReads]). The chat list, which observes [recentTopics], tells nothing.
  */
 @Suppress("TooManyFunctions")
 @AccountScoped
@@ -67,6 +69,7 @@ class TdlibForumTopicRepository
     constructor(
         private val client: TdlibClient,
         @ApplicationScope private val scope: CoroutineScope,
+        private val reads: ForumReads,
     ) : ForumTopicRepository {
         private val store = UpdateStore(client, scope, TOPIC_UPDATES, TopicCache(), TopicCache::reduce)
 
@@ -79,7 +82,9 @@ class TdlibForumTopicRepository
         }
 
         override fun topics(chatId: Long): Flow<ForumTopicList> =
-            observing(chatId) { cache -> cache.forums[chatId]?.list() ?: EMPTY_LIST }
+            observing(chatId, whileObserved = { tellWhenRead(chatId) }) { cache ->
+                cache.forums[chatId]?.list() ?: EMPTY_LIST
+            }
 
         override fun recentTopics(
             chatId: Long,
@@ -96,7 +101,12 @@ class TdlibForumTopicRepository
             chatId: Long,
             topicId: Int,
         ): Flow<ForumTopic?> =
-            observing(chatId, fetch = topicId) { cache -> cache.forums[chatId]?.topics?.get(topicId) }
+            observing(chatId, fetch = topicId, whileObserved = { tellWhenRead(chatId) }) { cache ->
+                cache.forums[chatId]?.topics?.get(topicId)
+            }
+
+        private suspend fun tellWhenRead(chatId: Long) =
+            reads.follow(chatId, store.state.map { it.forums[chatId]?.readUpTo() }.distinctUntilChanged())
 
         override suspend fun loadMore(chatId: Long): Outcome<Unit> = loadPage(chatId, PAGE_SIZE)
 
@@ -322,7 +332,9 @@ internal data class TopicCache(
     val forums: PersistentMap<Long, ForumState> = persistentMapOf(),
     val recentUnobserved: PersistentList<Long> = persistentListOf(),
 ) {
-    fun reduce(update: TdApi.Update): TopicCache =
+    fun reduce(update: TdApi.Update): TopicCache = watching(update).reduceTopics(update)
+
+    private fun reduceTopics(update: TdApi.Update): TopicCache =
         when (update) {
             is TdApi.UpdateForumTopicInfo -> {
                 editing(update.info.chatId, update.info.forumTopicId) { it.withInfo(update.info) }
@@ -330,7 +342,8 @@ internal data class TopicCache(
 
             is TdApi.UpdateForumTopic -> {
                 editing(update.chatId, update.forumTopicId) { topic ->
-                    val read = update.lastReadInboxMessageId >= (topic.lastMessage?.id ?: 0)
+                    val last = topic.lastMessage?.id
+                    val read = last != null && update.lastReadInboxMessageId >= last
                     topic.copy(
                         isPinned = update.isPinned,
                         lastReadInboxMessageId = update.lastReadInboxMessageId,
@@ -434,7 +447,11 @@ internal data class TopicCache(
             } else {
                 PageOffsets(page.nextOffsetDate, page.nextOffsetMessageId, page.nextOffsetForumTopicId)
             }
-        val updated = forum.copy(topics = merged, next = next, ranks = ranks)
+        // A hidden General counts only where a page listed it: it was fetched apart.
+        val listed = merged.values.count { !it.isGeneral || it.id in ranks }
+        val missing = if (topics.isEmpty()) 0 else (page.totalCount - listed).coerceAtLeast(0)
+        val unknowns = forum.unknowns.copy(missing = missing)
+        val updated = forum.copy(topics = merged, next = next, ranks = ranks, unknowns = unknowns)
         return if (updated.observers == 0) {
             cacheUnobserved(chatId, updated)
         } else {
@@ -518,13 +535,15 @@ internal data class TopicCache(
 /**
  * One observed forum: its loaded [topics] by id, where the next page starts ([next], [PageOffsets.END] once every
  * topic is loaded; null before the first page), how many observe it, and where each topic stood in the pages
- * ([ranks], lower first; the pinned ones moved since, negative, in their new order).
+ * ([ranks], lower first; the pinned ones moved since, negative, in their new order). [unknowns] is what the loaded
+ * topics may not show of its messages.
  */
 internal data class ForumState(
     val topics: PersistentMap<Int, ForumTopic> = persistentMapOf(),
     val next: PageOffsets? = null,
     val observers: Int = 0,
     val ranks: PersistentMap<Int, Int> = persistentMapOf(),
+    val unknowns: ForumUnknowns = ForumUnknowns(),
 ) {
     /**
      * The topics in the forum's order: General first (also when the administrators hid it, as Telegram shows it above
@@ -555,7 +574,7 @@ internal data class ForumState(
 }
 
 /** The forum topic [this] message is in; null for a message without one. */
-private fun TdApi.Message.forumTopicId(): Int? =
+internal fun TdApi.Message.forumTopicId(): Int? =
     when (val topic = topicId) {
         is TdApi.MessageTopicForum -> topic.forumTopicId
         else -> null
@@ -579,6 +598,7 @@ internal const val MAX_CACHED_FORUMS = 10
 /** The updates its store's reducer handles. */
 private val TOPIC_UPDATES: Set<KClass<out TdApi.Update>> =
     setOf(
+        TdApi.UpdateChatLastMessage::class,
         TdApi.UpdateDeleteMessages::class,
         TdApi.UpdateForumTopic::class,
         TdApi.UpdateForumTopicInfo::class,

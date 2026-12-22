@@ -1,3 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="message_action_translate">Traduzir</string>
+    <string name="message_action_show_original">Mostrar original</string>
+    <string name="translation_from">Traduzido do %1$s</string>
+    <string name="translation_translated">Traduzido</string>
+    <string name="translation_translating">Traduzindo…</string>
+    <string name="translation_bar_translate">Traduzir para %1$s</string>
+    <string name="translation_bar_show_original">Mostrar original</string>
+    <string name="translation_bar_from">Conversa em %1$s</string>
+    <string name="translation_bar_translated">Mensagens traduzidas pelo Telegram</string>
+    <string name="translation_bar_close">Fechar barra de tradução</string>
+    <string name="translation_failed">O Telegram não conseguiu traduzir esta mensagem</string>
+    <string name="translation_bar_hidden">Barra de tradução fechada. Você ainda pode traduzir uma mensagem pelo menu.</string>
+    <string name="message_action_summarize">Resumir</string>
+    <string name="message_action_show_full_text">Mostrar texto completo</string>
+    <string name="summary_by_telegram">Resumo pelo Telegram</string>
+    <string name="summary_summarizing">Resumindo…</string>
+    <string name="summary_failed">O Telegram não conseguiu resumir esta mensagem</string>
 </resources>

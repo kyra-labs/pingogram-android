@@ -46,16 +46,3 @@ internal fun rememberSettledPage(
     }
     return settled
 }
-
-/**
- * The viewer's pager state, starting on page [currentIndex], with as many pages as [items]. Not saved: after a
- * rotation or process death the view model's current item is the page to start on.
- */
-@Composable
-internal fun rememberViewerPagerState(
-    currentIndex: Int,
-    items: List<MediaItem>,
-): PagerState {
-    val currentItems by rememberUpdatedState(items)
-    return remember { PagerState(currentPage = currentIndex) { currentItems.size } }
-}

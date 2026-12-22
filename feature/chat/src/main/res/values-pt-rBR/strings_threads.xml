@@ -1,3 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="thread_comments_none">Deixe um comentário</string>
+    <plurals name="thread_comments">
+        <item quantity="one">%d comentário</item>
+        <item quantity="many">%d comentários</item>
+        <item quantity="other">%d comentários</item>
+    </plurals>
+    <plurals name="thread_replies">
+        <item quantity="one">%d resposta</item>
+        <item quantity="many">%d respostas</item>
+        <item quantity="other">%d respostas</item>
+    </plurals>
+    <string name="thread_open_comments">Abrir comentários</string>
+    <string name="thread_open_replies">Abrir respostas</string>
+    <string name="thread_title_comments">Comentários</string>
+    <string name="thread_title_replies">Respostas</string>
 </resources>

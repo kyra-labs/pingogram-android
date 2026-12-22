@@ -1,3 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="rich_unsupported_block">Esta parte ainda não pode ser exibida</string>
+    <string name="rich_show_more">Mostrar mais</string>
+    <string name="rich_show_full">Mostrar mensagem completa</string>
+    <string name="rich_section_expanded">Expandido</string>
+    <string name="rich_section_collapsed">Recolhido</string>
+    <string name="rich_section_expand">Expandir %1$s</string>
+    <string name="rich_section_collapse">Recolher %1$s</string>
+    <string name="rich_open_media">Abrir %1$s</string>
+    <string name="rich_open_media_of">Abrir %1$s %2$d de %3$d</string>
+    <string name="rich_section_description">Seção %1$s, %2$s</string>
+    <string name="rich_item_checked">Concluído: %1$s</string>
+    <string name="rich_item_unchecked">Não concluído: %1$s</string>
+    <plurals name="rich_table_rows">
+        <item quantity="one">Tabela, %1$d linha</item>
+        <item quantity="many">Tabela, %1$d linhas</item>
+        <item quantity="other">Tabela, %1$d linhas</item>
+    </plurals>
 </resources>

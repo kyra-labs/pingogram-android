@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chats.ui.downloads
 
 import android.text.format.Formatter
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectableGroup
@@ -69,8 +70,7 @@ internal fun RemovalDialog(
         text = {
             when (confirm) {
                 is DownloadsConfirm.Selected -> {
-                    val body = if (delete) R.plurals.downloads_delete_body else R.plurals.downloads_remove_body
-                    Text(pluralStringResource(body, confirm.count, size))
+                    Text(stringResource(confirm.body(), size))
                 }
 
                 is DownloadsConfirm.ClearDownloaded -> {
@@ -80,6 +80,15 @@ internal fun RemovalDialog(
         },
     )
 }
+
+/** What stays and what is freed, for one file or several. */
+@StringRes
+private fun DownloadsConfirm.Selected.body(): Int =
+    if (count == 1) {
+        if (deleteFromPhone) R.string.downloads_delete_body_file else R.string.downloads_remove_body_file
+    } else {
+        if (deleteFromPhone) R.string.downloads_delete_body_files else R.string.downloads_remove_body_files
+    }
 
 @Composable
 private fun DownloadsConfirm.title(): String {

@@ -48,7 +48,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import dev.kyralabs.pingogram.core.testing.WholeSlices
 import dev.kyralabs.pingogram.core.ui.navigation.CoverBelow
+import dev.kyralabs.pingogram.core.ui.navigation.LocalOverlaySlices
 import dev.kyralabs.pingogram.core.ui.navigation.OVERLAY_TEST_TAG
 import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.overlay
@@ -145,7 +147,10 @@ abstract class OverlayFlightScaffold {
                 ClearScrim(seeBelow) {
                     val controller = rememberNavController().also { navController = it }
                     val overlays = rememberOverlayNavigator(controller)
-                    CompositionLocalProvider(LocalMediaFlightChat provides CHAT) {
+                    CompositionLocalProvider(
+                        LocalMediaFlightChat provides CHAT,
+                        LocalOverlaySlices provides WholeSlices,
+                    ) {
                         OverlayHost(overlays, flight = if (withFlight) flight else null) {
                             NavHost(controller, startDestination = Screen) {
                                 composable<Screen> { ScreenBelow(taps, picture) }
@@ -278,6 +283,10 @@ abstract class OverlayFlightScaffold {
         messageId: Long = MESSAGE,
         chatId: Long = CHAT,
     ) = composeRule.runOnUiThread { navController.navigate(Picture(chatId = chatId, messageId = messageId)) }
+
+    /** Whether the overlay's content is placed: it may exist, composed and applied, before it is. */
+    protected fun contentPlaced(): Boolean =
+        composeRule.onAllNodesWithTag(OVERLAY).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
 
     protected fun frame() = composeRule.mainClock.advanceTimeByFrame()
 

@@ -129,7 +129,7 @@ internal fun AppLanguageButton(
         modifier = modifier.padding(end = MaterialTheme.spacing.small).semantics { contentDescription = description },
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_language),
+            painter = painterResource(UiR.drawable.ic_language),
             contentDescription = null,
             modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)),
         )

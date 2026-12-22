@@ -184,7 +184,7 @@ internal fun RouteButton(
                 checked =
                     route?.type == AudioRouteType.Speaker ||
                         (!simple && route != null && route.type != AudioRouteType.Earpiece),
-                icon = if (simple) R.drawable.ic_volume_up_filled else route?.type.icon(),
+                icon = if (simple) UiR.drawable.ic_volume_up_filled else route?.type.icon(),
                 label = if (simple) R.string.call_speaker else R.string.call_audio,
                 enabled = routes.size > 1,
             ) {
@@ -242,7 +242,7 @@ private fun AudioRoute.label(): String =
 @DrawableRes
 private fun AudioRouteType?.icon(): Int =
     when (this) {
-        AudioRouteType.Speaker -> R.drawable.ic_volume_up_filled
+        AudioRouteType.Speaker -> UiR.drawable.ic_volume_up_filled
         AudioRouteType.WiredHeadset -> R.drawable.ic_headphones_filled
         AudioRouteType.Bluetooth -> R.drawable.ic_bluetooth
         AudioRouteType.Earpiece, null -> R.drawable.ic_phone_in_talk_filled

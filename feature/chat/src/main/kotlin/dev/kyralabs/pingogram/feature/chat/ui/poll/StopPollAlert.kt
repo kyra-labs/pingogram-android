@@ -14,6 +14,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The question before a poll is stopped for everyone (`docs/DESIGN_SYSTEM.md` §6 "Polls": an [AlertDialog], for
@@ -39,7 +40,7 @@ internal fun StopPollAlert(onEvent: (ChatEvent) -> Unit) {
                 Text(stringResource(R.string.poll_stop_cancel), style = MaterialTheme.typography.labelLarge)
             }
         },
-        icon = { Icon(painter = painterResource(R.drawable.ic_block), contentDescription = null) },
+        icon = { Icon(painter = painterResource(UiR.drawable.ic_block), contentDescription = null) },
         title = { Text(stringResource(R.string.poll_stop_title)) },
         text = { Text(stringResource(R.string.poll_stop_text)) },
     )

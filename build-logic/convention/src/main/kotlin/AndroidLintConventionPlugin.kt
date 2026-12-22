@@ -1,6 +1,7 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.LibraryExtension
 import com.android.build.api.dsl.Lint
+import dev.kyralabs.pingogram.buildlogic.registerPluralNumbersCheck
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.apply
@@ -10,6 +11,9 @@ import org.gradle.kotlin.dsl.configure
  * Android Lint for app, library and plain JVM modules: fatal rules from `REQUIREMENTS.md` §7 (`MissingTranslation`
  * and `UnusedTranslation` informational since translations ship at 80%, `docs/adr/0020-translations-on-weblate.md`),
  * and every other warning fails the build too (CLAUDE.md: no new lint warnings). No baseline.
+ *
+ * Android modules also get `checkPluralNumbers`: every form of an English plural has its number, which Lint asks of the
+ * translations only (`docs/TRANSLATING.md`).
  */
 class AndroidLintConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -23,10 +27,12 @@ class AndroidLintConventionPlugin : Plugin<Project> {
                             checkDependencies = true
                         }
                     }
+                    registerPluralNumbersCheck()
                 }
 
                 pluginManager.hasPlugin("com.android.library") -> {
                     extensions.configure<LibraryExtension> { lint(Lint::configure) }
+                    registerPluralNumbersCheck()
                 }
 
                 else -> {

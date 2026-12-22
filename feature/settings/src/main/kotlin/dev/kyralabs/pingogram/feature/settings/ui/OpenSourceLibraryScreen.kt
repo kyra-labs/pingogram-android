@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.preview.SettingsPreviewData
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The page of library [libraryId]: hoists its [OpenSourceLibraryViewModel] and opens the links it asks for. [onBack]
@@ -186,7 +187,7 @@ private fun LicenseGroup(
 /** Says that a row leaves the app; the row's text names it. */
 @Composable
 private fun OpensInBrowserIcon() {
-    Icon(painter = painterResource(R.drawable.ic_open_in_new), contentDescription = null)
+    Icon(painter = painterResource(UiR.drawable.ic_open_in_new), contentDescription = null)
 }
 
 @PingogramPreviews

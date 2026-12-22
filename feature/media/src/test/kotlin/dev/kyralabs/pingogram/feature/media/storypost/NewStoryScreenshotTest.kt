@@ -22,9 +22,10 @@ import org.robolectric.annotation.Config
 
 /**
  * Goldens of picking a story's photos and videos (board 10a, `docs/DESIGN_SYSTEM.md` §6 "New story") on a compact
- * phone, light and dark: four items, the first shown; the video shown with two more being added; one photo; the first
- * still being added; ten, the post full. For the four items also true black, high contrast, right to left, a 700 dp
- * window and 200% font. Inspection mode, so Coil shows solid colors for the files ([PreviewImages]).
+ * phone, light and dark: four items, the first shown; the video shown with two more being added; an edited photo shown;
+ * an edit being applied to the one shown; one photo; the first still being added; ten, the post full. For the four
+ * items also true black, high contrast, right to left, a 700 dp window and 200% font, the last for the edited photo
+ * too. Inspection mode, so Coil shows solid colors for the files ([PreviewImages]).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -58,13 +59,13 @@ class NewStoryScreenshotTest(
 
     @Test
     @Config(fontScale = FONT_SCALE_200)
-    fun fontScale200() = only("picked") { capture(ScreenshotVariant.Light, goldenName = "fontScale200") }
+    fun fontScale200() = only("picked", "edited") { capture(ScreenshotVariant.Light, goldenName = "fontScale200") }
 
     private fun only(
-        name: String,
+        vararg names: String,
         test: () -> Unit,
     ) {
-        assumeTrue(stateName == name)
+        assumeTrue(stateName in names)
         test()
     }
 
@@ -77,7 +78,7 @@ class NewStoryScreenshotTest(
         composeRule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 ScreenshotTheme(variant) {
-                    PreviewImages { NewStoryScreen(state = state, onEvent = {}) }
+                    PreviewImages { NewStoryScreen(state = state, onEvent = {}, canEdit = true) }
                 }
             }
         }
@@ -92,6 +93,8 @@ class NewStoryScreenshotTest(
             mapOf(
                 "picked" to NewStoryPreviewData.picked,
                 "videoShown" to NewStoryPreviewData.videoShown,
+                "edited" to NewStoryPreviewData.edited,
+                "applying" to NewStoryPreviewData.applying,
                 "single" to NewStoryPreviewData.single,
                 "adding" to NewStoryPreviewData.adding,
                 "full" to NewStoryPreviewData.full,

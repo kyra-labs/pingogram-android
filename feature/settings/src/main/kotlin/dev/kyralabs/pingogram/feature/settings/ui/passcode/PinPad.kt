@@ -120,7 +120,7 @@ private fun ButtonGroupScope.deleteKey(
                 interactionSource = interactionSource,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_backspace),
+                    painter = painterResource(UiR.drawable.ic_backspace),
                     contentDescription = stringResource(R.string.settings_passcode_delete),
                     modifier = Modifier.size(ButtonDefaults.iconSizeFor(KeyHeight)),
                 )

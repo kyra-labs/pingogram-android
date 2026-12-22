@@ -65,6 +65,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.calls.R
 import kotlinx.coroutines.launch
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * "Rate this call" (`docs/DESIGN_SYSTEM.md` §6 "Call rating"), a [PingogramBottomSheet] over the ended call that
@@ -267,7 +268,7 @@ private fun Stars(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(if (filled) R.drawable.ic_star_filled else R.drawable.ic_star),
+                    painter = painterResource(if (filled) UiR.drawable.ic_star_filled else R.drawable.ic_star),
                     contentDescription = null,
                     tint = if (filled) colors.primary else colors.onSurfaceVariant,
                     modifier =

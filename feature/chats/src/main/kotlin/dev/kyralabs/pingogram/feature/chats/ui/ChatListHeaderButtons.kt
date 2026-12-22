@@ -69,10 +69,10 @@ internal fun HeaderSearchButton(actions: ChatListHeaderActions?) {
 
 /**
  * The signed-in user's avatar at the header's end ([summary]'s account, read here alone, so the counts changing
- * recompose nothing of it; the person symbol until TDLib named them): a 32 dp circle centred in a plain 48 dp icon
- * button named "Your profile" with its tooltip, which opens the Settings tab ([ChatListHeaderActions.openAccount]).
- * A long press opens the account menu where the app offers one ([ChatListHeaderActions.accountMenu]), as the Settings
- * tab's long press does. The avatar is decorative: the button says what it does.
+ * recompose nothing of it): a circle filling a 48 dp icon button as big as the search button, named "Your profile"
+ * with its tooltip, which opens the Settings tab ([ChatListHeaderActions.openAccount]); until TDLib names the account,
+ * the person symbol in a tonal circle like the search button's. A long press opens the account menu where the app
+ * offers one ([ChatListHeaderActions.accountMenu]), as the Settings tab's does. The avatar is decorative.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,8 +89,10 @@ internal fun HeaderAccountButton(
             tooltip = { PlainTooltip { Text(label) } },
             state = rememberTooltipState(),
         ) {
-            // The avatar (docs/DESIGN_SYSTEM.md §13.3): Material's app bar avatar size, a circle as a person's avatar
-            // in the list, in a standard icon button with no container.
+            val shown = account
+            // The avatar fills the button at the search button's size (docs/DESIGN_SYSTEM.md §13.3, owner decision
+            // 2026-12-21), so what shows is what takes the tap. No shape morph on press: the avatar clips itself to
+            // its circle, so only the ripple would morph.
             IconButton(
                 onClick = { actions?.openAccount?.invoke() },
                 modifier =
@@ -98,22 +100,23 @@ internal fun HeaderAccountButton(
                         .size(MaterialTheme.sizes.headerAction)
                         .semantics { contentDescription = label }
                         .testTag(CHAT_LIST_ACCOUNT_TEST_TAG),
+                colors =
+                    if (shown != null) {
+                        IconButtonDefaults.iconButtonColors()
+                    } else {
+                        IconButtonDefaults.filledTonalIconButtonColors()
+                    },
             ) {
-                val shown = account
                 if (shown != null) {
                     Avatar(
                         photo = shown.photo,
                         name = shown.name.resolve(),
                         id = shown.id,
-                        size = MaterialTheme.sizes.avatarExtraSmall,
+                        size = MaterialTheme.sizes.headerAction,
                         shape = AvatarShape.Circle,
                     )
                 } else {
-                    Icon(
-                        painter = painterResource(UiR.drawable.ic_person_filled),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Icon(painter = painterResource(UiR.drawable.ic_person_filled), contentDescription = null)
                 }
             }
         }

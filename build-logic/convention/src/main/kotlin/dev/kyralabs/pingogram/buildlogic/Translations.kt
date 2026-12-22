@@ -86,7 +86,8 @@ object Translations {
     /** The names of every string and plural in [xml]. */
     fun names(xml: String): Set<String> = resources(xml).map { it.getAttribute("name") }.toSet()
 
-    private fun resources(xml: String): List<Element> {
+    /** Every string and plural in [xml]. */
+    internal fun resources(xml: String): List<Element> {
         val document = parser().newDocumentBuilder().parse(xml.byteInputStream())
         val root = document.documentElement
         return (0 until root.childNodes.length)

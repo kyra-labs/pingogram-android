@@ -207,7 +207,7 @@ private fun RowScope.LockedContent(
     if (video?.canFlip == true) {
         IconButton(onClick = { onVideoEvent(VideoNoteEvent.FlipCamera) }, shapes = IconButtonDefaults.shapes()) {
             Icon(
-                painter = painterResource(R.drawable.ic_cameraswitch),
+                painter = painterResource(UiR.drawable.ic_cameraswitch),
                 contentDescription = stringResource(R.string.video_note_flip),
             )
         }

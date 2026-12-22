@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pingogram's own "app" symbol for a bot's Mini App menu button: nine rounded tiles, drawn to match Material Symbols
-     Rounded (wght 400, opsz 24, FILL 0) on its 960 grid. -->
+<!-- Material Symbols Rounded "apps" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0.
+     A bot's Mini App button. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="960"
     android:viewportHeight="960">
-    <path
-        android:fillColor="@android:color/white"
-        android:pathData="M200,160h80q40,0 40,40v80q0,40 -40,40h-80q-40,0 -40,-40v-80q0,-40 40,-40ZM440,160h80q40,0 40,40v80q0,40 -40,40h-80q-40,0 -40,-40v-80q0,-40 40,-40ZM680,160h80q40,0 40,40v80q0,40 -40,40h-80q-40,0 -40,-40v-80q0,-40 40,-40ZM200,400h80q40,0 40,40v80q0,40 -40,40h-80q-40,0 -40,-40v-80q0,-40 40,-40ZM440,400h80q40,0 40,40v80q0,40 -40,40h-80q-40,0 -40,-40v-80q0,-40 40,-40ZM680,400h80q40,0 40,40v80q0,40 -40,40h-80q-40,0 -40,-40v-80q0,-40 40,-40ZM200,640h80q40,0 40,40v80q0,40 -40,40h-80q-40,0 -40,-40v-80q0,-40 40,-40ZM440,640h80q40,0 40,40v80q0,40 -40,40h-80q-40,0 -40,-40v-80q0,-40 40,-40ZM680,640h80q40,0 40,40v80q0,40 -40,40h-80q-40,0 -40,-40v-80q0,-40 40,-40Z" />
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M183.5-183.5q-23.5-23.5-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5t-56.5-23.5ZM423.5-183.5q-23.5-23.5-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5t-56.5-23.5ZM663.5-183.5q-23.5-23.5-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5t-56.5-23.5ZM183.5-423.5q-23.5-23.5-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5t-56.5-23.5ZM423.5-423.5q-23.5-23.5-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5t-56.5-23.5ZM663.5-423.5q-23.5-23.5-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5t-56.5-23.5ZM183.5-663.5q-23.5-23.5-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5t-56.5-23.5ZM423.5-663.5q-23.5-23.5-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5t-56.5-23.5ZM663.5-663.5q-23.5-23.5-23.5-56.5t23.5-56.5t56.5-23.5t56.5 23.5t23.5 56.5t-23.5 56.5t-56.5 23.5t-56.5-23.5Z" />
+    </group>
 </vector>

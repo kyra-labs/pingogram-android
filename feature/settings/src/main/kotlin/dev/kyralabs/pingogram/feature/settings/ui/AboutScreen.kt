@@ -127,7 +127,7 @@ internal fun AboutScreen(
                     supportingContent = { Text(stringResource(R.string.settings_about_source_code_summary)) },
                     trailingContent = {
                         // Says that the row leaves the app; the row's text names it.
-                        Icon(painter = painterResource(R.drawable.ic_open_in_new), contentDescription = null)
+                        Icon(painter = painterResource(UiR.drawable.ic_open_in_new), contentDescription = null)
                     },
                     onClick = { onEvent(AboutEvent.OpenSourceCode) },
                 )
@@ -169,7 +169,7 @@ private fun SettingsGroupScope.privacyPolicyItem(onClick: () -> Unit) =
             supportingContent = { Text(stringResource(R.string.settings_about_privacy_policy_summary)) },
             trailingContent = {
                 // Says that the row leaves the app; the row's text names it.
-                Icon(painter = painterResource(R.drawable.ic_open_in_new), contentDescription = null)
+                Icon(painter = painterResource(UiR.drawable.ic_open_in_new), contentDescription = null)
             },
             onClick = onClick,
         )
@@ -184,7 +184,7 @@ private fun SettingsGroupScope.openTelegramLinksItem(onClick: () -> Unit) =
             supportingContent = { Text(stringResource(R.string.settings_about_open_links_summary)) },
             trailingContent = {
                 // Says that the row leaves the app; the row's text names it.
-                Icon(painter = painterResource(R.drawable.ic_open_in_new), contentDescription = null)
+                Icon(painter = painterResource(UiR.drawable.ic_open_in_new), contentDescription = null)
             },
             onClick = onClick,
         )

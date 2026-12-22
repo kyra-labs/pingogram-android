@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.chat.ui.attach
 
 import androidx.compose.runtime.Composable
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
+import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditResult
+import dev.kyralabs.pingogram.core.ui.photoedit.canEditPhotos
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
@@ -13,9 +15,10 @@ import kotlinx.collections.immutable.toImmutableList
 
 /**
  * The attach menu's sheets over the conversation: the menu ([AttachMenuSheet]) while [menuOpen] and the chat takes
- * attachments, closing through [onCloseMenu]; the preview of picked items ([AttachPreviewSheet]) and the poll form
- * ([PollFormSheet]) while [state] has them; the "Location" sheet ([ShareLocationSheet]) while [inputs] has it open and
- * the chat takes attachments. [onSent] gets the options of what they send.
+ * attachments, closing through [onCloseMenu]; the preview of picked items ([AttachPreviewSheet]), with what the photo
+ * editor hands back for its photos ([PhotoEditResult]), and the poll form ([PollFormSheet]) while [state] has them; the
+ * "Location" sheet ([ShareLocationSheet]) while [inputs] has it open and the chat takes attachments. [onSent] gets the
+ * options of what they send.
  */
 @Composable
 internal fun AttachSheets(
@@ -38,9 +41,11 @@ internal fun AttachSheets(
         )
     }
     state.attachPreview?.let { preview ->
+        PhotoEditResult(preview.editing) { requestKey, edit -> onEvent(ChatEvent.PhotoEdited(requestKey, edit)) }
         AttachPreviewSheet(
             preview = preview,
             caption = inputs.caption,
+            canEdit = canEditPhotos() && !preview.isReplacement,
             onEvent = onEvent,
             onSend = { sendOptions ->
                 onEvent(ChatEvent.SendAttachments(sendOptions))

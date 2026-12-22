@@ -159,7 +159,7 @@ internal object ChatsScript {
      * The page of this history (newest first) that `getChatHistory` answers: from message [fromMessageId] (0: the
      * newest) on, older ones after it, [offset] (0 or negative) newer ones before it, at most [limit].
      */
-    private fun List<TdApi.Message>.page(
+    fun List<TdApi.Message>.page(
         fromMessageId: Long,
         offset: Int,
         limit: Int,

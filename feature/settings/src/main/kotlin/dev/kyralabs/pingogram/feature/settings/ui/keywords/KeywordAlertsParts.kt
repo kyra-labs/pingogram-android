@@ -365,7 +365,7 @@ internal fun KeywordAlertGroup(
                         Text(stringResource(R.string.settings_notifications_sound_summary))
                     }
                 },
-                trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) },
+                trailingContent = { Icon(painterResource(UiR.drawable.ic_open_in_new), contentDescription = null) },
                 onClick = {
                     context.openSystemSettings(
                         Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)

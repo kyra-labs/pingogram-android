@@ -1,6 +1,9 @@
 package dev.kyralabs.pingogram.feature.media.photoeditor
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import dev.kyralabs.pingogram.core.ui.theme.DrawingInk
 
 /**
  * How the next line is drawn (`docs/adr/0054-photo-editor.md` §5): with which [tool], in which [ink], at which of the
@@ -40,3 +43,17 @@ enum class Ink {
     Green,
     Blue,
 }
+
+/** This ink's colour now: the theme's three from [scheme], the others `DrawingInk`'s. */
+internal fun Ink.color(scheme: ColorScheme): Color =
+    when (this) {
+        Ink.Primary -> scheme.primary
+        Ink.Secondary -> scheme.secondary
+        Ink.Tertiary -> scheme.tertiary
+        Ink.White -> DrawingInk.White
+        Ink.Black -> DrawingInk.Black
+        Ink.Red -> DrawingInk.Red
+        Ink.Yellow -> DrawingInk.Yellow
+        Ink.Green -> DrawingInk.Green
+        Ink.Blue -> DrawingInk.Blue
+    }

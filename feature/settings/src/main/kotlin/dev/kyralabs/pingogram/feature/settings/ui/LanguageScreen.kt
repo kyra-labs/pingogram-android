@@ -36,6 +36,7 @@ import dev.kyralabs.pingogram.feature.settings.R
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import java.util.Locale
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The Language page: hoists [LanguageViewModel], shows in snackbars a language that could not be saved, and tells the
@@ -178,7 +179,7 @@ private fun LanguageContent(
                     shapes = shapes,
                     supportingContent = { Text(stringResource(R.string.settings_language_android_settings_summary)) },
                     trailingContent = {
-                        Icon(painter = painterResource(R.drawable.ic_open_in_new), contentDescription = null)
+                        Icon(painter = painterResource(UiR.drawable.ic_open_in_new), contentDescription = null)
                     },
                     onClick = onOpenAndroidSettings,
                 )

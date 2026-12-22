@@ -142,7 +142,7 @@ private fun BotButton(
                             if (button.mark ==
                                 BotButtonMark.Link
                             ) {
-                                R.drawable.ic_open_in_new
+                                UiR.drawable.ic_open_in_new
                             } else {
                                 UiR.drawable.ic_alternate_email
                             },

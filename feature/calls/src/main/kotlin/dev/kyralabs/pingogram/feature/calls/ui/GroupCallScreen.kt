@@ -457,7 +457,7 @@ private fun CompactControls(
             val on = state.video.camera != null
             Toggle(
                 checked = on,
-                icon = if (on) R.drawable.ic_videocam_filled else R.drawable.ic_videocam_off_filled,
+                icon = if (on) UiR.drawable.ic_videocam_filled else R.drawable.ic_videocam_off_filled,
                 label = R.string.call_camera,
             ) { onEvent(GroupCallEvent.ToggleCamera) }
         }

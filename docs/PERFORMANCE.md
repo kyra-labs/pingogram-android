@@ -19,7 +19,10 @@ on every pull request (§8).
 | Conversation scroll (10k messages, mixed media) | stutter ≤ 0.5% (frames > 16 ms late; ADR 0042); frame CPU P90 reported (ADR 0051) | stutter ≤ 0.5% | same |
 | Open chat (tap → first messages visible) | ≤ 150 ms with cached history | ≤ 250 ms | `OpenChatBenchmark`: `TraceSectionMetric("openChat")`, an async section from the tap in the chat list (`:app`) to the frame after the first messages (`feature:chat`) |
 | Send text message (tap → bubble shown) | ≤ 50 ms (optimistic) | ≤ 55 ms | `SendMessageBenchmark`: `TraceSectionMetric("sendMessage")`, an async section from the composer's send (`feature:chat`'s `ChatComposer`) to the frame after the bubble on its way shows (`SendMessageTraceEffect`), sending to Saved Messages and deleting each message after |
-| Memory, chat list idle | ≤ 120 MB PSS | — | `ChatListIdleMemoryBenchmark` (`dumpsys meminfo` on the chat list left idle, §9), on the owner's phone before each release |
+| Open the photo editor (tap "Edit" → the photo drawn) | ≤ 200 ms (`docs/adr/0054-photo-editor.md`) | ≤ 300 ms | `PhotoEditorBenchmark`: `TraceSectionMetric("openPhotoEditor")`, an async section from the tap in the attach preview (`feature:chat`) to the frame after the photo (`feature:media`'s `PhotoEditorTraceEffect`), §9 |
+| Draw 20 strokes in the photo editor | 0 frames > 32 ms, stutter ≤ 0.5% | ≤ 5 frames > 32 ms, stutter ≤ 0.5% | `PhotoEditorBenchmark` (frame timing), §9 |
+| Memory, exporting an edited 50 MP photo without compression | ≤ 100 MB PSS above rest at its peak | same: bitmaps, however the code is compiled | `PhotoExportMemoryTest`, the writer called in a test app of its own, §9 |
+| Memory, chat list idle | ≤ 165 MB PSS without graphics (owner, 2026-12-22, `docs/adr/0055-idle-chat-list-memory-budget.md`) | — | `ChatListIdleMemoryBenchmark` (`dumpsys meminfo` on the chat list left idle: the total less the Graphics row, §9), on the owner's phone before each release |
 | Memory, 10k-message media chat | ≤ 250 MB PSS; no OOM at 2× font scale | — | `dumpsys meminfo` on the owner's phone before each release |
 | APK size (arm64-v8a) | ≤ 53 MB; universal ≤ 128 MB (raised from 35 / 60 MB for the call engine by the owner, 2026-10-22, `docs/adr/0015-call-media-engine.md`; set from the APKs with voice chats at their size plus a small margin, owner 2026-10-23, `docs/adr/0023-group-voice-chats-and-live-streams.md`; raised by 1 and 2 MB for TDLib 1.8.70 by the owner, 2026-11-11, `docs/adr/0038-apk-budget-for-tdlib-1-8-70.md`; raised by 2 and 3 MB for the features after v2.3.0 by the owner, 2026-11-20, `docs/adr/0040-apk-budget-after-v2-3-0.md`) | — | CI on every pull request and release (§8) |
 | Battery, 8 h background with 50 active chats | ≤ 1.5% (Battery Historian) | — | manual weekly |
@@ -468,6 +471,14 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Nothing fades in at a start, where nothing was on screen before to fade from: the floating navigation bar, its New
   chat button and the selected tab's icon are in place in the shell's first frame with a tab. Their fades drew three
   offscreen layers (`flush layers`) in every start (`PingogramNavigationBarTest`).
+- The chats fade in over the loading list without a buffer of the list's size, for either side (`feature:chats`'
+  `ListCrossfade`). `AnimatedContent`'s own `fadeIn` and `fadeOut` cannot do that: they put the alpha on a layer of
+  their own and offer no compositing strategy, so any fade under 1 draws the content into a buffer first, an empty one
+  too. In the cold start trace of 2026-12-21 (S24 Ultra, `main` at `b2c46cdf3`) that was two layers of 1440×2322,
+  about 14 MB each, which the renderer still held once the start was over (`docs/adr/0055-idle-chat-list-memory-budget.md`).
+  `ListCrossfade` runs the same springs on a layer with `CompositingStrategy.ModulateAlpha`. Use it only where a
+  content's overlapping drawings share a color, as what a drawing covers shows through it on the way: an empty or
+  failed list, with its illustration, keeps the buffer (`ChatListStartFadeTest`, `ListCrossfadeTest`).
 - No path clips on scrolling content: the GPU clips rects and round rects analytically but turns a path into a mask
   on every draw. A group's, channel's, Saved Messages' or community's avatar photo is cut to its polygon once, off the
   main thread, and kept in Coil's memory cache as a hardware bitmap (`AvatarMask`), then drawn unclipped; circles and
@@ -686,8 +697,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `./gradlew :app:generateBaselineProfile -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
   -Pandroid.testInstrumentationRunnerArguments.class=dev.kyralabs.pingogram.benchmark.BaselineProfileGenerator`, and
   `./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
-  -Pandroid.testInstrumentationRunnerArguments.notClass=dev.kyralabs.pingogram.benchmark.BaselineProfileGenerator`
-  (one line each). Results: `benchmark/build/outputs/connected_android_test_additional_output/`.
+  -Pandroid.testInstrumentationRunnerArguments.notClass=dev.kyralabs.pingogram.benchmark.BaselineProfileGenerator,dev.kyralabs.pingogram.benchmark.PhotoEditorBenchmark`
+  (one line each; `PhotoEditorBenchmark` has a script of its own, below). Results: `benchmark/build/outputs/connected_android_test_additional_output/`.
 - `SendMessageBenchmark` sends 10 texts to Saved Messages ("Pingogram benchmark" and a number) per compilation
   mode and deletes each once its bubble shows, through its actions, so Saved Messages is left as it was; the other
   devices of the account see them come and go. To run it alone, in PowerShell from the repository (each `-P` quoted,
@@ -700,6 +711,33 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 
   Send back the `*-benchmarkData.json` file under that folder and what `compare.py` printed. The budget is
   `sendMessageSumMs.median` ≤ 50 ms (`benchmark/budgets.json`).
+- The photo editor (`docs/adr/0054-photo-editor.md` §6) is measured on a 50-megapixel photo of our own, which
+  `tools/benchmark/photo_editor.py` draws (8160 × 6120, about 12 MB), puts on the phone and removes again, also when a
+  run fails or is stopped with Ctrl+C. In PowerShell, from the repository, with the phone unlocked:
+
+  ```powershell
+  py tools\benchmark\photo_editor.py
+  ```
+
+  It runs two tests, then `compare.py` on their results; send back the `*-benchmarkData.json` files it names.
+  - `PhotoEditorBenchmark` (the app, signed in and in English) measures the editor opening and 20 strokes drawn, per
+    compilation mode. **It sends nothing** and opens no chat but Saved Messages. The benchmark's own APK shares the
+    photo with Pingogram as any app can, so Android's photo picker never shows; Pingogram's share sheet lists the
+    chats, the journey picks Saved Messages alone, and "Open chat" puts the photo in the attach preview, unsent. "Edit"
+    opens the editor. Each iteration ends, outside its trace, with "Discard" and "Remove", which deletes the app's copy
+    of the photo and closes the preview. The app needed no test hook for it.
+  - `PhotoExportMemoryTest` (`core:data`'s own test app, which Gradle installs and uninstalls) measures the export. In
+    Pingogram it runs as the photo is sent, so the test calls `PhotoEditWriter` itself, with the size and quality of an
+    edited original, and samples its process's PSS meanwhile: `photoExportRisePssKb` is the peak above the rest before
+    it. Pingogram does not run for it.
+  - A run stopped in the middle, with Ctrl+C or the cable, can leave the photo waiting in Saved Messages' attach
+    preview, unsent: remove it there, or the app deletes its copy after 7 days. With the phone unplugged the script
+    cannot remove its own file either: it says so and prints the command that does.
+  - **Measured** on the owner's S24 Ultra on 2026-12-22 (`main` at `f5467bd60` with the benchmark merged in), every
+    budget met. The editor opens in a median of 82.3 ms with the profile (75.9–102.9) and 89.7 ms without
+    (77.9–108.3). Of the 5,687 and 5,692 frames of the strokes none took over 32 ms; stutter 0.12% and 0.02%, frame
+    CPU P99 8.8 and 8.6 ms. The five exports rose 28.5 to 90.1 MB above rest, a median of 49.2 MB; the first took the
+    most.
 - Two versions on the account and database already on the phone, to tell the code's share of a slower start from the
   database's growth (for instance v2.3.0 against v2.5.0), with `tools/benchmark/compare-versions.ps1` on Windows:
 
@@ -915,6 +953,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     background dispatcher, so it stalls no frame), a voice message whose `speechPcm` total is more than a tenth of its
     length (the recognizer waits for it), and a `qrDecode` median over 200 ms (the scanner reads at most five frames
     a second, and skips frames while one decodes). Any of them on the main thread is a bug whatever its time.
+  - **Measured** on the owner's S24 Ultra on 2026-12-22, all within those limits and none on the main thread:
+    `passcodeHash` 264 ms (one entry); `speechPcm` 117 ms in all for the 2,354 chunks transcribed, where a tenth of a
+    30 s message is 3,000 ms; `qrDecode` a median of 15 ms and at most 44 ms over 102 frames and images. Nothing was
+    changed for them.
 - Checking a run: `tools/benchmark/compare.py <results>` reads the run's `*-benchmarkData.json` files (or a baseline
   file, to check its figures against the budgets) and fails on a budget of §1 missed (`benchmark/budgets.json`, which
   mirrors the table: the `…BaselineProfile` tests against its budgets, the `…CompilationNone` ones against their own
@@ -924,7 +966,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   the frame time percentiles and the trace sections' medians; memory figures are `ChatListIdleMemoryBenchmark`'s medians
   in kB, read from the App Summary of `dumpsys meminfo` 10 s after the chat list is drawn (`MeminfoMetric`: the TOTAL
   line's `meminfoTotalPssKb`, `meminfoTotalRssKb` and `meminfoTotalSwapPssKb`, and the PSS of the Java heap, native
-  heap, code, graphics and System; a missing row fails the run rather than reading as 0); a time the baseline holds as
+  heap, code, graphics and System; from the table above it, `EGL mtrack` (the window's buffers) and `GL mtrack` (the
+  GPU driver's memory for the app); and `meminfoPssWithoutGraphicsKb`, the total less graphics, which §1 budgets; a
+  missing row fails the run rather than reading as 0); a time the baseline holds as
   0 (a section the run did not record) is not compared; the share of frames more than 16 ms late
   (`frameOverrunMs.stutterPercent`) is checked against its budget only, and the share of late frames (`latePercent`,
   any overrun at all) is printed for each scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a

@@ -1,3 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="message_action_seen_by">Visto por</string>
+    <string name="message_action_reactions">Reações</string>
+    <string name="interactions_title_seen">Visto por</string>
+    <string name="interactions_title_reactions">Reações</string>
+    <string name="interactions_tab_seen">Visto</string>
+    <string name="interactions_tab_all">Todos</string>
+    <plurals name="interactions_tab_seen_count">
+        <item quantity="one">Visto por %1$d pessoa</item>
+        <item quantity="many">Visto por %1$d pessoas</item>
+        <item quantity="other">Visto por %1$d pessoas</item>
+    </plurals>
+    <plurals name="interactions_tab_all_count">
+        <item quantity="one">Todas as reações, %1$d</item>
+        <item quantity="many">Todas as reações, %1$d</item>
+        <item quantity="other">Todas as reações, %1$d</item>
+    </plurals>
+    <plurals name="interactions_tab_reaction_count">
+        <item quantity="one">%1$s, %2$d reação</item>
+        <item quantity="many">%1$s, %2$d reações</item>
+        <item quantity="other">%1$s, %2$d reações</item>
+    </plurals>
+    <string name="interactions_seen_today">Visto às %1$s</string>
+    <string name="interactions_seen_yesterday">Visto ontem às %1$s</string>
+    <string name="interactions_seen_on">Visto em %1$s às %2$s</string>
+    <string name="interactions_reacted_today">Reagiu às %1$s</string>
+    <string name="interactions_reacted_yesterday">Reagiu ontem às %1$s</string>
+    <string name="interactions_reacted_on">Reagiu em %1$s às %2$s</string>
+    <string name="interactions_reacted_with">reagiu com %1$s</string>
+    <string name="interactions_empty_seen_title">Ninguém viu ainda</string>
+    <string name="interactions_empty_seen_body">Os membros que leram a mensagem aparecem aqui enquanto o Telegram a mantém.</string>
+    <string name="interactions_empty_reactions_title">Sem reações</string>
+    <string name="interactions_empty_reactions_body">As reações removidas não aparecem aqui.</string>
+    <string name="interactions_error_title">Não foi possível carregar a lista</string>
+    <string name="interactions_retry">Tentar novamente</string>
+    <string name="interactions_loading">Carregando</string>
+    <string name="interactions_options_for">Opções para %1$s</string>
+    <string name="interactions_remove_one">Remover reação</string>
+    <string name="interactions_remove_all">Remover todas as reações recentes</string>
+    <string name="interactions_remove_one_title">Remover a reação de %1$s?</string>
+    <string name="interactions_remove_all_title">Remover todas as reações recentes de %1$s?</string>
+    <string name="interactions_remove_one_text">A reação será removida desta mensagem para todos.</string>
+    <string name="interactions_remove_all_text">As reações recentes dessa pessoa serão removidas de todas as mensagens deste chat para todos.</string>
+    <string name="interactions_remove">Remover</string>
+    <string name="interactions_remove_cancel">Cancelar</string>
+    <string name="interactions_removed_one">Reação removida</string>
+    <string name="interactions_removed_all">Reações recentes removidas</string>
 </resources>

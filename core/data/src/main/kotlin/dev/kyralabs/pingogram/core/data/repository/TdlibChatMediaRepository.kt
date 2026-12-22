@@ -3,11 +3,13 @@ package dev.kyralabs.pingogram.core.data.repository
 import dev.kyralabs.pingogram.core.common.ApplicationScope
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
 import dev.kyralabs.pingogram.core.data.mapper.toMessage
 import dev.kyralabs.pingogram.core.data.updates.updateRouter
 import dev.kyralabs.pingogram.core.data.updates.updatesOf
+import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.ChatMediaFilter
 import dev.kyralabs.pingogram.core.domain.model.ChatMediaPage
 import dev.kyralabs.pingogram.core.domain.model.Message
@@ -56,10 +58,22 @@ class TdlibChatMediaRepository
             chatId: Long,
             messageId: Long,
         ): ChatMediaPage? =
-            messages
-                ?.knownMessage(chatId, messageId)
-                ?.let(::pageOf)
-                ?.let { (it as? Outcome.Success)?.value }
+            messages?.knownMessage(chatId, messageId)?.let { opened ->
+                val alone = pageOf(opened).getOrNull()
+                // A message being sent has a temporary id, which has no place among the sent ones yet.
+                val history = messages.knownHistory(chatId, messageId).takeIf { opened.sendingState == null }
+                if (history == null || alone == null || alone.reachedNewest) alone else alone.among(history, messageId)
+            }
+
+        override suspend fun knownCount(
+            chatId: Long,
+            filter: ChatMediaFilter,
+        ): Int? =
+            client
+                .request(TdApi.GetChatMessageCount(chatId, null, filter.tdlibFilter(), true))
+                .getOrNull()
+                ?.count
+                ?.takeIf { it >= 0 }
 
         override suspend fun opened(
             chatId: Long,
@@ -69,30 +83,6 @@ class TdlibChatMediaRepository
                 is Outcome.Success -> pageOf(found.value.toMessage())
                 is Outcome.Failure -> found
             }
-
-        /**
-         * The page of [message] alone, of the filter of its kind; a picture sent as a file ([isViewableImage]) is the
-         * whole of what the viewer shows, as no filter of TDLib's finds files among photos.
-         */
-        private fun pageOf(message: Message): Outcome<ChatMediaPage> {
-            val content = message.content
-            val alone = content is MessageContent.Document && content.document.isViewableImage
-            val filter =
-                if (alone) ChatMediaFilter.PhotosAndVideos else content.mediaFilter
-            return if (filter == null) {
-                Outcome.Failure(DomainError.NotFound)
-            } else {
-                Outcome.Success(
-                    ChatMediaPage(
-                        messages = persistentListOf(message),
-                        filter = filter,
-                        reachedOldest = alone,
-                        reachedNewest = alone,
-                        totalCount = if (alone) 1 else null,
-                    ),
-                )
-            }
-        }
 
         override suspend fun richMedia(
             chatId: Long,
@@ -185,6 +175,55 @@ class TdlibChatMediaRepository
                 TdApi.SearchChatMessages(chatId, null, "", null, fromMessageId, offset, limit, filter.tdlibFilter()),
             )
     }
+
+/**
+ * The page of [message] alone, of the filter of its kind; a picture sent as a file ([isViewableImage]) is the
+ * whole of what the viewer shows, as no filter of TDLib's finds files among photos.
+ */
+private fun pageOf(message: Message): Outcome<ChatMediaPage> {
+    val content = message.content
+    val alone = content is MessageContent.Document && content.document.isViewableImage
+    val filter =
+        if (alone) ChatMediaFilter.PhotosAndVideos else content.mediaFilter
+    return if (filter == null) {
+        Outcome.Failure(DomainError.NotFound)
+    } else {
+        Outcome.Success(
+            ChatMediaPage(
+                messages = persistentListOf(message),
+                filter = filter,
+                reachedOldest = alone,
+                reachedNewest = alone,
+                totalCount = if (alone) 1 else null,
+            ),
+        )
+    }
+}
+
+/**
+ * This page of message [messageId] alone, with the sent media of its filter that [history] holds around it, at most
+ * [KNOWN_NEIGHBOURS] on each side. The history is a run of the chat's messages without gaps, so nothing is missing
+ * between them; a side's end is reached where the history reaches the chat's and none of its media were left out.
+ */
+private fun ChatMediaPage.among(
+    history: ChatHistory,
+    messageId: Long,
+): ChatMediaPage {
+    val media = history.messages.filter { it.sendingState == null && it.content.mediaFilter == filter }
+    val at = media.indexOfFirst { it.id == messageId }
+    if (at < 0) return this
+    // Newest first, as the history is.
+    val newest = (at - KNOWN_NEIGHBOURS).coerceAtLeast(0)
+    val oldest = (at + KNOWN_NEIGHBOURS).coerceAtMost(media.lastIndex)
+    return copy(
+        messages = media.subList(newest, oldest + 1).toImmutableList(),
+        reachedOldest = history.reachedStart && oldest == media.lastIndex,
+        reachedNewest = history.reachedEnd && newest == 0,
+    )
+}
+
+/** The media a known page holds on each side of the opened message: more than the pager composes ahead. */
+private const val KNOWN_NEIGHBOURS = 10
 
 /** Messages per page; TDLib allows up to 100. */
 private const val PAGE_SIZE = 40

@@ -1,3 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <plurals name="direct_subtitle_people">
+        <item quantity="one">%1$d pessoa escreveu</item>
+        <item quantity="many">%1$d pessoas escreveram</item>
+        <item quantity="other">%1$d pessoas escreveram</item>
+    </plurals>
+    <plurals name="direct_subtitle_unread">
+        <item quantity="one">%1$s · %2$d não lidas</item>
+        <item quantity="many">%1$s · %2$d não lidas</item>
+        <item quantity="other">%1$s · %2$d não lidas</item>
+    </plurals>
+    <string name="direct_search">Pesquisar nomes</string>
+    <string name="direct_filter_all">Todas</string>
+    <string name="direct_filter_unread">Não lidas</string>
+    <string name="direct_filter_paid">Pagas</string>
+    <string name="direct_filter_count">%1$s · %2$d</string>
+    <string name="direct_sender_unknown">Remetente desconhecido</string>
+    <string name="direct_menu">Abrir opções</string>
+    <string name="direct_mark_read">Marcar como lida</string>
+    <string name="direct_mark_unread">Marcar como não lida</string>
+    <string name="direct_paid">Paga por mensagem</string>
+    <string name="direct_marked_unread">Marcada como não lida</string>
+    <plurals name="direct_unread">
+        <item quantity="one">%1$d mensagem não lida</item>
+        <item quantity="many">%1$d mensagens não lidas</item>
+        <item quantity="other">%1$d mensagens não lidas</item>
+    </plurals>
+    <string name="direct_empty_title">Ainda não há mensagens</string>
+    <string name="direct_empty_body">Quando as pessoas escreverem no canal, as conversas aparecerão aqui.</string>
+    <string name="direct_empty_filtered_title">Ninguém por aqui</string>
+    <string name="direct_empty_filtered_body">Nenhuma conversa corresponde a este filtro ou busca.</string>
+    <string name="direct_error_title">Não foi possível carregar as mensagens</string>
 </resources>

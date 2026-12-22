@@ -145,7 +145,7 @@ private fun LinkMenuGroup(
         ) {
             Text(address.text, maxLines = ADDRESS_LINES, overflow = TextOverflow.Clip)
         }
-        LinkMenuItem(R.string.message_action_open_link, R.drawable.ic_open_in_new, index = 0) {
+        LinkMenuItem(R.string.message_action_open_link, UiR.drawable.ic_open_in_new, index = 0) {
             onChoose(ReplyEvent.OpenUrl(url))
         }
         LinkMenuItem(R.string.message_action_copy_link, UiR.drawable.ic_content_copy, index = 1) {

@@ -20,6 +20,7 @@ import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.photos
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.user
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.videoContent
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -39,6 +40,18 @@ import java.time.Instant
 @OptIn(ExperimentalCoroutinesApi::class)
 class MediaViewerViewModelTest : MediaViewerViewModelHarness() {
     private val photos = ChatMediaFilter.PhotosAndVideos
+
+    /** What memory holds of the chat's media around [ids]: the newest end reached, the total not known. */
+    private fun knownPage(
+        ids: LongRange,
+        reachedOldest: Boolean = false,
+    ) = ChatMediaPage(
+        messages = ids.sortedDescending().map { message(it) }.toImmutableList(),
+        filter = photos,
+        reachedOldest = reachedOldest,
+        reachedNewest = true,
+        totalCount = null,
+    )
 
     /** Every file of messages [ids] is known and not downloaded yet, so the viewer downloads what it needs. */
     private fun notDownloaded(ids: LongRange) {
@@ -88,6 +101,17 @@ class MediaViewerViewModelTest : MediaViewerViewModelHarness() {
                 assertEquals(listOf("older:$photos:2", "newer:$photos:2", "position:$photos:2"), media.calls.take(3))
                 assertFalse("opened:2" in media.calls)
                 assertEquals(listOf(1L, 2L, 3L), viewModel.ids)
+            }
+
+        @Test
+        fun `a known page with neighbours is the first state, all its items there`() =
+            runViewModelTest {
+                media.known = { _ -> knownPage(11L..14L) }
+
+                val viewModel = viewModel(messageId = 13, settled = false)
+
+                assertEquals(listOf(11L, 12L, 13L, 14L), viewModel.ids)
+                assertEquals(13, viewModel.current)
             }
 
         @Test
@@ -348,6 +372,46 @@ class MediaViewerViewModelTest : MediaViewerViewModelHarness() {
                 val viewModel = viewModel(messageId = 50)
 
                 assertNull(viewModel.position)
+            }
+
+        @Test
+        fun `a count TDLib knows gives the position of a known page whose newest end is reached`() =
+            runViewModelTest {
+                media.known = { _ -> knownPage(11L..14L) }
+                media.onKnownCount = { 14 }
+
+                val viewModel = viewModel(messageId = 12)
+
+                assertEquals(listOf(11L, 12L, 13L, 14L), viewModel.ids)
+                assertEquals(MediaPosition(12, 14), viewModel.position)
+                assertEquals(emptyList<String>(), media.calls.filter { it.startsWith("position") })
+            }
+
+        @Test
+        fun `a known page with both ends reached does not ask for the count`() =
+            runViewModelTest {
+                var asked = 0
+                media.known = { _ -> knownPage(1L..4L, reachedOldest = true) }
+                media.onKnownCount = { asked++ }
+
+                val viewModel = viewModel(messageId = 2)
+
+                assertEquals(0, asked)
+                assertEquals(MediaPosition(2, 4), viewModel.position)
+            }
+
+        @Test
+        fun `without a known count a page is asked for the total, far from the known page's ends too`() =
+            runViewModelTest {
+                media.known = { _ -> knownPage(11L..24L) }
+                media.onKnownCount = { null }
+                media.onOlder =
+                    { Outcome.Success(ChatMediaPage(persistentListOf(message(10)), photos, false, false, 30)) }
+
+                val viewModel = viewModel(messageId = 20)
+
+                assertEquals(listOf("older:$photos:11"), media.calls.filter { it.startsWith("older") })
+                assertEquals(MediaPosition(26, 30), viewModel.position)
             }
 
         @Test

@@ -191,7 +191,7 @@ internal val HomeGroups: List<HomeGroup> =
                     SettingsPage.Language,
                     R.string.settings_language,
                     R.string.settings_language_summary,
-                    R.drawable.ic_language,
+                    UiR.drawable.ic_language,
                 ),
                 page(
                     SettingsPage.PowerSaving,

@@ -5,6 +5,7 @@ import android.os.Parcel
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
@@ -37,6 +38,18 @@ class PhotoEditBundleTest {
     @Test
     fun `the edit that changes nothing comes back as it was`() {
         assertEquals(PhotoEdit(), PhotoEditBundle.read(PhotoEditBundle.write(PhotoEdit()).parcelled()))
+    }
+
+    @Test
+    fun `a saved edit comes back whole, or as the path of its file alone`() {
+        val whole = SavedPhotoEdit.Whole(PhotoEdit(strokes = persistentListOf(STROKE)))
+        val inFile = SavedPhotoEdit.InFile("/cache/uploads/1/edit1.bin")
+
+        assertEquals(whole, PhotoEditBundle.readSaved(PhotoEditBundle.writeSaved(whole).parcelled()))
+        assertEquals(inFile, PhotoEditBundle.readSaved(PhotoEditBundle.writeSaved(inFile).parcelled()))
+        assertEquals(setOf("file"), PhotoEditBundle.writeSaved(inFile).keySet())
+        assertNull(PhotoEditBundle.readSaved(null))
+        assertNull(PhotoEditBundle.readSaved(Bundle()))
     }
 
     @Test
