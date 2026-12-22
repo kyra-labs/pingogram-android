@@ -8,6 +8,7 @@
 | Screenshot | Roborazzi (Robolectric) | `feature:*`, `core:ui` | Every `Screen` state × light/dark; run in CI, PNGs committed under `src/test/snapshots` |
 | Compose UI (JVM) | `createComposeRule` + Robolectric | `feature:*` | Interaction-heavy screens (composer, code entry, swipe) |
 | Instrumented | Espresso/Compose on emulator, test DC | `:app` `androidTest` | Smoke: launch → login on test DC → open a chat (nightly, not per PR) |
+| Memory, on a phone | `Debug.getPss()` around the code | `core:data` `androidTest` | The edited photo's export (`PhotoExportMemoryTest`, run by `tools/benchmark/photo_editor.py`); `check` only compiles it |
 | Macrobenchmark | `benchmark/` | release build | Startup, chat-list scroll, conversation scroll; generates Baseline Profile |
 | Static | ktlint, detekt (+ `PingogramHardcodedToken`, `PingogramMotionDefault`, the banned names below), Android Lint (`abortOnError = true`, `warningsAsErrors = true`) | all | Every PR |
 

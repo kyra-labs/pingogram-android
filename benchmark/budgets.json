@@ -37,5 +37,22 @@
   },
   "SendMessageBenchmark.*CompilationNone": {
     "sendMessageSumMs.median": 55
+  },
+  "PhotoEditorBenchmark.openBaselineProfile": {
+    "openPhotoEditorSumMs.median": 200
+  },
+  "PhotoEditorBenchmark.openCompilationNone": {
+    "openPhotoEditorSumMs.median": 300
+  },
+  "PhotoEditorBenchmark.drawBaselineProfile": {
+    "frameDurationCpuMs.over32msFrames": 0,
+    "frameOverrunMs.stutterPercent": 0.5
+  },
+  "PhotoEditorBenchmark.drawCompilationNone": {
+    "frameDurationCpuMs.over32msFrames": 5,
+    "frameOverrunMs.stutterPercent": 0.5
+  },
+  "PhotoExportMemoryTest.*": {
+    "photoExportRisePssKb.median": 102400
   }
 }

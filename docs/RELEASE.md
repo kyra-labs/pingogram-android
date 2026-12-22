@@ -126,8 +126,9 @@ third-party action sees them. Telethon and cryptg are pinned with their hashes i
 
    ```bash
    ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true \
-     -Pandroid.testInstrumentationRunnerArguments.notClass=dev.kyralabs.pingogram.benchmark.BaselineProfileGenerator
+     -Pandroid.testInstrumentationRunnerArguments.notClass=dev.kyralabs.pingogram.benchmark.BaselineProfileGenerator,dev.kyralabs.pingogram.benchmark.PhotoEditorBenchmark
    python3 tools/benchmark/compare.py benchmark/build/outputs/connected_android_test_additional_output/
+   python3 tools/benchmark/photo_editor.py
    ```
 
    The benchmarks leave the app compiled as the last of them ran it, so compile it as users get it before reading its

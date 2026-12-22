@@ -19,6 +19,9 @@ on every pull request (§8).
 | Conversation scroll (10k messages, mixed media) | stutter ≤ 0.5% (frames > 16 ms late; ADR 0042); frame CPU P90 reported (ADR 0051) | stutter ≤ 0.5% | same |
 | Open chat (tap → first messages visible) | ≤ 150 ms with cached history | ≤ 250 ms | `OpenChatBenchmark`: `TraceSectionMetric("openChat")`, an async section from the tap in the chat list (`:app`) to the frame after the first messages (`feature:chat`) |
 | Send text message (tap → bubble shown) | ≤ 50 ms (optimistic) | ≤ 55 ms | `SendMessageBenchmark`: `TraceSectionMetric("sendMessage")`, an async section from the composer's send (`feature:chat`'s `ChatComposer`) to the frame after the bubble on its way shows (`SendMessageTraceEffect`), sending to Saved Messages and deleting each message after |
+| Open the photo editor (tap "Edit" → the photo drawn) | ≤ 200 ms (proposed, `docs/adr/0054-photo-editor.md`) | ≤ 300 ms (proposed) | `PhotoEditorBenchmark`: `TraceSectionMetric("openPhotoEditor")`, an async section from the tap in the attach preview (`feature:chat`) to the frame after the photo (`feature:media`'s `PhotoEditorTraceEffect`), §9 |
+| Draw 20 strokes in the photo editor | 0 frames > 32 ms, stutter ≤ 0.5% (proposed) | ≤ 5 frames > 32 ms, stutter ≤ 0.5% (proposed) | `PhotoEditorBenchmark` (frame timing), §9 |
+| Memory, exporting an edited 50 MP photo without compression | ≤ 100 MB PSS above rest at its peak (proposed) | same: bitmaps, however the code is compiled | `PhotoExportMemoryTest`, the writer called in a test app of its own, §9 |
 | Memory, chat list idle | ≤ 120 MB PSS | — | `ChatListIdleMemoryBenchmark` (`dumpsys meminfo` on the chat list left idle, §9), on the owner's phone before each release |
 | Memory, 10k-message media chat | ≤ 250 MB PSS; no OOM at 2× font scale | — | `dumpsys meminfo` on the owner's phone before each release |
 | APK size (arm64-v8a) | ≤ 53 MB; universal ≤ 128 MB (raised from 35 / 60 MB for the call engine by the owner, 2026-10-22, `docs/adr/0015-call-media-engine.md`; set from the APKs with voice chats at their size plus a small margin, owner 2026-10-23, `docs/adr/0023-group-voice-chats-and-live-streams.md`; raised by 1 and 2 MB for TDLib 1.8.70 by the owner, 2026-11-11, `docs/adr/0038-apk-budget-for-tdlib-1-8-70.md`; raised by 2 and 3 MB for the features after v2.3.0 by the owner, 2026-11-20, `docs/adr/0040-apk-budget-after-v2-3-0.md`) | — | CI on every pull request and release (§8) |
@@ -686,8 +689,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `./gradlew :app:generateBaselineProfile -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
   -Pandroid.testInstrumentationRunnerArguments.class=dev.kyralabs.pingogram.benchmark.BaselineProfileGenerator`, and
   `./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
-  -Pandroid.testInstrumentationRunnerArguments.notClass=dev.kyralabs.pingogram.benchmark.BaselineProfileGenerator`
-  (one line each). Results: `benchmark/build/outputs/connected_android_test_additional_output/`.
+  -Pandroid.testInstrumentationRunnerArguments.notClass=dev.kyralabs.pingogram.benchmark.BaselineProfileGenerator,dev.kyralabs.pingogram.benchmark.PhotoEditorBenchmark`
+  (one line each; `PhotoEditorBenchmark` has a script of its own, below). Results: `benchmark/build/outputs/connected_android_test_additional_output/`.
 - `SendMessageBenchmark` sends 10 texts to Saved Messages ("Pingogram benchmark" and a number) per compilation
   mode and deletes each once its bubble shows, through its actions, so Saved Messages is left as it was; the other
   devices of the account see them come and go. To run it alone, in PowerShell from the repository (each `-P` quoted,
@@ -700,6 +703,28 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 
   Send back the `*-benchmarkData.json` file under that folder and what `compare.py` printed. The budget is
   `sendMessageSumMs.median` ≤ 50 ms (`benchmark/budgets.json`).
+- The photo editor (`docs/adr/0054-photo-editor.md` §6) is measured on a 50-megapixel photo of our own, which
+  `tools/benchmark/photo_editor.py` draws (8160 × 6120, about 12 MB), puts on the phone and removes again, also when a
+  run fails or is stopped with Ctrl+C. In PowerShell, from the repository, with the phone unlocked:
+
+  ```powershell
+  py tools\benchmark\photo_editor.py
+  ```
+
+  It runs two tests, then `compare.py` on their results; send back the `*-benchmarkData.json` files it names.
+  - `PhotoEditorBenchmark` (the app, signed in and in English) measures the editor opening and 20 strokes drawn, per
+    compilation mode. **It sends nothing** and opens no chat but Saved Messages. The benchmark's own APK shares the
+    photo with Pingogram as any app can, so Android's photo picker never shows; Pingogram's share sheet lists the
+    chats, the journey picks Saved Messages alone, and "Open chat" puts the photo in the attach preview, unsent. "Edit"
+    opens the editor. Each iteration ends, outside its trace, with "Discard" and "Remove", which deletes the app's copy
+    of the photo and closes the preview. The app needed no test hook for it.
+  - `PhotoExportMemoryTest` (`core:data`'s own test app, which Gradle installs and uninstalls) measures the export. In
+    Pingogram it runs as the photo is sent, so the test calls `PhotoEditWriter` itself, with the size and quality of an
+    edited original, and samples its process's PSS meanwhile: `photoExportRisePssKb` is the peak above the rest before
+    it. Pingogram does not run for it.
+  - A run stopped in the middle, with Ctrl+C or the cable, can leave the photo waiting in Saved Messages' attach
+    preview, unsent: remove it there, or the app deletes its copy after 7 days. With the phone unplugged the script
+    cannot remove its own file either: it says so and prints the command that does.
 - Two versions on the account and database already on the phone, to tell the code's share of a slower start from the
   database's growth (for instance v2.3.0 against v2.5.0), with `tools/benchmark/compare-versions.ps1` on Windows:
 
