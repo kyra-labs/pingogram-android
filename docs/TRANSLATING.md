@@ -11,7 +11,9 @@ machine-translated into the repository.
   components (what everyone sees first), then the others.
 - Keep every placeholder as it is: `%1$s`, `%2$d` and the like are names, counts and dates that the app fills in. Their
   numbers say which is which, so a sentence can put them in any order.
-- Plurals: fill in every form Weblate asks for (Arabic has six, Polish four); the app picks the right one.
+- Plurals: fill in every form Weblate asks for (Arabic has six, Polish four); the app picks the right one. Keep the
+  number in each of them, "one" too: many languages use it for other numbers than 1 as well. Where the app leaves the
+  number out for a single thing ("Every hour"), that text is a string of its own, whose name ends in `_one`.
 - The comments above strings say where they show and what a placeholder holds. Ask in the string's comment thread on
   Weblate when something is unclear.
 - Keep the app's tone: plain, friendly, short. "Telegram" stays as it is; "Pingogram" too, and is not translated.
@@ -38,11 +40,17 @@ Every user-visible text is a string resource in its module's `res/values/strings
   of a screen reader's description are joined with `core:ui`'s `spokenList` (`list_separator`, which languages
   translate).
 - **Positional placeholders** (`%1$s`, `%2$d`), even when there is one, so translations can reorder them.
-- **Plurals** (`<plurals>`) for every count, with `one` and `other` in English; never `if (count == 1)`. Every item
-  includes the count's placeholder, even where a screen draws the number on its own: in Russian, Arabic and others,
-  `one` and `few` cover several numbers (1, 21, 31…), so a form without the number is wrong there and fails Lint's
-  `ImpliedQuantity`. To draw the count apart (large, say), split the formatted sentence at it, as the Privacy checkup
-  card does (`CountSentence`).
+- **Plurals** (`<plurals>`) for every count, with `one` and `other` in English. Every item includes the count's
+  placeholder, even where a screen draws the number on its own: in Portuguese, Russian, Arabic and others, `one` and
+  `few` cover several numbers (0, 1, 21, 31…), so a form without the number is wrong there and fails Lint's
+  `ImpliedQuantity`. `checkPluralNumbers`, part of `./gradlew check`, fails on an English form without a placeholder;
+  it can't tell what a `%1$s` holds, so a form whose only placeholder is a size or a name is yours to catch. To draw
+  the count apart (large, say), split the formatted sentence at it, as the Privacy checkup card does (`core:ui`'s
+  `splitAtCount`).
+- **A text that leaves the number out** for a single thing ("Every hour", but "Every 2 hours") is a string of its own,
+  named after the plural with `_one` and shown when the count is exactly 1. It stands next to the plural, whose forms
+  all have the number ("Every %1$d hour"), and `core:ui`'s `countStringResource` picks between them. A text that never
+  shows the number ("this channel", "these channels") is two plain strings, for one and for several.
 - **Translator comments** (`<!-- … -->` above a string or a group) where a string is ambiguous: where it shows, what
   each placeholder holds, how long it may be.
 - **No `<string-array>` in a `strings*.xml` file**: Weblate does not support them. Each item is its own string, and the
