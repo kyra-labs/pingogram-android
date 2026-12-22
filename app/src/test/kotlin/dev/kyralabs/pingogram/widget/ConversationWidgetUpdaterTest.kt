@@ -169,6 +169,24 @@ class ConversationWidgetUpdaterTest {
     }
 
     @Test
+    fun `the count goes once TDLib counts the chat as read`() =
+        runTest {
+            history()
+            val updater = updater(FakeWidgets(KEY))
+            chat()
+            runCurrent()
+            settle()
+            assertEquals(2, (updater.currentContent(KEY) as ConversationContent.Chat).unreadCount)
+
+            // As for a forum whose topics are all read (ForumReads in core:data).
+            client.emit(TdApi.UpdateChatReadInbox(ALICE, 3, 0))
+            runCurrent()
+            settle()
+
+            assertEquals(0, (updater.currentContent(KEY) as ConversationContent.Chat).unreadCount)
+        }
+
+    @Test
     fun `shows the chat's newest messages, oldest first, and redraws the widget`() =
         runTest {
             history()
