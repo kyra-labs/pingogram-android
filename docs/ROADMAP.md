@@ -325,8 +325,9 @@ The rest of the review of 2026-11-23, in this order:
 - [x] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
   rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
   reporter without work per scroll frame (it reports exactly what it does today)
-- [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
-  allocations, QR scanning cropped to its frame
+- [x] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
+  allocations, QR scanning cropped to its frame. On the S24 Ultra on 2026-12-22 none was slow, so nothing is changed
+  (`docs/PERFORMANCE.md` §9, "Measure first")
 - [x] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
   warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143).
   `main.awaitSettings` on a warm start in v2.8.0: 1.8 ms with the profile, 3.1 ms without, against 55.7 and 56.1 ms

@@ -225,9 +225,11 @@
     <string name="new_story_a11y_preparing">Adding a photo or video</string>
     <!-- Under the picked items; Pingogram never asks for the storage permission. -->
     <plurals name="new_story_picker_note">
-        <item quantity="one">Picked with Android\'s photo picker. Pingogram can only see this item.</item>
+        <item quantity="one">Picked with Android\'s photo picker. Pingogram can only see this %1$d item.</item>
         <item quantity="other">Picked with Android\'s photo picker. Pingogram can only see these %1$d items.</item>
     </plurals>
+    <!-- Exactly one picked item; every other count uses new_story_picker_note. -->
+    <string name="new_story_picker_note_one">Picked with Android\'s photo picker. Pingogram can only see this item.</string>
     <string name="new_story_not_postable">Only photos and videos can go into a story</string>
     <string name="new_story_no_picker">No app on this device can pick photos</string>
     <string name="new_story_no_camera_app">No camera app on this device can take a photo</string>
