@@ -471,10 +471,11 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 - [x] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
   (2026-12-12)
 - [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
-- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap (done
-  2026-12-12); a proxy indicator in the Chats header while a proxy is on, opening the list, if the owner approves its
-  design (#1393, #1397)
-- [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
+- [x] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap
+  (2026-12-12); a proxy button in the Chats header while a proxy is on, opening the list (#1652, 2026-12-20) (#1393,
+  #1397)
+- [x] Mentions & replies: a long press on its header button marks every mention read (#1573, 2026-12-14)
+  (#1397)
 - [x] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010) (2026-12-13)
 - [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
 
@@ -482,8 +483,9 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 
 Scheduled by the owner on 2026-12-20.
 
-- [ ] A photo editor before sending: crop, rotate and draw, from the attach preview and the story composer
-  (#1263, `docs/adr/0054-photo-editor.md`, proposed); video trimming is a later step
+- [x] A photo editor before sending: crop, rotate, flip and draw, from the attach preview and the story composer
+  (#1263, `docs/adr/0054-photo-editor.md`) (2026-12-22); its budgets were met on the S24 Ultra the same day
+  (`docs/PERFORMANCE.md` §9). Video trimming, text and stickers are later steps
 
 ## Later
 

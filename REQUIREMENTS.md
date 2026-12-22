@@ -146,7 +146,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   documents, locations, contacts, polls, dice, service messages.
 - FR-C5 Must: Composer: multi-line text, formatting menu, attach sheet (gallery via Photo
   Picker, file, camera, location, contact, poll), voice record (hold), emoji & sticker panel,
-  send-as (channels), silent send, schedule send, reply/edit bar, draft sync.
+  send-as (channels), silent send, schedule send, reply/edit bar, draft sync. A picked photo can be cropped, turned,
+  flipped and drawn on before it is sent or posted to a story (owner decision 2026-12-20,
+  `docs/adr/0054-photo-editor.md`).
 - FR-C6 Must: Message actions on long-press, in a menu anchored to the lifted message (a bottom sheet with
   TalkBack or in short windows): reply, copy, forward, edit, pin, delete (for me / for all), select, report,
   save to downloads, react.
