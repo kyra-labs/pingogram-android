@@ -2,7 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
-import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -220,7 +220,7 @@ sealed interface ChatEffect {
     data class OpenPhotoEditor(
         val path: String,
         val requestKey: String,
-        val previous: PhotoEdit?,
+        val previous: SavedPhotoEdit?,
     ) : ChatEffect {
         override fun toString() = "OpenPhotoEditor(…)"
     }

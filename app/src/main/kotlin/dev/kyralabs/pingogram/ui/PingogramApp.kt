@@ -46,7 +46,7 @@ import dev.kyralabs.pingogram.MainActivityUiState
 import dev.kyralabs.pingogram.PageToOpen
 import dev.kyralabs.pingogram.account.AccountMenuSource
 import dev.kyralabs.pingogram.core.domain.model.SettingsPage
-import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.navigation.ChatRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
@@ -230,8 +230,8 @@ fun PingogramApp(
     // The attach preview's "Edit" (docs/adr/0054-photo-editor.md §3).
     val openPhotoEditor =
         remember(navController) {
-            { path: String, requestKey: String, previous: PhotoEdit? ->
-                navController.navigateToPhotoEditor(path, requestKey, previous?.let(PhotoEditBundle::write))
+            { path: String, requestKey: String, previous: SavedPhotoEdit? ->
+                navController.navigateToPhotoEditor(path, requestKey, previous?.let(PhotoEditBundle::writeSaved))
             }
         }
     // What plays (NA-01): its pill on the tabs, above the floating bar or at the bottom of a pane beside the rail.

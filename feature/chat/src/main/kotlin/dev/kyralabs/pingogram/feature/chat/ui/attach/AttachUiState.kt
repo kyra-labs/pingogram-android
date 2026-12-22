@@ -7,7 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserType
-import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
@@ -122,13 +122,13 @@ sealed interface PreviewItem {
         val attachment: Attachment,
         val edited: EditedPhoto? = null,
         val isApplying: Boolean = false,
-        val unapplied: PhotoEdit? = null,
+        val unapplied: SavedPhotoEdit? = null,
     ) : PreviewItem {
         /** The photo the editor opens on: the unedited copy; null for what is not a photo. */
         val unedited: Attachment.Photo? get() = edited?.source ?: attachment as? Attachment.Photo
 
         /** The edit the editor opens with: the last one handed back; null for a photo never edited. */
-        val lastEdit: PhotoEdit? get() = unapplied ?: edited?.edit
+        val lastEdit: SavedPhotoEdit? get() = unapplied ?: edited?.edit
     }
 }
 
@@ -140,7 +140,7 @@ internal val PreviewItem.isBusy: Boolean
 @Immutable
 data class EditedPhoto(
     val source: Attachment.Photo,
-    val edit: PhotoEdit,
+    val edit: SavedPhotoEdit,
 )
 
 /**

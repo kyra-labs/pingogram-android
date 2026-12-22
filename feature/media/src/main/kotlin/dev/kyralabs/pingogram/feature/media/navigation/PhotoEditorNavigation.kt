@@ -24,7 +24,7 @@ fun NavGraphBuilder.photoEditorScreen(
         val key = PhotoEditBundle.resultKey(entry.toRoute<PhotoEditorRoute>().requestKey)
         PhotoEditor(
             started = entry.savedStateHandle.get<Bundle>(PhotoEditBundle.START_KEY),
-            onDone = { onDone(key, PhotoEditBundle.write(it)) },
+            onDone = { onDone(key, PhotoEditBundle.writeSaved(it)) },
             onClose = onClose,
         )
     }

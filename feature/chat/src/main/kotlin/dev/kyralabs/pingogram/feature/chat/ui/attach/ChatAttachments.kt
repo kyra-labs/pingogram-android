@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.attach
 
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.domain.model.Animation
@@ -14,6 +15,7 @@ import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
@@ -264,7 +266,7 @@ internal class ChatAttachments(
      */
     fun photoEdited(
         requestKey: String,
-        edit: PhotoEdit,
+        edit: SavedPhotoEdit,
     ) {
         val draft = mutablePreview.value?.takeIf { it.editing == requestKey } ?: return
         setPreview(draft.copy(editing = null))
@@ -273,19 +275,20 @@ internal class ChatAttachments(
         val source = item?.unedited
         if (item == null || source == null) return
         when {
-            // What the photo shows already: PhotoEdit() is the unedited photo.
-            edit == (item.edited?.edit ?: PhotoEdit()) -> {
+            // What the photo shows already.
+            edit == (item.edited?.edit ?: UNEDITED) -> {
                 replace(item.key) { it.copy(unapplied = null) }
             }
 
-            edit.isIdentity -> {
+            edit == UNEDITED -> {
                 repository.discard(listOf(item.attachment))
                 replace(item.key) { PreviewItem.Ready(it.key, source) }
             }
 
             else -> {
+                val room = draft.items.editsRoom()
                 replace(item.key) { it.copy(isApplying = true, unapplied = edit) }
-                track(scope.launch { applied(item.key, source, edit, repository.edit(source, edit)) })
+                track(scope.launch { apply(item.key, source, edit, room) })
             }
         }
     }
@@ -334,7 +337,7 @@ internal class ChatAttachments(
                 if (edit == null) {
                     repository.prepare(uri, AttachmentKind.Original)
                 } else {
-                    repository.prepare(uri, AttachmentKind.Original, edit)
+                    withEdit(edit) { repository.prepare(uri, AttachmentKind.Original, it) }
                 }
             when (val original = prepared) {
                 is Outcome.Success -> original.value.also { repository.discard(listOf(compressed)) }
@@ -622,6 +625,31 @@ internal class ChatAttachments(
     }
 
     /**
+     * Applies [edit] to [source], photo item [key]'s unedited copy ([applied]), once it is kept as the saved state can
+     * hold it: in a file when it takes more than [room] bytes.
+     */
+    private suspend fun apply(
+        key: Long,
+        source: Attachment.Photo,
+        edit: SavedPhotoEdit,
+        room: Int,
+    ) {
+        val kept = if (edit is SavedPhotoEdit.Whole) repository.savedEdit(source.path, edit.edit, room) else edit
+        replace(key) { it.copy(unapplied = kept) }
+        applied(key, source, kept, withEdit(kept) { repository.edit(source, it) })
+    }
+
+    /** What [use] makes of the edit [saved] keeps, read from its file if it is in one; without it, it fails. */
+    private suspend inline fun <T> withEdit(
+        saved: SavedPhotoEdit,
+        use: (PhotoEdit) -> Outcome<T>,
+    ): Outcome<T> =
+        when (val edit = repository.readEdit(saved)) {
+            is Outcome.Success -> use(edit.value)
+            is Outcome.Failure -> Outcome.Failure(DomainError.PhotoEditFailed)
+        }
+
+    /**
      * [edit] was applied to [source], photo item [key]'s unedited copy, as [result]: the item shows the new photo,
      * the one it showed deleted, or it shows as it was with a snackbar, [edit] still its [PreviewItem.Ready.unapplied].
      * A removed item, or a closed preview, deletes the new photo instead, and says nothing of a failure: removing it
@@ -630,7 +658,7 @@ internal class ChatAttachments(
     private fun applied(
         key: Long,
         source: Attachment.Photo,
-        edit: PhotoEdit,
+        edit: SavedPhotoEdit,
         result: Outcome<Attachment.Photo>,
     ) {
         val item = mutablePreview.value?.ready(key)
@@ -726,6 +754,9 @@ internal class ChatAttachments(
 
         /** The request key of the photo editor opened on a photo of the preview, for process death. */
         const val KEY_EDITING = "chat.attachEditing"
+
+        /** The edit that changes nothing, of the unedited photo. */
+        val UNEDITED = SavedPhotoEdit.Whole(PhotoEdit())
 
         /** What the photo editor's request key starts with, before the path of the photo it opened on. */
         const val EDIT_REQUEST_PREFIX = "attach:"

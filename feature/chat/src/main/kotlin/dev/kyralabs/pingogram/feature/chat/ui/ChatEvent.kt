@@ -4,7 +4,7 @@ import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.DeviceLocation
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
-import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.ui.text.MentionTarget
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ContentGrant
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ReceivedRoute
@@ -280,7 +280,7 @@ sealed interface ChatEvent {
     /** The photo editor opened with [requestKey] ([ChatEffect.OpenPhotoEditor]) handed back [edit]. */
     data class PhotoEdited(
         val requestKey: String,
-        val edit: PhotoEdit,
+        val edit: SavedPhotoEdit,
     ) : ChatEvent
 
     /** The preview was dismissed: nothing is sent. */

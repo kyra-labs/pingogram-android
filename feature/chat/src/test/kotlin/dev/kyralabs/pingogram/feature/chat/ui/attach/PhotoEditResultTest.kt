@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditBundle
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
@@ -34,33 +35,33 @@ class PhotoEditResultTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val results = SavedStateHandle()
-    private val handed = mutableListOf<PhotoEdit>()
+    private val handed = mutableListOf<SavedPhotoEdit>()
     private var editing by mutableStateOf<String?>(REQUEST)
 
     @Test
     fun `a photo edited again in the same preview hands over its second edit too`() {
         // As the view model does: no editor is open once one handed its edit back.
         listen { editing = null }
-        editorHandsBack(PhotoEditBundle.write(TURNED))
+        editorHandsBack(PhotoEditBundle.writeSaved(TURNED))
         assertEquals(listOf(TURNED), handed)
         assertNull(results.get<Bundle>(KEY))
 
         editing = REQUEST
         composeRule.waitForIdle()
         assertEquals("the first edit is not heard twice", listOf(TURNED), handed)
-        editorHandsBack(PhotoEditBundle.write(FLIPPED))
+        editorHandsBack(PhotoEditBundle.writeSaved(IN_FILE))
 
-        assertEquals(listOf(TURNED, FLIPPED), handed)
+        assertEquals(listOf(TURNED, IN_FILE), handed)
         assertNull(results.get<Bundle>(KEY))
     }
 
     @Test
     fun `each edit is heard while the same request stays open`() {
         listen()
-        editorHandsBack(PhotoEditBundle.write(TURNED))
-        editorHandsBack(PhotoEditBundle.write(FLIPPED))
+        editorHandsBack(PhotoEditBundle.writeSaved(TURNED))
+        editorHandsBack(PhotoEditBundle.writeSaved(IN_FILE))
 
-        assertEquals(listOf(TURNED, FLIPPED), handed)
+        assertEquals(listOf(TURNED, IN_FILE), handed)
     }
 
     @Test
@@ -68,9 +69,9 @@ class PhotoEditResultTest {
         listen()
         editorHandsBack(Bundle())
         assertNull(results.get<Bundle>(KEY))
-        assertEquals(emptyList<PhotoEdit>(), handed)
+        assertEquals(emptyList<SavedPhotoEdit>(), handed)
 
-        editorHandsBack(PhotoEditBundle.write(TURNED))
+        editorHandsBack(PhotoEditBundle.writeSaved(TURNED))
 
         assertEquals(listOf(TURNED), handed)
     }
@@ -96,7 +97,7 @@ class PhotoEditResultTest {
     private companion object {
         const val REQUEST = "attach:/cache/uploads/a/photo.jpg"
         val KEY = PhotoEditBundle.resultKey(REQUEST)
-        val TURNED = PhotoEdit(quarterTurns = 1)
-        val FLIPPED = PhotoEdit(flipped = true)
+        val TURNED = SavedPhotoEdit.Whole(PhotoEdit(quarterTurns = 1))
+        val IN_FILE = SavedPhotoEdit.InFile("/cache/uploads/a/edit1.bin")
     }
 }

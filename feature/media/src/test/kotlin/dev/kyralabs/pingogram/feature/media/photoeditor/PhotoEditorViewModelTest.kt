@@ -7,10 +7,12 @@ import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
 import dev.kyralabs.pingogram.core.testing.FakePhotoDrawingRepository
 import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditBundle
+import dev.kyralabs.pingogram.feature.media.storypost.FakeAttachmentRepository
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CompletableDeferred
@@ -35,6 +37,7 @@ import org.robolectric.Shadows.shadowOf
 class PhotoEditorViewModelTest {
     private val handle = SavedStateHandle()
     private val drawings = FakePhotoDrawingRepository()
+    private val attachments = FakeAttachmentRepository()
     private val viewModel = editor()
 
     @Test
@@ -135,7 +138,7 @@ class PhotoEditorViewModelTest {
             viewModel.onEvent(PhotoEditorEvent.Cropped(FRAME))
             viewModel.onEvent(PhotoEditorEvent.Done)
 
-            assertEquals(PhotoEditorEffect.Finish(PhotoEdit(crop = FRAME)), viewModel.effects.first())
+            assertEquals(PhotoEditorEffect.Finish(CROPPED), viewModel.effects.first())
         }
 
     @Test
@@ -290,7 +293,7 @@ class PhotoEditorViewModelTest {
             viewModel.onEvent(PhotoEditorEvent.Discard)
             viewModel.onEvent(PhotoEditorEvent.Close)
 
-            assertEquals(PhotoEditorEffect.Finish(PhotoEdit(crop = FRAME)), viewModel.effects.first())
+            assertEquals(PhotoEditorEffect.Finish(CROPPED), viewModel.effects.first())
             assertNull(withTimeoutOrNull(1_000) { viewModel.effects.first() })
             // The changes are not asked about while the editor goes.
             assertFalse(viewModel.uiState.value.discarding)
@@ -315,7 +318,7 @@ class PhotoEditorViewModelTest {
             } finally {
                 parcel.recycle()
             }
-        val after = PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), restored, drawings, null).uiState.value
+        val after = editor(handle = restored).uiState.value
 
         assertEquals(before.copy(sourceAspect = null), after)
         assertTrue(after.canRedo)
@@ -347,10 +350,65 @@ class PhotoEditorViewModelTest {
         assertTrue(savedSize(handle) + startedSize <= PhotoEditorSaving.BUDGET)
     }
 
+    @Test
+    fun `an edit too long for its opener's saved state is handed over in a file, and opens from it`() =
+        runTest {
+            val editor = editor()
+            repeat(LONG_DRAWING) { editor.onEvent(PhotoEditorEvent.Drew(longLine(it, pairs = 100))) }
+            val drawn = editor.uiState.value.edit
+            editor.onEvent(PhotoEditorEvent.Done)
+            idle()
+
+            val handed = (editor.effects.first() as PhotoEditorEffect.Finish).edit
+            assertEquals(drawn, attachments.editFiles[(handed as SavedPhotoEdit.InFile).path])
+
+            val again = editor(PhotoEditBundle.writeSaved(handed), SavedStateHandle())
+            idle()
+            assertEquals(drawn, again.uiState.value.edit)
+            assertFalse(again.uiState.value.changed || again.uiState.value.canUndo)
+
+            // Unchanged, it goes back as it came, not into another file.
+            again.onEvent(PhotoEditorEvent.Done)
+            idle()
+            assertEquals(PhotoEditorEffect.Finish(handed), again.effects.first())
+            assertEquals(1, attachments.editFiles.size)
+        }
+
+    @Test
+    fun `an editor whose previous edit's file is gone opens on the photo itself`() =
+        runTest {
+            val editor = editor(PhotoEditBundle.writeSaved(SavedPhotoEdit.InFile("/uploads/1/gone.bin")))
+            idle()
+            assertEquals(PhotoEdit(), editor.uiState.value.edit)
+
+            editor.onEvent(PhotoEditorEvent.Done)
+            idle()
+            assertEquals(PhotoEditorEffect.Finish(SavedPhotoEdit.Whole(PhotoEdit())), editor.effects.first())
+        }
+
+    @Test
+    fun `after a process death, an editor that opened from a file knows what changed since`() {
+        attachments.editFiles[IN_FILE.path] = PhotoEdit(quarterTurns = 1)
+        val started = PhotoEditBundle.writeSaved(IN_FILE)
+        editor(started).let {
+            idle()
+            it.onEvent(PhotoEditorEvent.Rotate)
+        }
+
+        val restored = editor(started)
+        idle()
+        assertEquals(PhotoEdit(quarterTurns = 2), restored.uiState.value.edit)
+        assertTrue(restored.uiState.value.changed)
+        restored.onEvent(PhotoEditorEvent.Undo)
+        assertFalse(restored.uiState.value.changed)
+    }
+
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private fun editor(started: Bundle? = null) =
-        PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), handle, drawings, started)
+    private fun editor(
+        started: Bundle? = null,
+        handle: SavedStateHandle = this.handle,
+    ) = PhotoEditorViewModel(PhotoEditorRoute(PATH, "attach-1"), handle, drawings, attachments, started)
 
     private fun assertCrop(
         expected: CropRect,
@@ -367,8 +425,10 @@ class PhotoEditorViewModelTest {
             PhotoStroke(StrokeTool.Marker, color = -256, width = 0.03f, points = floatArrayOf(0.1f, 0.1f, 0.5f, 0.6f))
         val DOT = PhotoStroke(StrokeTool.Pen, color = -1, width = 0.01f, points = floatArrayOf(0.4f, 0.4f))
         const val PATH = "/uploads/1/photo.jpg"
+        val IN_FILE = SavedPhotoEdit.InFile("/uploads/1/edit1.bin")
         const val TOLERANCE = 1e-4f
         const val LONG_DRAWING = 80
         val FRAME = CropRect(0.1f, 0.2f, 0.8f, 0.9f)
+        val CROPPED = SavedPhotoEdit.Whole(PhotoEdit(crop = FRAME))
     }
 }

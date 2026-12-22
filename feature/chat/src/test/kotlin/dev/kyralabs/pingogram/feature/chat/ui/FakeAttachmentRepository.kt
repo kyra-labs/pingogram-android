@@ -121,15 +121,16 @@ class FakeAttachmentRepository : AttachmentRepository {
         return onEdit(photo, edit)
     }
 
-    /** The edits kept in files, by path. */
+    /** The edits kept in files, by path; with [editFilesFail] none can be written. */
     val editFiles = mutableMapOf<String, PhotoEdit>()
+    var editFilesFail = false
 
     override suspend fun savedEdit(
         photoPath: String,
         edit: PhotoEdit,
         room: Int,
     ): SavedPhotoEdit {
-        if (edit.savedSize <= room) return SavedPhotoEdit.Whole(edit)
+        if (edit.savedSize <= room || editFilesFail) return SavedPhotoEdit.Whole(edit)
         return SavedPhotoEdit.InFile("$photoPath.edit${editFiles.size}").also { editFiles[it.path] = edit }
     }
 

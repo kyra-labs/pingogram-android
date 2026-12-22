@@ -4,13 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.savedSize
 
 // The attach preview in a SavedStateHandle, which keeps only Bundle types, for process death (the poll form:
 // PollSaving.kt; the checklist form: ChecklistSaving.kt): each attachment as one string of its fields, separated by a
 // NUL character, which neither paths nor the cleaned file names of copies hold. Attachments still being prepared are
-// not kept: their picker's read grant does not survive. An edited photo keeps its unedited copy and its edit
-// (SavedEdits) beside it, and any photo the edit not applied to it, as long as the edits' lines take at most
-// EDITS_ROOM bytes in all; past that, a photo stays as it was edited, and editing it again starts from it.
+// not kept: their picker's read grant does not survive. An edited photo keeps its unedited copy and its edit beside it,
+// and any photo the edit not applied to it: whole (SavedEdits) as long as the edits take at most EDITS_ROOM bytes in
+// all, past that by the path of their file (SavedPhotoEdit.InFile). An edit no file could be written for is not kept:
+// the photo stays as it was edited, and editing it again starts from it.
 
 /** Keeps the preview's [kind] and its ready [items], with their edits; nothing for no preview. */
 internal fun SavedStateHandle.savePreview(
@@ -18,14 +21,12 @@ internal fun SavedStateHandle.savePreview(
     items: List<PreviewItem>,
 ) {
     val ready = items.filterIsInstance<PreviewItem.Ready>()
+    val edits = ready.map { it.edited?.edit } + ready.map { it.unapplied }
     var room = EDITS_ROOM
-    val edits =
-        (ready.map { it.edited?.edit } + ready.map { it.unapplied }).map { edit ->
-            if (edit == null) return@map null
-            val size = edit.strokes.sumOf { it.points.size } * Float.SIZE_BYTES
-            if (size > room) return@map null
-            room -= size
-            edit
+    val whole =
+        edits.map { saved ->
+            val edit = (saved as? SavedPhotoEdit.Whole)?.edit?.takeIf { it.savedSize <= room }
+            edit?.also { room -= it.savedSize }
         }
     this[KEY_PREVIEW_KIND] = kind?.name
     this[KEY_PREVIEW_ITEMS] = ready.mapTo(ArrayList()) { it.attachment.saved() }
@@ -37,10 +38,18 @@ internal fun SavedStateHandle.savePreview(
                 ?.saved()
                 .orEmpty()
         }
-    val saved = SavedEdits.of(edits)
+    this[KEY_PREVIEW_EDIT_FILES] = edits.mapTo(ArrayList()) { (it as? SavedPhotoEdit.InFile)?.path.orEmpty() }
+    val saved = SavedEdits.of(whole)
     this[KEY_PREVIEW_EDIT_INTS] = saved.ints
     this[KEY_PREVIEW_EDIT_FLOATS] = saved.floats
 }
+
+/** How many bytes the edits of these items leave of [EDITS_ROOM], those in files taking none. */
+internal fun List<PreviewItem>.editsRoom(): Int =
+    EDITS_ROOM -
+        filterIsInstance<PreviewItem.Ready>()
+            .flatMap { listOf(it.edited?.edit, it.unapplied) }
+            .sumOf { (it as? SavedPhotoEdit.Whole)?.edit?.savedSize ?: 0 }
 
 /**
  * The preview [savePreview] kept: its kind and ready items, their keys their places in it; null when there was none
@@ -54,7 +63,13 @@ internal fun SavedStateHandle.restoredPreview(
     val sources = get<ArrayList<String>>(KEY_PREVIEW_SOURCES).orEmpty()
     val ints = get<IntArray>(KEY_PREVIEW_EDIT_INTS)
     val floats = get<FloatArray>(KEY_PREVIEW_EDIT_FLOATS)
-    val edits = if (ints != null && floats != null) SavedEdits(ints, floats).read(saved.size * 2) else emptyList()
+    val whole = if (ints != null && floats != null) SavedEdits(ints, floats).read(saved.size * 2) else emptyList()
+    val files = get<ArrayList<String>>(KEY_PREVIEW_EDIT_FILES).orEmpty()
+    val edits =
+        List(saved.size * 2) { index ->
+            val file = files.getOrNull(index)?.ifEmpty { null }
+            file?.let(SavedPhotoEdit::InFile) ?: whole.getOrNull(index)?.let(SavedPhotoEdit::Whole)
+        }
     val items =
         saved.mapIndexedNotNull { index, string ->
             val attachment = restoredAttachment(string) ?: return@mapIndexedNotNull null
@@ -172,8 +187,9 @@ internal const val KEY_PREVIEW_SOURCES = "chat.attachSources"
 /** The edits of the preview's edited photos ([SavedEdits]), by item, for process death. */
 internal const val KEY_PREVIEW_EDIT_INTS = "chat.attachEditInts"
 internal const val KEY_PREVIEW_EDIT_FLOATS = "chat.attachEditFloats"
+internal const val KEY_PREVIEW_EDIT_FILES = "chat.attachEditFiles"
 
-/** How many bytes the lines of the preview's edits may take in its saved state, all photos together. */
+/** How many bytes the preview's whole edits may take in its saved state, all photos together. */
 internal const val EDITS_ROOM = 16 * 1024
 
 /** The file the camera app was asked to write a photo into, while it is open; for process death. */

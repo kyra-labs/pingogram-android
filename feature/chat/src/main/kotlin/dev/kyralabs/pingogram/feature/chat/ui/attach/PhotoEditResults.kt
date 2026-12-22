@@ -7,7 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.SavedStateHandle
-import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditorLauncher
 import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditBundle
 import kotlinx.coroutines.flow.filterNotNull
@@ -33,7 +33,7 @@ internal fun canEditPhotos(): Boolean =
 @Composable
 internal fun PhotoEditResult(
     requestKey: String?,
-    onEdited: (requestKey: String, edit: PhotoEdit) -> Unit,
+    onEdited: (requestKey: String, edit: SavedPhotoEdit) -> Unit,
 ) {
     val results = LocalPhotoEditResults.current
     val currentOnEdited by rememberUpdatedState(onEdited)
@@ -42,7 +42,7 @@ internal fun PhotoEditResult(
         val key = PhotoEditBundle.resultKey(requestKey)
         results.getStateFlow<Bundle?>(key, null).filterNotNull().collect { bundle ->
             results[key] = null
-            PhotoEditBundle.read(bundle)?.let { currentOnEdited(requestKey, it) }
+            PhotoEditBundle.readSaved(bundle)?.let { currentOnEdited(requestKey, it) }
         }
     }
 }
