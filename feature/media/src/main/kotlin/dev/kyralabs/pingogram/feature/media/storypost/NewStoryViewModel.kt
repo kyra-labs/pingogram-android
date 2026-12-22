@@ -57,7 +57,7 @@ internal class NewStoryViewModel
         val effects: Flow<NewStoryEffect> = effectChannel.receiveAsFlow()
 
         /** The picked photos and videos, in their order. */
-        val picked: List<Attachment> get() = picks.items.value
+        val picked: List<Attachment> get() = picks.items.value.map { it.attachment }
 
         /** Set while TDLib may read the copies, from posting on: clearing the view model then leaves them. */
         private var handedOver = false
@@ -143,7 +143,7 @@ internal class NewStoryViewModel
         private fun post() {
             handedOver = true
             composer.post(
-                items = picks.items.value,
+                items = picked,
                 onPosted = { effectChannel.trySend(NewStoryEffect.Posted) },
                 onFailed = { error ->
                     handedOver = false
