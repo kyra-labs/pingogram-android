@@ -332,35 +332,31 @@ The rest of the review of 2026-11-23, in this order:
   `main.awaitSettings` on a warm start in v2.8.0: 1.8 ms with the profile, 3.1 ms without, against 55.7 and 56.1 ms
   in v2.5.0 (#994, #1049, #1108, #1496). Not the same span: since #1496 it ends once the settings are known, where
   v2.5.0's ended at the first composition and so held the activity's creation too
-- [ ] Warm start's time to full display back to v2.5.0's. Same-day runs on the S24 Ultra (2026-12-20, v2.5.0 → main
-  twice): 131.7 → 141.3 / 157.1 ms with the profile, 182.0 → 192.6 / 198.8 ms without. Time to initial display
-  (58.6 → 86.9 / 89.8 ms, 62.4 → 109.6 / 108.3 ms) compares unlike frames: v2.5.0's counted frame was nearly empty,
-  as `main.awaitSettings` held the shell back to a later frame, while main's holds the shell, which reaches the
-  screen at about the same moment in both. Checked since, each against main on the same day:
-  - The three offscreen layers that alpha forced (1440 × 187, 187 × 187 and 107 × 80 px; RenderThread's `flush layers`,
-    1.5 ms per warm start and 4.8 ms per cold one, none in v2.5.0) are gone (#1655). Time to full display did not move
-    measurably: warm trace median 123.4 → 122.9 ms.
-  - Composing the tabs' player pill only once something played (#1656, closed) saved 0.2–1.8 ms of composition,
-    layout and draw recording per start, inside the spread; time to full display did not move.
-  - Per start, v2.5.0 and main recorded back to back (2026-12-21): main's warm `activityResume` has a median of
-    3.0 ms against 4.1 ms, so the earlier +2.6 ms was a mean moved by one slow start. `Compose:onForgotten` runs under
-    `activityDestroy` in both builds, 15–50 ms after the start: the previous activity's composition, torn down because
-    `startup.sh` and Macrobenchmark start with `CLEAR_TASK`. `activityDestroy` is not longer on main (23.3 → 20.5 ms).
-  - Main-thread running time is 23.8 ms longer to the first frame on a warm start but 7.0 ms longer to
-    `reportFullyDrawn` (cold: 23.7 and 8.3 ms). Most of it moved: v2.5.0's `MainActivity` composed nothing until the
-    screen privacy setting arrived, then composed the shell in a recomposition, while main composes it in the first
-    traversal. That move is most of time to initial display's 12.5 ms.
-  - What main adds is composable code: `Compose:recompose` to `reportFullyDrawn` takes 7.5 ms more per warm start and
-    3.6 ms more per cold one, as its own time. Class verification, JIT, GC, locks and resource loads differ by about
-    1 ms at most, and both builds run on the prime core. Candidates from the code, not measured: the chat rows'
-    change animations (about six `AnimatedOnChange` wrappers per row, none in v2.5.0), the Loading-to-chats
-    crossfade that composes both while it fades, two more view models made in composition (`HeaderDownloadsViewModel`,
-    `EmojiStatusesViewModel`) and the covering panes' layer around the list. CPU sampling of both builds is to name it
-    first; composition tracing in the benchmark builds only if sampling cannot (the owner's decision of 2026-12-21).
-  - Cold starts only: `app.inject`'s own time is 4.1 → 16.7 ms. The account's update caches, made in it on the main
-    thread, went from 33 to 38; one of them, `ChatOpeningRecorder` (#1024), needs the chat lock repository, which
-    makes the passcode, app lock and locked chats stores there too, where v2.5.0 made them later. Cold starts also
-    wait about 31 ms more before the first frame, not yet broken down.
+- [ ] Warm start's time to full display back to v2.5.0's. What is left is about 6 ms per start of exceptions while the
+  navigation graph is built, waiting on
+  [Kotlin/kotlinx.serialization#3335](https://github.com/Kotlin/kotlinx.serialization/issues/3335): looking up the
+  serializer of an `object` route throws and catches one, and Navigation asks three times per route, inside the first
+  composition. By the code, v2.5.0 pays for them too, but after its first frame (70 such routes against 73). Measured on
+  the S24 Ultra on 2026-12-20 and 21:
+  - Time to full display, median of 10 starts, cold / warm in ms, 2026-12-21. First session: v2.5.0 232.4 / 114.8, main
+    `7f581b3d2` 252.9 / 133.5, #1688 242.1 / 128.2. Second: main `b2c46cdf3` 242.4 / 129.1, #1695 239.4 / 117.5 and
+    246.8 / 124.5 (the same build recorded twice). So main with #1695 is 3–10 ms behind v2.5.0 on a warm start and
+    7–14 ms on a cold one, while two runs of one build differ by 7 ms.
+  - Time to initial display does not compare: v2.5.0's first frame was nearly empty, main's holds the shell. That move
+    is most of the main thread's extra work before the first frame (67 → 92 ms per cold start, 23 → 50 per warm one).
+  - Exceptions before the first frame, sampled at 1 kHz: 0.4 ms per cold start on v2.5.0; 6.7 ms per cold and 9 ms per
+    warm start on main `7f581b3d2`. #1695 removed the shell's route checks' share (0.4 ms per start just before it);
+    the graph's 6–7 ms stay.
+  - Up to full display, `Compose:recompose` takes 7.5 ms more per warm start and 3.6 ms more per cold one than in
+    v2.5.0. The sampling results stop at the first frame, so they name no cause for it.
+  - `app.inject`'s own time, median per cold start: v2.5.0 4.2 ms, main 5.2 ms, 4.5 ms since the chat lock is fetched
+    only when a chat opens (#1688). The 16.7 ms seen before was mostly the main thread waiting for a CPU (12.5 ms).
+  - The main thread's time on the little cores (cpu0, cpu1), mean per warm start: v2.5.0 4.2–6.0 ms, main 6.8–7.8 ms,
+    #1695 2.5 ms. All but one of its stretches of 1 ms or more on cpu0 are the previous activity's teardown, 12–32 ms
+    after the start, which `CLEAR_TASK` in `startup.sh` and Macrobenchmark causes in every build. Cold starts: 0 ms.
+  - Ruled out: the start fades' offscreen layers (gone, #1655) and the tabs' player pill composed before anything played
+    (#1656, closed) did not move it; `activityResume` and `activityDestroy` are no longer than v2.5.0's; class
+    verification, JIT, GC, locks and resource loads differ by about 1 ms at most.
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):

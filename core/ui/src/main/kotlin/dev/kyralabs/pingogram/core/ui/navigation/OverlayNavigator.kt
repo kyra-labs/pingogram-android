@@ -322,6 +322,7 @@ private fun OverlayEntry(
     val pageShift = remember { MediaPageShift() }
     val started = rememberEnterStarted(gate, restored)
     val carriage = navigator.carriage(entry)
+    val sliced = remember { carriage != null }
     // A carried overlay never fades out: it stays as it is while its media flies back, from the composition that
     // pops it (its media is still away then, sent back right after), and is gone when the media has landed.
     val exitReleased = rememberExitReleased(visible) && carriage == null
@@ -363,7 +364,16 @@ private fun OverlayEntry(
                 LocalOverlayEnterGate provides gate,
                 LocalMediaPageShift provides pageShift,
             ) {
-                entry.LocalOwnersProvider(saveableStateHolder) { destination.content(scope, entry) }
+                // Carried in by its media's flight, its content is composed beside the flight's frames.
+                if (sliced) {
+                    SlicedContent {
+                        entry.LocalOwnersProvider(
+                            saveableStateHolder,
+                        ) { destination.content(scope, entry) }
+                    }
+                } else {
+                    entry.LocalOwnersProvider(saveableStateHolder) { destination.content(scope, entry) }
+                }
             }
         }
     }
