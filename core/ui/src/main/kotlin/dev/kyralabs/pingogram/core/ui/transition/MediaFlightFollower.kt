@@ -61,6 +61,19 @@ internal class MediaFlightFollower {
         }
     }
 
+    /**
+     * Draws what the bubble draws over its media on the flying media, over the frame the last [draw] followed: at its
+     * place in the media, scaled with it, at the opposite of the flight's own scrim (`MediaOriginOverlayNode`).
+     */
+    fun DrawScope.ride(flight: MediaFlight) {
+        val alpha = flight.ride
+        val bubble = flight.awayOrigin
+        if (alpha <= 0f || bubble == null || !flight.frame(frame)) return
+        translate(-origin.x, -origin.y) {
+            with(bubble) { ride(frame.origin, frame.visible, alpha) }
+        }
+    }
+
     /** Sets [path] to [visible] rounded by [radius]. */
     fun round(
         visible: MutableRect,

@@ -3,12 +3,13 @@ package dev.kyralabs.pingogram.feature.media.photoeditor
 import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
 
 /**
  * The photo editor (`docs/adr/0054-photo-editor.md`): the [edit] shown, whether there is a step to undo or redo, the
- * tools' [mode], the crop's [ratio] ([portrait] swapping it), the photo's own shape once it is drawn ([sourceAspect]),
- * why it cannot be, and whether leaving asks first ([discarding]). [changed] while the edit is not the one it opened
- * with, which leaving would lose.
+ * tools' [mode], the crop's [ratio] ([portrait] swapping it), how the next line is drawn ([drawing]), the photo's own
+ * shape once it is drawn ([sourceAspect]), why it cannot be, and whether leaving asks first ([discarding]). [changed]
+ * while the edit is not the one it opened with, which leaving would lose.
  */
 @Immutable
 data class PhotoEditorUiState(
@@ -19,6 +20,7 @@ data class PhotoEditorUiState(
     val mode: EditorMode = EditorMode.Crop,
     val ratio: CropRatio = CropRatio.Free,
     val portrait: Boolean = false,
+    val drawing: DrawSettings = DrawSettings(),
     val sourceAspect: Float? = null,
     val problem: PhotoProblem? = null,
     val discarding: Boolean = false,
@@ -74,6 +76,32 @@ sealed interface PhotoEditorEvent {
 
     /** Mirrors the photo left to right, as it shows. */
     data object Flip : PhotoEditorEvent
+
+    data class ChooseTool(
+        val tool: DrawTool,
+    ) : PhotoEditorEvent
+
+    data class ChooseInk(
+        val ink: Ink,
+    ) : PhotoEditorEvent
+
+    /** One of the five sizes, 0 the thinnest. */
+    data class ChooseSize(
+        val size: Int,
+    ) : PhotoEditorEvent
+
+    /** A line was drawn, once the finger lifted. */
+    data class Drew(
+        val stroke: PhotoStroke,
+    ) : PhotoEditorEvent
+
+    /** The eraser touched the lines at [indices] of the edit's strokes, which go, once the finger lifted. */
+    data class Erased(
+        val indices: Set<Int>,
+    ) : PhotoEditorEvent
+
+    /** Removes every line, itself a step to undo. */
+    data object ClearDrawing : PhotoEditorEvent
 
     /** Back to the photo as it was, itself a step to undo. */
     data object Reset : PhotoEditorEvent

@@ -32,6 +32,7 @@ import dev.kyralabs.pingogram.core.data.repository.DefaultDeviceAccountsReposito
 import dev.kyralabs.pingogram.core.data.repository.DefaultDevicePushRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultPowerSavingPolicy
 import dev.kyralabs.pingogram.core.data.repository.DocumentDownloadsFolderRepository
+import dev.kyralabs.pingogram.core.data.repository.FilePhotoDrawingRepository
 import dev.kyralabs.pingogram.core.data.repository.InMemoryShownChatListRepository
 import dev.kyralabs.pingogram.core.data.transcription.AndroidVoiceTranscriber
 import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
@@ -51,6 +52,7 @@ import dev.kyralabs.pingogram.core.domain.repository.DeviceTextFinder
 import dev.kyralabs.pingogram.core.domain.repository.DownloadsFolderRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiCatalogRepository
 import dev.kyralabs.pingogram.core.domain.repository.NetworkRepository
+import dev.kyralabs.pingogram.core.domain.repository.PhotoDrawingRepository
 import dev.kyralabs.pingogram.core.domain.repository.PickedPhotoRepository
 import dev.kyralabs.pingogram.core.domain.repository.PickedSongRepository
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
@@ -109,6 +111,10 @@ interface DeviceModule {
 
     @Binds
     fun pickedPhotoRepository(repository: AndroidPickedPhotoRepository): PickedPhotoRepository
+
+    /** A photo editor's long drawing is the device's, as the editor's saved state is (docs/adr/0054). */
+    @Binds
+    fun photoDrawingRepository(repository: FilePhotoDrawingRepository): PhotoDrawingRepository
 
     @Binds
     fun pickedSongRepository(repository: AndroidPickedSongRepository): PickedSongRepository

@@ -56,20 +56,20 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 
 // The frame every settings screen shares (docs/DESIGN_SYSTEM.md §6, "Settings rows"): a transparent medium flexible
-// top bar on the page's `surfaceContainerHigh` (settingsPageColor), and below it the page's groups of rows
+// top bar on the page's `surfaceContainer` (settingsPageColor), and below it the page's groups of rows
 // (SettingsGroup), with their headings and notes.
 
 /**
- * The color of a settings page, behind its groups and its top bar (`docs/DESIGN_SYSTEM.md` §2.2). Its rows sit on
- * `surface`, the segmented list item's container color: lighter than the page in light themes and darker in dark ones,
- * so each row stands out from the page in both themes. One step above the floating navigation bar's `surfaceContainer`,
- * so the bar stands apart from the page it floats over. With AMOLED black the page is true black (`surface`) and its
- * rows move to `surfaceContainer` ([settingsRowColors], owner decision D22).
+ * The color of a settings page, behind its groups and its top bar (`docs/DESIGN_SYSTEM.md` §2.2): `surfaceContainer`,
+ * with its rows on `surfaceBright` ([settingsRowContainerColor]), so rows sit above the page in both themes (owner
+ * decision 2026-12-21). The floating navigation bar's `surfaceContainerHigh` is one step
+ * above the page it floats over. With AMOLED black the page is true black (`surface`) and its rows move to
+ * `surfaceContainer` ([settingsRowColors], owner decision D22).
  */
 @Composable
 @ReadOnlyComposable
 internal fun settingsPageColor(): Color =
-    if (isAmoledBlack()) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh
+    if (isAmoledBlack()) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
 
 /**
  * A settings page pushed above the Settings tab, or shown beside Settings home on expanded windows: a medium flexible

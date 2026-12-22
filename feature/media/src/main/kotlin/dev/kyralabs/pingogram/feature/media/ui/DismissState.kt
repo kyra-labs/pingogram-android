@@ -24,6 +24,7 @@ import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackShift
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
+import dev.kyralabs.pingogram.feature.media.ui.zoom.Zoom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -79,6 +80,7 @@ internal class DismissState {
     /** Closes the viewer with [onDismiss], once: nothing after the first. */
     fun dismiss(onDismiss: () -> Unit) {
         if (isDismissed) return
+        moved(leaving = true)
         isDismissed = true
         // The route ends the section once the viewer has left the composition (docs/PERFORMANCE.md §9).
         MediaViewerTrace.beginClose()
@@ -125,7 +127,6 @@ internal class DismissState {
         val towardsClose = !downOnly || dragOffset > 0f
         if ((farEnough || flung) && towardsClose) {
             releaseVelocity = velocity
-            moved()
             dismiss(if (dragOffset < 0 && onSwipeUp != null) onSwipeUp else onDismiss)
         } else {
             settling =
@@ -156,15 +157,21 @@ internal class DismissState {
         if (!flown) leftAtScale = predictiveBackScale(backProgress)
     }
 
-    /** Writes where the finger has the media to the flight that carries it; nothing once the viewer is closing. */
-    private fun moved() {
+    /**
+     * Writes where the finger has the media to the flight that carries it; nothing once the viewer is closing. While a
+     * gesture has a zoomed photo, and as the viewer starts [leaving], the hold has the zoom too: the flight draws the
+     * photo zoomed then, in the zoom's place, so a zoomed photo shrinks and flies home from what shows of it.
+     */
+    private fun moved(leaving: Boolean = false) {
         val held = flight?.takeIf { flown && !isDismissed } ?: return
         val scale = predictiveBackScale(backProgress)
         val aside = predictiveBackShift(scale, held.backShift) * if (backFromRight) -1 else 1
+        val gestured = backProgress != 0f || dragOffset != 0f
+        val zoom = if (gestured || leaving) held.zoom() else Zoom.Fit
         held.flight.hold =
             MediaFlightHold(
-                offset = Offset(aside, dragOffset),
-                scale = scale,
+                offset = zoom.pan * scale + Offset(aside, dragOffset),
+                scale = zoom.scale * scale,
                 scrim = 1f - fraction(held.height),
                 velocity = Offset(0f, releaseVelocity),
             )

@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
@@ -35,6 +36,7 @@ class MediaFlightTest {
     private var bubbleRect: Rect? = BUBBLE.picture
     private val tops = mutableListOf<Float>()
     private val scrims = mutableListOf<Float>()
+    private val rides = mutableListOf<Float>()
     private val phases = mutableListOf<MediaFlightPhase>()
     private val landings = mutableListOf<Boolean>()
     private val covers = mutableListOf<Boolean>()
@@ -386,6 +388,76 @@ class MediaFlightTest {
         assertEquals(0f, flight.scrim)
     }
 
+    @Test
+    fun `what a bubble draws over its media does not ride while the flight is idle, whatever is away`() {
+        assertEquals(0f, flight.ride)
+        flight.away = KEY
+        assertEquals(0f, flight.ride)
+    }
+
+    @Test
+    fun `it rides at the opposite of the flight's scrim while opening, from 1 in the first frame to 0 at rest`() {
+        flight.away = KEY
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertEquals(1f - scrims.first(), rides.first(), 0f)
+        assertEquals(1f, rides.first(), RIDE_DELTA)
+        assertEquals(scrims.map { 1f - it }, rides)
+        assertEquals(0f, rides.last(), 0f)
+        assertEquals(0f, flight.ride)
+        assertTrue(rides.zipWithNext().all { (a, b) -> b <= a + 0.0001f }, "the ride rose: $rides")
+    }
+
+    @Test
+    fun `it rides at nothing while no media is away`() {
+        run { flight.open(::bubble, ::viewer, specs) }
+        run { flight.close(specs) }
+
+        assertTrue(rides.isNotEmpty())
+        assertTrue(rides.all { it == 0f }, "rode with nothing away: $rides")
+    }
+
+    @Test
+    fun `the finger's scrim does not change how it rides`() {
+        flight.away = KEY
+        run { flight.open(::bubble, ::viewer, specs) }
+        flight.hold = MediaFlightHold(Offset(0f, 120f), 0.9f, scrim = HELD_SCRIM)
+        assertEquals(HELD_SCRIM, flight.scrim, 0.001f)
+        assertEquals(0f, flight.ride)
+
+        scrims.clear()
+        rides.clear()
+        landings.clear()
+        run { flight.close(specs) }
+
+        // A closing from a held scrim of .5 starts with the flight's own scrim at 1: the ride at 0, not at .5.
+        assertEquals(HELD_SCRIM, scrims.first(), 0.01f)
+        assertEquals(0f, rides.first(), RIDE_DELTA)
+        val beforeLanding = rides.filterIndexed { frame, _ -> !landings[frame] }
+        assertTrue(beforeLanding.zipWithNext().all { (a, b) -> b >= a - 0.0001f }, "the ride fell: $rides")
+    }
+
+    @Test
+    fun `it keeps riding at the opposite of the scrim once the closing media has landed`() {
+        flight.away = KEY
+        run { flight.open(::bubble, ::viewer, specs) }
+        rides.clear()
+        landings.clear()
+        run { flight.close(specs) }
+
+        assertTrue(landings.any { it } && landings.any { !it }, "never landed, or landed at once: $landings")
+        val landed = rides.indices.filter { landings[it] }
+        assertTrue(landed.all { rides[it] > HALF }, "faded out landed: $rides")
+        assertTrue(rides.filterIndexed { frame, _ -> !landings[frame] }.max() > HALF, "never rode: $rides")
+    }
+
+    @Test
+    fun `the away origin is null with nothing away and with no bubble that shows what is`() {
+        assertNull(flight.awayOrigin)
+        flight.away = KEY
+        assertNull(flight.awayOrigin)
+    }
+
     /** The picture's top in each frame of a close from [hold], after the flight has opened to rest. */
     private fun closeTops(
         hold: MediaFlightHold,
@@ -418,6 +490,7 @@ class MediaFlightTest {
                     phases += flight.phase
                     landings += flight.landed
                     scrims += flight.scrim
+                    rides += flight.ride
                     covers += flight.coversBelow
                     arrivals += flight.arrived
                     uncovereds += flight.uncovered
@@ -470,6 +543,8 @@ class MediaFlightTest {
         const val THROW = 3000f
         const val THROWN_FRAMES = 3
         const val HELD_SCRIM = 0.5f
+        const val RIDE_DELTA = 0.05f
+        const val HALF = 0.5f
         val KEY = MediaFlightKey(1L, 7L)
         val BUBBLE = MediaFlightEnd(Rect(0f, 0f, 400f, 300f))
         val VIEWER = MediaFlightEnd(Rect(100f, TRAVEL, 500f, TRAVEL + 300f))

@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.LinkTarget
 import dev.kyralabs.pingogram.core.navigation.PreparedMessageRoute
@@ -48,9 +49,10 @@ import kotlinx.coroutines.launch
  * link opens in the browser only within a second of the user's tap in the page, a Telegram link's target through
  * [onOpenLinkTarget] above the Mini App. [onClose] leaves the screen once the Mini App closed; [onSwitchInline] leaves
  * it for an inline query switch, "@bot query" going into the composer of chat `chatId`, or of the chat the user picks
- * where it is null; [onOpenPreparedMessage] opens the sheet of a prepared message above it. Android's location
- * permission is asked here once the user allowed the bot the location, and the location is not looked for once the
- * Mini App leaves the front, a configuration change aside.
+ * where it is null; [onOpenPreparedMessage] opens the sheet of a prepared message above it, and how it ended comes
+ * from [savedState], the saved state of the back-stack entry the screen is drawn in, where the app leaves it. Android's
+ * location permission is asked here once the user allowed the bot the location, and the location is not looked for
+ * once the Mini App leaves the front, a configuration change aside.
  */
 @Composable
 internal fun MiniAppScreenRoute(
@@ -58,6 +60,7 @@ internal fun MiniAppScreenRoute(
     onOpenLinkTarget: (LinkTarget) -> Unit,
     onSwitchInline: (route: SwitchInlineRoute, chatId: Long?) -> Unit,
     onOpenPreparedMessage: (PreparedMessageRoute) -> Unit,
+    savedState: SavedStateHandle,
     viewModel: MiniAppViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -69,6 +72,9 @@ internal fun MiniAppScreenRoute(
     val actions = routeActions(snackbars, onClose, onOpenLinkTarget, onSwitchInline, onOpenPreparedMessage)
 
     LaunchedEffect(viewModel) { viewModel.onEvent(MiniAppScreenEvent.Start(theme)) }
+    LaunchedEffect(viewModel, savedState) {
+        savedState.takePreparedMessageResults { viewModel.onEvent(MiniAppScreenEvent.PreparedMessageEnded(it)) }
+    }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             host.handle(effect, { measured(it, host.height, density, currentTheme) }, actions)
