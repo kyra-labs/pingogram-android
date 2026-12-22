@@ -51,7 +51,7 @@ internal fun giveawayNumber(
 /** A count of Telegram Stars as a plural's quantity, which the plural rules take as an Int. */
 internal fun Long.toPluralCount(): Int = coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 
-/** Who takes part, of the one channel or the several channels the giveaway is for: all their subscribers or new ones. */
+/** Who takes part: all or only the new subscribers of the one channel, or of the several, the giveaway is for. */
 @StringRes
 internal fun GiveawayParameters.whoText(): Int =
     if (chatIds.size == 1) {
