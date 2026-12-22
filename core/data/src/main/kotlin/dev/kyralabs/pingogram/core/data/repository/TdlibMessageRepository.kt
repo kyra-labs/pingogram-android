@@ -104,6 +104,14 @@ class TdlibMessageRepository
                 if (shown) window.messages.firstOrNull { it.id == messageId } else null
             }
 
+        override fun knownHistory(
+            chatId: Long,
+            messageId: Long,
+        ): ChatHistory? =
+            store.state.value.windows[HistoryKey(chatId)]
+                ?.takeIf { window -> window.collectors > 0 && window.messages.any { it.id == messageId } }
+                ?.history
+
         override suspend fun loadOlder(
             chatId: Long,
             topic: MessageTopic?,

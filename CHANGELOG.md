@@ -20,6 +20,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- A photo, video or GIF opened from a chat shows its place among the chat's media ("2 of 14") and can be swiped to
+  its neighbours at once, from the messages the chat has loaded.
 - In dark theme, settings cards now stand out from the page.
 - Emoji suggestions after ":" also match words in the language your keyboard types in now, first, even when the app
   is set to another language; a keyboard that does not say its language leaves them in your languages, as before.

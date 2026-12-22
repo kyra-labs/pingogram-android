@@ -137,10 +137,15 @@ On the tap, in the input handler:
 - **The page takes over.** The opened page's media box follows the same flight in its own draw phase (decision 5).
   Once its picture has drawn, the stand-in stops in the same frame. Same picture, same rectangle: nothing to see
   (decision 2's table, for each thing a bubble can be showing).
-- **Neighbours and position.** For a conversation they come from the history already in memory, with the first
-  state, so the pager has its list from the start and "2 of 14" is in the top bar when it first draws. The two
+- **Neighbours and position.** For a conversation the neighbours come from the history already in memory, with the
+  first state, so the pager has its list from the start. "2 of 14" is in the first state only where the loaded
+  history holds the whole chat; otherwise it arrives with TDLib's local count, asked for without the server. The two
   neighbouring pages are composed by the pager's own prefetch, which is the same sliced mechanism. TDLib's fuller
   answer may still extend the list at its ends later.
+
+  Amended 2026-12-22 (owner decision): as accepted, the position also came "with the first state, so the pager has
+  its list from the start and "2 of 14" is in the top bar when it first draws". The loaded history gives the total
+  only where it reaches both ends of the chat.
 - **The video.** The player is built and prepared off the main thread at the tap, as today. Its surface sits under
   the thumbnail and is uncovered when Media3 reports the first frame (`coverSurface`), whenever that is, not when the
   flight ends.

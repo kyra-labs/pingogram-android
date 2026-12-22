@@ -30,12 +30,24 @@ interface ChatMediaRepository {
     /**
      * The page [opened] gives for message [messageId] of chat [chatId], from the message as memory holds it now while
      * a conversation shows it (`MessageRepository.knownMessage`), without waiting: the media viewer opens on it in its
-     * first frame. Null where memory does not hold the message, or it is not media the viewer shows; [opened] then.
+     * first frame. Where the conversation shows the whole chat, the page also holds the media of its kind that the
+     * loaded history has on either side of it, a side's end reached where the history reaches the chat's and the page
+     * holds all it has there. Null where memory does not hold the message, or it is not media the viewer shows;
+     * [opened] then.
      */
     fun knownOpened(
         chatId: Long,
         messageId: Long,
     ): ChatMediaPage? = null
+
+    /**
+     * About how many messages of chat [chatId] match [filter], as far as TDLib knows without asking the server; null
+     * where it does not: the count then comes with the pages of [older] and [newer].
+     */
+    suspend fun knownCount(
+        chatId: Long,
+        filter: ChatMediaFilter,
+    ): Int? = null
 
     /**
      * The photos, videos and GIFs of rich message [messageId] of chat [chatId], the whole of what the viewer pages

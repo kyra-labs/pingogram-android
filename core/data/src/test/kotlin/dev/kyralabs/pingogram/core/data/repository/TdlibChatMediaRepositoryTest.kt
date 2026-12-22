@@ -100,7 +100,7 @@ class TdlibChatMediaRepositoryTest {
     // Opened
 
     @Test
-    fun `a photo a shown conversation holds opens at once, as opened would give it, without asking TDLib`() =
+    fun `a photo a shown conversation holds opens at once at the end its history reaches, without asking TDLib`() =
         runTest {
             add(7, messagePhoto())
 
@@ -108,7 +108,8 @@ class TdlibChatMediaRepositoryTest {
 
             assertEquals(listOf(7L), page?.ids())
             assertEquals(ChatMediaFilter.PhotosAndVideos, page?.filter)
-            assertFalse(page?.reachedNewest ?: true)
+            // The shown history goes up to the chat's newest message, and holds no newer media.
+            assertEquals(true, page?.reachedNewest)
             assertEquals(emptyList<TdApi.GetMessage>(), client.sentOf<TdApi.GetMessage>())
         }
 

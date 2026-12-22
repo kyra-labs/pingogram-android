@@ -12,8 +12,11 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messages
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateNewMessage
 import dev.kyralabs.pingogram.core.testing.inTopic
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -67,6 +70,21 @@ class TdlibMessageRepositoryTopicTest {
                     .messages
                     .isEmpty(),
             )
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `no chat history is known where only a topic's history holds the message`() =
+        runTest {
+            client.on(TdApi.GetForumTopicHistory::class, TdResult.Success(messages(inTopic(9), inTopic(4))))
+            val repository = repository()
+            repository.loadOlder(FORUM, FORUM_TOPIC)
+            val shown = backgroundScope.launch { repository.history(FORUM, FORUM_TOPIC).collect {} }
+            runCurrent()
+
+            assertEquals(9L, repository.knownMessage(FORUM, 9)?.id)
+            assertEquals(null, repository.knownHistory(FORUM, 9))
+            shown.cancel()
         }
 
     @Test
