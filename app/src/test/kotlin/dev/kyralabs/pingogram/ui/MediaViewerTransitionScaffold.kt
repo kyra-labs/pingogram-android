@@ -47,6 +47,8 @@ import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
+import dev.kyralabs.pingogram.core.testing.WholeSlices
+import dev.kyralabs.pingogram.core.ui.navigation.LocalOverlaySlices
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
@@ -226,6 +228,10 @@ abstract class MediaViewerTransitionScaffold {
             flight.away == null &&
             flight.phase == MediaFlightPhase.Idle
 
+    /** Whether a node that [matcher] matches is laid out and placed: a node may exist before, unplaced and undrawn. */
+    protected fun placed(matcher: SemanticsMatcher): Boolean =
+        composeRule.onAllNodes(matcher).fetchSemanticsNodes().any { it.layoutInfo.isPlaced }
+
     protected fun bubbleNodes(): Int = composeRule.onAllNodes(photoBubble).fetchSemanticsNodes().size
 
     /** The photos' nodes in the conversation's bubbles, where they are laid out (on their way, during a transform). */
@@ -373,7 +379,10 @@ abstract class MediaViewerTransitionScaffold {
         if (flight == null) {
             Shell()
         } else {
-            CompositionLocalProvider(LocalMediaFlight provides flight) { Shell() }
+            CompositionLocalProvider(
+                LocalMediaFlight provides flight,
+                LocalOverlaySlices provides WholeSlices,
+            ) { Shell() }
         }
     }
 

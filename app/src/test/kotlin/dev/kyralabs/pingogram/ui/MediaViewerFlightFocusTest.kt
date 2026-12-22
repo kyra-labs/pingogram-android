@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -22,6 +23,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,11 +76,18 @@ class MediaViewerFlightFocusTest : MediaViewerTransitionScaffold() {
     private fun back() = composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
 
     @Test
-    fun `opening a flown photo focuses the viewer in the first frame and takes the conversation out of the tree`() {
+    fun `opening a flown photo focuses the viewer a frame before placing it and clears the conversation`() {
         showConversation(MediaFlight())
 
         composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
         frames(1)
+        composeRule.onAllNodes(viewerPage).assertCountEquals(0)
+        assertEquals("focused in frame 1, before the viewer exists", 0, focusedNodes().size)
+        frames(1)
+        assertFalse("the viewer is placed in frame 2", placed(viewerPage))
+        assertEquals("focus arrives in frame 2, one frame before the viewer is placed", 1, focusedNodes().size)
+        frames(1)
+        assertTrue("the viewer is not placed in frame $VIEWER_PLACED_FRAME", placed(viewerPage))
 
         val nodes = focusedNodes()
         assertEquals("focused: ${nodes.map { it.boundsInRoot }}", 1, nodes.size)
@@ -111,3 +120,6 @@ class MediaViewerFlightFocusTest : MediaViewerTransitionScaffold() {
 }
 
 private const val COMPACT = "w411dp-h891dp-xxhdpi"
+
+/** The viewer exists, unplaced, from frame 2 of a flight, is measured ahead then, and is placed in frame 3. */
+private const val VIEWER_PLACED_FRAME = 3
