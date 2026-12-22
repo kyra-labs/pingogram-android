@@ -145,6 +145,32 @@ class MediaWindowTest {
     }
 
     @Test
+    fun `a total is set where no page told one`() {
+        val window = MediaWindow.of(page(96L..100L, reachedNewest = true, total = null)).withTotal(100)
+
+        assertEquals(100, window.totalCount)
+    }
+
+    @Test
+    fun `a page's total is kept over a later one`() {
+        val window = MediaWindow.of(page(96L..100L, reachedNewest = true, total = 120))
+
+        assertSame(window, window.withTotal(100))
+        assertEquals(120, window.withTotal(100).totalCount)
+    }
+
+    @Test
+    fun `at the newest end a total set later gives the position among it`() {
+        val window = MediaWindow.of(page(11L..14L, reachedNewest = true, total = null))
+        assertNull(window.count())
+
+        val counted = window.withTotal(14)
+
+        assertEquals(MediaCount(firstNumber = 11, total = 14), counted.count())
+        assertEquals(MediaPosition(13, 14), counted.count()!!.positionOf(counted.indexOf(13)))
+    }
+
+    @Test
     fun `with both ends reached the total is what is loaded`() {
         val window = MediaWindow.of(page(1L..5L, reachedOldest = true, reachedNewest = true, total = 9))
 

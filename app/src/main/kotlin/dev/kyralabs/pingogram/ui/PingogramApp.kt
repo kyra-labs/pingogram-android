@@ -38,7 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation.NavController
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -47,6 +46,7 @@ import dev.kyralabs.pingogram.MainActivityUiState
 import dev.kyralabs.pingogram.PageToOpen
 import dev.kyralabs.pingogram.account.AccountMenuSource
 import dev.kyralabs.pingogram.core.domain.model.SettingsPage
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.navigation.ChatRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
@@ -74,6 +74,8 @@ import dev.kyralabs.pingogram.core.ui.component.isCompactWindow
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
+import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditorLauncher
+import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditBundle
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.transition.LocalSharedTransitionScope
@@ -90,6 +92,7 @@ import dev.kyralabs.pingogram.feature.chats.navigation.navigateToDownloads
 import dev.kyralabs.pingogram.feature.chats.navigation.rememberGlobalSearchState
 import dev.kyralabs.pingogram.feature.contacts.navigation.navigateToNewContact
 import dev.kyralabs.pingogram.feature.feedback.navigation.navigateToFeedback
+import dev.kyralabs.pingogram.feature.media.navigation.navigateToPhotoEditor
 import dev.kyralabs.pingogram.feature.profile.navigation.navigateToPollStatistics
 import dev.kyralabs.pingogram.link.LinkDispatcher
 import dev.kyralabs.pingogram.navigation.ChatToOpen
@@ -98,6 +101,7 @@ import dev.kyralabs.pingogram.navigation.TopLevelDestination
 import dev.kyralabs.pingogram.navigation.isFullScreen
 import dev.kyralabs.pingogram.navigation.isInHierarchy
 import dev.kyralabs.pingogram.navigation.isInMainGraph
+import dev.kyralabs.pingogram.navigation.isRoute
 import dev.kyralabs.pingogram.navigation.navigateToTopLevelDestination
 import dev.kyralabs.pingogram.navigation.openSettings
 import dev.kyralabs.pingogram.navigation.screenEntryAsState
@@ -223,6 +227,13 @@ fun PingogramApp(
         remember(navController) {
             { chatId: Long, messageId: Long -> navController.navigate(ChatRoute(chatId, messageId = messageId)) }
         }
+    // The attach preview's "Edit" (docs/adr/0054-photo-editor.md §3).
+    val openPhotoEditor =
+        remember(navController) {
+            { path: String, requestKey: String, previous: SavedPhotoEdit? ->
+                navController.navigateToPhotoEditor(path, requestKey, previous?.let(PhotoEditBundle::writeSaved))
+            }
+        }
     // What plays (NA-01): its pill on the tabs, above the floating bar or at the bottom of a pane beside the rail.
     val nowPlaying = rememberTabsNowPlaying(nowPlayingPill, openMessage)
     // Before the NavHost sets its graph, whose media viewer is an overlay destination.
@@ -264,6 +275,7 @@ fun PingogramApp(
                             LocalLockedChatsLauncher provides openLockedChats,
                             LocalChatLauncher provides openChat,
                             LocalMessageLauncher provides openMessage,
+                            LocalPhotoEditorLauncher provides openPhotoEditor,
                         ) {
                             AppContent(uiState, search) {
                                 PingogramNavHost(
@@ -365,7 +377,8 @@ private fun NavController.openSearch(
 ) {
     if (docked) {
         search.isDocked = true
-        if (currentDestination?.hasRoute<ChatsRoute>() != true) navigateToTopLevelDestination(TopLevelDestination.Chats)
+        val inChats = currentDestination?.isRoute(ChatsRoute.serializer()) == true
+        if (!inChats) navigateToTopLevelDestination(TopLevelDestination.Chats)
     } else {
         navigate(SearchRoute) { launchSingleTop = true }
     }

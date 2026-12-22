@@ -108,7 +108,7 @@ private fun CameraButton(
     LabeledButton(stringResource(R.string.call_camera)) {
         Toggle(
             checked = on,
-            icon = if (on) R.drawable.ic_videocam_filled else R.drawable.ic_videocam_off_filled,
+            icon = if (on) UiR.drawable.ic_videocam_filled else R.drawable.ic_videocam_off_filled,
             label = R.string.call_camera,
         ) { onEvent(GroupCallEvent.ToggleCamera) }
     }

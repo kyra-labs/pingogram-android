@@ -132,7 +132,7 @@ internal fun cachedImageKey(fileId: Int): MemoryCache.Key? {
 
 /**
  * The size to decode a full photo of [width] × [height] at in a window of [window]: its own, or scaled down so its
- * longer side is at most twice the window's longer side, which is as sharp as zooming shows it, and at most
+ * longer side is at most [headroom] times the window's longer side (twice: as sharp as zooming shows it), and at most
  * [MAX_DECODE_SIDE] unless the page shows it larger at rest (fitted in the window). Decoding a 2560 px photo at its own
  * size took 20 MB of memory and evicted the conversation's bitmaps from Coil's cache, which then decoded again on the
  * way back (`docs/audit/performance-review-2026-11.md`, M5); twice a phone's window is larger than any photo, so only
@@ -142,12 +142,13 @@ internal fun viewerDecodeSize(
     width: Int,
     height: Int,
     window: IntSize,
+    headroom: Int = ZOOM_HEADROOM,
 ): IntSize {
     val longest = maxOf(width, height)
     val known = window.width > 0 && window.height > 0 && width > 0 && height > 0
     // Fitted in the window, as the page shows it at rest: never decoded smaller than that.
     val fitted = if (known) minOf(window.width.toFloat() / width, window.height.toFloat() / height) * longest else 0f
-    val limit = minOf(maxOf(window.width, window.height) * ZOOM_HEADROOM.toFloat(), maxOf(fitted, MAX_DECODE_SIDE))
+    val limit = minOf(maxOf(window.width, window.height) * headroom.toFloat(), maxOf(fitted, MAX_DECODE_SIDE))
     if (!known || longest <= limit) return IntSize(width, height)
     val scale = limit / longest
     return IntSize((width * scale).roundToInt().coerceAtLeast(1), (height * scale).roundToInt().coerceAtLeast(1))

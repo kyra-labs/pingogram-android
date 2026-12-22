@@ -109,7 +109,7 @@ internal fun MuteButton(
 ) {
     IconToggleButton(checked = muted, onCheckedChange = { onClick() }, shapes = IconButtonDefaults.toggleableShapes()) {
         Icon(
-            painter = painterResource(if (muted) R.drawable.ic_volume_off_filled else R.drawable.ic_volume_up_filled),
+            painter = painterResource(if (muted) R.drawable.ic_volume_off_filled else UiR.drawable.ic_volume_up_filled),
             contentDescription = stringResource(R.string.media_mute),
         )
     }

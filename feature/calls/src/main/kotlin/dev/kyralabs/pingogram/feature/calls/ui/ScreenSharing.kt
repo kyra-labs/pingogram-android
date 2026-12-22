@@ -29,6 +29,7 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.calls.R
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * "Share screen" at the top end of the call screen (`docs/adr/0026-screen-sharing.md`), opposite "Back to the app": a
@@ -62,7 +63,7 @@ internal fun ShareScreenButton(
         modifier = modifier,
     ) {
         Icon(
-            painterResource(if (sharing) R.drawable.ic_stop_screen_share else R.drawable.ic_screen_share),
+            painterResource(if (sharing) UiR.drawable.ic_stop_screen_share else R.drawable.ic_screen_share),
             contentDescription =
                 stringResource(
                     if (sharing) R.string.call_stop_sharing else R.string.call_share_screen,

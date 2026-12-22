@@ -55,6 +55,8 @@ import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomBounds
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
@@ -132,9 +134,9 @@ internal fun MediaPage(
                 .align(Alignment.Center)
                 .size(fittedDp)
                 .arrivingFromBubble(item.messageId, shares = sharesBounds && !zoomed)
-                .zoomedBy(zoomState),
+                .zoomedBy(zoomState, LocalMediaFlight.current, item.messageId),
         ) {
-            MediaLayers(item, files, playback, videoSurface)
+            MediaLayers(item, files, playback, videoSurface, zoomed)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
         // What is shown over the media comes and goes with the flight's scrim, as the bars do.
@@ -230,12 +232,20 @@ private fun Modifier.pageGestures(
     }.then(pinches.then(drags))
 }
 
-/** Scaled and moved as [zoom] says, in the draw phase; unchanged without one. */
-private fun Modifier.zoomedBy(zoom: ZoomState?): Modifier =
+/**
+ * Scaled and moved as [zoom] says, in the draw phase; unchanged without one, and while the finger holds message
+ * [messageId]'s media on its [flight] or the flight takes it home: the flight draws it zoomed then (`DismissState`).
+ */
+private fun Modifier.zoomedBy(
+    zoom: ZoomState?,
+    flight: MediaFlight?,
+    messageId: Long,
+): Modifier =
     if (zoom == null) {
         this
     } else {
         graphicsLayer {
+            if (flight?.away?.messageId == messageId && flight.hold.moves) return@graphicsLayer
             val current = zoom.zoom
             scaleX = current.scale
             scaleY = current.scale
@@ -251,6 +261,7 @@ private fun BoxScope.MediaLayers(
     files: ImmutableMap<Int, FileState>,
     playback: VideoPlayback?,
     videoSurface: @Composable (Modifier) -> Unit,
+    zoomed: Boolean,
 ) {
     val media = item.media
     if (item.isHidden) {
@@ -260,7 +271,7 @@ private fun BoxScope.MediaLayers(
             is ViewerMedia.Image -> {
                 // A live photo's motion plays over the still once its first frame shows (a GIF's playback).
                 if (playback != null) videoSurface(Modifier.matchParentSize())
-                if (playback?.showsFrame != true) PhotoLayers(media, files)
+                if (playback?.showsFrame != true) PhotoLayers(media, files, zoomed)
             }
 
             is ViewerMedia.Clip -> {
@@ -279,6 +290,7 @@ private fun BoxScope.MediaLayers(
 private fun BoxScope.PhotoLayers(
     media: ViewerMedia.Image,
     files: ImmutableMap<Int, FileState>,
+    zoomed: Boolean,
 ) {
     // The bubble's copy of the full size, in memory: it shows at full opacity from the first frame, and the full size
     // decoded for the page takes its place without a fade, rather than both hidden behind the minithumbnail meanwhile.
@@ -308,8 +320,12 @@ private fun BoxScope.PhotoLayers(
         )
     }
     val window = LocalWindowInfo.current.containerSize
-    val decode = remember(media.full, window) { viewerDecodeSize(media.full.width, media.full.height, window) }
-    ViewerImage(media.full.file.id, decode.width, decode.height, Modifier.matchParentSize(), alpha = full)
+    if (LocalLowRamDevice.current) {
+        LowRamFullSize(media, window, full, zoomed)
+    } else {
+        val decode = remember(media.full, window) { viewerDecodeSize(media.full.width, media.full.height, window) }
+        ViewerImage(media.full.file.id, decode.width, decode.height, Modifier.matchParentSize(), alpha = full)
+    }
 }
 
 /**

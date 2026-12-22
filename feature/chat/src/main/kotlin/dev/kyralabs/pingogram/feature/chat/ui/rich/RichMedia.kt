@@ -42,6 +42,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.largestPhotoSize
 import dev.kyralabs.pingogram.feature.chat.ui.content.mediaDisplaySize
 import dev.kyralabs.pingogram.feature.chat.ui.content.still
 import kotlinx.collections.immutable.ImmutableList
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A photo, video or GIF of a rich message, as wide as the bubble's content, as tall as its aspect ratio makes it at
@@ -185,7 +186,7 @@ internal fun RichButtonRow(block: RichBlock.ButtonRow) {
                 )
                 if (url != null) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_open_in_new),
+                        painter = painterResource(UiR.drawable.ic_open_in_new),
                         contentDescription = null,
                         modifier = Modifier.padding(start = MaterialTheme.spacing.extraSmall).size(iconSize),
                     )

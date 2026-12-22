@@ -19,7 +19,8 @@ phone, or your secrets. Do them in order; each takes a few minutes.
 4. **Settings → General**: enable "Automatically delete head branches"; disable Wiki; enable
    Issues and Discussions.
 5. **Settings → Branches → Add rule** for `main`: require PR, require status checks
-   (`CI / build`), require linear history, block force pushes.
+   (`CI / build`), block force pushes. Leave "Require linear history" off: Weblate's pull requests need a merge
+   commit (`docs/TRANSLATING.md`).
 6. **Settings → Actions → General**: Workflow permissions → "Read and write permissions"
    (needed so `release.yml` and `tdlib.yml` can create releases).
 7. Edit `.github/CODEOWNERS` and replace `@OWNER` with your GitHub username.

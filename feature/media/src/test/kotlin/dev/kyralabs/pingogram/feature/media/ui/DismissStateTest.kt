@@ -9,6 +9,7 @@ import dev.kyralabs.pingogram.core.ui.theme.predictiveBackShift
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
+import dev.kyralabs.pingogram.feature.media.ui.zoom.Zoom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.TestScope
@@ -337,6 +338,145 @@ class DismissStateTest {
         assertTrue(written.all { (dragged, held) -> dragged == held }, "$written")
     }
 
+    /** A state whose flight reads the photo's zoom from [zoom] at the time of each write. */
+    private fun zoomedState(zoom: () -> Zoom = { ZOOM }) =
+        DismissState().apply { flight = DismissFlight(this@DismissStateTest.flight, HEIGHT, SHIFT, zoom) }
+
+    @Test
+    fun `a zoomed photo at rest has nothing of its zoom in the hold`() {
+        val state = zoomedState()
+
+        state.followBack(0f)
+        assertEquals(MediaFlightHold.None, flight.hold)
+
+        state.draggableState.dispatchRawDelta(HEIGHT * SHORT)
+        state.draggableState.dispatchRawDelta(-HEIGHT * SHORT)
+        assertEquals(MediaFlightHold.None, flight.hold)
+    }
+
+    @Test
+    fun `a back gesture holds the zoomed photo at the zoom's scale and pan under the gesture's scale and shift`() {
+        val state = zoomedState()
+
+        state.followBack(0.5f, fromRight = false)
+
+        val scale = predictiveBackScale(0.5f)
+        assertEquals(ZOOM.scale * scale, flight.hold.scale, DELTA)
+        assertOffset(ZOOM.pan.x * scale + predictiveBackShift(scale, SHIFT), ZOOM.pan.y * scale)
+        state.followBack(0.5f, fromRight = true)
+        assertOffset(ZOOM.pan.x * scale - predictiveBackShift(scale, SHIFT), ZOOM.pan.y * scale)
+    }
+
+    @Test
+    fun `a drag holds the zoomed photo at the zoom's scale and pan moved by the drag`() {
+        val state = zoomedState()
+
+        state.draggableState.dispatchRawDelta(HEIGHT * SHORT)
+
+        assertEquals(ZOOM.scale, flight.hold.scale, DELTA)
+        assertOffset(ZOOM.pan.x, ZOOM.pan.y + HEIGHT * SHORT)
+    }
+
+    @Test
+    fun `a back gesture that returns to nothing leaves no hold, so the zoom's own layer draws again`() {
+        val state = zoomedState()
+        state.followBack(0.7f, fromRight = false)
+        state.followBack(0.3f)
+
+        state.followBack(0f)
+
+        assertEquals(MediaFlightHold.None, flight.hold)
+    }
+
+    @Test
+    fun `a back gesture from the right edge that returns to nothing leaves no hold either`() {
+        val state = zoomedState()
+        state.followBack(0.7f, fromRight = true)
+
+        state.followBack(0f)
+
+        assertEquals(MediaFlightHold.None, flight.hold)
+    }
+
+    @Test
+    fun `a drag that springs back to nothing leaves no hold with a zoomed photo`() {
+        val state = zoomedState()
+        state.draggableState.dispatchRawDelta(HEIGHT * SHORT)
+        val springing = CoroutineScope(Dispatchers.Unconfined + FramesRecording {})
+
+        state.onDragStopped(velocity = 0f, height = HEIGHT, spec = spring(), scope = springing) { error("closed") }
+
+        assertEquals(MediaFlightHold.None, flight.hold)
+    }
+
+    @Test
+    fun `leaving with no gesture writes the zoom as the hold, once`() {
+        val state = zoomedState()
+        var closed = 0
+
+        state.dismiss { closed++ }
+
+        val written = flight.hold
+        assertEquals(1, closed)
+        assertEquals(ZOOM.scale, written.scale, 0f)
+        assertEquals(ZOOM.pan, written.offset)
+        assertEquals(1f, written.scrim, 0f)
+        assertEquals(Offset.Zero, written.velocity)
+        state.followBack(0.5f, fromRight = true)
+        state.draggableState.dispatchRawDelta(HEIGHT * SHORT)
+        state.dismiss { closed++ }
+        assertSame(written, flight.hold)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun `leaving after a back gesture keeps the gesture's scale times the zoom's`() {
+        val state = zoomedState()
+        state.followBack(0.5f, fromRight = false)
+
+        state.dismiss {}
+
+        val scale = predictiveBackScale(0.5f)
+        assertEquals(ZOOM.scale * scale, flight.hold.scale, DELTA)
+        assertOffset(ZOOM.pan.x * scale + predictiveBackShift(scale, SHIFT), ZOOM.pan.y * scale)
+    }
+
+    @Test
+    fun `a swipe that closes a zoomed photo leaves with the zoom, the dragged offset and its release velocity`() {
+        val state = zoomedState()
+        state.draggableState.dispatchRawDelta(HEIGHT * FAR)
+
+        state.onDragStopped(velocity = RELEASE, height = HEIGHT, spec = snap(), scope = scope) {}
+
+        assertEquals(ZOOM.scale, flight.hold.scale, DELTA)
+        assertOffset(ZOOM.pan.x, ZOOM.pan.y + HEIGHT * FAR)
+        assertEquals(Offset(0f, RELEASE), flight.hold.velocity)
+    }
+
+    @Test
+    fun `leaving with a photo that is fitted writes no hold that moves`() {
+        val state = DismissState().apply { flight = DismissFlight(this@DismissStateTest.flight, HEIGHT, SHIFT) }
+
+        state.dismiss {}
+
+        assertEquals(MediaFlightHold.None, flight.hold)
+    }
+
+    @Test
+    fun `the zoom is read when the hold is written`() {
+        var zoom = ZOOM
+        val state = zoomedState { zoom }
+        state.followBack(0.5f, fromRight = false)
+        val scale = predictiveBackScale(0.5f)
+        assertEquals(ZOOM.scale * scale, flight.hold.scale, DELTA)
+
+        zoom = Zoom(4f, Offset(-10f, 20f))
+        state.followBack(0.5f)
+
+        assertEquals(4f * scale, flight.hold.scale, DELTA)
+        assertOffset(-10f * scale + predictiveBackShift(scale, SHIFT), 20f * scale)
+    }
+
     /** A display whose every frame comes at once, 16 ms after the last, and runs [afterFrame] once it has drawn. */
     private class FramesRecording(
         private val afterFrame: () -> Unit,
@@ -352,6 +492,7 @@ class DismissStateTest {
     private companion object {
         const val MESSAGE = 7L
         val KEY = MediaFlightKey(0L, MESSAGE)
+        val ZOOM = Zoom(2.5f, Offset(40f, -30f))
         const val SHIFT = 40f
         const val DELTA = 0.001f
         const val DRAG_FADE = 0.5f

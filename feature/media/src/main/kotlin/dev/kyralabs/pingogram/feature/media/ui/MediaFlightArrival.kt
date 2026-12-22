@@ -4,8 +4,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -18,7 +23,11 @@ import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
 import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPage
+import dev.kyralabs.pingogram.core.ui.transition.rememberEnterSettled
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaViewerBounds
+import dev.kyralabs.pingogram.feature.media.ui.zoom.Zoom
+import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
+import kotlinx.coroutines.flow.first
 
 // The viewer's side of a media's way out of its bubble and back (docs/adr/0053-media-viewer-flight.md).
 
@@ -64,28 +73,30 @@ internal fun FadingWithFlight(
 /**
  * What a [DismissState] needs to write the finger's hold to the [flight] that carries the viewer's media: the page's
  * [height] in pixels, which the scrim fades over, and how far aside a back gesture moves the media at most
- * ([backShift], in pixels).
+ * ([backShift], in pixels), and the shown photo's [zoom] as it is now.
  */
 internal class DismissFlight(
     val flight: MediaFlight,
     val height: Float,
     val backShift: Float,
+    val zoom: () -> Zoom = { Zoom.Fit },
 )
 
 /**
  * The media viewer's [DismissState]: it writes its gestures to the viewer's flight, where there is one, as the
- * finger's hold. The viewer fills the window, so the page is the window's size: a back gesture moves the media aside
- * by up to a twentieth of its width less a margin, which its scale then leaves between it and the window's edge.
+ * finger's hold, with the shown photo's [zoom]. The viewer fills the window, so the page is the window's size: a back
+ * gesture moves the media aside by up to a twentieth of its width less a margin, which its scale then leaves between
+ * it and the window's edge.
  */
 @Composable
-internal fun rememberViewerDismissState(): DismissState {
+internal fun rememberViewerDismissState(zoom: ZoomState): DismissState {
     val dismiss = rememberDismissState()
     val flight = LocalMediaFlight.current
     val window = LocalWindowInfo.current.containerSize
     val margin = with(LocalDensity.current) { MaterialTheme.spacing.small.toPx() }
     SideEffect {
         val backShift = (window.width / BACK_SHIFT_WINDOW_PARTS - margin).coerceAtLeast(0f)
-        dismiss.flight = flight?.let { DismissFlight(it, window.height.toFloat(), backShift) }
+        dismiss.flight = flight?.let { DismissFlight(it, window.height.toFloat(), backShift) { zoom.zoom } }
     }
     return dismiss
 }
@@ -146,3 +157,33 @@ internal fun rememberOpaque(
 /** Marks the way in as ended: for a flown viewer when its flight is open, not as it is composed. */
 internal fun Modifier.settledTag(flight: MediaFlight?): Modifier =
     if (flight?.arrived != false) testTag(MEDIA_VIEWER_SETTLED_TEST_TAG) else this
+
+/**
+ * Whether the viewer shows all it has: at once where its media is away on a flight, which composes the screen beside
+ * its frames and fades the controls with its scrim; else once the way in has settled ([rememberEnterSettled]).
+ */
+@Composable
+internal fun rememberViewerEntered(): Boolean {
+    val flight = LocalMediaFlight.current
+    val flown = remember(flight) { flight?.away != null }
+    return flown || rememberEnterSettled()
+}
+
+/**
+ * Whether the pages beside the shown one are composed ahead: once a flown media rests open, and from then on, so
+ * that two more pages are not composed in one of the flight's frames; else once the way in has settled. A swipe
+ * before that composes the page it turns to, as any swipe past the pages kept ahead.
+ */
+@Composable
+internal fun rememberNeighboursAhead(): Boolean {
+    val flight = LocalMediaFlight.current
+    if (flight == null || remember(flight) { flight.away == null }) return rememberEnterSettled()
+    var rested by remember(flight) { mutableStateOf(false) }
+    if (!rested) {
+        LaunchedEffect(flight) {
+            snapshotFlow { flight.arrived }.first { it }
+            rested = true
+        }
+    }
+    return rested
+}

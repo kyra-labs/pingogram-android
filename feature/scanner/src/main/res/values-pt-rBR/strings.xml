@@ -1,3 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="scanner_title">Ler código QR</string>
+    <string name="scanner_close">Fechar</string>
+    <string name="scanner_torch">Lanterna</string>
+    <string name="scanner_from_image">Ler de uma imagem</string>
+    <string name="scanner_hint_any">Aponte a câmera para um código QR do Telegram</string>
+    <string name="scanner_hint_device">Aponte a câmera para o código QR exibido pelo Telegram no seu computador</string>
+    <string name="scanner_rationale_title">Ler códigos QR</string>
+    <string name="scanner_rationale_body">O Pingogram usa a câmera apenas para ler códigos QR. Nada que a câmera capta sai do seu celular.</string>
+    <string name="scanner_denied_body">Para ler com a câmera, permita que o Pingogram a use nas configurações do app. Você também pode ler um código QR de uma imagem.</string>
+    <string name="scanner_continue">Continuar</string>
+    <string name="scanner_open_settings">Abrir configurações</string>
+    <string name="scanner_no_camera_title">Sem câmera</string>
+    <string name="scanner_no_camera_body">Este dispositivo não tem uma câmera que o Pingogram possa usar. Você pode ler um código QR de uma imagem.</string>
+    <string name="scanner_resolving">Abrindo link…</string>
+    <string name="scanner_not_telegram">Este código QR não é um link do Telegram</string>
+    <string name="scanner_not_login">Este não é um código de login</string>
+    <string name="scanner_not_login_body">No seu computador, abra o Telegram e escolha entrar com um código QR. Depois, leia o código exibido.</string>
+    <string name="scanner_login_code">Este é um código de login</string>
+    <string name="scanner_login_code_body">Nunca compartilhe: alguém pode estar tentando entrar na sua conta.</string>
+    <string name="scanner_not_found">Este link não leva a nada que você possa ver</string>
+    <string name="scanner_unsupported">O Pingogram ainda não consegue abrir este tipo de link</string>
+    <string name="scanner_no_code">Nenhum código QR encontrado</string>
+    <string name="scanner_no_code_body">Escolha uma imagem em que o código QR esteja nítido e ocupe uma área maior.</string>
+    <string name="scanner_image_unreadable">Não foi possível ler esta imagem</string>
+    <string name="scanner_failed">Não foi possível abrir este link</string>
+    <string name="scanner_copy">Copiar</string>
+    <string name="scanner_scan_again">Ler novamente</string>
 </resources>

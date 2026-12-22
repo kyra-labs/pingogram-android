@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -48,6 +47,7 @@ import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
+import dev.kyralabs.pingogram.core.ui.text.countStringResource
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.formatPhoneNumber
 import dev.kyralabs.pingogram.core.ui.text.phoneNumberToShow
@@ -198,7 +198,11 @@ private fun ShareHeader(sheet: KeyboardShareSheet) {
             text =
                 when (sheet.kind) {
                     ShareKind.Users -> {
-                        pluralStringResource(R.plurals.bot_share_users_title, sheet.maxCount, sheet.maxCount)
+                        countStringResource(
+                            R.string.bot_share_users_title_one,
+                            R.plurals.bot_share_users_title,
+                            sheet.maxCount,
+                        )
                     }
 
                     ShareKind.Group -> {

@@ -292,14 +292,14 @@ private fun CardActions(
                 ) { onEvent(CatchUpEvent.Reply) }
             }
             IconAction(
-                icon = R.drawable.ic_open_in_new,
+                icon = UiR.drawable.ic_open_in_new,
                 label = stringResource(R.string.catch_up_open_chat),
                 first = large && !canReply,
                 last = false,
                 modifier = Modifier.weight(if (large) 1f else ICON_WEIGHT),
             ) { onEvent(CatchUpEvent.OpenChat) }
             IconAction(
-                icon = R.drawable.ic_skip_next_filled,
+                icon = UiR.drawable.ic_skip_next_filled,
                 label = stringResource(R.string.catch_up_skip),
                 first = false,
                 last = true,

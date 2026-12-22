@@ -272,7 +272,7 @@ private fun RecordButtonFace(
                         if (face ==
                             ButtonFace.Camera
                         ) {
-                            R.drawable.ic_videocam_filled
+                            UiR.drawable.ic_videocam_filled
                         } else {
                             UiR.drawable.ic_graphic_eq
                         },

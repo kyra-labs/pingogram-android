@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "format_quote" (wght 400, GRAD 0, opsz 48, FILL 0; npm @material-symbols/svg-400 0.48.1), Apache
-     License 2.0: https://fonts.google.com/icons. Generated from the SVG; the group moves its viewBox (0 -960 960 960)
-     to 0,0. -->
+<!-- Material Symbols Rounded "format_quote" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -10,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="m275-287 67-115q-5 1-11 1.5t-11 .5q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 21-5.5 41T458-480L329-255q-4 8-11.5 11.5T302-240q-18 0-27-15.5t0-31.5Zm360 0 67-115q-5 1-11 1.5t-11 .5q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 21-5.5 41T818-480L689-255q-4 8-11.5 11.5T662-240q-18 0-27-15.5t0-31.5ZM376.5-503.5Q400-527 400-560t-23.5-56.5Q353-640 320-640t-56.5 23.5Q240-593 240-560t23.5 56.5Q287-480 320-480t56.5-23.5Zm360 0Q760-527 760-560t-23.5-56.5Q713-640 680-640t-56.5 23.5Q600-593 600-560t23.5 56.5Q647-480 680-480t56.5-23.5ZM680-560Zm-360 0Z" />
+            android:pathData="M262-300l58-100q-66 0-113-47t-47-113t47-113t113-47t113 47t47 113q0 23-5.5 42.5t-16.5 37.5l-127 220q-5 9-14 14.5t-20 5.5q-23 0-34.5-20t-0.5-40ZM622-300l58-100q-66 0-113-47t-47-113t47-113t113-47t113 47t47 113q0 23-5.5 42.5t-16.5 37.5l-127 220q-5 9-14 14.5t-20 5.5q-23 0-34.5-20t-0.5-40ZM362.5-517.5q17.5-17.5 17.5-42.5t-17.5-42.5t-42.5-17.5t-42.5 17.5t-17.5 42.5t17.5 42.5t42.5 17.5t42.5-17.5ZM722.5-517.5q17.5-17.5 17.5-42.5t-17.5-42.5t-42.5-17.5t-42.5 17.5t-17.5 42.5t17.5 42.5t42.5 17.5t42.5-17.5Z" />
     </group>
 </vector>

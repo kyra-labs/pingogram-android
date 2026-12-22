@@ -64,7 +64,6 @@ import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
-import dev.kyralabs.pingogram.core.ui.transition.rememberEnterSettled
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.preview.MediaViewerPreviewStates
 import dev.kyralabs.pingogram.feature.media.ui.preview.PreviewImages
@@ -97,7 +96,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   Both call [onBack]. With animations off (reduced motion), the springs snap.
  * - **States**: a [LoadingIndicator] while the first media loads, an error with "Try again", and "This media is no
  *   longer available"; the top bar's back button in each. As an overlay destination, the viewer comes in only once it
- *   is past loading ([PostponeOverlayEnter]), so the opened photo has a page to grow into.
+ *   is past loading ([PostponeOverlayEnter]), so the opened photo has a page to grow into; carried in by its media's
+ *   flight it holds nothing back ([rememberViewerEntered]).
  * - **Keyboard and mouse** (`docs/DESIGN_SYSTEM.md` §9): the pages take the focus as they show; Left and Right turn
  *   them (mirrored in right-to-left layouts), Space plays or pauses a video ([pagesKeys]); +, − and 0 zoom the photo
  *   and Esc closes the viewer wherever the focus is ([viewerKeys]); the wheel with Ctrl zooms around the pointer.
@@ -124,20 +124,21 @@ internal fun MediaViewerScreen(
     val appDark = isDarkTheme()
     PingogramDarkTheme {
         val content = state as? MediaViewerUiState.Content
-        val settled = rememberEnterSettled()
-        // The player's surface comes once the way in has settled, not inside the box the container transform measures
-        // again in every frame of it; until then the page shows the video's thumbnail, as before its first frame.
+        val settled = rememberViewerEntered()
+        // Without a flight, the player's surface comes once the way in has settled, not inside the box the container
+        // transform measures again in every frame of it; until then the page shows the video's thumbnail, as before
+        // its first frame.
         val surface = if (settled) videoSurface else NoVideoSurface
         val chrome = rememberSaveable(saver = ChromeState.Saver) { ChromeState() }
         val touchExploration = rememberTouchExploration()
         SideEffect { chrome.keptShown = touchExploration }
-        val dismiss = rememberViewerDismissState()
+        val zoom = remember { ZoomState() }
+        val dismiss = rememberViewerDismissState(zoom)
         // Every way out closes the viewer once, however quickly the next one follows (DismissState.dismiss).
         val leave = remember(dismiss, onBack) { { dismiss.dismiss(onBack) } }
         PredictiveBackDismiss(dismiss, onBack)
         FlightFollowsPage(content?.current?.messageId)
         ImmersiveSystemBars(hidden = content != null && !chrome.visible && !isFlightLanding(), appDark = appDark)
-        val zoom = remember { ZoomState() }
         val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
         BoxWithConstraints(modifier.fillMaxSize().viewerKeys(zoom, zoomable = content?.current?.zooms == true, leave)) {
             val height = constraints.maxHeight.toFloat()
@@ -150,7 +151,7 @@ internal fun MediaViewerScreen(
             Scaffold(
                 topBar = {
                     Chrome(visible = chrome.visible || content == null, dismiss, height) {
-                        // The position comes with the neighbouring pages, once the way in has settled.
+                        // Without a flight, the position comes with the neighbouring pages, once the way in settled.
                         ViewerTopBar(content?.current, content?.takeIf { settled }?.position, leave)
                     }
                 },
@@ -259,9 +260,9 @@ private fun DismissibleContent(
 
 /**
  * The pages, or what shows instead of them. [modifier] keeps the states clear of the chrome; the pages ignore it. Until
- * the way in has settled ([rememberEnterSettled]), only the opened item's page: the neighbouring pages TDLib sends
+ * the viewer has come in ([rememberViewerEntered]), only the opened item's page: the neighbouring pages TDLib sends
  * meanwhile wait, so their coming neither composes the pager again nor composes their pages in the frames of the
- * container transform.
+ * container transform. A flown viewer has its whole list from the start.
  */
 @Composable
 private fun ViewerContent(
@@ -295,12 +296,14 @@ private fun ViewerContent(
         is MediaViewerUiState.Content -> {
             // Only what the pages show: the toolbar's actions, which come in while the viewer opens, as a state.
             val actions = rememberUpdatedState(state.actions)
-            val pages =
-                if (rememberEnterSettled()) {
-                    PagerContent(state.items, state.currentIndex, state.count, state.files, state.playback, actions)
+            val list =
+                if (rememberViewerEntered()) {
+                    PagerList(state.items, state.currentIndex, state.count)
                 } else {
-                    PagerContent(persistentListOf(state.current), 0, null, state.files, state.playback, actions)
+                    PagerList(persistentListOf(state.current), 0, null)
                 }
+            val laidOut = rememberLaidOutPages(list)
+            val pages = PagerContent(laidOut.list, laidOut.pagerState, state.files, state.playback, actions)
             MediaPager(pages, chrome, zoom, onEvent, videoSurface, dragOut)
         }
     }
@@ -319,9 +322,8 @@ internal fun Chrome(
     afterEnter: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    // The bottom bar waits for the way in to end (rememberEnterSettled), then fades in; the top bar shows from the
-    // start.
-    if (afterEnter && !rememberEnterSettled()) return
+    // Without a flight, the bottom bar waits for the way in to end, then fades in; the top bar shows from the start.
+    if (afterEnter && !rememberViewerEntered()) return
     val motionScheme = MaterialTheme.motionScheme
     val flight = LocalMediaFlight.current
     // With a media on its flight, the bars come in with the flight's scrim, the bottom one too: no fade of its own.
@@ -345,11 +347,12 @@ internal fun Chrome(
 }
 
 /**
- * The pages of [content], starting on its current item and keyed by message id; the page settled on goes to [onEvent]
+ * The pages of [content] in its pager state, keyed by message id; the page settled on goes to [onEvent]
  * by its message id and resets [zoom]. Only the settled page of a shown photo zooms, and only it moves between the
  * viewer and its bubble. A tap shows a spoiler, or else shows or hides [chrome]. With [dragOut], the settled page's
- * file can be dragged into another app where Telegram lets it leave the chat ([MediaActions.canSave]). Once the way in
- * has settled, the pages beside the shown one are composed too, so a swipe finds them decoded.
+ * file can be dragged into another app where Telegram lets it leave the chat ([MediaActions.canSave]). Once the media
+ * rests in the viewer ([rememberNeighboursAhead]), the pages beside the shown one are composed too, so a swipe finds
+ * them decoded.
  */
 @Composable
 private fun MediaPager(
@@ -361,7 +364,7 @@ private fun MediaPager(
     dragOut: MediaDragOut? = null,
 ) {
     val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
-    val pagerState = rememberViewerPagerState(content.currentIndex, content.items)
+    val pagerState = content.pagerState
     val shownId by rememberSettledPage(pagerState, content.items, zoom, onEvent)
     val scope = rememberCoroutineScope()
     // Taps, keys and screen readers turn the page as a swipe settles: on the default spatial spring.
@@ -371,7 +374,7 @@ private fun MediaPager(
         state = pagerState,
         modifier = Modifier.fillMaxSize().pagesKeys(pagerState, content.current, content.playback, zoom, onEvent),
         pageSpacing = MaterialTheme.spacing.large,
-        beyondViewportPageCount = if (rememberEnterSettled()) 1 else 0,
+        beyondViewportPageCount = if (rememberNeighboursAhead()) 1 else 0,
         userScrollEnabled = !zoomed,
         key = { index -> content.items[index].messageId },
     ) { page ->
@@ -427,18 +430,21 @@ private class LiveActions(
 )
 
 /**
- * What [MediaPager] shows of the viewer's content: its pages and their files, and the toolbar's [actions] as a state
- * read only where the shown page needs them, so their changes do not compose the pages again.
+ * What [MediaPager] shows of the viewer's content: its pages as [pagerState] lays them out, their files, and the
+ * toolbar's [actions] as a state read only where the shown page needs them, so their changes do not compose the pages
+ * again.
  */
 @Immutable
 private data class PagerContent(
-    val items: ImmutableList<MediaItem>,
-    val currentIndex: Int,
-    val count: MediaCount?,
+    val list: PagerList,
+    val pagerState: PagerState,
     val files: ImmutableMap<Int, FileState>,
     val playback: VideoPlayback?,
     val actions: State<MediaActions>,
 ) {
+    val items: ImmutableList<MediaItem> get() = list.items
+    val currentIndex: Int get() = list.currentIndex
+    val count: MediaCount? get() = list.count
     val current: MediaItem get() = items[currentIndex]
 }
 

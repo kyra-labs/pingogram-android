@@ -22,7 +22,6 @@ internal fun giveawayDescription(
     return when (val content = bubble.content) {
         is MessageContent.Giveaway -> {
             val parameters = content.parameters
-            val who = if (parameters.onlyNewMembers) R.plurals.giveaway_who_new else R.plurals.giveaway_who_all
             listOfNotNull(
                 resources.getString(R.string.giveaway_prize_kicker),
                 resources.getString(R.string.giveaway_prize_times, content.winnerCount) + " " +
@@ -33,7 +32,7 @@ internal fun giveawayDescription(
                 },
                 resources.getString(R.string.giveaway_winners_date) + " " +
                     giveawayDateText(parameters.winnersSelectionDate, locale),
-                resources.getQuantityString(who, parameters.chatIds.size),
+                resources.getString(parameters.whoText()),
                 parameters.countryCodes.takeIf { it.isNotEmpty() }?.let {
                     resources.getString(R.string.giveaway_countries, countriesText(it, locale))
                 },

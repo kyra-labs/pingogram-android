@@ -257,6 +257,7 @@
         <item quantity="one">சமூகத்தின் நிர்வாகிகளுக்குக் கோரிக்கை அனுப்பப்பட்டது</item>
         <item quantity="other">%1$d கோரிக்கைகள் சமூகத்தின் நிர்வாகிகளுக்கு அனுப்பப்பட்டன</item>
     </plurals>
+    <string name="community_chats_suggested_one">சமூகத்தின் நிர்வாகிகளுக்குக் கோரிக்கை அனுப்பப்பட்டது</string>
     <string name="chat_info_tag_title">குறிச்சொல்லை அமை</string>
     <string name="chat_info_tag_title_own">உங்கள் குறிச்சொல்</string>
     <string name="chat_info_tag_for">%1$s · %2$s</string>
@@ -366,10 +367,12 @@
         <item quantity="one">நிமிடத்துக்கு ஒருமுறை</item>
         <item quantity="other">%1$d நிமிடங்களுக்கு ஒருமுறை</item>
     </plurals>
+    <string name="chat_info_slow_mode_minutes_one">நிமிடத்துக்கு ஒருமுறை</string>
     <plurals name="chat_info_slow_mode_hours">
         <item quantity="one">மணிநேரத்துக்கு ஒருமுறை</item>
         <item quantity="other">%1$d மணிநேரத்துக்கு ஒருமுறை</item>
     </plurals>
+    <string name="chat_info_slow_mode_hours_one">மணிநேரத்துக்கு ஒருமுறை</string>
     <string name="chat_info_primary_link">முதன்மை இணைப்பு</string>
     <string name="chat_info_your_links">உங்கள் இணைப்புகள்</string>
     <string name="chat_info_revoked_links">திரும்பப்பெற்ற இணைப்புகள்</string>

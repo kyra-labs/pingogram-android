@@ -193,6 +193,15 @@ class PingogramColorsTest {
         assertNotNull(pingogramColors(brandColorScheme(dark = true, Contrast.Standard), dark = true).mediaColorFilter)
     }
 
+    @Test
+    fun `says how much of their brightness media lose, a tenth in dark theme and none in light`() {
+        val light = pingogramColors(brandColorScheme(dark = false, Contrast.Standard), dark = false)
+        val dark = pingogramColors(brandColorScheme(dark = true, Contrast.Standard), dark = true)
+
+        assertEquals(0f, light.mediaDim)
+        assertEquals(0.1f, dark.mediaDim, 0.0001f)
+    }
+
     private fun String.toColor() = Color(toLong(radix = 16))
 
     private fun assertClose(

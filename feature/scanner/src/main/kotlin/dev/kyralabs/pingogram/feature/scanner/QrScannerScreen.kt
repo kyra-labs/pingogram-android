@@ -330,7 +330,7 @@ private fun ScannerBottom(
                     shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_photo_library),
+                        painter = painterResource(UiR.drawable.ic_photo_library),
                         contentDescription = null,
                         modifier = Modifier.size(ButtonDefaults.IconSize),
                     )

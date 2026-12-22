@@ -83,21 +83,13 @@ import kotlin.math.abs
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = COMPACT)
-class MediaViewerFlightTest {
-    @get:Rule(order = 0)
-    val componentActivity = ComponentActivityRegistration()
-
-    @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
-
-    private val flight = MediaFlight()
+class MediaViewerFlightTest : MediaViewerFlightScene() {
     private val specs =
         MediaFlightSpecs(
             spring(),
             spring(),
             spring(),
         )
-    private lateinit var navController: NavHostController
 
     private var content by mutableStateOf<MediaViewerUiState>(MediaPreviewData.photo)
     private lateinit var scope: CoroutineScope
@@ -118,8 +110,6 @@ class MediaViewerFlightTest {
         }
         composeRule.waitForIdle()
     }
-
-    private fun pixels(): PixelMap = composeRule.onRoot().captureToImage().toPixelMap()
 
     private fun PixelMap.isBackdropAt(
         x: Int,
@@ -254,59 +244,6 @@ class MediaViewerFlightTest {
         assertNull(flight.still)
     }
 
-    private fun showOverlay(
-        viewer: @Composable () -> Unit = {
-            MediaViewerScreen(
-                state = MediaPreviewData.photo,
-                onEvent = {},
-                onBack = {},
-            )
-        },
-    ) {
-        val bubble =
-            ImageBitmap(PICTURE_SIZE, PICTURE_SIZE).also {
-                val paint = Paint().apply { color = Color.Red }
-                Canvas(it).drawRect(0f, 0f, PICTURE_SIZE.toFloat(), PICTURE_SIZE.toFloat(), paint)
-            }
-        composeRule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true, LocalMediaFlightChat provides CHAT) {
-                PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
-                    PreviewImages {
-                        val controller = rememberNavController().also { navController = it }
-                        val overlays = rememberOverlayNavigator(controller)
-                        OverlayHost(overlays, flight = flight) {
-                            NavHost(controller, startDestination = ChatsRoute) {
-                                composable<ChatsRoute> {
-                                    Box(Modifier.fillMaxSize()) {
-                                        Box(
-                                            Modifier
-                                                .offset(BUBBLE_OFFSET.dp, BUBBLE_OFFSET.dp)
-                                                .size(BUBBLE_SIZE.dp)
-                                                .mediaOrigin(MESSAGE, RoundedCornerShape(BUBBLE_CORNER.dp)),
-                                        ) {
-                                            Box(Modifier.fillMaxSize().mediaOriginPicture { bubble })
-                                        }
-                                    }
-                                }
-                                overlay<MediaViewerRoute>(
-                                    media = {
-                                        it.toRoute<MediaViewerRoute>().let { r ->
-                                            MediaFlightKey(r.chatId, r.messageId)
-                                        }
-                                    },
-                                ) {
-                                    viewer()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        composeRule.waitForIdle()
-        composeRule.mainClock.autoAdvance = false
-    }
-
     @Test
     fun `a flight from a bubble to the viewer's page is taken over by the page and ends open`() {
         showOverlay()
@@ -330,7 +267,7 @@ class MediaViewerFlightTest {
     }
 
     @Test
-    fun `the page has taken over a frame after the first drawn frame of the flight`() {
+    fun `the page has taken over a frame after it is first drawn, four frames into the flight`() {
         showOverlay()
 
         composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = CHAT, messageId = MESSAGE)) }
@@ -342,6 +279,7 @@ class MediaViewerFlightTest {
         }
 
         assertNull("still flying after $frames frames", flight.still)
+        assertEquals("the still went before the page was drawn", TAKE_OVER_FRAMES, frames)
         assertEquals(MediaFlightPhase.Opening, flight.phase)
     }
 
@@ -350,24 +288,6 @@ class MediaViewerFlightTest {
 
     /** Whether the follower is composed: it is put in once the flight is open, as the viewer's page is swiped. */
     private var followerOn by mutableStateOf(false)
-
-    private fun openViewer() {
-        composeRule.runOnUiThread { navController.navigate(MediaViewerRoute(chatId = CHAT, messageId = MESSAGE)) }
-    }
-
-    private fun frame() {
-        composeRule.mainClock.advanceTimeByFrame()
-        pixels()
-    }
-
-    private fun framesUntil(done: () -> Boolean) {
-        var frames = 0
-        while (!done() && frames < MAX_FRAMES) {
-            frame()
-            frames++
-        }
-        assertTrue("not done after $frames frames", frames < MAX_FRAMES)
-    }
 
     private fun showFollower() = showOverlay(viewer = { FlightFollowsPage(follows) })
 
@@ -613,23 +533,18 @@ class MediaViewerFlightTest {
         const val FADE_FRAMES = 3
         val VIDEO_KEY = MediaFlightKey(0L, 2L)
 
-        /** The first drawn frame finds the page ready; the next one has the hand-over. */
-        const val TAKE_OVER_FRAMES = 2
-        const val MESSAGE = 1L
+        /**
+         * The viewer's screen is composed beside the flight and applied in its first frame, measured ahead in the
+         * second and placed in the third, which draws the page; the fourth has no still.
+         */
+        const val TAKE_OVER_FRAMES = 4
         const val OTHER_MESSAGE = 2L
-        const val CHAT = 3L
         val KEY = MediaFlightKey(0L, MESSAGE)
-        val FLOWN_KEY = MediaFlightKey(CHAT, MESSAGE)
         val OTHER_FLOWN_KEY = MediaFlightKey(CHAT, OTHER_MESSAGE)
 
         // Between the top bar and the photo, which is as wide as the screen.
         const val ABOVE_PHOTO = 5
         const val TOLERANCE = 0.02f
-        const val PICTURE_SIZE = 16
-        const val BUBBLE_OFFSET = 24
-        const val BUBBLE_SIZE = 120
-        const val BUBBLE_CORNER = 12
-        const val MAX_FRAMES = 300
         val BACKDROP = Color.Magenta
     }
 }

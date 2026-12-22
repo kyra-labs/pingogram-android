@@ -325,51 +325,49 @@ The rest of the review of 2026-11-23, in this order:
 - [x] Conversation: no bubble copies on each update while translation or search is on; one download tap does not
   rebuild every bubble; item keys without allocation; anchor lookups without scanning every item; the sponsored-view
   reporter without work per scroll frame (it reports exactly what it does today)
-- [ ] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
-  allocations, QR scanning cropped to its frame
+- [x] Measured on the owner's phone, then fixed only if slow: the passcode's PBKDF2, the transcription resampler's
+  allocations, QR scanning cropped to its frame. On the S24 Ultra on 2026-12-22 none was slow, so nothing is changed
+  (`docs/PERFORMANCE.md` §9, "Measure first")
 - [x] Start: the settings read once and kept, not awaited by each activity start (`main.awaitSettings`: 38 ms on a
   warm start in v2.3.0, 56 ms in v2.5.0, whose warm start to the chat list took 181 ms against 2.4.0's 143).
   `main.awaitSettings` on a warm start in v2.8.0: 1.8 ms with the profile, 3.1 ms without, against 55.7 and 56.1 ms
   in v2.5.0 (#994, #1049, #1108, #1496). Not the same span: since #1496 it ends once the settings are known, where
   v2.5.0's ended at the first composition and so held the activity's creation too
-- [ ] Warm start's time to full display back to v2.5.0's. Same-day runs on the S24 Ultra (2026-12-20, v2.5.0 → main
-  twice): 131.7 → 141.3 / 157.1 ms with the profile, 182.0 → 192.6 / 198.8 ms without. Time to initial display
-  (58.6 → 86.9 / 89.8 ms, 62.4 → 109.6 / 108.3 ms) compares unlike frames: v2.5.0's counted frame was nearly empty,
-  as `main.awaitSettings` held the shell back to a later frame, while main's holds the shell, which reaches the
-  screen at about the same moment in both. Checked since, each against main on the same day:
-  - The three offscreen layers that alpha forced (1440 × 187, 187 × 187 and 107 × 80 px; RenderThread's `flush layers`,
-    1.5 ms per warm start and 4.8 ms per cold one, none in v2.5.0) are gone (#1655). Time to full display did not move
-    measurably: warm trace median 123.4 → 122.9 ms.
-  - Composing the tabs' player pill only once something played (#1656, closed) saved 0.2–1.8 ms of composition,
-    layout and draw recording per start, inside the spread; time to full display did not move.
-  - Per start, v2.5.0 and main recorded back to back (2026-12-21): main's warm `activityResume` has a median of
-    3.0 ms against 4.1 ms, so the earlier +2.6 ms was a mean moved by one slow start. `Compose:onForgotten` runs under
-    `activityDestroy` in both builds, 15–50 ms after the start: the previous activity's composition, torn down because
-    `startup.sh` and Macrobenchmark start with `CLEAR_TASK`. `activityDestroy` is not longer on main (23.3 → 20.5 ms).
-  - Main-thread running time is 23.8 ms longer to the first frame on a warm start but 7.0 ms longer to
-    `reportFullyDrawn` (cold: 23.7 and 8.3 ms). Most of it moved: v2.5.0's `MainActivity` composed nothing until the
-    screen privacy setting arrived, then composed the shell in a recomposition, while main composes it in the first
-    traversal. That move is most of time to initial display's 12.5 ms.
-  - What main adds is composable code: `Compose:recompose` to `reportFullyDrawn` takes 7.5 ms more per warm start and
-    3.6 ms more per cold one, as its own time. Class verification, JIT, GC, locks and resource loads differ by about
-    1 ms at most, and both builds run on the prime core. Candidates from the code, not measured: the chat rows'
-    change animations (about six `AnimatedOnChange` wrappers per row, none in v2.5.0), the Loading-to-chats
-    crossfade that composes both while it fades, two more view models made in composition (`HeaderDownloadsViewModel`,
-    `EmojiStatusesViewModel`) and the covering panes' layer around the list. CPU sampling of both builds is to name it
-    first; composition tracing in the benchmark builds only if sampling cannot (the owner's decision of 2026-12-21).
-  - Cold starts only: `app.inject`'s own time is 4.1 → 16.7 ms. The account's update caches, made in it on the main
-    thread, went from 33 to 38; one of them, `ChatOpeningRecorder` (#1024), needs the chat lock repository, which
-    makes the passcode, app lock and locked chats stores there too, where v2.5.0 made them later. Cold starts also
-    wait about 31 ms more before the first frame, not yet broken down.
+- [ ] Warm start's time to full display back to v2.5.0's. What is left is about 6 ms per start of exceptions while the
+  navigation graph is built, waiting on
+  [Kotlin/kotlinx.serialization#3335](https://github.com/Kotlin/kotlinx.serialization/issues/3335): looking up the
+  serializer of an `object` route throws and catches one, and Navigation asks three times per route, inside the first
+  composition. By the code, v2.5.0 pays for them too, but after its first frame (70 such routes against 73). Measured on
+  the S24 Ultra on 2026-12-20 and 21:
+  - Time to full display, median of 10 starts, cold / warm in ms, 2026-12-21. First session: v2.5.0 232.4 / 114.8, main
+    `7f581b3d2` 252.9 / 133.5, #1688 242.1 / 128.2. Second: main `b2c46cdf3` 242.4 / 129.1, #1695 239.4 / 117.5 and
+    246.8 / 124.5 (the same build recorded twice). So main with #1695 is 3–10 ms behind v2.5.0 on a warm start and
+    7–14 ms on a cold one, while two runs of one build differ by 7 ms.
+  - Time to initial display does not compare: v2.5.0's first frame was nearly empty, main's holds the shell. That move
+    is most of the main thread's extra work before the first frame (67 → 92 ms per cold start, 23 → 50 per warm one).
+  - Exceptions before the first frame, sampled at 1 kHz: 0.4 ms per cold start on v2.5.0; 6.7 ms per cold and 9 ms per
+    warm start on main `7f581b3d2`. #1695 removed the shell's route checks' share (0.4 ms per start just before it);
+    the graph's 6–7 ms stay.
+  - Up to full display, `Compose:recompose` takes 7.5 ms more per warm start and 3.6 ms more per cold one than in
+    v2.5.0. The sampling results stop at the first frame, so they name no cause for it.
+  - `app.inject`'s own time, median per cold start: v2.5.0 4.2 ms, main 5.2 ms, 4.5 ms since the chat lock is fetched
+    only when a chat opens (#1688). The 16.7 ms seen before was mostly the main thread waiting for a CPU (12.5 ms).
+  - The main thread's time on the little cores (cpu0, cpu1), mean per warm start: v2.5.0 4.2–6.0 ms, main 6.8–7.8 ms,
+    #1695 2.5 ms. All but one of its stretches of 1 ms or more on cpu0 are the previous activity's teardown, 12–32 ms
+    after the start, which `CLEAR_TASK` in `startup.sh` and Macrobenchmark causes in every build. Cold starts: 0 ms.
+  - Ruled out: the start fades' offscreen layers (gone, #1655) and the tabs' player pill composed before anything played
+    (#1656, closed) did not move it; `activityResume` and `activityDestroy` are no longer than v2.5.0's; class
+    verification, JIT, GC, locks and resource loads differ by about 1 ms at most.
 
 What the v2.7.0 release run left open (2026-12-09, on the S24 Ultra against the v2.5.0 baseline; the owner accepted
 the misses for v2.7.0):
-- [ ] Idle chat list memory: 230–267 MB PSS against `docs/PERFORMANCE.md` §1's 120 MB, the first PSS reading. Of the
+- [x] Idle chat list memory: 230–267 MB PSS against `docs/PERFORMANCE.md` §1's 120 MB, the first PSS reading. Of the
   benchmark's 261 MB median: graphics 95, native heap 84, code 38, Java heap 33, system 5. Find what holds the
   graphics and native memory (buffers and bitmaps; TDLib's caches and decoders), then the owner sets the budget in an
   ADR. Found on the S24 Ultra on 2026-12-20 (`docs/audit/chat-list-idle-memory-2026-12.md` §5): of 221 MB PSS,
   graphics 94 is mostly the window's four 1440×3120 buffers (72 MB), which Home frees; of the native heap, TDLib holds
-  27 MB and the renderer 13. What is left is the owner's budget ADR
+  27 MB and the renderer 13. The owner set the budget on 2026-12-22: 165 MB without graphics (ADR 0055), in place in
+  §1, `budgets.json` and the benchmark (2026-12-22)
 - [x] Chat list scroll back under budget. Stutter is within budget again (2026-12-12, A/B/A on the S24 Ultra):
   0.49% → 0.03% with the profile and 1.18% → 0.22% without, frame CPU P99 27–35% lower, no journey regressed by more
   than 10%, "list at rest" frames 24 → 1 per mode. The cause was forums subscribing to their topics again each time
@@ -391,7 +389,7 @@ the misses for v2.7.0):
 Translations (the owner, on Weblate):
 - [x] Every module a Weblate component, not only Settings (`docs/TRANSLATING.md`), so a language can reach the 80% it
   needs to ship (2026-12-09)
-- [ ] Brazilian Portuguese added
+- [x] Brazilian Portuguese added (2026-12-22): 98.8% of the strings
 
 Features, in this order:
 - [ ] Two-line compact chat list rows, if the owner wants them after trying the one-line rows
@@ -474,10 +472,11 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 - [x] Chat wallpaper and "Hide sender's name" when forwarding easier to find: Reddit users asked for both as missing
   (2026-12-12)
 - [ ] "Show in chat" from a long press, where users expect it, once the Reddit user says where they long-pressed
-- [ ] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap (done
-  2026-12-12); a proxy indicator in the Chats header while a proxy is on, opening the list, if the owner approves its
-  design (#1393, #1397)
-- [ ] Mentions & replies: a long press on its header button marks every mention read, after a design check (#1397)
+- [x] Proxies: "Paste proxies" on the Proxy page adds every proxy link in the clipboard, read only on the tap
+  (2026-12-12); a proxy button in the Chats header while a proxy is on, opening the list (#1652, 2026-12-20) (#1393,
+  #1397)
+- [x] Mentions & replies: a long press on its header button marks every mention read (#1573, 2026-12-14)
+  (#1397)
 - [x] The Downloads page, folder and gallery switch of `REQUIREMENTS.md` (#1010) (2026-12-13)
 - [x] Message text size down to 75%, not only 85% (`ChatAppearance.MIN_TEXT_SCALE`, #1010) (2026-12-11)
 
@@ -485,8 +484,9 @@ From users after the v2.7.0 release (2026-12-10: the Reddit post's comments and 
 
 Scheduled by the owner on 2026-12-20.
 
-- [ ] A photo editor before sending: crop, rotate and draw, from the attach preview and the story composer
-  (#1263, `docs/adr/0054-photo-editor.md`, proposed); video trimming is a later step
+- [x] A photo editor before sending: crop, rotate, flip and draw, from the attach preview and the story composer
+  (#1263, `docs/adr/0054-photo-editor.md`) (2026-12-22); its budgets were met on the S24 Ultra the same day
+  (`docs/PERFORMANCE.md` §9). Video trimming, text and stickers are later steps
 
 ## Later
 

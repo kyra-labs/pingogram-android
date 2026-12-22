@@ -141,7 +141,7 @@ internal class CommunityAddChats(
             sending.value = false
             if (failure == null) close()
             if (added > 0) onEffect(CommunityEffect.CountNotice(R.plurals.community_chats_added, added))
-            if (requested > 0) onEffect(CommunityEffect.CountNotice(R.plurals.community_chats_suggested, requested))
+            if (requested > 0) onEffect(suggestedNotice(requested))
             failure?.let { if (it != DomainError.Silent) onEffect(CommunityEffect.ShowError(it)) }
         }
     }
@@ -162,3 +162,11 @@ internal class CommunityAddChats(
         const val KEY_HIDDEN = "community.addChats.hidden"
     }
 }
+
+/** What the snackbar says once [count] chats were suggested to the community's admins. */
+private fun suggestedNotice(count: Int): CommunityEffect =
+    if (count == 1) {
+        CommunityEffect.Notice(R.string.community_chats_suggested_one)
+    } else {
+        CommunityEffect.CountNotice(R.plurals.community_chats_suggested, count)
+    }

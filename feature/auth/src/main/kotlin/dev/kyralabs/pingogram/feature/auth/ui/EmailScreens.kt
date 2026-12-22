@@ -230,7 +230,7 @@ private fun OpenEmailAppButton() {
         shapes = ButtonDefaults.shapes(),
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_open_in_new),
+            painter = painterResource(UiR.drawable.ic_open_in_new),
             contentDescription = null,
             modifier = Modifier.size(ButtonDefaults.IconSize),
         )

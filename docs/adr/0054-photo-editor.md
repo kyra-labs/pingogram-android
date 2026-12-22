@@ -1,6 +1,6 @@
 # 0054. A photo editor before sending: crop, rotate and draw
 
-- Status: accepted (owner, 2026-12-20)
+- Status: accepted (owner, 2026-12-20); §3's hand-over amended (owner, 2026-12-21)
 - Issue: #1263, scheduled by the owner on 2026-12-20 for crop, rotate and draw; video trimming is a later
   step
 - Concerns `core:domain` (the edit), `core:data` (`attachment/`: applying it), `core:navigation` (the route), `core:ui`
@@ -105,21 +105,35 @@ Limits:
   one `FloatArray` of points plus parallel arrays of tool, colour and width).
 - **The route**: `core:navigation` `PhotoEditorRoute(path: String, requestKey: String)`, full screen (`:app`'s
   `FULL_SCREEN` list, no navigation bar), wired in `:app` like `MakeStickerRoute`. The previous edit comes in through
-  the result key's saved state below (it does not fit a route argument).
+  the editor destination's own saved state, under `photoEdit.start` (it does not fit a route argument), which its
+  view model is given as an assisted argument; a feature opens the editor through `core:ui`'s
+  `LocalPhotoEditorLauncher`, which `:app` provides.
+
+  Amended 2026-12-21 (owner decision): as accepted, the previous edit came in "through the result key's saved state
+  below". Navigation keys a view model's `SavedStateHandle` apart from its back-stack entry's, so the start goes in
+  the editor entry's saved state, which the editor's screen hands its view model, and a feature opens the editor
+  through the launcher.
 - **The result** goes back through the **caller's back-stack entry's `SavedStateHandle`**, Navigation's own way of
   returning a result: the editor writes the encoded `PhotoEdit` under `photoEdit.<requestKey>` on
-  `previousBackStackEntry` and pops; the caller's view model (`ChatViewModel` for the conversation and its attach
-  sheet, `NewStoryViewModel` for the story composer) reads it from its own handle as a `StateFlow`, applies it through
-  `AttachmentRepository.edit` and clears the key. The key and the encoding (`PhotoEditBundle`, plain bundle types, the
-  same the editor saves its own state with) live in `core:ui`, which both features use and which already depends on
-  `core:domain`; `core:navigation` keeps depending on nothing but serialization.
+  `previousBackStackEntry` and pops. That handle is the entry's own (`NavBackStackEntry.savedStateHandle`), which
+  Navigation keeps apart from those of the entry's view models, and the Chats tab's detail pane draws a conversation
+  whose view model is in no entry at all. So the caller's screen reads it from the entry it is drawn in and hands it to
+  its view model (`ChatViewModel` for the conversation and its attach sheet, `NewStoryViewModel` for the story
+  composer), which applies it through `AttachmentRepository.edit`; the screen clears the key. The key and the encoding
+  (`PhotoEditBundle`, plain bundle types, the same the editor saves its own state with) live in `core:ui`, which both
+  features use and which already depends on `core:domain`; `core:navigation` keeps depending on nothing but
+  serialization.
+
+  Amended 2026-12-21 (owner decision): as accepted, the caller's view model read the result "from its own handle as a
+  `StateFlow`" and cleared the key. Navigation keys a view model's `SavedStateHandle` apart from its entry's, which
+  the editor writes to, so the view model never saw the result; the screen reads it and hands it over, as above.
 
   Why this and not the alternatives: a feature never calls another, and a `@Singleton` holder (the `ShareResults`
   way) would lose the edit if the process died between the editor closing and the caller collecting it, and would be
   shared state for every screen. The saved-state handoff survives process death on both sides and needs no new
-  holder. An edit whose encoding passes 256 KB (only after hundreds of long strokes) is written beside the photo,
-  in its upload directory, and the handle keeps only that file's path, so a saved state never nears Android's
-  transaction limit.
+  holder. An edit whose encoding passes the editor's saved-state budget (§8) is written beside the photo, in its
+  upload directory, and the handle keeps only that file's path, so a saved state never nears Android's transaction
+  limit.
 
 ### 4. Entry points
 
@@ -137,7 +151,8 @@ The attach preview comes first (PR 5): it is where #1263 asks for it. The story 
 - **Crop**: a frame over the photo with corner and edge handles (48 dp touch targets), the photo pinched and panned
   under it, and the ratios as one single-choice group: Free, Original, Square, 3 : 2, 4 : 3, 16 : 9, with a
   "Portrait" toggle that swaps them (2 : 3, 3 : 4, 9 : 16). A new ratio fits the largest such frame around the
-  current one's centre.
+  current one's centre. The toggle follows the frame: a turn, an undo or a redo that leaves it taller than wide sets
+  it.
 - **Rotate** by 90° counter-clockwise, one button; **flip** horizontally, one button: it costs one sign in the matrix.
 - **Draw**: pen (opaque, round), marker (50% alpha, three times the pen's width), eraser (removes each stroke it
   touches; owner decision 2026-12-20), a colour, and a stroke size.
@@ -172,11 +187,19 @@ Benchmarks (PR 7), in `benchmark/` as `PhotoEditorBenchmark`, both compilation m
 |---|---|---|---|
 | Open the editor (tap "Edit" → the photo drawn) | ≤ 200 ms median | ≤ 300 ms | `TraceSectionMetric("openPhotoEditor")`, an async section from the tap (`feature:chat`) to the frame after the photo (`photoeditor/`) |
 | Drawing (20 strokes) | 0 frames > 32 ms, stutter ≤ 0.5% | ≤ 5 frames > 32 ms, stutter ≤ 0.5% | `FrameTimingMetric` while UiAutomator draws, as the scroll benchmarks are budgeted (ADR 0042, 0051) |
-| Export of a 50 MP photo without compression | peak PSS ≤ 100 MB above the editor at rest | same | `MeminfoMetric` sampled during the export |
+| Export of a 50 MP photo without compression | peak PSS ≤ 100 MB above rest | same | `PhotoExportMemoryTest` (`core:data`, on the phone): PSS sampled while `PhotoEditWriter` writes |
+
+Amended 2026-12-22 (PR 7): as accepted, `MeminfoMetric` was to be sampled during the export in the app. That export
+runs only as the photo is sent, and the benchmark, on the owner's own account, sends nothing, so the writer is called
+in a test app of its own. Its rest is that app's, not the editor's; the rise above it is the export's either way.
 
 The 50 MP photo (8160 × 6120) is our own pixels, generated on the host by a script in `tools/benchmark/` and pushed
-with adb before the run; it is never committed. `benchmark/budgets.json` is protected: PR 7 proposes the budgets and
-stays open for the coordinator.
+with adb before the run; it is never committed. `benchmark/budgets.json` is protected, so the owner set the budgets
+after a run on the phone.
+
+**Measured** on the owner's S24 Ultra on 2026-12-22, and accepted as they are here: the editor opens in a median of
+82.3 ms with the profile and 89.7 ms without; the strokes have no frame over 32 ms either way, stutter 0.12% and 0.02%;
+the export rises 49.2 MB above rest (median of five, at most 90.1 MB). `docs/PERFORMANCE.md` §9 has the ranges.
 
 ### 7. Design (`docs/DESIGN_SYSTEM.md`, M3 Expressive)
 
@@ -216,7 +239,12 @@ strokes"), and undo, redo, "Clear drawing" (a custom action) and reset; the ADR 
 
 - **Process death mid-edit**: the editor's state (the edit, the history's position, the mode) is saved as in §3 and
   comes back; the source photo is in the caller's upload directory and survives with it. If the source is gone (the
-  cache was cleared), the editor says "This photo isn't available anymore" with Close.
+  cache was cleared), the editor says "This photo isn't available anymore" with Close. The whole history stays in
+  memory, but the saved state keeps within a fixed budget of 40 KB (Android advises under 50 KB; near 1 MB it throws
+  `TransactionTooLargeException`, owner decision 2026-12-21): the edit shown first, then undo steps from newest to
+  oldest, then redo steps, so a restored editor loses only its oldest steps. When the edit shown does not fit on its
+  own, its lines go to a file in `noBackupFilesDir` (`PhotoDrawingRepository`) and the saved state keeps only that
+  step, without them, and the file's name; the file goes when the editor closes.
 - **Leaving with unsaved edits**: asks first (§7).
 - **Offline**: nothing in the editor or §2 touches the network.
 - **HEIC and other formats**: the editor never opens the gallery file; it opens the preparer's JPEG, which Android

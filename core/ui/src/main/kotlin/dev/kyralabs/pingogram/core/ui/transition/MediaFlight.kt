@@ -98,6 +98,16 @@ class MediaFlight {
     val scrim: Float get() = scrimAlpha.value * hold.scrim
 
     /**
+     * The alpha of what a bubble draws over its media as it rides on the flying media: the opposite of the flight's
+     * own scrim, whatever the finger holds, until the flight ends; nothing while no media flies.
+     */
+    internal val ride: Float
+        get() = if (phase == MediaFlightPhase.Idle || away == null) 0f else 1f - scrimAlpha.value
+
+    /** The bubble's media of the message that is [away], while a bubble shows it. */
+    internal val awayOrigin: MediaOriginNode? get() = away?.let { origins[it] }
+
+    /**
      * Whether the viewer hides what is below it: always while no media is [away] (it came in as any overlay), else
      * only once the flight is open under a full scrim. Until then, and while the finger's [hold] takes of the
      * scrim, the screen below shows through the flight.

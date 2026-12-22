@@ -272,6 +272,27 @@ class RecentChatsWidgetUpdaterTest {
         }
 
     @Test
+    fun `the row and the unread counter lose a chat's messages once TDLib counts it as read`() =
+        runTest {
+            val updater = updater(FakeWidgets(0))
+            chats()
+            client.emit(TdApi.UpdateUnreadMessageCount(TdApi.ChatListMain(), 3, 3))
+            runCurrent()
+            settle()
+            val before = updater.currentContent(0) as RecentChatsContent.Chats
+            assertEquals(3 to 3, before.chats.first().unreadCount to before.unreadMessages)
+
+            // As for a forum whose topics are all read (ForumReads in core:data).
+            client.emit(TdApi.UpdateChatReadInbox(ALICE, 1, 0))
+            client.emit(TdApi.UpdateUnreadMessageCount(TdApi.ChatListMain(), 0, 0))
+            runCurrent()
+            settle()
+
+            val after = updater.currentContent(0) as RecentChatsContent.Chats
+            assertEquals(0 to 0, after.chats.first().unreadCount to after.unreadMessages)
+        }
+
+    @Test
     fun `the unread counter leaves out the locked chats' unread messages, even one with no place in the list`() =
         runTest {
             val updater = updater(FakeWidgets(0), lockedChats = setOf(LOCKED, HIDDEN, QUIET))

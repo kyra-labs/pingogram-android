@@ -189,7 +189,7 @@ private fun PlayerRow(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_skip_next_filled),
+                    painter = painterResource(UiR.drawable.ic_skip_next_filled),
                     contentDescription = stringResource(R.string.profile_music_next),
                 )
             }

@@ -179,6 +179,7 @@
         <item quantity="one">Android-இன் புகைப்படத் தேர்வியில் தேர்ந்தெடுக்கப்பட்டது. இந்த உருப்படியை மட்டுமே Pingogram-ஆல் பார்க்க முடியும்.</item>
         <item quantity="other">Android-இன் புகைப்படத் தேர்வியில் தேர்ந்தெடுக்கப்பட்டது. இந்த %1$d உருப்படிகளை மட்டுமே Pingogram-ஆல் பார்க்க முடியும்.</item>
     </plurals>
+    <string name="new_story_picker_note_one">Android-இன் புகைப்படத் தேர்வியில் தேர்ந்தெடுக்கப்பட்டது. இந்த உருப்படியை மட்டுமே Pingogram-ஆல் பார்க்க முடியும்.</string>
     <string name="new_story_not_postable">புகைப்படங்களையும் வீடியோக்களையும் மட்டுமே ஸ்டோரியில் சேர்க்க முடியும்</string>
     <string name="new_story_no_picker">புகைப்படங்களைத் தேர்ந்தெடுக்கக்கூடிய செயலி இந்தச் சாதனத்தில் இல்லை</string>
     <string name="new_story_no_camera_app">புகைப்படம் எடுக்கக்கூடிய கேமரா செயலி இந்தச் சாதனத்தில் இல்லை</string>

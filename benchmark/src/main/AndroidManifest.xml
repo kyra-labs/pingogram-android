@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The benchmarks' own APK, never the app's: nothing here reaches a release build. -->
+    <application>
+        <!-- Hands PhotoEditorBenchmark's photo to Pingogram, with a read grant for its one URI. -->
+        <provider
+            android:name=".BenchmarkPhotoProvider"
+            android:authorities="${applicationId}.photo"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

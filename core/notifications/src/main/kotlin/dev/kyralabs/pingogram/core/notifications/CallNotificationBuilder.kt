@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The notifications of a call (`REQUIREMENTS.md` FR-V1, `docs/adr/0018-calls-and-telecom.md`), as Android's call
@@ -144,7 +145,7 @@ class CallNotificationBuilder
                         addAction(
                             NotificationCompat.Action
                                 .Builder(
-                                    R.drawable.ic_stop_screen_share,
+                                    UiR.drawable.ic_stop_screen_share,
                                     context.getString(R.string.call_notification_stop_sharing),
                                     stopSharing,
                                 ).build(),

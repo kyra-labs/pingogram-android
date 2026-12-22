@@ -624,7 +624,7 @@ internal fun SelfView(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(MaterialTheme.spacing.extraSmall),
             ) {
                 Icon(
-                    painterResource(R.drawable.ic_cameraswitch),
+                    painterResource(UiR.drawable.ic_cameraswitch),
                     contentDescription = stringResource(R.string.call_switch_camera),
                 )
             }
@@ -777,7 +777,7 @@ private fun CallStatus(
             val weak = stage == CallStage.Reconnecting
             Icon(
                 painterResource(
-                    if (weak) R.drawable.ic_signal_cellular_alt_1_bar else R.drawable.ic_signal_cellular_alt,
+                    if (weak) R.drawable.ic_signal_cellular_alt_1_bar else UiR.drawable.ic_signal_cellular_alt,
                 ),
                 contentDescription = stringResource(if (weak) R.string.call_signal_weak else R.string.call_signal_good),
                 tint = if (weak) MaterialTheme.colorScheme.error else color,
@@ -1256,7 +1256,7 @@ private fun CallControlsPanel(
                             checked = state.video.camera != null,
                             icon =
                                 if (state.video.camera != null) {
-                                    R.drawable.ic_videocam_filled
+                                    UiR.drawable.ic_videocam_filled
                                 } else {
                                     R.drawable.ic_videocam_off_filled
                                 },

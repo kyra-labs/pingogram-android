@@ -31,6 +31,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -258,6 +259,8 @@ private fun FocusDays(
     val haptics = LocalHapticFeedback.current
     // One row of the days' narrow names sharing the width (board 31b); from large font scales their short names wrap.
     val large = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+    // Unchecked days as an unselected segment, above the row's `surfaceBright`, not in the page's tone (§2.2).
+    val colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
     SettingsSegment(shapes) {
         FlowRow(
             modifier = Modifier.fillMaxWidth().padding(MaterialTheme.spacing.small),
@@ -273,6 +276,7 @@ private fun FocusDays(
                         onEvent(FocusEditEvent.Day(day, it))
                     },
                     enabled = enabled,
+                    colors = colors,
                     contentPadding = PaddingValues(0.dp),
                     modifier =
                         (if (large) Modifier else Modifier.weight(1f)).semantics {

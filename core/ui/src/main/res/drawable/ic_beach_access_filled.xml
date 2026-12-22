@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "beach_access" (wght 400, GRAD 0, opsz 24, FILL 1), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0.
+     A Focus profile's symbol, filled wherever it shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M758-148l-198-198q-11-11-11-28t11-28t28-11t28 11l198 198q11 11 11 28t-11 28t-28 11t-28-11ZM305-213l52-52q-41-48-75-97.5t-58.5-96.5t-38.5-89.5t-17-76.5q-53 96-49.5 204.5t63.5 201.5q20 31 57.5 32.5t65.5-26.5ZM412-320l231-231q-48-48-104.5-84.5t-110-57t-97-22.5t-64.5 20q-21 21-18.5 64.5t23 96.5t56.5 109.5t84 104.5ZM742-779q-91-57-199-61t-203 45q34 3 76.5 17.5t89 39.5t96 58t96.5 74l51-51q28-28 26-65t-33-57Z" />
+    </group>
+</vector>

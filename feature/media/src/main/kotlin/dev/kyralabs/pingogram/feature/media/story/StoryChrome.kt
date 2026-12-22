@@ -162,7 +162,7 @@ internal fun StoryTopChrome(
                     Icon(
                         painter =
                             painterResource(
-                                if (mute) R.drawable.ic_volume_off_filled else R.drawable.ic_volume_up_filled,
+                                if (mute) R.drawable.ic_volume_off_filled else UiR.drawable.ic_volume_up_filled,
                             ),
                         contentDescription = stringResource(if (mute) R.string.story_unmute else R.string.story_mute),
                         tint = colors.onMediaOverlay,

@@ -249,7 +249,7 @@ internal fun SessionDevice.iconRes(): Int =
         SessionDevice.Phone -> UiR.drawable.ic_smartphone_filled
         SessionDevice.Tablet -> R.drawable.ic_tablet_filled
         SessionDevice.Desktop -> R.drawable.ic_computer_filled
-        SessionDevice.Browser -> R.drawable.ic_language
+        SessionDevice.Browser -> UiR.drawable.ic_language
         SessionDevice.GameConsole -> UiR.drawable.ic_sports_esports_filled
         SessionDevice.Unknown -> R.drawable.ic_devices_filled
     }
