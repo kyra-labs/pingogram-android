@@ -296,12 +296,14 @@ private fun ViewerContent(
         is MediaViewerUiState.Content -> {
             // Only what the pages show: the toolbar's actions, which come in while the viewer opens, as a state.
             val actions = rememberUpdatedState(state.actions)
-            val pages =
+            val list =
                 if (rememberViewerEntered()) {
-                    PagerContent(state.items, state.currentIndex, state.count, state.files, state.playback, actions)
+                    PagerList(state.items, state.currentIndex, state.count)
                 } else {
-                    PagerContent(persistentListOf(state.current), 0, null, state.files, state.playback, actions)
+                    PagerList(persistentListOf(state.current), 0, null)
                 }
+            val laidOut = rememberLaidOutPages(list)
+            val pages = PagerContent(laidOut.list, laidOut.pagerState, state.files, state.playback, actions)
             MediaPager(pages, chrome, zoom, onEvent, videoSurface, dragOut)
         }
     }
@@ -345,7 +347,7 @@ internal fun Chrome(
 }
 
 /**
- * The pages of [content], starting on its current item and keyed by message id; the page settled on goes to [onEvent]
+ * The pages of [content] in its pager state, keyed by message id; the page settled on goes to [onEvent]
  * by its message id and resets [zoom]. Only the settled page of a shown photo zooms, and only it moves between the
  * viewer and its bubble. A tap shows a spoiler, or else shows or hides [chrome]. With [dragOut], the settled page's
  * file can be dragged into another app where Telegram lets it leave the chat ([MediaActions.canSave]). Once the media
@@ -362,7 +364,7 @@ private fun MediaPager(
     dragOut: MediaDragOut? = null,
 ) {
     val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
-    val pagerState = rememberViewerPagerState(content.currentIndex, content.items)
+    val pagerState = content.pagerState
     val shownId by rememberSettledPage(pagerState, content.items, zoom, onEvent)
     val scope = rememberCoroutineScope()
     // Taps, keys and screen readers turn the page as a swipe settles: on the default spatial spring.
@@ -428,18 +430,21 @@ private class LiveActions(
 )
 
 /**
- * What [MediaPager] shows of the viewer's content: its pages and their files, and the toolbar's [actions] as a state
- * read only where the shown page needs them, so their changes do not compose the pages again.
+ * What [MediaPager] shows of the viewer's content: its pages as [pagerState] lays them out, their files, and the
+ * toolbar's [actions] as a state read only where the shown page needs them, so their changes do not compose the pages
+ * again.
  */
 @Immutable
 private data class PagerContent(
-    val items: ImmutableList<MediaItem>,
-    val currentIndex: Int,
-    val count: MediaCount?,
+    val list: PagerList,
+    val pagerState: PagerState,
     val files: ImmutableMap<Int, FileState>,
     val playback: VideoPlayback?,
     val actions: State<MediaActions>,
 ) {
+    val items: ImmutableList<MediaItem> get() = list.items
+    val currentIndex: Int get() = list.currentIndex
+    val count: MediaCount? get() = list.count
     val current: MediaItem get() = items[currentIndex]
 }
 
