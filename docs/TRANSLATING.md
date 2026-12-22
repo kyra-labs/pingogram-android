@@ -141,7 +141,8 @@ new translations set, **Prefill translation with source**, **Fill read-only stri
 translation**: each puts text in a language that no translator wrote. The pull request from `weblate` is reviewed like
 any other: CI must pass (placeholders and plurals are checked by Lint), and its title stays `chore(i18n): translations
 from Weblate`. Unlike other pull requests, it is merged with a merge commit (owner decision 2026-11-23): Weblate's
-commits then reach `main` unchanged and its next update follows on. A squash merge rewrites them, Weblate's next update
+commits then reach `main` unchanged and its next update follows on. GitHub refuses that while the ruleset of `main` has
+"Require linear history" on, so it stays off (owner, 2026-12-22). A squash merge rewrites them, Weblate's next update
 stops on a conflict, and only Repository maintenance → Reset (with no pending changes) clears it.
 
 The README's badge links to `https://hosted.weblate.org/engage/pingogram/` and shows
