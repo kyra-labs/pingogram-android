@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -81,20 +82,28 @@ import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute as Picture
 
 /**
  * An overlay registered with `media` sends that message's media out of its bubble as it is navigated to
- * (`docs/adr/0053-media-viewer-flight.md`): its content shows from the first frame, the flight ends as it leaves, and
- * without a bubble, or without `media`, it comes in as any overlay.
+ * (`docs/adr/0053-media-viewer-flight.md`): its content is composed beside the flight's first frames, the flight
+ * ends as it leaves, and without a bubble, or without `media`, it comes in as any overlay.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class OverlayFlightTest : OverlayFlightScaffold() {
     @Test
-    fun `an overlay with media for a bubble on screen shows its content in the first frame`() {
+    fun `an overlay with media for a bubble on screen places its content in frame three, composed beside the flight`() {
         setContent()
 
         open()
+        composeRule.onNodeWithTag(OVERLAY).assertDoesNotExist()
+        repeat(CONTENT_PLACED_FRAME - 1) {
+            frame()
+            composeRule.onNodeWithTag(OVERLAY).assertExists()
+            assertFalse("placed before frame $CONTENT_PLACED_FRAME", contentPlaced())
+        }
         frame()
 
         composeRule.onNodeWithTag(OVERLAY).assertExists()
+        assertTrue("not placed in frame $CONTENT_PLACED_FRAME", contentPlaced())
+        composeRule.onNodeWithTag(OVERLAY).assertIsDisplayed()
         assertEquals(KEY, flight.away)
         assertEquals(MediaFlightPhase.Opening, flight.phase)
     }
@@ -382,7 +391,8 @@ class OverlayFlightTest : OverlayFlightScaffold() {
         assertEquals(KEY, flight.away)
 
         open(messageId = OTHER_MESSAGE)
-        frames { MESSAGE !in composedMessages }
+        // The landed media's viewer is dropped at once; the next one's content comes in beside the flight.
+        frames { OTHER_MESSAGE in composedMessages }
 
         assertEquals("the viewer of the landed media is composed", listOf(OTHER_MESSAGE), composedMessages)
         assertEquals(OTHER_KEY, flight.away)
@@ -467,3 +477,6 @@ class OverlayFlightTest : OverlayFlightScaffold() {
         assertEquals(1, mediaCalls)
     }
 }
+
+/** Composed and applied in frame 1 (it exists, unplaced), measured ahead in frame 2, placed in frame 3. */
+private const val CONTENT_PLACED_FRAME = 3

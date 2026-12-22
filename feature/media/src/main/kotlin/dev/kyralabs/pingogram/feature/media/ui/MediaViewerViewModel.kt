@@ -636,6 +636,17 @@ class MediaViewerViewModel internal constructor(
         messageId: Long,
     ) {
         loadMoreIfNear()
+        if (window.count() == null) {
+            // What TDLib knows without the server, for "N of total" at once; else a page brings it, near an end or not.
+            viewModelScope.launch {
+                val total = mediaRepository.knownCount(chatId, window.filter)
+                if (total != null) {
+                    updateWindow { it.withTotal(total) }
+                } else {
+                    Edge.entries.forEach { edge -> viewer.value.window?.let { loadEdge(edge, it) } }
+                }
+            }
+        }
         if (!window.reachedNewest) {
             viewModelScope.launch {
                 mediaRepository.position(chatId, window.filter, messageId).onSuccess { position ->

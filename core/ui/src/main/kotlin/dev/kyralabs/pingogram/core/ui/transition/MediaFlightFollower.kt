@@ -2,12 +2,14 @@ package dev.kyralabs.pingogram.core.ui.transition
 
 import androidx.compose.ui.geometry.MutableRect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import dev.kyralabs.pingogram.core.ui.theme.MediaDimShade
 import android.graphics.Path as AndroidPath
 
 /**
@@ -47,17 +49,33 @@ internal class MediaFlightFollower {
                     // A part with no radius is clipped to the visible part by its rectangle alone.
                     if (!bands.shared(band, parts.clips[part], visible.takeIf { radius <= 0f }, clip)) continue
                     val alpha = bands.alphas[band]
+                    val dim = frame.dim * flight.ride * alpha
                     clipRect(clip.left, clip.top, clip.right, clip.bottom) {
                         if (radius >
                             0f
                         ) {
-                            clipPath(path) { content(frame.picture, alpha) }
+                            clipPath(path) {
+                                content(frame.picture, alpha)
+                                dim(dim)
+                            }
                         } else {
                             content(frame.picture, alpha)
+                            dim(dim)
                         }
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Takes [dim] of the brightness of what was drawn under the current clip: the bubble's dim of its media (dark
+     * theme), which the flight sheds as its scrim comes in. A shade over the picture, so no layer is rendered for it.
+     */
+    fun DrawScope.dim(dim: Float) {
+        if (dim > 0f) {
+            val visible = frame.visible
+            drawRect(MediaDimShade, Offset(visible.left, visible.top), Size(visible.width, visible.height), dim)
         }
     }
 

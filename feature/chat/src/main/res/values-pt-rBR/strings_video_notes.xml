@@ -1,3 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="video_note_record">Gravar mensagem de vídeo</string>
+    <string name="video_note_switch_to_video">Mudar para mensagem de vídeo</string>
+    <string name="video_note_switch_to_voice">Mudar para mensagem de voz</string>
+    <string name="video_note_send">Enviar mensagem de vídeo</string>
+    <string name="video_note_flip">Inverter câmera</string>
+    <string name="video_note_stopped">Gravação interrompida</string>
+    <string name="video_note_preview">Mensagem de vídeo, %1$s de %2$s</string>
+    <string name="video_note_permission_title">Gravar mensagens de vídeo</string>
+    <string name="video_note_permission_body">As mensagens de vídeo precisam da câmera e do microfone. O Pingogram só os usa enquanto você grava, e o vídeo é enviado apenas na mensagem que você enviar.</string>
+    <string name="video_note_permission_denied_body">Permita o acesso à câmera e ao microfone nas Configurações para gravar mensagens de vídeo.</string>
+    <string name="video_note_permission_not_now">Agora não</string>
+    <string name="video_note_permission_continue">Continuar</string>
+    <string name="video_note_permission_settings">Abrir configurações</string>
+    <string name="video_note_recording_failed">Não foi possível gravar. Talvez outro app esteja usando a câmera ou o microfone.</string>
+    <string name="video_note_flip_failed">Não foi possível trocar de câmera</string>
 </resources>

@@ -83,6 +83,9 @@ class FakeChatMediaRepository : ChatMediaRepository {
     var onNewer: suspend (Long) -> Outcome<ChatMediaPage> = { Outcome.Failure(DomainError.NotFound) }
     var onPosition: suspend (Long) -> Outcome<Int> = { Outcome.Failure(DomainError.Unknown(400, "No position")) }
     var onCanBeSaved: suspend (Long) -> Outcome<Boolean> = { Outcome.Success(true) }
+
+    /** The count TDLib knows without the server; not recorded in [calls]. */
+    var onKnownCount: suspend (ChatMediaFilter) -> Int? = { null }
     val saveChecks = mutableListOf<Long>()
 
     val deletions = MutableSharedFlow<Set<Long>>()
@@ -128,6 +131,11 @@ class FakeChatMediaRepository : ChatMediaRepository {
         chatId: Long,
         messageId: Long,
     ): ChatMediaPage? = known(messageId)
+
+    override suspend fun knownCount(
+        chatId: Long,
+        filter: ChatMediaFilter,
+    ): Int? = onKnownCount(filter)
 
     override suspend fun opened(
         chatId: Long,

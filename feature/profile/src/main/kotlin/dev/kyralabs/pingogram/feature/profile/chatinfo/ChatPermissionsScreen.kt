@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.SlowModeDelays
+import dev.kyralabs.pingogram.core.ui.text.countStringResource
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -184,12 +185,20 @@ private fun slowModeText(seconds: Int): String =
 
         seconds < SECONDS_PER_HOUR -> {
             val minutes = seconds / SECONDS_PER_MINUTE
-            pluralStringResource(R.plurals.chat_info_slow_mode_minutes, minutes, minutes)
+            countStringResource(
+                R.string.chat_info_slow_mode_minutes_one,
+                R.plurals.chat_info_slow_mode_minutes,
+                minutes,
+            )
         }
 
         else -> {
             val hours = seconds / SECONDS_PER_HOUR
-            pluralStringResource(R.plurals.chat_info_slow_mode_hours, hours, hours)
+            countStringResource(
+                R.string.chat_info_slow_mode_hours_one,
+                R.plurals.chat_info_slow_mode_hours,
+                hours,
+            )
         }
     }
 

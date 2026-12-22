@@ -1,3 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="giveaway_prize_kicker">Prêmio do sorteio</string>
+    <string name="giveaway_prize_times">%1$d ×</string>
+    <string name="giveaway_prize_premium">Telegram Premium</string>
+    <string name="giveaway_prize_stars">Telegram Stars</string>
+    <plurals name="giveaway_premium_months">
+        <item quantity="one">por %1$d mês</item>
+        <item quantity="many">por %1$d meses</item>
+        <item quantity="other">por %1$d meses</item>
+    </plurals>
+    <plurals name="giveaway_stars_among">
+        <item quantity="one">dividido entre %1$d vencedor</item>
+        <item quantity="many">dividido entre %1$d vencedores</item>
+        <item quantity="other">dividido entre %1$d vencedores</item>
+    </plurals>
+    <string name="giveaway_channels">Canais participantes</string>
+    <string name="giveaway_channel_unknown">Canal</string>
+    <string name="giveaway_winners_date">Os vencedores serão sorteados em</string>
+    <string name="giveaway_who_all_channel">Entre todos os inscritos neste canal</string>
+    <string name="giveaway_who_all_channels">Entre todos os inscritos nestes canais</string>
+    <string name="giveaway_who_new_channel">Entre os novos inscritos neste canal</string>
+    <string name="giveaway_who_new_channels">Entre os novos inscritos nestes canais</string>
+    <string name="giveaway_countries">De %1$s</string>
+    <string name="giveaway_also">Também: %1$s</string>
+    <string name="giveaway_learn_more">Saiba mais</string>
+    <string name="giveaway_winners_title">Vencedores do sorteio</string>
+    <plurals name="giveaway_winners_won">
+        <item quantity="one">%1$d pessoa ganhou %2$s</item>
+        <item quantity="many">%1$d pessoas ganharam %2$s</item>
+        <item quantity="other">%1$d pessoas ganharam %2$s</item>
+    </plurals>
+    <string name="giveaway_premium_for">Telegram Premium %1$s</string>
+    <plurals name="giveaway_stars_amount">
+        <item quantity="one">%1$s Telegram Star</item>
+        <item quantity="many">%1$s Telegram Stars</item>
+        <item quantity="other">%1$s Telegram Stars</item>
+    </plurals>
+    <string name="giveaway_refunded">O sorteio foi cancelado e os impulsos foram reembolsados.</string>
+    <plurals name="giveaway_unclaimed">
+        <item quantity="one">%1$d prêmio não foi resgatado.</item>
+        <item quantity="many">%1$d prêmios não foram resgatados.</item>
+        <item quantity="other">%1$d prêmios não foram resgatados.</item>
+    </plurals>
+    <string name="giveaway_winners_private">Os vencedores foram avisados em particular.</string>
+    <string name="giveaway_winner_unknown">Vencedor</string>
+    <string name="giveaway_open_channel">Abrir %1$s</string>
+    <string name="giveaway_open_winner">Abrir o perfil de %1$s</string>
+    <string name="giveaway_info_title">Sobre este sorteio</string>
+    <string name="giveaway_info_ended">O sorteio terminou. O Telegram está selecionando os vencedores.</string>
+    <string name="giveaway_info_eligible">Entre nos canais participantes para participar.</string>
+    <string name="giveaway_info_participating">Você está participando.</string>
+    <string name="giveaway_info_was_member">Você entrou antes do início do sorteio, em %1$s, então não está participando.</string>
+    <string name="giveaway_info_admin">Os administradores de %1$s não participam.</string>
+    <string name="giveaway_info_country">Pessoas de %1$s não participam.</string>
+    <string name="giveaway_info_completed_date">Os vencedores foram sorteados em %1$s.</string>
+    <string name="giveaway_info_won_premium">Você ganhou Telegram Premium. Seu código de presente é %1$s; ative-o em outro app do Telegram.</string>
+    <string name="giveaway_info_won_stars">Você ganhou %1$s Telegram Stars.</string>
+    <string name="giveaway_info_lost">Desta vez você não ganhou.</string>
+    <plurals name="giveaway_info_activated">
+        <item quantity="one">%1$d de %2$d vencedores resgataram o prêmio.</item>
+        <item quantity="many">%1$d de %2$d vencedores resgataram o prêmio.</item>
+        <item quantity="other">%1$d de %2$d vencedores resgataram o prêmio.</item>
+    </plurals>
+    <string name="giveaway_info_note">O Pingogram mostra sorteios e nunca participa nem compra nada por você.</string>
+    <string name="giveaway_info_error">O Telegram não conseguiu fornecer informações sobre este sorteio.</string>
+    <string name="giveaway_info_retry">Tentar novamente</string>
+    <string name="giveaway_info_close">Fechar</string>
 </resources>

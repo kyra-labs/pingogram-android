@@ -121,6 +121,22 @@ class DownloadsScreenTest {
     }
 
     @Test
+    fun `deleting one file speaks of one file`() {
+        setPage(DownloadsUiState(confirm = DownloadsConfirm.Selected(1, 860_000, deleteFromPhone = true)))
+
+        composeRule
+            .onNodeWithText("Frees 860 kB. It stays in its chat and can be downloaded again.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `removing several files speaks of all of them`() {
+        setPage(DownloadsUiState(confirm = DownloadsConfirm.Selected(21, 12_400_000, deleteFromPhone = false)))
+
+        composeRule.onNodeWithText("They stay on this phone (12 MB) and in their chats.").assertIsDisplayed()
+    }
+
+    @Test
     fun `clearing downloaded offers the choice`() {
         setPage(DownloadsUiState(confirm = DownloadsConfirm.ClearDownloaded(14, 230_000_000)))
 

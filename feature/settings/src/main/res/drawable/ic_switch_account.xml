@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Material Symbols Rounded "switch_account" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
-     https://fonts.google.com/icons. From @material-symbols/svg-400 0.48.0; the group moves its viewBox (0 -960 960 960)
-     to 0,0. -->
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -10,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M623.5-514.38q34.5-34.38 34.5-83.5t-34.38-83.62q-34.38-34.5-83.5-34.5t-83.62 34.38q-34.5 34.38-34.5 83.5t34.38 83.62q34.38 34.5 83.5 34.5t83.62-34.38ZM260-259q51-65 124-103t156-38q83 0 156 38t124 103v-561H260v561Zm0 59q-24.75 0-42.37-17.63Q200-235.25 200-260v-560q0-24.75 17.63-42.38Q235.25-880 260-880h560q24.75 0 42.38 17.62Q880-844.75 880-820v560q0 24.75-17.62 42.37Q844.75-200 820-200H260ZM140-80q-24.75 0-42.37-17.63Q80-115.25 80-140v-540q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v540h540q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32Q692.75-80 680-80H140Zm359-477q-17-17-17-41t17-41q17-17 41-17t41 17q17 17 17 41t-17 41q-17 17-41 17t-41-17ZM353-260h374q-36-39-84.5-59.5T540-340q-54 0-102.5 20.5T353-260Zm187-280Z" />
+            android:pathData="M680-640q0-50-35-85t-85-35t-85 35t-35 85t35 85t85 35t85-35t35-85ZM320-330q45-53 108-81.5t132-28.5t132 28.5t108 81.5v-470h-480ZM320-240q-33 0-56.5-23.5t-23.5-56.5v-480q0-33 23.5-56.5t56.5-23.5h480q33 0 56.5 23.5t23.5 56.5v480q0 33-23.5 56.5t-56.5 23.5ZM160-80q-33 0-56.5-23.5t-23.5-56.5v-520q0-17 11.5-28.5t28.5-11.5t28.5 11.5t11.5 28.5v520h520q17 0 28.5 11.5t11.5 28.5t-11.5 28.5t-28.5 11.5ZM531.5-611.5q-11.5-11.5-11.5-28.5t11.5-28.5t28.5-11.5t28.5 11.5t11.5 28.5t-11.5 28.5t-28.5 11.5t-28.5-11.5ZM428-320h264q-29-20-63-30t-69-10t-69 10t-63 30Z" />
     </group>
 </vector>

@@ -180,9 +180,11 @@
         <item quantity="other">Add %d</item>
     </plurals>
     <plurals name="call_invite_sent">
-        <item quantity="one">Invitation sent</item>
+        <item quantity="one">%d invitation sent</item>
         <item quantity="other">%d invitations sent</item>
     </plurals>
+    <!-- Exactly one invitation; every other count uses call_invite_sent. -->
+    <string name="call_invite_sent_one">Invitation sent</string>
     <plurals name="call_invite_refused">
         <item quantity="one">%d person couldn\'t be invited.</item>
         <item quantity="other">%d people couldn\'t be invited.</item>

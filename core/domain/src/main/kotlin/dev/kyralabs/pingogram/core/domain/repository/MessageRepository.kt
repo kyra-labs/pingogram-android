@@ -45,6 +45,15 @@ interface MessageRepository {
     ): Message? = null
 
     /**
+     * The history of the whole of chat [chatId] (no topic) that is being collected and holds message [messageId], as
+     * it is now, without waiting; null where no such history has the message loaded.
+     */
+    fun knownHistory(
+        chatId: Long,
+        messageId: Long,
+    ): ChatHistory? = null
+
+    /**
      * Loads the messages before the oldest one in [history] (the newest messages if none is loaded). A page can be
      * short even when there are older messages; the start is reached only when the server has none.
      */

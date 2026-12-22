@@ -14,6 +14,7 @@ import dev.kyralabs.pingogram.core.data.attachment.AttachmentPreparer
 import dev.kyralabs.pingogram.core.data.attachment.ContentSource
 import dev.kyralabs.pingogram.core.data.attachment.MAX_PHOTO_SIDE
 import dev.kyralabs.pingogram.core.data.attachment.MediaProcessor
+import dev.kyralabs.pingogram.core.data.attachment.PhotoEditFiles
 import dev.kyralabs.pingogram.core.data.attachment.UploadFiles
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
 import dev.kyralabs.pingogram.core.data.error.toOutcome
@@ -42,6 +43,8 @@ import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.model.StickerSetLimits
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
+import dev.kyralabs.pingogram.core.domain.photoedit.savedSize
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import kotlinx.coroutines.CoroutineDispatcher
@@ -109,6 +112,7 @@ class TdlibAttachmentRepository internal constructor(
     ): Outcome<Unit> = client.sendMessage(chatId, content, options.resolved(), replyTo?.toInputMessageReplyTo())
 
     private val preparer = AttachmentPreparer(files, content, media)
+    private val editFiles = PhotoEditFiles(files)
 
     override suspend fun prepare(
         uri: String,
@@ -125,6 +129,24 @@ class TdlibAttachmentRepository internal constructor(
         photo: Attachment.Photo,
         edit: PhotoEdit,
     ): Outcome<Attachment.Photo> = withContext(io) { preparer.edit(photo, edit, MAX_PHOTO_SIDE) }
+
+    override suspend fun savedEdit(
+        photoPath: String,
+        edit: PhotoEdit,
+        room: Int,
+    ): SavedPhotoEdit {
+        val path = if (edit.savedSize > room) withContext(io) { editFiles.write(photoPath, edit) } else null
+        return path?.let(SavedPhotoEdit::InFile) ?: SavedPhotoEdit.Whole(edit)
+    }
+
+    override suspend fun readEdit(saved: SavedPhotoEdit): Outcome<PhotoEdit> {
+        val edit =
+            when (saved) {
+                is SavedPhotoEdit.Whole -> saved.edit
+                is SavedPhotoEdit.InFile -> withContext(io) { editFiles.read(saved.path) }
+            }
+        return edit?.let { Outcome.Success(it) } ?: Outcome.Failure(DomainError.FileUnavailable)
+    }
 
     override suspend fun newCameraFile(): Outcome<String> =
         withContext(io) {

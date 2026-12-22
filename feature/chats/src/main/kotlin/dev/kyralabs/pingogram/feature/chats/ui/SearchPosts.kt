@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.core.ui.text.countStringResource
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
@@ -108,7 +109,11 @@ private fun PostsPromptHeader(exhausted: PostsPrompt.Exhausted?) {
         Text(
             text =
                 if (exhausted != null) {
-                    pluralStringResource(R.plurals.search_posts_exhausted_title, exhausted.daily, exhausted.daily)
+                    countStringResource(
+                        R.string.search_posts_exhausted_title_one,
+                        R.plurals.search_posts_exhausted_title,
+                        exhausted.daily,
+                    )
                 } else {
                     stringResource(R.string.search_posts_title)
                 },

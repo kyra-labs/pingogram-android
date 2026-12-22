@@ -72,6 +72,9 @@ abstract class MediaFlightSceneTest {
     /** What the bubble's picture is: filled with [BUBBLE_PICTURE] unless a test changes it. */
     protected var bubblePicture: ImageBitmap? = filled(BUBBLE_PICTURE)
 
+    /** How much of its brightness the bubble takes from its picture; 0 as in light theme. */
+    protected var bubbleDim = 0f
+
     /** The message the page is for. */
     protected var pageId by mutableStateOf(MESSAGE)
 
@@ -179,7 +182,7 @@ abstract class MediaFlightSceneTest {
                     .size(
                         BUBBLE.width.toInt().dp(),
                         BUBBLE.height.toInt().dp(),
-                    ).mediaOriginPicture { bubblePicture },
+                    ).mediaOriginPicture(dim = bubbleDim) { bubblePicture },
             )
             overlayColour?.let { Overlay(it) }
         }

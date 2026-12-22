@@ -382,18 +382,18 @@ class NewStoryViewModelTest {
         onEvent(NewStoryEvent.Picked(listOf("a.jpg", "b.jpg")))
         onEvent(NewStoryEvent.Next)
     }
+}
 
-    /** Clears [viewModel] as leaving the screen does: through a [ViewModelStore]. */
-    private fun clear(viewModel: NewStoryViewModel) {
-        val store = ViewModelStore()
-        val factory =
-            object : ViewModelProvider.Factory {
-                override fun <T : ViewModel> create(
-                    modelClass: KClass<T>,
-                    extras: CreationExtras,
-                ): T = modelClass.cast(viewModel)
-            }
-        ViewModelProvider.create(store, factory)[NewStoryViewModel::class]
-        store.clear()
-    }
+/** Clears [viewModel] as leaving the screen does: through a [ViewModelStore]. */
+internal fun clear(viewModel: NewStoryViewModel) {
+    val store = ViewModelStore()
+    val factory =
+        object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(
+                modelClass: KClass<T>,
+                extras: CreationExtras,
+            ): T = modelClass.cast(viewModel)
+        }
+    ViewModelProvider.create(store, factory)[NewStoryViewModel::class]
+    store.clear()
 }

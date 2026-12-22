@@ -1,3 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="feedback_title">Enviar feedback</string>
+    <string name="feedback_back">Voltar</string>
+    <string name="feedback_intro">Conte o que aconteceu e compartilhe o relatório usando um app de sua escolha ou abra uma issue no GitHub. O Pingogram não envia nada por conta própria, e você pode ler o relatório inteiro antes.</string>
+    <string name="feedback_description">O que aconteceu?</string>
+    <string name="feedback_description_hint">O que você fez, o que esperava e o que aconteceu</string>
+    <string name="feedback_section_report">No relatório</string>
+    <string name="feedback_app">App</string>
+    <string name="feedback_device">Dispositivo</string>
+    <string name="feedback_crash">Última falha</string>
+    <string name="feedback_crash_time">%1$s, na thread %2$s</string>
+    <string name="feedback_no_crash">Nenhuma armazenada neste dispositivo</string>
+    <string name="feedback_log">Registro de conexão</string>
+    <plurals name="feedback_log_lines">
+        <item quantity="one">%d linha de erros</item>
+        <item quantity="many">%d linhas de erros</item>
+        <item quantity="other">%d linhas de erros</item>
+    </plurals>
+    <string name="feedback_log_empty">Vazio</string>
+    <string name="feedback_redacted">Mensagens, nomes, números de telefone, textos citados e tokens são removidos do relatório de falha e do registro. Leia o relatório antes de compartilhá-lo.</string>
+    <string name="feedback_show_report">Mostrar relatório</string>
+    <string name="feedback_hide_report">Ocultar relatório</string>
+    <string name="feedback_copy">Copiar</string>
+    <string name="feedback_copy_label">Relatório de feedback</string>
+    <string name="feedback_copied">Relatório copiado</string>
+    <string name="feedback_delete_crash">Excluir relatório de falha</string>
+    <string name="feedback_crash_deleted">Relatório de falha excluído</string>
+    <string name="feedback_open_issue">Abrir issue no GitHub</string>
+    <string name="feedback_share">Compartilhar relatório</string>
+    <string name="feedback_share_title">Compartilhar relatório de feedback</string>
+    <string name="feedback_no_browser">Nenhum app pode abrir a página da issue</string>
+    <string name="feedback_issue_note">A página da issue comporta apenas parte do registro, limitada pelo tamanho permitido em um endereço da web; anexe o relatório compartilhado para incluir tudo.</string>
 </resources>

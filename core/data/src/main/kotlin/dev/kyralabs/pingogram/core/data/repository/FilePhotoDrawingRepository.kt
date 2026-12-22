@@ -7,8 +7,9 @@ import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.data.attachment.readStrokes
+import dev.kyralabs.pingogram.core.data.attachment.writeStrokes
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
-import dev.kyralabs.pingogram.core.domain.photoedit.StrokeTool
 import dev.kyralabs.pingogram.core.domain.repository.PhotoDrawingRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -29,11 +30,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * [PhotoDrawingRepository] in `noBackupFilesDir/photo_drawings`, a file a drawing, on [io]: a version, the number of
- * strokes, then each stroke's tool, colour, width and points. A file is replaced in one step, so a process death never
- * leaves half of one; one in another version, or damaged, reads as none. Discarding runs in the app's [scope]. Writes
- * and deletions take turns, so a deletion waits for the write under way and none is left behind, its temporary file
- * included.
+ * [PhotoDrawingRepository] in `noBackupFilesDir/photo_drawings`, a file a drawing, on [io]: a version, then the
+ * strokes ([writeStrokes]). A file is replaced in one step, so a process death never leaves half of one; one in
+ * another version, or damaged, reads as none. Discarding runs in the app's [scope]. Writes and deletions take turns,
+ * so a deletion waits for the write under way and none is left behind, its temporary file included.
  */
 @Singleton
 class FilePhotoDrawingRepository internal constructor(
@@ -63,7 +63,10 @@ class FilePhotoDrawingRepository internal constructor(
                 ensureActive()
                 try {
                     file.parentFile?.mkdirs()
-                    DataOutputStream(BufferedOutputStream(temporary.outputStream())).use { write(it, strokes) }
+                    DataOutputStream(BufferedOutputStream(temporary.outputStream())).use {
+                        it.writeInt(VERSION)
+                        it.writeStrokes(strokes)
+                    }
                     Files.move(
                         temporary.toPath(),
                         file.toPath(),
@@ -85,8 +88,10 @@ class FilePhotoDrawingRepository internal constructor(
             val file = fileOf(name)?.takeIf(File::isFile)
             try {
                 file ?: throw IOException("No drawing")
-                val strokes = DataInputStream(BufferedInputStream(file.inputStream())).use { read(it, file.length()) }
-                Outcome.Success(strokes)
+                DataInputStream(BufferedInputStream(file.inputStream())).use {
+                    require(it.readInt() == VERSION) { "Another version" }
+                    Outcome.Success(it.readStrokes(file.length()))
+                }
             } catch (ignored: IOException) {
                 Outcome.Failure(DomainError.FileUnavailable)
             } catch (ignored: IllegalArgumentException) {
@@ -109,39 +114,6 @@ class FilePhotoDrawingRepository internal constructor(
 
     /** Where [file] is written before it replaces the one there. */
     private fun temporaryOf(file: File) = File(file.path + TEMPORARY)
-
-    private fun write(
-        output: DataOutputStream,
-        strokes: List<PhotoStroke>,
-    ) {
-        output.writeInt(VERSION)
-        output.writeInt(strokes.size)
-        strokes.forEach { stroke ->
-            output.writeUTF(stroke.tool.name)
-            output.writeInt(stroke.color)
-            output.writeFloat(stroke.width)
-            output.writeInt(stroke.points.size)
-            stroke.points.forEach(output::writeFloat)
-        }
-    }
-
-    /** The strokes in [input], [length] bytes long; throws for another version or anything damaged. */
-    private fun read(
-        input: DataInputStream,
-        length: Long,
-    ): List<PhotoStroke> {
-        require(input.readInt() == VERSION) { "Another version" }
-        val count = input.readInt()
-        require(count in 0..length / Float.SIZE_BYTES) { "Not a stroke count" }
-        return List(count) {
-            val tool = StrokeTool.valueOf(input.readUTF())
-            val color = input.readInt()
-            val width = input.readFloat()
-            val size = input.readInt()
-            require(size in 0..length / Float.SIZE_BYTES) { "Not a point count" }
-            PhotoStroke(tool, color, width, FloatArray(size) { input.readFloat() })
-        }
-    }
 
     private companion object {
         const val DIRECTORY = "photo_drawings"

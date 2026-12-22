@@ -46,7 +46,12 @@ class PlayerBuffersTest {
             MediaItem.fromUri("tdlib-file://42"),
         )
 
-    /** Whether the player loads more with [bufferedMs] ahead and [megabytes] of [control]'s buffer taken. */
+    /**
+     * Whether the player loads more with [bufferedMs] ahead and [megabytes] of [control]'s buffer taken. The explicit
+     * collection is suppressed for detekt: Media3 reads the JVM's free heap for its answer, and only a collection
+     * takes other tests' garbage out of it.
+     */
+    @Suppress("ExplicitGarbageCollectionCall")
     private fun loadsMore(
         bufferedMs: Long,
         megabytes: Int,
@@ -69,6 +74,9 @@ class PlayerBuffersTest {
             )
         // As the player does once it knows the video's tracks: the buffer's target is set then.
         control.onTracksSelected(parameters, TrackGroupArray(video), arrayOf(FixedTrackSelection(video, 0)))
+        // Media3 stops loading early where the heap is at its maximum and nearly full, and garbage counts as full:
+        // what earlier tests in this JVM left behind is collected, so the answer is about the buffer alone.
+        System.gc()
         return control.shouldContinueLoading(parameters).also { segments.forEach(allocator::release) }
     }
 

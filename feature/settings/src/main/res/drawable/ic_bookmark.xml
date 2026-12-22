@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols "bookmark" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
-     https://fonts.google.com/icons. The group moves its viewBox (0 -960 960 960) to 0,0. -->
+<!-- Material Symbols Rounded "bookmark" (wght 400, GRAD 0, opsz 24, FILL 0), Apache License 2.0:
+     https://fonts.google.com/icons. Generated from the variable font's glyph at those axes (Material Symbols
+     2.975, google/material-design-icons); the group moves its viewBox (0 -960 960 960) to 0,0. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -9,6 +10,6 @@
     <group android:translateY="960">
         <path
             android:fillColor="@android:color/white"
-            android:pathData="M200,-120v-640q0,-33 23.5,-56.5T280,-840h400q33,0 56.5,23.5T760,-760v640L480,-240 200,-120Zm80,-122 200,-86 200,86v-518H280v518Z" />
+            android:pathData="M480-240l-168 72q-40 17-76-6.5t-36-66.5v-519q0-33 23.5-56.5t56.5-23.5h400q33 0 56.5 23.5t23.5 56.5v519q0 43-36 66.5t-76 6.5ZM480-328l200 86v-518h-400v518Z" />
     </group>
 </vector>

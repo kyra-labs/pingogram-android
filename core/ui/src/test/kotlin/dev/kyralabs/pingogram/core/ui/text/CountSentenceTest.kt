@@ -1,4 +1,4 @@
-package dev.kyralabs.pingogram.feature.settings.ui
+package dev.kyralabs.pingogram.core.ui.text
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

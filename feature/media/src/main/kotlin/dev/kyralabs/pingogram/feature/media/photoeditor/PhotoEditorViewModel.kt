@@ -1,15 +1,21 @@
 package dev.kyralabs.pingogram.feature.media.photoeditor
 
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEditHistory
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoStroke
+import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.domain.repository.PhotoDrawingRepository
 import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
+import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditBundle
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -19,36 +25,45 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * Editing the route's photo before it is sent (`docs/adr/0054-photo-editor.md`): crop, ratio, turn, flip, drawing and
  * reset as steps of a [PhotoEditHistory] to undo and redo, all kept across process death ([PhotoEditorSaving]). Nothing
  * here touches the photo: "Done" hands the edit to the screen that opened the editor ([PhotoEditorEffect.Finish]),
  * which applies it; leaving with changes asks first. Lines too long for the saved state are kept in a file
- * ([DrawingKeeper]) while the editor is open; after a process death, what comes in meanwhile waits until they are read
- * back.
+ * ([DrawingKeeper]) while the editor is open, and an edit too long for its opener's in one beside the photo
+ * ([PreviousEdit]); what comes in while either is read back waits.
  */
-@HiltViewModel
+@HiltViewModel(assistedFactory = PhotoEditorViewModel.Factory::class)
 class PhotoEditorViewModel internal constructor(
     route: PhotoEditorRoute,
     handle: SavedStateHandle,
     drawings: PhotoDrawingRepository,
+    attachments: AttachmentRepository,
+    started: Bundle?,
 ) : ViewModel() {
-    @Inject
+    @AssistedInject
     constructor(
+        @Assisted started: Bundle?,
         handle: SavedStateHandle,
         drawings: PhotoDrawingRepository,
-    ) : this(handle.toRoute<PhotoEditorRoute>(), handle, drawings)
+        attachments: AttachmentRepository,
+    ) : this(handle.toRoute<PhotoEditorRoute>(), handle, drawings, attachments, started)
+
+    /** Makes the editor that opens on [started], the photo's previous edit as a [PhotoEditBundle], if it has one. */
+    @AssistedFactory
+    interface Factory {
+        fun create(started: Bundle?): PhotoEditorViewModel
+    }
 
     /** The photo's file, which the screen draws. */
     internal val path = route.path
 
-    /** The edit the editor opened with: leaving with any other asks first. */
-    private val start = PhotoEdit()
-    private val saving = PhotoEditorSaving(handle)
-    private var history = saving.history() ?: PhotoEditHistory.startingAt(start)
-    private val state = MutableStateFlow(saving.restore(PhotoEditorUiState()).showing(history, start))
+    /** The edit the editor opened with, the photo's previous one or none: leaving with any other asks first. */
+    private val previous = PreviousEdit(started, path, attachments)
+    private val saving = PhotoEditorSaving(handle, started)
+    private var history = saving.history() ?: PhotoEditHistory.startingAt(previous.edit)
+    private val state = MutableStateFlow(saving.restore(PhotoEditorUiState()).showing(history, previous.edit))
     val uiState: StateFlow<PhotoEditorUiState> = state.asStateFlow()
 
     private val effectChannel = Channel<PhotoEditorEffect>(Channel.BUFFERED)
@@ -56,7 +71,7 @@ class PhotoEditorViewModel internal constructor(
 
     private val keeper = DrawingKeeper(saving, drawings, viewModelScope)
 
-    /** What came in while the lines saved in a file are read back; null once they are. */
+    /** What came in while what is saved in files is read back; null once it is. */
     private var held: MutableList<PhotoEditorEvent>? = null
 
     /** Whether the editor is leaving: a second "Done" or close while it goes does nothing. */
@@ -64,10 +79,12 @@ class PhotoEditorViewModel internal constructor(
 
     init {
         addCloseable { keeper.discard() }
-        if (saving.drawingInFile) {
+        if (saving.drawingInFile || previous.inFile) {
             held = mutableListOf()
             viewModelScope.launch {
-                keeper.restore(history)?.let(::step)
+                previous.read()
+                val drawn = if (saving.drawingInFile) keeper.restore(history) else null
+                step(drawn ?: saving.history() ?: PhotoEditHistory.startingAt(previous.edit))
                 val waited = held.orEmpty()
                 held = null
                 waited.forEach(::apply)
@@ -99,10 +116,10 @@ class PhotoEditorViewModel internal constructor(
             PhotoEditorEvent.Reset -> reset()
             PhotoEditorEvent.Undo -> step(history.undo())
             PhotoEditorEvent.Redo -> step(history.redo())
-            PhotoEditorEvent.Close -> leave(PhotoEditorEffect.Close, asking = true)
+            PhotoEditorEvent.Close -> leave(asking = true) { PhotoEditorEffect.Close }
             PhotoEditorEvent.KeepEditing -> state.update { it.copy(discarding = false) }
-            PhotoEditorEvent.Discard -> leave(PhotoEditorEffect.Close)
-            PhotoEditorEvent.Done -> leave(PhotoEditorEffect.Finish(history.current))
+            PhotoEditorEvent.Discard -> leave { PhotoEditorEffect.Close }
+            PhotoEditorEvent.Done -> leave { PhotoEditorEffect.Finish(previous.handBack(history.current)) }
         }
     }
 
@@ -128,16 +145,20 @@ class PhotoEditorViewModel internal constructor(
         if (state.value != before) effectChannel.trySend(PhotoEditorEffect.Announce(EditChange.Reset))
     }
 
-    /** Leaves once, with [effect]; with changes and [asking], asks first instead. */
+    /**
+     * Leaves once, with [effect]; with changes and [asking], asks first instead. Nothing once it is leaving, so a close
+     * after "Done" does not show the question while the editor goes.
+     */
     private fun leave(
-        effect: PhotoEditorEffect,
         asking: Boolean = false,
+        effect: suspend () -> PhotoEditorEffect,
     ) {
+        if (leaving) return
         if (asking && state.value.changed) {
             state.update { it.copy(discarding = true) }
-        } else if (!leaving) {
+        } else {
             leaving = true
-            effectChannel.trySend(effect)
+            viewModelScope.launch { effectChannel.send(effect()) }
         }
     }
 
@@ -151,7 +172,7 @@ class PhotoEditorViewModel internal constructor(
 
     private fun step(next: PhotoEditHistory) {
         history = next
-        tools { it.showing(next, start).facingFrame() }
+        tools { it.showing(next, previous.edit).facingFrame() }
     }
 
     /** Changes what the screen shows of the tools, and keeps it with the history. */
