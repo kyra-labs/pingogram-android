@@ -25,11 +25,11 @@ import javax.inject.Inject
 
 /**
  * Picking the photos and videos of a new story (board 10a, `docs/adr/0036-posting-stories.md`): Android's photo picker
- * opens as the screen first shows, the camera app takes photos, and the user reorders and removes items before going
- * on to the composer. Every picked file is copied into the app's cache by [AttachmentRepository] as it arrives, so the
- * picker's read grant may end; the copies are deleted when the user closes the screen or it is cleared without
- * handing them over. The items, their order and the shown one are kept in [savedState] for process death
- * ([StoryPicks]).
+ * opens as the screen first shows, the camera app takes photos, and the user reorders, edits ([StoryPhotoEdits]) and
+ * removes items before going on to the composer. Every picked file is copied into the app's cache by
+ * [AttachmentRepository] as it arrives, so the picker's read grant may end; the copies are deleted when the user closes
+ * the screen or it is cleared without handing them over. The items, their order and the shown one are kept in
+ * [savedState] for process death ([StoryPicks]).
  *
  * Nothing needs a permission: the photo picker and the camera app hand over only what the user chose.
  */
@@ -46,13 +46,21 @@ internal class NewStoryViewModel
         private val preparing = MutableStateFlow(0)
         private val step = MutableStateFlow(savedState.restoredStep())
         private val effectChannel = Channel<NewStoryEffect>(Channel.BUFFERED)
+        private val edits =
+            StoryPhotoEdits(savedState, picks, attachments, viewModelScope) { effectChannel.trySend(it) }
 
         /** Composing the story once the items are picked: its caption, who it is for, posting. */
         val composer = StoryComposer(savedState, postRepository, viewModelScope, applicationScope)
 
         val uiState: StateFlow<NewStoryUiState> =
-            combine(picks.items, picks.selected, preparing, step) { items, selected, preparing, step ->
-                uiStateOf(items, selected, preparing).copy(step = step)
+            combine(
+                picks.items,
+                picks.selected,
+                preparing,
+                step,
+                edits.editing,
+            ) { items, selected, preparing, step, editing ->
+                uiStateOf(items, selected, preparing).copy(step = step, editing = editing)
             }.stateIn(viewModelScope, SharingStarted.Eagerly, uiStateOf(picks.items.value, picks.selected.value, 0))
         val effects: Flow<NewStoryEffect> = effectChannel.receiveAsFlow()
 
@@ -104,6 +112,14 @@ internal class NewStoryViewModel
                     picks.move(event.key, event.to)
                 }
 
+                is NewStoryEvent.Edit -> {
+                    edits.open(event.key)
+                }
+
+                is NewStoryEvent.PhotoEdited -> {
+                    edits.edited(event.requestKey, event.edit)
+                }
+
                 NewStoryEvent.Next -> {
                     if (uiState.value.canGoNext) setStep(NewStoryStep.Compose)
                 }
@@ -153,7 +169,7 @@ internal class NewStoryViewModel
         }
 
         override fun onCleared() {
-            if (!handedOver) picks.discardAll()
+            if (handedOver) picks.discardUnedited() else picks.discardAll()
         }
 
         private fun picked(uris: List<String>) {

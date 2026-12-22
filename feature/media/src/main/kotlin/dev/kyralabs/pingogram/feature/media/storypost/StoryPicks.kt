@@ -92,6 +92,12 @@ internal class StoryPicks(
         set(emptyList(), null)
     }
 
+    /** Deletes the unedited copies of the edited photos, whose edited ones were posted. */
+    fun discardUnedited() {
+        val unedited = mutableItems.value.mapNotNull { it.source }
+        if (unedited.isNotEmpty()) attachments.discard(unedited)
+    }
+
     private fun set(
         list: List<PickedItem>,
         selected: String?,
@@ -116,7 +122,21 @@ internal fun uiStateOf(
 
 private fun pickOf(item: PickedItem): StoryPick? =
     when (val attachment = item.attachment) {
-        is Attachment.Photo -> StoryPick(item.key, attachment.path, isVideo = false)
-        is Attachment.Video -> StoryPick(item.key, attachment.thumbnail?.path, isVideo = true, attachment.duration)
-        is Attachment.Document -> null
+        is Attachment.Photo -> {
+            StoryPick(
+                item.key,
+                attachment.path,
+                isVideo = false,
+                isEdited = item.edit != null,
+                isApplying = item.isApplying,
+            )
+        }
+
+        is Attachment.Video -> {
+            StoryPick(item.key, attachment.thumbnail?.path, isVideo = true, attachment.duration)
+        }
+
+        is Attachment.Document -> {
+            null
+        }
     }

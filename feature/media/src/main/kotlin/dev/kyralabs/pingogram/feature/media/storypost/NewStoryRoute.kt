@@ -29,6 +29,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.file.PhotoCapture
 import dev.kyralabs.pingogram.core.ui.file.rememberPhotoCapture
+import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditorLauncher
+import dev.kyralabs.pingogram.core.ui.photoedit.PhotoEditResult
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
@@ -41,9 +43,10 @@ import kotlinx.coroutines.launch
 /**
  * Posting a new story, full screen: hoists its [NewStoryViewModel] and shows its step, picking the photos and videos
  * ([NewStoryScreen]) or composing the story ([StoryComposeScreen]), whose back returns to picking. Opens Android's
- * photo picker (as the screen first shows, and for "Add more") and the camera app, shows what failed in a snackbar, and
- * leaves through [onClose], also once the stories are posted. The picker needs no permission; the camera app needs
- * the camera permission, which the "Camera" tap asks for first where it is not granted (`REQUIREMENTS.md` §6.2).
+ * photo picker (as the screen first shows, and for "Add more"), the camera app and the photo editor, whose result it
+ * hands to the view model (`docs/adr/0054-photo-editor.md` §3), shows what failed in a snackbar, and leaves through
+ * [onClose], also once the stories are posted. The picker needs no permission; the camera app needs the camera
+ * permission, which the "Camera" tap asks for first where it is not granted (`REQUIREMENTS.md` §6.2).
  */
 @Composable
 internal fun NewStoryRoute(
@@ -55,6 +58,9 @@ internal fun NewStoryRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val launchers = rememberStoryLaunchers(viewModel::onEvent, snackbarHostState)
     StoryEffects(viewModel, launchers, snackbarHostState, onClose)
+    PhotoEditResult(state.editing) { requestKey, edit ->
+        viewModel.onEvent(NewStoryEvent.PhotoEdited(requestKey, edit))
+    }
     // The two steps move on the shared axis X (Q-18): composing comes in from the end, picking again from the start.
     val motionScheme = MaterialTheme.motionScheme
     val distance = with(LocalDensity.current) { SharedAxisDistance.roundToPx() }
@@ -101,7 +107,8 @@ internal fun NewStoryRoute(
 
 /**
  * Handles [viewModel]'s effects: closing ([onClose], also once posted), the photo picker and the camera app through
- * [launchers], and what failed as snackbars on [snackbarHostState].
+ * [launchers], the photo editor through [LocalPhotoEditorLauncher], and what failed as snackbars on
+ * [snackbarHostState].
  */
 @Composable
 private fun StoryEffects(
@@ -113,6 +120,7 @@ private fun StoryEffects(
     val resources = LocalResources.current
     val showErrorDetails = isDebuggable()
     val currentOnClose by rememberUpdatedState(onClose)
+    val openPhotoEditor by rememberUpdatedState(LocalPhotoEditorLauncher.current)
     LaunchedEffect(viewModel, launchers) {
         viewModel.effects.collect { effect ->
             val message =
@@ -135,6 +143,11 @@ private fun StoryEffects(
                     is NewStoryEffect.LaunchCamera -> {
                         // The camera's launcher reports the photo and says in a snackbar why no camera app opened.
                         return@collect launchers.takePhoto(effect.path)
+                    }
+
+                    is NewStoryEffect.OpenPhotoEditor -> {
+                        openPhotoEditor?.invoke(effect.path, effect.requestKey, effect.previous)
+                        return@collect
                     }
 
                     NewStoryEffect.NotPostable -> {

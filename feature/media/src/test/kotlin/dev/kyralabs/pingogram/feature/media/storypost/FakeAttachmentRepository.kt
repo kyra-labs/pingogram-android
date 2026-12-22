@@ -20,7 +20,8 @@ import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 
 /**
  * The picking screen's repository: it prepares every URI as a photo at the URI's own path ([onPrepare]), makes camera
- * files, and records what is discarded. Nothing is ever sent from the picking screen, so every send fails.
+ * files, edits photos ([onEdit]), and records what is discarded. Nothing is ever sent from the picking screen, so every
+ * send fails.
  */
 internal class FakeAttachmentRepository : AttachmentRepository {
     val prepared = mutableListOf<Pair<String, AttachmentKind>>()
@@ -47,7 +48,14 @@ internal class FakeAttachmentRepository : AttachmentRepository {
     override suspend fun edit(
         photo: Attachment.Photo,
         edit: PhotoEdit,
-    ): Outcome<Attachment.Photo> = Outcome.Success(photo)
+    ): Outcome<Attachment.Photo> {
+        edited += photo to edit
+        return onEdit("${photo.path}.edited${edited.size}")
+    }
+
+    /** What was edited, and how; [onEdit] gets the path of each new photo. */
+    val edited = mutableListOf<Pair<Attachment.Photo, PhotoEdit>>()
+    var onEdit: suspend (String) -> Outcome<Attachment.Photo> = { path -> Outcome.Success(photo(path)) }
 
     /** The edits kept in files, by path. */
     val editFiles = mutableMapOf<String, PhotoEdit>()
