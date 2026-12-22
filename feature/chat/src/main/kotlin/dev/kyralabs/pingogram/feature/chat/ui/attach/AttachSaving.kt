@@ -9,8 +9,8 @@ import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
 // PollSaving.kt; the checklist form: ChecklistSaving.kt): each attachment as one string of its fields, separated by a
 // NUL character, which neither paths nor the cleaned file names of copies hold. Attachments still being prepared are
 // not kept: their picker's read grant does not survive. An edited photo keeps its unedited copy and its edit
-// (SavedEdits) beside it, as long as the edits' lines take at most EDITS_ROOM bytes in all; past that, a photo
-// stays as it was edited, and editing it again starts from it.
+// (SavedEdits) beside it, and any photo the edit not applied to it, as long as the edits' lines take at most
+// EDITS_ROOM bytes in all; past that, a photo stays as it was edited, and editing it again starts from it.
 
 /** Keeps the preview's [kind] and its ready [items], with their edits; nothing for no preview. */
 internal fun SavedStateHandle.savePreview(
@@ -20,8 +20,8 @@ internal fun SavedStateHandle.savePreview(
     val ready = items.filterIsInstance<PreviewItem.Ready>()
     var room = EDITS_ROOM
     val edits =
-        ready.map { item ->
-            val edit = item.edited?.edit ?: return@map null
+        (ready.map { it.edited?.edit } + ready.map { it.unapplied }).map { edit ->
+            if (edit == null) return@map null
             val size = edit.strokes.sumOf { it.points.size } * Float.SIZE_BYTES
             if (size > room) return@map null
             room -= size
@@ -43,25 +43,31 @@ internal fun SavedStateHandle.savePreview(
 }
 
 /**
- * The preview [savePreview] kept: its kind and attachments, each with its edit if it was edited; null when there was
- * none or nothing is left of it. The unedited copy of a photo whose edit was not kept goes to [discard].
+ * The preview [savePreview] kept: its kind and ready items, their keys their places in it; null when there was none
+ * or nothing is left of it. The unedited copy of a photo whose edit was not kept goes to [discard].
  */
 internal fun SavedStateHandle.restoredPreview(
     discard: (List<Attachment>) -> Unit = {},
-): Pair<AttachmentKind, List<Pair<Attachment, EditedPhoto?>>>? {
+): Pair<AttachmentKind, List<PreviewItem.Ready>>? {
     val kind = get<String>(KEY_PREVIEW_KIND)?.let { name -> AttachmentKind.entries.firstOrNull { it.name == name } }
     val saved = get<ArrayList<String>>(KEY_PREVIEW_ITEMS).orEmpty()
     val sources = get<ArrayList<String>>(KEY_PREVIEW_SOURCES).orEmpty()
     val ints = get<IntArray>(KEY_PREVIEW_EDIT_INTS)
     val floats = get<FloatArray>(KEY_PREVIEW_EDIT_FLOATS)
-    val edits = if (ints != null && floats != null) SavedEdits(ints, floats).read(saved.size) else emptyList()
+    val edits = if (ints != null && floats != null) SavedEdits(ints, floats).read(saved.size * 2) else emptyList()
     val items =
         saved.mapIndexedNotNull { index, string ->
             val attachment = restoredAttachment(string) ?: return@mapIndexedNotNull null
             val source = sources.getOrNull(index)?.let(::restoredAttachment) as? Attachment.Photo
             val edit = edits.getOrNull(index)
             if (source != null && edit == null) discard(listOf(source))
-            attachment to source?.let { edit?.let { EditedPhoto(source, it) } }
+            PreviewItem.Ready(
+                key = index.toLong(),
+                attachment = attachment,
+                edited = source?.let { edit?.let { EditedPhoto(source, it) } },
+                // Without the unedited copy it is an edit of, it says nothing.
+                unapplied = edits.getOrNull(saved.size + index).takeIf { source == null || edit != null },
+            )
         }
     return if (kind != null && items.isNotEmpty()) kind to items else null
 }

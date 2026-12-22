@@ -78,11 +78,9 @@ class AttachSavingTest {
     fun `the preview reads back with its kind, and an empty one as none`() {
         val handle = SavedStateHandle()
 
-        handle.savePreview(
-            AttachmentKind.Media,
-            attachments.mapIndexed { key, attachment -> PreviewItem.Ready(key.toLong(), attachment) },
-        )
-        assertEquals(AttachmentKind.Media to attachments.map { it to null }, handle.restoredPreview())
+        val items = attachments.mapIndexed { key, attachment -> PreviewItem.Ready(key.toLong(), attachment) }
+        handle.savePreview(AttachmentKind.Media, items)
+        assertEquals(AttachmentKind.Media to items, handle.restoredPreview())
         handle.savePreview(null, emptyList())
 
         assertNull(handle.restoredPreview())
