@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.annotation.StringRes
@@ -88,6 +89,7 @@ class AttachPhotoEditTest {
         composeRule.runOnUiThread { navController.navigate(ChatRoute(chatId = ADA)) }
 
         pickPhoto()
+        openEditor()
         rotateInEditor()
 
         await(hasContentDescription(string(ChatR.string.attach_item_edited, PHOTO)))
@@ -100,6 +102,7 @@ class AttachPhotoEditTest {
         click(hasContentDescription(ADA_TITLE, substring = true) and hasClickAction())
 
         pickPhoto()
+        openEditor()
         rotateInEditor()
 
         await(hasContentDescription(string(ChatR.string.attach_item_edited, PHOTO)))
@@ -113,10 +116,38 @@ class AttachPhotoEditTest {
         click(hasContentDescription(ADA_TITLE, substring = true) and hasClickAction())
 
         pickPhoto()
+        openEditor()
         rotateInEditor()
 
         await(hasContentDescription(string(ChatR.string.attach_item_edited, PHOTO)))
         assertTrue(navController.currentDestination!!.hasRoute<ChatsRoute>())
+    }
+
+    @Test
+    fun `over the list, the edit reaches the photo after a back swipe from the editor was cancelled`() {
+        setApp()
+        click(hasContentDescription(ADA_TITLE, substring = true) and hasClickAction())
+
+        pickPhoto()
+        openEditor()
+        cancelBackSwipe()
+        rotateInEditor()
+
+        await(hasContentDescription(string(ChatR.string.attach_item_edited, PHOTO)))
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h891dp-xxhdpi")
+    fun `beside the list, the edit reaches the photo after a back swipe from the editor was cancelled`() {
+        setApp()
+        click(hasContentDescription(ADA_TITLE, substring = true) and hasClickAction())
+
+        pickPhoto()
+        openEditor()
+        cancelBackSwipe()
+        rotateInEditor()
+
+        await(hasContentDescription(string(ChatR.string.attach_item_edited, PHOTO)))
     }
 
     private fun setApp() =
@@ -142,11 +173,30 @@ class AttachPhotoEditTest {
         }
     }
 
-    /** Opens the photo editor on the picked photo, turns it and taps "Done". */
-    private fun rotateInEditor() {
+    /** Opens the photo editor on the picked photo, and waits until it covers the conversation. */
+    private fun openEditor() {
         click(hasContentDescription(string(ChatR.string.attach_edit, PHOTO)))
-        click(hasContentDescription(string(MediaR.string.photo_editor_rotate)))
+        await(hasContentDescription(string(MediaR.string.photo_editor_rotate)))
+        awaitNone(composer)
         assertTrue(navController.currentDestination!!.hasRoute<PhotoEditorRoute>())
+    }
+
+    /** Swipes back halfway, until the conversation shows under the editor, and lets the editor return. */
+    private fun cancelBackSwipe() {
+        val dispatcher = composeRule.activity.onBackPressedDispatcher
+        composeRule.runOnUiThread {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, HALF_GESTURE, BackEventCompat.EDGE_LEFT))
+        }
+        await(composer)
+        composeRule.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+        awaitNone(composer)
+        assertTrue(navController.currentDestination!!.hasRoute<PhotoEditorRoute>())
+    }
+
+    /** Turns the photo in the editor and taps "Done". */
+    private fun rotateInEditor() {
+        click(hasContentDescription(string(MediaR.string.photo_editor_rotate)))
         click(hasText(string(MediaR.string.photo_editor_done)) and isEnabled())
     }
 
@@ -161,6 +211,14 @@ class AttachPhotoEditTest {
             composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
         }
 
+    private fun awaitNone(matcher: SemanticsMatcher) =
+        composeRule.waitUntil("${matcher.description} is gone", TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()
+        }
+
+    /** The attach button of the conversation's composer: it is there while the conversation is composed. */
+    private val composer get() = hasContentDescription(string(ChatR.string.attach))
+
     private fun string(
         @StringRes id: Int,
         vararg arguments: Any,
@@ -169,6 +227,7 @@ class AttachPhotoEditTest {
     private companion object {
         const val TIMEOUT_MILLIS = 10_000L
         const val PHOTO = "Photo 1 of 1"
+        const val HALF_GESTURE = 0.5f
     }
 }
 
