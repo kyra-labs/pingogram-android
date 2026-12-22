@@ -854,10 +854,10 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
 ## 8. Iconography & imagery
 
 - **Material Symbols Rounded** at weight 400, grade 0 and **optical size 24**, so every stroke has the same weight.
-  Size 24 dp. Icons are outlined (FILL 0), or filled (FILL 1, named `_filled`) for selected nav items and the rows
-  of §13.10. Import each as a vector drawable of the 24 px Rounded symbol: from fonts.google.com/icons (Rounded,
-  weight 400, grade 0, optical size 24), or from google/material-design-icons'
-  `symbols/android/<name>/materialsymbolsrounded/`. Never use:
+  Size 24 dp. Icons are outlined (FILL 0), or filled (FILL 1, named `_filled`) where a screen's row says so: selected
+  nav items, the rows of §13.10 and Focus profiles' symbols, for example. Import each as a vector drawable of the
+  24 px Rounded symbol: from fonts.google.com/icons (Rounded, weight 400, grade 0, optical size 24), or from
+  google/material-design-icons' `symbols/android/<name>/materialsymbolsrounded/`. Never use:
   - the npm `@material-symbols/svg-*` packages, whose SVGs are optical size 48 and so draw strokes a quarter
     thinner at 24 dp;
   - Android Studio's Clip Art, which is the older Material Icons.
