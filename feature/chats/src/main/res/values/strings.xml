@@ -391,23 +391,20 @@
     <string name="downloads_clear_downloaded">Clear downloaded</string>
     <string name="downloads_remove_from_downloads">Remove from downloads</string>
     <string name="downloads_delete_from_phone">Delete from phone</string>
-    <!-- The dialogs asking before files leave the list; %d: how many files, %1$s: their size, e.g. "12.4 MB" -->
+    <!-- The dialogs asking before files leave the list; %d: how many files, %1$s: their size, e.g. "12.4 MB".
+         The bodies: "_file" for exactly one file, "_files" for every other count. -->
     <plurals name="downloads_remove_title">
         <item quantity="one">Remove %d file from downloads?</item>
         <item quantity="other">Remove %d files from downloads?</item>
     </plurals>
-    <plurals name="downloads_remove_body">
-        <item quantity="one">It stays on this phone (%1$s) and in its chat.</item>
-        <item quantity="other">They stay on this phone (%1$s) and in their chats.</item>
-    </plurals>
+    <string name="downloads_remove_body_file">It stays on this phone (%1$s) and in its chat.</string>
+    <string name="downloads_remove_body_files">They stay on this phone (%1$s) and in their chats.</string>
     <plurals name="downloads_delete_title">
         <item quantity="one">Delete %d file from this phone?</item>
         <item quantity="other">Delete %d files from this phone?</item>
     </plurals>
-    <plurals name="downloads_delete_body">
-        <item quantity="one">Frees %1$s. It stays in its chat and can be downloaded again.</item>
-        <item quantity="other">Frees %1$s. They stay in their chats and can be downloaded again.</item>
-    </plurals>
+    <string name="downloads_delete_body_file">Frees %1$s. It stays in its chat and can be downloaded again.</string>
+    <string name="downloads_delete_body_files">Frees %1$s. They stay in their chats and can be downloaded again.</string>
     <plurals name="downloads_clear_title">
         <item quantity="one">Clear %d downloaded file?</item>
         <item quantity="other">Clear %d downloaded files?</item>
