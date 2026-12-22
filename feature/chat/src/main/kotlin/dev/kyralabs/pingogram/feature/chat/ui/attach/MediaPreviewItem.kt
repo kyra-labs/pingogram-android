@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -83,7 +84,10 @@ internal fun MediaPreviewItem(
             contentAlignment = Alignment.Center,
         ) {
             MediaThumbnail(attachment, size)
-            AnimatedVisibility(ready?.isApplying == true, enter = enter, exit = exit) { LoadingIndicator() }
+            AnimatedVisibility(ready?.isApplying == true, enter = enter, exit = exit) {
+                // In its container, as it is over the photo (Material's rule), whose colors could be the indicator's.
+                ContainedLoadingIndicator()
+            }
         }
         AnimatedVisibility(
             visible = ready?.edited != null,
