@@ -87,15 +87,23 @@ internal class MediaOriginNode(
     private var endDirection: LayoutDirection? = null
     private var shownPicture: ImageBitmap? = null
     private var placeholderPicture: ImageBitmap? = null
+    private var shownDim = 0f
+    private var placeholderDim = 0f
+    private var endDim = 0f
+
+    /** How much the bubble dims the picture the last [picture] found. */
+    private var pictureDim = 0f
 
     // Kept, so asking for the picture in every frame of a flight allocates nothing.
     private val findPicture: (TraversableNode) -> TraverseDescendantsAction = { node ->
         val source = node as MediaOriginPictureNode
         val bitmap = source.picture()
         if (bitmap != null && source.placeholder) {
+            if (placeholderPicture == null) placeholderDim = source.dim
             placeholderPicture = placeholderPicture ?: bitmap
         } else if (bitmap != null) {
             shownPicture = bitmap
+            shownDim = source.dim
         }
         val found = shownPicture != null
         if (found) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
@@ -177,6 +185,14 @@ internal class MediaOriginNode(
     fun picture(): ImageBitmap? {
         traverseDescendants(MEDIA_ORIGIN_PICTURE_KEY, findPicture)
         val picture = shownPicture ?: placeholderPicture
+        pictureDim =
+            if (shownPicture != null) {
+                shownDim
+            } else if (picture != null) {
+                placeholderDim
+            } else {
+                0f
+            }
         shownPicture = null
         placeholderPicture = null
         return picture
@@ -204,7 +220,9 @@ internal class MediaOriginNode(
                     picture = if (still == null) visible else cropFill(visible, still.width, still.height),
                     visible = visible,
                     corners = shape.flightCorners(size, density, direction),
+                    dim = pictureDim,
                 )
+            endDim = pictureDim
             endAt = at
             endSize = placed.size
             endStill = still
@@ -224,6 +242,7 @@ internal class MediaOriginNode(
         endAt == at &&
             endSize == placed.size &&
             endStill === still &&
+            endDim == pictureDim &&
             endShape == shape &&
             (endDensity == currentValueOf(LocalDensity) && endDirection == currentValueOf(LocalLayoutDirection))
 }
