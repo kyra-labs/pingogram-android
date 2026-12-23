@@ -1389,6 +1389,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   which `:app` passes into the media viewer as a slot; without such a screen they are dropped. From the viewer, the
   snackbar's "Open" pushes the chat in the viewer's place. The app shell follows the screen below a dialog destination
   (`screenEntryAsState`), so the sheet neither shows the navigation nor changes the tab.
+- The chats a sheet that picks chats offers come from one place, `core:domain`'s `PickableChats`: a chat list a page at a
+  time (`loadMore`, asked by `core:ui`'s `LoadMoreEffect` as the end comes near; of several lists, one after the other,
+  so that no page is put above the user), or what `SearchRepository.searchChats` finds for a query, loaded or not.
+  `feature:chat`'s `ChatTargets` builds the forward and share sheets on it, with Saved Messages, the chats shown first,
+  names on this phone and who may receive.
 - Global search: on compact and medium windows a destination (`SearchRoute`) pushed above the tab; on
   expanded ones docked in the Chats tab's list pane (`SearchPane`, `feature:chats`) in place of the chat
   list, its results opening in the detail pane. `GlobalSearchState` (`feature:chats`, held by `PingogramApp`

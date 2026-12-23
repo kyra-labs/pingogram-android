@@ -51,6 +51,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.component.LoadMoreEffect
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -64,8 +65,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.LinkDialog
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ForwardPreviewData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -271,18 +270,7 @@ internal fun TargetList(
     onToggle: (chatId: Long) -> Unit,
     onLoadMore: () -> Unit,
 ) {
-    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
-    LaunchedEffect(listState, isSearching) {
-        if (isSearching) return@LaunchedEffect
-        snapshotFlow {
-            val layout = listState.layoutInfo
-            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
-            // The entry count, so that a page that leaves the end near asks again.
-            layout.totalItemsCount.takeIf { it > 0 && lastVisible >= it - 1 - LOAD_MORE_THRESHOLD }
-        }.filterNotNull()
-            .distinctUntilChanged()
-            .collect { currentOnLoadMore() }
-    }
+    LoadMoreEffect(listState, enabled = !isSearching, onLoadMore = onLoadMore)
     val motion = MaterialTheme.motionScheme
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         items(targets, key = { it.chatId }, contentType = { TARGET }) { target ->
@@ -337,9 +325,6 @@ internal fun NoTargets(
 }
 
 private const val TARGET = "target"
-
-/** How many rows before the end the next page of chats loads. */
-private const val LOAD_MORE_THRESHOLD = 10
 
 @PingogramPreviews
 @Composable

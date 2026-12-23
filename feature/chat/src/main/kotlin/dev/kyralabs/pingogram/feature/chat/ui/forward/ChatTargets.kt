@@ -16,6 +16,7 @@ import dev.kyralabs.pingogram.core.domain.repository.LocalNameChats
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.shownName
+import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import dev.kyralabs.pingogram.core.ui.R
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -27,46 +28,48 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
  * The chats a sheet that picks chats offers (the forward sheet, `ChatForwarding`; the share sheet, `ShareViewModel`):
- * without a query Saved Messages first (created on the device if needed), then the main chat list in TDLib's order,
- * as far as it is loaded, whose next page [loadMore] loads; with a query ([setQuery]), the chats named on this phone
- * to match it ([LocalNameChats]), then those [SearchRepository.searchChats] finds, once it has not changed for
- * [DEBOUNCE_MILLIS], the previous search cancelled.
+ * without a query Saved Messages first (created on the device if needed), then the main chat list; with a query
+ * ([setQuery]) the chats named on this phone to match it ([LocalNameChats]), then those a search finds. How the list
+ * loads and a query is searched is [PickableChats]'.
  * Either way only the chats the sheet's filter lets through, each once, as [ForwardTarget]s. [withContacts] adds the
  * private chats of the user's contacts after them ([SearchRepository.contacts], [SearchRepository.searchContacts]),
  * for a picker of people (a bot's keyboard button that asks for users). Runs in [scope], the view model's.
  */
-@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatTargets(
     private val chats: ChatRepository,
     private val search: SearchRepository,
     private val users: UserRepository,
     private val groups: GroupRepository,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val withContacts: Boolean = false,
     private val preferences: TargetPreferences = TargetPreferences(),
 ) {
     private val query = MutableStateFlow("")
-    private val pages = MutableStateFlow(PageLoad())
     private val localNameChats = LocalNameChats(preferences.localNames, users, chats)
+    private val pickable =
+        PickableChats(
+            chats = chats,
+            search = search,
+            query = query,
+            scope = scope,
+            lists = listOf(ChatListType.Main),
+            named = { text -> localNameChats.matching(text, Locale.getDefault()) },
+        )
 
     /** What the search field holds now; it is searched once it has not changed for [DEBOUNCE_MILLIS]. */
     fun setQuery(text: String) {
@@ -78,13 +81,7 @@ internal class ChatTargets(
      * search results, which come whole.
      */
     fun loadMore() {
-        val load = pages.value
-        if (query.value.isNotBlank() || load.isLoading || load.isComplete) return
-        pages.value = load.copy(isLoading = true)
-        scope.launch {
-            val result = chats.loadChats(ChatListType.Main)
-            pages.update { it.copy(isLoading = false, isComplete = (result as? Outcome.Success)?.value == false) }
-        }
+        if (query.value.isBlank()) pickable.loadMore()
     }
 
     /**
@@ -96,12 +93,7 @@ internal class ChatTargets(
 
     /** The targets as [targets] gives them, of the candidates [canReceive] lets through, with their group if any. */
     fun candidates(canReceive: (TargetCandidate) -> Boolean): Flow<TargetList> {
-        val found =
-            query
-                .map { it.trim() }
-                .debounce { if (it.isEmpty()) 0L else DEBOUNCE_MILLIS }
-                .distinctUntilChanged()
-                .flatMapLatest { text -> if (text.isEmpty()) mainChats() else searchChats(text) }
+        val found = pickable.offered(mainChats()) { text -> contacts { search.searchContacts(text) } }
         // Who may receive and how they are named: profiles, which no one's going online changes.
         val people =
             combine(
@@ -117,13 +109,13 @@ internal class ChatTargets(
             combine(found, preferences.hidden) { found, hidden ->
                 if (hidden.isEmpty()) found else found.copy(chats = found.chats.filterNot { it.id in hidden })
             }
-        val targets = combine(shown, people) { found, people -> found to people.targetsOf(found.chats, canReceive) }
-        return combine(targets, pages) { (found, targets), pages ->
+        return combine(shown, people) { found, people ->
+            val targets = people.targetsOf(found.chats, canReceive)
             TargetList(
                 targets = targets,
-                isSearching = found.isSearch,
-                isLoading = found.isLoading || (!found.isSearch && targets.isEmpty() && pages.isLoading),
-                error = found.error,
+                isSearching = found.load.isSearch,
+                isLoading = targets.isEmpty() && found.load.isLoading,
+                error = found.load.error,
             )
         }
     }
@@ -132,7 +124,7 @@ internal class ChatTargets(
      * Saved Messages, then the chats the user chose to show first (Settings → Appearance → Chats → "Chats shown
      * first"), in their order, then the main chat list without them, in TDLib's order.
      */
-    private fun mainChats(): Flow<Found> =
+    private fun mainChats(): Flow<List<Chat>> =
         combine(
             chats.chatList(ChatListType.Main),
             savedMessages(),
@@ -141,7 +133,7 @@ internal class ChatTargets(
         ) { list, saved, first, people ->
             val top = listOfNotNull(saved) + first.filter { it.id != saved?.id }
             val topIds = top.mapTo(HashSet()) { it.id }
-            Found(top + list.filter { it.id !in topIds } + people, isSearch = false)
+            top + list.filter { it.id !in topIds } + people
         }
 
     /** The chats shown first that TDLib knows, in their order, as they change; none while there are none. */
@@ -180,42 +172,6 @@ internal class ChatTargets(
                 }
             }
         }
-
-    /**
-     * The chats [text] finds, those named on this phone first, then local ones; loading until the first answer, an
-     * error in place of none.
-     */
-    private fun searchChats(text: String): Flow<Found> =
-        combine(
-            search.searchChats(text),
-            flow { emit(localNameChats.matching(text, Locale.getDefault())) },
-            contacts { search.searchContacts(text) },
-        ) { result, named, people ->
-            when {
-                result is Outcome.Success -> Found(named + result.value + people, isSearch = true)
-
-                // A failed search still shows the chats named on this phone and the contacts it found.
-                named.isNotEmpty() || people.isNotEmpty() -> Found(named + people, isSearch = true)
-
-                else -> Found(emptyList(), isSearch = true, error = (result as Outcome.Failure).error)
-            }
-        }.onStart { emit(Found(emptyList(), isSearch = true, isLoading = true)) }
-
-    /** Whether a page of the main chat list loads, and whether TDLib has no more. */
-    private data class PageLoad(
-        val isLoading: Boolean = false,
-        val isComplete: Boolean = false,
-    )
-
-    /** The chats found, before they are checked and mapped. */
-    private class Found(
-        val chats: List<Chat>,
-        val isSearch: Boolean,
-        val isLoading: Boolean = false,
-        val error: DomainError? = null,
-    ) {
-        fun copy(chats: List<Chat>) = Found(chats, isSearch, isLoading, error)
-    }
 
     /** What checking and mapping a chat takes besides the chat. */
     private class People(
@@ -290,7 +246,7 @@ internal class ChatTargets(
 
     internal companion object {
         /** How long the query must stay unchanged before it is searched. */
-        const val DEBOUNCE_MILLIS = 300L
+        const val DEBOUNCE_MILLIS = PickableChats.DEBOUNCE_MILLIS
     }
 }
 
