@@ -29,6 +29,7 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatAbilities
 import dev.kyralabs.pingogram.core.domain.model.ChatFolder
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
+import dev.kyralabs.pingogram.core.domain.model.ChatPosition
 import dev.kyralabs.pingogram.core.domain.model.DeleteChatOptions
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.NotificationScope
@@ -165,6 +166,9 @@ class TdlibChatRepository
         override val folders: Flow<ImmutableList<ChatFolder>> =
             store.state.map { it.folders }.distinctUntilChanged()
 
+        override val folderReports: Flow<Int> =
+            store.state.map { it.folderReports }.distinctUntilChanged()
+
         override val mainChatListPosition: Flow<Int> =
             store.state.map { it.mainChatListPosition }.distinctUntilChanged()
 
@@ -292,6 +296,8 @@ private data class ChatCache(
     val chats: PersistentMap<Long, CachedChat> = persistentMapOf(),
     val mutedScopes: PersistentSet<NotificationScope> = persistentSetOf(),
     val folders: ImmutableList<ChatFolder> = persistentListOf(),
+    /** See [ChatRepository.folderReports]. */
+    val folderReports: Int = 0,
     /** Where "All chats" goes among the [folders]; see [ChatRepository.mainChatListPosition]. */
     val mainChatListPosition: Int = 0,
     /**
@@ -344,6 +350,7 @@ private data class ChatCache(
     private fun withFolders(update: TdApi.UpdateChatFolders): ChatCache =
         copy(
             folders = update.chatFolders.map { it.toChatFolder() }.toImmutableList(),
+            folderReports = folderReports + 1,
             mainChatListPosition = update.mainChatListPosition,
         )
 
@@ -522,11 +529,24 @@ private fun Chat.markAsReadRequests(): List<TdApi.Function<TdApi.Ok>> =
         if (last == null && isMarkedAsUnread) add(TdApi.ToggleChatIsMarkedAsUnread(id, false))
     }
 
-/** The chat with [position] instead of its position in that list; order 0 takes the chat out of the list. */
+/** The chat with [position] instead of its position in that list; order 0 takes it out, but see [placeKeptIn]. */
 private fun Chat.withPosition(position: TdApi.ChatPosition): Chat {
     val newPosition = position.toChatPosition() ?: return this
     val others = positions.filter { it.list != newPosition.list }
-    return copy(positions = (if (newPosition.order == 0L) others else others + newPosition).toImmutableList())
+    val place = if (newPosition.order == 0L) placeKeptIn(newPosition.list) else newPosition
+    return copy(positions = (if (place == null) others else others + place).toImmutableList())
+}
+
+/**
+ * The place the chat keeps in [list] when TDLib takes it away: none, unless the chat is still in that folder. TDLib
+ * says a chat left a folder before it takes its place; without that, it builds the folder's list anew and gives the
+ * places again as the list loads (`edit_dialog_list_for_dialog_filter`). Until then the folder's chats stay where
+ * they are, and one pinned there goes where its date puts it.
+ */
+private fun Chat.placeKeptIn(list: ChatListType): ChatPosition? {
+    val place = positionIn(list)?.takeIf { list is ChatListType.Folder && list in lists }
+    if (place?.isPinned != true) return place
+    return positions.firstOrNull { it.list !is ChatListType.Folder && !it.isPinned }?.copy(list = list)
 }
 
 /** The chat added to [list] or removed from it, in the lists it belongs to ([Chat.lists]). */

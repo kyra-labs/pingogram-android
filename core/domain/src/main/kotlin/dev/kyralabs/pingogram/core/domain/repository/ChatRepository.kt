@@ -84,6 +84,13 @@ interface ChatRepository {
     val folders: Flow<ImmutableList<ChatFolder>>
 
     /**
+     * How many times TDLib has reported the [folders], then every report, also one that changes none of them. TDLib
+     * sends one whenever the chats a folder holds may have changed, here or on another device. It then builds that
+     * folder's list anew, so a list [loadChats] said was complete may have more to load.
+     */
+    val folderReports: Flow<Int> get() = flowOf(0)
+
+    /**
      * Where the main list ("All chats") goes among the tabs of the [folders]: 0 before the first folder, up to the
      * number of folders after the last one (td_api.tl `updateChatFolders.main_chat_list_position`). Then every change;
      * 0 until TDLib reports the folders. Only Telegram Premium users can move it.
