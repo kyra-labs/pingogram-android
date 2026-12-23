@@ -12,9 +12,8 @@ import org.junit.jupiter.api.Test
 
 /**
  * When [ChatWindow] asks for the next page, with pages that are answered at once: once the list has reported its
- * place with the page before in it ([ChatEvent.NearOldestChanged.loadId]), and as far ahead of the list as pages have
- * always loaded. Older pages first, then newer ones, which follow the same rules ([ChatPagesOnScreenTest] has the
- * list).
+ * place with the page before in it ([ChatEvent.NearOldestChanged.loadId]), and one page ahead of it
+ * ([ChatPagesOnScreenTest] has the list).
  */
 class ChatPagesTest : ChatViewModelHarness() {
     private var loadId = 1L
@@ -38,31 +37,19 @@ class ChatPagesTest : ChatViewModelHarness() {
     private val newerPages get() = messages.loads.count { it == "newer" }
 
     @Test
-    fun `the next older page waits until the list has laid out the one before`() =
+    fun `at either end, the next page waits until the list has laid out the one before`() =
         runTest {
             val viewModel = answeredAtOnce()
 
-            send(viewModel, ChatEvent.NearOldestChanged(true, loadId = 1))
+            // The second time, the list is still as it was before the page.
+            repeat(2) { send(viewModel, ChatEvent.NearOldestChanged(true, loadId = 1)) }
             assertEquals(1, olderPages)
-
-            // The list, still as it was before the page.
-            send(viewModel, ChatEvent.NearOldestChanged(true, loadId = 1))
-            assertEquals(1, olderPages)
-
             send(viewModel, ChatEvent.NearOldestChanged(true, loadId = 2))
             assertEquals(2, olderPages)
-        }
 
-    @Test
-    fun `the next newer page waits until the list has laid out the one before`() =
-        runTest {
-            val viewModel = answeredAtOnce()
-
-            send(viewModel, ChatEvent.NearNewestChanged(true, loadId = 1))
-            send(viewModel, ChatEvent.NearNewestChanged(true, loadId = 1))
+            repeat(2) { send(viewModel, ChatEvent.NearNewestChanged(true, loadId = 2)) }
             assertEquals(1, newerPages)
-
-            send(viewModel, ChatEvent.NearNewestChanged(true, loadId = 2))
+            send(viewModel, ChatEvent.NearNewestChanged(true, loadId = loadId))
             assertEquals(2, newerPages)
         }
 
