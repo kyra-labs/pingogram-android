@@ -22,6 +22,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Opening a photo, video or GIF from a chat is smoother: it grows out of its message in one motion with the buttons
+  already there, and going back shrinks it into its message while the chat is ready to scroll and tap again.
 - The button that transcribes a voice message, a bot's Mini App button and a bot command's fill-in arrow use
   Material's own symbols.
 - A photo, video or GIF opened from a chat shows its place among the chat's media ("2 of 14") and can be swiped to

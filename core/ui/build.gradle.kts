@@ -7,8 +7,8 @@ plugins {
 }
 
 // The media viewer's way in and out while it is rewritten (docs/adr/0053-media-viewer-flight.md, "Rollout"):
-// -Ppingogram.mediaFlight=new builds the flight, old (the default) what 2.8 ships. Temporary.
-val mediaFlight = providers.gradleProperty("pingogram.mediaFlight").orElse("old").get()
+// the flight by default, -Ppingogram.mediaFlight=old builds what 2.8 ships. Temporary.
+val mediaFlight = providers.gradleProperty("pingogram.mediaFlight").orElse("new").get()
 require(mediaFlight == "old" || mediaFlight == "new") { "pingogram.mediaFlight is old or new, not \"$mediaFlight\"." }
 
 android {

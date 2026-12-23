@@ -346,10 +346,11 @@ The 60 Hz column is a proposal until it has been measured: the owner names the p
 
 ## Rollout
 
-Behind a temporary build-time switch, the Gradle property `pingogram.mediaFlight` (`old`, the default, or `new`),
-read into a constant in `core:ui`. No setting in the app. Both paths exist side by side from PR 3 to PR 9, so the
-owner's phone can alternate them on one day from one commit. The default flips in PR 9 once the phone's numbers meet
-the table; PR 10 deletes the switch and the old path.
+Behind a temporary build-time switch, the Gradle property `pingogram.mediaFlight`, read into a constant in
+`core:ui`. No setting in the app. The flight is the default; `-Ppingogram.mediaFlight=old` still builds what 2.8
+ships, so one commit gives both for a comparison on the owner's phone, until PR 10 deletes the switch and the old
+path. With the flight the default, CI runs the flight's tests; `MediaViewerTransitionTest`'s three cases of the old
+transform run only in an `old` build.
 
 ## The PRs
 
