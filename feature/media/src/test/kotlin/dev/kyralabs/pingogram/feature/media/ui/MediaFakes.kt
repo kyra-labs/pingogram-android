@@ -382,6 +382,10 @@ internal class FakeVideoPlayer : VideoPlayer {
      */
     val calls = mutableListOf<String>()
 
+    /** Whether a [stop] finishes only with [finishStop], as on a phone; at once otherwise. */
+    var holdsStops = false
+    private var heldStops = 0
+
     override fun play(
         source: PlaySource,
         kind: VideoKind,
@@ -410,6 +414,14 @@ internal class FakeVideoPlayer : VideoPlayer {
 
     override fun stop() {
         calls += "stop"
+        if (holdsStops) heldStops++ else listener?.onStopped()
+    }
+
+    /** Finishes the oldest stop held back by [holdsStops], as the player does once its decoder is freed. */
+    fun finishStop() {
+        check(heldStops > 0) { "no stop is held" }
+        heldStops--
+        listener?.onStopped()
     }
 
     override fun setMuted(muted: Boolean) {

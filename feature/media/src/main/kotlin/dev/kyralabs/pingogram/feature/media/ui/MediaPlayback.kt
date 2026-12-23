@@ -56,6 +56,9 @@ internal class MediaPlayback(
     /** Where a message's video is to start ([startAt]), until it does. */
     private var startPosition: Pair<Long, Long>? = null
 
+    /** The player's stops it has not finished, with what waits for them. */
+    private val lettingGo = LettingGo<Session>()
+
     /** The target the player failed to play, not tried again until another one was shown. */
     private var failed: PlayTarget? = null
 
@@ -86,6 +89,12 @@ internal class MediaPlayback(
                 failed = session?.target
                 stop()
                 onFailed()
+            }
+
+            override fun onStopped() {
+                val due = lettingGo.done() ?: return
+                val next = due.session?.takeIf { it === session && isStarted }
+                if (next != null) start(next) else publish()
             }
         }
 
@@ -136,7 +145,7 @@ internal class MediaPlayback(
         val current = session ?: return
         if (!current.hasStarted || current.showsFrame) return
         ticker.stop(session = null)
-        player.stop()
+        stopPlayer()
         current.hasStarted = false
         current.isPlaying = false
         current.stoppedByUser = true
@@ -213,6 +222,7 @@ internal class MediaPlayback(
     }
 
     private fun start(session: Session) {
+        if (lettingGo.holds(session)) return
         session.hasStarted = true
         session.isPlaying = true
         player.play(session.target.source, session.target.kind)
@@ -247,11 +257,18 @@ internal class MediaPlayback(
         val current = session ?: return
         session = null
         ticker.stop(session = null)
-        if (current.hasStarted) player.stop()
+        if (current.hasStarted) stopPlayer()
         publish()
     }
 
+    private fun stopPlayer() {
+        lettingGo.begin()
+        player.stop()
+    }
+
     private fun publish() {
+        // What left the player keeps its surface until the player has let go of it: see [LettingGo].
+        if (lettingGo.isBusy) return
         mutableState.value =
             session?.let {
                 VideoPlayback(

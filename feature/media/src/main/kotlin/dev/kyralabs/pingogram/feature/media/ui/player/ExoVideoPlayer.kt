@@ -152,12 +152,19 @@ internal class ExoVideoPlayer
             if (kind == VideoKind.Video) player?.setPlaybackSpeed(speed)
         }
 
+        // Sending the player a message of our own is Media3's unstable API.
+        @androidx.annotation.OptIn(UnstableApi::class)
         override fun stop() {
             pending = Pending()
-            player?.run {
-                stop()
-                clearMediaItems()
+            val player = player
+            if (player == null) {
+                listener?.onStopped()
+                return
             }
+            player.stop()
+            player.clearMediaItems()
+            // Handled by the playback thread after the stop, which frees the decoder there, then run here.
+            player.createMessage { _, _ -> listener?.onStopped() }.setLooper(Looper.getMainLooper()).send()
         }
 
         override fun release() {

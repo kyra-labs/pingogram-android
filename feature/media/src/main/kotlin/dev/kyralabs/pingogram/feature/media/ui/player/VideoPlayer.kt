@@ -55,7 +55,7 @@ interface VideoPlayer {
      */
     fun setSpeed(speed: Float) {}
 
-    /** Stops and empties the player; it can [play] again. */
+    /** Stops and empties the player; it can [play] again. [Listener.onStopped] follows, at once or a little later. */
     fun stop()
 
     /** Frees the player for good. */
@@ -74,6 +74,12 @@ interface VideoPlayer {
 
         /** The file cannot be played. */
         fun onError()
+
+        /**
+         * The player has let go of what [stop] stopped, its decoder included. A video surface that leaves before this
+         * waits on the main thread for the decoder to be freed.
+         */
+        fun onStopped() {}
     }
 }
 
