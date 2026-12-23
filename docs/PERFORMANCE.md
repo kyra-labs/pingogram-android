@@ -968,12 +968,19 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   line's `meminfoTotalPssKb`, `meminfoTotalRssKb` and `meminfoTotalSwapPssKb`, and the PSS of the Java heap, native
   heap, code, graphics and System; from the table above it, `EGL mtrack` (the window's buffers) and `GL mtrack` (the
   GPU driver's memory for the app); and `meminfoPssWithoutGraphicsKb`, the total less graphics, which §1 budgets; a
-  missing row fails the run rather than reading as 0); a time the baseline holds as
+  missing row fails the run rather than reading as 0), and the Java heap again a second later
+  (`meminfoJavaHeapAfterGcPssKb`, see the next point); a time the baseline holds as
   0 (a section the run did not record) is not compared; the share of frames more than 16 ms late
   (`frameOverrunMs.stutterPercent`) is checked against its budget only, and the share of late frames (`latePercent`,
   any overrun at all) is printed for each scroll benchmark but has no budget (ADR 0042). `--write-baseline` records a
   run as the new baseline. `docs/RELEASE.md` runs it before each release, on the owner's phone, as there is no device
   in CI.
+- Judge the Java heap by `meminfoJavaHeapAfterGcPssKb`, and compare totals only between first readings of a start:
+  `dumpsys meminfo <package>` makes the app collect its garbage (AOSP `ActivityThread.dumpMemInfo`), after the system
+  has taken the figures it prints. The first reading holds whatever garbage has gathered; the next one does not. Over
+  five starts each of `main` and v2.8.0 on the owner's S24 Ultra (2026-12-23), the first read a Java heap of 17.7 to
+  34.7 MB, with medians 37% apart, and the second 15.4 to 19.0 MB, with medians 3% apart; both held the same 29.5 MB of
+  reachable objects.
 - Scroll benchmarks start the app cold in their setup block (`coldStart`: `killProcess()`, then the launcher
   activity), never with `StartupMode.COLD`, which kills the process again after setup, so the measured block would
   find the app gone.

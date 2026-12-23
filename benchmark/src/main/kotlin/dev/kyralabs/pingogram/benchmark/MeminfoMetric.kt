@@ -14,11 +14,16 @@ import androidx.benchmark.traceprocessor.TraceProcessor
 internal class MeminfoMetric : TraceMetric() {
     private val readings = ArrayDeque<List<Measurement>>()
 
-    /** Keeps the figures of [dumpsys], the output of `dumpsys meminfo <package>`, for this iteration. */
-    fun read(dumpsys: String) {
-        readings.addLast(
-            Meminfo.read(dumpsys).map { (metric, kb) -> Measurement(metric, kb.toDouble()) },
-        )
+    /**
+     * Keeps this iteration's figures: those of [dumpsys], the output of `dumpsys meminfo <package>`, and the Java heap
+     * of [afterGc], the same read again after the garbage collection the first one caused.
+     */
+    fun read(
+        dumpsys: String,
+        afterGc: String,
+    ) {
+        val figures = Meminfo.read(dumpsys) + Meminfo.readJavaHeapAfterGc(afterGc)
+        readings.addLast(figures.map { (metric, kb) -> Measurement(metric, kb.toDouble()) })
     }
 
     override fun getMeasurements(
@@ -37,6 +42,8 @@ internal object Meminfo {
     private const val APP_SUMMARY = "App Summary"
     private const val TOTAL_PSS = "meminfoTotalPssKb"
     private const val GRAPHICS_PSS = "meminfoGraphicsPssKb"
+    private const val JAVA_HEAP_PSS = "meminfoJavaHeapPssKb"
+    private const val JAVA_HEAP_AFTER_GC_PSS = "meminfoJavaHeapAfterGcPssKb"
 
     /** Each metric and the App Summary row it is read from: a row's PSS, or the TOTAL line's PSS, RSS and swap PSS. */
     private val summaryRows =
@@ -44,7 +51,7 @@ internal object Meminfo {
             TOTAL_PSS to "TOTAL PSS:",
             "meminfoTotalRssKb" to "TOTAL RSS:",
             "meminfoTotalSwapPssKb" to "TOTAL SWAP PSS:",
-            "meminfoJavaHeapPssKb" to "Java Heap:",
+            JAVA_HEAP_PSS to "Java Heap:",
             "meminfoNativeHeapPssKb" to "Native Heap:",
             "meminfoCodePssKb" to "Code:",
             GRAPHICS_PSS to "Graphics:",
@@ -69,6 +76,10 @@ internal object Meminfo {
         val withoutGraphics = figures.getValue(TOTAL_PSS) - figures.getValue(GRAPHICS_PSS)
         return figures + ("meminfoPssWithoutGraphicsKb" to withoutGraphics)
     }
+
+    /** The Java heap of [dumpsys], read after a garbage collection, as a metric of its own. */
+    fun readJavaHeapAfterGc(dumpsys: String): Map<String, Long> =
+        mapOf(JAVA_HEAP_AFTER_GC_PSS to read(dumpsys).getValue(JAVA_HEAP_PSS))
 
     /** The first number after [row], a name on its own: "GL mtrack" is not the end of "EGL mtrack". */
     private fun String.kb(row: String): Long =

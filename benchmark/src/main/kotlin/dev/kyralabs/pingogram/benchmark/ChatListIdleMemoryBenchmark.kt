@@ -17,6 +17,10 @@ import org.junit.runner.RunWith
  * the PSS of the Java heap, the native heap, code, graphics and System, and of graphics' `EGL mtrack` and `GL mtrack`
  * ([MeminfoMetric]). The total without graphics is budgeted; `compare.py` also fails a run more than 10% above the
  * device's baseline, as it does for times.
+ *
+ * That reading's Java heap holds whatever garbage is not collected yet, 18 to 35 MB from one start to the next. The
+ * app collects its garbage while it answers `dumpsys meminfo`, after the system has read its memory, so a second
+ * reading [COLLECTED_MILLIS] later has the Java heap without it. Only that figure is taken from the second reading.
  */
 @RunWith(AndroidJUnit4::class)
 class ChatListIdleMemoryBenchmark {
@@ -38,13 +42,19 @@ class ChatListIdleMemoryBenchmark {
             waitForChatList()
             device.waitForIdle()
             SystemClock.sleep(IDLE_MILLIS)
-            meminfo.read(device.executeShellCommand("dumpsys meminfo $TARGET_PACKAGE"))
+            val idle = device.executeShellCommand(DUMPSYS)
+            SystemClock.sleep(COLLECTED_MILLIS)
+            meminfo.read(idle, afterGc = device.executeShellCommand(DUMPSYS))
         }
     }
 
     private companion object {
         /** The hand reading's wait: long enough for the start's work, the first pages and avatars, to settle. */
         const val IDLE_MILLIS = 10_000L
+
+        /** The first reading's garbage collection gives its memory back within this; new garbage gathers after it. */
+        const val COLLECTED_MILLIS = 1_000L
+        const val DUMPSYS = "dumpsys meminfo $TARGET_PACKAGE"
         const val ITERATIONS = 5
     }
 }
