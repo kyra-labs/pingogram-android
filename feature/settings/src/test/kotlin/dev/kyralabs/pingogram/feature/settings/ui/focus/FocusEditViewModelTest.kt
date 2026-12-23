@@ -333,6 +333,34 @@ class FocusEditViewModelTest {
         }
 
     @Test
+    fun `an allowed chat that is locked shows only while the locked chats are open, and saving keeps it`() =
+        runTest {
+            chatLock.lock(setOf(10))
+            val viewModel = viewModel(5)
+
+            fun shown() =
+                viewModel.uiState.value.allowedChats
+                    .map { it.title }
+            assertEquals(emptyList<String>(), shown())
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf("Ada"), shown())
+
+            chatLock.setUnlocked(false)
+            runCurrent()
+            assertEquals(emptyList<String>(), shown())
+            viewModel.onEvent(FocusEditEvent.Save)
+            runCurrent()
+            assertEquals(
+                listOf(10L),
+                repository.profiles.value
+                    .single()
+                    .allowedChatIds,
+            )
+        }
+
+    @Test
     fun `removes a chat and saves the rest`() =
         runTest {
             val viewModel = viewModel(5)

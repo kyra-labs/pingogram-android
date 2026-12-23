@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -36,10 +37,12 @@ internal class FocusAllowedChats(
 ) {
     private val pickerDraft = MutableStateFlow(savedPicker())
 
-    /** The chats [chatIds] names, in their order, those TDLib has not announced left out. */
+    /** The chats [chatIds] names, in their order, those TDLib has not announced and those locked now left out. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun allowed(chatIds: Flow<List<Long>>): Flow<ImmutableList<FocusChatChoice>> =
-        chatIds.distinctUntilChanged().flatMapLatest { ids ->
+        combine(chatIds, sources.chatLock.hiddenChatIds.filterNotNull()) { ids, hidden ->
+            ids.filterNot(hidden::contains)
+        }.distinctUntilChanged().flatMapLatest { ids ->
             if (ids.isEmpty()) {
                 flowOf(persistentListOf())
             } else {

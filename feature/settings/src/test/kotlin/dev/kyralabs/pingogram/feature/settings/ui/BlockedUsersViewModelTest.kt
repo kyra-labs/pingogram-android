@@ -7,8 +7,10 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibGroupRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -69,7 +71,10 @@ class BlockedUsersViewModelTest {
 
     // Through the real TDLib repositories on FakeTdlibClient, as the app wires them; the caching ones subscribe to
     // TDLib's updates before the test emits any, as they do at app start.
-    private suspend fun TestScope.viewModel(announce: Boolean = true): BlockedUsersViewModel {
+    private suspend fun TestScope.viewModel(
+        announce: Boolean = true,
+        chatLock: ChatLockRepository = FakeChatLockRepository(),
+    ): BlockedUsersViewModel {
         val users = TdlibUserRepository(client, backgroundScope)
         val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
         val groups = TdlibGroupRepository(client, backgroundScope)
@@ -79,7 +84,8 @@ class BlockedUsersViewModelTest {
             client.emit(TdApiFixtures.updateNewChat(channel))
             runCurrent()
         }
-        return BlockedUsersViewModel(TdlibBlockListRepository(client), users, chats, groups).also { runCurrent() }
+        return BlockedUsersViewModel(TdlibBlockListRepository(client), users, chats, groups, chatLock)
+            .also { runCurrent() }
     }
 
     private fun TestScope.effectsOf(viewModel: BlockedUsersViewModel): List<BlockedUsersEffect> {
@@ -176,6 +182,29 @@ class BlockedUsersViewModelTest {
                 ),
                 viewModel().state,
             )
+        }
+
+    @Test
+    fun `those whose chat is locked show and count only while the locked chats are open`() =
+        runTest {
+            answerBlocked(user(7), user(8), TdApi.MessageSenderChat(-100_123))
+            val chatLock = FakeChatLockRepository(known = false)
+            val viewModel = viewModel(chatLock = chatLock)
+            assertEquals(BlockedUsersUiState.Loading, viewModel.state)
+
+            chatLock.lock(setOf(7, -100_123))
+            runCurrent()
+            assertEquals(listOf(MessageSender.User(8)), viewModel.senders)
+            assertEquals(1, viewModel.content.totalCount)
+
+            chatLock.lock(setOf(7, 8, -100_123))
+            runCurrent()
+            assertEquals(BlockedUsersUiState.Empty, viewModel.state)
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(3, viewModel.content.totalCount)
+            assertEquals(3, viewModel.senders.size)
         }
 
     @Test

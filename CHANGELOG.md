@@ -72,6 +72,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Choosing chats for a chat folder, to lock, to allow in a Focus profile or as a privacy exception shows all of them as
   you scroll, archived ones too, and the search finds every chat; before, older and archived chats were missing. "Chats
   shown first" offers your whole chat list too.
+- Locked chats no longer show in Settings while they are locked: not in the lists of a chat folder, a Focus profile,
+  privacy and notification exceptions, "Chats shown first" and blocked users, nor where you choose chats for them.
 
 ## [2.8.0] - 2026-12-19
 

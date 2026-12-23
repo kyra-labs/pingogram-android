@@ -250,7 +250,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `StateFlow`, current from the start) is what to hide now. Readers: `ChatListViewModel` (`feature:chats`) leaves locked
   chats out of every list, folder and the archive row, and shows a "Locked chats" row (`LockedChatsRow`) at the end of
   the main list; `SearchViewModel`, `ChatTargets` (the forward and share sheets, `feature:chat`) and the pickers in
-  Settings (`PickableChats.offeredWith`) leave the hidden ones out;
+  Settings (`PickableChats.offeredWith`) leave the hidden ones out, as do Settings' lists of chats: a folder's, a Focus
+  profile's, the privacy and notification exceptions, "Chats shown first" and the blocked users, none of which loses
+  them when it is saved;
   `ChatRoute` wraps the conversation in `core:ui`'s `LocalLockedChatGate`, which `MainActivity` provides as
   `feature:settings`' `LockedChatGate` (the passcode entry, `ChatUnlockRoute` and `ChatUnlockViewModel`, in the
   conversation's place, its saved state kept). `NotificationRenderer` posts one anonymous "New message" for their

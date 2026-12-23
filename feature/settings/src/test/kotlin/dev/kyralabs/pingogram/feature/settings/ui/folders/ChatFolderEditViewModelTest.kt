@@ -417,6 +417,24 @@ class ChatFolderEditViewModelTest {
         }
 
     @Test
+    fun `the folder's locked chats show only while they are open`() =
+        runTest {
+            client.on(TdApi.GetChatFolder::class, TdResult.Success(work))
+            val chatLock = FakeChatLockRepository(known = false)
+            val viewModel = viewModel(chatLock = chatLock)
+            runCurrent()
+            assertEquals(ChatFolderEditUiState.Loading, viewModel.uiState.value)
+
+            chatLock.lock(setOf(ada.id))
+            runCurrent()
+            assertEquals(listOf("Design team"), content(viewModel).includedChats.map { it.title })
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf("Ada", "Design team"), content(viewModel).includedChats.map { it.title })
+        }
+
+    @Test
     fun `saving keeps the folder's locked chats, which count as something included`() =
         runTest {
             client.on(TdApi.GetChatFolder::class, TdResult.Success(work))
@@ -432,6 +450,7 @@ class ChatFolderEditViewModelTest {
             runCurrent()
 
             assertFalse(content(viewModel).nothingIncluded)
+            assertEquals(emptyList<String>(), content(viewModel).includedChats.map { it.title })
             val sent = client.sentOf<TdApi.EditChatFolder>().single().folder
             assertArrayEquals(longArrayOf(1), sent.pinnedChatIds)
             assertArrayEquals(longArrayOf(2), sent.includedChatIds)

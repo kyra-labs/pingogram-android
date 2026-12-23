@@ -152,6 +152,35 @@ class PrivacyExceptionsViewModelTest {
         }
 
     @Test
+    fun `those whose chat is locked show only while the locked chats are open, and removing another keeps them`() =
+        runTest {
+            answerRules(
+                TdApi.UserPrivacySettingRuleRestrictUsers(longArrayOf(5, 6)),
+                TdApi.UserPrivacySettingRuleRestrictChatMembers(longArrayOf(-100)),
+                TdApi.UserPrivacySettingRuleAllowAll(),
+            )
+            val chatLock = FakeChatLockRepository(known = false)
+            val viewModel = viewModel(chatLock = chatLock)
+            assertEquals(PrivacyExceptionsUiState.Loading, viewModel.uiState.value)
+
+            chatLock.lock(setOf(5, -100))
+            runCurrent()
+            assertEquals(listOf(ExceptionKey(6, false)), viewModel.content.entries.map { it.key })
+            send(viewModel, PrivacyExceptionsEvent.Remove(ExceptionKey(6, false)))
+            assertTrue(viewModel.content.entries.isEmpty())
+            val rules = sentRules()
+            assertArrayEquals(longArrayOf(5), (rules[0] as TdApi.UserPrivacySettingRuleRestrictUsers).userIds)
+            assertArrayEquals(longArrayOf(-100), (rules[1] as TdApi.UserPrivacySettingRuleRestrictChatMembers).chatIds)
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(
+                listOf(ExceptionKey(5, false), ExceptionKey(-100, true)),
+                viewModel.content.entries.map { it.key },
+            )
+        }
+
+    @Test
     fun `removing takes it out at once and saves it`() =
         runTest {
             val viewModel = viewModel()

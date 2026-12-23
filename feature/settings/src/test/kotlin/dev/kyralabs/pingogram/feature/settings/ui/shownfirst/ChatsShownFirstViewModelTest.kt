@@ -203,6 +203,30 @@ class ChatsShownFirstViewModelTest {
         }
 
     @Test
+    fun `a locked chat shows only while the locked chats are open, and keeps its place`() =
+        runTest {
+            shownFirst.ids.value = persistentListOf(TEAM, ADA, GRACE, ALAN, CHARLES)
+            chatLock.lock(setOf(ADA))
+            val viewModel = viewModel()
+
+            fun shown() = viewModel.content.chats.map { it.id }
+            assertEquals(listOf(TEAM, GRACE, ALAN, CHARLES), shown())
+            // Its place is taken, though the page does not show by whom.
+            assertFalse(viewModel.content.canAdd)
+
+            send(viewModel, ChatsShownFirstEvent.Move(GRACE, up = true))
+            assertEquals(listOf(GRACE, TEAM, ADA, ALAN, CHARLES), shownFirst.ids.value)
+            send(viewModel, ChatsShownFirstEvent.Move(TEAM, up = false))
+            assertEquals(listOf(GRACE, ADA, ALAN, TEAM, CHARLES), shownFirst.ids.value)
+            send(viewModel, ChatsShownFirstEvent.Remove(CHARLES))
+            assertEquals(listOf(GRACE, ADA, ALAN, TEAM), shownFirst.ids.value)
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf(GRACE, ADA, ALAN, TEAM), shown())
+        }
+
+    @Test
     fun `a change that cannot be saved says why`() =
         runTest {
             val viewModel = viewModel()

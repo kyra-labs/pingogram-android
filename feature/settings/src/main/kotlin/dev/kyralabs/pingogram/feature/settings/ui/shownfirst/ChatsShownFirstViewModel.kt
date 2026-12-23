@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -37,7 +38,10 @@ import javax.inject.Inject
 sealed interface ChatsShownFirstUiState {
     data object Loading : ChatsShownFirstUiState
 
-    /** The chats in their order; [canAdd] while there are fewer than the most; [isSaving] while a change is saved. */
+    /**
+     * The chats in their order, without those locked now; [canAdd] while there are fewer than the most, locked ones
+     * counted; [isSaving] while a change is saved.
+     */
     data class Content(
         val chats: ImmutableList<ShownFirstRow>,
         val canAdd: Boolean,
@@ -111,11 +115,10 @@ sealed interface ChatsShownFirstEffect {
 /**
  * Settings → Appearance → Chats → "Chats shown first": the chats the forward and share sheets offer first, after Saved
  * Messages ([ChatsShownFirstRepository], at most [ChatsShownFirstRepository.MAX]). Their names come from TDLib's chats,
- * as they change; a chat TDLib no longer knows is left out until it is again. "Add a chat" opens a picker of the main
- * chat list's chats ([PickableChats]; locked ones only while they are open), which takes as many as there are places
- * left; closing it adds them at the end.
- * Each change is saved at once. Whether the picker is open, its query and its picks survive process death in the
- * [SavedStateHandle].
+ * as they change; a chat TDLib no longer knows, or one locked now, is left out until it is again, and keeps its place.
+ * "Add a chat" opens a picker of the main chat list's chats ([PickableChats]; locked ones only while they are open),
+ * which takes as many as there are places left; closing it adds them at the end. Each change is saved at once. Whether
+ * the picker is open, its query and its picks survive process death in the [SavedStateHandle].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -137,8 +140,12 @@ class ChatsShownFirstViewModel
 
         private val ids: List<Long> get() = currentIds.value
 
+        private val hiddenIds = pickerSources.chatLock.hiddenChatIds
+
         private val chats: Flow<List<Chat>> =
-            shownFirst.chatIds.distinctUntilChanged().flatMapLatest { ids ->
+            combine(shownFirst.chatIds, hiddenIds.filterNotNull()) { ids, hidden ->
+                ids.filterNot(hidden::contains)
+            }.distinctUntilChanged().flatMapLatest { ids ->
                 if (ids.isEmpty()) {
                     flowOf(emptyList())
                 } else {
@@ -147,10 +154,10 @@ class ChatsShownFirstViewModel
             }
 
         val uiState: StateFlow<ChatsShownFirstUiState> =
-            combine(chats, saving) { chats, saving ->
+            combine(chats, shownFirst.chatIds, saving) { chats, ids, saving ->
                 ChatsShownFirstUiState.Content(
                     chats = chats.map { ShownFirstRow(it.id, it.title, it.photo) }.toImmutableList(),
-                    canAdd = chats.size < ChatsShownFirstRepository.MAX,
+                    canAdd = ids.size < ChatsShownFirstRepository.MAX,
                     isSaving = saving,
                 )
             }.stateIn(
@@ -171,7 +178,7 @@ class ChatsShownFirstViewModel
         val pickerState: StateFlow<ShownFirstPickerUiState?> =
             combine(
                 picker,
-                pickable.offeredWith(picker.map { it?.picked }, pickerSources.chatLock.hiddenChatIds),
+                pickable.offeredWith(picker.map { it?.picked }, hiddenIds),
                 shownFirst.chatIds,
             ) { draft, offered, shown ->
                 draft?.let { pickerStateOf(it, offered, shown) }
@@ -189,14 +196,16 @@ class ChatsShownFirstViewModel
             }
         }
 
+        /** Moves the chat past the next one the page shows, and past the locked ones between them. */
         private fun move(
             chatId: Long,
             up: Boolean,
         ) {
-            val index = ids.indexOf(chatId)
-            val target = if (up) index - 1 else index + 1
-            if (index < 0 || target !in ids.indices) return
-            save(ids.toMutableList().apply { add(target, removeAt(index)) })
+            val shown = ids - hiddenIds.value.orEmpty()
+            val index = shown.indexOf(chatId)
+            val next = shown.getOrNull(if (up) index - 1 else index + 1)
+            if (index < 0 || next == null) return
+            save(ids.toMutableList().apply { add(ids.indexOf(next), removeAt(ids.indexOf(chatId))) })
         }
 
         private fun toggle(chatId: Long) {

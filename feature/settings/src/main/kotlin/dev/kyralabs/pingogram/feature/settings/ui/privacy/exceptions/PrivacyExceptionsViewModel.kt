@@ -89,8 +89,19 @@ class PrivacyExceptionsViewModel internal constructor(
     // Names and photos: profiles, which no one's going online changes.
     private val users = combine(userRepository.profiles, knownUsers) { announced, known -> known + announced }
 
+    /** The exceptions the page shows: [lists] without the chats locked now, which stay in what is saved. */
+    private val shown =
+        combine(lists, pickerSources.chatLock.hiddenChatIds) { lists, hidden ->
+            if (lists == null || hidden == null) {
+                null
+            } else {
+                // A private chat has its user's id.
+                lists.with(side, lists.userIds(side) - hidden, lists.chatIds(side) - hidden)
+            }
+        }
+
     val uiState: StateFlow<PrivacyExceptionsUiState> =
-        combine(lists, loadError, saving, users, knownChats) { lists, error, saving, users, chats ->
+        combine(shown, loadError, saving, users, knownChats) { lists, error, saving, users, chats ->
             when {
                 lists != null -> {
                     PrivacyExceptionsUiState.Content(entriesOf(lists, users, chats), isSaving = saving)
