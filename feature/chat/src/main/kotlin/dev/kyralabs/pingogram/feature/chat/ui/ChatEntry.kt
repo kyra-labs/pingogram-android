@@ -24,16 +24,16 @@ import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationColors
  * conversation; otherwise what [ChatOpeningViewModel] finds: the conversation ([ConversationRoute]), a forum's topic
  * list ([ForumTopicsRoute]), whose topics open through [onOpenThread], or the conversation of the topic a found message
  * ([messageId]) is in. A message's thread (its comments or replies) opens through [onOpenThread] too. Until that is
- * known, a frame or two, it draws the conversation's own first frame (its top bar, empty sheet and colors), so the screen
- * does not change as it decides; told [savedMessages] (the chat list's row knows), it shows the user's own Saved
- * Messages from the first frame, and does not find out. Profiles (a private chat's title, a sender, a mention) open through
- * [onOpenProfile], a group's or channel's info page (its title) through [onOpenChatInfo], the chat's scheduled messages
- * (its bar) through [onOpenScheduledMessages]. With [focusComposer], the conversation's composer takes the focus once
- * it shows. The next unread channel, which a read channel offers, opens through [onOpenNextChat] in this chat's place,
- * or through [onOpenChat] without it; the next unread forum topic, which a read topic offers, through [onOpenNextTopic]
- * in this topic's place, or as any topic without it. The original of a post forwarded from a channel opens through
- * [onOpenMessage], or its chat through [onOpenChat] without it. A bot's Mini App opens through [onOpenMiniApp], or says
- * Pingogram can't open it without it.
+ * known, a frame or two, it draws the conversation's own first frame (its top bar, empty sheet and colors), so the
+ * screen does not change as it decides; told [savedMessages] (the chat list's row knows), it shows the user's own Saved
+ * Messages from the first frame, and does not find out. Profiles (a private chat's title, a sender, a mention) open
+ * through [onOpenProfile], a group's or channel's info page (its title) through [onOpenChatInfo], the chat's scheduled
+ * messages (its bar) through [onOpenScheduledMessages]. With [focusComposer], the conversation's composer takes the
+ * focus once it shows. The next unread channel, which a read channel offers, opens through [onOpenNextChat] in this
+ * chat's place, or through [onOpenChat] without it; the next unread forum topic, which a read topic offers, through
+ * [onOpenNextTopic] in this topic's place, or as any topic without it. The original of a post forwarded from a channel
+ * opens through [onOpenMessage], or its chat through [onOpenChat] without it. A bot's Mini App opens through
+ * [onOpenMiniApp], or says Pingogram can't open it without it.
  *
  * A locked chat (`docs/adr/0029-locked-chats.md`) shows the passcode entry in its place until it is opened, through
  * `core:ui`'s `LocalLockedChatGate`, which `:app` provides.
