@@ -253,8 +253,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   leaves; any other load runs to its end once its turn has come, and not at all if every caller left before that.
   With one pane the tap pushes the conversation once that page is ready, or after `CHAT_PREFETCH_TIMEOUT` (150 ms),
   so its messages compose before the slide; beside the list it opens at once. A conversation whose messages were not
-  in memory as it opened (the timeout, a notification, a link) shows them once its enter has settled. The `openChat`
-  trace begins at the tap, before the wait, and ends when the messages are drawn, so `OpenChatBenchmark` measures both.
+  in memory as it opened (the timeout, a notification, a link) shows them once its enter has settled, over the list its
+  pane's own slide (`rememberEnterSettled`). The `openChat` trace begins at the tap, before the wait, and ends when the
+  messages are drawn, so `OpenChatBenchmark` measures both.
 - Files: `downloadFile(priority)` — 32 for visible media, 16 for prefetch, 1 for background;
   `cancelDownloadFile` when the item leaves the screen: a message's photo stops the download its image started once
   no image shows the file (`TdlibFileFetcher`, counted across rows and the media viewer), unless the user asked for

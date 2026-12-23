@@ -195,6 +195,21 @@ class CoveringPanesStateTest {
         assertTrue(enterings.none { it }, "entering on its way out: $enterings")
     }
 
+    @Test
+    fun `the cover is arriving until it is in, and not for what takes its place there`() {
+        val before = state.isArriving
+        val arriving = mutableListOf<Boolean>()
+        runTest { withContext(FramesAt120Hz { arriving += state.isArriving }) { state.cover(ENTER) } }
+        val settled = state.isArriving
+        val replacing = mutableListOf<Boolean>()
+        runTest { withContext(FramesAt120Hz { replacing += state.isArriving }) { state.cover(ENTER) } }
+
+        assertFalse(before)
+        assertTrue(arriving.size > 1 && arriving.all { it }, "not arriving while it came in: $arriving")
+        assertFalse(settled)
+        assertTrue(replacing.none { it }, "arriving though in already: $replacing")
+    }
+
     /** Takes the cover away on [spec], one frame every 1/120 s as on the S24, keeping each frame's values. */
     private fun leaveAt120Hz(spec: AnimationSpec<Float>) =
         runTest {
