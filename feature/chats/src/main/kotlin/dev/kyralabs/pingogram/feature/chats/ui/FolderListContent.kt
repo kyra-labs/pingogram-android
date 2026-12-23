@@ -64,8 +64,8 @@ private fun FolderListCrossfade(
     current: State<FolderListArgs>,
 ) {
     // Loading, empty, error and the chats crossfade into each other (audit MM-06); new chats in the list do not. The
-    // rows draw opaque containers in the screen's own color, so they fade alike without a buffer (folderSlide); the
-    // drawings of an empty or failed list's illustration would show through each other.
+    // rows have no container at rest, or a pinned one's, close to the screen's own color, so they fade alike without a
+    // buffer (folderSlide); the drawings of an empty or failed list's illustration would show through each other.
     ListCrossfade(
         targetState = shown,
         contentKey = { it::class },

@@ -150,8 +150,8 @@ internal class FolderSwitch {
 
 /**
  * Draws the list where [folderSwitch] puts it, and fades each drawing of it on its own
- * ([CompositingStrategy.ModulateAlpha]) rather than the list as a whole in an offscreen buffer the size of the screen:
- * the rows draw opaque containers in the screen's own color, so the two look the same.
+ * ([CompositingStrategy.ModulateAlpha]), not the list as a whole in a buffer the size of the screen. The two look the
+ * same: a row is transparent at rest, and a pinned one's container is close to the screen's color ([listItemColors]).
  */
 internal fun Modifier.folderSlide(
     folderSwitch: FolderSwitch,
