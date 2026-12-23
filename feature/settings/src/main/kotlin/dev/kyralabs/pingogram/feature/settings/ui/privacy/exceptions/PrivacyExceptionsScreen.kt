@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.settings.ui.privacy.exceptions
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItemShapes
@@ -26,6 +25,7 @@ import dev.kyralabs.pingogram.core.domain.model.PrivacyExceptionSide
 import dev.kyralabs.pingogram.core.domain.model.PrivacySetting
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
@@ -36,7 +36,6 @@ import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.PickerAvatarRow
 import dev.kyralabs.pingogram.feature.settings.ui.PickerDone
 import dev.kyralabs.pingogram.feature.settings.ui.PickerList
-import dev.kyralabs.pingogram.feature.settings.ui.PickerNoChats
 import dev.kyralabs.pingogram.feature.settings.ui.PickerSearchField
 import dev.kyralabs.pingogram.feature.settings.ui.PickerTitle
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsError
@@ -45,6 +44,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.SettingsListItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsLoading
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsRow
+import dev.kyralabs.pingogram.feature.settings.ui.pickerChats
 import dev.kyralabs.pingogram.feature.settings.ui.settingsRowColors
 import dev.kyralabs.pingogram.feature.settings.ui.titleRes
 import kotlinx.coroutines.launch
@@ -208,7 +208,7 @@ internal fun PrivacyExceptionsPickerContent(
     picker: ExceptionPickerUiState,
     onEvent: (PrivacyExceptionsEvent) -> Unit,
 ) {
-    PickerList(picker.load, onLoadMore = { onEvent(PrivacyExceptionsEvent.LoadMoreChats) }) {
+    PickerList(picker.load, onLoadMore = { onEvent(PrivacyExceptionsEvent.LoadMoreChats) }) { motion ->
         item(key = TITLE) { PickerTitle(stringResource(R.string.settings_privacy_exceptions_add)) }
         item(key = SEARCH) {
             PickerSearchField(
@@ -216,15 +216,13 @@ internal fun PrivacyExceptionsPickerContent(
                 placeholder = stringResource(R.string.settings_privacy_exceptions_search),
             ) { onEvent(PrivacyExceptionsEvent.PickerQueryChanged(it)) }
         }
-        if (picker.candidates.isEmpty()) {
-            item(key = NO_RESULTS) { PickerNoChats(picker.load) }
-        }
-        items(picker.candidates, key = { it.entry.key.itemKey }) { candidate ->
+        pickerChats(picker.candidates, picker.load, motion, key = { it.entry.key.itemKey }) { candidate, modifier ->
             PickerAvatarRow(
                 id = candidate.entry.key.id,
                 title = candidate.entry.title.resolve(),
                 photo = candidate.entry.photo,
                 selected = candidate.selected,
+                modifier = modifier,
                 supporting =
                     if (candidate.isGroup) {
                         stringResource(
@@ -236,7 +234,7 @@ internal fun PrivacyExceptionsPickerContent(
             ) { onEvent(PrivacyExceptionsEvent.TogglePicked(candidate.entry.key)) }
         }
         item(key = DONE) {
-            PickerDone(stringResource(R.string.settings_chat_folder_picker_done)) {
+            PickerDone(stringResource(R.string.settings_chat_folder_picker_done), Modifier.animateItem(this, motion)) {
                 onEvent(PrivacyExceptionsEvent.ClosePicker)
             }
         }
@@ -258,5 +256,4 @@ private fun PrivacyExceptionSide.noteRes(): Int =
 private const val ADD = "add"
 private const val TITLE = "title"
 private const val SEARCH = "search"
-private const val NO_RESULTS = "noResults"
 private const val DONE = "done"

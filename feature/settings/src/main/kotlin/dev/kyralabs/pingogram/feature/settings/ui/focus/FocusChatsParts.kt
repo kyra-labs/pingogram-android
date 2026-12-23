@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -36,11 +36,11 @@ import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.PickerAvatarRow
 import dev.kyralabs.pingogram.feature.settings.ui.PickerDone
 import dev.kyralabs.pingogram.feature.settings.ui.PickerList
-import dev.kyralabs.pingogram.feature.settings.ui.PickerNoChats
 import dev.kyralabs.pingogram.feature.settings.ui.PickerSearchField
 import dev.kyralabs.pingogram.feature.settings.ui.PickerTitle
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSegment
+import dev.kyralabs.pingogram.feature.settings.ui.pickerChats
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // "Also allow" of the Focus profile editor (FocusEditScreen), board 31.
@@ -154,7 +154,7 @@ internal fun FocusChatPickerContent(
     picker: FocusChatPickerUiState,
     onEvent: (FocusEditEvent) -> Unit,
 ) {
-    PickerList(picker.load, onLoadMore = { onEvent(FocusChatEvent.LoadMore) }) {
+    PickerList(picker.load, onLoadMore = { onEvent(FocusChatEvent.LoadMore) }) { motion ->
         item(key = TITLE) { PickerTitle(stringResource(R.string.settings_focus_chat_picker_title)) }
         item(key = SEARCH) {
             PickerSearchField(
@@ -162,24 +162,23 @@ internal fun FocusChatPickerContent(
                 placeholder = stringResource(R.string.settings_privacy_exceptions_search),
             ) { onEvent(FocusChatEvent.Query(it)) }
         }
-        if (picker.candidates.isEmpty()) {
-            item(key = NO_RESULTS) { PickerNoChats(picker.load) }
-        }
-        items(picker.candidates, key = { it.chat.id }) { candidate ->
+        pickerChats(picker.candidates, picker.load, motion, key = { it.chat.id }) { candidate, modifier ->
             PickerAvatarRow(
                 id = candidate.chat.id,
                 title = candidate.chat.title,
                 photo = candidate.chat.photo,
                 selected = candidate.selected,
+                modifier = modifier,
             ) { onEvent(FocusChatEvent.Toggle(candidate.chat.id)) }
         }
         item(key = DONE) {
-            PickerDone(stringResource(R.string.settings_chat_folder_picker_done)) { onEvent(FocusChatEvent.Close) }
+            PickerDone(stringResource(R.string.settings_chat_folder_picker_done), Modifier.animateItem(this, motion)) {
+                onEvent(FocusChatEvent.Close)
+            }
         }
     }
 }
 
 private const val TITLE = "title"
 private const val SEARCH = "search"
-private const val NO_RESULTS = "noResults"
 private const val DONE = "done"

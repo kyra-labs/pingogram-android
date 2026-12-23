@@ -53,6 +53,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   drawn thinner than the rest.
 - In right-to-left languages, skip buttons no longer flip, like other media controls, and the volume and call speaker
   icons now do.
+- Where you choose chats in Settings, a picked chat's row changes shape and color smoothly, and chats fade in as you
+  scroll and slide as you search.
 
 ### Fixed
 

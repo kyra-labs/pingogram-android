@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.domain.usecase
 
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.flow.runningReduce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -46,7 +48,7 @@ class PickableChats(
     fun loadMore() {
         val current = paging.value
         if (current.isLoading || current.list > lists.lastIndex) return
-        paging.value = current.copy(isLoading = true)
+        paging.value = current.copy(isLoading = true, error = null)
         scope.launch {
             var loaded = chats.loadChats(lists[current.list])
             // A complete list gives way to the first page of the next one.
@@ -57,7 +59,8 @@ class PickableChats(
             }
             // A failed page counts for none: the list asks again as it scrolls, not over and over.
             val pages = if (loaded is Outcome.Success) 1 else 0
-            paging.update { it.copy(isLoading = false, pages = it.pages + pages) }
+            val error = (loaded as? Outcome.Failure)?.error
+            paging.update { it.copy(isLoading = false, pages = it.pages + pages, error = error) }
         }
     }
 
@@ -80,7 +83,8 @@ class PickableChats(
     /**
      * The chats of a picker of the lists' own chats while it is open; none while [picked] is null, as it is closed. The
      * chats picked since it opened come first while their page is not loaded, so they always show, unpicked ones too.
-     * A query finds only chats of the lists and those. The chats [hidden] now, the locked ones
+     * A query finds only chats of the lists and those; what shows stays until its first answer, which comes from the
+     * device, so the chats both show keep their places. The chats [hidden] now, the locked ones
      * ([ChatLockRepository.hiddenChatIds]), are never among them, picked or not; until they are known, nothing is
      * offered.
      */
@@ -90,18 +94,19 @@ class PickableChats(
     ): Flow<OfferedChats> =
         picked.map { it != null }.distinctUntilChanged().flatMapLatest { isOpen ->
             if (isOpen) {
-                combine(offered().flatMapLatest(::current), known(picked.filterNotNull())) { offered, known ->
-                    val ids = known.mapTo(HashSet()) { it.id }
-                    if (offered.load.isSearch) {
-                        offered.copy(chats = offered.chats.filter { it.id in ids || isListed(it) })
-                    } else {
-                        val listed = offered.chats.mapTo(HashSet()) { it.id }
-                        offered.copy(chats = known.filter { it.id !in listed } + offered.chats)
-                    }
-                }.combine(hidden.filterNotNull()) { offered, hidden ->
-                    // Last, so that nothing else can bring a locked chat back.
-                    offered.copy(chats = offered.chats.filterNot { it.id in hidden })
-                }.onStart { emit(OfferedChats(load = OfferedChats.Load(isLoading = true))) }
+                val chats =
+                    combine(offered().flatMapLatest(::current), known(picked.filterNotNull())) { offered, known ->
+                        val ids = known.mapTo(HashSet()) { it.id }
+                        if (offered.load.isSearch) {
+                            offered.copy(chats = offered.chats.filter { it.id in ids || isListed(it) })
+                        } else {
+                            val listed = offered.chats.mapTo(HashSet()) { it.id }
+                            offered.copy(chats = known.filter { it.id !in listed } + offered.chats)
+                        }
+                    }.onStart { emit(OfferedChats(load = OfferedChats.Load(isLoading = true))) }
+                        .runningReduce { shown, now -> if (now.load.isSearch && now.load.isLoading) shown else now }
+                // Last, so that nothing else can bring a locked chat back.
+                combine(chats, hidden, paging.map { it.error }, ::shownOf).distinctUntilChanged()
             } else {
                 flowOf(OfferedChats())
             }
@@ -152,13 +157,29 @@ class PickableChats(
             }
         }
 
+    /** What a picker shows of [offered]: no chat [hidden] now, and with none left why the last page [failed]. */
+    private fun shownOf(
+        offered: OfferedChats,
+        hidden: Set<Long>?,
+        failed: DomainError?,
+    ): OfferedChats {
+        if (hidden == null) return OfferedChats(load = OfferedChats.Load(isLoading = true))
+        val chats = offered.chats.filterNot { it.id in hidden }
+        val error = offered.load.error ?: failed.takeIf { chats.isEmpty() && !offered.load.isSearch }
+        return OfferedChats(chats, offered.load.copy(error = error))
+    }
+
     private fun isListed(chat: Chat) = lists.any { it in chat.lists || chat.positionIn(it) != null }
 
-    /** Which of the lists loads now (past the last once all are complete), whether a page does, and how many did. */
+    /**
+     * Which of the lists loads now (past the last once all are complete), whether a page does, how many did, and why
+     * the last one failed.
+     */
     private data class Paging(
         val list: Int = 0,
         val isLoading: Boolean = false,
         val pages: Int = 0,
+        val error: DomainError? = null,
     )
 
     companion object {

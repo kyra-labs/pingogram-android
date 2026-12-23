@@ -19,8 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
@@ -37,7 +35,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -51,6 +48,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatFolderExcludedType
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderIncludedType
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -59,11 +57,10 @@ import dev.kyralabs.pingogram.feature.settings.ui.PickerAvatarRow
 import dev.kyralabs.pingogram.feature.settings.ui.PickerDone
 import dev.kyralabs.pingogram.feature.settings.ui.PickerHeader
 import dev.kyralabs.pingogram.feature.settings.ui.PickerList
-import dev.kyralabs.pingogram.feature.settings.ui.PickerNoChats
+import dev.kyralabs.pingogram.feature.settings.ui.PickerRow
 import dev.kyralabs.pingogram.feature.settings.ui.PickerSearchField
 import dev.kyralabs.pingogram.feature.settings.ui.PickerTitle
-import dev.kyralabs.pingogram.feature.settings.ui.pickerRow
-import dev.kyralabs.pingogram.feature.settings.ui.pickerRowLook
+import dev.kyralabs.pingogram.feature.settings.ui.pickerChats
 import kotlinx.coroutines.flow.drop
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -97,7 +94,7 @@ internal fun FolderPickerContent(
     onEvent: (ChatFolderEditEvent) -> Unit,
 ) {
     val included = picker.side == FolderPickerSide.Included
-    PickerList(picker.load, onLoadMore = { onEvent(ChatFolderEditEvent.LoadMoreChats) }) {
+    PickerList(picker.load, onLoadMore = { onEvent(ChatFolderEditEvent.LoadMoreChats) }) { motion ->
         item(key = TITLE) {
             PickerTitle(
                 stringResource(
@@ -118,28 +115,25 @@ internal fun FolderPickerContent(
         item(key = TYPES) { PickerHeader(stringResource(R.string.settings_chat_folder_picker_types)) }
         if (included) {
             items(ChatFolderIncludedType.entries, key = { it.name }) { type ->
-                TypeRow(type.label, type.icon, type in picker.includedTypes) {
+                TypeRow(type.label, type.icon, type in picker.includedTypes, Modifier.animateItem(this, motion)) {
                     onEvent(ChatFolderEditEvent.ToggleIncludedType(type))
                 }
             }
         } else {
             items(ChatFolderExcludedType.entries, key = { it.name }) { type ->
-                TypeRow(type.label, type.icon, type in picker.excludedTypes) {
+                TypeRow(type.label, type.icon, type in picker.excludedTypes, Modifier.animateItem(this, motion)) {
                     onEvent(ChatFolderEditEvent.ToggleExcludedType(type))
                 }
             }
         }
         item(key = CHATS) { PickerHeader(stringResource(R.string.settings_chat_folder_picker_chats)) }
-        if (picker.chats.isEmpty()) {
-            item(key = NO_RESULTS) { PickerNoChats(picker.load) }
-        }
-        items(picker.chats, key = { it.chatId }) { chat ->
-            PickerAvatarRow(id = chat.chatId, title = chat.title, photo = chat.photo, selected = chat.selected) {
+        pickerChats(picker.chats, picker.load, motion, key = { it.chatId }) { chat, modifier ->
+            PickerAvatarRow(chat.chatId, chat.title, chat.photo, chat.selected, modifier) {
                 onEvent(ChatFolderEditEvent.TogglePickedChat(chat))
             }
         }
         item(key = DONE) {
-            PickerDone(stringResource(R.string.settings_chat_folder_picker_done)) {
+            PickerDone(stringResource(R.string.settings_chat_folder_picker_done), Modifier.animateItem(this, motion)) {
                 onEvent(ChatFolderEditEvent.ClosePicker)
             }
         }
@@ -152,11 +146,14 @@ private fun TypeRow(
     label: Int,
     @DrawableRes icon: Int,
     checked: Boolean,
+    modifier: Modifier = Modifier,
     onToggle: () -> Unit,
 ) {
-    ListItem(
-        modifier =
-            Modifier.pickerRow(MaterialTheme.spacing.small, pickerRowLook(false), checked, onToggle),
+    PickerRow(
+        checked = checked,
+        onToggle = onToggle,
+        modifier = modifier,
+        filled = false,
         leadingContent = {
             Icon(
                 painterResource(icon),
@@ -165,7 +162,6 @@ private fun TypeRow(
             )
         },
         trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     ) {
         Text(stringResource(label))
     }
@@ -175,5 +171,4 @@ private const val TITLE = "title"
 private const val SEARCH = "search"
 private const val TYPES = "types"
 private const val CHATS = "chats"
-private const val NO_RESULTS = "noResults"
 private const val DONE = "done"

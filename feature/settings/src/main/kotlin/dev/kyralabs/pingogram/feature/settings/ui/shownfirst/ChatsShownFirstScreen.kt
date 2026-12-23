@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.settings.ui.shownfirst
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItemShapes
@@ -29,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.repository.ChatsShownFirstRepository
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
@@ -38,7 +38,6 @@ import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.PickerAvatarRow
 import dev.kyralabs.pingogram.feature.settings.ui.PickerDone
 import dev.kyralabs.pingogram.feature.settings.ui.PickerList
-import dev.kyralabs.pingogram.feature.settings.ui.PickerNoChats
 import dev.kyralabs.pingogram.feature.settings.ui.PickerSearchField
 import dev.kyralabs.pingogram.feature.settings.ui.PickerTitle
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
@@ -46,6 +45,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.SettingsListItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsLoading
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsRow
+import dev.kyralabs.pingogram.feature.settings.ui.pickerChats
 import dev.kyralabs.pingogram.feature.settings.ui.settingsRowColors
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -214,7 +214,7 @@ internal fun ShownFirstPickerContent(
     picker: ShownFirstPickerUiState,
     onEvent: (ChatsShownFirstEvent) -> Unit,
 ) {
-    PickerList(picker.load, onLoadMore = { onEvent(ChatsShownFirstEvent.LoadMoreChats) }) {
+    PickerList(picker.load, onLoadMore = { onEvent(ChatsShownFirstEvent.LoadMoreChats) }) { motion ->
         item(key = TITLE) {
             PickerTitle(pluralStringResource(R.plurals.shown_first_picker_title, picker.slots, picker.slots))
         }
@@ -224,19 +224,17 @@ internal fun ShownFirstPickerContent(
                 placeholder = stringResource(R.string.settings_privacy_exceptions_search),
             ) { onEvent(ChatsShownFirstEvent.PickerQueryChanged(it)) }
         }
-        if (picker.candidates.isEmpty()) {
-            item(key = NO_RESULTS) { PickerNoChats(picker.load) }
-        }
-        items(picker.candidates, key = { it.id }) { candidate ->
+        pickerChats(picker.candidates, picker.load, motion, key = { it.id }) { candidate, modifier ->
             PickerAvatarRow(
                 id = candidate.id,
                 title = candidate.title,
                 photo = candidate.photo,
                 selected = candidate.selected,
+                modifier = modifier,
             ) { onEvent(ChatsShownFirstEvent.TogglePicked(candidate.id)) }
         }
         item(key = DONE) {
-            PickerDone(stringResource(R.string.settings_chat_folder_picker_done)) {
+            PickerDone(stringResource(R.string.settings_chat_folder_picker_done), Modifier.animateItem(this, motion)) {
                 onEvent(ChatsShownFirstEvent.ClosePicker)
             }
         }
@@ -246,5 +244,4 @@ internal fun ShownFirstPickerContent(
 private const val ADD = "add"
 private const val TITLE = "title"
 private const val SEARCH = "search"
-private const val NO_RESULTS = "noResults"
 private const val DONE = "done"

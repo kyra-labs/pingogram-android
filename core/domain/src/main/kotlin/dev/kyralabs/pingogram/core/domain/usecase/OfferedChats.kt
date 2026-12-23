@@ -10,8 +10,9 @@ data class OfferedChats(
 ) {
     /**
      * How the chats load: [isSearch] while they are what a query found, which comes whole; [isLoading] while a page or
-     * the query's results are on their way; [error] a failed search; [pages] how many pages of the lists were loaded,
-     * so a list that shows nothing new of one knows to ask for the next.
+     * the query's results are on their way; [error] a failed search, or in a picker a failed page while it has no
+     * chats; [pages] how many pages of the lists were loaded, so a list that shows nothing new of one knows to ask for
+     * the next.
      */
     data class Load(
         val isSearch: Boolean = false,
