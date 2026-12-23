@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,6 +22,7 @@ import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
 import dev.kyralabs.pingogram.core.testing.FakeWallpaperRepository
 import dev.kyralabs.pingogram.core.testing.FakeWallpaperSeedRepository
+import dev.kyralabs.pingogram.core.ui.component.RecompositionCounter
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.contentColorScheme
 import dev.kyralabs.pingogram.core.ui.theme.fillSeed
@@ -126,18 +126,19 @@ class ChatColorsThemeTest {
     fun `without a wallpaper the page keeps the app's colors, and nothing composes again`() {
         repository.announce(light = null, dark = null)
         var app: Color? = null
+        // Before the content is set, so it knows everything that composed once and counts the second time.
+        val counter = RecompositionCounter().apply { start() }
         setContent {
             app = MaterialTheme.colorScheme.primary
             ChatColorsTheme(CHAT) { Page() }
         }
         composeRule.waitForIdle()
-        val recomposer = Recomposer.runningRecomposers.value.single()
-        val changes = recomposer.changeCount
+        counter.reset()
 
         composeRule.mainClock.advanceTimeBy(SETTLED_MILLIS)
         composeRule.waitForIdle()
 
-        assertEquals(changes, recomposer.changeCount)
+        assertEquals(emptyList<String>(), counter.recomposedOwn)
         assertEquals(listOf(app), primaries)
     }
 
