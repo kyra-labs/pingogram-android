@@ -424,6 +424,13 @@ internal class FakeVideoPlayer : VideoPlayer {
         listener?.onStopped()
     }
 
+    /** What [calls] held each time the video surface was taken from the player ([detachSurface]). */
+    val detaches = mutableListOf<List<String>>()
+
+    override fun detachSurface() {
+        detaches += calls.toList()
+    }
+
     override fun setMuted(muted: Boolean) {
         calls += "muted:$muted"
     }
