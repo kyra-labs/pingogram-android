@@ -129,7 +129,10 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-L7 Must: a "New chat" FAB (beside the floating navigation bar, or in the rail; owner decision 2026-11-06) opening a
   New chat screen with new group / new channel / new contact and the contacts, with a container transform
   (`docs/DESIGN_SYSTEM.md` §6).
-- FR-L8 Should: Selection mode (long-press) with bulk actions in a **floating toolbar**.
+- FR-L8 Should: Selection mode (long-press) with bulk actions in a **floating toolbar**: pin, mute, mark as read,
+  archive, add to folder and delete. "Add to folder" (owner decision 2026-12-23), only for a user with folders, opens a
+  sheet of them; a tap adds the selected chats the folder does not hold yet and ends selection, with "Undo". A folder
+  that holds them all is shown as done, a full one as full; a limit is said plainly, never with a Premium offer.
 - FR-L9 Should: Archived chats screen with the same list component.
 
 ### 5.3 Conversation screen [M2–M3]

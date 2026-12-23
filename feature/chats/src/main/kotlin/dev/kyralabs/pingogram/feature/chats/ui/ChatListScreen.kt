@@ -124,7 +124,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   folder beside it in with the finger ([folderSwipe], its first page loaded ahead: [neighbours]).
  * - **Selection mode**: the floating navigation bar steps aside ([HideNavigationBar]) for the [SelectionToolbar] in
  *   its place, and the list ends clear of the toolbar on every window size. Back (predictive, with the toolbar
- *   following the gesture) and the top bar's close button leave it.
+ *   following the gesture) and the top bar's close button leave it. Its "Add to folder" is [onAddToFolder], where the
+ *   user has folders.
  * - **Back to the top** (Chats tab only): tapping the Chats tab while it is selected scrolls the list back to its top
  *   ([ScrollToTopOnReselect]).
  * - **New chat**: the app shell's button beside the floating navigation bar or in the rail's header
@@ -161,6 +162,7 @@ internal fun ChatListScreen(
     summary: () -> ChatListSummary = { ChatListSummary() },
     headerActions: ChatListHeaderActions? = null,
     neighbours: () -> FolderNeighbourLists = { FolderNeighbourLists() },
+    onAddToFolder: (() -> Unit)? = null,
 ) {
     val selection = state.selection
     HideNavigationBar(hidden = selection != null)
@@ -206,6 +208,7 @@ internal fun ChatListScreen(
             backProgress = { backProgress.value },
             onAction = { onEvent(ChatListEvent.SelectionAction(it)) },
             modifier = Modifier.align(Alignment.BottomCenter),
+            onAddToFolder = onAddToFolder,
         )
     }
     state.deleteDialog?.let { dialog ->

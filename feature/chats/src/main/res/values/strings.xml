@@ -134,11 +134,22 @@
         <item quantity="other">%d chats archived</item>
     </plurals>
     <string name="chat_list_undo">Undo</string>
-    <!-- Title of the sheet that adds the selected chats to one of the user's chat folders. -->
+    <!-- The selection toolbar's button, and the title of the sheet it opens: the user's chat folders. -->
     <string name="chat_list_action_add_to_folder">Add to folder</string>
     <!-- Under a folder in that sheet: it holds every selected chat, or as many chats as it can. -->
     <string name="chat_list_folder_done">Already in this folder</string>
     <string name="chat_list_folder_full">This folder is full</string>
+    <!-- Snackbars after adding to a folder: one chat, or %1$d chats. The last placeholder is the folder's name. -->
+    <string name="chat_list_folder_added_one">Chat added to %1$s</string>
+    <plurals name="chat_list_folder_added_many">
+        <item quantity="one">Added %1$d chat to %2$s</item>
+        <item quantity="other">Added %1$d chats to %2$s</item>
+    </plurals>
+    <!-- Only %1$d of the %2$d chats went to the folder named %3$s; %4$s is a sentence that says why. -->
+    <plurals name="chat_list_folder_added_some">
+        <item quantity="one">Added %1$d of %2$d chat to %3$s. %4$s</item>
+        <item quantity="other">Added %1$d of %2$d chats to %3$s. %4$s</item>
+    </plurals>
 
     <!-- Selection mode: the title with the number of selected chats, and the button that leaves it. -->
     <plurals name="chat_list_selected">
