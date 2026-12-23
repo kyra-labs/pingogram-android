@@ -58,6 +58,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   widgets and notifications. If a group already shows one, open it once and the count goes away.
 - The media viewer no longer stutters shortly after opening, or while you page back through a chat's media, when
   older photos and videos load.
+- Swiping from a video to the next item in the media viewer no longer hitches as the finger lifts.
 - When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
   a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
   couldn't offer a second.
