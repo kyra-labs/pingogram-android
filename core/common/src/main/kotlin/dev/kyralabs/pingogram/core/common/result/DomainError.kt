@@ -94,6 +94,9 @@ sealed interface DomainError {
     /** A chat folder must include at least one chat or kind of chat. */
     data object ChatFolderEmpty : DomainError
 
+    /** The chat folder holds as many chats as Telegram allows (Telegram Premium raises it). */
+    data object ChatFolderFull : DomainError
+
     // Sending files, contacts and polls (REQUIREMENTS.md FR-C5).
 
     /**
