@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatFolderIncludedType
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderSettings
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.repository.ChatFolderRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
@@ -49,6 +50,7 @@ class ChatFolderEditViewModel internal constructor(
     private val chatRepository: ChatRepository,
     private val folderRepository: ChatFolderRepository,
     searchRepository: SearchRepository,
+    chatLock: ChatLockRepository,
 ) : ViewModel() {
     @Inject
     constructor(
@@ -56,12 +58,14 @@ class ChatFolderEditViewModel internal constructor(
         chatRepository: ChatRepository,
         folderRepository: ChatFolderRepository,
         searchRepository: SearchRepository,
+        chatLock: ChatLockRepository,
     ) : this(
         savedStateHandle.toRoute<ChatFolderEditRoute>().folderId,
         savedStateHandle,
         chatRepository,
         folderRepository,
         searchRepository,
+        chatLock,
     )
 
     /** The folder as Telegram has it; an empty one for a new folder. Null until it is loaded. */
@@ -90,7 +94,7 @@ class ChatFolderEditViewModel internal constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatFolderEditUiState.Loading)
 
-    /** The chats of the picker, those on its side among them wherever they are. */
+    /** The chats of the picker, those on its side among them wherever they are; locked chats only while open. */
     private val pickable = PickableChats(chatRepository, searchRepository, pickerQuery, viewModelScope)
 
     /** The picker sheet while it shows; null otherwise. */
@@ -100,7 +104,8 @@ class ChatFolderEditViewModel internal constructor(
             pickerQuery,
             draft,
             pickable.offeredWith(
-                combine(pickerSide, draft) { side, draft -> side?.let { draft?.chatsOf(it).orEmpty() } },
+                picked = combine(pickerSide, draft) { side, draft -> side?.let { draft?.chatsOf(it).orEmpty() } },
+                hidden = chatLock.hiddenChatIds,
             ),
         ) { side, query, draft, offered -> side?.let { pickerState(it, query, offered, draft) } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
