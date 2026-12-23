@@ -134,6 +134,11 @@
         <item quantity="other">%d chats archived</item>
     </plurals>
     <string name="chat_list_undo">Undo</string>
+    <!-- Title of the sheet that adds the selected chats to one of the user's chat folders. -->
+    <string name="chat_list_action_add_to_folder">Add to folder</string>
+    <!-- Under a folder in that sheet: it holds every selected chat, or as many chats as it can. -->
+    <string name="chat_list_folder_done">Already in this folder</string>
+    <string name="chat_list_folder_full">This folder is full</string>
 
     <!-- Selection mode: the title with the number of selected chats, and the button that leaves it. -->
     <plurals name="chat_list_selected">
