@@ -127,19 +127,11 @@ class ChatFolderEditViewModel internal constructor(
             }
 
             is ChatFolderEditEvent.ToggleIncludedType -> {
-                editDraft {
-                    copy(
-                        includedTypes = includedTypes.toggle(event.type),
-                    )
-                }
+                editDraft { copy(includedTypes = includedTypes.toggle(event.type)) }
             }
 
             is ChatFolderEditEvent.ToggleExcludedType -> {
-                editDraft {
-                    copy(
-                        excludedTypes = excludedTypes.toggle(event.type),
-                    )
-                }
+                editDraft { copy(excludedTypes = excludedTypes.toggle(event.type)) }
             }
 
             is ChatFolderEditEvent.RemoveChat -> {
