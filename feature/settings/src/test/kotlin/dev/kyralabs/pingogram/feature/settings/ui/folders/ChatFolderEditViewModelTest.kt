@@ -10,10 +10,12 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibSearchRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderExcludedType
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderIncludedType
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.feature.settings.ui.FakeChatPages
@@ -42,6 +44,7 @@ import org.junit.jupiter.api.Test
 class ChatFolderEditViewModelTest {
     private val client = FakeTdlibClient(AuthState.Ready)
     private val savedState = SavedStateHandle()
+    private val chatLock = FakeChatLockRepository()
 
     @BeforeEach
     fun setUp() {
@@ -87,12 +90,13 @@ class ChatFolderEditViewModelTest {
     private suspend fun TestScope.viewModel(
         folderId: Int? = 7,
         handle: SavedStateHandle = savedState,
+        chatLock: ChatLockRepository = this@ChatFolderEditViewModelTest.chatLock,
     ): ChatFolderEditViewModel {
         val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
         listOf(ada, team, news).forEach { client.emit(TdApiFixtures.updateNewChat(it)) }
         runCurrent()
         val search = TdlibSearchRepository(client, chats, TdlibUserRepository(client, backgroundScope))
-        return ChatFolderEditViewModel(folderId, handle, chats, TdlibChatFolderRepository(client), search)
+        return ChatFolderEditViewModel(folderId, handle, chats, TdlibChatFolderRepository(client), search, chatLock)
             .also { backgroundScope.launch { it.picker.collect {} } }
     }
 
@@ -361,6 +365,76 @@ class ChatFolderEditViewModelTest {
             runCurrent()
 
             assertEquals("Book club", viewModel.offered.first())
+        }
+
+    @Test
+    fun `a locked chat is offered neither by scrolling, nor by search, nor picked, until the locked chats are open`() =
+        runTest {
+            client.on(TdApi.GetChatFolder::class, TdResult.Success(work))
+            val loaded = listOf(ada, team, news)
+            FakeChatPages(client, backgroundScope, main = listOf(club), archive = listOf(attic), loaded = loaded)
+            chatLock.lock(setOf(team.id, club.id, attic.id))
+            val viewModel = viewModel()
+            viewModel.onEvent(ChatFolderEditEvent.OpenPicker(FolderPickerSide.Included))
+            repeat(3) {
+                viewModel.onEvent(ChatFolderEditEvent.LoadMoreChats)
+                runCurrent()
+            }
+            assertEquals(setOf("Ada", "News"), viewModel.offered.toSet())
+            listOf("design", "book", "attic").forEach {
+                search(viewModel, it)
+                assertEquals(emptyList<String>(), viewModel.offered)
+            }
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf("Attic"), viewModel.offered)
+            search(viewModel, "")
+            assertEquals(setOf("Ada", "Design team", "News", "Book club", "Attic"), viewModel.offered.toSet())
+
+            chatLock.setUnlocked(false)
+            runCurrent()
+            assertEquals(setOf("Ada", "News"), viewModel.offered.toSet())
+        }
+
+    @Test
+    fun `the picker offers nothing until the locked chats are known`() =
+        runTest {
+            val chatLock = FakeChatLockRepository(known = false)
+            FakeChatPages(client, backgroundScope, loaded = listOf(ada, team, news))
+            val viewModel = viewModel(folderId = null, chatLock = chatLock)
+            viewModel.onEvent(ChatFolderEditEvent.OpenPicker(FolderPickerSide.Included))
+            runCurrent()
+            assertEquals(emptyList<String>(), viewModel.offered)
+            assertTrue(
+                viewModel.picker.value!!
+                    .load.isLoading,
+            )
+
+            chatLock.lock(setOf(team.id))
+            runCurrent()
+            assertEquals(setOf("Ada", "News"), viewModel.offered.toSet())
+        }
+
+    @Test
+    fun `saving keeps the folder's locked chats, which count as something included`() =
+        runTest {
+            client.on(TdApi.GetChatFolder::class, TdResult.Success(work))
+            client.on(TdApi.EditChatFolder::class, TdResult.Success(TdApiFixtures.chatFolderInfo(id = 7)))
+            chatLock.lock(setOf(ada.id, team.id))
+            val viewModel = viewModel()
+            runCurrent()
+
+            viewModel.onEvent(ChatFolderEditEvent.OpenPicker(FolderPickerSide.Included))
+            viewModel.onEvent(ChatFolderEditEvent.ClosePicker)
+            viewModel.onEvent(ChatFolderEditEvent.NameChanged("Jobs"))
+            viewModel.onEvent(ChatFolderEditEvent.Save)
+            runCurrent()
+
+            assertFalse(content(viewModel).nothingIncluded)
+            val sent = client.sentOf<TdApi.EditChatFolder>().single().folder
+            assertArrayEquals(longArrayOf(1), sent.pinnedChatIds)
+            assertArrayEquals(longArrayOf(2), sent.includedChatIds)
         }
 
     @Test

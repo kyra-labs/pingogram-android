@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.domain.usecase
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import kotlinx.coroutines.CoroutineScope
@@ -79,9 +80,14 @@ class PickableChats(
     /**
      * The chats of a picker of the lists' own chats while it is open; none while [picked] is null, as it is closed. The
      * chats picked since it opened come first while their page is not loaded, so they always show, unpicked ones too.
-     * A query finds only chats of the lists and those.
+     * A query finds only chats of the lists and those. The chats [hidden] now, the locked ones
+     * ([ChatLockRepository.hiddenChatIds]), are never among them, picked or not; until they are known, nothing is
+     * offered.
      */
-    fun offeredWith(picked: Flow<Collection<Long>?>): Flow<OfferedChats> =
+    fun offeredWith(
+        picked: Flow<Collection<Long>?>,
+        hidden: Flow<Set<Long>?>,
+    ): Flow<OfferedChats> =
         picked.map { it != null }.distinctUntilChanged().flatMapLatest { isOpen ->
             if (isOpen) {
                 combine(offered().flatMapLatest(::current), known(picked.filterNotNull())) { offered, known ->
@@ -92,6 +98,9 @@ class PickableChats(
                         val listed = offered.chats.mapTo(HashSet()) { it.id }
                         offered.copy(chats = known.filter { it.id !in listed } + offered.chats)
                     }
+                }.combine(hidden.filterNotNull()) { offered, hidden ->
+                    // Last, so that nothing else can bring a locked chat back.
+                    offered.copy(chats = offered.chats.filterNot { it.id in hidden })
                 }.onStart { emit(OfferedChats(load = OfferedChats.Load(isLoading = true))) }
             } else {
                 flowOf(OfferedChats())

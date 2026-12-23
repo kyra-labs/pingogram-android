@@ -249,8 +249,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   again when the app lock locks or after a minute out of sight (`MainActivity.onStop`/`onStart`). `hiddenChatIds` (a
   `StateFlow`, current from the start) is what to hide now. Readers: `ChatListViewModel` (`feature:chats`) leaves locked
   chats out of every list, folder and the archive row, and shows a "Locked chats" row (`LockedChatsRow`) at the end of
-  the main list; `SearchViewModel` and `ChatTargets` (the forward and share sheets, `feature:chat`) leave the hidden ones
-  out; `ChatRoute` wraps the conversation in `core:ui`'s `LocalLockedChatGate`, which `MainActivity` provides as
+  the main list; `SearchViewModel`, `ChatTargets` (the forward and share sheets, `feature:chat`) and the pickers in
+  Settings (`PickableChats.offeredWith`) leave the hidden ones out;
+  `ChatRoute` wraps the conversation in `core:ui`'s `LocalLockedChatGate`, which `MainActivity` provides as
   `feature:settings`' `LockedChatGate` (the passcode entry, `ChatUnlockRoute` and `ChatUnlockViewModel`, in the
   conversation's place, its saved state kept). `NotificationRenderer` posts one anonymous "New message" for their
   groups (`ConversationNotificationBuilder.locked`, opening `LockedChatsRoute` through `NotificationIntents`) and
@@ -1394,8 +1395,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   so that no page is put above the user), or what `SearchRepository.searchChats` finds for a query, loaded or not.
   `feature:chat`'s `ChatTargets` builds the forward and share sheets on it, with Saved Messages, the chats shown first,
   names on this phone and who may receive.
-  The pickers in Settings take `offeredWith`: the user's own chats, those picked always among them, their page loaded or
-  not. It keeps what a search finds by the lists TDLib says a chat is in now (`Chat.lists`), not as it was found: TDLib
+  The pickers in Settings take `offeredWith`: the user's own chats, locked ones only while they are open, those picked
+  always among them, their page loaded or not.
+  It keeps what a search finds by the lists TDLib says a chat is in now (`Chat.lists`), not as it was found: TDLib
   asks for the place of a chat only the server found after it answered.
 - Global search: on compact and medium windows a destination (`SearchRoute`) pushed above the tab; on
   expanded ones docked in the Chats tab's list pane (`SearchPane`, `feature:chats`) in place of the chat
