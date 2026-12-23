@@ -249,7 +249,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   end, which loads again as pages when the list comes back to it.
 - A tap on a chat in the chat list reads its opening page ahead of the conversation (`prefetchOpening`): the same load
   the conversation joins, history only (no `openChat`, no `viewMessages`), its local reads continued until about a
-  screenful (20 messages) since TDLib's first local answer often holds one. Only it stops when its caller leaves.
+  screenful (20 messages) since TDLib's first local answer often holds one. Only it stops half-way when its caller
+  leaves; any other load runs to its end once its turn has come, and not at all if every caller left before that.
   With one pane the tap pushes the conversation once that page is ready, or after `CHAT_PREFETCH_TIMEOUT` (150 ms),
   so its messages compose before the slide; beside the list it opens at once. A conversation whose messages were not
   in memory as it opened (the timeout, a notification, a link) shows them once its enter has settled. The `openChat`
