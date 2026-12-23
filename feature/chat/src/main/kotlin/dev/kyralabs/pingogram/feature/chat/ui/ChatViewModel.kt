@@ -1198,8 +1198,8 @@ class ChatViewModel internal constructor(
             is BotButtonEvent -> botButtons.onEvent(event)
             is ChatSearchEvent -> search.onEvent(event)
             is BotKeyboardEvent -> botKeyboard.onEvent(event)
-            is TranslationEvent -> translation.onEvent(event)
-            is SummaryEvent -> summaries.onEvent(event)
+            is TranslationEvent -> event.dispatch(messageActions, translation)
+            is SummaryEvent -> event.dispatch(messageActions, summaries)
             is TranscriptionEvent -> transcripts?.onEvent(event)
             is ReplyEvent -> event.dispatch(messageActions, mediaReplacement, replyElsewhere)
             is PollEvent -> event.dispatch(chatId, messageActions, polls) { effectChannel.trySend(it) }

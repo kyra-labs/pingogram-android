@@ -32,7 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
  *   vote back or stopping a poll ([ChatPolls]).
  * - **In the conversation**: what needs it ([Output.handOver] the message and the event its own menu sends, which it
  *   checks again): replying and editing (the composer), quoting, replying in another chat, forwarding, selecting,
- *   reporting, saving to Downloads, a reminder, a bookmark, listening, translating and a poll's statistics.
+ *   reporting, saving to Downloads, a reminder, a bookmark, listening, translating, a poll's statistics and a
+ *   sticker's set.
  * - Pins are sent and pinned: sending again and pinning are not offered.
  */
 internal class PinnedMenu(
@@ -158,5 +159,6 @@ private fun ChatEvent.handedOverMessageId(): Long? =
         is SummaryEvent.Summarize -> messageId
         is SummaryEvent.ShowFullText -> messageId
         is PollEvent.OpenStatistics -> messageId
+        is ChatEvent.ShowStickerSet -> messageId
         else -> null
     }

@@ -63,6 +63,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyEvent
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.eventFor
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
@@ -591,6 +592,36 @@ class PinnedMessagesViewModelTest {
             assertTrue(MessageAction.Pin !in sheet.actions)
             assertNull(viewModel.messageActions.value)
             assertEquals(listOf(PinnedPageEffect.CopyText("Release notes for 2.2.0")), effects)
+        }
+
+    @Test
+    fun `every action closes the pin's menu`() =
+        runTest {
+            pinThree()
+            val staysOpen =
+                MessageAction.entries.filter { action ->
+                    val viewModel = viewModel()
+                    send(viewModel, PinnedPageEvent.Menu(ChatEvent.ShowMessageActions(3)))
+                    val sheet = checkNotNull(viewModel.messageActions.value)
+                    send(viewModel, PinnedPageEvent.Menu(action.eventFor(sheet)))
+                    viewModel.messageActions.value != null
+                }
+
+            // Not offered for a pin, which is sent and pinned; saving to the gallery is the selection toolbar's.
+            val notOffered =
+                setOf(MessageAction.Resend, MessageAction.Pin, MessageAction.PinForSelf, MessageAction.SaveToGallery)
+            assertEquals(notOffered, staysOpen.toSet())
+        }
+
+    @Test
+    fun `a pinned sticker's set opens in the conversation`() =
+        runTest {
+            pinThree()
+            val viewModel = viewModel()
+
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ShowStickerSet(2)))
+
+            assertEquals(PinnedJumps.Jump(2, ChatEvent.ShowStickerSet(2)), jumps.take(PRIVATE_CHAT, null))
         }
 
     @Test

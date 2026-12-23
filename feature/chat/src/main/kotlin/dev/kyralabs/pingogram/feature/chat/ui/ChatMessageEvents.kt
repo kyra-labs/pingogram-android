@@ -4,6 +4,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.attach.ChatAttachments
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatForwarding
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
+import dev.kyralabs.pingogram.feature.chat.ui.translation.ChatSummaries
+import dev.kyralabs.pingogram.feature.chat.ui.translation.ChatTranslation
 
 /**
  * Hands the events of the message actions, the reactions, the forward sheet, the next channel and the playback speed
@@ -118,7 +120,7 @@ internal class ChatAttachEvents(
 
 /**
  * Hands this event of a poll of chat [chatId] on: taking a vote back and stopping a poll go through the message
- * actions' checks, the statistics open through [onEffect], the rest goes to [polls].
+ * actions' checks, the statistics open through [onEffect] once the message menu is put away, the rest goes to [polls].
  */
 internal fun PollEvent.dispatch(
     chatId: Long,
@@ -127,9 +129,77 @@ internal fun PollEvent.dispatch(
     onEffect: (ChatEffect) -> Unit,
 ) {
     when (this) {
-        is PollEvent.RetractVote -> messageActions.retractVote(messageId)
-        is PollEvent.StopPoll -> messageActions.stopPoll(messageId)
-        is PollEvent.OpenStatistics -> onEffect(ChatEffect.OpenPollStatistics(chatId, messageId))
-        else -> polls.onEvent(this)
+        is PollEvent.RetractVote -> {
+            messageActions.retractVote(messageId)
+        }
+
+        is PollEvent.StopPoll -> {
+            messageActions.stopPoll(messageId)
+        }
+
+        is PollEvent.OpenStatistics -> {
+            messageActions.dismiss()
+            onEffect(ChatEffect.OpenPollStatistics(chatId, messageId))
+        }
+
+        else -> {
+            polls.onEvent(this)
+        }
     }
 }
+
+/**
+ * Hands this event to [translation]. A message's own, which its menu sends, put the menu away first ([messageActions]),
+ * a no-op for those its bubble sends; the translate bar's leave it.
+ */
+internal fun TranslationEvent.dispatch(
+    messageActions: ChatMessageActions,
+    translation: ChatTranslation,
+) {
+    when (this) {
+        is TranslationEvent.Translate, is TranslationEvent.ShowOriginal -> messageActions.dismiss()
+        TranslationEvent.ToggleChat, TranslationEvent.CloseBar -> Unit
+    }
+    translation.onEvent(this)
+}
+
+/** Hands this event to [summaries], once the message menu that sent it is put away ([messageActions]). */
+internal fun SummaryEvent.dispatch(
+    messageActions: ChatMessageActions,
+    summaries: ChatSummaries,
+) {
+    messageActions.dismiss()
+    summaries.onEvent(this)
+}
+
+/**
+ * The conversation's events with those of the view models beside [ChatViewModel] handed to them, and the others to
+ * [chat]. A bookmark and a reminder start in the message's actions, which [chat] puts away first.
+ */
+internal fun routingBeside(
+    chat: (ChatEvent) -> Unit,
+    suggestedPosts: (SuggestedPostEvent) -> Unit,
+    bookmarks: (BookmarkEvent) -> Unit,
+    reminders: (ReminderEvent) -> Unit,
+): (ChatEvent) -> Unit =
+    { event ->
+        when (event) {
+            is SuggestedPostEvent -> {
+                suggestedPosts(event)
+            }
+
+            is BookmarkEvent -> {
+                chat(ChatEvent.DismissMessageActions)
+                bookmarks(event)
+            }
+
+            is ReminderEvent -> {
+                chat(ChatEvent.DismissMessageActions)
+                reminders(event)
+            }
+
+            else -> {
+                chat(event)
+            }
+        }
+    }

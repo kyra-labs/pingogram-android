@@ -54,6 +54,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- After Translate, Show original, Summarize, Show full text or a poll's statistics in a message's menu, the conversation
+  takes your next tap again; before, the menu's invisible backdrop stayed over it. In the pinned messages list, a
+  sticker's set opens from the menu.
 - A group with topics no longer keeps an unread count after you've read all its topics, in the chat list, folder tabs,
   widgets and notifications. If a group already shows one, open it once and the count goes away.
 - The media viewer no longer stutters shortly after opening, or while you page back through a chat's media, when

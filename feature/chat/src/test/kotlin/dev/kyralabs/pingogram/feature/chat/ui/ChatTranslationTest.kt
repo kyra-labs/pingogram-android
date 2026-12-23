@@ -178,7 +178,8 @@ class ChatTranslationTest : ChatViewModelHarness() {
             assertNull(viewModel.bubble(1).translation)
             assertEquals(MessageAction.ShowOriginal, actionsOf(viewModel, 2).single { it.isTranslation })
 
-            send(viewModel, ChatEvent.DismissMessageActions, TranslationEvent.ShowOriginal(2))
+            send(viewModel, TranslationEvent.ShowOriginal(2))
+            assertNull(viewModel.state.messageActions)
             assertNull(viewModel.bubble(2).translation)
             assertEquals(text("Te mando la dirección."), viewModel.bubble(2).text)
 

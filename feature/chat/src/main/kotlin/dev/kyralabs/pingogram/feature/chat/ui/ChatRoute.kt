@@ -260,8 +260,8 @@ internal fun ConversationRoute(
     val interactions = rememberOnDemand<MessageInteractionsRequest>()
     val suggestedPosts = rememberOnDemand<SuggestedPostEvent>()
     val bookmarks = rememberOnDemand<BookmarkEvent>()
-    // A suggested post's answers and bookmarks go to view models of their own (docs/DESIGN_SYSTEM.md §6 "Suggested
-    // posts", "Bookmarks"); "Bookmark" also puts the message's actions away.
+    // A suggested post's answers, bookmarks and reminders go to view models of their own (docs/DESIGN_SYSTEM.md §6
+    // "Suggested posts", "Bookmarks").
     val sharedMedia = LocalSharedMediaShapes.current
     val onEvent: (ChatEvent) -> Unit =
         remember(
@@ -278,27 +278,14 @@ internal fun ConversationRoute(
             val listenRouting = listenViewModel.routing { viewModel.onEvent(ChatEvent.DismissMessageActions) }
             sharedMedia.readyingOpenedMedia(
                 listenRouting(
-                    mutedWordsViewModel.routing { event ->
-                        when (event) {
-                            is SuggestedPostEvent -> {
-                                suggestedPosts.send(event)
-                            }
-
-                            is BookmarkEvent -> {
-                                viewModel.onEvent(ChatEvent.DismissMessageActions)
-                                bookmarks.send(event)
-                            }
-
-                            is ReminderEvent -> {
-                                viewModel.onEvent(ChatEvent.DismissMessageActions)
-                                reminderViewModel.onEvent(event)
-                            }
-
-                            else -> {
-                                viewModel.onEvent(event)
-                            }
-                        }
-                    },
+                    mutedWordsViewModel.routing(
+                        routingBeside(
+                            chat = viewModel::onEvent,
+                            suggestedPosts = suggestedPosts::send,
+                            bookmarks = bookmarks::send,
+                            reminders = reminderViewModel::onEvent,
+                        ),
+                    ),
                 ),
             )
         }
