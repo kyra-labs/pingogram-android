@@ -61,6 +61,8 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDark
 import dev.kyralabs.pingogram.core.ui.theme.themeWallpaperSeeds
 import dev.kyralabs.pingogram.core.ui.transition.LocalAutoplay
+import dev.kyralabs.pingogram.core.ui.wallpaper.ChatWallpapers
+import dev.kyralabs.pingogram.core.ui.wallpaper.LocalChatWallpapers
 import dev.kyralabs.pingogram.feature.calls.Calls
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
 import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusSwitcherRequests
@@ -164,6 +166,10 @@ class MainActivity : ComponentActivity() {
     /** Plays animated stickers in the conversation and the sticker panel ([LocalAnimatedStickers]). */
     @Inject
     lateinit var animatedStickers: AnimatedStickers
+
+    /** The chats' wallpapers, whose colors a chat's pages take ([LocalChatWallpapers]). */
+    @Inject
+    lateinit var chatWallpapers: ChatWallpapers
 
     /** Power saving, whose "Stop autoplay" holds the conversation's GIFs on their still ([LocalAutoplay]). */
     @Inject
@@ -291,6 +297,7 @@ class MainActivity : ComponentActivity() {
                     AppTheme(settings) {
                         CompositionLocalProvider(
                             LocalAnimatedStickers provides animatedStickers,
+                            LocalChatWallpapers provides chatWallpapers,
                             LocalSecureWindow provides secureRequests,
                             // Telegram links tapped in the app open in it (LinkUriHandler).
                             LocalUriHandler provides rememberLinkUriHandler(links, uiState, privacy.cleanLinks),

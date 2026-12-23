@@ -60,29 +60,33 @@ private fun Bitmap.argbPixels(): IntArray =
     }
 
 /**
- * Finds a photo [wallpaper]'s seed color when it is not known yet ([seedKnown] false): its pixels from [pixels], then
- * Material's pick on [dispatcher], given to [onSeed] to keep (`WallpaperSeedRepository`). For the first time a chat
- * whose wallpaper someone else set opens: until then the conversation shows the app's colors. Does nothing for a
- * pattern, a fill or no wallpaper, nor when the photo cannot be loaded (offline: tried again next time).
+ * Finds a photo [wallpaper]'s seed color when it is not known yet ([seedKnown] false): its pixels from [pixels], once
+ * [awaitTurn] returns, then Material's pick on [dispatcher], given to [onSeed] to keep (`WallpaperSeedRepository`). For
+ * the first time a chat whose wallpaper someone else set opens: until then the conversation shows the app's colors.
+ * Does nothing for a pattern, a fill or no wallpaper, nor when the photo cannot be loaded (offline: tried again next
+ * time).
  */
 @Composable
 fun PhotoSeedEffect(
     wallpaper: Wallpaper?,
     seedKnown: Boolean,
-    onSeed: (wallpaperId: Long, seed: Int) -> Unit,
+    onSeed: suspend (wallpaperId: Long, seed: Int) -> Unit,
     pixels: WallpaperSeedPixels = rememberCoilWallpaperSeedPixels(),
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    awaitTurn: suspend () -> Unit = {},
 ) {
     val photo = wallpaper as? Wallpaper.Photo
     val currentOnSeed by rememberUpdatedState(onSeed)
     LaunchedEffect(photo?.id, seedKnown) {
-        val loaded = if (photo != null && !seedKnown) pixels.load(photo.image) else null
-        if (photo != null && loaded != null) currentOnSeed(photo.id, withContext(dispatcher) { wallpaperSeed(loaded) })
+        if (photo == null || seedKnown) return@LaunchedEffect
+        awaitTurn()
+        val loaded = pixels.load(photo.image) ?: return@LaunchedEffect
+        currentOnSeed(photo.id, withContext(dispatcher) { wallpaperSeed(loaded) })
     }
 }
 
 @Composable
-private fun rememberCoilWallpaperSeedPixels(): WallpaperSeedPixels {
+internal fun rememberCoilWallpaperSeedPixels(): WallpaperSeedPixels {
     val context = LocalContext.current
     return remember(context) { CoilWallpaperSeedPixels(context.applicationContext) }
 }

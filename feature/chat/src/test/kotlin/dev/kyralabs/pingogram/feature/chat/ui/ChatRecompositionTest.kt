@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.SenderHues
+import dev.kyralabs.pingogram.core.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
@@ -31,7 +32,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.preview.SponsoredPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.rich.RichMessageUi
 import dev.kyralabs.pingogram.feature.chat.ui.translation.BubbleTranslation
 import dev.kyralabs.pingogram.feature.chat.ui.translation.withTranslations
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf

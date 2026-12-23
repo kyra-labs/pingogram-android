@@ -219,8 +219,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `BubbleTheme` takes its bubble shapes, `BubbleText` its message text (texts and captions; the composer, link previews
   and sponsored messages keep their own styles), and the conversation's sheet paints its wallpaper behind the bars and
   the messages, in the draw phase. The account's and a chat's own wallpapers (`WallpaperRepository`, owner decision
-  2026-11-20), followed by `ChatWallpaperViewModel` (`feature:chat`, beside `ChatViewModel`, with the dark theme's
-  dimming of `ChatAppearance.wallpaperDimming`) and drawn by `ChatWallpaperLayer` (`core:ui`): photos and patterns load through Coil from TDLib's files,
+  2026-11-20; "A chat's colors" below) are drawn by `ChatWallpaperLayer` (`core:ui`): photos and patterns load through Coil from TDLib's files,
   decoded once at the window's size off the main thread and kept in its memory cache, a vector pattern by
   `VectorPatternDecoder` (an `ALPHA_8` mask the theme's colors tint), a blurred photo shrunk and blurred once by
   `WallpaperBlur`; the layer draws in its own graphics layer, so scrolling neither composes nor redraws it. A photo
@@ -228,6 +227,15 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `core:ui`'s `theme/mcu`; a fill's from its colors, `fillSeed`; a pattern, drawn in the theme's colors, has none) is
   computed once and kept per Telegram background id (`WallpaperSeedRepository`, `appearance.chat.wallpaper_seed.<id>`, backed up), for the chat's colors
   (`contentColorScheme`, `docs/adr/0041-chat-colors-from-the-wallpaper.md`).
+- **A chat's colors** (ADR 0041 §2): one rule, `ConversationWallpaper.forTheme(dark).seed` (`core:ui`): the chat's own
+  wallpaper's seed, else the account's, else none, which leaves the app's colors. `ChatWallpapers` (`core:ui`) reads it
+  for any chat from the repositories, at once for a first frame (`known`) and as it changes; `:app` provides it
+  (`LocalChatWallpapers`, none in previews and tests), as pages of `feature:chat`, `profile`, `contacts` and others need
+  it, features don't depend on each other, and `core:ui` has no view models. The conversation and its pinned messages
+  draw the wallpaper too (`ConversationColors`, `feature:chat`); every other page that belongs to a chat is wrapped in
+  `ChatColorsTheme(chatId)` where its destination is added to the graph, so the extra pane, which adds the same
+  destinations, has it too. A person's page takes the chat with the person's id, the private chat with them. A photo's
+  seed not known yet is found once the page's entry is resumed, when its transition has ended.
 - **Passcode lock** (FR-S1, `docs/adr/0005-passcode-lock.md`): `PasscodeRepository` (`core:domain`,
   `DataStorePasscodeRepository` in `core:datastore`) keeps the settings and the passcode as a salted PBKDF2 hash in the
   settings file; `AppLockRepository` (`DefaultAppLockRepository`, `core:data`) is the lock's state machine over those
