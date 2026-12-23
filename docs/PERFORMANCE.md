@@ -377,6 +377,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   transform to settle, the thumbnail covering the video meanwhile; only the shown page shares its bounds with its
   bubble, and the pager takes the pages' state without the toolbar's actions (`docs/audit/smoothness-audit-2026-12.md`,
   F8, F10, F11; `ViewerEnterTest`).
+- A swipe away from a video does not take its surface down in the frame the next page's goes up. A `TextureView`
+  creates its layer in its first draw and gives it up as it leaves the window, each with a call that waits for the
+  RenderThread, and the RenderThread frees the old video's buffers meanwhile. The leaving page keeps its surface,
+  showing its last frame, for at least a frame and while any of it is on screen, then composes its thumbnail
+  (`rememberPageSurface`; `MediaViewerLeavingSurfaceTest`). Not in the old viewer (`-Ppingogram.mediaFlight=old`).
 - No blur effects on media: a placeholder's minithumbnail is blurred once on its 40 px bitmap and drawn scaled up
   (`core:ui`'s `BlurredMinithumbnail`), and is not drawn under an image that has faded in. A `Modifier.blur` there
   re-rendered a layer the size of the media in every frame, under every media bubble while scrolling and on both sides

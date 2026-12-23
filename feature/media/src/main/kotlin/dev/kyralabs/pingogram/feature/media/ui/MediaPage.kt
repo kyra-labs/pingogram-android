@@ -18,8 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,7 +81,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Videos and GIFs**: the blurred minithumbnail and the thumbnail, with the download's progress, until the file is
  *   on the device; once the item is in the player ([playback]), [videoSurface] under them, uncovered when the first
  *   frame shows. The screen stays on while a video plays. While power saving keeps it from playing by itself
- *   ([VideoPlayback.waitsForTap]), a play button over it calls [onPlay].
+ *   ([VideoPlayback.waitsForTap]), a play button over it calls [onPlay]. With [leaving], a video that left the
+ *   player keeps its surface and last frame while the page moves out of view ([rememberPageSurface]).
  * - **Live photos** (a photo with its motion) show "LIVE" at their top start ([LiveBadge]); pressed and held, [onHold]
  *   is told, and the motion plays over the still while held (board 25). A hold does not toggle the chrome.
  * - **Spoilers** ([MediaItem.isHidden]) show only the blurred minithumbnail and "Tap to show".
@@ -114,8 +117,10 @@ internal fun MediaPage(
     onHold: ((held: Boolean) -> Unit)? = null,
     onCancelStream: (() -> Unit)? = null,
     onDragOut: (() -> Boolean)? = null,
+    leaving: State<Boolean>? = null,
 ) {
     val media = item.media
+    val surface = rememberPageSurface(playback, leaving)
     val zoomState = zoom?.takeIf { media is ViewerMedia.Image && !item.isHidden }
     val playing = playback?.isPlaying == true && media is ViewerMedia.Clip
     BoxWithConstraints(
@@ -136,7 +141,7 @@ internal fun MediaPage(
                 .arrivingFromBubble(item.messageId, shares = sharesBounds && !zoomed)
                 .zoomedBy(zoomState, LocalMediaFlight.current, item.messageId),
         ) {
-            MediaLayers(item, files, playback, videoSurface, zoomed)
+            MediaLayers(item, files, surface, videoSurface, zoomed)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
         // What is shown over the media comes and goes with the flight's scrim, as the bars do.
@@ -259,7 +264,7 @@ private fun Modifier.zoomedBy(
 private fun BoxScope.MediaLayers(
     item: MediaItem,
     files: ImmutableMap<Int, FileState>,
-    playback: VideoPlayback?,
+    surface: PageSurface?,
     videoSurface: @Composable (Modifier) -> Unit,
     zoomed: Boolean,
 ) {
@@ -270,16 +275,16 @@ private fun BoxScope.MediaLayers(
         when (media) {
             is ViewerMedia.Image -> {
                 // A live photo's motion plays over the still once its first frame shows (a GIF's playback).
-                if (playback != null) videoSurface(Modifier.matchParentSize())
-                if (playback?.showsFrame != true) PhotoLayers(media, files, zoomed)
+                if (surface != null) key(surface.key) { videoSurface(Modifier.matchParentSize()) }
+                if (surface?.covered != false) PhotoLayers(media, files, zoomed)
             }
 
             is ViewerMedia.Clip -> {
-                VideoLayers(media, media.thumbnail, playback, videoSurface)
+                VideoLayers(media, media.thumbnail, surface, videoSurface)
             }
 
             is ViewerMedia.Gif -> {
-                VideoLayers(media, media.thumbnail, playback, videoSurface)
+                VideoLayers(media, media.thumbnail, surface, videoSurface)
             }
         }
     }
@@ -329,18 +334,18 @@ private fun BoxScope.PhotoLayers(
 }
 
 /**
- * The surface once the item is in the player, covered by the blurred minithumbnail and the [thumbnail] until its first
- * frame shows: until then the surface may still hold the last frame of the item played before.
+ * The page's [surface], if it has one, covered by the blurred minithumbnail and the [thumbnail] until the video's
+ * first frame shows: until then the surface may still hold the last frame of the item played before.
  */
 @Composable
 private fun BoxScope.VideoLayers(
     media: ViewerMedia,
     thumbnail: Thumbnail?,
-    playback: VideoPlayback?,
+    surface: PageSurface?,
     videoSurface: @Composable (Modifier) -> Unit,
 ) {
-    if (playback != null) videoSurface(Modifier.matchParentSize())
-    if (playback?.showsFrame != true) {
+    if (surface != null) key(surface.key) { videoSurface(Modifier.matchParentSize()) }
+    if (surface?.covered != false) {
         val picture = thumbnail?.takeIf { it.isPicture }
         val alpha = rememberViewerImageAlpha(picture?.file?.id ?: 0)
         BlurredMinithumbnail(

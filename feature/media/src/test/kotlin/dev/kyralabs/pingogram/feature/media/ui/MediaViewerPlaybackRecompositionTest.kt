@@ -75,7 +75,9 @@ class MediaViewerPlaybackRecompositionTest {
 
         play(playbackOf(videoB, isPlaying = true, showsFrame = false))
 
-        assertComposedAgain(pages = 2)
+        // The page of the video that left composes twice: as it leaves the player, keeping its surface, and as the
+        // surface goes once its hold ends.
+        assertComposedAgain(pages = 3)
     }
 
     @Test

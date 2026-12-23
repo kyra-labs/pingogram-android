@@ -63,6 +63,7 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.preview.MediaViewerPreviewStates
@@ -388,8 +389,7 @@ private fun MediaPager(
         val onTap = pageTap(item, chrome, onEvent)
         val info = PageInfo(item, page, content.items.size, content.count?.positionOf(page))
         val playback by rememberPagePlayback(content.playback, item.messageId)
-        val onHold = { held: Boolean -> onEvent(MediaViewerEvent.HoldLivePhoto(item.messageId, held)) }
-        val live = LiveActions(playing = playback != null, onHold).takeIf { item.isLivePhoto }
+        val live = LiveActions.of(item, playing = playback != null, onEvent)
         MediaPage(
             item = item,
             files = content.files,
@@ -421,8 +421,9 @@ private fun MediaPager(
                     onTap = onTap.takeUnless { chrome.keptShown && !item.isHidden },
                 ),
             zoom = pageZoom,
-            onHold = onHold.takeIf { item.isLivePhoto },
+            onHold = live?.hold,
             onDragOut = dragOut.forPage(content.files, item, isShown) { content.actions.value.canSave },
+            leaving = rememberPageLeaving(pagerState, page, isShown).takeIf { MEDIA_FLIGHT_ENABLED },
         )
     }
 }
@@ -431,7 +432,18 @@ private fun MediaPager(
 private class LiveActions(
     val playing: Boolean,
     val hold: (held: Boolean) -> Unit,
-)
+) {
+    companion object {
+        /** Those of [item] if it is a live photo, a hold going to [onEvent]. */
+        fun of(
+            item: MediaItem,
+            playing: Boolean,
+            onEvent: (MediaViewerEvent) -> Unit,
+        ): LiveActions? =
+            LiveActions(playing) { onEvent(MediaViewerEvent.HoldLivePhoto(item.messageId, it)) }
+                .takeIf { item.isLivePhoto }
+    }
+}
 
 /**
  * What [MediaPager] shows of the viewer's content: its pages as [pagerState] lays them out, their files, and the
