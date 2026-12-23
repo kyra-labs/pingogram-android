@@ -10,7 +10,9 @@ budget of benchmark/budgets.json, or when a time or a memory figure (dumpsys mem
 baseline of the same benchmark (default: the baseline in benchmark/baselines/ named after the device of the run, or the
 only one there). --write-baseline writes the run as a new baseline instead of checking regressions; budgets are checked
 either way. A benchmark whose class has budgets but whose test matches no budget key (a renamed test) is a warning.
-The scroll benchmarks' frame CPU P90 is printed but fails nothing (docs/adr/0051-scroll-p90-informational.md).
+The scroll benchmarks' frame CPU P90 is printed but fails nothing (docs/adr/0051-scroll-p90-informational.md), and so is
+the Java heap as first read: the one read after a garbage collection is checked in its place, and a run or a baseline
+without that figure fails (docs/PERFORMANCE.md §9).
 
 Only the Python standard library; nothing is sent anywhere.
 """
@@ -40,6 +42,11 @@ STUTTER_MS = 16.0
 # (docs/adr/0051-scroll-p90-informational.md).
 SCROLL_CLASS_SUFFIX = "ScrollBenchmark"
 REPORTED_SCROLL_KEY = "frameDurationCpuMs.P90"
+
+# The Java heap is checked as read after a garbage collection. The first reading holds whatever garbage has gathered,
+# so it is reported, never a failure (docs/PERFORMANCE.md §9).
+JAVA_HEAP_KEY = "meminfoJavaHeapAfterGcPssKb.median"
+REPORTED_JAVA_HEAP_KEY = "meminfoJavaHeapPssKb.median"
 
 
 def result_files(paths):
@@ -115,7 +122,10 @@ def is_time(key):
 
 
 def is_reported(name, key):
-    """Whether [key] of benchmark [name] is printed but never fails a run: a scroll benchmark's frame CPU P90."""
+    """Whether [key] of benchmark [name] is printed but never fails a run: a scroll benchmark's frame CPU P90, and the
+    Java heap with its garbage."""
+    if key == REPORTED_JAVA_HEAP_KEY:
+        return True
     return key == REPORTED_SCROLL_KEY and name.split(".", 1)[0].endswith(SCROLL_CLASS_SUFFIX)
 
 
@@ -192,6 +202,31 @@ def check_regressions(benchmarks, baseline):
     return regressions, compared
 
 
+def unchecked_java_heap(benchmarks, baseline=None):
+    """The benchmarks of the run that read the Java heap but cannot be checked for it, as lines to print: the run, or
+    the [baseline] if there is one, lacks the figure read after a garbage collection."""
+    lines = []
+    for name, values in sorted(benchmarks.items()):
+        figures = {"run": values}
+        if baseline is not None:
+            figures["baseline"] = baseline.get("benchmarks", {}).get(name, {})
+        if not any(key in held for held in figures.values() for key in (JAVA_HEAP_KEY, REPORTED_JAVA_HEAP_KEY)):
+            continue
+        lacking = [where for where, held in figures.items() if not held.get(JAVA_HEAP_KEY)]
+        if lacking:
+            lines.append("%s: %s is missing from the %s" % (name, JAVA_HEAP_KEY, " and the ".join(lacking)))
+    return lines
+
+
+def print_unchecked(lines):
+    """Prints the [lines] of [unchecked_java_heap]; whether there are any, which fails the run."""
+    if lines:
+        print("\nJava heap not checked, which fails the run (docs/PERFORMANCE.md §9):")
+        for line in lines:
+            print("  " + line)
+    return bool(lines)
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("results", nargs="+", help="*-benchmarkData.json files, or directories holding them")
@@ -234,17 +269,20 @@ def main(argv):
             json.dump(baseline, f, indent=2, sort_keys=True)
             f.write("\n")
         print("\nBaseline written: %s" % args.write_baseline)
+        failed = print_unchecked(unchecked_java_heap(benchmarks)) or failed
         return 1 if failed else 0
 
     baseline_path = args.baseline or default_baseline(devices)
     if baseline_path is None or not os.path.exists(baseline_path):
         print("\nNo baseline for %s: regressions not checked. Record one with --write-baseline." % ", ".join(devices))
+        failed = print_unchecked(unchecked_java_heap(benchmarks)) or failed
         return 1 if failed else 0
     with open(baseline_path, encoding="utf-8") as f:
         baseline = json.load(f)
     if baseline.get("device") and baseline["device"] not in devices:
         print("\nWarning: the baseline was recorded on %s, the run on %s." % (baseline["device"], ", ".join(devices)))
     regressions, compared = check_regressions(benchmarks, baseline)
+    unchecked = unchecked_java_heap(benchmarks, baseline)
     print("\nAgainst %s (%s):" % (os.path.relpath(baseline_path), baseline.get("commit") or "no commit recorded"))
     for line in compared:
         print("  " + line)
@@ -253,10 +291,11 @@ def main(argv):
         print("\nRegressions over %d%%:" % round(100 * REGRESSION))
         for line in regressions:
             print("  " + line)
-    elif compared:
-        print("\nNo regression over %d%%." % round(100 * REGRESSION))
-    else:
+    elif not compared:
         print("  Nothing to compare: the baseline has none of these benchmarks.")
+    elif not unchecked:
+        print("\nNo regression over %d%%." % round(100 * REGRESSION))
+    failed = print_unchecked(unchecked) or failed
     return 1 if failed else 0
 
 

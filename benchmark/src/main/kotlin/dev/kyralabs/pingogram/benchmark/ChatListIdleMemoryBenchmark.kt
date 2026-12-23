@@ -20,7 +20,8 @@ import org.junit.runner.RunWith
  *
  * That reading's Java heap holds whatever garbage is not collected yet, 18 to 35 MB from one start to the next. The
  * app collects its garbage while it answers `dumpsys meminfo`, after the system has read its memory, so a second
- * reading [COLLECTED_MILLIS] later has the Java heap without it. Only that figure is taken from the second reading.
+ * reading [COLLECTED_MILLIS] later has the Java heap without it. Only that figure is taken from the second reading, and
+ * `compare.py` checks it in place of the first one's.
  */
 @RunWith(AndroidJUnit4::class)
 class ChatListIdleMemoryBenchmark {

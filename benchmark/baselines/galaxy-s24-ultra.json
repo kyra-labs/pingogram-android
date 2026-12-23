@@ -59,6 +59,7 @@
     "ChatListIdleMemoryBenchmark.idle": {
       "meminfoCodePssKb.median": 37968.0,
       "meminfoGraphicsPssKb.median": 100180.0,
+      "meminfoJavaHeapAfterGcPssKb.median": 15924.0,
       "meminfoJavaHeapPssKb.median": 21884.0,
       "meminfoNativeHeapPssKb.median": 61364.0,
       "meminfoSystemPssKb.median": 3830.0,
