@@ -398,6 +398,30 @@ class TdlibMessageRepositoryWindowTest {
             assertEquals(around, repository.snapshot().windowId)
         }
 
+    // Telling pages apart
+
+    @Test
+    fun `every page gives the history a new load id, also one with nothing new, and updates keep it`() =
+        runTest {
+            serveChat(1L..200L)
+            val repository = repository()
+            repository.loadAround(CHAT, 100)
+            val around = repository.snapshot()
+            repository.loadOlder(CHAT)
+            val older = repository.snapshot()
+            client.emit(updateMessageContent(CHAT, messageId = 100, content = messageText("Edited")))
+            val edited = repository.snapshot()
+            // TDLib has nothing but messages loaded before.
+            serveChat(older.messages.last().id..200L)
+            repository.loadOlder(CHAT)
+            val same = repository.snapshot()
+
+            assertTrue(older.loadId > around.loadId)
+            assertEquals(older.loadId, edited.loadId)
+            assertEquals(edited.messages, same.messages)
+            assertTrue(same.loadId > edited.loadId)
+        }
+
     // Loads of a chat
 
     @Test
