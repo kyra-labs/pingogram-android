@@ -254,6 +254,88 @@ class MediaViewerFlightBackTest : MediaViewerTransitionScaffold() {
     }
 
     @Test
+    fun `the frames of a flight compose nothing at all once the viewer is placed, nor do those of the flight back`() {
+        val flight = MediaFlight()
+        showConversation(flight)
+        counter.start()
+        counter.reset()
+
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        val opening = mutableListOf<FrameRecord>()
+        while (flight.phase != MediaFlightPhase.Open && opening.size < OPEN_FRAMES) opening += frames(1)
+        assertEquals("the flight did not open\n${table("opening", opening)}", MediaFlightPhase.Open, flight.phase)
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        val closing = mutableListOf<FrameRecord>()
+        while (flight.phase != MediaFlightPhase.Idle && closing.size < CLOSE_FRAMES) closing += frames(1)
+        assertEquals("the flight did not end\n${table("closing", closing)}", MediaFlightPhase.Idle, flight.phase)
+
+        // The viewer is composed beside the flight's first frames and placed in the third; from then until the frame
+        // the media rests in, nothing of the app composes, in either screen.
+        val flown = opening.drop(VIEWER_PLACED_FRAME).dropLast(1)
+        assertTrue("too few frames of the flight: ${flown.size}", flown.size >= TRANSFORM_FRAMES)
+        assertEquals("composed during the flight\n${table("opening", opening)}", emptyList<String>(), flown.composed())
+        // Back takes the viewer out of the composition in its first frames; then nothing composes until it lands.
+        val back = closing.drop(SETTLE_FRAMES).dropLast(1)
+        assertTrue("too few frames of the flight back: ${back.size}", back.size >= TRANSFORM_FRAMES)
+        assertEquals(
+            "composed during the flight back\n${table("closing", closing)}",
+            emptyList<String>(),
+            back.composed(),
+        )
+    }
+
+    @Test
+    fun `an older neighbour that comes in while a photo flies neither delays the flight nor composes its page`() {
+        neighbour = photo(NEIGHBOUR_MESSAGE)
+        // TDLib silent for the whole of a first opening: how long the flight takes by itself.
+        searchAnswered = CompletableDeferred()
+        val flight = MediaFlight()
+        showConversation(flight)
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        val alone = pagesByFrame(flight, answerAfter = null)
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        flightFrames(flight, mutableListOf(), until = { conversationBack(flight) }, limit = CLOSE_FRAMES)
+        assertTrue("the first viewer did not close", conversationBack(flight))
+
+        // The same opening, with TDLib answering the viewer's searches two frames in, as on a phone: the older
+        // photo's page comes in before the opened one.
+        val answer = CompletableDeferred<Unit>().also { searchAnswered = it }
+        composeRule.runOnUiThread { openAction(newestPhotoBubble()).action() }
+        val answered = pagesByFrame(flight, answerAfter = answer)
+
+        assertEquals("the flight took another number of frames: $alone, then $answered", alone.size, answered.size)
+        assertEquals(MediaFlightKey(ADA, PHOTO_MESSAGE), flight.away)
+        assertTrue("another page was composed before the media rested: $answered", answered.all { it <= 1 })
+        // The answer did come: once the media rests, the pager has the neighbour's page beside the opened one's.
+        var after = 0
+        while (!isShownPage(viewerPageOf(2)) || viewerPages() < 2) {
+            check(++after < OPEN_FRAMES) { "the neighbour's page never came: ${viewerPages()} pages" }
+            frames(1)
+        }
+    }
+
+    /**
+     * Steps an opening flight to its rest, letting TDLib answer after [NEIGHBOUR_FRAMES] where there is an
+     * [answerAfter]: how many of the viewer's pages are composed in each frame.
+     */
+    private fun pagesByFrame(
+        flight: MediaFlight,
+        answerAfter: CompletableDeferred<Unit>?,
+    ): List<Int> {
+        val pages = mutableListOf<Int>()
+        while (flight.phase != MediaFlightPhase.Open && pages.size < OPEN_FRAMES) {
+            if (pages.size == NEIGHBOUR_FRAMES) answerAfter?.complete(Unit)
+            frames(1)
+            pages += viewerPages()
+        }
+        assertEquals("the flight did not open: $pages", MediaFlightPhase.Open, flight.phase)
+        return pages
+    }
+
+    private fun viewerPages(): Int =
+        composeRule.onAllNodes(viewerPage, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test
     fun `swiped to its neighbour, a flown viewer lands on the neighbour's bubble`() {
         neighbour = photo(NEIGHBOUR_MESSAGE)
         val flight = MediaFlight()
@@ -372,6 +454,9 @@ class MediaViewerFlightBackTest : MediaViewerTransitionScaffold() {
     private companion object {
         /** Where the conversation is seen under the flight: the left edge, clear of the bars and of the photo. */
         val PROBES = listOf(0.004f to 0.25f, 0.004f to 0.3f, 0.004f to 0.35f)
+
+        /** Frames into an opening after which TDLib answers the viewer's searches. */
+        const val NEIGHBOUR_FRAMES = 2
 
         const val MIN_LIGHT = 0.1f
 

@@ -49,6 +49,7 @@ import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
@@ -70,6 +71,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,6 +123,7 @@ class MediaViewerTransitionTest : MediaViewerTransitionScaffold() {
 
     @Test
     fun `opening and closing a photo composes nothing per frame of the transform`() {
+        assumeContainerTransform()
         setApp()
         awaitNode(adaRow)
         composeRule.onNode(adaRow).performClick()
@@ -183,6 +186,7 @@ class MediaViewerTransitionTest : MediaViewerTransitionScaffold() {
 
     @Test
     fun `a photo whose older neighbour comes in while it opens still grows out of its bubble at full length`() {
+        assumeContainerTransform()
         neighbour = photo(NEIGHBOUR_MESSAGE)
         val answer = CompletableDeferred<Unit>().also { searchAnswered = it }
         setApp()
@@ -215,6 +219,7 @@ class MediaViewerTransitionTest : MediaViewerTransitionScaffold() {
 
     @Test
     fun `swiped to its neighbour, the viewer closes into the neighbour's bubble at full length`() {
+        assumeContainerTransform()
         neighbour = photo(NEIGHBOUR_MESSAGE)
         setApp()
         awaitNode(adaRow)
@@ -288,6 +293,13 @@ class MediaViewerTransitionTest : MediaViewerTransitionScaffold() {
         // The conversation leaves, uncovering the chat list.
         composeRule.onNode(adaRow).assertExists()
     }
+
+    /**
+     * Only in a build whose viewer opens with the container transform, which these cases step through frame by
+     * frame. Where the media flies instead, the transform's code does not run, and `MediaViewerFlightBackTest` holds
+     * the same claims for the flight.
+     */
+    private fun assumeContainerTransform() = assumeFalse("the media flies in this build", MEDIA_FLIGHT_ENABLED)
 
     /** Lets TDLib answer the searches it held ([searchAnswered]); no frame passes. */
     private fun answered(answer: CompletableDeferred<Unit>): List<FrameRecord> {
