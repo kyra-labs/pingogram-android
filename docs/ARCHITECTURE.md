@@ -299,7 +299,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `ChatFoldersViewModel`: each folder read again whenever the folders change, a dragged order shown at once and taken
   back when Telegram refuses it) opens the editor (`ChatFolderEditRoute(folderId)`, `ChatFolderEditViewModel`: the
   draft in saved state; what it does not show, the pinned chats, the tag's color and a title's custom emoji, kept
-  from the folder as Telegram has it; the picker's chats from the main list, filtered on the device).
+  from the folder as Telegram has it; the picker's chats are the main list's and the archive's, from `PickableChats`).
   `tg://settings/folders` opens the page. A shared folder's link (`t.me/addlist/…`, `LinkTarget.ChatFolderInvite`)
   opens `ChatFolderInviteRoute(inviteLink)`, a dialog destination like the join sheet (`chatFolderInviteSheet`,
   registered in `:app`'s `NavHost`, `FolderInviteViewModel`), which checks the link (only reading) and adds the folder
@@ -1394,6 +1394,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   so that no page is put above the user), or what `SearchRepository.searchChats` finds for a query, loaded or not.
   `feature:chat`'s `ChatTargets` builds the forward and share sheets on it, with Saved Messages, the chats shown first,
   names on this phone and who may receive.
+  The pickers in Settings take `offeredWith`: the user's own chats, those picked always among them, their page loaded or
+  not. It keeps what a search finds by the lists TDLib says a chat is in now (`Chat.lists`), not as it was found: TDLib
+  asks for the place of a chat only the server found after it answered.
 - Global search: on compact and medium windows a destination (`SearchRoute`) pushed above the tab; on
   expanded ones docked in the Chats tab's list pane (`SearchPane`, `feature:chats`) in place of the chat
   list, its results opening in the detail pane. `GlobalSearchState` (`feature:chats`, held by `PingogramApp`
