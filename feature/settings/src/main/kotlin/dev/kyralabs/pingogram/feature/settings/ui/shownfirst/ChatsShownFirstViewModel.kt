@@ -12,6 +12,9 @@ import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatsShownFirstRepository
+import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
+import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -50,12 +54,16 @@ data class ShownFirstRow(
     val photo: ProfilePhoto?,
 )
 
-/** The picker: the [query], the chats it finds, those picked [ShownFirstCandidate.selected], and how many fit. */
+/**
+ * The picker: the [query], the chats it finds, those picked [ShownFirstCandidate.selected], how many fit ([slots]) and
+ * how the chats [load].
+ */
 @Immutable
 data class ShownFirstPickerUiState(
     val query: String,
     val candidates: ImmutableList<ShownFirstCandidate>,
     val slots: Int,
+    val load: OfferedChats.Load = OfferedChats.Load(),
 )
 
 @Immutable
@@ -84,6 +92,9 @@ sealed interface ChatsShownFirstEvent {
         val query: String,
     ) : ChatsShownFirstEvent
 
+    /** The end of the picker's chats comes near: the next page loads. */
+    data object LoadMoreChats : ChatsShownFirstEvent
+
     data class TogglePicked(
         val chatId: Long,
     ) : ChatsShownFirstEvent
@@ -102,8 +113,8 @@ sealed interface ChatsShownFirstEffect {
  * Settings → Appearance → Chats → "Chats shown first": the chats the forward and share sheets offer first, after Saved
  * Messages ([ChatsShownFirstRepository], at most [ChatsShownFirstRepository.MAX]). Their names come from TDLib's chats,
  * as they change; a chat TDLib no longer knows is left out until it is again. "Add a chat" opens a picker of the main
- * chat list's chats, filtered on the device, which takes as many as there are places left; closing it adds them at the
- * end. Each change is saved at once. Whether the picker is open, its query and its picks survive process death in the
+ * chat list's chats ([PickableChats]), which takes as many as there are places left; closing it adds them at the end.
+ * Each change is saved at once. Whether the picker is open, its query and its picks survive process death in the
  * [SavedStateHandle].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -113,7 +124,8 @@ class ChatsShownFirstViewModel
     constructor(
         private val savedStateHandle: SavedStateHandle,
         private val shownFirst: ChatsShownFirstRepository,
-        private val chatRepository: ChatRepository,
+        chatRepository: ChatRepository,
+        searchRepository: SearchRepository,
     ) : ViewModel() {
         private val saving = MutableStateFlow(false)
         private val picker = MutableStateFlow(savedPicker())
@@ -148,9 +160,22 @@ class ChatsShownFirstViewModel
                 ChatsShownFirstUiState.Loading,
             )
 
+        private val pickable =
+            PickableChats(
+                chats = chatRepository,
+                search = searchRepository,
+                query = picker.map { it?.query.orEmpty() },
+                scope = viewModelScope,
+                lists = listOf(ChatListType.Main),
+            )
+
         val pickerState: StateFlow<ShownFirstPickerUiState?> =
-            combine(picker, chatRepository.chatList(ChatListType.Main), shownFirst.chatIds) { draft, main, shown ->
-                draft?.let { pickerStateOf(it, main, shown) }
+            combine(
+                picker,
+                pickable.offeredWith(picker.map { it?.picked }),
+                shownFirst.chatIds,
+            ) { draft, offered, shown ->
+                draft?.let { pickerStateOf(it, offered, shown) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
         fun onEvent(event: ChatsShownFirstEvent) {
@@ -159,6 +184,7 @@ class ChatsShownFirstViewModel
                 is ChatsShownFirstEvent.Move -> move(event.chatId, event.up)
                 ChatsShownFirstEvent.OpenPicker -> openPicker()
                 is ChatsShownFirstEvent.PickerQueryChanged -> setPicker(picker.value?.copy(query = event.query))
+                ChatsShownFirstEvent.LoadMoreChats -> pickable.loadMore()
                 is ChatsShownFirstEvent.TogglePicked -> toggle(event.chatId)
                 ChatsShownFirstEvent.ClosePicker -> closePicker()
             }
@@ -185,7 +211,6 @@ class ChatsShownFirstViewModel
         private fun openPicker() {
             if (saving.value || ids.size >= ChatsShownFirstRepository.MAX) return
             setPicker(PickerDraft(query = "", picked = emptyList()))
-            viewModelScope.launch { chatRepository.loadChats(ChatListType.Main) }
         }
 
         private fun closePicker() {
@@ -237,24 +262,20 @@ private data class PickerDraft(
     fun toggled(chatId: Long) = copy(picked = if (chatId in picked) picked - chatId else picked + chatId)
 }
 
-/** The chats that may be added: those of [chats] not shown first yet whose title matches the query. */
+/** The chats that may be added: those [offered] not shown first yet. */
 private fun pickerStateOf(
     draft: PickerDraft,
-    chats: List<Chat>,
+    offered: OfferedChats,
     shown: List<Long>,
 ): ShownFirstPickerUiState {
-    val needle = draft.query.trim()
     val candidates =
-        chats
-            .asSequence()
-            .distinctBy { it.id }
+        offered.chats
             .filter { it.id !in shown }
-            .filter { needle.isEmpty() || it.title.contains(needle, ignoreCase = true) }
             .map { ShownFirstCandidate(it.id, it.title, it.photo, selected = it.id in draft.picked) }
-            .toList()
     return ShownFirstPickerUiState(
         query = draft.query,
         candidates = candidates.toImmutableList(),
         slots = ChatsShownFirstRepository.MAX - shown.size,
+        load = offered.load,
     )
 }

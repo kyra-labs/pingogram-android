@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.settings.ui.privacy.exceptions
 import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import kotlinx.collections.immutable.ImmutableList
 
@@ -51,11 +52,12 @@ data class ExceptionCandidate(
     val selected: Boolean,
 )
 
-/** The picker sheet while it shows, kept apart from the page's state: the [query] and what matches it. */
+/** The picker while it shows, kept apart from the page's state: the [query], what matches it and how it [load]s. */
 @Immutable
 data class ExceptionPickerUiState(
     val query: String,
     val candidates: ImmutableList<ExceptionCandidate>,
+    val load: OfferedChats.Load = OfferedChats.Load(),
 )
 
 sealed interface PrivacyExceptionsEvent {
@@ -70,6 +72,9 @@ sealed interface PrivacyExceptionsEvent {
     data class PickerQueryChanged(
         val query: String,
     ) : PrivacyExceptionsEvent
+
+    /** The end of the picker's chats comes near: the next page loads. */
+    data object LoadMoreChats : PrivacyExceptionsEvent
 
     data class TogglePicked(
         val key: ExceptionKey,

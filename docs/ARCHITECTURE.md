@@ -431,7 +431,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   (`setUserPrivacySettingRules` with those rules replaced, the never allowed first, every other rule kept in its
   order); `PrivacyExceptionsRoute(setting, always)` (`PrivacyExceptionsViewModel`) shows one side, names from
   `UserRepository` and `ChatRepository` (asked for once where TDLib has not announced them), and picks from the main
-  chat list (people and groups; Saved Messages, channels and secret chats left out), its picks in the saved state.
+  chat list and the archive (people and groups; Saved Messages, channels and secret chats left out; people on this side
+  without a chat from their profiles), its picks in the saved state.
   Its picker shares its parts with the chat folders' (`PickerParts.kt`).
 - **Birthday** (FR-S1, Account): `ProfileRepository.editableProfile` carries the birthday (`userFullInfo.birthdate`,
   its year 0 for none) and `setBirthdate` sets or removes it; `EditProfileViewModel` saves it with the names and the
