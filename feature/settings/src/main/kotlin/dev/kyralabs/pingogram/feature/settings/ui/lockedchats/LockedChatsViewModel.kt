@@ -161,7 +161,7 @@ class LockedChatsViewModel
         val pickerState: StateFlow<LockedChatsPickerUiState?> =
             combine(
                 picker,
-                pickable.offeredWith(picker.map { it?.picked }),
+                pickable.offeredWith(picker.map { it?.picked }, chatLock.hiddenChatIds),
                 chatLock.lockedChatIds,
             ) { draft, offered, locked ->
                 draft?.let { pickerStateOf(it, offered, locked) }

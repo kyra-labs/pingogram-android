@@ -2,10 +2,9 @@ package dev.kyralabs.pingogram.feature.settings.ui.focus
 
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.model.Chat
-import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
-import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
 import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
+import dev.kyralabs.pingogram.feature.settings.ui.PickerSources
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -24,13 +23,12 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * "Also allow" of the Focus profile editor (board 31), a part of [FocusEditViewModel]: the chats the draft lets
- * through whatever their folder, named from [chats] ([allowed]), and the picker of the user's other chats, archived
+ * through whatever their folder, named from [sources] ([allowed]), and the picker of the user's other chats, archived
  * ones too ([picker]), whose picks join the draft's ([draftChatIds], [setDraftChatIds]) as it closes. Whether the
  * picker shows, its query and its picks survive process death in [savedStateHandle].
  */
 internal class FocusAllowedChats(
-    private val chats: ChatRepository,
-    search: SearchRepository,
+    private val sources: PickerSources,
     scope: CoroutineScope,
     private val savedStateHandle: SavedStateHandle,
     private val draftChatIds: () -> ImmutableList<Long>?,
@@ -45,15 +43,21 @@ internal class FocusAllowedChats(
             if (ids.isEmpty()) {
                 flowOf(persistentListOf())
             } else {
-                combine(ids.map(chats::chat)) { found -> found.filterNotNull().map { it.toChoice() }.toImmutableList() }
+                combine(ids.map(sources.chats::chat)) { found ->
+                    found.filterNotNull().map { it.toChoice() }.toImmutableList()
+                }
             }
         }
 
-    private val pickable = PickableChats(chats, search, pickerDraft.map { it?.query.orEmpty() }, scope)
+    private val pickable =
+        PickableChats(sources.chats, sources.search, pickerDraft.map { it?.query.orEmpty() }, scope)
 
     /** The picker while it shows: the chats not allowed yet. */
     val picker: StateFlow<FocusChatPickerUiState?> =
-        combine(pickerDraft, pickable.offeredWith(pickerDraft.map { it?.picked })) { draft, offered ->
+        combine(
+            pickerDraft,
+            pickable.offeredWith(pickerDraft.map { it?.picked }, sources.chatLock.hiddenChatIds),
+        ) { draft, offered ->
             draft?.let { pickerStateOf(it, offered, draftChatIds().orEmpty()) }
         }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 

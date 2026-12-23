@@ -11,10 +11,12 @@ import dev.kyralabs.pingogram.core.domain.model.FocusProfile
 import dev.kyralabs.pingogram.core.domain.model.FocusSchedule
 import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import dev.kyralabs.pingogram.core.tdlib.AuthState
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeFocusRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.feature.settings.ui.FakeChatPages
+import dev.kyralabs.pingogram.feature.settings.ui.PickerSources
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,7 @@ class FocusEditViewModelTest {
     private val club = TdApiFixtures.chat(id = -300, type = TdApi.ChatTypeBasicGroup(3), title = "Book club")
     private val attic = TdApiFixtures.chat(id = -400, type = TdApi.ChatTypeBasicGroup(4), title = "Attic")
     private val client = FakeTdlibClient(AuthState.Ready)
+    private val chatLock = FakeChatLockRepository()
 
     @BeforeEach
     fun setUp() {
@@ -85,7 +88,7 @@ class FocusEditViewModelTest {
         loaded.forEach { client.emit(TdApiFixtures.updateNewChat(it)) }
         runCurrent()
         val search = TdlibSearchRepository(client, chats, TdlibUserRepository(client, backgroundScope))
-        val viewModel = FocusEditViewModel(id, template, repository, chats, search, handle)
+        val viewModel = FocusEditViewModel(id, template, repository, PickerSources(chats, search, chatLock), handle)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.chatPicker.collect {} }
         settle()
         return viewModel
@@ -95,6 +98,21 @@ class FocusEditViewModelTest {
     private fun TestScope.settle() {
         advanceTimeBy(PickableChats.DEBOUNCE_MILLIS + 1)
         runCurrent()
+    }
+
+    /** The chats the picker offers after [events]. */
+    private fun TestScope.offered(
+        viewModel: FocusEditViewModel,
+        vararg events: FocusChatEvent,
+    ): List<Long> {
+        events.forEach {
+            viewModel.onEvent(it)
+            settle()
+        }
+        settle()
+        return viewModel.chatPicker.value!!
+            .candidates
+            .map { it.chat.id }
     }
 
     private companion object {
@@ -285,23 +303,33 @@ class FocusEditViewModelTest {
         runTest {
             val viewModel = viewModel(5)
 
-            fun offered(vararg events: FocusChatEvent): List<Long> {
-                events.forEach {
-                    viewModel.onEvent(it)
-                    settle()
-                }
-                return viewModel.chatPicker.value!!
-                    .candidates
-                    .map { it.chat.id }
-            }
-
-            assertEquals(emptyList<Long>(), offered(FocusChatEvent.Add, FocusChatEvent.Query("ada")))
-            assertEquals(listOf(-400L), offered(FocusChatEvent.Query("attic"), FocusChatEvent.Toggle(-400)))
-            assertEquals(listOf(-400L, 11L, 12L), offered(FocusChatEvent.Query("")))
+            assertEquals(emptyList<Long>(), offered(viewModel, FocusChatEvent.Add, FocusChatEvent.Query("ada")))
+            assertEquals(listOf(-400L), offered(viewModel, FocusChatEvent.Query("attic"), FocusChatEvent.Toggle(-400)))
+            assertEquals(listOf(-400L, 11L, 12L), offered(viewModel, FocusChatEvent.Query("")))
             assertEquals(
                 listOf(11L, 12L, -300L, -400L),
-                offered(FocusChatEvent.LoadMore, FocusChatEvent.LoadMore),
+                offered(viewModel, FocusChatEvent.LoadMore, FocusChatEvent.LoadMore),
             )
+        }
+
+    @Test
+    fun `a locked chat is offered neither by scrolling, nor by search, nor picked, until the locked chats are open`() =
+        runTest {
+            chatLock.setUnlocked(true)
+            chatLock.lock(setOf(12, -300, -400))
+            val viewModel = viewModel(5)
+            offered(viewModel, FocusChatEvent.Add, FocusChatEvent.Toggle(12))
+
+            chatLock.setUnlocked(false)
+            repeat(3) { offered(viewModel, FocusChatEvent.LoadMore) }
+            assertEquals(listOf(11L), offered(viewModel))
+            listOf("grace", "book", "attic").forEach {
+                assertEquals(emptyList<Long>(), offered(viewModel, FocusChatEvent.Query(it)))
+            }
+
+            chatLock.setUnlocked(true)
+            assertEquals(listOf(-400L), offered(viewModel))
+            assertEquals(listOf(11L, 12L, -300L, -400L), offered(viewModel, FocusChatEvent.Query("")))
         }
 
     @Test
