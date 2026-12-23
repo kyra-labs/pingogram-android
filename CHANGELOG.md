@@ -69,8 +69,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
   a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
   couldn't offer a second.
-- Choosing a chat folder's chats shows all of them as you scroll, archived ones too, and its search finds every chat;
-  before, older and archived chats were missing.
+- Choosing chats for a chat folder, to lock or to allow in a Focus profile shows all of them as you scroll, archived
+  ones too, and the search finds every chat; before, older and archived chats were missing.
 
 ## [2.8.0] - 2026-12-19
 

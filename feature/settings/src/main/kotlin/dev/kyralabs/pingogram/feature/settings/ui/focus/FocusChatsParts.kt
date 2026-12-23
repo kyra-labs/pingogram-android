@@ -3,11 +3,9 @@ package dev.kyralabs.pingogram.feature.settings.ui.focus
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -37,6 +35,8 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.PickerAvatarRow
 import dev.kyralabs.pingogram.feature.settings.ui.PickerDone
+import dev.kyralabs.pingogram.feature.settings.ui.PickerList
+import dev.kyralabs.pingogram.feature.settings.ui.PickerNoChats
 import dev.kyralabs.pingogram.feature.settings.ui.PickerSearchField
 import dev.kyralabs.pingogram.feature.settings.ui.PickerTitle
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
@@ -154,7 +154,7 @@ internal fun FocusChatPickerContent(
     picker: FocusChatPickerUiState,
     onEvent: (FocusEditEvent) -> Unit,
 ) {
-    LazyColumn(Modifier.fillMaxWidth()) {
+    PickerList(picker.load, onLoadMore = { onEvent(FocusChatEvent.LoadMore) }) {
         item(key = TITLE) { PickerTitle(stringResource(R.string.settings_focus_chat_picker_title)) }
         item(key = SEARCH) {
             PickerSearchField(
@@ -163,14 +163,7 @@ internal fun FocusChatPickerContent(
             ) { onEvent(FocusChatEvent.Query(it)) }
         }
         if (picker.candidates.isEmpty()) {
-            item(key = NO_RESULTS) {
-                Text(
-                    text = stringResource(R.string.settings_chat_folder_picker_no_results),
-                    modifier = Modifier.padding(horizontal = MaterialTheme.spacing.large),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            item(key = NO_RESULTS) { PickerNoChats(picker.load) }
         }
         items(picker.candidates, key = { it.chat.id }) { candidate ->
             PickerAvatarRow(

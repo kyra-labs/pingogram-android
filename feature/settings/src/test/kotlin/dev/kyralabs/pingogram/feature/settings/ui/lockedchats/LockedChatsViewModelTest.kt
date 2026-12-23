@@ -4,12 +4,15 @@ import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.data.repository.OpenChats
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
-import dev.kyralabs.pingogram.core.tdlib.TdError
-import dev.kyralabs.pingogram.core.tdlib.TdResult
+import dev.kyralabs.pingogram.core.data.repository.TdlibSearchRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
+import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
+import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakePasscodeRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
+import dev.kyralabs.pingogram.feature.settings.ui.FakeChatPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -17,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -31,7 +35,7 @@ import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LockedChatsViewModelTest {
-    private val client = FakeTdlibClient()
+    private val client = FakeTdlibClient(AuthState.Ready)
     private val savedState = SavedStateHandle()
     private val passcodes = FakePasscodeRepository(passcode = "1234")
     private val chatLock = FakeChatLockRepository(locked = setOf(5L), unlocked = true)
@@ -40,11 +44,12 @@ class LockedChatsViewModelTest {
         TdApiFixtures.chat(id = 5, type = TdApi.ChatTypePrivate(5), title = "Ada").apply { unreadCount = 2 }
     private val team = TdApiFixtures.chat(id = -100, type = TdApi.ChatTypeBasicGroup(1), title = "Team")
     private val news = TdApiFixtures.chat(id = -200, type = TdApi.ChatTypeSupergroup(2, true), title = "News")
+    private val club = TdApiFixtures.chat(id = -300, type = TdApi.ChatTypeBasicGroup(3), title = "Book club")
+    private val attic = TdApiFixtures.chat(id = -400, type = TdApi.ChatTypeBasicGroup(4), title = "Attic")
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(StandardTestDispatcher())
-        client.on(TdApi.LoadChats::class, TdResult.Failure(TdError(404, "Not Found")))
     }
 
     @AfterEach
@@ -52,15 +57,18 @@ class LockedChatsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    // Through the real chat repository on FakeTdlibClient, TDLib having announced the chats.
+    // Through the real repositories on FakeTdlibClient, TDLib having announced the chats but [club] and [attic].
     private suspend fun TestScope.viewModel(handle: SavedStateHandle = savedState): LockedChatsViewModel {
+        val loaded = listOf(adaChat, team, news)
+        FakeChatPages(client, backgroundScope, main = listOf(club), archive = listOf(attic), loaded = loaded)
         val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
         runCurrent()
-        listOf(adaChat, team, news).forEach {
+        loaded.forEach {
             client.emit(TdApiFixtures.updateNewChat(it.apply { positions = arrayOf(TdApiFixtures.chatPosition()) }))
         }
         runCurrent()
-        return LockedChatsViewModel(handle, chatLock, passcodes, chats).also {
+        val search = TdlibSearchRepository(client, chats, TdlibUserRepository(client, backgroundScope))
+        return LockedChatsViewModel(handle, chatLock, passcodes, chats, search).also {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.uiState.collect {} }
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.pickerState.collect {} }
             runCurrent()
@@ -73,9 +81,13 @@ class LockedChatsViewModelTest {
     ) {
         events.forEach {
             viewModel.onEvent(it)
+            // A query is searched once it rests.
+            advanceTimeBy(PickableChats.DEBOUNCE_MILLIS + 1)
             runCurrent()
         }
     }
+
+    private val LockedChatsViewModel.offered get() = pickerState.value!!.candidates.map { it.id }
 
     private val LockedChatsViewModel.content get() = uiState.value as LockedChatsUiState.Content
 
@@ -120,6 +132,22 @@ class LockedChatsViewModelTest {
             send(viewModel, LockedChatsEvent.ClosePicker)
             assertNull(viewModel.pickerState.value)
             assertEquals(listOf(5L, -100L), viewModel.content.chats.map { it.id })
+        }
+
+    @Test
+    fun `the picker reaches older and archived chats, scrolling and searching, but none locked already`() =
+        runTest {
+            val viewModel = viewModel()
+
+            send(viewModel, LockedChatsEvent.OpenPicker, LockedChatsEvent.PickerQueryChanged("ada"))
+            assertEquals(emptyList<Long>(), viewModel.offered)
+            send(viewModel, LockedChatsEvent.PickerQueryChanged("attic"), LockedChatsEvent.TogglePicked(-400))
+            assertEquals(listOf(-400L), viewModel.offered)
+
+            send(viewModel, LockedChatsEvent.PickerQueryChanged(""))
+            assertEquals(listOf(-400L, -100L, -200L), viewModel.offered)
+            send(viewModel, LockedChatsEvent.LoadMoreChats, LockedChatsEvent.LoadMoreChats)
+            assertEquals(listOf(-100L, -200L, -300L, -400L), viewModel.offered)
         }
 
     @Test

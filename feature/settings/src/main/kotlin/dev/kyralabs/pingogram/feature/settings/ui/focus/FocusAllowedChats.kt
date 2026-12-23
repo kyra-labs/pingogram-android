@@ -2,8 +2,10 @@ package dev.kyralabs.pingogram.feature.settings.ui.focus
 
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.model.Chat
-import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
+import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
+import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -19,17 +21,17 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /**
  * "Also allow" of the Focus profile editor (board 31), a part of [FocusEditViewModel]: the chats the draft lets
- * through whatever their folder, named from [chats] ([allowed]), and the picker of the main list's other chats
- * ([picker]), whose picks join the draft's ([draftChatIds], [setDraftChatIds]) as it closes. Whether the picker shows,
- * its query and its picks survive process death in [savedStateHandle].
+ * through whatever their folder, named from [chats] ([allowed]), and the picker of the user's other chats, archived
+ * ones too ([picker]), whose picks join the draft's ([draftChatIds], [setDraftChatIds]) as it closes. Whether the
+ * picker shows, its query and its picks survive process death in [savedStateHandle].
  */
 internal class FocusAllowedChats(
     private val chats: ChatRepository,
-    private val scope: CoroutineScope,
+    search: SearchRepository,
+    scope: CoroutineScope,
     private val savedStateHandle: SavedStateHandle,
     private val draftChatIds: () -> ImmutableList<Long>?,
     private val setDraftChatIds: (ImmutableList<Long>) -> Unit,
@@ -47,17 +49,18 @@ internal class FocusAllowedChats(
             }
         }
 
-    /** The picker while it shows: the main list's chats not allowed yet whose title has the query. */
+    private val pickable = PickableChats(chats, search, pickerDraft.map { it?.query.orEmpty() }, scope)
+
+    /** The picker while it shows: the chats not allowed yet. */
     val picker: StateFlow<FocusChatPickerUiState?> =
-        combine(pickerDraft, chats.chatList(ChatListType.Main)) { draft, main ->
-            draft?.let { pickerStateOf(it, main, draftChatIds().orEmpty()) }
+        combine(pickerDraft, pickable.offeredWith(pickerDraft.map { it?.picked })) { draft, offered ->
+            draft?.let { pickerStateOf(it, offered, draftChatIds().orEmpty()) }
         }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     fun onEvent(event: FocusChatEvent) {
         when (event) {
             FocusChatEvent.Add -> {
                 setPicker(PickerDraft(query = "", picked = emptyList()))
-                scope.launch { chats.loadChats(ChatListType.Main) }
             }
 
             is FocusChatEvent.Remove -> {
@@ -66,6 +69,10 @@ internal class FocusAllowedChats(
 
             is FocusChatEvent.Query -> {
                 setPicker(pickerDraft.value?.copy(query = event.query))
+            }
+
+            FocusChatEvent.LoadMore -> {
+                pickable.loadMore()
             }
 
             is FocusChatEvent.Toggle -> {
@@ -121,20 +128,15 @@ private data class PickerDraft(
 
 private fun Chat.toChoice() = FocusChatChoice(id, title, photo)
 
-/** The chats that may be added: those of [main] not allowed yet ([allowed]) whose title has the query. */
+/** The chats that may be added: those [offered] not allowed yet ([allowed]). */
 private fun pickerStateOf(
     draft: PickerDraft,
-    main: List<Chat>,
+    offered: OfferedChats,
     allowed: List<Long>,
 ): FocusChatPickerUiState {
-    val needle = draft.query.trim()
     val candidates =
-        main
-            .asSequence()
-            .distinctBy { it.id }
+        offered.chats
             .filter { it.id !in allowed }
-            .filter { needle.isEmpty() || it.title.contains(needle, ignoreCase = true) }
             .map { FocusChatCandidate(it.toChoice(), selected = it.id in draft.picked) }
-            .toList()
-    return FocusChatPickerUiState(draft.query, candidates.toImmutableList())
+    return FocusChatPickerUiState(draft.query, candidates.toImmutableList(), offered.load)
 }

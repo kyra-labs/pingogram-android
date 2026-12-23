@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.domain.model.FocusProfile
 import dev.kyralabs.pingogram.core.domain.model.FocusSchedule
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FocusRepository
+import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.navigation.FocusProfileRoute
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -41,6 +42,7 @@ class FocusEditViewModel internal constructor(
     private val template: FocusTemplate?,
     private val repository: FocusRepository,
     chatRepository: ChatRepository,
+    searchRepository: SearchRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     @Inject
@@ -48,6 +50,7 @@ class FocusEditViewModel internal constructor(
         savedStateHandle: SavedStateHandle,
         repository: FocusRepository,
         chatRepository: ChatRepository,
+        searchRepository: SearchRepository,
     ) : this(
         savedStateHandle.toRoute<FocusProfileRoute>().profileId,
         savedStateHandle.toRoute<FocusProfileRoute>().template?.let { name ->
@@ -55,6 +58,7 @@ class FocusEditViewModel internal constructor(
         },
         repository,
         chatRepository,
+        searchRepository,
         savedStateHandle,
     )
 
@@ -71,6 +75,7 @@ class FocusEditViewModel internal constructor(
     private val chats =
         FocusAllowedChats(
             chats = chatRepository,
+            search = searchRepository,
             scope = viewModelScope,
             savedStateHandle = savedStateHandle,
             draftChatIds = { uiState.value.draft?.chatIds },
