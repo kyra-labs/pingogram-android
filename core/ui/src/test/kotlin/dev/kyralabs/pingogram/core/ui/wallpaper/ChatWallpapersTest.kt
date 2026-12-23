@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
-/** A chat's wallpaper: the account's for each theme, the chat's own over it, and its colors' seed; at once and later. */
+/** A chat's wallpaper, at once and later: the account's for each theme, the chat's own over it, and the colors' seed. */
 class ChatWallpapersTest {
     private var repository = FakeWallpaperRepository(AccountWallpapers(light = LIGHT, dark = DARK))
     private val seeds = FakeWallpaperSeedRepository()

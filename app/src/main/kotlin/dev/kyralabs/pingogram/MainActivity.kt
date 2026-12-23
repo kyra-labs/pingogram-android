@@ -297,7 +297,6 @@ class MainActivity : ComponentActivity() {
                     AppTheme(settings) {
                         CompositionLocalProvider(
                             LocalAnimatedStickers provides animatedStickers,
-                            LocalChatWallpapers provides chatWallpapers,
                             LocalSecureWindow provides secureRequests,
                             // Telegram links tapped in the app open in it (LinkUriHandler).
                             LocalUriHandler provides rememberLinkUriHandler(links, uiState, privacy.cleanLinks),
@@ -419,8 +418,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * [PingogramTheme] for [settings], with system bar icons that contrast with the theme it resolves to, and whether
-     * GIFs move by themselves ([LocalAutoplay]), which power saving decides.
+     * [PingogramTheme] for [settings], with system bar icons that contrast with the theme it resolves to, whether GIFs
+     * move by themselves ([LocalAutoplay]), which power saving decides, and the wallpapers that color the chats' pages
+     * ([LocalChatWallpapers]).
      */
     @Composable
     private fun AppTheme(
@@ -452,7 +452,11 @@ class MainActivity : ComponentActivity() {
             val background = MaterialTheme.colorScheme.background
             LaunchedEffect(background) { window.setBackgroundDrawable(background.toArgb().toDrawable()) }
             val gifsMove by autoplay.collectAsStateWithLifecycle(initialValue = false)
-            CompositionLocalProvider(LocalAutoplay provides gifsMove, content = content)
+            CompositionLocalProvider(
+                LocalAutoplay provides gifsMove,
+                LocalChatWallpapers provides chatWallpapers,
+                content = content,
+            )
         }
     }
 
