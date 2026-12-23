@@ -14,6 +14,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.common.result.onSuccess
 import dev.kyralabs.pingogram.core.common.time.WallClock
+import dev.kyralabs.pingogram.core.domain.model.AutoDownloadRules
 import dev.kyralabs.pingogram.core.domain.model.ChatMediaPage
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.FileState
@@ -25,6 +26,7 @@ import dev.kyralabs.pingogram.core.domain.model.PowerSaving
 import dev.kyralabs.pingogram.core.domain.model.Video
 import dev.kyralabs.pingogram.core.domain.model.isRichMediaId
 import dev.kyralabs.pingogram.core.domain.model.richMediaMessageId
+import dev.kyralabs.pingogram.core.domain.repository.AutoDownloadPolicy
 import dev.kyralabs.pingogram.core.domain.repository.ChatMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
@@ -132,6 +134,7 @@ class MediaViewerViewModel internal constructor(
     sharedStorage: SharedStorageRepository,
     private val pictureInPicture: PictureInPictureVideos,
     powerSaving: Flow<PowerSaving> = flowOf(PowerSaving.None),
+    autoDownload: Flow<AutoDownloadRules>,
 ) : ViewModel() {
     @Inject
     constructor(
@@ -149,6 +152,7 @@ class MediaViewerViewModel internal constructor(
         sharedStorage: SharedStorageRepository,
         pictureInPicture: PictureInPictureVideos,
         powerSaving: PowerSavingPolicy,
+        autoDownload: AutoDownloadPolicy,
     ) : this(
         savedStateHandle.toRoute<MediaViewerRoute>(),
         savedStateHandle,
@@ -166,6 +170,7 @@ class MediaViewerViewModel internal constructor(
         sharedStorage,
         pictureInPicture,
         powerSaving.inEffect,
+        autoDownload.rules,
     )
 
     private val chatId = route.chatId
@@ -350,9 +355,7 @@ class MediaViewerViewModel internal constructor(
         viewModelScope.launch { mediaRepository.deletedMessages(chatId).collect(::onDeleted) }
         viewModelScope.launch { powerSaving.collect { playback.setAutoplay(!it.noAutoplay) } }
         viewModelScope.launch {
-            combine(viewer, files, heldLivePhoto, ::Triple).collect { (viewer, files, held) ->
-                focus(viewer, files, held)
-            }
+            combine(viewer, files, heldLivePhoto, autoDownload, ::focus).collect {}
         }
         val window = viewer.value.window
         if (window != null) afterFirstPage(window, viewer.value.currentId) else loadOpened(viewer.value.currentId)
@@ -722,6 +725,7 @@ class MediaViewerViewModel internal constructor(
         viewer: Viewer,
         files: ImmutableMap<Int, FileState>,
         heldLivePhoto: Long?,
+        rules: AutoDownloadRules,
     ) {
         val window = viewer.window
         val index = window?.indexOf(viewer.currentId) ?: -1
@@ -735,7 +739,7 @@ class MediaViewerViewModel internal constructor(
         val media = message.content.toViewerMedia()
         val target = media?.playTarget(message.id, files, livePhotoHeld = heldLivePhoto == message.id)
         downloads.focus(
-            window.messages.map { it.content.toViewerMedia()?.fileId ?: 0 },
+            window.messages.map { rules.pageFile(it.content.toViewerMedia()) },
             index,
             files,
             streamed = (target?.source as? PlaySource.Stream)?.fileId,

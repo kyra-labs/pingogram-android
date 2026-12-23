@@ -560,6 +560,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Image sizes: request the smallest TDLib `PhotoSize` ≥ the target view size; full size only in
   the viewer.
 - Prefetch only the next page of history and visible-row avatars; nothing speculative on mobile.
+- The media viewer downloads the shown item in full on any network: the user opened it. The item before and the
+  one after download ahead only where the automatic download rules in effect allow their kind and size (a photo
+  if photos, a video or GIF if videos and within the limit); one that is no longer allowed after a network change
+  stops. Until it is shown, such a neighbour's page shows what is on the device.
 - Expose TDLib network statistics in Settings → Data & Storage.
 
 ## 8. Storage & size

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.CreationExtras
+import dev.kyralabs.pingogram.core.domain.model.AutoDownloadRules
 import dev.kyralabs.pingogram.core.domain.model.PowerSaving
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
 import dev.kyralabs.pingogram.feature.media.pip.PictureInPictureVideos
@@ -41,6 +42,10 @@ abstract class MediaViewerViewModelHarness {
     internal val player = FakeVideoPlayer()
     protected val sharedStorage = FakeSharedStorageRepository()
     protected val powerSaving = MutableStateFlow(PowerSaving.None)
+
+    /** The automatic download rules in effect; every neighbour may download unless a test says otherwise. */
+    protected val autoDownload =
+        MutableStateFlow(AutoDownloadRules(photos = true, videos = true, videoSizeLimit = Long.MAX_VALUE))
     protected val pictureInPicture = PictureInPictureVideos()
 
     /** The view models the test made, cleared when it ends. */
@@ -83,6 +88,7 @@ abstract class MediaViewerViewModelHarness {
                 videoPlayer = player,
                 sharedStorage = sharedStorage,
                 powerSaving = powerSaving,
+                autoDownload = autoDownload,
                 pictureInPicture = pictureInPicture,
             )
         created += viewModel
