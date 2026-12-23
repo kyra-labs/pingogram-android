@@ -50,6 +50,7 @@ import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.preview.PingogramVariantPreviews
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
@@ -92,7 +93,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.search.SearchBottomBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.search.SearchTopBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.search.rememberSearchBack
 import dev.kyralabs.pingogram.feature.chat.ui.secret.SecretChatIntro
+import dev.kyralabs.pingogram.feature.chat.ui.translation.BubbleChanges
+import dev.kyralabs.pingogram.feature.chat.ui.translation.LocalBubbleChanges
 import dev.kyralabs.pingogram.feature.chat.ui.translation.TranslateBarSlot
+import dev.kyralabs.pingogram.feature.chat.ui.translation.holdPlace
+import dev.kyralabs.pingogram.feature.chat.ui.translation.rememberEntryIndex
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.RoundVideoPreview
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.VideoNotePermissionSheet
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordModeUiState
@@ -503,7 +508,10 @@ internal fun ChatBody(
 
                 is ChatContent.Content -> {
                     val pull = rememberNextChannelPull(nextChannel.takeIf { content.reachedEnd }, onEvent)
-                    CompositionLocalProvider(LocalChatGifs provides rememberChatGifs(listState, state.transfers)) {
+                    CompositionLocalProvider(
+                        LocalChatGifs provides rememberChatGifs(listState, state.transfers),
+                        LocalBubbleChanges provides remember(listState) { BubbleChanges(listState) },
+                    ) {
                         MessageList(
                             state.messageListParts(),
                             content,
@@ -558,9 +566,12 @@ private fun MessageList(
     val playback = parts.playback
     val checks = rememberRowChecks(parts.selectedIds)
     val jumpState = bubbleResources.jump
+    val changes = LocalBubbleChanges.current
     val motionScheme = MaterialTheme.motionScheme
     val spacing = MaterialTheme.spacing
     val showsNewerState = content.isLoadingNewer || content.newerError != null
+    val leadingEntries = if (showsNewerState) 1 else 0
+    val entryIndex = rememberEntryIndex(content.items, leadingEntries)
     // Read in layout, not here: the floating pinned bar's height is part of the top (FloatingTopPadding).
     val listPadding =
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
@@ -570,6 +581,7 @@ private fun MessageList(
                 modifier
                     .tracedMeasure(OpenChatTrace.MESSAGES_MEASURE)
                     .fillMaxSize()
+                    .then(if (changes != null) Modifier.holdPlace(changes, entryIndex) else Modifier)
                     .anchorPlacement(jumpState, listState, listPadding, margin = spacing.extraExtraLarge)
                     .hideUntilAnchored(content.anchor, content.items, jumpState)
                     .testTag(MESSAGE_LIST_TEST_TAG),
@@ -582,24 +594,19 @@ private fun MessageList(
             }
             items(content.items, key = { it.key }, contentType = { it.contentType }) { item ->
                 val top = item.topSpacing(spacing.small, spacing.extraSmall)
-                val itemModifier = Modifier.entry(this, motionScheme, top)
-                ChatItemRow(item, transfers, playback, bubbleResources, onEvent, itemModifier, checks)
-            }
-            val secretTitle = parts.secretTitle
-            if (secretTitle != null && content.reachedStart) {
-                item(key = SECRET_INTRO_KEY, contentType = SECRET_INTRO) {
-                    SecretChatIntro(
-                        name = secretTitle,
-                        modifier = Modifier.entry(this, motionScheme, spacing.small),
-                    )
+                // A box of its own: only it composes again as a bubble starts and ends changing, not the row.
+                Box(Modifier.entry(this, motionScheme, top, glides = changes?.areRunning != true)) {
+                    ChatItemRow(item, transfers, playback, bubbleResources, onEvent, checks = checks)
                 }
             }
+            val secretTitle = parts.secretTitle
+            if (secretTitle != null && content.reachedStart) secretIntro(secretTitle)
             if (content.isLoadingOlder || content.olderError != null) {
                 pagesState(OLDER_KEY, content.isLoadingOlder, content.olderError, R.string.chat_older_error, onEvent)
             }
         }
     }
-    FollowListAnchor(content, listState, jumpState, leadingEntries = if (showsNewerState) 1 else 0)
+    FollowListAnchor(content, listState, jumpState, leadingEntries)
     FollowNewestMessage(
         newestKey = content.items.firstOrNull()?.key,
         newestMessageKey = content.items.newestMessageKey(),
@@ -612,6 +619,12 @@ private fun MessageList(
     ReportSponsoredViews(content.items, listState, onEvent)
     ReportNearEnds(listState, onEvent)
 }
+
+/** What a secret chat with [name] says at its start. */
+private fun LazyListScope.secretIntro(name: UiText) =
+    item(key = SECRET_INTRO_KEY, contentType = SECRET_INTRO) {
+        SecretChatIntro(name, Modifier.entry(this, MaterialTheme.motionScheme, MaterialTheme.spacing.small))
+    }
 
 /**
  * The entry [key] with the state of older or newer pages ([PagesState]): loading, or [errorText] with a retry after

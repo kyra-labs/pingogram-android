@@ -81,7 +81,12 @@ import dev.kyralabs.pingogram.feature.chat.ui.rich.RichMessageBody
 import dev.kyralabs.pingogram.feature.chat.ui.rich.richActions
 import dev.kyralabs.pingogram.feature.chat.ui.suggested.suggestedPostActions
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.transcriptActions
+import dev.kyralabs.pingogram.feature.chat.ui.translation.BubbleTexts
+import dev.kyralabs.pingogram.feature.chat.ui.translation.LocalBubbleChanges
+import dev.kyralabs.pingogram.feature.chat.ui.translation.ShownMeta
+import dev.kyralabs.pingogram.feature.chat.ui.translation.clipChange
 import dev.kyralabs.pingogram.feature.chat.ui.translation.originalTextAction
+import dev.kyralabs.pingogram.feature.chat.ui.translation.rememberShownBubble
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlin.math.max
@@ -476,7 +481,7 @@ private fun PaddedBubble(
     uploads: ImmutableMap<Long, MessageUpload>,
     modifier: Modifier = Modifier,
 ) {
-    val textLayout = remember { TextLayoutHolder() }
+    val shown = rememberShownBubble(bubble, LocalBubbleChanges.current)
     Layout(
         contents =
             listOf(
@@ -498,14 +503,18 @@ private fun PaddedBubble(
                         )
                     }
                 },
-                { if (bubble.text.text.isNotEmpty()) BubbleText(bubble, style, resources, onEvent, textLayout) },
+                {
+                    BubbleTexts(shown) { text, layout, modifier ->
+                        BubbleText(text, style, resources, onEvent, layout, modifier)
+                    }
+                },
                 {
                     bubble.linkPreview?.let { BubbleLinkPreview(it, style.colors, resources.onLinkClick) }
                 },
-                { if (bubble.showsTime) BubbleMeta(bubble, style.colors) },
+                { ShownMeta(shown, bubble, style.colors) },
             ),
-        modifier = modifier.background(style.colors.container, shape),
-        measurePolicy = rememberTextBubbleMeasurePolicy(textLayout),
+        modifier = modifier.background(style.colors.container, shape).clipChange(shown),
+        measurePolicy = rememberTextBubbleMeasurePolicy(shown.textLayout, shown),
     )
 }
 
@@ -534,7 +543,7 @@ private fun MediaBubble(
     val captionless =
         bubble.text.text.isEmpty() && bubble.linkPreview == null && !bubble.content.showsNoteBelowMedia
     val mediaShape = remember(shape, hasHeader, captionless) { shape.mediaCorners(hasHeader, hasFooter = !captionless) }
-    val textLayout = remember { TextLayoutHolder() }
+    val shown = rememberShownBubble(bubble, LocalBubbleChanges.current)
     val placement = remember { MediaPlacement() }
     // A photo, video, GIF or album covers its place, which the container then leaves out; paid media keeps its note
     // there.
@@ -556,11 +565,15 @@ private fun MediaBubble(
                     )
                 },
                 { if (captionless && bubble.showsTime) OverlayMeta(bubble) },
-                { if (bubble.text.text.isNotEmpty()) BubbleText(bubble, style, resources, onEvent, textLayout) },
+                {
+                    BubbleTexts(shown) { text, layout, modifier ->
+                        BubbleText(text, style, resources, onEvent, layout, modifier)
+                    }
+                },
                 {
                     bubble.linkPreview?.let { BubbleLinkPreview(it, colors, resources.onLinkClick) }
                 },
-                { if (!captionless && bubble.showsTime) BubbleMeta(bubble, colors) },
+                { if (!captionless) ShownMeta(shown, bubble, colors) },
             ),
         modifier =
             modifier
@@ -571,8 +584,8 @@ private fun MediaBubble(
                     } else {
                         Modifier.background(colors.container, shape)
                     },
-                ),
-        measurePolicy = rememberMediaBubbleMeasurePolicy(textLayout, placement),
+                ).clipChange(shown),
+        measurePolicy = rememberMediaBubbleMeasurePolicy(shown.textLayout, placement, shown),
     )
 }
 
@@ -653,6 +666,7 @@ private fun BubbleText(
     resources: BubbleResources,
     onEvent: (ChatEvent) -> Unit,
     textLayout: TextLayoutHolder,
+    modifier: Modifier = Modifier,
 ) {
     val onSpoilerClick =
         remember(bubble.id, onEvent) { LinkInteractionListener { onEvent(ChatEvent.RevealSpoilers(bubble.id)) } }
@@ -691,7 +705,7 @@ private fun BubbleText(
             text = text,
             // Behind the text the blocks, then the custom emoji over it, in a layer of their own.
             modifier =
-                Modifier
+                modifier
                     .privacyCover(currentPrivacyCover())
                     .then(blocksModifier)
                     .customEmoji(customEmoji, blocks, tint)
@@ -703,7 +717,7 @@ private fun BubbleText(
     } else {
         Text(
             text = text,
-            modifier = Modifier.privacyCover(currentPrivacyCover()).linkTarget(textLayout),
+            modifier = modifier.privacyCover(currentPrivacyCover()).linkTarget(textLayout),
             color = style.colors.content,
             style = messageText,
             onTextLayout = { textLayout.result = it },

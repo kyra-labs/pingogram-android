@@ -429,6 +429,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   meta; a media bubble's media and overlay meta between its header and caption) with a measure policy remembered once
   per bubble, which measures every piece once, without intrinsics or subcomposition (`BubbleLayoutsTest`); the meta
   follows the text's last line from the text's cached `TextLayoutResult`.
+- A bubble's change to its translation or summary and back is read in the layout and draw phases (`feature:chat`
+  `BubbleMotion.kt`): both texts are measured once at their own constraints, and only the bubble's bounds, clip and
+  alphas change per frame. At rest, and for a bubble that scrolls into view, no animation is composed; a reply quote
+  is asked for its intrinsic width only during such a change.
 - Build what only screen readers need (a row's or bubble's spoken description, custom actions) inside
   the `semantics { }` block, which runs only when something reads the semantics tree, not in the
   composition of every item.

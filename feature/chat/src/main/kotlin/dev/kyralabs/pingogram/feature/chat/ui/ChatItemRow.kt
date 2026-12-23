@@ -72,18 +72,23 @@ internal fun ChatItemRow(
     }
 }
 
-/** An entry of the list: [top] above it, animating as the list changes on the [motionScheme]'s springs. */
+/**
+ * An entry of the list: [top] above it, animating as the list changes on the [motionScheme]'s springs. It [glides] to a
+ * new place, or while a bubble's size moves ([BubbleChanges.areRunning]) is where the list puts it in every frame, so
+ * the two never overlap.
+ */
 internal fun Modifier.entry(
     scope: LazyItemScope,
     motionScheme: MotionScheme,
     top: Dp,
+    glides: Boolean = true,
 ): Modifier =
     with(scope) {
         this@entry
             .padding(top = top)
             .animateItem(
                 fadeInSpec = motionScheme.defaultEffectsSpec(),
-                placementSpec = motionScheme.defaultSpatialSpec(),
+                placementSpec = if (glides) motionScheme.defaultSpatialSpec() else null,
                 fadeOutSpec = motionScheme.fastEffectsSpec(),
             )
     }

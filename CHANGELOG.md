@@ -53,6 +53,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   drawn thinner than the rest.
 - In right-to-left languages, skip buttons no longer flip, like other media controls, and the volume and call speaker
   icons now do.
+- A message changes smoothly to its translation or summary, and back to its own text.
 
 ### Fixed
 

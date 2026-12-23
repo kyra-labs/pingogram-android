@@ -19,11 +19,19 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.offset
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.feature.chat.ui.translation.BubbleFrame
+import dev.kyralabs.pingogram.feature.chat.ui.translation.BubbleMotion
+import dev.kyralabs.pingogram.feature.chat.ui.translation.LeavingLabelLayoutId
+import dev.kyralabs.pingogram.feature.chat.ui.translation.LeavingMetaLayoutId
+import dev.kyralabs.pingogram.feature.chat.ui.translation.ShownBubble
+import dev.kyralabs.pingogram.feature.chat.ui.translation.ShownMeta
+import dev.kyralabs.pingogram.feature.chat.ui.translation.TextWindow
 import kotlin.math.ceil
 import kotlin.math.max
 
 // The frames of a text bubble and of a media bubble as one custom layout each (`docs/PERFORMANCE.md` §4): every piece
-// is measured once, in one pass, with no nested rows, columns or boxes and no intrinsic measurements.
+// is measured once, in one pass, with no nested rows, columns or boxes and no intrinsic measurements (but for the reply
+// quote's own width while a change moves the bubble's).
 
 /**
  * The slots of a text bubble's layout ([rememberTextBubbleMeasurePolicy]), in the order of its `contents`: what goes
@@ -82,32 +90,40 @@ internal fun rememberBubbleSpacing(): BubbleSpacing {
  * The measure policy of a text bubble (padded content and text), its slots in [TextBubbleSlots] order: inside the
  * bubble's padding, from the top start, what goes above the text, then the text with the meta after its last line where
  * there is room for it ([textLayout]), else on a line of its own at the text's end; with a link preview, the text, the
- * preview and the meta each on its own line, the meta at the end. Each piece `gap` apart.
+ * preview and the meta each on its own line, the meta at the end. Each piece `gap` apart. While [shown] changes to or
+ * from a translation or a summary, it is on its way from its old layout to that one ([BubbleFrame]).
  */
 @Composable
-internal fun rememberTextBubbleMeasurePolicy(textLayout: TextLayoutHolder): MultiContentMeasurePolicy {
+internal fun rememberTextBubbleMeasurePolicy(
+    textLayout: TextLayoutHolder,
+    shown: ShownBubble? = null,
+): MultiContentMeasurePolicy {
     val spacing = rememberBubbleSpacing()
-    return remember(spacing, textLayout) { TextBubbleMeasurePolicy(spacing, textLayout) }
+    return remember(spacing, textLayout, shown) { TextBubbleMeasurePolicy(spacing, textLayout, shown) }
 }
 
 /**
  * The measure policy of a media bubble, its slots in [MediaBubbleSlots] order, as wide as its constraints (the
  * modifier gives it the media's width): the header in the bubble's padding, the media edge to edge with the overlay
  * meta's pill over its bottom end, then the caption in the bubble's padding, laid out as a text bubble's text
- * ([rememberTextBubbleMeasurePolicy]).
+ * ([rememberTextBubbleMeasurePolicy]), also while [shown] changes it.
  */
 @Composable
 internal fun rememberMediaBubbleMeasurePolicy(
     textLayout: TextLayoutHolder,
     placement: MediaPlacement,
+    shown: ShownBubble? = null,
 ): MultiContentMeasurePolicy {
     val spacing = rememberBubbleSpacing()
-    return remember(spacing, textLayout, placement) { MediaBubbleMeasurePolicy(spacing, textLayout, placement) }
+    return remember(spacing, textLayout, placement, shown) {
+        MediaBubbleMeasurePolicy(spacing, textLayout, placement, shown)
+    }
 }
 
 private class TextBubbleMeasurePolicy(
     private val spacing: BubbleSpacing,
     private val textLayout: TextLayoutHolder,
+    private val shown: ShownBubble?,
 ) : MultiContentMeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<List<Measurable>>,
@@ -116,19 +132,24 @@ private class TextBubbleMeasurePolicy(
         val horizontal = spacing.horizontal.roundToPx()
         val vertical = spacing.vertical.roundToPx()
         val inner = constraints.offset(-(2 * horizontal), -(2 * vertical)).copy(minWidth = 0, minHeight = 0)
+        val texts = measurables[TextBubbleSlots.TEXT]
+        val metas = measurables[TextBubbleSlots.META]
+        val leaving = LeavingPieces.measure(shown, texts, metas, inner)
         val section =
             measureBubbleSection(
                 above = measurables[TextBubbleSlots.ABOVE],
-                text = measurables[TextBubbleSlots.TEXT].firstOrNull(),
+                text = texts.lastOrNull(),
                 preview = measurables[TextBubbleSlots.PREVIEW].firstOrNull(),
-                meta = measurables[TextBubbleSlots.META].firstOrNull(),
+                meta = metas.shownMeta(),
                 constraints = inner,
                 spacing = spacing,
                 textLayout = textLayout,
+                quoteWidth = shown?.widthOnTheWay()?.minus(2 * horizontal),
             )
         val width = constraints.constrainWidth(section.width + 2 * horizontal)
         val height = constraints.constrainHeight(section.height + 2 * vertical)
-        return layout(width, height) { section.place(this, horizontal, vertical) }
+        val moving = MovingSection(section, leaving, shown, horizontal, vertical, vertical, width, height)
+        return layout(moving.frame.width, moving.frame.height) { moving.place(this) }
     }
 }
 
@@ -136,6 +157,7 @@ private class MediaBubbleMeasurePolicy(
     private val spacing: BubbleSpacing,
     private val textLayout: TextLayoutHolder,
     private val placement: MediaPlacement,
+    private val shown: ShownBubble?,
 ) : MultiContentMeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<List<Measurable>>,
@@ -146,33 +168,144 @@ private class MediaBubbleMeasurePolicy(
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val padded = loose.offset(-(2 * horizontal), -(2 * vertical))
         val media = MediaWithMeta.measure(measurables, loose, vertical)
-        val text = measurables[MediaBubbleSlots.TEXT].firstOrNull()
-        val preview = measurables[MediaBubbleSlots.PREVIEW].firstOrNull()
-        val meta = measurables[MediaBubbleSlots.META].firstOrNull()
-        val caption =
-            if (text != null || preview != null || meta != null) {
-                measureBubbleSection(emptyList(), text, preview, meta, padded, spacing, textLayout)
-            } else {
-                null
-            }
+        val caption = measureCaption(measurables, padded)
         val mediaInnerWidth = max((media.width - 2 * horizontal).coerceAtLeast(0), caption?.width ?: 0)
         val header =
             measurables[MediaBubbleSlots.HEADER].takeIf { it.isNotEmpty() }?.let {
                 measureBubbleSection(it, null, null, null, padded, spacing, textLayout, quoteCapWidth = mediaInnerWidth)
             }
-        val headerHeight = header?.let { it.height + 2 * vertical } ?: 0
-        val captionHeight = caption?.let { it.height + 2 * vertical } ?: 0
-        val headerWidth = header?.let { it.width + 2 * horizontal } ?: 0
-        val captionWidth = caption?.let { it.width + 2 * horizontal } ?: 0
-        val contentWidth = maxOf(headerWidth, media.width, captionWidth)
+        val headerHeight = header.outerHeight(vertical)
+        val contentWidth = maxOf(header.outerWidth(horizontal), media.width, caption.outerWidth(horizontal))
         val width = constraints.constrainWidth(contentWidth)
-        val height = constraints.constrainHeight(headerHeight + media.height + captionHeight)
-        placement.rect = media.mediaRect(width, headerHeight, ltr = layoutDirection == LayoutDirection.Ltr)
-        return layout(width, height) {
+        val height = constraints.constrainHeight(headerHeight + media.height + caption.outerHeight(vertical))
+        val moving =
+            caption?.let {
+                val top = headerHeight + media.height + vertical
+                val leaving = measureLeaving(measurables, padded)
+                MovingSection(it, leaving, shown, horizontal, top, vertical, width, height)
+            }
+        val frame = moving?.frame ?: BubbleFrame(width, height)
+        placement.rect = media.mediaRect(frame.width, headerHeight, ltr = layoutDirection == LayoutDirection.Ltr)
+        return layout(frame.width, frame.height) {
             header?.place(this, horizontal, vertical)
             media.place(this, headerHeight)
-            caption?.place(this, horizontal, headerHeight + media.height + vertical)
+            moving?.place(this)
         }
+    }
+
+    /** The text, the link preview and the meta below the media; null without any. */
+    private fun MeasureScope.measureCaption(
+        measurables: List<List<Measurable>>,
+        constraints: Constraints,
+    ): BubbleSection? {
+        val text = measurables[MediaBubbleSlots.TEXT].lastOrNull()
+        val preview = measurables[MediaBubbleSlots.PREVIEW].firstOrNull()
+        val meta = measurables[MediaBubbleSlots.META].shownMeta()
+        if (text == null && preview == null && meta == null) return null
+        return measureBubbleSection(emptyList(), text, preview, meta, constraints, spacing, textLayout)
+    }
+
+    private fun measureLeaving(
+        measurables: List<List<Measurable>>,
+        constraints: Constraints,
+    ) = LeavingPieces.measure(
+        shown,
+        measurables[MediaBubbleSlots.TEXT],
+        measurables[MediaBubbleSlots.META],
+        constraints,
+    )
+
+    private fun BubbleSection?.outerWidth(padding: Int) = if (this == null) 0 else width + 2 * padding
+
+    private fun BubbleSection?.outerHeight(padding: Int) = if (this == null) 0 else height + 2 * padding
+}
+
+/** The meta a bubble shows, among those of its meta's slot: not what fades out over it ([ShownMeta]). */
+private fun List<Measurable>.shownMeta(): Measurable? =
+    firstOrNull { it.layoutId !== LeavingMetaLayoutId && it.layoutId !== LeavingLabelLayoutId }
+
+/**
+ * What fades out in a bubble whose text changes ([BubbleMotion]): the texts before the one it shows, each measured as
+ * it was, so none is laid out again, its whole [meta] where the bubble has none anymore, and the meta's labels.
+ */
+private class LeavingPieces(
+    private val texts: List<Placeable>,
+    private val labels: List<Placeable>,
+    val meta: Placeable?,
+) {
+    /** The texts where the shown one starts, at [x], [textTop]; the labels where the meta starts, [inset] up. */
+    fun place(
+        scope: Placeable.PlacementScope,
+        x: Int,
+        textTop: Int,
+        frame: BubbleFrame,
+        inset: Int,
+    ) = with(scope) {
+        val bottom = frame.labelBottom - inset
+        texts.forEach { it.placeRelative(x, textTop) }
+        meta?.placeRelative(frame.metaEnd - meta.width, bottom - meta.height)
+        labels.forEach { it.placeRelative(frame.metaEnd - frame.metaWidth, bottom - it.height) }
+    }
+
+    companion object {
+        fun measure(
+            shown: ShownBubble?,
+            texts: List<Measurable>,
+            metas: List<Measurable>,
+            constraints: Constraints,
+        ): LeavingPieces? =
+            shown?.motion?.let {
+                LeavingPieces(
+                    texts = texts.dropLast(1).map { it.measure(constraints) },
+                    labels = metas.filter { it.layoutId === LeavingLabelLayoutId }.map { it.measure(constraints) },
+                    meta = metas.find { it.layoutId === LeavingMetaLayoutId }?.measure(constraints),
+                )
+            }
+    }
+}
+
+/**
+ * The [section] with a bubble's text at [x], [y] in it, [inset] from its bottom, and what fades out over it
+ * ([leaving]). The bubble is [width] by [height] at rest; while [shown] changes, [frame] is on its way there, and the
+ * link preview and the meta go with it.
+ */
+@Suppress("LongParameterList") // The section, what changes in it, its place and its bubble's size.
+private class MovingSection(
+    private val section: BubbleSection,
+    private val leaving: LeavingPieces?,
+    shown: ShownBubble?,
+    private val x: Int,
+    private val y: Int,
+    private val inset: Int,
+    width: Int,
+    height: Int,
+) {
+    private val natural = section.frame(x, y, width, height)
+
+    /** The bubble's frame now. */
+    val frame = shown?.layOut(natural) ?: natural
+
+    init {
+        shown?.motion?.let { it.window = window(it) }
+    }
+
+    /** What the texts show through: not the part of the meta that moves over them. */
+    private fun window(motion: BubbleMotion): TextWindow {
+        val metaHeight = leaving?.meta?.height ?: section.metaHeight
+        val slidingWidth = motion.slidingWidth
+        return TextWindow(
+            width = frame.width,
+            bottom = if (natural.previewTop == BubbleFrame.NONE) frame.height else frame.previewTop,
+            start = x,
+            top = y + section.textTop,
+            metaStart = if (slidingWidth > 0) frame.metaEnd - slidingWidth else frame.width,
+            metaTop = frame.metaBottom - inset - metaHeight,
+        )
+    }
+
+    fun place(scope: Placeable.PlacementScope) {
+        leaving?.place(scope, x, y + section.textTop, frame, inset)
+        section.place(scope, x, y, frame, natural)
     }
 }
 
@@ -248,6 +381,15 @@ private class BubbleSection(
     private val ys = IntArray(capacity)
     private val atEnd = BooleanArray(capacity)
     private var lines = 0
+    private var previewIndex = NONE
+    private var metaIndex = NONE
+
+    /** The top of the text, or of where it would be: what goes above it ends there. */
+    var textTop = 0
+        private set
+
+    /** How tall the meta is, which is at the bottom; 0 without one. */
+    val metaHeight: Int get() = placeables.getOrNull(metaIndex)?.height ?: 0
 
     /** As wide as its widest line. */
     var width = 0
@@ -302,7 +444,9 @@ private class BubbleSection(
     ) {
         val size = textWithMetaSize(text, meta, maxWidth, layoutDirection, textLayout)
         val top = line(size.width, size.height)
+        textTop = top
         add(text, 0, top)
+        metaIndex = placeables.size
         add(meta, size.width - meta.width, top + size.height - meta.height)
     }
 
@@ -316,9 +460,18 @@ private class BubbleSection(
         if (body.text != null && body.preview == null && body.meta != null) {
             addTextWithMeta(body.text, body.meta, maxWidth, layoutDirection, textLayout)
         } else {
-            body.text?.let { addLine(it) }
-            body.preview?.let { addLine(it) }
-            body.meta?.let { addLine(it, atEnd = true) }
+            body.text?.let {
+                addLine(it)
+                textTop = ys[placeables.lastIndex]
+            }
+            body.preview?.let {
+                previewIndex = placeables.size
+                addLine(it)
+            }
+            body.meta?.let {
+                metaIndex = placeables.size
+                addLine(it, atEnd = true)
+            }
         }
     }
 
@@ -351,16 +504,53 @@ private class BubbleSection(
         )
     }
 
+    /**
+     * Puts the section at [x], [y] in its bubble, which is laid out as [frame] on its way to [natural]: the link
+     * preview and the meta are where the frame has them, and at rest, without either frame, where they are here.
+     */
     fun place(
         scope: Placeable.PlacementScope,
         x: Int,
         y: Int,
+        frame: BubbleFrame? = null,
+        natural: BubbleFrame? = null,
     ) = with(scope) {
+        val moves = frame != null && natural != null && frame != natural
         // From the start; placeRelative mirrors the pieces in right-to-left layouts.
         placeables.forEachIndexed { index, placeable ->
-            val start = if (atEnd[index]) width - placeable.width else xs[index]
-            placeable.placeRelative(x + start, y + ys[index])
+            var left = x + start(index)
+            var top = y + ys[index]
+            if (moves && index == metaIndex) {
+                left += frame.metaEnd - natural.metaEnd
+                top += frame.metaBottom - natural.height
+            } else if (moves && index == previewIndex) {
+                top += frame.previewTop - natural.previewTop
+            }
+            placeable.placeRelative(left, top)
         }
+    }
+
+    private fun start(index: Int) = if (atEnd[index]) width - placeables[index].width else xs[index]
+
+    /** A bubble [bubbleWidth] by [bubbleHeight] with this section at [x], [y], at rest. */
+    fun frame(
+        x: Int,
+        y: Int,
+        bubbleWidth: Int,
+        bubbleHeight: Int,
+    ): BubbleFrame {
+        val meta = placeables.getOrNull(metaIndex)
+        return BubbleFrame(
+            width = bubbleWidth,
+            height = bubbleHeight,
+            previewTop = if (previewIndex == NONE) NONE else y + ys[previewIndex],
+            metaEnd = meta?.let { x + start(metaIndex) + it.width } ?: NONE,
+            metaWidth = meta?.width ?: NONE,
+        )
+    }
+
+    private companion object {
+        const val NONE = BubbleFrame.NONE
     }
 }
 
@@ -387,6 +577,7 @@ private const val SECTION_BODY_PIECES = 3
  * When [above] includes a reply quote ([ReplyQuoteLayoutId]), the other pieces are measured first so the quote can be
  * measured once at least as wide as the rest of the bubble: up to `constraints.maxWidth` in a text bubble (so a long
  * quote widens the bubble as usual), or capped to [quoteCapWidth] in a media bubble (so it never widens the photo).
+ * While the bubble's width moves, the quote is as wide as the bubble is now ([quoteWidth]).
  */
 @Suppress("LongParameterList") // The section's four slots, its constraints, spacing, text layout and media cap.
 private fun MeasureScope.measureBubbleSection(
@@ -398,6 +589,7 @@ private fun MeasureScope.measureBubbleSection(
     spacing: BubbleSpacing,
     textLayout: TextLayoutHolder,
     quoteCapWidth: Int? = null,
+    quoteWidth: Int? = null,
 ): BubbleSection {
     val section =
         BubbleSection(above.size + SECTION_BODY_PIECES, spacing.gap.roundToPx(), spacing.metaGap.roundToPx())
@@ -408,32 +600,56 @@ private fun MeasureScope.measureBubbleSection(
         section.addBody(body, constraints.maxWidth, layoutDirection, textLayout)
         return section
     }
-    val otherAbove = arrayOfNulls<Placeable>(above.size)
-    var otherWidth = quoteCapWidth ?: 0
+    val others = arrayOfNulls<Placeable>(above.size)
+    var othersWidth = quoteCapWidth ?: 0
     for (index in above.indices) {
         if (index != quoteIndex) {
             val measured = above[index].measure(constraints)
-            otherAbove[index] = measured
-            otherWidth = max(otherWidth, measured.width)
+            others[index] = measured
+            othersWidth = max(othersWidth, measured.width)
         }
     }
     val body = MeasuredBody(text?.measure(constraints), preview?.measure(constraints), meta?.measure(constraints))
-    otherWidth = max(otherWidth, section.bodyWidth(body, constraints.maxWidth, layoutDirection, textLayout))
-    val minWidth = otherWidth.coerceAtMost(constraints.maxWidth)
-    val maxWidth = quoteCapWidth?.coerceAtMost(constraints.maxWidth) ?: constraints.maxWidth
-    val quoteConstraints =
-        if (minWidth > 0 || quoteCapWidth != null) {
-            constraints.copy(minWidth = minWidth.coerceAtMost(maxWidth), maxWidth = maxWidth)
-        } else {
-            constraints
-        }
-    otherAbove[quoteIndex] = above[quoteIndex].measure(quoteConstraints)
-    for (index in otherAbove.indices) {
-        otherAbove[index]?.let { section.addLine(it) }
+    othersWidth = max(othersWidth, section.bodyWidth(body, constraints.maxWidth, layoutDirection, textLayout))
+    val quote = MeasuredQuote.measure(above[quoteIndex], constraints, othersWidth, quoteCapWidth, quoteWidth)
+    for (other in others) {
+        if (other == null) section.addQuote(quote) else section.addLine(other)
     }
     section.addBody(body, constraints.maxWidth, layoutDirection, textLayout)
     return section
 }
+
+/** A reply quote, measured, and how wide its line is: more or less than the [quote] while the bubble's width moves. */
+private class MeasuredQuote(
+    val quote: Placeable,
+    val lineWidth: Int,
+) {
+    companion object {
+        /**
+         * [quote] at least as wide as the pieces around it ([othersWidth]), and up to [capWidth] where it is given;
+         * at [widthNow] while the bubble's width moves, its line as wide as it will be then.
+         */
+        fun measure(
+            quote: Measurable,
+            constraints: Constraints,
+            othersWidth: Int,
+            capWidth: Int?,
+            widthNow: Int?,
+        ): MeasuredQuote {
+            val maxWidth = capWidth?.coerceAtMost(constraints.maxWidth) ?: constraints.maxWidth
+            val atRest = constraints.copy(minWidth = othersWidth.coerceAtMost(maxWidth), maxWidth = maxWidth)
+            if (widthNow == null) return quote.measure(atRest).let { MeasuredQuote(it, it.width) }
+            return MeasuredQuote(
+                quote = quote.measure(Constraints.fixedWidth(widthNow.coerceIn(0, constraints.maxWidth))),
+                // Where it is going, without measuring it twice.
+                lineWidth = atRest.constrainWidth(quote.maxIntrinsicWidth(Constraints.Infinity)),
+            )
+        }
+    }
+}
+
+private fun BubbleSection.addQuote(quote: MeasuredQuote) =
+    add(quote.quote, 0, line(quote.lineWidth, quote.quote.height))
 
 /**
  * A bubble text's latest layout, which its `onTextLayout` keeps and the bubble's layout reads right after measuring

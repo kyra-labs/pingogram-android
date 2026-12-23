@@ -64,13 +64,16 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * and "Daily" after the repeat symbol where it repeats), "edited", a reminder ([ReminderChip]), the time ("When
  * online" for a message that waits for the other user), and the state of an outgoing message, in `labelSmall` with
  * tabular figures; a failed message's state is its [NotSentLabel] instead. Shown where [ChatItem.Bubble.showsTime]
- * says, which a translated bubble always does.
+ * says, which a translated bubble always does. [labelModifier] goes on the translation's symbol and its label, and
+ * [labelTextModifier] on the label alone.
  */
 @Composable
 internal fun BubbleMeta(
     bubble: ChatItem.Bubble,
     colors: BubbleColors,
     modifier: Modifier = Modifier,
+    labelModifier: Modifier = Modifier,
+    labelTextModifier: Modifier = Modifier,
 ) {
     MetaRow(
         bubble = bubble,
@@ -78,6 +81,8 @@ internal fun BubbleMeta(
         statusTint = { it.tint(colors) },
         chipColors = ChipColors(colors.block, colors.accent),
         modifier = modifier,
+        labelModifier = labelModifier,
+        labelTextModifier = labelTextModifier,
     )
 }
 
@@ -129,6 +134,8 @@ private fun MetaRow(
     statusTint: @Composable (OutgoingStatus) -> Color,
     chipColors: ChipColors,
     modifier: Modifier = Modifier,
+    labelModifier: Modifier = Modifier,
+    labelTextModifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier,
@@ -136,7 +143,7 @@ private fun MetaRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val style = MaterialTheme.typography.labelSmall
-        bubble.translation?.let { TranslationMark(it, color, style) }
+        bubble.translation?.let { TranslationMark(it, color, style, labelModifier, labelTextModifier) }
         bubble.selfDestructSeconds?.let { SelfDestructTimer(it, color, style) }
         bubble.schedule?.let { ScheduleMark(it, color, style) }
         // The views of a channel post, after the visibility symbol (docs/DESIGN_SYSTEM.md §13.7).
@@ -162,12 +169,14 @@ private fun MetaRow(
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RowScope.TranslationMark(
+internal fun RowScope.TranslationMark(
     translation: BubbleTranslation,
     color: Color,
     style: TextStyle,
+    modifier: Modifier = Modifier,
+    textModifier: Modifier = Modifier,
 ) {
-    val iconModifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall)
+    val iconModifier = modifier.size(MaterialTheme.sizes.inlineIconSmall)
     if (translation.isPending) {
         PausableLoadingIndicator(modifier = iconModifier, color = color)
     } else {
@@ -176,7 +185,7 @@ private fun RowScope.TranslationMark(
     }
     Text(
         text = translationLabel(LocalResources.current, translation, LocalConfiguration.current.locales[0]),
-        modifier = Modifier.weight(1f, fill = false),
+        modifier = modifier.weight(1f, fill = false).then(textModifier),
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
