@@ -9,15 +9,18 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibSearchRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
 import dev.kyralabs.pingogram.core.domain.model.PrivacyExceptionSide
 import dev.kyralabs.pingogram.core.domain.model.PrivacySetting
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import dev.kyralabs.pingogram.core.navigation.PrivacyExceptionsRoute
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.settings.ui.FakeChatPages
+import dev.kyralabs.pingogram.feature.settings.ui.PickerSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -43,6 +46,7 @@ import org.junit.jupiter.api.Test
 class PrivacyExceptionsViewModelTest {
     private val client = FakeTdlibClient(AuthState.Ready)
     private val savedState = SavedStateHandle()
+    private val chatLock = FakeChatLockRepository()
 
     private val ada = TdApiFixtures.user(id = 5, firstName = "Ada")
     private val grace = TdApiFixtures.user(id = 6, firstName = "Grace")
@@ -78,6 +82,7 @@ class PrivacyExceptionsViewModelTest {
     private suspend fun TestScope.viewModel(
         side: PrivacyExceptionSide = PrivacyExceptionSide.Never,
         handle: SavedStateHandle = savedState,
+        chatLock: ChatLockRepository = this@PrivacyExceptionsViewModelTest.chatLock,
     ): PrivacyExceptionsViewModel {
         val loaded = listOf(adaChat, graceChat, team, news, saved)
         FakeChatPages(client, backgroundScope, main = listOf(club), archive = listOf(attic), loaded = loaded)
@@ -92,9 +97,8 @@ class PrivacyExceptionsViewModelTest {
             route = PrivacyExceptionsRoute(PrivacySetting.LastSeen.name, side == PrivacyExceptionSide.Always),
             savedStateHandle = handle,
             privacyRepository = TdlibPrivacyRepository(client, backgroundScope),
-            chatRepository = chats,
             userRepository = users,
-            searchRepository = TdlibSearchRepository(client, chats, users),
+            pickerSources = PickerSources(chats, TdlibSearchRepository(client, chats, users), chatLock),
         ).also {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.pickerState.collect {} }
             // A restored query is searched once it rests.
@@ -237,6 +241,51 @@ class PrivacyExceptionsViewModelTest {
                     .candidates
                     .first()
             assertEquals(ExceptionKey(7, false) to false, linus.entry.key to linus.selected)
+        }
+
+    @Test
+    fun `locked chats are offered neither by scrolling, nor by search, nor picked, until they are open`() =
+        runTest {
+            answerRules(
+                TdApi.UserPrivacySettingRuleRestrictUsers(longArrayOf(5, 7)),
+                TdApi.UserPrivacySettingRuleAllowAll(),
+            )
+            // Ada and Linus are on this side; Linus' chat is one TDLib has not announced.
+            chatLock.lock(setOf(5, 7, -100, -400))
+            val viewModel = viewModel()
+
+            send(viewModel, PrivacyExceptionsEvent.OpenPicker)
+            repeat(2) { send(viewModel, PrivacyExceptionsEvent.LoadMoreChats) }
+            assertEquals(listOf(6L, -300L), viewModel.offered)
+            listOf("ada", "linus", "team", "attic").forEach {
+                send(viewModel, PrivacyExceptionsEvent.PickerQueryChanged(it))
+                assertEquals(emptyList<Long>(), viewModel.offered)
+            }
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf(-400L), viewModel.offered)
+            send(viewModel, PrivacyExceptionsEvent.PickerQueryChanged(""))
+            assertEquals(setOf(5L, 6L, 7L, -100L, -300L, -400L), viewModel.offered.toSet())
+        }
+
+    @Test
+    fun `the picker offers no one until the locked chats are known, and closing it keeps them`() =
+        runTest {
+            val chatLock = FakeChatLockRepository(known = false)
+            val viewModel = viewModel(chatLock = chatLock)
+
+            send(viewModel, PrivacyExceptionsEvent.OpenPicker)
+            assertEquals(emptyList<Long>(), viewModel.offered)
+
+            chatLock.lock(setOf(5))
+            send(viewModel, PrivacyExceptionsEvent.TogglePicked(ExceptionKey(6, false)))
+            assertEquals(listOf(6L, -100L), viewModel.offered)
+            send(viewModel, PrivacyExceptionsEvent.ClosePicker)
+            assertArrayEquals(
+                longArrayOf(5, 6),
+                (sentRules().first() as TdApi.UserPrivacySettingRuleRestrictUsers).userIds,
+            )
         }
 
     @Test

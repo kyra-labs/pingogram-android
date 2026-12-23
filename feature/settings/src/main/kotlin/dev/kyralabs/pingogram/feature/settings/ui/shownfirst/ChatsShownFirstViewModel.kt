@@ -10,11 +10,10 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
-import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatsShownFirstRepository
-import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
 import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
+import dev.kyralabs.pingogram.feature.settings.ui.PickerSources
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -113,7 +112,8 @@ sealed interface ChatsShownFirstEffect {
  * Settings → Appearance → Chats → "Chats shown first": the chats the forward and share sheets offer first, after Saved
  * Messages ([ChatsShownFirstRepository], at most [ChatsShownFirstRepository.MAX]). Their names come from TDLib's chats,
  * as they change; a chat TDLib no longer knows is left out until it is again. "Add a chat" opens a picker of the main
- * chat list's chats ([PickableChats]), which takes as many as there are places left; closing it adds them at the end.
+ * chat list's chats ([PickableChats]; locked ones only while they are open), which takes as many as there are places
+ * left; closing it adds them at the end.
  * Each change is saved at once. Whether the picker is open, its query and its picks survive process death in the
  * [SavedStateHandle].
  */
@@ -124,8 +124,7 @@ class ChatsShownFirstViewModel
     constructor(
         private val savedStateHandle: SavedStateHandle,
         private val shownFirst: ChatsShownFirstRepository,
-        chatRepository: ChatRepository,
-        searchRepository: SearchRepository,
+        pickerSources: PickerSources,
     ) : ViewModel() {
         private val saving = MutableStateFlow(false)
         private val picker = MutableStateFlow(savedPicker())
@@ -143,7 +142,7 @@ class ChatsShownFirstViewModel
                 if (ids.isEmpty()) {
                     flowOf(emptyList())
                 } else {
-                    combine(ids.map(chatRepository::chat)) { chats -> chats.filterNotNull() }
+                    combine(ids.map(pickerSources.chats::chat)) { chats -> chats.filterNotNull() }
                 }
             }
 
@@ -162,8 +161,8 @@ class ChatsShownFirstViewModel
 
         private val pickable =
             PickableChats(
-                chats = chatRepository,
-                search = searchRepository,
+                chats = pickerSources.chats,
+                search = pickerSources.search,
                 query = picker.map { it?.query.orEmpty() },
                 scope = viewModelScope,
                 lists = listOf(ChatListType.Main),
@@ -172,7 +171,7 @@ class ChatsShownFirstViewModel
         val pickerState: StateFlow<ShownFirstPickerUiState?> =
             combine(
                 picker,
-                pickable.offeredWith(picker.map { it?.picked }),
+                pickable.offeredWith(picker.map { it?.picked }, pickerSources.chatLock.hiddenChatIds),
                 shownFirst.chatIds,
             ) { draft, offered, shown ->
                 draft?.let { pickerStateOf(it, offered, shown) }

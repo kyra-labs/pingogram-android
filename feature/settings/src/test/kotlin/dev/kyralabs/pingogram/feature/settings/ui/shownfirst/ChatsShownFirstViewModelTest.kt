@@ -8,10 +8,12 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibSearchRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
 import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import dev.kyralabs.pingogram.core.tdlib.AuthState
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatsShownFirstRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.feature.settings.ui.FakeChatPages
+import dev.kyralabs.pingogram.feature.settings.ui.PickerSources
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +40,7 @@ import org.junit.jupiter.api.Test
 class ChatsShownFirstViewModelTest {
     private val client = FakeTdlibClient(AuthState.Ready)
     private val savedState = SavedStateHandle()
+    private val chatLock = FakeChatLockRepository()
     private val club = TdApiFixtures.chat(id = -300, type = TdApi.ChatTypeBasicGroup(3), title = "Book club")
     private val attic = TdApiFixtures.chat(id = -400, type = TdApi.ChatTypeBasicGroup(4), title = "Attic")
     private val shownFirst = FakeChatsShownFirstRepository(listOf(TEAM, ADA))
@@ -65,7 +68,7 @@ class ChatsShownFirstViewModelTest {
         loaded.forEach { client.emit(TdApiFixtures.updateNewChat(it)) }
         runCurrent()
         val search = TdlibSearchRepository(client, chats, TdlibUserRepository(client, backgroundScope))
-        return ChatsShownFirstViewModel(handle, shownFirst, chats, search).also {
+        return ChatsShownFirstViewModel(handle, shownFirst, PickerSources(chats, search, chatLock)).also {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.uiState.collect {} }
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.pickerState.collect {} }
             // A restored query is searched once it rests.
@@ -158,6 +161,29 @@ class ChatsShownFirstViewModelTest {
 
             send(viewModel, ChatsShownFirstEvent.PickerQueryChanged(""))
             repeat(3) { send(viewModel, ChatsShownFirstEvent.LoadMoreChats) }
+            assertEquals(listOf(GRACE, ALAN, CHARLES, KATHERINE, -300L), viewModel.offered)
+        }
+
+    @Test
+    fun `a locked chat is offered neither by scrolling, nor by search, nor picked, until the locked chats are open`() =
+        runTest {
+            chatLock.setUnlocked(true)
+            chatLock.lock(setOf(GRACE, ALAN, -300L))
+            val viewModel = viewModel()
+            send(viewModel, ChatsShownFirstEvent.OpenPicker, ChatsShownFirstEvent.TogglePicked(GRACE))
+
+            chatLock.setUnlocked(false)
+            repeat(3) { send(viewModel, ChatsShownFirstEvent.LoadMoreChats) }
+            assertEquals(listOf(CHARLES, KATHERINE), viewModel.offered)
+            listOf("grace", "alan", "club").forEach {
+                send(viewModel, ChatsShownFirstEvent.PickerQueryChanged(it))
+                assertEquals(emptyList<Long>(), viewModel.offered)
+            }
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf(-300L), viewModel.offered)
+            send(viewModel, ChatsShownFirstEvent.PickerQueryChanged(""))
             assertEquals(listOf(GRACE, ALAN, CHARLES, KATHERINE, -300L), viewModel.offered)
         }
 
