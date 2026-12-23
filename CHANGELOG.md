@@ -54,6 +54,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- The media viewer no longer downloads the videos next to the one you opened on mobile data, while roaming or with
+  Data Saver on: nearby photos and videos follow your automatic download settings.
 - After Translate, Show original, Summarize, Show full text or a poll's statistics in a message's menu, the conversation
   takes your next tap again; before, the menu's invisible backdrop stayed over it. In the pinned messages list, a
   sticker's set opens from the menu.
