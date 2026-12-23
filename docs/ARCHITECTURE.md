@@ -300,10 +300,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `DomainError.ChatFolderFull`), for "Add to folder" in the chat list's selection mode (FR-L8): `feature:chats`'
   `AddToFolderViewModel`, apart from the list's view model and shared by the Chats tab and the archive, whose "Undo"
   edits the folder (`editChatFolder`), as TDLib has no request that takes a chat out. `feature:settings`' Chat folders
-  page (`ChatFoldersRoute`, `ChatFoldersViewModel`: each folder read again whenever the folders change, a dragged order shown at once and taken
-  back when Telegram refuses it) opens the editor (`ChatFolderEditRoute(folderId)`, `ChatFolderEditViewModel`: the
-  draft in saved state; what it does not show, the pinned chats, the tag's color and a title's custom emoji, kept
-  from the folder as Telegram has it; the picker's chats from the main list, filtered on the device).
+  page (`ChatFoldersRoute`, `ChatFoldersViewModel`: each folder read again whenever the folders change, a dragged order
+  shown at once and taken back when Telegram refuses it) opens the editor (`ChatFolderEditRoute(folderId)`,
+  `ChatFolderEditViewModel`: the draft in saved state; what it does not show, the pinned chats, the tag's color and a
+  title's custom emoji, kept from the folder as Telegram has it; the picker's chats from the main list, filtered on the
+  device).
   `tg://settings/folders` opens the page. A shared folder's link (`t.me/addlist/…`, `LinkTarget.ChatFolderInvite`)
   opens `ChatFolderInviteRoute(inviteLink)`, a dialog destination like the join sheet (`chatFolderInviteSheet`,
   registered in `:app`'s `NavHost`, `FolderInviteViewModel`), which checks the link (only reading) and adds the folder
