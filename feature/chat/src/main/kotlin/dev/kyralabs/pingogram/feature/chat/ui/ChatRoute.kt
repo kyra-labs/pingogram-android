@@ -40,14 +40,11 @@ import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
 import dev.kyralabs.pingogram.core.ui.sticker.rememberCustomEmojiRenderer
 import dev.kyralabs.pingogram.core.ui.text.IncognitoKeyboard
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
-import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
-import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
 import dev.kyralabs.pingogram.core.ui.transition.LocalSharedMediaShapes
-import dev.kyralabs.pingogram.core.ui.wallpaper.PhotoSeedEffect
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.actionbar.ChatActionBarHost
 import dev.kyralabs.pingogram.feature.chat.ui.actionbar.ChatActionBarViewModel
@@ -91,6 +88,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.listen.withListen
 import dev.kyralabs.pingogram.feature.chat.ui.location.ShareLocationEvent
 import dev.kyralabs.pingogram.feature.chat.ui.location.ShareLocationViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.location.rememberLocationInputs
+import dev.kyralabs.pingogram.feature.chat.ui.menu.ChatMenuHost
 import dev.kyralabs.pingogram.feature.chat.ui.menu.ChatMenuViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.menu.LocalChatMenuEnd
 import dev.kyralabs.pingogram.feature.chat.ui.menu.rememberChatMenu
@@ -114,8 +112,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.transcription.transcriptionNotice
 import dev.kyralabs.pingogram.feature.chat.ui.translation.failureNotice
 import dev.kyralabs.pingogram.feature.chat.ui.voice.voiceNoticeText
 import dev.kyralabs.pingogram.feature.chat.ui.voice.voiceStartOrAsk
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ChatWallpaperViewModel
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
+import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationColors
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackEvent
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackViewModel
 import kotlinx.coroutines.Job
@@ -219,10 +216,6 @@ internal fun ConversationRoute(
             it.create(chatId)
         }
     val keywordMatchViewModel = keywordMatchViewModel(chatId, messageId, topic)
-    val wallpaperViewModel: ChatWallpaperViewModel =
-        hiltViewModel<ChatWallpaperViewModel, ChatWallpaperViewModel.Factory>(key = "wallpaper-$chatId") {
-            it.create(chatId)
-        }
     val localNameViewModel: ChatLocalNameViewModel =
         hiltViewModel<ChatLocalNameViewModel, ChatLocalNameViewModel.Factory>(key = "local-name-$chatId") {
             it.create(chatId)
@@ -339,8 +332,6 @@ internal fun ConversationRoute(
     )
     // Their view model is made by the first birthday card to show, not here: most conversations have none.
     val birthdays = rememberBirthdaySuggestions(chatId, snackbarHostState)
-    BookmarkSheetOnDemand(bookmarks, chatId, snackbarHostState)
-    ReminderSheetHost(reminderViewModel, snackbarHostState)
     // Listen to posts: its player bar, a channel's "Listen to unread posts", its snackbars; it stops with the screen.
     ListenEffects(listenViewModel, snackbarHostState)
     val listenBar = rememberListenSlot(listenViewModel)
@@ -365,10 +356,7 @@ internal fun ConversationRoute(
             rememberTopicActions(chatId, forum.topicId, snackbarHostState, onDeleted = { onBack?.invoke() })
         }
     // The end of "More options": reporting, clearing, leaving or deleting the chat, in its own conversation only.
-    val menuEnd =
-        rememberChatMenu(menuViewModel, state.header?.title, snackbarHostState, onLeft = { onLeft?.invoke() }) {
-            onEvent(ChatEvent.ReportChat)
-        }
+    val menuEnd = rememberChatMenu(menuViewModel, state.header?.title) { onEvent(ChatEvent.ReportChat) }
     // The bubbles, reactions and composer draw custom emoji as the view model loads them, without composing again.
     val customEmoji = rememberCustomEmojiRenderer(viewModel.customEmoji)
     val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
@@ -381,10 +369,6 @@ internal fun ConversationRoute(
     // Where a keyword alert opened the chat: its matches, each step shown as a tapped reply quote's message.
     val keywordMatch = rememberKeywordMatch(keywordMatchViewModel, viewModel)
     val onWelcomeEvent: (WelcomePackEvent) -> Unit = remember(welcomeViewModel) { { welcomeViewModel?.onEvent(it) } }
-    val conversationWallpaper by wallpaperViewModel.wallpaper.collectAsStateWithLifecycle()
-    val shownWallpaper = conversationWallpaper.forTheme(isDarkTheme())
-    // The first time a chat with someone else's photo wallpaper opens, its seed is found once and kept.
-    PhotoSeedEffect(shownWallpaper.wallpaper, seedKnown = shownWallpaper.seed != null, wallpaperViewModel::keepSeed)
     // Remembered: a new lambda would change the static local, and recompose all below it.
     val openWallpaper = remember(onOpenWallpaper, chatId) { onOpenWallpaper?.let { open -> { open(chatId) } } }
     CompositionLocalProvider(
@@ -402,17 +386,16 @@ internal fun ConversationRoute(
         LocalBirthdaySuggestions provides birthdays,
         LocalReminderChips provides reminderChips,
         LocalVideoNoteSurface provides videoNoteSurface,
-        LocalConversationWallpaper provides conversationWallpaper,
         LocalChatMenuEnd provides menuEnd,
         LocalMediaFlightChat provides chatId,
     ) {
-        // What TDLib suggests about a chat someone new started; a topic's or thread's conversation has no bar.
-        // The conversation in its wallpaper's colors (docs/adr/0041-chat-colors-from-the-wallpaper.md).
-        // A secret chat's text fields never let the keyboard learn, whatever the setting (REQUIREMENTS.md FR-X7).
-        IncognitoKeyboard(enabled = state.header?.secret != null) {
-            val themeScheme = MaterialTheme.colorScheme
-            WallpaperColorsTheme(shownWallpaper.seed) {
-                MarkWhen(OpenChatTrace.THEME_SCHEME, MaterialTheme.colorScheme !== themeScheme)
+        // The conversation and its sheets in its wallpaper's colors (docs/adr/0041-chat-colors-from-the-wallpaper.md).
+        val themeScheme = MaterialTheme.colorScheme
+        ConversationColors(chatId, seedAtOnce = true) {
+            MarkWhen(OpenChatTrace.THEME_SCHEME, MaterialTheme.colorScheme !== themeScheme)
+            // A secret chat's text fields never let the keyboard learn, whatever the setting (REQUIREMENTS.md FR-X7).
+            IncognitoKeyboard(enabled = state.header?.secret != null) {
+                // What TDLib suggests about a chat someone new started; a topic's or thread's conversation has no bar.
                 ChatActionBarHost(actionBarViewModel, onEvent, snackbarHostState, shown = topic == null) {
                     AiEditorHost(chatId, viewModel.composerText, snackbarHostState) {
                         ChatScreen(
@@ -449,11 +432,14 @@ internal fun ConversationRoute(
                     }
                 }
             }
+            ChatSheets(viewModel)
+            BookmarkSheetOnDemand(bookmarks, chatId, snackbarHostState)
+            ReminderSheetHost(reminderViewModel, snackbarHostState)
+            ChatMenuHost(menuViewModel, snackbarHostState, onLeft = { onLeft?.invoke() })
+            SuggestedPostDialogOnDemand(suggestedPosts, chatId)
+            topicActions?.let { TopicManagementDialogs(it.management, it.onEvent) }
+            MessageInteractionsOnDemand(interactions, "$chatId-$topic", onOpenProfile, onOpenChatInfo ?: onOpenChat)
         }
-        ChatSheets(viewModel)
-        SuggestedPostDialogOnDemand(suggestedPosts, chatId)
-        topicActions?.let { TopicManagementDialogs(it.management, it.onEvent) }
-        MessageInteractionsOnDemand(interactions, "$chatId-$topic", onOpenProfile, onOpenChatInfo ?: onOpenChat)
     }
     // No screenshots, screen recordings or recent-apps thumbnails of a secret chat (REQUIREMENTS.md FR-E1).
     SecureWindow(secure = state.header?.secret != null)

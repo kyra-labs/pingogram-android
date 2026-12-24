@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatMuteChange
 import dev.kyralabs.pingogram.core.domain.model.MuteChange
 import dev.kyralabs.pingogram.core.domain.model.NotificationException
 import dev.kyralabs.pingogram.core.domain.model.NotificationScope
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.NotificationSettingsRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.settings.R
@@ -21,9 +22,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,6 +40,7 @@ import kotlinx.coroutines.launch
  *   whose limited mute ended shows as unmuted; one that uses the default again leaves). If a change fails, the row
  *   stays as it was and a snackbar says why.
  * - Chats that become exceptions elsewhere show the next time the page opens: TDLib reports no list.
+ * - Locked chats are left out while they are locked ([ChatLockRepository.hiddenChatIds]).
  */
 @HiltViewModel(assistedFactory = NotificationExceptionsViewModel.Factory::class)
 class NotificationExceptionsViewModel
@@ -45,6 +49,7 @@ class NotificationExceptionsViewModel
         @Assisted private val scope: NotificationScope,
         private val repository: NotificationSettingsRepository,
         private val timeFormats: SettingsTimeFormats,
+        chatLock: ChatLockRepository,
     ) : ViewModel() {
         /** Creates the view model of the exceptions page of a kind of chats. */
         @AssistedFactory
@@ -53,7 +58,9 @@ class NotificationExceptionsViewModel
         }
 
         private val mutableUiState = MutableStateFlow(NotificationExceptionsUiState(scope))
-        val uiState: StateFlow<NotificationExceptionsUiState> = mutableUiState.asStateFlow()
+        val uiState: StateFlow<NotificationExceptionsUiState> =
+            combine(mutableUiState, chatLock.hiddenChatIds) { state, hidden -> state.without(hidden) }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, mutableUiState.value)
 
         private val effectChannel = Channel<NotificationExceptionsEffect>(Channel.BUFFERED)
         val effects: Flow<NotificationExceptionsEffect> = effectChannel.receiveAsFlow()
@@ -74,7 +81,7 @@ class NotificationExceptionsViewModel
         fun onEvent(event: NotificationExceptionsEvent) {
             when (event) {
                 NotificationExceptionsEvent.Retry -> {
-                    if (uiState.value.exceptions is ExceptionsState.Error) load()
+                    if (mutableUiState.value.exceptions is ExceptionsState.Error) load()
                 }
 
                 is NotificationExceptionsEvent.OpenMuteOptions -> {
@@ -93,7 +100,7 @@ class NotificationExceptionsViewModel
         }
 
         private fun items(): List<NotificationExceptionItem> =
-            (uiState.value.exceptions as? ExceptionsState.Content)?.items.orEmpty()
+            (mutableUiState.value.exceptions as? ExceptionsState.Content)?.items.orEmpty()
 
         private fun load() {
             loadJob?.cancel()
@@ -212,6 +219,20 @@ class NotificationExceptionsViewModel
                 }
             }
     }
+
+/** The page without the chats [hidden] now; loading until they are known. */
+private fun NotificationExceptionsUiState.without(hidden: Set<Long>?): NotificationExceptionsUiState {
+    val content = exceptions as? ExceptionsState.Content ?: return this
+    return copy(
+        exceptions =
+            if (hidden == null) {
+                ExceptionsState.Loading
+            } else {
+                content.items.filterNot { it.chatId in hidden }.toState()
+            },
+        muteOptions = muteOptions?.takeIf { hidden != null && it.chatId !in hidden },
+    )
+}
 
 private fun List<NotificationExceptionItem>.toState(): ExceptionsState =
     if (isEmpty()) ExceptionsState.Empty else ExceptionsState.Content(toImmutableList())

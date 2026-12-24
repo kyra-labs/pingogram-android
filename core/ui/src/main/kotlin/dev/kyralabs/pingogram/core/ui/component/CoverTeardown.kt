@@ -70,7 +70,7 @@ internal fun CoverLayer(
     // two frames after it at least ([tearDownOnceStill]): the frame of its own where what plays gives its surface up.
     val released = remember { mutableStateOf(false) }
     if (left) LaunchedEffect(Unit) { withFrameNanos { released.value = true } }
-    val entering = remember(state) { { state.isEntering } }
+    val entering = remember(state) { { state.isArriving } }
     val outerPlayback = LocalSurfacePlayback.current
     val playback =
         remember(state, outerPlayback) {

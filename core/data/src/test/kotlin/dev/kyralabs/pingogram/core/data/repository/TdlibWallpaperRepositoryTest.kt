@@ -177,9 +177,11 @@ class TdlibWallpaperRepositoryTest {
                 ChatWallpaperOverride(Wallpaper.Photo(1, PHOTO_IMAGE, isBlurred = false), darkThemeDimming = 30),
                 repository.chatWallpaper(7).first(),
             )
+            assertEquals(repository.chatWallpaper(7).first(), repository.knownChatWallpaper(7))
 
             client.emit(TdApi.UpdateChatBackground(7, null))
             assertNull(repository.chatWallpaper(7).first())
+            assertNull(repository.knownChatWallpaper(7))
         }
 
     @Test

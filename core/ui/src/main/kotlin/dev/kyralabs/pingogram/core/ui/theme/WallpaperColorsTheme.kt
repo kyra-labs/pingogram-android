@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,12 +24,14 @@ import kotlinx.coroutines.withContext
  * whose seed is not known yet) keeps the enclosing colors exactly. The scheme is computed once per seed and look, on
  * [dispatcher], and kept; meanwhile the enclosing colors show. One that arrives while the conversation opens (the
  * first [OPENING_MILLIS], as a seed kept on the device loads) shows at once; a change after that cross-fades as a
- * theme change does. The typography, shapes, category colors and chat style stay the enclosing theme's.
+ * theme change does. The typography, shapes, category colors and chat style stay the enclosing theme's. With
+ * [awaitsSeed] false (no wallpaper, or one without a seed) and no [seed], nothing runs or recomposes for the opening.
  */
 @Composable
 fun WallpaperColorsTheme(
     seed: Int?,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    awaitsSeed: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val settings = LocalThemeSettings.current
@@ -43,16 +44,19 @@ fun WallpaperColorsTheme(
     val enclosingColors = LocalPingogramColors.current
     // A crossfade gives every frame a new scheme, recomposing all that reads colors: while the conversation opens,
     // the first scheme (after a cold start, made as the stored seed loads) snaps in instead of fading over its first
-    // frames (docs/PERFORMANCE.md §4).
-    var opening by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        delay(OPENING_MILLIS)
-        opening = false
+    // frames (docs/PERFORMANCE.md §4). Read only as a scheme arrives, so the opening's end recomposes nothing.
+    val expectsScheme = seed != null || awaitsSeed
+    val opening = remember { mutableStateOf(expectsScheme) }
+    if (expectsScheme) {
+        LaunchedEffect(Unit) {
+            delay(OPENING_MILLIS)
+            opening.value = false
+        }
     }
     // Without a scheme the enclosing one shows as it is, cross-fading with the app's theme; the transition still
     // follows it, so a scheme that arrives once the conversation is open fades in from the colors on screen.
     val transition =
-        animateColorScheme(target ?: enclosing, ExpressiveMotionScheme.defaultEffectsSpec(), snap = opening)
+        animateColorScheme(target ?: enclosing, ExpressiveMotionScheme.defaultEffectsSpec(), snap = { opening.value })
     val colorScheme = if (target == null) enclosing else transition
     val colors =
         remember(colorScheme, enclosingColors, settings.dark, settings.amoledBlack) {

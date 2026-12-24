@@ -19,11 +19,14 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - While a proxy is on, the Chats header shows a proxy button that opens the proxy settings.
 - Edit a photo before sending it: crop, rotate, flip and draw on it from the attach preview.
 - Edit a photo before posting it to your story.
+- Add the chats you select in the chat list to one of your folders with "Add to folder", with Undo.
 
 ### Changed
 
 - Opening a photo, video or GIF from a chat is smoother: it grows out of its message in one motion with the buttons
   already there, and going back shrinks it into its message while the chat is ready to scroll and tap again.
+- A chat with a wallpaper of a photo or colors now gives its colors to its sheets and dialogs, its scheduled messages
+  and its export page too.
 - The button that transcribes a voice message, a bot's Mini App button and a bot command's fill-in arrow use
   Material's own symbols.
 - A photo, video or GIF opened from a chat shows its place among the chat's media ("2 of 14") and can be swiped to
@@ -53,6 +56,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   drawn thinner than the rest.
 - In right-to-left languages, skip buttons no longer flip, like other media controls, and the volume and call speaker
   icons now do.
+- Where you choose chats in Settings, a picked chat's row changes shape and color smoothly, and chats fade in as you
+  scroll and slide as you search.
 
 ### Fixed
 
@@ -63,14 +68,26 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   sticker's set opens from the menu.
 - Tapping quickly through the search results in a chat shows the last one sooner: the messages around each result you
   skipped no longer load first.
+- After a jump to an older message, from a reply, a search result or a pinned message, the chat stays at that message
+  while the ones around it load, and newer messages load as you scroll back down; at times it moved on to much older
+  ones, or stopped short of the newer ones.
 - A group with topics no longer keeps an unread count after you've read all its topics, in the chat list, folder tabs,
   widgets and notifications. If a group already shows one, open it once and the count goes away.
 - The media viewer no longer stutters shortly after opening, or while you page back through a chat's media, when
   older photos and videos load.
+- On phones, a chat whose messages take a moment to load slides in smoothly: they appear once it is in, no longer in the
+  middle of the slide.
 - Swiping from a video to the next item in the media viewer no longer hitches as the finger lifts.
+- An archived chat added to a folder, here or on another device, now shows in the folder's tab, and the folder's other
+  chats stay in place; before, the tab could stay empty until you restarted the app.
 - When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
   a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
   couldn't offer a second.
+- Choosing chats for a chat folder, to lock, to allow in a Focus profile or as a privacy exception shows all of them as
+  you scroll, archived ones too, and the search finds every chat; before, older and archived chats were missing. "Chats
+  shown first" offers your whole chat list too.
+- Locked chats no longer show in Settings while they are locked: not in the lists of a chat folder, a Focus profile,
+  privacy and notification exceptions, "Chats shown first" and blocked users, nor where you choose chats for them.
 
 ## [2.8.0] - 2026-12-19
 

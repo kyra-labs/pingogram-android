@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderExcludedType
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderIncludedType
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
@@ -60,8 +61,8 @@ enum class FolderPickerSide { Included, Excluded }
 
 /**
  * The picker sheet while it shows, kept out of [ChatFolderEditUiState] as the conversation's sheets are: its [side],
- * the [query] typed into its search, the kinds of chats on that side ([includedTypes] or [excludedTypes]), and the
- * chats that match the query, those on that side [FolderChatItem.selected].
+ * the [query] typed into its search, the kinds of chats on that side ([includedTypes] or [excludedTypes]), the
+ * chats that match the query, those on that side [FolderChatItem.selected], and how they [load].
  */
 @Immutable
 data class FolderPickerUiState(
@@ -70,6 +71,7 @@ data class FolderPickerUiState(
     val includedTypes: ImmutableSet<ChatFolderIncludedType> = persistentSetOf(),
     val excludedTypes: ImmutableSet<ChatFolderExcludedType> = persistentSetOf(),
     val chats: ImmutableList<FolderChatItem> = persistentListOf(),
+    val load: OfferedChats.Load = OfferedChats.Load(),
 )
 
 /** What the user does in the folder editor, handled by [ChatFolderEditViewModel.onEvent]. */
@@ -106,6 +108,9 @@ sealed interface ChatFolderEditEvent {
     data class PickerQueryChanged(
         val query: String,
     ) : ChatFolderEditEvent
+
+    /** The end of the picker's chats comes near: the next page loads. */
+    data object LoadMoreChats : ChatFolderEditEvent
 
     /** A chat of the picker was tapped: it joins its side of the folder, or leaves it. */
     data class TogglePickedChat(

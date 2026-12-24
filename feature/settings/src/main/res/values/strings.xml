@@ -1114,6 +1114,8 @@
     <string name="settings_chat_folder_picker_clear">Clear search</string>
     <string name="settings_chat_folder_picker_types">Kinds of chats</string>
     <string name="settings_chat_folder_picker_chats">Chats</string>
+    <!-- Read by screen readers while a list of chats to choose from loads -->
+    <string name="settings_chat_folder_picker_loading">Loading chats</string>
     <string name="settings_chat_folder_picker_no_results">No chats found</string>
     <string name="settings_chat_folder_picker_done">Done</string>
 

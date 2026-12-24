@@ -2,7 +2,6 @@ package dev.kyralabs.pingogram.feature.settings.ui.keywords
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -26,8 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -43,15 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -75,13 +68,13 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.PickerDone
+import dev.kyralabs.pingogram.feature.settings.ui.PickerRow
 import dev.kyralabs.pingogram.feature.settings.ui.PickerTitle
 import dev.kyralabs.pingogram.feature.settings.ui.RadioItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsRow
 import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
 import dev.kyralabs.pingogram.feature.settings.ui.openSystemSettings
-import dev.kyralabs.pingogram.feature.settings.ui.pickerRowLook
 import java.text.NumberFormat
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -405,20 +398,10 @@ internal fun KeywordFoldersContent(
         item(key = TITLE) { PickerTitle(stringResource(R.string.settings_keyword_alerts_folders_title)) }
         items(state.folders, key = { it.id }) { folder ->
             val checked = folder.id in chosen
-            val (shape, color) = pickerRowLook(checked)
-            ListItem(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = MaterialTheme.spacing.small)
-                        .clip(shape)
-                        .background(color)
-                        .toggleable(
-                            checked,
-                            role = Role.Checkbox,
-                        ) { onEvent(KeywordAlertsEvent.ToggleFolder(folder.id)) },
+            PickerRow(
+                checked = checked,
+                onToggle = { onEvent(KeywordAlertsEvent.ToggleFolder(folder.id)) },
                 leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             ) {
                 Text(folder.title, style = LocalTextStyle.current.userContent)
             }

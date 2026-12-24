@@ -219,8 +219,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `BubbleTheme` takes its bubble shapes, `BubbleText` its message text (texts and captions; the composer, link previews
   and sponsored messages keep their own styles), and the conversation's sheet paints its wallpaper behind the bars and
   the messages, in the draw phase. The account's and a chat's own wallpapers (`WallpaperRepository`, owner decision
-  2026-11-20), followed by `ChatWallpaperViewModel` (`feature:chat`, beside `ChatViewModel`, with the dark theme's
-  dimming of `ChatAppearance.wallpaperDimming`) and drawn by `ChatWallpaperLayer` (`core:ui`): photos and patterns load through Coil from TDLib's files,
+  2026-11-20; "A chat's colors" below) are drawn by `ChatWallpaperLayer` (`core:ui`): photos and patterns load through Coil from TDLib's files,
   decoded once at the window's size off the main thread and kept in its memory cache, a vector pattern by
   `VectorPatternDecoder` (an `ALPHA_8` mask the theme's colors tint), a blurred photo shrunk and blurred once by
   `WallpaperBlur`; the layer draws in its own graphics layer, so scrolling neither composes nor redraws it. A photo
@@ -228,6 +227,15 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `core:ui`'s `theme/mcu`; a fill's from its colors, `fillSeed`; a pattern, drawn in the theme's colors, has none) is
   computed once and kept per Telegram background id (`WallpaperSeedRepository`, `appearance.chat.wallpaper_seed.<id>`, backed up), for the chat's colors
   (`contentColorScheme`, `docs/adr/0041-chat-colors-from-the-wallpaper.md`).
+- **A chat's colors** (ADR 0041 §2): one rule, `ConversationWallpaper.forTheme(dark).seed` (`core:ui`): the chat's own
+  wallpaper's seed, else the account's, else none, which leaves the app's colors. `ChatWallpapers` (`core:ui`) reads it
+  for any chat from the repositories, at once for a first frame (`known`) and as it changes; `:app` provides it
+  (`LocalChatWallpapers`, none in previews and tests), as pages of `feature:chat`, `profile`, `contacts` and others need
+  it, features don't depend on each other, and `core:ui` has no view models. The conversation and its pinned messages
+  draw the wallpaper too (`ConversationColors`, `feature:chat`); every other page that belongs to a chat is wrapped in
+  `ChatColorsTheme(chatId)` where its destination is added to the graph, so the extra pane, which adds the same
+  destinations, has it too. A person's page takes the chat with the person's id, the private chat with them. A photo's
+  seed not known yet is found once the page's entry is resumed, when its transition has ended.
 - **Passcode lock** (FR-S1, `docs/adr/0005-passcode-lock.md`): `PasscodeRepository` (`core:domain`,
   `DataStorePasscodeRepository` in `core:datastore`) keeps the settings and the passcode as a salted PBKDF2 hash in the
   settings file; `AppLockRepository` (`DefaultAppLockRepository`, `core:data`) is the lock's state machine over those
@@ -249,8 +257,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   again when the app lock locks or after a minute out of sight (`MainActivity.onStop`/`onStart`). `hiddenChatIds` (a
   `StateFlow`, current from the start) is what to hide now. Readers: `ChatListViewModel` (`feature:chats`) leaves locked
   chats out of every list, folder and the archive row, and shows a "Locked chats" row (`LockedChatsRow`) at the end of
-  the main list; `SearchViewModel` and `ChatTargets` (the forward and share sheets, `feature:chat`) leave the hidden ones
-  out; `ChatRoute` wraps the conversation in `core:ui`'s `LocalLockedChatGate`, which `MainActivity` provides as
+  the main list; `SearchViewModel`, `ChatTargets` (the forward and share sheets, `feature:chat`) and the pickers in
+  Settings (`PickableChats.offeredWith`) leave the hidden ones out, as do Settings' lists of chats: a folder's, a Focus
+  profile's, the privacy and notification exceptions, "Chats shown first" and the blocked users, none of which loses
+  them when it is saved;
+  `ChatRoute` wraps the conversation in `core:ui`'s `LocalLockedChatGate`, which `MainActivity` provides as
   `feature:settings`' `LockedChatGate` (the passcode entry, `ChatUnlockRoute` and `ChatUnlockViewModel`, in the
   conversation's place, its saved state kept). `NotificationRenderer` posts one anonymous "New message" for their
   groups (`ConversationNotificationBuilder.locked`, opening `LockedChatsRoute` through `NotificationIntents`) and
@@ -289,17 +300,26 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   moving with screen readers' "Move up" / "Move down", a picker of the main list limited to the places left, its picks
   in saved state) sits above Appearance, whose Chats group opens it.
 - **Chat folders** (FR-L3): `ChatRepository` keeps the folders TDLib announces (`updateChatFolders`: the tabs above
-  the chat list and the main list's place among them). `core:domain`'s `ChatFolderRepository` (`TdlibChatFolderRepository`,
+  the chat list and the main list's place among them). TDLib sends that update for every edit of a folder, here or on
+  another device, after it built the folder's list anew: `ChatRepository.folderReports` counts it, and the chat list
+  then loads its folders' lists again. Until TDLib has given a folder's chats their places again, `TdlibChatRepository`
+  keeps the places they had, so the list neither empties nor loses where it was scrolled.
+  `core:domain`'s `ChatFolderRepository` (`TdlibChatFolderRepository`,
   `core:data`, no cache: that update announces every change) reads what a folder holds (`getChatFolder`, as
   `ChatFolderSettings`), creates, edits, deletes (`deleteChatFolder`, its chats kept) and reorders folders
   (`reorderChatFolders`, the main list kept in its place), lists Telegram's suggestions (`getRecommendedChatFolders`),
   and the requests of shared folders: their invite links (`getChatFolderInviteLinks`, `createChatFolderInviteLink`),
   and a shared folder's link (`checkChatFolderInviteLink`, `addChatFolderByInviteLink`). A folder that includes nothing is refused before
-  TDLib (`DomainError.ChatFolderEmpty`). `feature:settings`' Chat folders page (`ChatFoldersRoute`,
-  `ChatFoldersViewModel`: each folder read again whenever the folders change, a dragged order shown at once and taken
-  back when Telegram refuses it) opens the editor (`ChatFolderEditRoute(folderId)`, `ChatFolderEditViewModel`: the
-  draft in saved state; what it does not show, the pinned chats, the tag's color and a title's custom emoji, kept
-  from the folder as Telegram has it; the picker's chats from the main list, filtered on the device).
+  TDLib (`DomainError.ChatFolderEmpty`). It also says which folders can take a chat (`getChatListsToAddChat`, from
+  memory) and adds one (`addChatToList`, which TDLib does at once and tells Telegram later; a full folder is
+  `DomainError.ChatFolderFull`), for "Add to folder" in the chat list's selection mode (FR-L8): `feature:chats`'
+  `AddToFolderViewModel`, apart from the list's view model and shared by the Chats tab and the archive, whose "Undo"
+  edits the folder (`editChatFolder`), as TDLib has no request that takes a chat out. `feature:settings`' Chat folders
+  page (`ChatFoldersRoute`, `ChatFoldersViewModel`: each folder read again whenever the folders change, a dragged order
+  shown at once and taken back when Telegram refuses it) opens the editor (`ChatFolderEditRoute(folderId)`,
+  `ChatFolderEditViewModel`: the draft in saved state; what it does not show, the pinned chats, the tag's color and a
+  title's custom emoji, kept from the folder as Telegram has it; the picker's chats are the main list's and the
+  archive's, from `PickableChats`).
   `tg://settings/folders` opens the page. A shared folder's link (`t.me/addlist/…`, `LinkTarget.ChatFolderInvite`)
   opens `ChatFolderInviteRoute(inviteLink)`, a dialog destination like the join sheet (`chatFolderInviteSheet`,
   registered in `:app`'s `NavHost`, `FolderInviteViewModel`), which checks the link (only reading) and adds the folder
@@ -430,7 +450,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   (`setUserPrivacySettingRules` with those rules replaced, the never allowed first, every other rule kept in its
   order); `PrivacyExceptionsRoute(setting, always)` (`PrivacyExceptionsViewModel`) shows one side, names from
   `UserRepository` and `ChatRepository` (asked for once where TDLib has not announced them), and picks from the main
-  chat list (people and groups; Saved Messages, channels and secret chats left out), its picks in the saved state.
+  chat list and the archive (people and groups; Saved Messages, channels and secret chats left out; people on this side
+  without a chat from their profiles), its picks in the saved state.
   Its picker shares its parts with the chat folders' (`PickerParts.kt`).
 - **Birthday** (FR-S1, Account): `ProfileRepository.editableProfile` carries the birthday (`userFullInfo.birthdate`,
   its year 0 for none) and `setBirthdate` sets or removes it; `EditProfileViewModel` saves it with the names and the
@@ -1394,6 +1415,10 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   so that no page is put above the user), or what `SearchRepository.searchChats` finds for a query, loaded or not.
   `feature:chat`'s `ChatTargets` builds the forward and share sheets on it, with Saved Messages, the chats shown first,
   names on this phone and who may receive.
+  The pickers in Settings take `offeredWith`: the user's own chats, locked ones only while they are open, those picked
+  always among them, their page loaded or not.
+  It keeps what a search finds by the lists TDLib says a chat is in now (`Chat.lists`), not as it was found: TDLib
+  asks for the place of a chat only the server found after it answered.
 - Global search: on compact and medium windows a destination (`SearchRoute`) pushed above the tab; on
   expanded ones docked in the Chats tab's list pane (`SearchPane`, `feature:chats`) in place of the chat
   list, its results opening in the detail pane. `GlobalSearchState` (`feature:chats`, held by `PingogramApp`

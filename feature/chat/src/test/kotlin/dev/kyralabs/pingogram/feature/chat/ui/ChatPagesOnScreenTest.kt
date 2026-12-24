@@ -1,0 +1,163 @@
+package dev.kyralabs.pingogram.feature.chat.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The conversation and its view model, with a history that answers every page at once and keeps 300 messages, as the
+ * repository does: pages follow one another as the list lays them out, so the messages on screen stay loaded and where
+ * they are, and a page that brings nothing new leads to the next one.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = COMPACT)
+class ChatPagesOnScreenTest : ChatViewModelHarness() {
+    @get:Rule(order = 0)
+    val componentActivity = ComponentActivityRegistration()
+
+    @get:Rule(order = 1)
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val testScope = TestScope()
+    private var loadId = 0L
+
+    /** Pages still to come that hold only messages loaded before. */
+    private var emptyPages = 0
+
+    private val loaded get() = messages.histories.value.getValue(PRIVATE_CHAT)
+
+    private val loadedIds get() = loaded.messages.last().id..loaded.messages.first().id
+
+    @Test
+    fun `older pages answered at once keep the message jumped to where it is`() {
+        jumpTo(FAR_BACK, from = open())
+
+        assertCentred(FAR_BACK)
+        assertLoadedBeyond(FAR_BACK)
+    }
+
+    @Test
+    fun `newer pages answered at once keep the message opened at where it is`() {
+        // The page around it reaches the start: only newer ones load.
+        open(at = NEAR_START)
+
+        assertCentred(NEAR_START)
+        assertTrue("Loaded: $loadedIds", loadedIds.last > NEAR_START + PAGE)
+    }
+
+    @Test
+    fun `newer pages load after a jump from the newest message, near which the list was already`() {
+        jumpTo(NEAR_START, from = open())
+
+        assertCentred(NEAR_START)
+        assertTrue("Loaded: $loadedIds", loadedIds.last > NEAR_START + PAGE)
+    }
+
+    @Test
+    fun `pages with nothing new lead to the next ones, at both ends`() {
+        val viewModel = open()
+        emptyPages = EMPTY_PAGES
+
+        jumpTo(FAR_BACK, from = viewModel)
+
+        assertCentred(FAR_BACK)
+        assertLoadedBeyond(FAR_BACK)
+    }
+
+    /** Opens the chat at message [at], or at its newest one. */
+    private fun open(at: Long? = null): ChatViewModel {
+        chats.setChats(chat())
+        messages.onLoadNewest = { put(NEWEST - PAGE + 1..NEWEST, windowId = loadId + 1) }
+        messages.onLoadAround = { _, id -> put(id - PAGE / 2..id + PAGE / 2, windowId = loadId + 1) }
+        messages.onLoadOlder = {
+            val ids = loadedIds
+            val first = if (emptyPages-- > 0) ids.first else ids.first - PAGE
+            put(first..minOf(ids.last, first + MOST_LOADED - 1), loaded.windowId)
+        }
+        messages.onLoadNewer = {
+            val ids = loadedIds
+            val last = if (emptyPages-- > 0) ids.last else ids.last + PAGE
+            put(maxOf(ids.first, last - MOST_LOADED + 1)..last, loaded.windowId)
+        }
+        val viewModel = with(testScope) { viewModel(messageId = at) }
+        composeRule.setContent {
+            val state by viewModel.uiState.collectAsState()
+            PingogramTheme(dynamicColor = false) {
+                ChatScreen(state = state, onEvent = viewModel::onEvent, onBack = {})
+            }
+        }
+        settle()
+        return viewModel
+    }
+
+    /** Ends a load with messages [ids], as far as the chat has them. */
+    private fun put(
+        ids: LongRange,
+        windowId: Long,
+    ): Outcome<Unit> {
+        val run = ids.first.coerceAtLeast(1)..ids.last.coerceAtMost(NEWEST)
+        val bubbles = run.map { message(it) }.toTypedArray()
+        val history = history(*bubbles, reachedStart = run.first == 1L, reachedEnd = run.last == NEWEST)
+        messages.setHistory(PRIVATE_CHAT, history.copy(windowId = windowId, loadId = ++loadId))
+        return Outcome.Success(Unit)
+    }
+
+    private fun jumpTo(
+        id: Long,
+        from: ChatViewModel,
+    ) {
+        composeRule.runOnIdle { from.onEvent(ChatEvent.OpenReply(id)) }
+        settle()
+    }
+
+    /** Lets the list and the view model, whose state is made on the test's dispatcher, answer each other to the end. */
+    private fun settle() {
+        do {
+            val before = loadId
+            testScope.runCurrent()
+            composeRule.waitForIdle()
+            testScope.runCurrent()
+            composeRule.waitForIdle()
+        } while (loadId != before)
+    }
+
+    /** The list shows message [id] about where a jump puts it: the middle of the screen. */
+    private fun assertCentred(id: Long) {
+        val bounds = composeRule.onNodeWithText("Message $id", useUnmergedTree = true).getBoundsInRoot()
+        val middle = composeRule.onRoot().getBoundsInRoot().let { (it.top + it.bottom) / 2 }
+        assertTrue("Message $id is at $bounds", bounds.top > middle / 2 && bounds.bottom < middle * 1.5f)
+    }
+
+    /** Pages have loaded on both sides of message [id], past the one it came with. */
+    private fun assertLoadedBeyond(id: Long) =
+        assertTrue("Loaded: $loadedIds", loadedIds.first < id - PAGE && loadedIds.last > id + PAGE)
+
+    private companion object {
+        const val NEWEST = 2_000L
+        const val FAR_BACK = 1_000L
+        const val NEAR_START = 10L
+        const val PAGE = 50
+        const val MOST_LOADED = 300
+        const val EMPTY_PAGES = 6
+    }
+}

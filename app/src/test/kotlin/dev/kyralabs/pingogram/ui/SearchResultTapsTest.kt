@@ -26,7 +26,6 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.ui.ChatsScript.page
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.awaitCancellation
 import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -71,14 +70,7 @@ class SearchResultTapsTest {
         FakeTdlibClient(authState = AuthState.Ready, connectionState = ConnectionState.Ready).also { tdlib ->
             ChatsScript.install(tdlib)
             tdlib.on(TdApi.GetChatHistory::class) { request ->
-                when (request.fromMessageId) {
-                    in found -> held.await()
-
-                    0L -> Unit
-
-                    // Older pages, answered at once, would follow one another before the list says where it is.
-                    else -> awaitCancellation()
-                }
+                if (request.fromMessageId in found) held.await()
                 val page = history.page(request.fromMessageId, request.offset, request.limit)
                 TdResult.Success(TdApi.Messages(page.size, page.toTypedArray()))
             }

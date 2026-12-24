@@ -9,8 +9,8 @@ import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
+import dev.kyralabs.pingogram.core.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
 import org.junit.Rule
 import org.junit.Test

@@ -53,7 +53,6 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
 import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
-import dev.kyralabs.pingogram.core.ui.transition.LocalCoverEntering
 import dev.kyralabs.pingogram.core.ui.transition.rememberEnterSettled
 import dev.kyralabs.pingogram.feature.chat.R
 import kotlinx.collections.immutable.persistentListOf
@@ -158,10 +157,8 @@ private fun rememberComposedTabs(
     val composed = minOf(tabCount, maxOf(batch, selectedIndex + 2, grown))
     val latest by rememberUpdatedState(composed)
     val settled = rememberEnterSettled()
-    val entering = LocalCoverEntering.current
     LaunchedEffect(settled, tabCount, batch) {
         if (!settled) return@LaunchedEffect
-        snapshotFlow { entering() }.first { !it }
         while (latest < tabCount) {
             withFrameNanos { grown = latest + minOf(batch, tabCount - latest) }
         }

@@ -358,6 +358,91 @@ class ChatListViewModelTest : ChatListViewModelHarness() {
         }
 
     @Test
+    fun `a folder whose chats changed loads again, its chats still shown`() =
+        runTest {
+            val folder = ChatListType.Folder(1)
+            chats.folderList.value = persistentListOf(folder(1))
+            chats.setChats(folder, chat(id = 3, lists = listOf(folder)))
+            val viewModel = viewModel()
+            send(viewModel, ChatListEvent.SelectFolder(1))
+            val loading = CompletableDeferred<Outcome<Boolean>>()
+            chats.onLoadChats = { _, _ -> loading.await() }
+            chats.loadRequests.clear()
+
+            chats.folderReports.value++
+            runCurrent()
+
+            assertEquals(listOf(folder to 20), chats.loadRequests)
+            assertEquals(listOf(3L), viewModel.ids())
+            chats.setChats(folder, chat(id = 3, lists = listOf(folder)), chat(id = 4, lists = listOf(folder)))
+            loading.complete(ok)
+            runCurrent()
+            assertEquals(listOf(3L, 4L), viewModel.ids())
+        }
+
+    @Test
+    fun `a folder whose chats changed while another shows loads again once shown, the one beside at once`() =
+        runTest {
+            chats.folderList.value = persistentListOf(folder(1), folder(2))
+            val viewModel = viewModel()
+            send(viewModel, ChatListEvent.SelectFolder(2), ChatListEvent.SelectFolder(null))
+            chats.loadRequests.clear()
+
+            chats.folderReports.value++
+            runCurrent()
+            assertEquals(listOf<Pair<ChatListType, Int>>(ChatListType.Folder(1) to 20), chats.loadRequests)
+
+            send(viewModel, ChatListEvent.SelectFolder(2))
+            assertEquals(
+                listOf<Pair<ChatListType, Int>>(ChatListType.Folder(1) to 20, ChatListType.Folder(2) to 20),
+                chats.loadRequests,
+            )
+        }
+
+    @Test
+    fun `a folder on screen that changed while it loaded is complete only once its new list is`() =
+        runTest {
+            val folder = ChatListType.Folder(1)
+            chats.folderList.value = persistentListOf(folder(1))
+            val before = CompletableDeferred<Outcome<Boolean>>()
+            chats.onLoadChats = { list, _ -> if (list == folder) before.await() else ok }
+            val viewModel = viewModel()
+            send(viewModel, ChatListEvent.SelectFolder(1))
+
+            // The new list has more; the answer about the old one, that it is complete, comes last.
+            chats.onLoadChats = { _, _ -> ok }
+            chats.folderReports.value++
+            runCurrent()
+            before.complete(Outcome.Success(false))
+            runCurrent()
+            chats.loadRequests.clear()
+            chats.onLoadChats = { _, _ -> Outcome.Success(false) }
+            send(viewModel, ChatListEvent.NearEndChanged(true))
+
+            assertEquals(listOf<Pair<ChatListType, Int>>(folder to PAGE), chats.loadRequests)
+        }
+
+    @Test
+    fun `an answer about a folder's list from before its chats changed does not end it`() =
+        runTest {
+            val folder = ChatListType.Folder(2)
+            chats.folderList.value = persistentListOf(folder(1), folder(2))
+            val viewModel = viewModel()
+            val before = CompletableDeferred<Outcome<Boolean>>()
+            chats.onLoadChats = { _, _ -> before.await() }
+            send(viewModel, ChatListEvent.SelectFolder(2), ChatListEvent.SelectFolder(null))
+            chats.folderReports.value++
+            runCurrent()
+            before.complete(Outcome.Success(false))
+            runCurrent()
+            chats.loadRequests.clear()
+
+            send(viewModel, ChatListEvent.SelectFolder(2))
+
+            assertEquals(listOf<Pair<ChatListType, Int>>(folder to 20), chats.loadRequests)
+        }
+
+    @Test
     fun `the selected folder survives process death`() =
         runTest {
             chats.folderList.value = persistentListOf(folder(1))

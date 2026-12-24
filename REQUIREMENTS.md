@@ -129,7 +129,10 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-L7 Must: a "New chat" FAB (beside the floating navigation bar, or in the rail; owner decision 2026-11-06) opening a
   New chat screen with new group / new channel / new contact and the contacts, with a container transform
   (`docs/DESIGN_SYSTEM.md` §6).
-- FR-L8 Should: Selection mode (long-press) with bulk actions in a **floating toolbar**.
+- FR-L8 Should: Selection mode (long-press) with bulk actions in a **floating toolbar**: pin, mute, mark as read,
+  archive, add to folder and delete. "Add to folder" (owner decision 2026-12-23), only for a user with folders, opens a
+  sheet of them; a tap adds the selected chats the folder does not hold yet and ends selection, with "Undo". A folder
+  that holds them all is shown as done, a full one as full; a limit is said plainly, never with a Premium offer.
 - FR-L9 Should: Archived chats screen with the same list component.
 
 ### 5.3 Conversation screen [M2–M3]
@@ -187,7 +190,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   color theme (`docs/adr/0016-color-themes.md`), message corner radius, font size, chat wallpaper: the theme's colors,
   or Telegram's wallpapers and patterns and the user's photos, synced to the account for light and dark theme apart,
   with dimming in dark theme and blur for photos (owner decision 2026-11-20); a chat's own wallpaper from its info
-  page; both on one wallpaper page that previews the conversation and sets nothing until Apply, ADR 0041; a conversation with a photo or a fill wallpaper takes its colors from it, owner decision 2026-11-21), Language (per-app language API), About (version, licenses, GitHub link).
+  page; both on one wallpaper page that previews the conversation and sets nothing until Apply, ADR 0041; a conversation with a photo or a fill wallpaper takes its colors from it, owner decision 2026-11-21, and so do the
+  pages that belong to its chat or person: its sheets, scheduled messages and export, the profile, the info pages, owner decision 2026-12-23), Language (per-app language API), About (version, licenses, GitHub link).
 - FR-S2 Must: Appearance: System / Light / Dark, a color theme (wallpaper colors on Android 12+, the brand's or
   curated Material 3 themes, `docs/adr/0016-color-themes.md`), AMOLED black option, contrast levels
   (standard/medium/high per M3), and how chats look (group bubbles; Chat appearance with the message text size,
@@ -407,8 +411,8 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   `docs/adr/0045-theme-and-wallpaper-as-one-look.md`). Settings → Appearance → Theme offers "Chat wallpaper colors"
   beside "Phone wallpaper colors" (Android 12+) and the basic colors; the three exclude each other, and chat wallpaper
   colors are off until picked. With them, the whole app takes ADR 0041's colors from the active account's chat
-  wallpaper for the current mode (light or dark), at every contrast level, AMOLED on top; a chat's own wallpaper still
-  colors that chat alone. Without a seed (a pattern, no wallpaper, a photo whose seed is not known yet) the last basic
+  wallpaper for the current mode (light or dark), at every contrast level, AMOLED on top; a chat's own wallpaper colors
+  that chat and what belongs to it or its person (owner decision 2026-12-23, ADR 0041 §2). Without a seed (a pattern, no wallpaper, a photo whose seed is not known yet) the last basic
   color shows. The seeds are kept with the appearance settings, so the first frame has the colors, and follow the
   account in use. The choice and the seeds go into backups; an older backup restores the phone's wallpaper colors or
   the basic ones as it had them. The splash screen, the home-screen widgets and notifications' placeholder avatars keep

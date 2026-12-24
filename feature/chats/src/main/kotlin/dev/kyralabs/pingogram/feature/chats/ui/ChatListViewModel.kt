@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -94,7 +95,8 @@ import java.util.Locale
  *   ([ChatListEvent.NearEndChanged]), one request per list at a time, until TDLib has no more. A page that leaves the
  *   end near, even one that added no rows, loads the next. A failure shows [ChatListContent.Error] while there are no
  *   chats; otherwise the chats stay. Either way nothing is retried by itself: [ChatListEvent.Retry], or the end coming
- *   near again, tries again.
+ *   near again, tries again. When TDLib reports the folders ([ChatRepository.folderReports]), their lists start over,
+ *   as their chats may have changed: the list shown and those beside it at once, the others once shown.
  * - **Selection** (FR-L8): the selected ids are kept in the [SavedStateHandle] ([SelectedChats]), for the list shown;
  *   selecting another folder clears them. A toolbar action applies to the selected chats it fits ([targetsOf]) and
  *   ends selection mode; delete ends it once confirmed. Outside selection mode a tap opens the chat, and a tap on a
@@ -219,6 +221,9 @@ class ChatListViewModel internal constructor(
         } else {
             ChatListType.Main
         }
+
+    /** The lists beside [currentList], whose first page is loaded ahead ([neighbourTypes]); main thread only. */
+    private var listsBeside: List<ChatListType> = emptyList()
 
     /** The screen shows the end of [currentList], or close to it ([ChatListEvent.NearEndChanged]); main thread only. */
     private var isNearEnd = false
@@ -557,7 +562,18 @@ class ChatListViewModel internal constructor(
         // The first page of the folders beside the one shown, so a swipe or a tap shows their chats at once.
         viewModelScope.launch {
             neighbourTypes.collect { types ->
-                listOfNotNull(types.previous, types.next).forEach { if (loads.value[it] == null) loadPage(it) }
+                listsBeside = listOfNotNull(types.previous, types.next)
+                listsBeside.forEach { if (loads.value[it] == null) loadPage(it) }
+            }
+        }
+        // A folder's chats may have changed: how far its list had loaded no longer holds. The rows it has stay.
+        viewModelScope.launch {
+            chatRepository.folderReports.drop(1).collect {
+                loads.update { loads ->
+                    val folders = loads.keys.filterIsInstance<ChatListType.Folder>()
+                    folders.fold(loads) { kept, folder -> kept.removing(folder) }
+                }
+                (listsBeside + currentList).forEach { if (loads.value[it] == null) loadPage(it) }
             }
         }
     }
@@ -666,16 +682,18 @@ class ChatListViewModel internal constructor(
         }
         val load = loads.value[list] ?: ListLoad()
         if (load.isLoading || load.isComplete) return
-        loads.update { it.putting(list, load.copy(isLoading = true, error = null)) }
+        val loading = load.copy(isLoading = true, error = null)
+        loads.update { it.putting(list, loading) }
         val limit = if (load.hasLoadedPage) ChatRepository.PAGE_SIZE else FIRST_PAGE_SIZE
         viewModelScope.launch {
             val result = chatRepository.loadChats(list, limit)
             loads.update { loads ->
-                val current = loads[list] ?: ListLoad()
+                // The folder changed while this page loaded: the answer is about its list before.
+                if (loads[list] !== loading) return@update loads
                 val loaded =
                     when (result) {
-                        is Outcome.Success -> current.copy(hasLoadedPage = true, isComplete = !result.value)
-                        is Outcome.Failure -> current.copy(error = result.error)
+                        is Outcome.Success -> loading.copy(hasLoadedPage = true, isComplete = !result.value)
+                        is Outcome.Failure -> loading.copy(error = result.error)
                     }
                 loads.putting(list, loaded.copy(isLoading = false))
             }

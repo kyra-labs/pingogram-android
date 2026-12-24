@@ -8,18 +8,20 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
-import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.PrivacyExceptionLists
 import dev.kyralabs.pingogram.core.domain.model.PrivacyExceptionSide
 import dev.kyralabs.pingogram.core.domain.model.PrivacySetting
 import dev.kyralabs.pingogram.core.domain.model.User
-import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
+import dev.kyralabs.pingogram.core.domain.model.toPrivateChat
 import dev.kyralabs.pingogram.core.domain.repository.PrivacyRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
+import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import dev.kyralabs.pingogram.core.navigation.PrivacyExceptionsRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.fullName
+import dev.kyralabs.pingogram.feature.settings.ui.PickerSources
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -38,40 +41,40 @@ import javax.inject.Inject
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * One side ([side]) of a privacy [setting]'s exceptions: the users and groups it always or never allows, as TDLib
- * lists them, read again whenever the setting changes.
+ * One side of a privacy setting's exceptions, those the [route] names: the users and groups it always or never allows,
+ * as TDLib lists them, read again whenever the setting changes.
  *
  * - **Remove** takes one out at once and saves it; a refusal brings it back with the error.
- * - **The picker** offers the people and groups of the main chat list (Saved Messages, channels and secret chats left
- *   out), filtered on the device, starting from this side's users and groups. Closing it saves what is picked, which
- *   leaves the other side, as one user or group cannot be both. Whether it is open, its query and its picks survive
- *   process death in the [SavedStateHandle].
+ * - **The picker** offers the people and groups of the chat list and the archive ([PickableChats]; Saved Messages,
+ *   channels, secret chats and, while they are locked, locked chats left out), starting from this side's users and
+ *   groups. Closing it saves what is picked, which leaves the other side, as one user or group cannot be both. Whether
+ *   it is open, its query and its picks survive process death in the [SavedStateHandle].
  * - Names come from TDLib's users and chats, asked for once where TDLib has not announced them.
  */
 @HiltViewModel
 class PrivacyExceptionsViewModel internal constructor(
-    private val setting: PrivacySetting,
-    private val side: PrivacyExceptionSide,
+    route: PrivacyExceptionsRoute,
     private val savedStateHandle: SavedStateHandle,
     private val privacyRepository: PrivacyRepository,
-    private val chatRepository: ChatRepository,
     private val userRepository: UserRepository,
+    private val pickerSources: PickerSources,
 ) : ViewModel() {
     @Inject
     constructor(
         savedStateHandle: SavedStateHandle,
         privacyRepository: PrivacyRepository,
-        chatRepository: ChatRepository,
         userRepository: UserRepository,
+        pickerSources: PickerSources,
     ) : this(
-        setting = savedStateHandle.toRoute<PrivacyExceptionsRoute>().privacySetting(),
-        side = if (savedStateHandle.toRoute<PrivacyExceptionsRoute>().always) ALWAYS else NEVER,
+        route = savedStateHandle.toRoute<PrivacyExceptionsRoute>(),
         savedStateHandle = savedStateHandle,
         privacyRepository = privacyRepository,
-        chatRepository = chatRepository,
         userRepository = userRepository,
+        pickerSources = pickerSources,
     )
 
+    private val setting = route.privacySetting()
+    private val side = if (route.always) PrivacyExceptionSide.Always else PrivacyExceptionSide.Never
     private val lists = MutableStateFlow<PrivacyExceptionLists?>(null)
     private val loadError = MutableStateFlow<DomainError?>(null)
     private val saving = MutableStateFlow(false)
@@ -86,8 +89,19 @@ class PrivacyExceptionsViewModel internal constructor(
     // Names and photos: profiles, which no one's going online changes.
     private val users = combine(userRepository.profiles, knownUsers) { announced, known -> known + announced }
 
+    /** The exceptions the page shows: [lists] without the chats locked now, which stay in what is saved. */
+    private val shown =
+        combine(lists, pickerSources.chatLock.hiddenChatIds) { lists, hidden ->
+            if (lists == null || hidden == null) {
+                null
+            } else {
+                // A private chat has its user's id.
+                lists.with(side, lists.userIds(side) - hidden, lists.chatIds(side) - hidden)
+            }
+        }
+
     val uiState: StateFlow<PrivacyExceptionsUiState> =
-        combine(lists, loadError, saving, users, knownChats) { lists, error, saving, users, chats ->
+        combine(shown, loadError, saving, users, knownChats) { lists, error, saving, users, chats ->
             when {
                 lists != null -> {
                     PrivacyExceptionsUiState.Content(entriesOf(lists, users, chats), isSaving = saving)
@@ -103,10 +117,29 @@ class PrivacyExceptionsViewModel internal constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, PrivacyExceptionsUiState.Loading)
 
+    private val pickable =
+        PickableChats(pickerSources.chats, pickerSources.search, picker.map { it?.query.orEmpty() }, viewModelScope)
+
+    /** The people of this side and those picked, whether they have a chat or not; not those whose chat is locked. */
+    private val people =
+        combine(lists, picker, users, pickerSources.chatLock.hiddenChatIds) { lists, draft, users, hidden ->
+            val ids = lists?.userIds(side).orEmpty() + draft?.userIds.orEmpty()
+            // A private chat has its user's id. Until the locked chats are known, no one is offered.
+            if (hidden == null) emptyList() else ids.distinct().filterNot(hidden::contains).mapNotNull(users::get)
+        }
+
     val pickerState: StateFlow<ExceptionPickerUiState?> =
-        combine(picker, chatRepository.chatList(ChatListType.Main), userRepository.myUserId) { draft, chats, me ->
-            draft?.let { pickerStateOf(it, chats, me) }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+        combine(
+            picker,
+            pickable.offeredWith(
+                // A private chat has its user's id.
+                picked = picker.map { draft -> draft?.let { it.userIds + it.chatIds } },
+                hidden = pickerSources.chatLock.hiddenChatIds,
+            ),
+            people,
+            userRepository.myUserId,
+        ) { draft, offered, people, me -> draft?.let { pickerStateOf(it, offered, people, me) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     init {
         privacyRepository.changes
@@ -122,6 +155,7 @@ class PrivacyExceptionsViewModel internal constructor(
             is PrivacyExceptionsEvent.Remove -> remove(event.key)
             PrivacyExceptionsEvent.OpenPicker -> openPicker()
             is PrivacyExceptionsEvent.PickerQueryChanged -> setPicker(picker.value?.copy(query = event.query))
+            PrivacyExceptionsEvent.LoadMoreChats -> pickable.loadMore()
             is PrivacyExceptionsEvent.TogglePicked -> setPicker(picker.value?.toggled(event.key))
             PrivacyExceptionsEvent.ClosePicker -> closePicker()
         }
@@ -150,7 +184,7 @@ class PrivacyExceptionsViewModel internal constructor(
         keys.filter(asked::add).forEach { key ->
             viewModelScope.launch {
                 if (key.isGroup) {
-                    val chat = chatRepository.getChat(key.id)
+                    val chat = pickerSources.chats.getChat(key.id)
                     if (chat is Outcome.Success) knownChats.update { it + (key.id to chat.value) }
                 } else {
                     val user = userRepository.getUser(key.id)
@@ -171,7 +205,6 @@ class PrivacyExceptionsViewModel internal constructor(
         val current = lists.value ?: return
         if (saving.value) return
         setPicker(PickerDraft(query = "", userIds = current.userIds(side), chatIds = current.chatIds(side)))
-        viewModelScope.launch { chatRepository.loadChats(ChatListType.Main) }
     }
 
     private fun closePicker() {
@@ -230,8 +263,6 @@ class PrivacyExceptionsViewModel internal constructor(
     ).toImmutableList()
 
     private companion object {
-        val ALWAYS = PrivacyExceptionSide.Always
-        val NEVER = PrivacyExceptionSide.Never
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val KEY_PICKER_OPEN = "privacyExceptions.picker"
         const val KEY_PICKER_QUERY = "privacyExceptions.query"
@@ -256,47 +287,44 @@ private data class PickerDraft(
     operator fun contains(key: ExceptionKey) = if (key.isGroup) key.id in chatIds else key.id in userIds
 }
 
-/** The picker's people and groups: the main list's private chats (not Saved Messages) and groups matching the query. */
+/**
+ * The picker's people and groups: the private chats (not Saved Messages) and groups [offered], after those of [people],
+ * the side's, who have no chat there and whose name has the query.
+ */
 private fun pickerStateOf(
     draft: PickerDraft,
-    chats: List<Chat>,
+    offered: OfferedChats,
+    people: List<User>,
     myUserId: Long?,
 ): ExceptionPickerUiState {
     val needle = draft.query.trim()
+    val offeredIds = offered.chats.mapTo(HashSet()) { it.id }
+    val withoutChat =
+        people
+            .filter { it.id !in offeredIds }
+            .map { it.toPrivateChat() }
+            .filter { it.title.contains(needle, ignoreCase = true) }
     val candidates =
-        chats
-            .mapNotNull { chat ->
-                val key =
-                    when (val type = chat.type) {
-                        is ChatType.Private -> {
-                            ExceptionKey(type.userId, isGroup = false).takeIf {
-                                type.userId !=
-                                    myUserId
-                            }
-                        }
-
-                        is ChatType.BasicGroup -> {
-                            ExceptionKey(chat.id, isGroup = true)
-                        }
-
-                        is ChatType.Supergroup -> {
-                            ExceptionKey(chat.id, isGroup = true).takeIf { !type.isChannel }
-                        }
-
-                        is ChatType.Secret -> {
-                            null
-                        }
-                    }
-                key?.takeIf { needle.isEmpty() || chat.title.contains(needle, ignoreCase = true) }?.let {
-                    ExceptionCandidate(
-                        entry = ExceptionEntry(it, UiText.Plain(chat.title), chat.photo),
-                        isGroup = it.isGroup,
-                        selected = it in draft,
-                    )
-                }
-            }.distinctBy { it.entry.key }
-    return ExceptionPickerUiState(draft.query, candidates.toImmutableList())
+        (withoutChat + offered.chats).mapNotNull { chat ->
+            chat.exceptionKey(myUserId)?.let {
+                ExceptionCandidate(
+                    entry = ExceptionEntry(it, UiText.Plain(chat.title), chat.photo),
+                    isGroup = it.isGroup,
+                    selected = it in draft,
+                )
+            }
+        }
+    return ExceptionPickerUiState(draft.query, candidates.toImmutableList(), offered.load)
 }
+
+/** What an exception for this chat names, its user or the group; null for a chat that cannot be one. */
+private fun Chat.exceptionKey(myUserId: Long?): ExceptionKey? =
+    when (val type = type) {
+        is ChatType.Private -> ExceptionKey(type.userId, isGroup = false).takeIf { type.userId != myUserId }
+        is ChatType.BasicGroup -> ExceptionKey(id, isGroup = true)
+        is ChatType.Supergroup -> ExceptionKey(id, isGroup = true).takeIf { !type.isChannel }
+        is ChatType.Secret -> null
+    }
 
 private fun User?.toEntry(id: Long) =
     ExceptionEntry(

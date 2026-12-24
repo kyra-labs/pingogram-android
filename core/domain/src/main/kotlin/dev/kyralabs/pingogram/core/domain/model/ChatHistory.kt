@@ -27,4 +27,9 @@ data class ChatHistory(
      * gets snapshots on more than one path can tell from it whether one is from before a replacement.
      */
     val windowId: Long = 0,
+    /**
+     * Grows with every load whose messages joined these, also one that brought nothing new, and stays while updates
+     * change them. Whoever loaded a page can tell from it whether a snapshot is from after that.
+     */
+    val loadId: Long = 0,
 )

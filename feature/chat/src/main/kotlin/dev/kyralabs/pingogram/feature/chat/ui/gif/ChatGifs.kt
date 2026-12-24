@@ -21,7 +21,6 @@ import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalAutoplay
-import dev.kyralabs.pingogram.core.ui.transition.LocalCoverEntering
 import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.core.ui.transition.rememberEnterSettled
@@ -29,7 +28,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.TransferStates
 import dev.kyralabs.pingogram.feature.chat.ui.collect
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 
 /**
  * The conversation's GIFs ([gifs]) and where each one's file is ([downloadedPath]), for its bubble
@@ -57,10 +55,10 @@ internal val LocalChatGifs = staticCompositionLocalOf<ChatGifs?> { null }
 /**
  * The [ChatGifs] of a conversation whose list is [listState] and whose files' states are in [transfers]. Its GIFs play
  * on the device's hardware H.264 decoder ([InlineGifCap]), looked up once per process ([lookup]), and are set up once
- * the conversation's way in has ended ([rememberEnterSettled], [LocalCoverEntering]), so none of it lands in the way
- * in's frames; none without such a decoder. No GIF starts while [listState] scrolls; all of them stop while the window
- * has no focus (or the message menu holds animations still), under reduced motion, and while power saving stops
- * autoplay ([LocalAutoplay]).
+ * the conversation's way in has ended ([rememberEnterSettled]), so none of it lands in the way in's frames; none
+ * without such a decoder. No GIF starts while [listState] scrolls; all of them stop while the window has no focus (or
+ * the message menu holds animations still), under reduced motion, and while power saving stops autoplay
+ * ([LocalAutoplay]).
  */
 @Composable
 internal fun rememberChatGifs(
@@ -71,11 +69,8 @@ internal fun rememberChatGifs(
     val files = transfers.collect()
     val chatGifs = remember(files) { ChatGifs(files) }
     val settled = rememberEnterSettled()
-    val entering = LocalCoverEntering.current
-    val decoder by produceState<HardwareDecoder?>(null, settled, entering, lookup) {
-        if (!settled) return@produceState
-        snapshotFlow { entering() }.first { !it }
-        value = lookup.decoder()
+    val decoder by produceState<HardwareDecoder?>(null, settled, lookup) {
+        if (settled) value = lookup.decoder()
     }
     val found = decoder?.takeIf { InlineGifCap.of(it.instances) > 0 }
     if (found != null) SetUpGifs(chatGifs, found, listState)
