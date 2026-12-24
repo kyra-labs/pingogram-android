@@ -12,6 +12,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
+import dev.kyralabs.pingogram.feature.chat.ui.effect.EffectEmoji
 
 /**
  * A bubble's taps where nothing inside takes them (links, media, quotes and badges keep theirs): a tap shows or hides
@@ -19,29 +20,69 @@ import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
  * [onDoubleTap] where there is one. The first tap acts at once, never waiting to see whether a second follows; a
  * double tap then toggles the time back, so it leaves the time as it was and only reacts. Presses held for the
  * long-press timeout are no taps (the row's long press opens the actions), and selection mode takes the row's taps
- * before the bubble sees them.
+ * before the bubble sees them. Every tap on a big emoji asks for its effect too, where it can play ([effect],
+ * [awaitEffectTaps]).
  */
 internal fun Modifier.bubbleTaps(
     messageId: Long,
     toggleTime: Boolean,
     onDoubleTap: (() -> Unit)?,
+    effect: EffectEmoji? = null,
     onEvent: (ChatEvent) -> Unit,
 ): Modifier {
-    if (!toggleTime && onDoubleTap == null) return this
-    return pointerInput(messageId, toggleTime, onDoubleTap, onEvent) {
+    if (!toggleTime && onDoubleTap == null && effect == null) return this
+    return pointerInput(messageId, toggleTime, onDoubleTap, effect, onEvent) {
+        val toggle = { if (toggleTime) onEvent(ChatEvent.ToggleTime(messageId)) }
         awaitEachGesture {
             awaitTap() ?: return@awaitEachGesture
-            if (toggleTime) onEvent(ChatEvent.ToggleTime(messageId))
+            if (effect?.takesTaps == true) {
+                awaitEffectTaps(effect, toggle, onDoubleTap)
+                return@awaitEachGesture
+            }
+            toggle()
             if (onDoubleTap == null) return@awaitEachGesture
-            withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() }
-                ?: return@awaitEachGesture
-            withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
-                ?.consume()
-                ?: return@awaitEachGesture
-            if (toggleTime) onEvent(ChatEvent.ToggleTime(messageId))
+            awaitQuickTap() ?: return@awaitEachGesture
+            toggle()
             onDoubleTap()
         }
     }
+}
+
+/**
+ * The first tap on a big emoji, just released, and the quick ones after it, each asking for an [effect] at once. The
+ * first shows or hides the time ([toggle]). Two in a row are a double tap only where neither turns out to have an
+ * effect. A tap with no room for its effect does nothing at all.
+ */
+private suspend fun AwaitPointerEventScope.awaitEffectTaps(
+    effect: EffectEmoji,
+    toggle: () -> Unit,
+    onDoubleTap: (() -> Unit)?,
+) {
+    var previous = effect.tap()
+    var toggled = previous != null
+    if (toggled) toggle()
+    while (awaitQuickTap() != null) {
+        val tap = effect.tap()
+        val first = previous
+        if (first == null || tap == null) {
+            previous = tap
+            continue
+        }
+        val togglesBack = toggled
+        effect.effects.ifNeither(first, tap) {
+            if (togglesBack) toggle()
+            onDoubleTap?.invoke()
+        }
+        previous = null
+        toggled = false
+    }
+}
+
+/** A tap that starts within the double-tap timeout of the last one; its release consumed. */
+private suspend fun AwaitPointerEventScope.awaitQuickTap(): PointerInputChange? {
+    withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() } ?: return null
+    return withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
+        ?.also { it.consume() }
 }
 
 /** A press released within the long-press timeout and not taken by anything else; its release consumed. */

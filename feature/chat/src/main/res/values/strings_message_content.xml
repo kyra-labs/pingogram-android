@@ -104,4 +104,6 @@
     </plurals>
     <!-- A sticker's message actions: opens the sheet of its sticker's set. -->
     <string name="message_action_sticker_set">View sticker set</string>
+    <!-- What a tap on a message of one big emoji does in a private chat, for screen readers: plays a big animation. -->
+    <string name="message_action_play_effect">Play effect</string>
 </resources>

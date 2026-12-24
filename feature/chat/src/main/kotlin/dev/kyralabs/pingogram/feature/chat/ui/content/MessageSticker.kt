@@ -82,12 +82,14 @@ internal fun MessageSticker(
 
 /**
  * A message of just one emoji (`REQUIREMENTS.md` FR-C4), bare ([isBare]): its sticker in a `largeEmoji`-sized
- * square, as [MessageSticker] shows stickers, or the emoji itself that large when there is no sticker.
+ * square, as [MessageSticker] shows stickers, or the emoji itself that large when there is no sticker. Effects over it
+ * name its sticker by [owner].
  */
 @Composable
 internal fun MessageAnimatedEmoji(
     content: MessageContent.AnimatedEmoji,
     modifier: Modifier = Modifier,
+    owner: Any? = null,
 ) {
     val side = MaterialTheme.sizes.largeEmoji
     val sticker = content.sticker
@@ -96,6 +98,7 @@ internal fun MessageAnimatedEmoji(
             sticker = sticker,
             displaySize = fitInSquare(sticker.width, sticker.height, side),
             modifier = modifier.imageSemantics(content.emoji),
+            owner = owner,
         )
     } else {
         LargeEmoji(content.emoji, side, modifier.size(side).imageSemantics(content.emoji))
@@ -122,7 +125,7 @@ internal fun MessageDice(
  * its first frame replaces the picture and the emoji at once, as they show the same artwork (unless [animate] is false,
  * as for a set's picture in the sticker panel). A video (WebM) sticker plays the same way when [playVideo] is true and
  * the device can play it ([AnimatedStickers.playsVideo]), as in messages; elsewhere, as in the sticker panel, it keeps
- * its thumbnail.
+ * its thumbnail. An effect over it names it by [owner].
  */
 @Composable
 internal fun StickerImage(
@@ -131,6 +134,7 @@ internal fun StickerImage(
     modifier: Modifier = Modifier,
     animate: Boolean = true,
     playVideo: Boolean = false,
+    owner: Any? = null,
 ) {
     val pictureId =
         when (sticker.format) {
@@ -179,6 +183,7 @@ internal fun StickerImage(
                 stickers = animated,
                 fileId = sticker.file.id,
                 modifier = Modifier.matchParentSize(),
+                owner = owner,
                 onFirstFrame = { animationShown.floatValue = 1f },
             )
         }

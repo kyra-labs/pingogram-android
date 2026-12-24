@@ -65,6 +65,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.SendKeysViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.composer.rememberComposerFocusState
 import dev.kyralabs.pingogram.feature.chat.ui.content.LocalVideoNoteSurface
 import dev.kyralabs.pingogram.feature.chat.ui.dates.addToCalendar
+import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectViewModel
+import dev.kyralabs.pingogram.feature.chat.ui.effect.LocalEmojiEffectViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.emoji.EmojiPackEffects
 import dev.kyralabs.pingogram.feature.chat.ui.emoji.EmojiPackViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.emoji.LocalEmojiPackOpener
@@ -228,6 +230,10 @@ internal fun ConversationRoute(
         hiltViewModel<ListenViewModel, ListenViewModel.Factory>(key = "listen-$chatId") { it.create(chatId) }
     val emojiPackViewModel: EmojiPackViewModel = hiltViewModel(key = "emoji-pack-$chatId")
     val menuViewModel = menuViewModel(chatId, topic)
+    val emojiEffectViewModel =
+        hiltViewModel<EmojiEffectViewModel, EmojiEffectViewModel.Factory>(key = "emoji-effect-$chatId") {
+            it.create(chatId)
+        }
     OpenChatTrace.endStep(OpenChatTrace.VIEW_MODELS)
     val conversation by viewModel.uiState.collectAsStateWithLifecycle()
     // The chat's name on this phone (REQUIREMENTS.md FR-X20) titles its own conversation; a topic or thread keeps its
@@ -388,6 +394,7 @@ internal fun ConversationRoute(
         LocalVideoNoteSurface provides videoNoteSurface,
         LocalChatMenuEnd provides menuEnd,
         LocalMediaFlightChat provides chatId,
+        LocalEmojiEffectViewModel provides emojiEffectViewModel,
     ) {
         // The conversation and its sheets in its wallpaper's colors (docs/adr/0041-chat-colors-from-the-wallpaper.md).
         val themeScheme = MaterialTheme.colorScheme

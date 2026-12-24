@@ -402,7 +402,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   longest lends its own, the tapped emoji only if no other can: it holds its frame, gets that same place back when the
   effect ends, however it ends, and plays on from there (`AnimationPlaces`). Video stickers' two places are never lent.
   An effect draws into two bitmaps of at most 512 px a side (2 MB; at its full size on a 1440 px wide phone they would
-  take about 11 MB), scaled up as they are drawn and let go when it ends.
+  take about 11 MB), scaled up as they are drawn and let go when it ends. In the chat (`EmojiEffectLayer`) an effect
+  reads its emoji's place in its layer block, so a scroll moves it without recomposing or measuring anything.
 - Video (WebM) stickers (`docs/adr/0048-animated-content-plays-in-the-chat.md`) play in messages only, through the
   same player: `c2.android.vp9.decoder` from API 29 (a still below, or without it), each plane copied once from the
   decoder's buffers and converted on the CPU from the copies, never from the buffers (76.5 ms a frame against about

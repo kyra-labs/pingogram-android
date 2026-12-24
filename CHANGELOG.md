@@ -22,6 +22,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Add the chats you select in the chat list to one of your folders with "Add to folder", with Undo.
 - From 24 December to 1 January, Catch-up shows a winter picture, and once a day snow falls in the Chats header.
   Appearance → Chat list → "Holiday decorations" turns both off.
+- Tap a big emoji in a private chat to play its effect over the chat, for both of you. When the other person taps one,
+  you see it too.
 
 ### Changed
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,6 +29,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import dev.kyralabs.pingogram.feature.chat.ui.drop.ChatDropZone
 import dev.kyralabs.pingogram.feature.chat.ui.drop.chatDropTarget
 import dev.kyralabs.pingogram.feature.chat.ui.drop.rememberChatDropState
+import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectLayer
+import dev.kyralabs.pingogram.feature.chat.ui.effect.LocalEmojiEffects
+import dev.kyralabs.pingogram.feature.chat.ui.effect.rememberEmojiEffects
 import dev.kyralabs.pingogram.feature.chat.ui.keyword.ConversationCards
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.scheduled.ScheduledBarSlot
@@ -42,7 +46,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackUi
  * takes attachments (board 35a). The conversation's [topBars] (its action bar, the voice chat, pinned messages,
  * translate, scheduled messages and welcome pack bars) float over their top in one stack, as the composer's bars over
  * their bottom (`docs/DESIGN_SYSTEM.md` §6): the messages run under them, and the list's top padding grows by the
- * stack's height.
+ * stack's height. The effects of big emoji play between the messages and the bars ([EmojiEffectLayer]).
  */
 @Suppress("LongParameterList") // The state and the list's parts, the overlay drawn above them and the top bars.
 @Composable
@@ -74,7 +78,11 @@ internal fun ColumnScope.MessagesArea(
                 onEvent(if (isMedia) ChatEvent.AttachMedia(uris) else ChatEvent.AttachFiles(uris))
             },
     ) {
-        ChatBody(state, onEvent, listState, bubbleResources, bodyPadding, nextChannel, topBarsHeight, onSearch)
+        val effects = rememberEmojiEffects(selecting = state.selection != null)
+        CompositionLocalProvider(LocalEmojiEffects provides effects) {
+            ChatBody(state, onEvent, listState, bubbleResources, bodyPadding, nextChannel, topBarsHeight, onSearch)
+        }
+        effects?.let { EmojiEffectLayer(it, viewportPadding) }
         MessagesBottom(state.typing, contentPadding)
         Column(
             modifier =

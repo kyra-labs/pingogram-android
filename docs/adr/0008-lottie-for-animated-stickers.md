@@ -60,7 +60,10 @@ not counted: it is excluded (below).
 - **Effects** (`StickerEffect`): the same player also plays a sticker once, from its first frame to its last, whether or
   not stickers loop, for the effects of big emoji (`REQUIREMENTS.md` FR-X32). At most 3 at once, within the limit of 8:
   a looping sticker lends its place rather than an effect waiting or being left out, as the other person sees it too.
-  Frames of at most 512 px a side, the stickers' own size, scaled up (`docs/PERFORMANCE.md` §4).
+  Frames of at most 512 px a side, the stickers' own size, scaled up (`docs/PERFORMANCE.md` §4). The chat counts the
+  taps still waiting for TDLib's answer among the 3 and sends none beyond them, as TDLib tells the other person of
+  every tap it answers. Where an emoji has no effect, `AnimatedStickers.replay` plays its own sticker once more if it
+  rests, played through with looping off.
 - **WebM video stickers** play in messages through the same player, behind `StickerAnimationDecoder`, under the
   limits of `docs/adr/0048-animated-content-plays-in-the-chat.md`: decoded on the platform's software VP9 decoder from
   Android 10, at most 2 at once; elsewhere, and in the sticker panel and custom emoji, they keep their thumbnail.

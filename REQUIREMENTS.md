@@ -449,10 +449,15 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   up; settings search finds it); off, the app looks as it does the rest of the year. The app's texts say "holidays".
 - FR-X32 Should: **Effects of big emoji**. In a private chat, never a secret one, a tap on a message of one emoji plays
   its effect over the chat for both people, if TDLib has one (`clickAnimatedEmojiMessage`): once, over the messages and
-  below the bars, following its message, without a sound. The other person's tap plays it if the message is on screen,
-  and only then tells them that the user is watching. Quick taps each play one, at most three at once: a tap beyond
-  them does nothing and is not sent. Without an effect, a double tap reacts or replies as on any message (FR-X15). With
-  reduced motion, or while power saving holds stickers still, no tap is sent and nothing plays.
+  below the bars, following its message, without a sound; it ends when the message leaves the screen, is deleted or is
+  edited. The other person's tap plays it if the message is on screen, and once it shows tells them that the user is
+  watching, unless "Send typing status" is off (FR-X17). An effect whose file takes longer than 2 seconds does not play.
+  Quick taps each play one, at most three at once: a tap beyond them does nothing and is not sent. Without an effect,
+  the emoji plays its own animation once more if it rests, and a double tap reacts or replies as on any message
+  (FR-X15); once an emoji has had an effect, its taps do neither. Screen readers offer "Play effect". With reduced
+  motion, or while power saving holds stickers still, no tap is sent and nothing plays; nor does anything while the
+  app is locked, the window has no focus, messages are being selected, or a menu, sheet or the media viewer covers the
+  chat.
 
 ## 6. Non-functional requirements
 

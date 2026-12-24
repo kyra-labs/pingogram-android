@@ -67,6 +67,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.isBare
 import dev.kyralabs.pingogram.feature.chat.ui.content.isEdgeToEdge
 import dev.kyralabs.pingogram.feature.chat.ui.content.showsNoteBelowMedia
 import dev.kyralabs.pingogram.feature.chat.ui.drop.rememberBubbleDragOut
+import dev.kyralabs.pingogram.feature.chat.ui.effect.effectEmojiOf
+import dev.kyralabs.pingogram.feature.chat.ui.effect.playEffectOnClick
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayActions
 import dev.kyralabs.pingogram.feature.chat.ui.poll.pollActions
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
@@ -188,6 +190,7 @@ internal fun MessageBubbleRow(
                 .jumpHighlight(resources.jump, bubble, rememberJumpHighlightStyle())
                 .bubbleGestures(selecting = selection != null, toggle, showActions, swipe, isRtl, dragOut)
                 .bubbleKeys(focus, selecting = selection != null, toggle, showActions)
+                .playEffectOnClick(effectEmojiOf(bubble), strings, selecting = selection != null)
                 .clearAndSetSemantics {
                     contentDescription = rowDescription(strings, privacy, bubble, reminder, wait.longValue)
                     if (selection != null) {

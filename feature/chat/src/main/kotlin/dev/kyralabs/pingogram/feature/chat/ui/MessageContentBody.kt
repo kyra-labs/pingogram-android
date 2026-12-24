@@ -50,6 +50,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.downloadableFileId
 import dev.kyralabs.pingogram.feature.chat.ui.content.isBare
 import dev.kyralabs.pingogram.feature.chat.ui.content.isEdgeToEdge
 import dev.kyralabs.pingogram.feature.chat.ui.content.opensInViewer
+import dev.kyralabs.pingogram.feature.chat.ui.effect.effectEmojiOf
+import dev.kyralabs.pingogram.feature.chat.ui.effect.effectPlace
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.GiveawayUi
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.transcriptionOf
 import kotlinx.collections.immutable.ImmutableMap
@@ -178,7 +180,7 @@ private fun BareOrEdgeToEdge(
                 growsFromEnd = bubble.isOutgoing,
             )
         } else {
-            MediaContent(bubble.id, content, onEvent, modifier, mediaShape, mediaDownloads)
+            MediaContent(bubble, onEvent, modifier, mediaShape, mediaDownloads)
         }
         uploads[bubble.id]?.let { upload ->
             MediaUploadProgress(
@@ -194,16 +196,16 @@ private fun BareOrEdgeToEdge(
  * Photos, videos and GIFs, edge to edge, sharing their bounds with the media viewer (from [mediaShape]); stickers,
  * animated emoji, dice and video messages, bare.
  */
-@Suppress("LongParameterList") // The message, its content, and how it shows and downloads in the bubble.
 @Composable
 private fun MediaContent(
-    messageId: Long,
-    content: MessageContent,
+    bubble: ChatItem.Bubble,
     onEvent: (ChatEvent) -> Unit,
     modifier: Modifier,
     mediaShape: CornerBasedShape,
     mediaDownloads: BubbleDownloads,
 ) {
+    val messageId = bubble.id
+    val content = bubble.content
     val onOpen = { onEvent(ChatEvent.OpenMedia(messageId)) }
     // Only what the viewer shows (no self-destructing media) shares its bounds with it.
     val shared = modifier.sharedMediaBounds(messageId, mediaShape, enabled = content.opensInViewer)
@@ -240,7 +242,8 @@ private fun MediaContent(
         }
 
         is MessageContent.AnimatedEmoji -> {
-            MessageAnimatedEmoji(content, modifier)
+            val effect = effectEmojiOf(bubble)
+            MessageAnimatedEmoji(content, modifier.effectPlace(effect), owner = effect?.emoji)
         }
 
         is MessageContent.Dice -> {
