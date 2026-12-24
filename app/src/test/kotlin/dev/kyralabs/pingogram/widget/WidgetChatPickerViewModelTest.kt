@@ -1,12 +1,6 @@
 package dev.kyralabs.pingogram.widget
 
 import android.app.Application
-import androidx.lifecycle.SavedStateHandle
-import dev.kyralabs.pingogram.core.data.repository.OpenChats
-import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
-import dev.kyralabs.pingogram.core.data.repository.TdlibGroupRepository
-import dev.kyralabs.pingogram.core.data.repository.TdlibSearchRepository
-import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
@@ -17,19 +11,16 @@ import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
-import dev.kyralabs.pingogram.core.testing.FakeLocalChatNamesRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -63,7 +54,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 @Config(application = Application::class)
 class WidgetChatPickerViewModelTest {
     private val client = FakeTdlibClient(AuthState.Ready)
-    private val chosen = mutableListOf<Triple<Int, Int, Long>>()
+    private lateinit var picker: WidgetPickerOnTdlib
 
     @Before
     fun setUp() {
@@ -83,50 +74,12 @@ class WidgetChatPickerViewModelTest {
         dispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler),
         seen: (ChatRepository) -> ChatRepository = { it },
     ): WidgetChatPickerViewModel {
-        val tdlibChats =
-            TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
-        val chats = seen(tdlibChats)
-        val users = TdlibUserRepository(client, backgroundScope)
-        val viewModel =
-            WidgetChatPickerViewModel(
-                savedStateHandle = SavedStateHandle(mapOf("appWidgetId" to WIDGET)),
-                sources =
-                    WidgetPickerSources(
-                        chats = chats,
-                        search = TdlibSearchRepository(client, chats, users),
-                        users = users,
-                        groups = TdlibGroupRepository(client, backgroundScope),
-                        chatLock = chatLock,
-                        localChatNames = FakeLocalChatNamesRepository(localNames.toPersistentMap()),
-                    ),
-                activeSlot = MutableStateFlow(SLOT),
-                chooser = { widget, slot, chatId ->
-                    chosen += Triple(widget, slot, chatId)
-                    true
-                },
-                dispatcher = dispatcher,
-            )
+        picker = WidgetPickerOnTdlib(client, backgroundScope, StandardTestDispatcher(testScheduler))
+        val viewModel = picker.viewModel(chatLock, localNames, dispatcher, seen)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
         runCurrent()
         return viewModel
     }
-
-    /** TDLib announces a chat, in the main list unless [list] is another one. */
-    private suspend fun announce(
-        id: Long,
-        title: String,
-        type: TdApi.ChatType = TdApi.ChatTypeBasicGroup(5),
-        list: TdApi.ChatList = TdApi.ChatListMain(),
-    ) = client.emit(
-        TdApiFixtures.updateNewChat(
-            TdApiFixtures.chat(
-                id,
-                type,
-                title,
-                positions = arrayOf(TdApiFixtures.chatPosition(list, order = FIRST - id)),
-            ),
-        ),
-    )
 
     /** The chats TDLib's search finds for every query. */
     private fun found(vararg ids: Long) {
@@ -150,10 +103,10 @@ class WidgetChatPickerViewModelTest {
         runTest {
             val viewModel = viewModel()
             client.emit(TdApiFixtures.myIdOption(ME))
-            announce(TRIP, "Trip — Coorg")
-            announce(SECRET, "Meera", TdApi.ChatTypeSecret(1, 9))
-            announce(ME, "Me", TdApi.ChatTypePrivate(ME))
-            announce(ARCHIVED, "Old crew", list = TdApi.ChatListArchive())
+            picker.announce(TRIP, "Trip — Coorg")
+            picker.announce(SECRET, "Meera", TdApi.ChatTypeSecret(1, 9))
+            picker.announce(ME, "Me", TdApi.ChatTypePrivate(ME))
+            picker.announce(ARCHIVED, "Old crew", list = TdApi.ChatListArchive())
             runCurrent()
 
             val shown = viewModel.state.value.chats
@@ -169,7 +122,7 @@ class WidgetChatPickerViewModelTest {
             val pages = ArrayDeque(listOf(TRIP to "Trip — Coorg", CAFE to "Café crew"))
             client.on(TdApi.LoadChats::class) {
                 pages.removeFirstOrNull()?.let { (id, title) ->
-                    announce(id, title)
+                    picker.announce(id, title)
                     TdResult.Success(TdApi.Ok())
                 } ?: TdResult.Failure(TdError(404, "Not Found"))
             }
@@ -189,9 +142,9 @@ class WidgetChatPickerViewModelTest {
     fun `a search finds a chat that is not loaded, but no secret or archived one`() =
         runTest {
             client.on(TdApi.SearchChats::class) {
-                announce(TRIP, "Trip — Coorg")
-                announce(SECRET, "Trip secrets", TdApi.ChatTypeSecret(1, 9))
-                announce(ARCHIVED, "Trip 2019", list = TdApi.ChatListArchive())
+                picker.announce(TRIP, "Trip — Coorg")
+                picker.announce(SECRET, "Trip secrets", TdApi.ChatTypeSecret(1, 9))
+                picker.announce(ARCHIVED, "Trip 2019", list = TdApi.ChatListArchive())
                 TdResult.Success(TdApi.Chats(3, longArrayOf(TRIP, SECRET, ARCHIVED)))
             }
             val viewModel = viewModel()
@@ -207,8 +160,8 @@ class WidgetChatPickerViewModelTest {
         runTest {
             found(LOCKED, TRIP)
             val viewModel = viewModel(FakeChatLockRepository(locked = setOf(LOCKED), unlocked = true))
-            announce(LOCKED, "Trip diary", TdApi.ChatTypePrivate(LOCKED))
-            announce(TRIP, "Trip — Coorg")
+            picker.announce(LOCKED, "Trip diary", TdApi.ChatTypePrivate(LOCKED))
+            picker.announce(TRIP, "Trip — Coorg")
             runCurrent()
             assertEquals(listOf(TRIP), viewModel.ids)
 
@@ -225,8 +178,8 @@ class WidgetChatPickerViewModelTest {
                     override val lockedChatIds: Flow<Set<Long>> = locked
                 }
             val viewModel = viewModel(chatLock)
-            announce(LOCKED, "Diary", TdApi.ChatTypePrivate(LOCKED))
-            announce(TRIP, "Trip — Coorg")
+            picker.announce(LOCKED, "Diary", TdApi.ChatTypePrivate(LOCKED))
+            picker.announce(TRIP, "Trip — Coorg")
             runCurrent()
             assertEquals(emptyList<Long>(), viewModel.ids)
             assertTrue(viewModel.state.value.load.isLoading)
@@ -240,8 +193,8 @@ class WidgetChatPickerViewModelTest {
     fun `a chat shows its name on this phone, and is found by it`() =
         runTest {
             val viewModel = viewModel(localNames = mapOf(TRIP to "Hills weekend"))
-            announce(TRIP, "Trip — Coorg")
-            announce(CAFE, "Café crew")
+            picker.announce(TRIP, "Trip — Coorg")
+            picker.announce(CAFE, "Café crew")
             runCurrent()
             assertEquals(
                 listOf("Café crew", "Hills weekend"),
@@ -267,7 +220,7 @@ class WidgetChatPickerViewModelTest {
                             chats.chatList(list).onEach { threads += Thread.currentThread() }
                     }
                 }
-            announce(TRIP, "Trip — Coorg")
+            picker.announce(TRIP, "Trip — Coorg")
 
             viewModel.state.first { it.chats.isNotEmpty() }
             mapping.shutdown()
@@ -284,21 +237,16 @@ class WidgetChatPickerViewModelTest {
             viewModel.onPick(TRIP)
             runCurrent()
 
-            assertEquals(listOf(Triple(WIDGET, SLOT, TRIP)), chosen)
+            assertEquals(listOf(Triple(WidgetPickerOnTdlib.WIDGET, WidgetPickerOnTdlib.SLOT, TRIP)), picker.chosen)
             assertEquals(Unit, viewModel.closed.first())
         }
 
     private companion object {
-        const val WIDGET = 42
-        const val SLOT = 1
         const val ME = 1L
         const val TRIP = -100L
         const val CAFE = -200L
         const val SECRET = -300L
         const val ARCHIVED = -400L
         const val LOCKED = 7L
-
-        /** The lists put the chat with the highest order first: here the one with the lowest id. */
-        const val FIRST = 1_000L
     }
 }
