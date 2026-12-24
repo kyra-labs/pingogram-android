@@ -194,7 +194,11 @@ internal class WallpaperPicker(
                 }
 
                 is Outcome.Failure -> {
-                    newCopy?.let(::takeBack)
+                    if (newCopy != null) {
+                        // The picker's again: deleted with its pick, or now if another pick replaced it.
+                        applied -= newCopy
+                        if (state.value.pending?.copyPath() != newCopy) photos.discardPhoto(newCopy)
+                    }
                     onError(answer.error)
                 }
             }
@@ -209,12 +213,6 @@ internal class WallpaperPicker(
         val previous = state.value.pending?.copyPath()
         mutableState.update { it.copy(pending = choice) }
         if (previous != null && previous != choice?.copyPath() && previous !in applied) photos.discardPhoto(previous)
-    }
-
-    /** The copy at [path] failed to upload: deleted with its pick again, or now if another pick replaced it. */
-    private fun takeBack(path: String) {
-        applied -= path
-        if (state.value.pending?.copyPath() != path) photos.discardPhoto(path)
     }
 
     private fun loadInstalled(dark: Boolean) {
