@@ -10,6 +10,7 @@ import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ActiveStories
+import dev.kyralabs.pingogram.core.domain.model.AutoDownloadSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileRef
@@ -39,6 +40,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -69,6 +71,9 @@ internal abstract class StoryViewerViewModelHarness {
     protected val files = FakeFileRepository()
     protected val users = FakeUserRepository()
     protected val player = FakeVideoPlayer()
+
+    /** The automatic download rules in effect: Wi-Fi's defaults unless a test sets others. */
+    protected val autoDownload = MutableStateFlow(AutoDownloadSettings.DefaultWiFiRules)
     protected val created = mutableListOf<StoryViewerViewModel>()
     protected val albums = FakeStoryAlbumRepository()
 
@@ -172,6 +177,7 @@ internal abstract class StoryViewerViewModelHarness {
                 timeSource = testScheduler.timeSource,
                 applicationScope = backgroundScope,
                 videoPlayer = player,
+                autoDownload = autoDownload,
                 albumRepository = albums,
                 liveCall = liveCall,
             )

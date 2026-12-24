@@ -80,7 +80,8 @@ sealed interface WallpaperEvent {
  * or not; applying it hands it to the page's own way of setting it. Nothing changes until it is applied, and a failure
  * (an upload that did not finish, offline) keeps both the wallpaper there was and the pick, with [onError].
  *
- * A prepared photo's copy is deleted once applied, replaced or cancelled, and with [release].
+ * A prepared photo's copy is deleted once replaced or cancelled, and with [release], unless it was applied: TDLib
+ * uploads from it and then shows the wallpaper from it, so it stays until the upload cache's own cleaning.
  */
 internal class WallpaperPicker(
     private val scope: CoroutineScope,
@@ -92,6 +93,9 @@ internal class WallpaperPicker(
     val state: StateFlow<WallpaperPickerState> = mutableState.asStateFlow()
 
     private var loading: Job? = null
+
+    /** The copies handed to TDLib: no longer the picker's to delete, unless their upload failed. */
+    private val applied = HashSet<String>()
 
     /** Picks for [dark] theme: what was picked for the other is dropped, and that theme's installed ones load. */
     fun showTheme(dark: Boolean) {
@@ -181,23 +185,34 @@ internal class WallpaperPicker(
         if (current.isWorking) return
         val withFill =
             (choice as? WallpaperChoice.Existing)?.copy(patternFill = patternFill.toImmutableList()) ?: choice
+        val newCopy = choice.copyPath()?.takeIf(applied::add)
         mutableState.update { it.copy(isWorking = true) }
         scope.launch {
-            when (val applied = set(withFill, current.forDarkTheme == true)) {
-                is Outcome.Success -> if (state.value.pending == choice) replacePending(null)
-                is Outcome.Failure -> onError(applied.error)
+            when (val answer = set(withFill, current.forDarkTheme == true)) {
+                is Outcome.Success -> {
+                    if (state.value.pending == choice) replacePending(null)
+                }
+
+                is Outcome.Failure -> {
+                    if (newCopy != null) {
+                        // The picker's again: deleted with its pick, or now if another pick replaced it.
+                        applied -= newCopy
+                        if (state.value.pending?.copyPath() != newCopy) photos.discardPhoto(newCopy)
+                    }
+                    onError(answer.error)
+                }
             }
             mutableState.update { it.copy(isWorking = false) }
         }
     }
 
-    /** Deletes a prepared photo's copy; for the view model's end. */
+    /** Deletes a prepared photo's copy that was not applied; for the view model's end. */
     fun release() = replacePending(null)
 
     private fun replacePending(choice: WallpaperChoice?) {
-        val previous = state.value.pending
+        val previous = state.value.pending?.copyPath()
         mutableState.update { it.copy(pending = choice) }
-        if (previous is WallpaperChoice.NewPhoto && previous != choice) photos.discardPhoto(previous.path)
+        if (previous != null && previous != choice?.copyPath() && previous !in applied) photos.discardPhoto(previous)
     }
 
     private fun loadInstalled(dark: Boolean) {
@@ -218,3 +233,6 @@ internal class WallpaperPicker(
             }
     }
 }
+
+/** The prepared copy of a new photo; null for a wallpaper on Telegram. */
+private fun WallpaperChoice.copyPath(): String? = (this as? WallpaperChoice.NewPhoto)?.path

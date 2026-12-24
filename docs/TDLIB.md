@@ -322,6 +322,11 @@ Chat wallpapers are the account's, synced to its other apps (owner decision 2026
   photo's background is known only there) set for both people or by the user (`message.is_outgoing`), never one the
   other person set for themselves alone, and shows a wallpaper already on Telegram as soon as it is set.
 - A failed upload or download leaves the background there was: Pingogram changes nothing until TDLib answers.
+- TDLib takes the copy a new photo was uploaded from as the background's `document`, already downloaded
+  (`local.path` is the copy), so the copy stays once the photo is set. It goes with the upload cache's cleaning at
+  start (`UploadCleaner`), and the photo is then downloaded like any other.
+- TDLib does not notice by itself that a downloaded file is gone from the disk while it runs: `downloadFile` looks for
+  it, sends `updateFile` without the path and downloads it again. `TdlibFileFetcher` asks for that.
 
 ## Compliance notes (must read)
 

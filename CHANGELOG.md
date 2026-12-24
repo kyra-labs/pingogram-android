@@ -64,6 +64,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - The media viewer no longer downloads the videos next to the one you opened on mobile data, while roaming or with
   Data Saver on: nearby photos and videos follow your automatic download settings.
+- Stories no longer download the next story ahead while roaming or with Data Saver on, nor the next video on mobile
+  data: what loads ahead follows your automatic download settings. The story you are watching loads as before.
 - After Translate, Show original, Summarize, Show full text or a poll's statistics in a message's menu, the conversation
   takes your next tap again; before, the menu's invisible backdrop stayed over it. In the pinned messages list, a
   sticker's set opens from the menu.
@@ -89,6 +91,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   shown first" offers your whole chat list too.
 - Locked chats no longer show in Settings while they are locked: not in the lists of a chat folder, a Focus profile,
   privacy and notification exceptions, "Chats shown first" and blocked users, nor where you choose chats for them.
+- A photo of yours set as the wallpaper, for one chat or for all of them, shows as soon as it is set; before, only the
+  colors changed until you restarted the app.
 - Scrolling a chat no longer closes the app now and then, when a message on screen changes at that very moment, such as
   a sticker that starts to move.
 

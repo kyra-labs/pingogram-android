@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.ActiveStories
+import dev.kyralabs.pingogram.core.domain.model.AutoDownloadRules
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
@@ -25,6 +26,7 @@ import dev.kyralabs.pingogram.core.domain.model.StoryInfo
 import dev.kyralabs.pingogram.core.domain.model.StoryInteractionInfo
 import dev.kyralabs.pingogram.core.domain.model.StoryList
 import dev.kyralabs.pingogram.core.domain.model.User
+import dev.kyralabs.pingogram.core.domain.repository.AutoDownloadPolicy
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupCallRepository
@@ -72,7 +74,8 @@ import kotlin.time.TimeSource
  *   next chat's, and after the last chat's last story the viewer closes ([StoryViewerEffect.Close]). Taps move to the
  *   next or previous story; before the first of the first chat, the story starts over. What it cannot show (a live
  *   stream, unsupported content, a deleted story) says so for a photo's time and moves on. The next story's file
- *   downloads ahead at prefetch priority, and nothing further.
+ *   downloads ahead at prefetch priority where the automatic download rules in effect allow it ([StoryPrefetch]),
+ *   and nothing further.
  * - **Viewed**: every story that shows while the screen is started is opened for TDLib (`openStory`, which marks it
  *   viewed, as Telegram's terms ask: there is no hidden viewing and no stealth mode), once per showing, and closed
  *   (`closeStory`) when it leaves, the screen stops or the viewer closes.
@@ -107,6 +110,7 @@ class StoryViewerViewModel internal constructor(
     timeSource: TimeSource,
     private val applicationScope: CoroutineScope,
     private val videoPlayer: VideoPlayer,
+    autoDownload: Flow<AutoDownloadRules>,
     private val albumRepository: StoryAlbumRepository? = null,
     private val liveCall: (groupCallId: Int) -> Flow<GroupCall?> = { flowOf(null) },
 ) : ViewModel() {
@@ -120,6 +124,7 @@ class StoryViewerViewModel internal constructor(
         clock: WallClock,
         @ApplicationScope applicationScope: CoroutineScope,
         videoPlayer: VideoPlayer,
+        autoDownload: AutoDownloadPolicy,
         albumRepository: StoryAlbumRepository,
         groupCallRepository: GroupCallRepository,
     ) : this(
@@ -133,6 +138,7 @@ class StoryViewerViewModel internal constructor(
         TimeSource.Monotonic,
         applicationScope,
         videoPlayer,
+        autoDownload.rules,
         albumRepository,
         groupCallRepository::groupCall,
     )
@@ -188,6 +194,18 @@ class StoryViewerViewModel internal constructor(
     /** Files downloaded at visible or prefetch priority in this viewer, each asked for once. */
     private val requestedFiles = mutableSetOf<Int>()
     private var failedPlayback: StoryKey? = null
+
+    private val prefetch =
+        StoryPrefetch(
+            storyRepository,
+            autoDownload,
+            viewModelScope,
+            download = { download(it, DownloadPriority.Prefetch) },
+            cancel = { fileId ->
+                requestedFiles -= fileId
+                viewModelScope.launch { fileRepository.cancelDownload(fileId) }
+            },
+        )
 
     /** The story ended during a back gesture ([onStoryEnded]); the viewer moves on if the gesture is cancelled. */
     private var endedDuringBack = false
@@ -455,8 +473,9 @@ class StoryViewerViewModel internal constructor(
             val still = failed?.let { TimelineTarget.Still(it.storyId, StoryContent.PHOTO_DURATION_MILLIS) }
             timeline.show(still ?: shown?.target)
             if (shown == null) return@collect
+            prefetch.shows(shown.key)
             shown.download?.let { download(it, DownloadPriority.Visible) }
-            if (shown.target != null) prefetchAfter(shown.key)
+            if (shown.target != null) nextKey(shown.key)?.let(prefetch::ahead)
         }
     }
 
@@ -573,36 +592,6 @@ class StoryViewerViewModel internal constructor(
     ) {
         if (!requestedFiles.add(fileId)) return
         viewModelScope.launch { fileRepository.download(fileId, priority) }
-    }
-
-    /**
-     * Downloads the file of the story after [key] ahead, at prefetch priority: the next of its chat, or the next
-     * chat's.
-     */
-    private fun prefetchAfter(key: StoryKey) {
-        val next = nextKey(key) ?: return
-        viewModelScope.launch {
-            val found = storyRepository.story(next.chatId, next.storyId).first()
-            val story = (found as? Outcome.Success)?.value ?: return@launch
-            val fileId =
-                when (val content = story.content) {
-                    is StoryContent.Photo -> {
-                        content.photo.sizes
-                            .maxByOrNull { it.width.toLong() * it.height }
-                            ?.file
-                            ?.id
-                    }
-
-                    is StoryContent.Video -> {
-                        content.file.id
-                    }
-
-                    else -> {
-                        null
-                    }
-                }
-            fileId?.let { download(it, DownloadPriority.Prefetch) }
-        }
     }
 
     /** The story after [key]: the next of its chat, else the first one the next chat would show. */

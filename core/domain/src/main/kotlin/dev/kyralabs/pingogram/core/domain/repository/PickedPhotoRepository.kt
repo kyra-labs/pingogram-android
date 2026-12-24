@@ -20,7 +20,7 @@ interface PickedPhotoRepository {
 
     /**
      * Deletes [path], a copy [preparePhoto] made, in the background: once TDLib uploaded it or failed to, or when
-     * nothing will use it.
+     * nothing will use it. Not for a wallpaper that was set: TDLib shows it from its copy.
      */
     fun discardPhoto(path: String)
 }

@@ -9,7 +9,9 @@ import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
 import dev.kyralabs.pingogram.core.testing.FakePickedPhotoRepository
 import dev.kyralabs.pingogram.core.testing.FakeWallpaperRepository
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -54,7 +56,7 @@ class WallpaperPickerTest {
         }
 
     @Test
-    fun `a picked photo is previewed, blurred on request, applied for the theme, and its copy deleted`() =
+    fun `a picked photo is previewed, blurred on request, and applied for the theme`() =
         runTest {
             val picker = picker()
             picker.showTheme(dark = true)
@@ -71,7 +73,87 @@ class WallpaperPickerTest {
             assertEquals(listOf<Pair<WallpaperChoice, Boolean>>(photo to true), wallpapers.defaultsSet)
             assertNull(picker.state.value.pending)
             assertFalse(picker.state.value.isWorking)
-            assertEquals(listOf(photo.path), photos.discarded)
+        }
+
+    @Test
+    fun `an applied photo's copy stays, for the account and for a chat, as TDLib shows the wallpaper from it`() =
+        runTest {
+            val setters =
+                listOf<suspend (WallpaperChoice, Boolean) -> Outcome<*>>(
+                    wallpapers::setDefault,
+                    {
+                        choice,
+                        _,
+                        ->
+                        wallpapers.setChatWallpaper(CHAT, choice, darkThemeDimming = 0, onlyForSelf = true)
+                    },
+                )
+            setters.forEach { set ->
+                val picker = picker()
+                picker.pickPhoto("content://photo", SCREEN_SIDE)
+                runCurrent()
+
+                picker.apply(emptyList(), set)
+                runCurrent()
+                picker.release()
+
+                assertNull(picker.state.value.pending)
+                assertEquals(emptyList<String>(), photos.discarded)
+            }
+        }
+
+    @Test
+    fun `leaving the page while a photo uploads keeps the copy it uploads from`() =
+        runTest {
+            val picker = picker()
+            picker.pickPhoto("content://photo", SCREEN_SIDE)
+            runCurrent()
+
+            picker.apply(emptyList()) { _, _ -> awaitCancellation() }
+            runCurrent()
+            picker.release()
+
+            assertEquals(emptyList<String>(), photos.discarded)
+        }
+
+    @Test
+    fun `a photo blurred anew while it uploads can be cancelled without deleting the copy that was applied`() =
+        runTest {
+            val picker = picker()
+            val uploaded = CompletableDeferred<Outcome<Unit>>()
+            picker.pickPhoto("content://photo", SCREEN_SIDE)
+            runCurrent()
+            picker.apply(emptyList()) { _, _ -> uploaded.await() }
+            runCurrent()
+
+            picker.setBlurred(true)
+            uploaded.complete(Outcome.Success(Unit))
+            runCurrent()
+            assertEquals(WallpaperChoice.NewPhoto(COPY, isBlurred = true), picker.state.value.pending)
+            picker.cancel()
+
+            assertEquals(emptyList<String>(), photos.discarded)
+        }
+
+    @Test
+    fun `a photo that failed to upload is deleted once it is cancelled, or at once if another pick replaced it`() =
+        runTest {
+            val picker = picker()
+            picker.pickPhoto("content://photo", SCREEN_SIDE)
+            runCurrent()
+            picker.apply(emptyList()) { _, _ -> Outcome.Failure(DomainError.Network) }
+            runCurrent()
+            assertEquals(emptyList<String>(), photos.discarded)
+
+            val uploaded = CompletableDeferred<Outcome<Unit>>()
+            picker.apply(emptyList()) { _, _ -> uploaded.await() }
+            runCurrent()
+            picker.pick(PATTERN)
+            assertEquals(emptyList<String>(), photos.discarded)
+            uploaded.complete(Outcome.Failure(DomainError.Network))
+            runCurrent()
+
+            assertEquals(listOf(COPY), photos.discarded)
         }
 
     @Test
@@ -144,5 +226,9 @@ class WallpaperPickerTest {
         val PATTERN = Wallpaper.Pattern(2, WallpaperImage(FileRef(20, 0), isVector = true), 50, false)
         val FILL = Wallpaper.Fill(3, persistentListOf(0xFFFFFF))
         const val SCREEN_SIDE = 2400
+        const val CHAT = 7L
+
+        /** Where [FakePickedPhotoRepository] puts the copy of `content://photo`. */
+        const val COPY = "/cache/uploads/content://photo.jpg"
     }
 }
