@@ -23,7 +23,8 @@ import java.io.IOException
  * Loads a [TdlibFileImage] from TDLib's files (`docs/ARCHITECTURE.md`, Files and media). It follows the file through
  * [FileRepository.observe] and, if the file is not on the device yet, asks TDLib once to download it at
  * [DownloadPriority.Visible]. As soon as the file is downloaded it hands Coil the local file, read in place: TDLib
- * keeps the file, so Coil needs no disk cache of its own (`docs/PERFORMANCE.md` §4).
+ * keeps the file, so Coil needs no disk cache of its own (`docs/PERFORMANCE.md` §4). A file TDLib calls downloaded but
+ * that is gone from the disk is downloaded again, once: TDLib looks for it only when asked to download it.
  *
  * The request fails with a [TdlibFileImageException] when TDLib cannot download the file, refuses the download, or
  * the download stops before completing (it failed, or something cancelled it); it is not retried. An image without
@@ -74,6 +75,7 @@ class TdlibFileFetcher internal constructor(
         private var requested = false
         private var started = false
         private var restarted = false
+        private var wasGone = false
 
         /** Whether the file has downloaded in full. */
         var completed = false
@@ -83,8 +85,13 @@ class TdlibFileFetcher internal constructor(
         suspend fun pathOnceDownloaded(state: FileState): String? {
             when (state) {
                 is FileState.Downloaded -> {
-                    completed = true
-                    return state.path.ifEmpty { fail("downloaded without a path") }
+                    val path = state.path.ifEmpty { fail("downloaded without a path") }
+                    completed = FileSystem.SYSTEM.exists(path.toPath())
+                    if (completed) return path
+                    if (wasGone) fail("its local file is gone")
+                    wasGone = true
+                    started = false
+                    requested = false
                 }
 
                 is FileState.NotDownloaded -> {
@@ -95,7 +102,8 @@ class TdlibFileFetcher internal constructor(
                     if (state.isActive) started = true
                 }
             }
-            if (image.download) {
+            // A file gone from the disk is asked for by an image without download too: nothing else would ask for it.
+            if (image.download || state is FileState.Downloaded) {
                 // Only an inactive state that follows an active one: right after the request, TDLib may still report
                 // the state from before it.
                 val active = state is FileState.Downloading && state.isActive
@@ -108,7 +116,7 @@ class TdlibFileFetcher internal constructor(
                 if (!requested) {
                     requested = true
                     // Started here unless it was already on its way: someone else's download is theirs to stop.
-                    if (image.cancelsWhenGone && !active) shown.started(image.fileId)
+                    if (image.download && image.cancelsWhenGone && !active) shown.started(image.fileId)
                     fileRepository
                         .download(image.fileId, DownloadPriority.Visible)
                         .onFailure { error -> fail("the download was refused ($error)") }

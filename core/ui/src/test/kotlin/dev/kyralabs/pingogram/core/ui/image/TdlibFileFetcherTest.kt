@@ -26,10 +26,18 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 
 // runCurrent
 @OptIn(ExperimentalCoroutinesApi::class)
 class TdlibFileFetcherTest {
+    @TempDir
+    lateinit var directory: File
+
+    /** The file once downloaded, on the disk. */
+    private val path by lazy { File(directory, "42.jpg").apply { writeBytes(byteArrayOf(1)) }.path }
+
     private val files = FakeFileRepository()
     private val shown = ShownDownloads()
     private val fetcher = TdlibFileFetcher(TdlibFileImage(FILE_ID), files, shown)
@@ -37,13 +45,13 @@ class TdlibFileFetcherTest {
     @Test
     fun `loads a downloaded file in place, from TDLib's files`() =
         runTest {
-            files.state.value = FileState.Downloaded(PATH, SIZE)
+            files.state.value = FileState.Downloaded(path, SIZE)
 
             val result = fetcher.fetch()
 
             assertInstanceOf(SourceFetchResult::class.java, result)
             result as SourceFetchResult
-            assertEquals(PATH.toPath(), result.source.file())
+            assertEquals(path.toPath(), result.source.file())
             assertEquals(DataSource.DISK, result.dataSource)
             assertEquals(listOf(FILE_ID), files.observed)
             assertEquals(emptyList<Int>(), files.downloads)
@@ -60,8 +68,8 @@ class TdlibFileFetcherTest {
             runCurrent()
 
             assertFalse(result.isCompleted)
-            files.state.value = FileState.Downloaded(PATH, SIZE)
-            assertEquals(PATH.toPath(), (result.await() as SourceFetchResult).source.file())
+            files.state.value = FileState.Downloaded(path, SIZE)
+            assertEquals(path.toPath(), (result.await() as SourceFetchResult).source.file())
             assertEquals(listOf(FILE_ID to DownloadPriority.Visible), files.downloads)
         }
 
@@ -74,9 +82,9 @@ class TdlibFileFetcherTest {
             runCurrent()
             files.state.value = FileState.Downloading(downloadedSize = SIZE / 2, size = SIZE, isActive = true)
             runCurrent()
-            files.state.value = FileState.Downloaded(PATH, SIZE)
+            files.state.value = FileState.Downloaded(path, SIZE)
 
-            assertEquals(PATH.toPath(), (result.await() as SourceFetchResult).source.file())
+            assertEquals(path.toPath(), (result.await() as SourceFetchResult).source.file())
             assertEquals(listOf(FILE_ID to DownloadPriority.Visible), files.downloads)
         }
 
@@ -101,7 +109,7 @@ class TdlibFileFetcherTest {
             val result = async { runCatching { overtaken.fetch() } }
             runCurrent()
             active = false
-            files.state.value = FileState.Downloaded(PATH, SIZE)
+            files.state.value = FileState.Downloaded(path, SIZE)
 
             assertInstanceOf(TdlibFileImageException::class.java, result.await().exceptionOrNull())
         }
@@ -131,8 +139,8 @@ class TdlibFileFetcherTest {
             assertEquals(List(2) { FILE_ID to DownloadPriority.Visible }, files.downloads)
             files.state.value = FileState.Downloading(downloadedSize = SIZE / 2, size = SIZE, isActive = true)
             runCurrent()
-            files.state.value = FileState.Downloaded(PATH, SIZE)
-            assertEquals(PATH.toPath(), (result.await() as SourceFetchResult).source.file())
+            files.state.value = FileState.Downloaded(path, SIZE)
+            assertEquals(path.toPath(), (result.await() as SourceFetchResult).source.file())
         }
 
     @Test
@@ -188,8 +196,8 @@ class TdlibFileFetcherTest {
             runCurrent()
             files.state.value = FileState.Downloading(downloadedSize = SIZE / 2, size = SIZE, isActive = true)
             runCurrent()
-            files.state.value = FileState.Downloaded(PATH, SIZE)
-            assertEquals(PATH.toPath(), (back.await() as SourceFetchResult).source.file())
+            files.state.value = FileState.Downloaded(path, SIZE)
+            assertEquals(path.toPath(), (back.await() as SourceFetchResult).source.file())
             assertEquals(List(2) { FILE_ID to DownloadPriority.Visible }, files.downloads)
             assertEquals(listOf(FILE_ID), files.cancelledShownDownloads)
         }
@@ -236,7 +244,7 @@ class TdlibFileFetcherTest {
             runCurrent()
             files.state.value = FileState.Downloading(downloadedSize = SIZE / 2, size = SIZE, isActive = true)
             runCurrent()
-            files.state.value = FileState.Downloaded(PATH, SIZE)
+            files.state.value = FileState.Downloaded(path, SIZE)
             row.await()
 
             assertEquals(emptyList<Int>(), files.cancelledShownDownloads)
@@ -255,10 +263,68 @@ class TdlibFileFetcherTest {
             files.state.value = FileState.Downloading(downloadedSize = SIZE / 4, size = SIZE, isActive = false)
             runCurrent()
             assertFalse(result.isCompleted)
-            files.state.value = FileState.Downloaded(PATH, SIZE)
+            files.state.value = FileState.Downloaded(path, SIZE)
 
-            assertEquals(PATH.toPath(), (result.await() as SourceFetchResult).source.file())
+            assertEquals(path.toPath(), (result.await() as SourceFetchResult).source.file())
             assertEquals(emptyList<Pair<Int, DownloadPriority>>(), files.downloads)
+        }
+
+    @Test
+    fun `a file TDLib calls downloaded but that is gone from the disk is downloaded again, once`() =
+        runTest {
+            files.state.value = FileState.Downloaded(File(directory, "deleted.jpg").path, SIZE)
+
+            val result = async { fetcher.fetch() }
+            runCurrent()
+            assertEquals(listOf(FILE_ID to DownloadPriority.Visible), files.downloads)
+            // TDLib finds the file missing: it forgets the path, then downloads.
+            files.state.value = FileState.NotDownloaded(SIZE, canBeDownloaded = true)
+            runCurrent()
+            files.state.value = FileState.Downloading(downloadedSize = 0, size = SIZE, isActive = true)
+            runCurrent()
+            files.state.value = FileState.Downloaded(path, SIZE)
+
+            assertEquals(path.toPath(), (result.await() as SourceFetchResult).source.file())
+            assertEquals(1, files.downloads.size)
+        }
+
+    @Test
+    fun `a gone file is downloaded again without download too, as nothing else would ask for it`() =
+        runTest {
+            files.state.value = FileState.Downloaded(File(directory, "deleted.jpg").path, SIZE)
+            val waiting = TdlibFileFetcher(TdlibFileImage(FILE_ID, download = false), files)
+
+            val result = async { waiting.fetch() }
+            runCurrent()
+            files.state.value = FileState.Downloaded(path, SIZE)
+
+            assertEquals(path.toPath(), (result.await() as SourceFetchResult).source.file())
+            assertEquals(listOf(FILE_ID to DownloadPriority.Visible), files.downloads)
+        }
+
+    @Test
+    fun `a photo leaving stops the download of its gone file too`() =
+        runTest {
+            files.state.value = FileState.Downloaded(File(directory, "deleted.jpg").path, SIZE)
+
+            val row = launch { photo().fetch() }
+            runCurrent()
+            row.cancelAndJoin()
+
+            assertEquals(listOf(FILE_ID), files.cancelledShownDownloads)
+        }
+
+    @Test
+    fun `fails when the file is gone again once downloaded again`() =
+        runTest {
+            files.state.value = FileState.Downloaded(File(directory, "deleted.jpg").path, SIZE)
+
+            val result = async { runCatching { fetcher.fetch() } }
+            runCurrent()
+            files.state.value = FileState.Downloaded(File(directory, "deleted too.jpg").path, SIZE)
+
+            assertInstanceOf(TdlibFileImageException::class.java, result.await().exceptionOrNull())
+            assertEquals(1, files.downloads.size)
         }
 
     /** A message's photo, sharing [shown] with the other requests of a test as one image loader's do. */
@@ -270,7 +336,6 @@ class TdlibFileFetcherTest {
     private companion object {
         const val FILE_ID = 42
         const val SIZE = 10_000L
-        const val PATH = "/data/user/0/dev.kyralabs.pingogram/files/tdlib/files/profile_photos/42.jpg"
     }
 }
 
