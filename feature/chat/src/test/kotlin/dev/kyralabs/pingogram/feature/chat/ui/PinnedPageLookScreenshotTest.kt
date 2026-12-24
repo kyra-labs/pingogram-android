@@ -31,11 +31,11 @@ import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
+import dev.kyralabs.pingogram.core.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedMessagesScreen
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageContent
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageUiState
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
