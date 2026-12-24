@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.buildlogic
 
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -11,6 +12,7 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.time.Duration
 
 /**
  * A native library that a workflow of this repository builds from a pinned commit and publishes as an AAR: TDLib
@@ -115,8 +117,9 @@ class PrebuiltAar(
 
     /**
      * Makes sure the AAR for [commit] is installed under [repository] and returns its Maven version. Downloads it
-     * with [download] when it is missing or does not match [pinnedSha256], unless [overrideAar] is set. Safe to call
-     * from concurrent builds: the work happens under a file lock.
+     * with [download] when it is missing or does not match [pinnedSha256], unless [overrideAar] is set, and tries again
+     * after a failure that can pass by itself ([retryTransientFailures]). Safe to call from concurrent builds: the work
+     * happens under a file lock.
      */
     fun ensure(
         repository: File,
@@ -125,6 +128,7 @@ class PrebuiltAar(
         overrideAar: File?,
         offline: Boolean,
         log: (String) -> Unit,
+        sleep: (Duration) -> Unit = { Thread.sleep(it.toMillis()) },
         download: (URI, File) -> Unit = ::httpDownload,
     ): String {
         val version = version(commit, isOverride = overrideAar != null)
@@ -138,7 +142,9 @@ class PrebuiltAar(
                         "--offline to download $url, or set $overrideProperty. See $docs."
                 }
                 log("Downloading the $label AAR (${plan.reason}) from $url")
-                installation.download(url, releaseTag(commit), pinnedSha256, download)
+                installation.download(url, releaseTag(commit), pinnedSha256) { uri, file ->
+                    retryTransientFailures(log, sleep) { download(uri, file) }
+                }
             } else if (plan is Plan.UseOverride) {
                 installation.copyFrom(plan.aar)
             }
@@ -201,16 +207,20 @@ class PrebuiltAar(
         fun httpDownload(
             uri: URI,
             destination: File,
+            connect: (URI) -> HttpURLConnection = { it.toURL().openConnection() as HttpURLConnection },
         ) {
-            val connection = uri.toURL().openConnection() as HttpURLConnection
+            val connection = connect(uri)
             try {
                 connection.connectTimeout = CONNECT_TIMEOUT_MS
                 connection.readTimeout = READ_TIMEOUT_MS
                 connection.instanceFollowRedirects = true
                 connection.setRequestProperty("User-Agent", "pingogram-build")
                 val status = connection.responseCode
-                if (status != HttpURLConnection.HTTP_OK) throw IOException("HTTP $status ${connection.responseMessage}")
-                connection.inputStream.use { input -> destination.outputStream().use { input.copyTo(it) } }
+                if (status != HttpURLConnection.HTTP_OK) throw HttpStatusException(status, connection.responseMessage)
+                val received = connection.inputStream.use { from -> destination.outputStream().use { from.copyTo(it) } }
+                // A connection that closes halfway ends the stream like a whole file does; only the size tells.
+                val announced = connection.contentLengthLong
+                if (received < announced) throw EOFException("cut off after $received of $announced bytes")
             } finally {
                 connection.disconnect()
             }
@@ -277,10 +287,16 @@ class PrebuiltAar(
                 try {
                     download(url, temporary)
                 } catch (e: IOException) {
+                    val advice =
+                        if (e.isTransient) {
+                            "The server or the connection fails for now: try again later"
+                        } else {
+                            "Check that the $workflow workflow has published the release $releaseTag " +
+                                "(docs/OWNER_SETUP.md)"
+                        }
                     throw IllegalStateException(
-                        "Could not download the $label AAR from $url (${e.message}). Check that the $workflow " +
-                            "workflow has published the release $releaseTag (docs/OWNER_SETUP.md), or " +
-                            "set the Gradle property $overrideProperty to a $label AAR you built. See $docs.",
+                        "Could not download the $label AAR from $url (${e.summary}). $advice, or set the Gradle " +
+                            "property $overrideProperty to a $label AAR you built. See $docs.",
                         e,
                     )
                 }

@@ -45,6 +45,9 @@ per pinned commit in CI and reuse the AAR everywhere.
      resolved while the cache entry is stored, so the AAR must exist at configuration time, and
      Gradle obtains the value again before reusing an entry, so a deleted or modified AAR is
      restored even on a cache hit. Offline (`--offline`) the build fails instead of downloading.
+   - A download that fails for a reason that can pass by itself (a timeout, a broken connection, HTTP 429 or 5xx) is
+     tried again three times, after 5, 15 and 40 seconds (`DownloadRetry.kt`). Any other failure, such as HTTP 404 or
+     a file that does not match the pin, fails the build at once.
    - `./gradlew :core:tdlib:fetchTdlib` does the same on demand (e.g. before going offline).
    - **Self-built AAR:** set the Gradle property `pingogram.tdlib.aar` to its path (absolute, or
      relative to the repository root), in `~/.gradle/gradle.properties` or with

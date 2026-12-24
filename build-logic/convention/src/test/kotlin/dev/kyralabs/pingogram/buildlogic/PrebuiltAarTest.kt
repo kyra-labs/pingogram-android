@@ -9,8 +9,10 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.IOException
+import java.net.SocketException
 import java.net.URI
 import java.security.MessageDigest
+import java.time.Duration
 
 class PrebuiltAarTest {
     private val tdlib = PrebuiltAar.TDLIB
@@ -154,6 +156,7 @@ class PrebuiltAarTest {
         lateinit var repository: File
 
         private val downloads = mutableListOf<URI>()
+        private val waits = mutableListOf<Duration>()
 
         private fun ensure(
             pinnedSha256: String = pin,
@@ -163,7 +166,7 @@ class PrebuiltAarTest {
                 downloads += uri
                 destination.writeBytes(aarBytes)
             },
-        ) = tdlib.ensure(repository, commit, pinnedSha256, overrideAar, offline, log = {}, download = download)
+        ) = tdlib.ensure(repository, commit, pinnedSha256, overrideAar, offline, log = {}, waits::add, download)
 
         private fun installedAar(version: String) =
             repository.resolve("org/drinkless/tdlib/$version/tdlib-$version.aar")
@@ -209,6 +212,58 @@ class PrebuiltAarTest {
 
             assertTrue(
                 "SHA-256" in message && !installedAar(commit).exists(),
+                message,
+            )
+        }
+
+        @Test
+        fun `a download that does not match the pin is not tried again`() {
+            failure {
+                ensure(
+                    download = { uri, destination ->
+                        downloads += uri
+                        destination.writeText("something else")
+                    },
+                )
+            }
+
+            assertTrue(downloads.size == 1 && waits.isEmpty())
+        }
+
+        @Test
+        fun `a download that works at the second attempt is installed whole`() {
+            val version =
+                ensure(
+                    download = { uri, destination ->
+                        downloads += uri
+                        if (downloads.size == 1) {
+                            destination.writeText("the first part of a file that is longer than the AAR")
+                            throw SocketException("Connection reset")
+                        }
+                        destination.writeBytes(aarBytes)
+                    },
+                )
+
+            assertTrue(
+                installedAar(version).readBytes().contentEquals(aarBytes) && waits == DOWNLOAD_RETRY_WAITS.take(1),
+            )
+        }
+
+        @Test
+        fun `a server that stays down fails with the URL, the last failure and to try later`() {
+            val message =
+                failure {
+                    ensure(
+                        download = { uri, _ ->
+                            downloads += uri
+                            throw HttpStatusException(if (downloads.size == 1) 500 else 503, "Service Unavailable")
+                        },
+                    )
+                }
+
+            assertTrue(
+                listOf(tdlib.downloadUrl(commit).toString(), "HTTP 503 Service Unavailable", "try again later")
+                    .all { it in message } && "HTTP 500" !in message,
                 message,
             )
         }
