@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkInteractionListener
@@ -196,10 +195,7 @@ internal fun MessageBubbleRow(
                     if (selection != null) {
                         selectionSemantics(strings, isSelected, toggle)
                     } else {
-                        onLongClick(label = strings.getString(R.string.message_actions)) {
-                            showActions(null)
-                            true
-                        }
+                        openActionsSemantics(strings, showActions)
                         customActions =
                             privacy.actions(strings) +
                             bubbleActions(

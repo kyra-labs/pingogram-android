@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
@@ -22,7 +23,10 @@ import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.unit.toSize
+import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 
 /**
@@ -210,6 +214,15 @@ internal fun rememberActionsOpener(
     return remember(messageId, onEvent, haptics, lift) {
         ActionsOpener(messageId, onEvent, haptics, lift) { current.value }
     }
+}
+
+/** What screen readers hear and do with a long click outside selection mode: it opens the message's actions. */
+internal fun SemanticsPropertyReceiver.openActionsSemantics(
+    resources: Resources,
+    showActions: ActionsOpener,
+) = onLongClick(label = resources.getString(R.string.message_actions)) {
+    showActions(null)
+    true
 }
 
 /**
