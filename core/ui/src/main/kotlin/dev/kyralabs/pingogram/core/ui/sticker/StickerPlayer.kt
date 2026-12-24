@@ -1,19 +1,14 @@
 package dev.kyralabs.pingogram.core.ui.sticker
 
 import android.animation.ValueAnimator
-import android.graphics.Bitmap
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.WindowInfo
-import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
 import kotlin.time.Duration.Companion.microseconds
@@ -22,7 +17,8 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * Renders the frames of [animation] in turn at [width] × [height] pixels, at most
  * [AnimatedStickers.MAX_FRAMES_PER_SECOND] per second, into one of two bitmaps while the other shows, and hands each to
- * [show]: what an animated sticker ([AnimatedSticker]) and the custom emoji of a text (`customEmoji`) play with.
+ * [show]: what an animated sticker ([AnimatedSticker]), the custom emoji of a text (`customEmoji`) and an effect
+ * ([StickerEffect]) play with. [owner] is what an effect over this sticker names it by ([AnimationPlaces.borrow]).
  * [draws] counts the draws of what shows the frames: a frame that is not drawn within [OFF_SCREEN_TIMEOUT] means it
  * left the screen (a lazy list keeps items composed but not placed).
  *
@@ -36,23 +32,20 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class StickerPlayer(
     private val stickers: AnimatedStickers,
     private val animation: StickerAnimation,
-    private val width: Int,
-    private val height: Int,
+    width: Int,
+    height: Int,
     private val draws: StateFlow<Long>,
+    private val owner: Any? = null,
     private val show: (ImageBitmap) -> Unit,
 ) {
-    private val rendererBuilt = lazy { animation.newRenderer() }
-    private val renderer by rendererBuilt
-    private val dispatcher = stickers.dispatcherFor(animation)
+    /** The bitmaps it draws into. */
+    internal val frames = StickerFrames(animation, width, height, stickers.dispatcherFor(animation))
     private val slots = stickers.slotsFor(animation)
     private val still = stickers.stillFor(animation)
-    private var step = stepAt(AnimatedStickers.MAX_FRAMES_PER_SECOND)
+    private var step = animation.stepAt(AnimatedStickers.MAX_FRAMES_PER_SECOND)
 
     /** Which of the last [LATE_WINDOW] frames came late, a bit each, the newest lowest. */
     private var lateFrames = 0
-    private val buffers = arrayOfNulls<Bitmap>(2)
-    private val images = arrayOfNulls<ImageBitmap>(2)
-    private var next = 0
 
     /** The frame showing, of the animation's [StickerAnimation.frameCount]. */
     internal var frame = 0
@@ -66,7 +59,8 @@ internal class StickerPlayer(
 
     /**
      * Plays for as long as the caller runs: whenever the window has the focus and what shows the frames is on screen
-     * (drawn after [requestDraw]), holding one of the [AnimatedStickers.slots] while it plays.
+     * (drawn after [requestDraw]), holding one of the [AnimatedStickers.slots] while it plays. An effect may borrow the
+     * place: it then holds its frame, and plays on from it once the place is back.
      */
     suspend fun playOnScreen(
         windowInfo: WindowInfo,
@@ -74,14 +68,18 @@ internal class StickerPlayer(
     ) {
         while (true) {
             awaitOnScreen(windowInfo, requestDraw)
-            if (!acquireSlotOnScreen(requestDraw)) continue
+            val place = acquirePlaceOnScreen(requestDraw) ?: continue
             try {
-                playWhile { windowInfo.isWindowFocused && !still.value && (stickers.loop.value || !played) }
+                do {
+                    playWhile { !place.isLent && mayPlay(windowInfo) && (stickers.loop.value || !played) }
+                    val lent = place.isLent
+                    place.awaitReturn()
+                } while (lent && isDrawn(requestDraw))
             } finally {
                 try {
-                    releaseRenderer()
+                    frames.releaseRenderer()
                 } finally {
-                    slots.release()
+                    place.release()
                 }
             }
             // Trying again would fail again, every frame.
@@ -95,22 +93,47 @@ internal class StickerPlayer(
         }
     }
 
+    /**
+     * Plays the animation once, from its first frame to its last, whatever [AnimatedStickers.loop] says, then frees its
+     * bitmaps. [onStart] runs once its first frame is on screen. It ends early once it may not play any more
+     * ([mayPlay]) or its frames are no longer drawn. Its place is the caller's.
+     */
+    suspend fun playOnce(
+        windowInfo: WindowInfo,
+        onStart: () -> Unit,
+    ) {
+        try {
+            if (showFrame()) {
+                onStart()
+                playWhile { mayPlay(windowInfo) && !played }
+            }
+        } finally {
+            frames.freeBitmaps()
+            frames.releaseRenderer()
+        }
+    }
+
+    /** Whether the window has the focus and stickers need not hold still. */
+    fun mayPlay(windowInfo: WindowInfo): Boolean = windowInfo.isWindowFocused && !still.value
+
     /** Power saving turned on: back to the first frame, which stays until it is off again. */
     private suspend fun showFirstFrame() {
         frame = 0
-        val index = next
-        val drawn =
-            withContext(dispatcher) {
-                val bitmap = buffers[index] ?: createBitmap(width, height).also { buffers[index] = it }
-                renderer.render(frame, bitmap).also {
-                    // It rests on that frame: nothing more to decode for now.
-                    renderer.release()
-                }
-            }
-        // Not drawn: what shows stays.
-        if (!drawn) return
-        show(images[index] ?: checkNotNull(buffers[index]).asImageBitmap().also { images[index] = it })
-        next = 1 - index
+        try {
+            frames.draw(frame)?.let(show)
+        } finally {
+            // It rests on that frame: nothing more to decode for now.
+            frames.releaseRenderer()
+        }
+    }
+
+    /** Draws [frame] and shows it; whether it reached the screen. One that cannot be drawn leaves what shows. */
+    private suspend fun showFrame(): Boolean {
+        val image = frames.draw(frame)
+        failed = image == null
+        val drawn = draws.value
+        image?.let(show)
+        return image != null && draws.passes(drawn)
     }
 
     /** Returns once power saving lets it play, the window has the focus and the frames were drawn after asking. */
@@ -125,82 +148,69 @@ internal class StickerPlayer(
         draws.first { it > drawn }
     }
 
+    /** Whether what shows the frames is drawn in time once asked to: it is still on screen. */
+    private suspend fun isDrawn(requestDraw: () -> Unit): Boolean {
+        val drawn = draws.value
+        requestDraw()
+        return draws.passes(drawn)
+    }
+
     /**
      * Takes one of the [AnimatedStickers.slots], waiting in line only while on screen: every [OFF_SCREEN_TIMEOUT] of
-     * waiting it asks for a draw, and leaves the line, false, if none comes. A sticker that scrolled away no longer
+     * waiting it asks for a draw, and leaves the line, null, if none comes. A sticker that scrolled away no longer
      * holds a place, to take a slot only to find it is gone.
      *
      * A slot taken is noted as it is taken: the UI dispatcher has no timer of its own, so the timeout fires on another
      * thread, and can do so after the slot was taken but before [withTimeoutOrNull] returns, which then says none was.
      */
-    private suspend fun acquireSlotOnScreen(requestDraw: () -> Unit): Boolean {
-        while (true) {
-            var acquired = false
+    private suspend fun acquirePlaceOnScreen(requestDraw: () -> Unit): AnimationPlaces.Place? {
+        var place: AnimationPlaces.Place? = null
+        do {
             try {
-                withTimeoutOrNull(OFF_SCREEN_TIMEOUT) {
-                    slots.acquire()
-                    acquired = true
-                }
+                withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { place = slots.acquire(owner) }
             } catch (e: CancellationException) {
                 // Stopped just after taking a slot: it goes back.
-                if (acquired) slots.release()
+                place?.release()
                 throw e
             }
-            if (acquired) return true
-            val drawn = draws.value
-            requestDraw()
-            if (withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { draws.first { it > drawn } } == null) return false
-        }
+        } while (place == null && isDrawn(requestDraw))
+        return place
     }
 
     /** Plays while [condition] holds and every frame is drawn in time, the frames following the clock. */
     private suspend fun playWhile(condition: () -> Boolean) {
         // From the frame showing; frames counted on, past the last one into the next turns.
-        val origin = stickers.timeSource.markNow() - timeOf(frame.toLong())
+        val origin = stickers.timeSource.markNow() - animation.timeOf(frame.toLong())
         var position = frame.toLong()
-        while (condition()) {
+        while (true) {
             val due = origin.elapsedNow().inWholeMicroseconds * animation.frameRate / MICROS_PER_SECOND
             val upcoming = maxOf(position + step, due.toLong() / step * step)
             if (upcoming / animation.frameCount > position / animation.frameCount) played = true
+            if (!condition()) return
             if (animation.isVideo) noteLateness(late = upcoming > position + step)
             position = upcoming
             frame = (position % animation.frameCount).toInt()
-            val index = next
-            val rendered =
-                withContext(dispatcher) {
-                    val bitmap = buffers[index] ?: createBitmap(width, height).also { buffers[index] = it }
-                    renderer.render(frame, bitmap)
-                }
-            if (!rendered) {
-                failed = true
-                return
-            }
-            val image = images[index] ?: checkNotNull(buffers[index]).asImageBitmap().also { images[index] = it }
-            val drawn = draws.value
-            show(image)
-            next = 1 - index
-            withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { draws.first { it > drawn } } ?: return
-            delay(timeOf(position + step) - origin.elapsedNow())
+            if (!showFrame()) return
+            delay(animation.timeOf(position + step) - origin.elapsedNow())
         }
     }
 
     /** Records whether a frame came [late]; once too many did, it plays on at [SLOW_FRAMES_PER_SECOND]. */
     private fun noteLateness(late: Boolean) {
         lateFrames = ((lateFrames shl 1) or (if (late) 1 else 0)) and LATE_WINDOW_MASK
-        if (Integer.bitCount(lateFrames) >= LATE_LIMIT) step = maxOf(step, stepAt(SLOW_FRAMES_PER_SECOND))
+        if (Integer.bitCount(lateFrames) >= LATE_LIMIT) step = maxOf(step, animation.stepAt(SLOW_FRAMES_PER_SECOND))
     }
-
-    /** Frames it moves on by at a time to play at most [framesPerSecond]. */
-    private fun stepAt(framesPerSecond: Int) = ceil(animation.frameRate / framesPerSecond).toInt().coerceAtLeast(1)
-
-    /** Frees what its renderer holds, if it has one, off the main thread even while cancelled. */
-    private suspend fun releaseRenderer() {
-        if (rendererBuilt.isInitialized()) withContext(NonCancellable + dispatcher) { renderer.release() }
-    }
-
-    /** When frame [position] (counted on past the last frame) is due, from the start of the animation. */
-    private fun timeOf(position: Long) = (position * MICROS_PER_SECOND / animation.frameRate).toDouble().microseconds
 }
+
+/** Frames it moves on by at a time to play at most [framesPerSecond]. */
+private fun StickerAnimation.stepAt(framesPerSecond: Int) = ceil(frameRate / framesPerSecond).toInt().coerceAtLeast(1)
+
+/** When frame [position] (counted on past the last frame) is due, from the start of the animation. */
+private fun StickerAnimation.timeOf(position: Long) = (position * MICROS_PER_SECOND / frameRate).toDouble().microseconds
+
+/** Whether these draws go past [count] in time: what shows the frames is on screen. */
+private suspend fun StateFlow<Long>.passes(count: Long): Boolean =
+    withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { first { it > count } } != null
 
 /** Whether [animation] plays at all: more than one frame, animations on, and not in previews or screenshots. */
 internal fun AnimatedStickers.plays(animation: StickerAnimation): Boolean =

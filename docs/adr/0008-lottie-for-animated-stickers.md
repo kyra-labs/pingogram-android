@@ -57,6 +57,10 @@ not counted: it is excluded (below).
 - **Limits**: at most 8 animate at once (a semaphore; the others show their first frame and queue), at most 30 frames
   per second (every other frame of 60 fps stickers), only while drawn (a frame not drawn within 250 ms gives the slot
   back: the sticker left the screen) and while the window has the focus, and not at all with animations off.
+- **Effects** (`StickerEffect`): the same player also plays a sticker once, from its first frame to its last, whether or
+  not stickers loop, for the effects of big emoji (`REQUIREMENTS.md` FR-X32). At most 3 at once, within the limit of 8:
+  a looping sticker lends its place rather than an effect waiting or being left out, as the other person sees it too.
+  Frames of at most 512 px a side, the stickers' own size, scaled up (`docs/PERFORMANCE.md` §4).
 - **WebM video stickers** play in messages through the same player, behind `StickerAnimationDecoder`, under the
   limits of `docs/adr/0048-animated-content-plays-in-the-chat.md`: decoded on the platform's software VP9 decoder from
   Android 10, at most 2 at once; elsewhere, and in the sticker panel and custom emoji, they keep their thumbnail.
