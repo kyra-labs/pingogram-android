@@ -85,13 +85,7 @@ class TdlibFileFetcher internal constructor(
         suspend fun pathOnceDownloaded(state: FileState): String? {
             when (state) {
                 is FileState.Downloaded -> {
-                    val path = state.path.ifEmpty { fail("downloaded without a path") }
-                    completed = FileSystem.SYSTEM.exists(path.toPath())
-                    if (completed) return path
-                    if (wasGone) fail("its local file is gone")
-                    wasGone = true
-                    started = false
-                    requested = false
+                    return pathIfThere(state.path)
                 }
 
                 is FileState.NotDownloaded -> {
@@ -102,8 +96,7 @@ class TdlibFileFetcher internal constructor(
                     if (state.isActive) started = true
                 }
             }
-            // A file gone from the disk is asked for by an image without download too: nothing else would ask for it.
-            if (image.download || state is FileState.Downloaded) {
+            if (image.download) {
                 // Only an inactive state that follows an active one: right after the request, TDLib may still report
                 // the state from before it.
                 val active = state is FileState.Downloading && state.isActive
@@ -113,16 +106,35 @@ class TdlibFileFetcher internal constructor(
                     started = false
                     requested = false
                 }
-                if (!requested) {
-                    requested = true
-                    // Started here unless it was already on its way: someone else's download is theirs to stop.
-                    if (image.download && image.cancelsWhenGone && !active) shown.started(image.fileId)
-                    fileRepository
-                        .download(image.fileId, DownloadPriority.Visible)
-                        .onFailure { error -> fail("the download was refused ($error)") }
-                }
+                if (!requested) ask(active)
             }
             return null
+        }
+
+        /**
+         * [path] if its file is on the disk. The first time it is gone, null, and it is asked for again: by an image
+         * without download too, as nothing else would.
+         */
+        private suspend fun pathIfThere(path: String): String? {
+            if (path.isEmpty()) fail("downloaded without a path")
+            completed = FileSystem.SYSTEM.exists(path.toPath())
+            if (!completed) {
+                if (wasGone) fail("its local file is gone")
+                wasGone = true
+                started = false
+                ask(active = false)
+            }
+            return path.takeIf { completed }
+        }
+
+        /** Asks TDLib for the file, which someone else is downloading already if [active]. */
+        private suspend fun ask(active: Boolean) {
+            requested = true
+            // Started here unless it was already on its way: someone else's download is theirs to stop.
+            if (image.download && image.cancelsWhenGone && !active) shown.started(image.fileId)
+            fileRepository
+                .download(image.fileId, DownloadPriority.Visible)
+                .onFailure { error -> fail("the download was refused ($error)") }
         }
 
         private fun fail(reason: String): Nothing = throw TdlibFileImageException(image.fileId, reason)
