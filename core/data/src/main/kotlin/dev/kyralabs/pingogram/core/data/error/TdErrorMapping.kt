@@ -191,6 +191,7 @@ private val TDLIB_MESSAGES: Map<String, DomainError> =
         // toggleChatIsPinned in the main list or the archive (MessagesManager::toggle_dialog_is_pinned) and in a
         // folder (DialogFilter::check_limits). TDLib answers before it tells Telegram, so no server error follows.
         "The maximum number of pinned chats exceeded" to DomainError.TooManyPinnedChats,
+        "The maximum number of included chats exceeded" to DomainError.ChatFolderFull,
         // setUsername checks the characters itself (UserManager::set_username, is_allowed_username).
         "Username is invalid" to DomainError.UsernameInvalid,
         // can_send_message_content (td/telegram/MessageContent.cpp), for content the chat does not take.

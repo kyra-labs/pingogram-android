@@ -191,7 +191,7 @@ class TdlibMessageRepositoryTest {
 
             assertEquals(1, historyRequests().size)
             assertEquals(
-                ChatHistory(persistentListOf(loaded(100), loaded(99)), reachedStart = false),
+                ChatHistory(persistentListOf(loaded(100), loaded(99)), reachedStart = false, loadId = 1),
                 repository.snapshot(),
             )
         }
@@ -204,7 +204,7 @@ class TdlibMessageRepositoryTest {
             repository.loadOlder(CHAT)
 
             assertEquals(
-                ChatHistory(persistentListOf(loaded(2), loaded(1)), reachedStart = true),
+                ChatHistory(persistentListOf(loaded(2), loaded(1)), reachedStart = true, loadId = 2),
                 repository.snapshot(),
             )
         }

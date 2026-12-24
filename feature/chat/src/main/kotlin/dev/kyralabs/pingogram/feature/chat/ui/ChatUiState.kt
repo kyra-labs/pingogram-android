@@ -228,6 +228,8 @@ sealed interface ChatContent {
      * @property isLoadingNewer newer messages are on their way, shown with a progress indicator below the newest.
      * @property newerError loading newer messages failed; shown below the newest with a retry ([ChatEvent.Retry]).
      * @property anchor where the list shows these items: it moves there once per anchor ([ListAnchor.id]).
+     * @property loadId the last load whose messages these are (`ChatHistory.loadId`), which the list reports with its
+     *   ends once it laid them out ([ChatEvent.NearOldestChanged]).
      */
     data class Content(
         val items: ImmutableList<ChatItem>,
@@ -238,6 +240,7 @@ sealed interface ChatContent {
         val isLoadingNewer: Boolean = false,
         val newerError: DomainError? = null,
         val anchor: ListAnchor = ListAnchor(),
+        val loadId: Long = 0,
     ) : ChatContent
 }
 

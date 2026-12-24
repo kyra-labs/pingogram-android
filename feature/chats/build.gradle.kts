@@ -15,4 +15,6 @@ dependencies {
     testImplementation(projects.core.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    // AddToFolderViewModel is tested on the real repositories and a fake TDLib.
+    testImplementation(projects.core.data)
 }

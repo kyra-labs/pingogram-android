@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.core.ui.theme.WallpaperBarColors
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.wallpaperBarColors
 import dev.kyralabs.pingogram.core.ui.wallpaper.ChatWallpaperLayer
+import dev.kyralabs.pingogram.core.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.core.ui.wallpaper.WallpaperFrame
 import dev.kyralabs.pingogram.core.ui.wallpaper.rememberWallpaperFrame
 import dev.kyralabs.pingogram.core.ui.wallpaper.wallpaperFrame
@@ -28,8 +29,8 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /**
- * The conversation's wallpaper, which `ChatRoute` provides from [ChatWallpaperViewModel]; the theme-color one alone
- * where nothing provides it (previews, screenshot tests).
+ * The conversation's wallpaper, which [ConversationColors] provides; the theme-color one alone where nothing
+ * provides it (previews, screenshot tests).
  */
 internal val LocalConversationWallpaper = compositionLocalOf { ConversationWallpaper() }
 

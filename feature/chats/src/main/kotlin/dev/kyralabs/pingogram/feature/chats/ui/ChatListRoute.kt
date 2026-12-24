@@ -35,6 +35,9 @@ import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusSwitchEvent
 import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusSwitchViewModel
 import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusSwitcherHost
 import dev.kyralabs.pingogram.feature.chats.ui.focus.LocalChatListFocus
+import dev.kyralabs.pingogram.feature.chats.ui.folder.AddToFolderHost
+import dev.kyralabs.pingogram.feature.chats.ui.folder.AddToFolderViewModel
+import dev.kyralabs.pingogram.feature.chats.ui.folder.addToFolderAction
 import dev.kyralabs.pingogram.feature.chats.ui.restore.RestorePromptHost
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsEvent
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsRow
@@ -244,9 +247,11 @@ private fun ChatListDestination(
     moreEffects: @Composable (SnackbarHostState) -> Unit = {},
     swipesViewModel: ChatSwipesViewModel = hiltViewModel(),
     emojiStatuses: EmojiStatusesViewModel = hiltViewModel(),
+    addToFolder: AddToFolderViewModel = hiltViewModel(),
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     moreEffects(snackbarHostState)
+    AddToFolderHost(addToFolder, snackbarHostState) { viewModel.onEvent(ChatListEvent.ClearSelection) }
     val swipes by swipesViewModel.swipes.collectAsStateWithLifecycle()
     // The folders beside the one shown, which only a swipe of the list shows: mapped only while that swipe is on.
     val neighbourLists =
@@ -283,6 +288,7 @@ private fun ChatListDestination(
             summary = summary,
             headerActions = headerActions,
             neighbours = neighbours,
+            onAddToFolder = addToFolderAction(addToFolder, state.selection),
         )
     }
 }
@@ -365,6 +371,7 @@ private fun ChatListEffects(
             if (message.isNotEmpty()) {
                 // Cancelling showSnackbar dismisses its snackbar; snackbars never hold up the other effects.
                 snackbar?.cancel()
+                snackbarHostState.currentSnackbarData?.dismiss()
                 snackbar =
                     launch {
                         val result =

@@ -27,7 +27,12 @@ Compose's `dynamicColorScheme` only reads the system's result. Pingogram already
    only informs: Pingogram shows no purchase flow.
 2. **Per-chat colors from the wallpaper, no color picker.** A conversation with a wallpaper uses a color scheme made
    from the wallpaper's seed color: bubbles, accents, links, the composer, the send button, the jump-to-bottom button
-   and date chips. Everything outside that conversation keeps the user's color theme. The scheme has MCU's
+   and date chips. Everything that belongs to that chat or person uses the same colors, whichever way it is opened:
+   the conversation's sheets and dialogs, its scheduled messages and export, the person's profile and contact editor
+   (the colors of the private chat with them), a group's or channel's info and the pages above it, also beside the
+   conversation on wide windows. They take the colors only and keep their own backgrounds. The user's color theme stays
+   on the user's own profile, on lists that mix chats, on the preview of a chat the user is not in, and on the media
+   viewer, stories, the photo editor, Mini Apps, calls, notifications and widgets. The scheme has MCU's
    `SchemeContent` palettes (spec 2021, as the color themes), which keep the colors close to the image, for light and
    dark theme and the three contrast levels, with its containers at the standard tones, 30 in dark and 90 in light,
    rather than the seed's own: a bright wallpaper gives deep containers in dark theme (owner decision 2026-11-22).
@@ -35,6 +40,9 @@ Compose's `dynamicColorScheme` only reads the system's result. Pingogram already
    theme's scheme (outgoing bubbles and the send button in `primaryContainer`, incoming bubbles in
    `surfaceContainerLow` in dark theme and `surfaceContainerHigh` in light; owner decisions 2026-11-22 and 2026-11-23),
    so a chat looks the same family everywhere.
+
+   Amended 2026-12-23 (owner decision): as accepted, "Everything outside that conversation keeps the user's color
+   theme." The profile, the info pages and the sheets opened from a warm conversation were blue.
 3. **Port MCU, no new dependency.** The rest of MCU 0.4.0 that this needs is ported to Kotlin in `core:ui`, next to
    `Harmonize.kt`: HCT (with the analytic solver), the Celebi quantizer (Wu, then weighted k-means) and Score, tonal
    palettes, the dislike analyzer, the temperature cache, contrast, and dynamic colors with the 2021 spec's roles

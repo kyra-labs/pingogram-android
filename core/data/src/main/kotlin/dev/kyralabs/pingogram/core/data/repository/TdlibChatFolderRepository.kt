@@ -50,6 +50,21 @@ class TdlibChatFolderRepository
                 client.request(TdApi.EditChatFolder(id, settings.toTdChatFolder())).map {}
             }
 
+        override suspend fun foldersToAdd(chatId: Long): Outcome<Set<Int>> =
+            client.request(TdApi.GetChatListsToAddChat(chatId)).map { lists ->
+                lists.chatLists.mapNotNullTo(HashSet()) { (it as? TdApi.ChatListFolder)?.chatFolderId }
+            }
+
+        override suspend fun addChat(
+            id: Int,
+            chatId: Long,
+        ): Outcome<Unit> {
+            val result = client.request(TdApi.AddChatToList(chatId, TdApi.ChatListFolder(id))).map {}
+            // A folder's pinned chats count among its chats: a full folder with some fails as having too many pinned.
+            val isFull = (result as? Outcome.Failure)?.error == DomainError.TooManyPinnedChats
+            return if (isFull) Outcome.Failure(DomainError.ChatFolderFull) else result
+        }
+
         override suspend fun chatsToLeave(id: Int): Outcome<List<Long>> =
             client.request(TdApi.GetChatFolderChatsToLeave(id)).map { it.chatIds.toList() }
 
