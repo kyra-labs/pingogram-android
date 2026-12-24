@@ -35,8 +35,7 @@ class HeaderButtonSizeTest {
     fun animationsOn() = setAnimatorDurationScale(1f)
 
     @Test
-    fun `closing Mentions & replies, its chip shrinks to its size and stays there`() =
-        closes(HeaderPage.Mentions)
+    fun `closing Mentions & replies, its chip shrinks to its size and stays there`() = closes(HeaderPage.Mentions)
 
     @Test
     fun `closing Catch-up, its button shrinks to its size and stays there`() = closes(HeaderPage.CatchUp)

@@ -21,10 +21,11 @@ internal class RestingSize {
 /**
  * Measures the content to the moving bounds, but never below its [resting] size, centred where they are smaller.
  * Bounds a pixel larger count as that size too: the spring's second swing is 1.5% of its first, which on a tall phone
- * rounds to a pixel, and would show as a last twitch.
+ * rounds to a pixel, and would show as a last twitch. This modifier itself for content that keeps none.
  */
-internal fun Modifier.neverBelow(resting: RestingSize): Modifier =
-    layout { measurable, constraints ->
+internal fun Modifier.neverBelow(resting: RestingSize?): Modifier {
+    if (resting == null) return this
+    return layout { measurable, constraints ->
         // Shared bounds give their content exactly their own size while they move, and its own constraints otherwise.
         val moving = !isLookingAhead && constraints.hasFixedWidth && constraints.hasFixedHeight
         if (!moving) {
@@ -48,3 +49,4 @@ internal fun Modifier.neverBelow(resting: RestingSize): Modifier =
             placeable.place((width - placeable.width) / 2, (height - placeable.height) / 2)
         }
     }
+}

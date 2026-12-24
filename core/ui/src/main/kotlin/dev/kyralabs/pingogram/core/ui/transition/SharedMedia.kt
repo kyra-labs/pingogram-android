@@ -406,10 +406,9 @@ private fun Modifier.containerTransformOf(
                 clipInOverlayDuringTransition = clip,
             )
         }
-    val shared = bounds.cornersInside(corners, counterpart, shape) { shown.value }
+    val shared = bounds.cornersInside(corners, counterpart, shape) { shown.value }.neverBelow(resting)
     return when {
         fixedLayout -> shared.measuredAtTarget(target)
-        resting != null -> shared.neverBelow(resting)
         fade == SharedFade.Above -> shared.fadedInDraw(visibilityScope)
         else -> shared
     }

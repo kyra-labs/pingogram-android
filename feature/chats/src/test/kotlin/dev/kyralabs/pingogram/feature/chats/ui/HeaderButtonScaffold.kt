@@ -157,7 +157,12 @@ internal class HeaderButtonScaffold(
     private fun read(page: HeaderPage): ButtonFrame {
         val node = rule.onAllNodesWithContentDescription(page.spoken).fetchSemanticsNodes().singleOrNull()
         // The innermost of its modifiers have the size Material's surface paints, inside the touch height.
-        val painted = node?.layoutInfo?.getModifierInfo()?.last()?.coordinates
+        val painted =
+            node
+                ?.layoutInfo
+                ?.getModifierInfo()
+                ?.last()
+                ?.coordinates
         return ButtonFrame(
             size = painted?.size,
             position = painted?.positionInRoot() ?: Offset.Unspecified,
