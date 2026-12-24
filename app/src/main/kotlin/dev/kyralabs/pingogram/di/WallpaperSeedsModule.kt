@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.kyralabs.pingogram.core.domain.repository.FillSeeds
+import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.WallpaperRepository
 import dev.kyralabs.pingogram.core.domain.repository.WallpaperSeedRepository
 import dev.kyralabs.pingogram.core.ui.theme.WallpaperFillSeeds
@@ -22,12 +23,13 @@ object WallpaperSeedsModule {
     fun fillSeeds(): FillSeeds = WallpaperFillSeeds
 
     /**
-     * The repository through its provider: it is the shown account's, so asking for it as the activity is injected
-     * would wait for the account registry's file on a cold start.
+     * The repositories through their providers: they are the shown account's, so asking for them as the activity is
+     * injected would wait for the account registry's file on a cold start.
      */
     @Provides
     fun chatWallpapers(
         wallpapers: Provider<WallpaperRepository>,
         seeds: WallpaperSeedRepository,
-    ): ChatWallpapers = ChatWallpapers(wallpapers::get, seeds)
+        users: Provider<UserRepository>,
+    ): ChatWallpapers = ChatWallpapers(wallpapers::get, seeds) { users.get().myUserId }
 }

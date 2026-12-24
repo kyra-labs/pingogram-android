@@ -9,6 +9,7 @@ import dev.kyralabs.pingogram.core.navigation.ProfileRoute
 import dev.kyralabs.pingogram.core.ui.transition.AvatarTransformKey
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.avatarTransformTarget
+import dev.kyralabs.pingogram.core.ui.wallpaper.PersonColorsTheme
 import dev.kyralabs.pingogram.feature.profile.ui.ProfileMusicSlot
 import dev.kyralabs.pingogram.feature.profile.ui.ProfileStoriesSlot
 import dev.kyralabs.pingogram.feature.profile.ui.ProfileRoute as ProfileScreenRoute
@@ -26,7 +27,7 @@ import dev.kyralabs.pingogram.feature.profile.ui.ProfileRoute as ProfileScreenRo
  * music below the header. [onChatDeleted] leaves it once the chat with a deleted account was deleted ([onBack] where
  * not given), as the conversation below it is gone too. [onOpenMiniApp] opens a bot's Mini App ("Open app"). It grows
  * out of the conversation's avatar that opened it, and shrinks back into it (`docs/DESIGN_SYSTEM.md` §5,
- * [avatarTransformTarget]).
+ * [avatarTransformTarget]), and has the colors of the private chat with the user ([PersonColorsTheme]).
  */
 fun NavGraphBuilder.profileScreen(
     onBack: () -> Unit,
@@ -46,21 +47,23 @@ fun NavGraphBuilder.profileScreen(
         val userId = entry.toRoute<ProfileRoute>().userId
         // It grows out of the conversation's avatar, and shrinks back into it.
         ProvideNavAnimatedVisibilityScope(this) {
-            ProfileScreenRoute(
-                onBack = onBack,
-                onOpenChat = onOpenChat,
-                onOpenProfile = onOpenProfile,
-                onOpenMedia = onOpenMedia,
-                onOpenMessage = onOpenMessage,
-                modifier = Modifier.avatarTransformTarget(AvatarTransformKey.profile(userId)),
-                onEditContact = onEditContact,
-                onExportChat = onExportChat,
-                onChatWallpaper = onChatWallpaper,
-                stories = stories,
-                profileMusic = profileMusic,
-                onChatDeleted = onChatDeleted,
-                onOpenMiniApp = onOpenMiniApp,
-            )
+            PersonColorsTheme(userId) {
+                ProfileScreenRoute(
+                    onBack = onBack,
+                    onOpenChat = onOpenChat,
+                    onOpenProfile = onOpenProfile,
+                    onOpenMedia = onOpenMedia,
+                    onOpenMessage = onOpenMessage,
+                    modifier = Modifier.avatarTransformTarget(AvatarTransformKey.profile(userId)),
+                    onEditContact = onEditContact,
+                    onExportChat = onExportChat,
+                    onChatWallpaper = onChatWallpaper,
+                    stories = stories,
+                    profileMusic = profileMusic,
+                    onChatDeleted = onChatDeleted,
+                    onOpenMiniApp = onOpenMiniApp,
+                )
+            }
         }
     }
 }

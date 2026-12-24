@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
 import dev.kyralabs.pingogram.core.testing.FakeWallpaperRepository
 import dev.kyralabs.pingogram.core.testing.FakeWallpaperSeedRepository
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -18,7 +19,7 @@ import org.junit.jupiter.api.Test
 class ChatWallpapersTest {
     private var repository = FakeWallpaperRepository(AccountWallpapers(light = LIGHT, dark = DARK))
     private val seeds = FakeWallpaperSeedRepository()
-    private val wallpapers = ChatWallpapers({ repository }, seeds)
+    private val wallpapers = ChatWallpapers({ repository }, seeds) { MutableStateFlow(null) }
 
     /** The chat's wallpaper as known at once, which is also what the flow says first. */
     private suspend fun now(): ConversationWallpaper =

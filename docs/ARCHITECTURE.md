@@ -234,8 +234,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   it, features don't depend on each other, and `core:ui` has no view models. The conversation and its pinned messages
   draw the wallpaper too (`ConversationColors`, `feature:chat`); every other page that belongs to a chat is wrapped in
   `ChatColorsTheme(chatId)` where its destination is added to the graph, so the extra pane, which adds the same
-  destinations, has it too. A person's page takes the chat with the person's id, the private chat with them. A photo's
-  seed not known yet is found once the page's entry is resumed, when its transition has ended.
+  destinations, has it too. A person's page is wrapped in `PersonColorsTheme(userId)`: the private chat with them has
+  their id, and the user's own page keeps the app's colors, though Saved Messages has the user's. A photo's seed not
+  known yet is found once the page's entry is resumed, when its transition has ended.
 - **Passcode lock** (FR-S1, `docs/adr/0005-passcode-lock.md`): `PasscodeRepository` (`core:domain`,
   `DataStorePasscodeRepository` in `core:datastore`) keeps the settings and the passcode as a salted PBKDF2 hash in the
   settings file; `AppLockRepository` (`DefaultAppLockRepository`, `core:data`) is the lock's state machine over those

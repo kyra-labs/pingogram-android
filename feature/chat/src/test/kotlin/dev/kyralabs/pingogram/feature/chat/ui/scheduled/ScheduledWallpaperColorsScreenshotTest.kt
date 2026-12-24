@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ScreenshotVariant
 import dev.kyralabs.pingogram.feature.chat.ui.goldenPath
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ScheduledPreviewData
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,7 +67,8 @@ class ScheduledWallpaperColorsScreenshotTest(
             ScreenshotTheme(variant) {
                 app = MaterialTheme.colorScheme.primary
                 CompositionLocalProvider(
-                    LocalChatWallpapers provides ChatWallpapers({ repository }, FakeWallpaperSeedRepository()),
+                    LocalChatWallpapers provides
+                        ChatWallpapers({ repository }, FakeWallpaperSeedRepository()) { MutableStateFlow(null) },
                 ) {
                     ChatColorsTheme(CHAT) {
                         page = MaterialTheme.colorScheme.primary

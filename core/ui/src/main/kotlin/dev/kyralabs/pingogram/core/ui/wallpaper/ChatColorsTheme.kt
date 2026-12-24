@@ -9,16 +9,27 @@ import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import kotlinx.coroutines.flow.first
 
 /**
- * [content], a page that belongs to chat [chatId] (its scheduled messages, a person's profile, a group's info), in the
- * colors of its conversation: the wallpaper's where it has a seed, else the app's. Colors only: the page keeps its own
- * backgrounds and never shows the wallpaper. Every page takes them here, so it has the conversation's in its first
- * frame (`docs/ARCHITECTURE.md`, "A chat's colors").
+ * [content], a page that belongs to chat [chatId] (its scheduled messages, a group's info), in the colors of its
+ * conversation: the wallpaper's where it has a seed, else the app's. Colors only: the page keeps its own backgrounds
+ * and never shows the wallpaper. Every page takes them here, so it has the conversation's in its first frame
+ * (`docs/ARCHITECTURE.md`, "A chat's colors"); a person's through [PersonColorsTheme].
  */
 @Composable
 fun ChatColorsTheme(
     chatId: Long,
     content: @Composable () -> Unit,
 ) = ChatColorsTheme(rememberConversationWallpaper(chatId), content = content)
+
+/**
+ * [content], a page that belongs to person [userId] (their profile, the contact editor), in the colors of the private
+ * chat with them, wherever it was opened from. The user's own keeps the app's
+ * (`docs/adr/0041-chat-colors-from-the-wallpaper.md` §2).
+ */
+@Composable
+fun PersonColorsTheme(
+    userId: Long,
+    content: @Composable () -> Unit,
+) = ChatColorsTheme(rememberPersonWallpaper(userId), content = content)
 
 /**
  * [content] in the colors of [wallpaper] ([WallpaperColorsTheme]). A photo whose seed is not known yet has it found

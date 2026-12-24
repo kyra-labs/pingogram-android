@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -27,6 +28,7 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.contentColorScheme
 import dev.kyralabs.pingogram.core.ui.theme.fillSeed
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +57,7 @@ class ChatColorsThemeTest {
 
     private val repository = FakeWallpaperRepository()
     private val seeds = FakeWallpaperSeedRepository()
+    private val myUserId = MutableStateFlow<Long?>(ME)
 
     /** Every primary the page was composed with, in order. */
     private val primaries = mutableListOf<Color>()
@@ -62,7 +65,10 @@ class ChatColorsThemeTest {
     private fun setContent(content: @Composable () -> Unit) =
         composeRule.setContent {
             PingogramTheme(themeMode = ThemeMode.Light, dynamicColor = false) {
-                CompositionLocalProvider(LocalChatWallpapers provides ChatWallpapers({ repository }, seeds), content)
+                CompositionLocalProvider(
+                    LocalChatWallpapers provides ChatWallpapers({ repository }, seeds) { myUserId },
+                    content = content,
+                )
             }
         }
 
@@ -91,6 +97,53 @@ class ChatColorsThemeTest {
         composeRule.waitForIdle()
 
         assertEquals(setOf(own), primaries.toSet())
+    }
+
+    @Test
+    fun `a person's page has the private chat's colors in its first frame, and one's own the app's`() {
+        repository.announce(light = ACCOUNT, dark = ACCOUNT)
+        repository.setChat(CHAT, ChatWallpaperOverride(OWN, darkThemeDimming = 0))
+        repository.setChat(ME, ChatWallpaperOverride(OWN, darkThemeDimming = 0))
+        var app: Color? = null
+        var conversation: Color? = null
+        val mine = mutableListOf<Color>()
+        var pagesShown by mutableStateOf(false)
+        setContent {
+            app = MaterialTheme.colorScheme.primary
+            ChatColorsTheme(CHAT) { conversation = MaterialTheme.colorScheme.primary }
+            if (pagesShown) {
+                PersonColorsTheme(CHAT) { Page() }
+                PersonColorsTheme(ME) { mine += MaterialTheme.colorScheme.primary }
+            }
+        }
+        val own = primaryOf(fillSeed(listOf(OWN_COLOR)))
+        composeRule.waitUntil { conversation == own }
+
+        pagesShown = true
+        composeRule.mainClock.advanceTimeBy(SETTLED_MILLIS)
+        composeRule.waitForIdle()
+
+        assertEquals(setOf(own), primaries.toSet())
+        assertEquals(setOf(app), mine.toSet())
+    }
+
+    @Test
+    fun `a person's page keeps its state as the app learns whose it is`() {
+        repository.setChat(CHAT, ChatWallpaperOverride(OWN, darkThemeDimming = 0))
+        myUserId.value = null
+        var starts = 0
+        setContent {
+            PersonColorsTheme(CHAT) {
+                remember { starts++ }
+                Page()
+            }
+        }
+        composeRule.waitForIdle()
+
+        myUserId.value = ME
+
+        composeRule.waitUntil { primaries.last() == primaryOf(fillSeed(listOf(OWN_COLOR))) }
+        assertEquals(1, starts)
     }
 
     @Test
@@ -148,6 +201,7 @@ class ChatColorsThemeTest {
 
     private companion object {
         const val CHAT = 7L
+        const val ME = 8L
         const val OWN_COLOR = 0xFFB4744B.toInt()
         const val PIXELS = 64
         const val SETTLED_MILLIS = 2_000L
