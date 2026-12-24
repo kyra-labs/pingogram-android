@@ -19,7 +19,7 @@ internal class RestingSize {
 }
 
 /**
- * Measures the content to the moving bounds, but never below its [resting] size, centred in them where they are smaller.
+ * Measures the content to the moving bounds, but never below its [resting] size, centred where they are smaller.
  * Bounds a pixel larger count as that size too: the spring's second swing is 1.5% of its first, which on a tall phone
  * rounds to a pixel, and would show as a last twitch.
  */

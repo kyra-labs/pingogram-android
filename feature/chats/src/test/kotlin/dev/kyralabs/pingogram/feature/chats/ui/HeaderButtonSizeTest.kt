@@ -180,7 +180,7 @@ class HeaderButtonSizeTest {
         val arrived = sizes.indexOf(rest)
         assertTrue("Came to its size: $heights", arrived >= 0)
         assertTrue("Came to its size before its page left: $heights", shown[arrived].pageShows)
-        // The page stays a frame longer than the sharing, so a jump at its end shows as a step longer than those before.
+        // The page stays a frame longer than the sharing, so a jump at its end shows as a longer step than before.
         val steps = sizes.zipWithNext { before, after -> before.height - after.height }.take(arrived)
         assertTrue("Came to its size without a jump: $heights", steps.last() <= steps.dropLast(1).takeLast(STEPS).max())
         assertEquals("Stayed at its size: $heights", listOf(rest), sizes.drop(arrived).distinct())
