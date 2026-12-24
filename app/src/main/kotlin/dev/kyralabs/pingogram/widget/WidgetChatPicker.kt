@@ -22,11 +22,16 @@ import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
+import dev.kyralabs.pingogram.core.domain.repository.LocalNameChats
+import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.shownName
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
+import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import dev.kyralabs.pingogram.core.navigation.WidgetChatPickerRoute
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
@@ -42,7 +47,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.Normalizer
 import java.util.Locale
 import javax.inject.Inject
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -61,10 +65,11 @@ data class WidgetPickerChat(
     val titleRes: Int? = null,
 )
 
-/** The picker: the chats that match [query] (null while they load). */
+/** The picker: the [chats] as far as they are loaded, or those [query] found, and how they [load]. */
 @Immutable
 data class WidgetChatPickerState(
-    val chats: ImmutableList<WidgetPickerChat>? = null,
+    val chats: ImmutableList<WidgetPickerChat> = persistentListOf(),
+    val load: OfferedChats.Load = OfferedChats.Load(isLoading = true),
     val query: String = "",
 )
 
@@ -101,47 +106,39 @@ internal class GlanceWidgetChatChooser internal constructor(
 }
 
 /**
- * What the picker reads of the shown account: its main chat list, users, who it is, its locked chats, which
- * supergroups are forums (their avatars are rounded squares), and the chats' names on this phone (FR-X20).
+ * What the picker reads of the shown account: its chats, their search, users, its locked chats, which supergroups are
+ * forums (their avatars are rounded squares), and the chats' names on this phone (FR-X20).
  */
-internal class WidgetPickerSources(
-    val chats: Flow<List<Chat>>,
-    val users: Flow<Map<Long, User>>,
-    val myUserId: Flow<Long?>,
-    val lockedChatIds: Flow<Set<Long>>,
-    val forums: Flow<Set<Long>>,
-    val localNames: Flow<Map<Long, String>> = flowOf(emptyMap()),
-) {
+internal class WidgetPickerSources
     @Inject
     constructor(
-        chatRepository: ChatRepository,
-        userRepository: UserRepository,
-        groupRepository: GroupRepository,
+        val chats: ChatRepository,
+        val search: SearchRepository,
+        val users: UserRepository,
+        groups: GroupRepository,
         chatLock: ChatLockRepository,
         localChatNames: LocalChatNamesRepository,
-    ) : this(
-        chatRepository.chatList(ChatListType.Main),
-        // Names only: profiles, which no one going online changes.
-        userRepository.profiles,
-        userRepository.myUserId,
-        chatLock.lockedChatIds,
-        groupRepository.supergroups.map { groups ->
-            groups.values
-                .filter { it.isForum }
-                .map { it.id }
-                .toSet()
-        },
-        localChatNames.names,
-    )
-}
+    ) {
+        /** Every locked chat, also while they are open: the widget never shows one. */
+        val lockedChatIds: Flow<Set<Long>> = chatLock.lockedChatIds
+
+        val forums: Flow<Set<Long>> =
+            groups.supergroups.map { supergroups ->
+                supergroups.values
+                    .filter { it.isForum }
+                    .map { it.id }
+                    .toSet()
+            }
+
+        val localNames: Flow<Map<Long, String>> = localChatNames.names
+    }
 
 /**
- * The Conversation widget's chat picker (board 33): the shown account's main chat list as TDLib has loaded it, without
- * secret chats (whose messages stay off the home screen) and locked chats (`docs/adr/0029-locked-chats.md`), filtered
- * on the device by every word of the query at the start of a word of the title (the name on this phone if it has
- * one), in any letter case and with or without accents. Picking a chat keeps it in the widget ([WidgetChatChooser])
- * and closes the picker ([closed]). The list is mapped and filtered on [dispatcher], off the main thread: it runs again
- * for every typed letter and chat update.
+ * The Conversation widget's chat picker (board 33): the shown account's main chat list, a page at a time as the list
+ * asks for it ([onLoadMore]), or its chats a query finds, loaded or not ([PickableChats]); without secret chats (whose
+ * messages stay off the home screen) and locked chats, open or not (`docs/adr/0029-locked-chats.md`). Picking a chat
+ * keeps it in the widget ([WidgetChatChooser]) and closes the picker ([closed]). The list is read and mapped on
+ * [dispatcher], off the main thread: it runs again for every chat update.
  */
 @HiltViewModel
 class WidgetChatPickerViewModel
@@ -170,21 +167,34 @@ class WidgetChatPickerViewModel
         /** One event once a chat is kept in the widget, or the widget turned out to be none. */
         val closed: Flow<Unit> = closedChannel.receiveAsFlow()
 
+        private val localNameChats = LocalNameChats(sources.localNames, sources.users, sources.chats)
+
+        private val pickable =
+            PickableChats(
+                chats = sources.chats,
+                search = sources.search,
+                query = query,
+                scope = viewModelScope,
+                lists = listOf(ChatListType.Main),
+                named = { text -> localNameChats.matching(text, Locale.getDefault()) },
+            )
+
         val state: StateFlow<WidgetChatPickerState> =
             combine(
-                combine(sources.chats, sources.lockedChatIds, sources.forums, ::Triple),
-                combine(sources.users, sources.localNames, ::Pair),
-                sources.myUserId,
+                pickable.offeredWith(picked = flowOf(emptySet()), hidden = sources.lockedChatIds),
+                sources.forums,
+                // Names only: profiles, which no one going online changes.
+                combine(sources.users.profiles, sources.localNames, ::Pair),
+                sources.users.myUserId,
                 query,
-            ) { (list, locked, forumIds), (userMap, localNames), me, typed ->
-                val words = wordsOf(typed)
+            ) { offered, forumIds, (userMap, localNames), me, typed ->
                 WidgetChatPickerState(
                     chats =
-                        list
-                            .filter { it.type !is ChatType.Secret && it.id !in locked }
+                        offered.chats
+                            .filter { it.type !is ChatType.Secret }
                             .map { it.toPickerChat(userMap, me, forumIds, it.shownTitle(userMap, localNames)) }
-                            .filter { chat -> words.isEmpty() || words.all { word -> chat.matches(word) } }
                             .toImmutableList(),
+                    load = offered.load,
                     query = typed,
                 )
             }.flowOn(dispatcher)
@@ -192,6 +202,11 @@ class WidgetChatPickerViewModel
 
         fun onQueryChange(text: String) {
             query.value = text
+        }
+
+        /** The end of the list comes near: loads the next page of chats. */
+        fun onLoadMore() {
+            pickable.loadMore()
         }
 
         /** Keeps [chatId] in the widget, then closes; nothing more on a second tap while the first is kept. */
@@ -252,16 +267,3 @@ private fun Chat.shownTitle(
     val userId = (type as? ChatType.Private)?.userId
     return localNames.shownName(id, isContact = userId != null && users[userId]?.isContact == true) ?: title
 }
-
-/** The words of [text] as [matches] compares them: lower case, accents removed. */
-private fun wordsOf(text: String): List<String> = fold(text).split(' ').filter { it.isNotBlank() }
-
-private fun WidgetPickerChat.matches(word: String): Boolean = fold(title).split(' ').any { it.startsWith(word) }
-
-private fun fold(text: String): String =
-    Normalizer
-        .normalize(text, Normalizer.Form.NFD)
-        .replace(COMBINING_MARKS, "")
-        .lowercase(Locale.ROOT)
-
-private val COMBINING_MARKS = Regex("\\p{Mn}+")

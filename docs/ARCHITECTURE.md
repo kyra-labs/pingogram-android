@@ -2229,8 +2229,8 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   Glance's `RetryConversation` callback. A widget that keeps no chat shows "Choose a chat", which sends `MainActivity`
   `ConversationWidgetSetup.ACTION_CHOOSE_CHAT` with the widget's id: `PageToOpen.WidgetChat`, opened once signed in
   and unlocked, as a page another app asks for, as `WidgetChatPickerRoute`, a dialog destination of `:app`
-  (`WidgetChatPickerViewModel`: the shown account's main list without secret and locked chats, filtered on the
-  device), whose pick `ConversationWidgetSetup.choose` keeps in the widget once it checked the id is a Conversation
+  (`WidgetChatPickerViewModel`: the shown account's main list from `PickableChats`, all of it as the list scrolls or a
+  query finds it, without secret chats and locked ones, open or not), whose pick `ConversationWidgetSetup.choose` keeps in the widget once it checked the id is a Conversation
   widget of this app; the app then goes to the background, showing the widget. `WidgetAccount` carries each account's
   `MessageRepository` for it. Reply sends `MainActivity` `WidgetReply.ACTION_REPLY` with the chat and its account,
   which `AccountRestart` switches to first (`accountOf`), then `PageToOpen.WidgetReply`, opened as the picker is, as

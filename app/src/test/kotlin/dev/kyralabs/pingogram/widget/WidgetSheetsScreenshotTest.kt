@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -34,9 +35,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Goldens of the Conversation widget's two sheets (board 33), their content on the sheet's container as
- * `ModalBottomSheet` draws it: the chat picker with chats, loading, and with none matching; the reply sheet with a
- * reply typed, while it sends, and after a refusal. Light and dark for each, and right to left and 200% font for the
- * first of each.
+ * `ModalBottomSheet` draws it: the chat picker with chats, loading, with none matching, and after its first page
+ * failed; the reply sheet with a reply typed, while it sends, and after a refusal. Light and dark for each, and right
+ * to left and 200% font for the first of each.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
@@ -73,6 +74,12 @@ class WidgetSheetsScreenshotTest {
     fun pickerNoneDark() = capture(ThemeMode.Dark) { Picker(NONE) }
 
     @Test
+    fun pickerFailedLight() = capture(ThemeMode.Light) { Picker(PICKER_FAILED) }
+
+    @Test
+    fun pickerFailedDark() = capture(ThemeMode.Dark) { Picker(PICKER_FAILED) }
+
+    @Test
     fun replyLight() = capture(ThemeMode.Light) { Reply(REPLY, "Booked it! See you at 7") }
 
     @Test
@@ -99,7 +106,7 @@ class WidgetSheetsScreenshotTest {
 
     @Composable
     private fun Picker(state: WidgetChatPickerState) {
-        WidgetChatPickerContent(state, {}, {})
+        WidgetChatPickerContent(state, {}, {}, {})
     }
 
     @Composable
@@ -155,7 +162,9 @@ class WidgetSheetsScreenshotTest {
                     ),
             )
 
-        val NONE = WidgetChatPickerState(chats = persistentListOf(), query = "zebra")
+        val NONE = WidgetChatPickerState(load = OfferedChats.Load(isSearch = true), query = "zebra")
+
+        val PICKER_FAILED = WidgetChatPickerState(load = OfferedChats.Load(error = DomainError.Network))
 
         val REPLY = WidgetReplyState(chatId = 1, title = "Trip — Coorg 2026", shape = AvatarShape.Group)
 

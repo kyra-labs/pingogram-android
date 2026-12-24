@@ -95,6 +95,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Locked chats no longer show, while they are locked, where a bot's button asks you to choose a chat or people, nor in
   "Reply in another chat". Both now also start with your "Chats shown first" and use the names you gave chats on this
   phone, as forwarding does.
+- Choosing the chat of a Conversation widget shows your whole chat list as you scroll, and the search finds every chat
+  in it; before, only the chats already loaded were offered.
 - Locked chats no longer show in Settings while they are locked: not in the lists of a chat folder, a Focus profile,
   privacy and notification exceptions, "Chats shown first" and blocked users, nor where you choose chats for them.
 - A photo of yours set as the wallpaper, for one chat or for all of them, shows as soon as it is set; before, only the
