@@ -41,11 +41,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Replying in place (`docs/DESIGN_SYSTEM.md` §6 "Catch-up", the owner's board 32d), in the card's actions' place: the
- * message answered ([replyTo]) as the composer's reply bar shows it (the reply icon in `primary`, "Reply to Meera" in
- * `labelLarge` `primary` over its text in `bodyMedium` `onSurfaceVariant`, two lines) with a close button; the rounded
- * tonal field, which takes the focus; and "Send and go to next", a `FilledIconButton` (a `LoadingIndicator` while
- * Telegram takes the reply); then what sending does in `bodySmall`. Back closes the field. What is typed survives a
- * rotation.
+ * message answered ([replyTo]) on a card (the reply icon in `primary`, "Reply to Meera" in `labelLarge` `primary` over
+ * its text in `bodyMedium` `onSurfaceVariant`, two lines) with a close button; the rounded tonal field, which takes
+ * the focus; and "Send and go to next", a `FilledIconButton` (a `LoadingIndicator` while Telegram takes the reply);
+ * then what sending does in `bodySmall`. Back closes the field. What is typed survives a rotation.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -100,7 +99,7 @@ internal fun CatchUpReplyField(
     }
 }
 
-/** "Reply to Meera" over the message answered, as the composer's reply bar shows it, with "Cancel reply". */
+/** "Reply to Meera" over the message answered, on a card of its own, with "Cancel reply". */
 @Composable
 private fun ReplyQuote(
     message: CatchUpMessage,

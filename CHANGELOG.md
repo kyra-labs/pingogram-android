@@ -29,6 +29,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   field with a button beside it.
 - The voice message button has a new symbol, and it, the send button and the button that saves an edit are round and
   in the theme's main color, also when sending photos, polls, checklists and a location.
+- The message you reply to or edit shows in a colored strip inside the message bar, which grows and shrinks with it.
 - A long message fades out at the top of the field while you scroll it, and at the largest font sizes the field stays
   shorter, so more of the chat stays in view.
 - Opening a photo, video or GIF from a chat is smoother: it grows out of its message in one motion with the buttons

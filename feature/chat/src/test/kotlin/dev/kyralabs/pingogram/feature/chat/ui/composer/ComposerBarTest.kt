@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -19,11 +22,13 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
@@ -42,6 +47,7 @@ import org.robolectric.annotation.Config
 /**
  * The composer's one floating bar (`docs/DESIGN_SYSTEM.md` §6 Composer): it takes every touch on it, grows to six lines
  * (four from 200% font) and then scrolls, and its corners ease from 32 to 28 dp on a spring as it grows past one line.
+ * With the strip of a reply it grows and shrinks as one piece, and screen readers reach that strip first.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -52,6 +58,7 @@ class ComposerBarTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
+    private var bar by mutableStateOf<ComposerBar?>(null)
     private val text = ComposerText(FormattedText("", persistentListOf()))
     private var behind = 0
 
@@ -67,7 +74,7 @@ class ComposerBarTest {
     @Composable
     private fun Composer() {
         ChatBottomBar(
-            composer = AVAILABLE,
+            composer = AVAILABLE.copy(bar = bar),
             text = text,
             onSend = {},
             onFocusChanged = {},
@@ -175,6 +182,57 @@ class ComposerBarTest {
         assertEquals(order.drop(1).map { it.id }, order.dropLast(1).map { it.next() })
     }
 
+    @Test
+    fun `with a reply, screen readers start at its strip, then go on to the emoji button`() {
+        bar = REPLY
+        setComposer()
+        val strip = composeRule.onNodeWithText(SENDER).fetchSemanticsNode()
+
+        val order = listOf(strip, named(R.string.composer_reply_cancel), named(R.string.panel_open))
+
+        assertEquals(order.drop(1).map { it.id }, order.dropLast(1).map { it.next() })
+    }
+
+    @Test
+    fun `the bar grows and shrinks with the reply strip as one piece, the field staying in place`() {
+        setComposer()
+        composeRule.waitForIdle()
+        val oneLine = barHeight()
+        val field = fieldTop()
+
+        composeRule.mainClock.autoAdvance = false
+        val growing = heightsAfter { bar = REPLY }
+        val shrinking = heightsAfter { bar = null }
+
+        val full = growing.last()
+        assertTrue("it grows in between: $growing", growing.count { it in oneLine + 1..<full } >= 2)
+        assertTrue("it shrinks in between: $shrinking", shrinking.count { it in oneLine + 1..<full } >= 2)
+        assertEquals(oneLine, shrinking.last())
+        assertEquals(field, fieldTop())
+    }
+
+    /** The composer's height in each frame after [change]. */
+    private fun heightsAfter(change: () -> Unit): List<Int> {
+        composeRule.runOnUiThread(change)
+        return List(FRAMES) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+            barHeight()
+        }
+    }
+
+    private fun barHeight(): Int =
+        composeRule
+            .onNodeWithTag(BAR)
+            .fetchSemanticsNode()
+            .size.height
+
+    private fun fieldTop(): Float =
+        composeRule
+            .onNode(hasSetTextAction())
+            .fetchSemanticsNode()
+            .positionInRoot.y
+
     private fun named(id: Int): SemanticsNode =
         composeRule
             .onNodeWithContentDescription(RuntimeEnvironment.getApplication().getString(id))
@@ -193,6 +251,8 @@ class ComposerBarTest {
     private companion object {
         val AVAILABLE =
             ComposerUiState.Available(canSchedule = true, attachOptions = persistentListOf(AttachOption.File))
+        const val SENDER = "Ada Lovelace"
+        val REPLY = ComposerBar.Reply(1, UiText.Plain(SENDER), UiText.Plain("Is the meetup still on?"))
         const val BAR = "composer"
         const val SCREEN = "screen"
         const val ONE_LINE = 64

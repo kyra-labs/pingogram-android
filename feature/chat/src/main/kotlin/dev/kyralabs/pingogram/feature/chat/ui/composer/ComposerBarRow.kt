@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.composer
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,23 +14,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -41,10 +38,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.sendas.SendAsButton
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The bar above the composer's text field while it replies or edits (`REQUIREMENTS.md` FR-C5, FR-C6): the reply or
- * edit icon (a quote mark for a quote reply) and a title in `primary` (the replied message's sender, "Reply to Ada in
- * Team chat" for a message of another chat, or "Editing"), one line of the message (of the quoted part) in
- * `onSurfaceVariant` below, and a close button. Tapping the bar shows the message in the list ([onShow]), except one
+ * The strip at the top of the composer's bar while it replies or edits (`REQUIREMENTS.md` FR-C5, FR-C6):
+ * `secondaryContainer` with `largeIncreased` corners (the bar's 28 dp less its 8 dp padding), everything on it in
+ * `onSecondaryContainer`: the reply or edit icon (a quote mark for a quote reply), a title (the replied message's
+ * sender, "Reply to Ada in Team chat" for a message of another chat, or "Editing") over one line of the message (of the
+ * quoted part), and a close button. Tapping the strip shows the message in the list ([onShow]), except one
  * of another chat; the close button ends the reply or edit ([onClose]). While editing a message whose media can be
  * replaced, a "Replace" button with a tooltip comes before it ([onReplace]), which opens the picker.
  */
@@ -57,57 +55,72 @@ internal fun ComposerBarRow(
     onReplace: () -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
-    val primary = MaterialTheme.colorScheme.primary
-    val (icon, title, closeLabel) =
-        when (bar) {
-            is ComposerBar.Reply -> {
-                Triple(
-                    if (bar.isQuote) R.drawable.ic_format_quote else UiR.drawable.ic_reply,
-                    bar.sender?.resolve(),
-                    R.string.composer_reply_cancel,
-                )
-            }
-
-            is ComposerBar.Edit -> {
-                Triple(
-                    UiR.drawable.ic_edit,
-                    stringResource(R.string.composer_edit_title),
-                    R.string.composer_edit_cancel,
-                )
-            }
-        }
+    val look = stripLook(bar)
     val opens = !(bar is ComposerBar.Reply && bar.isElsewhere)
-    val quoteLabel = stringResource(R.string.quote_label).takeIf { bar is ComposerBar.Reply && bar.isQuote }
-    Row(
-        modifier = modifier.fillMaxWidth().padding(start = spacing.large, end = spacing.extraSmall),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.largeIncreased,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
-        val showLabel = stringResource(R.string.composer_bar_show)
         Row(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .then(
-                        if (opens) {
-                            Modifier.clickable(onClickLabel = showLabel, role = Role.Button) { onShow(bar.messageId) }
-                        } else {
-                            Modifier
-                        },
-                    ).padding(vertical = spacing.small),
-            horizontalArrangement = Arrangement.spacedBy(spacing.medium),
+            modifier = Modifier.fillMaxWidth().padding(end = spacing.extraSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painter = painterResource(icon), contentDescription = quoteLabel, tint = primary)
-            BarTexts(title = title, preview = bar.preview.resolve())
-        }
-        (bar as? ComposerBar.Edit)?.replace?.let { replace -> ReplaceButton(replace, onReplace) }
-        IconButton(onClick = onClose) {
-            Icon(painter = painterResource(UiR.drawable.ic_close), contentDescription = stringResource(closeLabel))
+            val showLabel = stringResource(R.string.composer_bar_show)
+            val open =
+                Modifier.clickable(onClickLabel = showLabel, role = Role.Button) { onShow(bar.messageId) }
+            Row(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .then(if (opens) open else Modifier)
+                        .padding(start = spacing.medium, top = spacing.small, bottom = spacing.small),
+                horizontalArrangement = Arrangement.spacedBy(spacing.medium),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painter = painterResource(look.icon), contentDescription = look.iconLabel)
+                BarTexts(title = look.title, preview = bar.preview.resolve())
+            }
+            (bar as? ComposerBar.Edit)?.replace?.let { replace -> ReplaceButton(replace, onReplace) }
+            IconButton(onClick = onClose) {
+                Icon(painter = painterResource(UiR.drawable.ic_close), contentDescription = look.closeLabel)
+            }
         }
     }
 }
 
-/** The bar's title in `primary` over its one-line preview. */
+/** What a strip shows: its symbol, with what screen readers hear for it, its title and its close label. */
+private class StripLook(
+    @param:DrawableRes val icon: Int,
+    val iconLabel: String?,
+    val title: String?,
+    val closeLabel: String,
+)
+
+@Composable
+private fun stripLook(bar: ComposerBar): StripLook =
+    when (bar) {
+        is ComposerBar.Reply -> {
+            StripLook(
+                icon = if (bar.isQuote) R.drawable.ic_format_quote else UiR.drawable.ic_reply,
+                iconLabel = if (bar.isQuote) stringResource(R.string.quote_label) else null,
+                title = bar.sender?.resolve(),
+                closeLabel = stringResource(R.string.composer_reply_cancel),
+            )
+        }
+
+        is ComposerBar.Edit -> {
+            StripLook(
+                icon = UiR.drawable.ic_edit,
+                iconLabel = null,
+                title = stringResource(R.string.composer_edit_title),
+                closeLabel = stringResource(R.string.composer_edit_cancel),
+            )
+        }
+    }
+
+/** The strip's title over its one-line preview, both in the strip's content color. */
 @Composable
 private fun BarTexts(
     title: String?,
@@ -117,7 +130,6 @@ private fun BarTexts(
         title?.let {
             Text(
                 text = it,
-                color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge.userContent,
@@ -125,7 +137,6 @@ private fun BarTexts(
         }
         Text(
             text = preview,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium.userContent,
@@ -233,23 +244,5 @@ internal fun ComposerPillRow(
     Row(verticalAlignment = Alignment.Bottom) {
         composer.sendAs?.let { SendAsButton(it, onSendAs) }
         content()
-    }
-}
-
-/**
- * The bar of the message the composer replies to or edits, while there is one: it grows in from the top on the motion
- * scheme's spatial spring and fades in on its effects spring, and the last bar shown stays while it leaves.
- */
-@Composable
-internal fun BarArea(
-    bar: ComposerBar?,
-    onShow: (messageId: Long) -> Unit,
-    onClose: () -> Unit,
-    onReplace: () -> Unit,
-) {
-    var shown by remember { mutableStateOf(bar) }
-    if (bar != null) shown = bar
-    GrowingVisibility(visible = bar != null) {
-        shown?.let { ComposerBarRow(it, onShow, onClose, onReplace = onReplace) }
     }
 }

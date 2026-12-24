@@ -11,9 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -108,28 +106,27 @@ import java.time.Instant
 
 /**
  * The bottom of the conversation (`REQUIREMENTS.md` FR-C5, FR-C6, `docs/DESIGN_SYSTEM.md` §6): the [Composer] where
- * the user can write, below the bar of the message it replies to or edits ([ComposerBarRow]), which grows in and out on
- * the motion scheme's springs; a short centred label in `onSurfaceVariant` where they cannot; nothing in a channel
- * they only read. It floats over the messages with nothing behind it, above the keyboard and the system bars; on wide
- * windows the composer and the cards above it are no wider than a bubble can be (`sizes.bubbleMaxWidth`), centred.
+ * the user can write, with the strip of the message it replies to or edits in it ([ComposerBarRow]), which grows in
+ * and out on the motion scheme's springs; a short centred label in `onSurfaceVariant` where they cannot; nothing in a
+ * channel they only read. It floats over the messages with nothing behind it, above the keyboard and the system bars;
+ * on wide windows the composer and the cards above it are no wider than a bubble can be (`sizes.bubbleMaxWidth`),
+ * centred.
  *
  * [onSend] gets what to send once the user asked for it (the edit, while editing); [onFocusChanged] whether the text
- * field has the focus; [focus] asks the field for the focus when the user starts a reply or an edit. The bar shows its
- * message through [onShowBarMessage] and ends the reply or edit through [onCloseBar]; its "Replace", while editing a
- * message whose media can be replaced, goes to [onReplaceMedia]. The attach button, where the
- * chat takes attachments and the composer does not edit, opens the attach menu through [onAttach]. The microphone in
- * the send button's place records voice messages ([recording], the one in progress; what the user does goes to
- * [onVoiceEvent]), or round video messages once a tap switched it ([recordMode],
- * `docs/adr/0032-round-video-messages.md`; switching and flipping the camera go to [onVideoNoteEvent]). Where the
- * user can choose who they send as, that sender's avatar comes first and opens the send-as picker through [onSendAs].
- * The smiley at the start of the field opens the emoji and sticker panel ([EmojiPanel], showing [panel]) in the
- * keyboard's place ([PanelArea], [panelState]): its emoji go into the text at the cursor, its
- * stickers are sent through [onSendSticker], its GIFs through [onSendAnimation], and what it loads goes to
- * [onPanelEvent]. While the field holds one emoji alone, its stickers show above the composer
+ * field has the focus; [focus] asks the field for the focus when the user starts a reply or an edit. The strip shows
+ * its message through [onShowBarMessage] and ends the reply or edit through [onCloseBar]; its "Replace", while editing
+ * a message whose media can be replaced, goes to [onReplaceMedia]. The attach button, where the chat takes attachments
+ * and the composer does not edit, opens the attach menu through [onAttach]. The microphone in the send button's place
+ * records voice messages ([recording], the one in progress; what the user does goes to [onVoiceEvent]), or round video
+ * messages once a tap switched it ([recordMode], `docs/adr/0032-round-video-messages.md`; switching and flipping the
+ * camera go to [onVideoNoteEvent]). Where the user can choose who they send as, that sender's avatar comes first and
+ * opens the send-as picker through [onSendAs]. The smiley at the start of the field opens the emoji and sticker panel
+ * ([EmojiPanel], showing [panel]) in the keyboard's place ([PanelArea], [panelState]): its emoji go into the text at
+ * the cursor, its stickers are sent through [onSendSticker], its GIFs through [onSendAnimation], and what it loads goes
+ * to [onPanelEvent]. While the field holds one emoji alone, its stickers show above the composer
  * ([StickerSuggestionsArea], [EmojiPanelUiState.suggestions]); one tapped is sent in the emoji's place. A word typed
  * after a ":" shows its emoji there ([EmojiSuggestionsArea], [EmojiPanelUiState.emojiSuggestions]); one tapped takes
- * the word's place. In a public
- * group or channel the user is not in, a filled "Join" button takes the composer's place
+ * the word's place. In a public group or channel the user is not in, a filled "Join" button takes the composer's place
  * ([JoinButton], [onJoin]).
  *
  * Where the chat's bots offer commands or a menu ([bots]), their button comes before the attach button
@@ -253,7 +250,6 @@ internal fun ChatBottomBar(
                                             stickersEnabled = notRecording && usable,
                                             emojiEnabled = notRecording,
                                         )
-                                        BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
                                     }
                                 }
                                 Composer(
@@ -276,6 +272,7 @@ internal fun ChatBottomBar(
                                     botKeyboard = botKeyboard,
                                     onPasteFiles = onPasteFiles,
                                     onKeyboardFiles = onKeyboardFiles,
+                                    strip = { BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia) },
                                 )
                             }
                             // A GIF from the panel takes the field's text as its caption, where the GIF tab's bar says.
@@ -330,20 +327,20 @@ private fun UnavailableLabel(reason: UiText) {
 }
 
 /**
- * The composer (`docs/DESIGN_SYSTEM.md` §6 Composer): one floating bar ([ComposerBarSurface]), 8 dp from the window's
- * sides, holding everything in a row aligned to its bottom: the send-as avatar ([SendAsButton]) where the user can
- * choose who they send as ([onSendAs]), the emoji button ([PanelButton]), the text field ([ComposerField], which grows
- * to six lines and then scrolls), the bots' and the attach button ([PillTrailingButtons]) and one round button: the
- * microphone ([RecordButton]) while the field is empty and, once there is something to send, send ([SendButton], a long
- * press for its other ways to send), one morphing into the other; while editing, a check ([SaveEditButton]) in its
- * place, also for an emptied caption, and no attach button. Formatting comes from the selection menu
- * ([formattingItems]) and Ctrl shortcuts, a link from [LinkDialog], a time from [ScheduleDialog]. Sending and saving
- * confirm with a haptic (`HapticFeedbackType.Confirm`).
+ * The composer (`docs/DESIGN_SYSTEM.md` §6 Composer): one floating bar ([ComposerBarWithStrip]) with the [strip] of
+ * the message it replies to or edits and, in a row under it, everything else: the send-as avatar ([SendAsButton])
+ * where the user can choose who they send as ([onSendAs]), the emoji button ([PanelButton]), the text field
+ * ([ComposerField], which grows to six lines and then scrolls), the bots' and the attach button
+ * ([PillTrailingButtons]) and one round button: the microphone ([RecordButton]) while the field is empty and, once
+ * there is something to send, send ([SendButton], a long press for its other ways to send), one morphing into the
+ * other; while editing, a check ([SaveEditButton]) in its place, also for an emptied caption, and no attach button.
+ * Formatting comes from the selection menu ([formattingItems]) and Ctrl shortcuts, a link from [LinkDialog], a time
+ * from [ScheduleDialog]. Sending and saving confirm with a haptic (`HapticFeedbackType.Confirm`).
  * [focus] moves the focus to the text field. While it records, [RecordingBar] takes the place of all but the round
  * button. The bot button opens the bots' commands or menu ([bots]); [onFieldKey] sees the field's keys first, for the
  * command suggestions.
  */
-@Suppress("LongParameterList") // Its state and text, where sends and the focus go, and the attach button.
+@Suppress("LongParameterList") // Its state and text, where sends and the focus go, the attach button and the strip.
 @Composable
 private fun Composer(
     composer: ComposerUiState.Available,
@@ -362,6 +359,7 @@ private fun Composer(
     botKeyboard: BotKeyboardInput? = null,
     onPasteFiles: (uris: List<String>, isMedia: Boolean) -> Unit = { _, _ -> },
     onKeyboardFiles: (ChatEvent.KeyboardFiles) -> Unit = {},
+    strip: @Composable () -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     val edit = composer.bar as? ComposerBar.Edit
@@ -377,43 +375,40 @@ private fun Composer(
     // Read by the pill and the button only, so the first letter typed recomposes them and not this row.
     val canSend = remember(text) { derivedStateOf { !text.isBlank } }
     val focusRequester = rememberFocusRequester(focus)
-    val gap = MaterialTheme.spacing.small
-    ComposerBarSurface(Modifier.padding(gap)) {
-        Row(Modifier.fillMaxWidth().padding(gap), Arrangement.spacedBy(gap), Alignment.Bottom) {
-            // The field with its buttons and the recording crossfade in place as one starts and ends.
-            StateCrossfade(
-                targetState = voice.recording,
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.BottomStart,
-                contentKey = { it != null },
-                label = "composerPill",
-            ) { recording ->
-                if (recording != null) {
-                    RecordingBar(recording, voice.drag, voice.onEvent, Modifier.fillMaxWidth(), voice.onVideoEvent)
-                } else {
-                    ComposerPillRow(composer, onSendAs) {
-                        ComposerPill(
-                            composer = composer,
-                            text = text,
-                            onSend = { send(SendOptions()) },
-                            onLink = { linking = it },
-                            onFocusChanged = onFocusChanged,
-                            onAttach = onAttach,
-                            panel = panel,
-                            focusRequester = focusRequester,
-                            canSend = canSend,
-                            bots = bots,
-                            onFieldKey = onFieldKey,
-                            hint = fieldHint,
-                            botKeyboard = botKeyboard,
-                            onPasteFiles = onPasteFiles,
-                            onKeyboardFiles = onKeyboardFiles,
-                        )
-                    }
+    ComposerBarWithStrip(strip) {
+        // The field with its buttons and the recording crossfade in place as one starts and ends.
+        StateCrossfade(
+            targetState = voice.recording,
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.BottomStart,
+            contentKey = { it != null },
+            label = "composerPill",
+        ) { recording ->
+            if (recording != null) {
+                RecordingBar(recording, voice.drag, voice.onEvent, Modifier.fillMaxWidth(), voice.onVideoEvent)
+            } else {
+                ComposerPillRow(composer, onSendAs) {
+                    ComposerPill(
+                        composer = composer,
+                        text = text,
+                        onSend = { send(SendOptions()) },
+                        onLink = { linking = it },
+                        onFocusChanged = onFocusChanged,
+                        onAttach = onAttach,
+                        panel = panel,
+                        focusRequester = focusRequester,
+                        canSend = canSend,
+                        bots = bots,
+                        onFieldKey = onFieldKey,
+                        hint = fieldHint,
+                        botKeyboard = botKeyboard,
+                        onPasteFiles = onPasteFiles,
+                        onKeyboardFiles = onKeyboardFiles,
+                    )
                 }
             }
-            ComposerAction(edit, canSend, composer, send, onSchedule = { scheduling = true }, voice)
         }
+        ComposerAction(edit, canSend, composer, send, onSchedule = { scheduling = true }, voice)
     }
     linking?.let { selection -> TextLinkDialog(text, selection, onDone = { linking = null }) }
     if (scheduling) {
