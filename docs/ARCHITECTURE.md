@@ -298,7 +298,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   moving with screen readers' "Move up" / "Move down", a picker of the main list limited to the places left, its picks
   in saved state) sits above Appearance, whose Chats group opens it.
 - **Chat folders** (FR-L3): `ChatRepository` keeps the folders TDLib announces (`updateChatFolders`: the tabs above
-  the chat list and the main list's place among them). `core:domain`'s `ChatFolderRepository` (`TdlibChatFolderRepository`,
+  the chat list and the main list's place among them). TDLib sends that update for every edit of a folder, here or on
+  another device, after it built the folder's list anew: `ChatRepository.folderReports` counts it, and the chat list
+  then loads its folders' lists again. Until TDLib has given a folder's chats their places again, `TdlibChatRepository`
+  keeps the places they had, so the list neither empties nor loses where it was scrolled.
+  `core:domain`'s `ChatFolderRepository` (`TdlibChatFolderRepository`,
   `core:data`, no cache: that update announces every change) reads what a folder holds (`getChatFolder`, as
   `ChatFolderSettings`), creates, edits, deletes (`deleteChatFolder`, its chats kept) and reorders folders
   (`reorderChatFolders`, the main list kept in its place), lists Telegram's suggestions (`getRecommendedChatFolders`),

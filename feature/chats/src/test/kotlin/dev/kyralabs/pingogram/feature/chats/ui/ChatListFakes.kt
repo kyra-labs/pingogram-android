@@ -86,6 +86,7 @@ class FakeChatCountRepository(
 class FakeChatRepository : ChatRepository {
     val chats = MutableStateFlow<Map<ChatListType, List<Chat>>>(emptyMap())
     val folderList = MutableStateFlow<ImmutableList<ChatFolder>>(persistentListOf())
+    override val folderReports = MutableStateFlow(0)
     val mainPosition = MutableStateFlow(0)
     val unreadCounts = MutableStateFlow<Map<ChatListType, UnreadChatCount>>(emptyMap())
 
