@@ -307,8 +307,7 @@ internal class ChatComposer(
             val result =
                 when (target) {
                     EditTarget.Text -> {
-                        val preview = message.linkPreviewOptions?.forText(content.text)
-                        actions.editText(chatId, message.id, content, preview)
+                        actions.editText(chatId, message.id, content, message.linkPreviewOptions)
                     }
 
                     is EditTarget.Caption -> {

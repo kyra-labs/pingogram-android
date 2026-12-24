@@ -50,6 +50,8 @@ class TdlibMessageActionRepository
         // Null where no chat is a secret one; the app always has one.
         private val linkPreviews: SecretChatLinkPreviews? = null,
     ) : MessageActionRepository {
+        private val editedPreviews = EditedLinkPreview(client)
+
         override suspend fun properties(
             chatId: Long,
             messageId: Long,
@@ -134,9 +136,9 @@ class TdlibMessageActionRepository
         }
 
         /**
-         * `editMessageText` with an `inputMessageText` that keeps the message's link preview as [linkPreview] says (a
-         * null one would bring back a preview its sender removed); nothing to do with drafts. The text loses its links'
-         * tracking as a sent one does ([OutgoingLinkCleaner]).
+         * `editMessageText` with an `inputMessageText` that carries the message's own link preview options
+         * ([linkPreview]) while the link they are about is still in [text] ([EditedLinkPreview]); null ones would
+         * bring back a preview its sender removed. The text loses its links' tracking as a sent one does.
          */
         override suspend fun editText(
             chatId: Long,
@@ -144,8 +146,8 @@ class TdlibMessageActionRepository
             text: FormattedText,
             linkPreview: LinkPreviewOptions?,
         ): Outcome<Unit> {
-            val chosen = linkPreview?.let { outgoingLinks?.clean(it) ?: it }
-            val options = chosen?.toTdLinkPreviewOptions()
+            val kept = linkPreview?.let { editedPreviews.optionsFor(chatId, messageId, text, it) }
+            val options = kept?.let { outgoingLinks?.clean(it) ?: it }?.toTdLinkPreviewOptions()
             val content = TdApi.InputMessageText(text.cleaned().toTdFormattedText(), options, false)
             return client.request(TdApi.EditMessageText(chatId, messageId, null, content)).map {}
         }

@@ -117,7 +117,7 @@ class ChatComposerLinkPreviewTest : ChatViewModelHarness() {
             waitForDraftSave()
             send(viewModel, ChatEvent.Send())
 
-            val expected = above.copy(url = "")
+            val expected = above.copy(url = "", forceLargeMedia = false)
             assertEquals(listOf<LinkPreviewOptions?>(expected), messages.draftPreviews)
             assertEquals(listOf<LinkPreviewOptions?>(expected), messages.sentPreviews)
         }

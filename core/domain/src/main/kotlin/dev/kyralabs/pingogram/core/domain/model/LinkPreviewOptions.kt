@@ -14,16 +14,49 @@ data class LinkPreviewOptions(
     val showAboveText: Boolean = false,
 ) {
     /**
-     * These options for [text]: none for an empty text, and Telegram's choice of link when [url] is no longer in
-     * the text.
+     * These options for the draft [text]: none for an empty text. When [url] is no longer in the text, Telegram
+     * chooses the link again, and the picture's size goes with the link it was chosen for.
      */
     fun forText(text: String): LinkPreviewOptions? =
         when {
             text.isBlank() -> null
-            url.isNotEmpty() && url !in text -> copy(url = "")
+            url.isNotEmpty() && url !in text -> copy(url = "", forceSmallMedia = false, forceLargeMedia = false)
             else -> this
         }
 
+    /**
+     * These options of a sent message for its edited text, given the links Telegram would make the message's
+     * preview of ([oldLinks]) and all links of the new text ([newLinks]). They are kept as they are while the link
+     * they are about is still there: the named [url], or the message's first link, which also stands for a [url]
+     * Telegram reports in another form than the one written. Once it is gone only [showAboveText] is kept: a link
+     * without a preview is reported as [isDisabled] too, and a size belongs to the link it was chosen for.
+     */
+    fun forEdit(
+        oldLinks: List<String>,
+        newLinks: List<String>,
+    ): LinkPreviewOptions? {
+        val there = newLinks.mapTo(HashSet(), ::linkKey)
+        val about = listOfNotNull(url.takeIf { it.isNotEmpty() }, oldLinks.firstOrNull())
+        return when {
+            about.any { linkKey(it) in there } -> this
+            showAboveText -> LinkPreviewOptions(showAboveText = true)
+            else -> null
+        }
+    }
+
     // A link is never logged.
     override fun toString() = "LinkPreviewOptions(…)"
+
+    private companion object {
+        val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
+        const val WWW = "www."
+
+        /** [link] as it is compared: without scheme, "www." and a slash at the end, the host in lower case. */
+        fun linkKey(link: String): String {
+            val bare = link.trim().replace(SCHEME, "")
+            val hostEnd = bare.indexOfAny(charArrayOf('/', '?', '#')).takeIf { it >= 0 } ?: bare.length
+            val host = bare.substring(0, hostEnd).lowercase().removePrefix(WWW)
+            return (host + bare.substring(hostEnd)).removeSuffix("/")
+        }
+    }
 }

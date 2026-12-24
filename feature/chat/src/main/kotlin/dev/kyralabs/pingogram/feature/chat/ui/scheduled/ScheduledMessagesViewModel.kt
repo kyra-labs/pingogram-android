@@ -383,8 +383,7 @@ class ScheduledMessagesViewModel internal constructor(
             val result =
                 when (target) {
                     EditTarget.Text -> {
-                        val preview = message.linkPreviewOptions?.forText(content.text)
-                        actionRepository.editText(chatId, message.id, content, preview)
+                        actionRepository.editText(chatId, message.id, content, message.linkPreviewOptions)
                     }
 
                     is EditTarget.Caption -> {

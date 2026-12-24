@@ -64,8 +64,9 @@ interface MessageActionRepository {
 
     /**
      * Replaces the text of the text message [messageId] of chat [chatId] with [text]; only the formatting a sender may
-     * set is sent, as for a new message. [linkPreview] is what the message's link preview keeps (removed, above the
-     * text, its size); null for Telegram's default. Succeeds once Telegram has the edit.
+     * set is sent, as for a new message. [linkPreview] is the message's own link preview options, kept while the
+     * link they are about is still in [text] ([LinkPreviewOptions.forEdit]); null for Telegram's default. Succeeds
+     * once Telegram has the edit.
      */
     suspend fun editText(
         chatId: Long,
