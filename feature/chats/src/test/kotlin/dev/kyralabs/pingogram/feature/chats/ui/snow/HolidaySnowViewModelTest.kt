@@ -25,7 +25,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** When the holidays' snow may fall in the Chats header (`REQUIREMENTS.md` FR-X31): its season, once a day, its switch. */
+/** When the holidays' snow may fall (`REQUIREMENTS.md` FR-X31): its season, once a day, its switch. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HolidaySnowViewModelTest {
     private val settings = FakeChatListSettingsRepository()
