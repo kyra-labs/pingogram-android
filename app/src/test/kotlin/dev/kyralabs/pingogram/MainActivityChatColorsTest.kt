@@ -1,13 +1,10 @@
 package dev.kyralabs.pingogram
 
-import android.graphics.Color
 import androidx.annotation.StringRes
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -33,6 +30,8 @@ import dev.kyralabs.pingogram.ui.ChatsScript
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
 import dev.kyralabs.pingogram.ui.ChatsScript.GRACE_TITLE
+import dev.kyralabs.pingogram.ui.isWarm
+import dev.kyralabs.pingogram.ui.pixels
 import kotlinx.coroutines.runBlocking
 import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertFalse
@@ -83,7 +82,7 @@ class MainActivityChatColorsTest {
         composeRule.onNode(hasContentDescription(string(ChatR.string.chat_more_options))).performClick()
         composeRule.onNode(hasText(string(ChatR.string.chat_menu_delete))).performClick()
         composeRule.waitForIdle()
-        assertWarm(pixels(composeRule.onNode(isDialog())))
+        assertWarm(composeRule.onNode(isDialog()))
     }
 
     @Test
@@ -92,11 +91,11 @@ class MainActivityChatColorsTest {
 
         openProfile()
 
-        assertWarm(pixels(composeRule.onNode(isRoot())))
+        assertWarm(composeRule.onNode(isRoot()))
         composeRule.onNode(hasText(string(ProfileR.string.profile_add_contact))).performScrollTo().performClick()
         await(hasText(string(ContactsR.string.contacts_first_name)))
         composeRule.waitForIdle()
-        assertWarm(pixels(composeRule.onNode(isRoot())))
+        assertWarm(composeRule.onNode(isRoot()))
     }
 
     @Test
@@ -106,8 +105,8 @@ class MainActivityChatColorsTest {
 
         openProfile()
 
-        assertWarm(pixels(composeRule.onNode(hasText(BIO))))
-        assertFalse(isWarm(pixels(composeRule.onNode(row(GRACE_TITLE)))))
+        assertWarm(composeRule.onNode(hasText(BIO)))
+        assertFalse(composeRule.onNode(row(GRACE_TITLE)).isWarm())
     }
 
     private fun openAdasChat() {
@@ -139,19 +138,9 @@ class MainActivityChatColorsTest {
     private fun await(matcher: SemanticsMatcher) =
         composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 
-    /** Most of [pixels] are of a warm scheme, as [OWN] gives; the app's is blue. */
-    private fun isWarm(pixels: IntArray) = pixels.count { Color.red(it) > Color.blue(it) } > pixels.size / 2
+    private fun assertWarm(node: SemanticsNodeInteraction) = assertTrue(node.isWarm())
 
-    private fun assertWarm(pixels: IntArray) = assertTrue(isWarm(pixels))
-
-    private fun shows(color: Int): Boolean = pixels(composeRule.onNode(isRoot())).any { it and RGB == color }
-
-    private fun pixels(node: SemanticsNodeInteraction): IntArray {
-        val image = node.captureToImage().asAndroidBitmap()
-        return IntArray(image.width * image.height).also {
-            image.getPixels(it, 0, image.width, 0, 0, image.width, image.height)
-        }
-    }
+    private fun shows(color: Int): Boolean = composeRule.onNode(isRoot()).pixels().any { it and RGB == color }
 
     private fun string(
         @StringRes id: Int,

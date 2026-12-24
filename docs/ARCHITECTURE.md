@@ -233,10 +233,14 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   (`LocalChatWallpapers`, none in previews and tests), as pages of `feature:chat`, `profile`, `contacts` and others need
   it, features don't depend on each other, and `core:ui` has no view models. The conversation and its pinned messages
   draw the wallpaper too (`ConversationColors`, `feature:chat`); every other page that belongs to a chat is wrapped in
-  `ChatColorsTheme(chatId)` where its destination is added to the graph, so the extra pane, which adds the same
-  destinations, has it too. A person's page is wrapped in `PersonColorsTheme(userId)`: the private chat with them has
-  their id, and the user's own page keeps the app's colors, though Saved Messages has the user's. A photo's seed not
-  known yet is found once the page's entry is resumed, when its transition has ended.
+  `ChatColorsTheme(chatId)` where its destination is added to the graph (the info pages through `chatPage`,
+  `feature:profile`), so the extra pane, which adds the same destinations, has it too; and so are the lists that open in
+  a conversation's place (a forum's topics, a channel's direct messages, the messages saved with a tag). A person's page
+  is wrapped in `PersonColorsTheme(userId)`: the private chat with them has their id, and the user's own page keeps the
+  app's colors, though Saved Messages has the user's; a story album too, as it is a person's or a channel's. A photo's
+  seed not known yet is found once the page's entry is resumed, when its transition has ended. `ChatPagesColorsTest`
+  (`app`) opens every page of a chat, and fails for a new one until it is listed there with its colors or the reason it
+  keeps the app's.
 - **Passcode lock** (FR-S1, `docs/adr/0005-passcode-lock.md`): `PasscodeRepository` (`core:domain`,
   `DataStorePasscodeRepository` in `core:datastore`) keeps the settings and the passcode as a salted PBKDF2 hash in the
   settings file; `AppLockRepository` (`DefaultAppLockRepository`, `core:data`) is the lock's state machine over those

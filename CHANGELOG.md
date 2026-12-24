@@ -25,8 +25,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - Opening a photo, video or GIF from a chat is smoother: it grows out of its message in one motion with the buttons
   already there, and going back shrinks it into its message while the chat is ready to scroll and tap again.
-- A chat with a wallpaper of a photo or colors now gives its colors to its sheets and dialogs, its scheduled messages
-  and its export page too, and to the person's profile and the contact editor.
+- A chat with a wallpaper of a photo or colors now gives its colors to everything that belongs to it: its sheets and
+  dialogs, scheduled messages and export, the person's profile and the contact editor, a group's or channel's info and
+  the pages it opens, story albums, poll statistics, and a forum's list of topics.
 - The button that transcribes a voice message, a bot's Mini App button and a bot command's fill-in arrow use
   Material's own symbols.
 - A photo, video or GIF opened from a chat shows its place among the chat's media ("2 of 14") and can be swiped to

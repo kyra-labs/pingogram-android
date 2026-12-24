@@ -24,6 +24,7 @@ import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
+import dev.kyralabs.pingogram.core.ui.wallpaper.ChatColorsTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
 
@@ -36,10 +37,12 @@ import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStore
  * [SavedTabsViewModel]'s.
  *
  * On "All", the tags ([SavedTagsViewModel]) follow the tabs as chips; a selected tag shows the messages it filters
- * ([SavedTagScreen]) in the conversation's place, and a message tapped there opens the conversation at it.
+ * ([SavedTagScreen]) in the conversation's place, in the colors of Saved Messages ([chatId]), and a message tapped
+ * there opens the conversation at it.
  */
 @Composable
 internal fun SavedMessagesConversation(
+    chatId: Long,
     messageId: Long?,
     conversation: @Composable (topic: MessageTopic?, messageId: Long?) -> Unit,
 ) {
@@ -83,7 +86,7 @@ internal fun SavedMessagesConversation(
     ) { hasTag ->
         val tag = steps.stepOf(hasTag, shown).tag
         if (tag != null) {
-            SavedTagScreen(tagsState, tag, chips, onTagEvent, snackbars = snackbars)
+            ChatColorsTheme(chatId) { SavedTagScreen(tagsState, tag, chips, onTagEvent, snackbars = snackbars) }
         } else {
             CompositionLocalProvider(LocalConversationTabs provides tabs) {
                 AnimatedContent(

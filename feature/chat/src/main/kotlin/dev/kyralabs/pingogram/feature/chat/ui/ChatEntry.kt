@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.component.LocalLockedChatGate
 import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
 import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
+import dev.kyralabs.pingogram.core.ui.wallpaper.ChatColorsTheme
 import dev.kyralabs.pingogram.feature.chat.ui.directmessages.DirectMessagesRoute
 import dev.kyralabs.pingogram.feature.chat.ui.saved.SavedMessagesConversation
 import dev.kyralabs.pingogram.feature.chat.ui.topics.ChatOpening
@@ -34,6 +35,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationColors
  * [onOpenNextTopic] in this topic's place, or as any topic without it. The original of a post forwarded from a channel
  * opens through [onOpenMessage], or its chat through [onOpenChat] without it. A bot's Mini App opens through
  * [onOpenMiniApp], or says Pingogram can't open it without it.
+ *
+ * A list in the conversation's place, a forum's topics or a channel's direct messages, has the chat's colors too
+ * ([ChatColorsTheme]).
  *
  * A locked chat (`docs/adr/0029-locked-chats.md`) shows the passcode entry in its place until it is opened, through
  * `core:ui`'s `LocalLockedChatGate`, which `:app` provides.
@@ -153,24 +157,36 @@ private fun OpenedChat(
         }
 
         ChatOpening.SavedMessages -> {
-            SavedMessagesConversation(messageId, conversationAt)
+            SavedMessagesConversation(chatId, messageId, conversationAt)
         }
 
-        ChatOpening.Topics -> {
-            ForumTopicsRoute(chatId, onBack, { topicId -> onOpenThread(chatId, MessageTopic.Forum(topicId)) }, modifier)
+        ChatOpening.Topics, ChatOpening.DirectMessages -> {
+            ChatColorsTheme(chatId) { TopicList(chatId, shown, onBack, { onOpenThread(chatId, it) }, modifier) }
         }
 
         is ChatOpening.Topic -> {
             conversation(shown.topic)
         }
 
-        ChatOpening.DirectMessages -> {
-            DirectMessagesRoute(chatId, onBack, { onOpenThread(chatId, MessageTopic.DirectMessages(it)) }, modifier)
-        }
-
         is ChatOpening.ForumTabs -> {
             ForumTabsConversation(chatId, shown.topic?.topicId, messageId, conversationAt)
         }
+    }
+}
+
+/** The list [opening] shows in the conversation's place: forum [chatId]'s topics, or a channel's direct messages. */
+@Composable
+private fun TopicList(
+    chatId: Long,
+    opening: ChatOpening,
+    onBack: (() -> Unit)?,
+    onOpenTopic: (MessageTopic) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (opening == ChatOpening.Topics) {
+        ForumTopicsRoute(chatId, onBack, { onOpenTopic(MessageTopic.Forum(it)) }, modifier)
+    } else {
+        DirectMessagesRoute(chatId, onBack, { onOpenTopic(MessageTopic.DirectMessages(it)) }, modifier)
     }
 }
 

@@ -1,8 +1,11 @@
 package dev.kyralabs.pingogram.feature.profile.navigation
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -26,6 +29,7 @@ import dev.kyralabs.pingogram.core.navigation.WelcomeMessagesRoute
 import dev.kyralabs.pingogram.core.ui.transition.AvatarTransformKey
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.avatarTransformTarget
+import dev.kyralabs.pingogram.core.ui.wallpaper.ChatColorsTheme
 import dev.kyralabs.pingogram.feature.profile.chatinfo.ChatInfoNavigation
 import dev.kyralabs.pingogram.feature.profile.chatinfo.ChatInfoPage
 import dev.kyralabs.pingogram.feature.profile.chatinfo.INVITE_LINKS_CHANGED_RESULT
@@ -59,7 +63,8 @@ import dev.kyralabs.pingogram.feature.profile.chatinfo.welcome.WelcomeMessagesRo
  * [onOpenChat] opens a chat (a mention, a removed channel), [onOpenProfile] a member's profile, and [onOpenMedia] /
  * [onOpenMessage] the shared media as the profile's do. A rights page or link editor that saved goes back through
  * [NavController.popBackStackAfterGroupChange], so the page below reads its list again. [stories], where given, is a
- * channel's Stories tab before its shared media's.
+ * channel's Stories tab before its shared media's. The pages have the colors of the chat ([ChatColorsTheme]); a
+ * community's, which lists several, keeps the app's.
  */
 @Suppress("LongParameterList") // The app's navigation from the info page.
 fun NavGraphBuilder.chatInfoScreens(
@@ -77,27 +82,28 @@ fun NavGraphBuilder.chatInfoScreens(
         val chatId = entry.toRoute<ChatInfoRoute>().chatId
         // It grows out of the conversation's avatar, and shrinks back into it.
         ProvideNavAnimatedVisibilityScope(this) {
-            ChatInfoScreenRoute(
-                modifier = Modifier.avatarTransformTarget(AvatarTransformKey.chatInfo(chatId)),
-                navigation =
-                    ChatInfoNavigation(
-                        onBack = onBack,
-                        onLeft = onLeft,
-                        onOpenChat = onOpenChat,
-                        onOpenProfile = onOpenProfile,
-                        onOpenMembers = { filter -> onOpen(ChatMembersRoute(chatId, filter.name)) },
-                        onOpenPage = { page -> onOpen(page.route(chatId)) },
-                        onOpenMedia = onOpenMedia,
-                        onOpenMessage = onOpenMessage,
-                        onOpenCommunity = { communityId -> onOpen(CommunityRoute(communityId)) },
-                        onAddMembers = { isChannel -> onOpen(AddMembersRoute(chatId, isChannel)) },
-                    ),
-                stories = stories,
-            )
+            ChatColorsTheme(chatId) {
+                ChatInfoScreenRoute(
+                    modifier = Modifier.avatarTransformTarget(AvatarTransformKey.chatInfo(chatId)),
+                    navigation =
+                        ChatInfoNavigation(
+                            onBack = onBack,
+                            onLeft = onLeft,
+                            onOpenChat = onOpenChat,
+                            onOpenProfile = onOpenProfile,
+                            onOpenMembers = { filter -> onOpen(ChatMembersRoute(chatId, filter.name)) },
+                            onOpenPage = { page -> onOpen(page.route(chatId)) },
+                            onOpenMedia = onOpenMedia,
+                            onOpenMessage = onOpenMessage,
+                            onOpenCommunity = { communityId -> onOpen(CommunityRoute(communityId)) },
+                            onAddMembers = { isChannel -> onOpen(AddMembersRoute(chatId, isChannel)) },
+                        ),
+                    stories = stories,
+                )
+            }
         }
     }
-    composable<ChatMembersRoute> { entry ->
-        val chatId = entry.toRoute<ChatMembersRoute>().chatId
+    chatPage(ChatMembersRoute::chatId) { chatId ->
         ChatMembersScreenRoute(
             onBack = onBack,
             onOpenProfile = onOpenProfile,
@@ -106,13 +112,12 @@ fun NavGraphBuilder.chatInfoScreens(
             onAddMembers = { isChannel -> onOpen(AddMembersRoute(chatId, isChannel)) },
         )
     }
-    composable<MemberRightsRoute> { MemberRightsScreenRoute(onBack = onBack, onSaved = onSaved) }
-    composable<EditChatInfoRoute> { EditChatInfoScreenRoute(onBack = onBack) }
-    composable<ChatPermissionsRoute> { ChatPermissionsScreenRoute(onBack = onBack) }
+    chatPage(MemberRightsRoute::chatId) { MemberRightsScreenRoute(onBack = onBack, onSaved = onSaved) }
+    chatPage(EditChatInfoRoute::chatId) { EditChatInfoScreenRoute(onBack = onBack) }
+    chatPage(ChatPermissionsRoute::chatId) { ChatPermissionsScreenRoute(onBack = onBack) }
     administrationPages(onBack, onOpenChat, onOpenProfile)
-    composable<InviteLinksRoute> { entry ->
-        val chatId = entry.toRoute<InviteLinksRoute>().chatId
-        val results = entry.savedStateHandle
+    chatPage(InviteLinksRoute::chatId) { chatId ->
+        val results = savedStateHandle
         val changed by results.getStateFlow(INVITE_LINKS_CHANGED_RESULT, false).collectAsStateWithLifecycle()
         InviteLinksScreenRoute(
             onBack = onBack,
@@ -121,10 +126,21 @@ fun NavGraphBuilder.chatInfoScreens(
             onRefreshed = { results[INVITE_LINKS_CHANGED_RESULT] = false },
         )
     }
-    composable<EditInviteLinkRoute> { EditInviteLinkScreenRoute(onBack = onBack, onSaved = onSaved) }
-    composable<ChatBoostRoute> { ChatBoostScreenRoute(onBack = onBack) }
+    chatPage(EditInviteLinkRoute::chatId) { EditInviteLinkScreenRoute(onBack = onBack, onSaved = onSaved) }
+    chatPage(ChatBoostRoute::chatId) { ChatBoostScreenRoute(onBack = onBack) }
     composable<CommunityRoute> { CommunityScreenRoute(onBack = onBack, onOpenChat = onOpenChat) }
-    composable<WelcomeMessagesRoute> { WelcomeMessagesScreenRoute(onBack = onBack) }
+    chatPage(WelcomeMessagesRoute::chatId) { WelcomeMessagesScreenRoute(onBack = onBack) }
+}
+
+/** Adds a [page] of one chat, [chatId] of its route, in the colors of the chat's conversation ([ChatColorsTheme]). */
+private inline fun <reified T : Any> NavGraphBuilder.chatPage(
+    crossinline chatId: (route: T) -> Long,
+    crossinline page: @Composable NavBackStackEntry.(chatId: Long) -> Unit,
+) {
+    composable<T> { entry ->
+        val id = remember(entry) { chatId(entry.toRoute<T>()) }
+        ChatColorsTheme(id) { entry.page(id) }
+    }
 }
 
 /** The route of [this] page of chat [chatId]. */
@@ -150,10 +166,10 @@ private fun NavGraphBuilder.administrationPages(
     onOpenChat: (chatId: Long) -> Unit,
     onOpenProfile: (userId: Long) -> Unit,
 ) {
-    composable<JoinRequestsRoute> { JoinRequestsScreenRoute(onBack = onBack, onOpenProfile = onOpenProfile) }
-    composable<RecentActionsRoute> { RecentActionsScreenRoute(onBack = onBack, onOpenProfile = onOpenProfile) }
-    composable<ChatStatisticsRoute> { StatisticsScreenRoute(onBack = onBack, onOpenProfile = onOpenProfile) }
-    composable<ChatSettingsRoute> { ChatSettingsScreenRoute(onBack = onBack, onOpenChat = onOpenChat) }
+    chatPage(JoinRequestsRoute::chatId) { JoinRequestsScreenRoute(onBack = onBack, onOpenProfile = onOpenProfile) }
+    chatPage(RecentActionsRoute::chatId) { RecentActionsScreenRoute(onBack = onBack, onOpenProfile = onOpenProfile) }
+    chatPage(ChatStatisticsRoute::chatId) { StatisticsScreenRoute(onBack = onBack, onOpenProfile = onOpenProfile) }
+    chatPage(ChatSettingsRoute::chatId) { ChatSettingsScreenRoute(onBack = onBack, onOpenChat = onOpenChat) }
 }
 
 /**

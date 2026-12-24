@@ -7,13 +7,15 @@ import androidx.navigation.toRoute
 import dev.kyralabs.pingogram.core.navigation.StoryAlbumPickerRoute
 import dev.kyralabs.pingogram.core.navigation.StoryAlbumRoute
 import dev.kyralabs.pingogram.core.navigation.StoryViewerRoute
+import dev.kyralabs.pingogram.core.ui.wallpaper.PersonColorsTheme
 import dev.kyralabs.pingogram.feature.media.storyalbum.StoryAlbumPickerRoute as StoryAlbumPicker
 import dev.kyralabs.pingogram.feature.media.storyalbum.StoryAlbumRoute as StoryAlbum
 
 /**
  * Adds an opened story album, [StoryAlbumRoute] (board 11b), to the graph; [onOpenStory] plays the album from a story
  * (see [navigateToStoryAlbumViewer]), and on the user's own album [onPickStories] picks stories to add or remove (see
- * [navigateToStoryAlbumPicker]).
+ * [navigateToStoryAlbumPicker]). An album has the colors of its person's or channel's chat, as their profile or info
+ * page; the user's own keeps the app's ([PersonColorsTheme]).
  */
 fun NavGraphBuilder.storyAlbumScreen(
     onBack: () -> Unit,
@@ -22,11 +24,13 @@ fun NavGraphBuilder.storyAlbumScreen(
 ) {
     composable<StoryAlbumRoute> { entry ->
         val route = entry.toRoute<StoryAlbumRoute>()
-        StoryAlbum(
-            onBack = onBack,
-            onOpenStory = { storyId -> onOpenStory(route.chatId, route.albumId, storyId) },
-            onPickStories = { removing -> onPickStories(route.chatId, route.albumId, removing) },
-        )
+        PersonColorsTheme(route.chatId) {
+            StoryAlbum(
+                onBack = onBack,
+                onOpenStory = { storyId -> onOpenStory(route.chatId, route.albumId, storyId) },
+                onPickStories = { removing -> onPickStories(route.chatId, route.albumId, removing) },
+            )
+        }
     }
 }
 
