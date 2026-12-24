@@ -264,6 +264,31 @@ class StickerEffectPlayerTest {
             }
         }
 
+    @Test
+    fun `a sticker that rests plays once more when asked by its owner, one that plays is left alone`() =
+        runTest {
+            loop.value = false
+            val stickers = stickers()
+            val tapped = looping(stickers, owner = "tapped")
+            val other = looping(stickers, owner = "other")
+            // Still in its one turn: asked now, it does not play another after it.
+            advanceTimeBy(LOOP_FRAMES * FRAME_MILLIS / 2)
+            stickers.replay("tapped")
+            advanceTimeBy(2 * LOOP_FRAMES * FRAME_MILLIS)
+            val rested = tapped.shown.size
+            advanceTimeBy(LOOP_FRAMES * FRAME_MILLIS)
+            assertEquals(rested, tapped.shown.size)
+
+            stickers.replay("tapped")
+            advanceTimeBy(2 * LOOP_FRAMES * FRAME_MILLIS)
+
+            val replayed = tapped.shown.drop(rested)
+            assertEquals((1 until LOOP_FRAMES).toList(), replayed.takeWhile { it > 0 })
+            assertEquals(rested, other.shown.size)
+            assertEquals(AnimatedStickers.MAX_ANIMATING, stickers.slots.availablePermits)
+            leave(listOf(tapped, other), stickers)
+        }
+
     /** Eight looping stickers, which take all the places one after another. */
     private fun TestScope.eightLooping(stickers: AnimatedStickers): List<Showing> {
         val eight =

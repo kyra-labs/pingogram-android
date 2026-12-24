@@ -8,7 +8,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
 import kotlin.time.Duration.Companion.microseconds
@@ -86,8 +88,8 @@ internal class StickerPlayer(
             if (failed) awaitCancellation()
             if (still.value || (played && !stickers.loop.value)) {
                 showFirstFrame()
-                // Played once with looping off: it rests until looping is turned on again.
-                if (!still.value) stickers.loop.first { it }
+                // Played once with looping off: it rests until looping is turned on again, or it is to play once more.
+                if (!still.value) merge(stickers.loop.filter { it }, stickers.replays.filter { it == owner }).first()
                 played = false
             }
         }

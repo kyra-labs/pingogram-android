@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.ui.sticker
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -15,8 +16,10 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.focusedUnless
+import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -38,6 +41,21 @@ fun StickerEffect(
     onStart: () -> Unit = {},
 ) {
     Spacer(modifier.graphicsLayer().then(StickerEffectElement(stickers, fileId, over, onStart, onEnd)))
+}
+
+/** Whether a [StickerEffect] may play: animations are on, and power saving does not hold stickers still. */
+@Composable
+fun AnimatedStickers.playEffects(): Boolean {
+    val heldStill by still.collectAsStateWithLifecycle()
+    return animate && !heldStill && !isReducedMotion()
+}
+
+/**
+ * Plays the [AnimatedSticker] of [owner] once more from its start if it rests, played through with looping off; one
+ * that plays, waits for a place or holds still is left as it is.
+ */
+fun AnimatedStickers.replay(owner: Any) {
+    replays.tryEmit(owner)
 }
 
 private data class StickerEffectElement(

@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -82,6 +83,9 @@ class AnimatedStickers(
 
     /** One permit per effect that may play, or wait for its file, now. */
     internal val effects = Semaphore(MAX_EFFECTS)
+
+    /** The owners of stickers to play once more ([replay]). */
+    internal val replays = MutableSharedFlow<Any>(extraBufferCapacity = MAX_ANIMATING)
 
     private val decoded =
         object : LruCache<Int, StickerAnimation>(DECODED_BYTES) {
