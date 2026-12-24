@@ -1,3 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="mini_apps_off">Мини приложения отключены</string>
+    <string name="mini_apps_settings">Настройки</string>
+    <string name="mini_apps_webview_outdated">Обновите Android System WebView для открытия Мини Приложений</string>
+    <string name="mini_apps_update_webview">Обновить</string>
 </resources>

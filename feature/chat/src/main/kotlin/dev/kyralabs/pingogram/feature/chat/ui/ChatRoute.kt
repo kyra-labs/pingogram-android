@@ -738,8 +738,8 @@ private fun ChatEffect.noticeText(): Int =
         ChatEffect.JoinRefused -> R.string.composer_join_refused
         ChatEffect.PinnedHidden -> R.string.pinned_hidden
         ChatEffect.MiniAppsUnsupported -> R.string.bot_mini_apps_unsupported
-        ChatEffect.MiniAppsOff -> R.string.bot_mini_apps_off
-        ChatEffect.MiniAppsNeedWebView -> R.string.bot_mini_apps_webview_outdated
+        ChatEffect.MiniAppsOff -> UiR.string.mini_apps_off
+        ChatEffect.MiniAppsNeedWebView -> UiR.string.mini_apps_webview_outdated
         ChatEffect.GamesUnsupported -> R.string.inline_games_unsupported
         ChatEffect.NoMessagesForDay -> R.string.search_no_messages_for_day
         ChatEffect.PollPhotoOnly -> R.string.poll_photo_only

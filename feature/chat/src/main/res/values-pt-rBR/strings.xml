@@ -177,10 +177,6 @@
     <string name="bot_commands_button">Comandos do bot</string>
     <string name="bot_mini_app_button">%1$s, Mini App</string>
     <string name="bot_mini_apps_unsupported">Não é possível abrir Mini Apps aqui</string>
-    <string name="bot_mini_apps_off">Mini Apps desativados</string>
-    <string name="bot_mini_apps_settings">Configurações</string>
-    <string name="bot_mini_apps_webview_outdated">Atualize o Android System WebView para abrir Mini Apps</string>
-    <string name="bot_mini_apps_update_webview">Atualizar</string>
     <string name="bot_commands_title">Comandos</string>
     <string name="bot_commands_search">Pesquisar comandos</string>
     <string name="bot_commands_none_found">Nenhum comando encontrado</string>

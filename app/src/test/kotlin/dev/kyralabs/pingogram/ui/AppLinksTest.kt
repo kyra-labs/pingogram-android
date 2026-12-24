@@ -90,8 +90,8 @@ class AppLinksTest {
 
         links.send(LinkEffect.Notice(LinkNotice.MiniAppsOff))
 
-        composeRule.onNodeWithText(string(R.string.link_mini_apps_off)).assertExists()
-        composeRule.onNodeWithText(string(R.string.link_mini_apps_settings)).assertExists()
+        composeRule.onNodeWithText(string(UiR.string.mini_apps_off)).assertExists()
+        composeRule.onNodeWithText(string(UiR.string.mini_apps_settings)).assertExists()
     }
 
     @Test
@@ -99,8 +99,8 @@ class AppLinksTest {
         setContent()
 
         links.send(LinkEffect.Notice(LinkNotice.MiniAppsNeedWebView))
-        composeRule.onNodeWithText(string(R.string.link_mini_apps_webview_outdated)).assertExists()
-        composeRule.onNodeWithText(string(R.string.link_mini_apps_update_webview)).performClick()
+        composeRule.onNodeWithText(string(UiR.string.mini_apps_webview_outdated)).assertExists()
+        composeRule.onNodeWithText(string(UiR.string.mini_apps_update_webview)).performClick()
         composeRule.waitForIdle()
 
         val opened = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity

@@ -166,10 +166,6 @@
     <string name="bot_commands_button">போட் கட்டளைகள்</string>
     <string name="bot_mini_app_button">%1$s, Mini App</string>
     <string name="bot_mini_apps_unsupported">Mini App-களை இங்கே திறக்க முடியாது</string>
-    <string name="bot_mini_apps_off">Mini App-கள் ஆஃப் ஆக உள்ளன</string>
-    <string name="bot_mini_apps_settings">அமைப்புகள்</string>
-    <string name="bot_mini_apps_webview_outdated">Mini App-களைத் திறக்க Android System WebView-ஐப் புதுப்பிக்கவும்</string>
-    <string name="bot_mini_apps_update_webview">புதுப்பி</string>
     <string name="bot_commands_title">கட்டளைகள்</string>
     <string name="bot_commands_search">கட்டளைகளைத் தேடு</string>
     <string name="bot_commands_none_found">கட்டளைகள் எதுவும் இல்லை</string>

@@ -468,10 +468,10 @@
     <string name="delete_chat_confirm">Delete</string>
     <string name="delete_chat_leave_confirm">Leave</string>
     <string name="delete_chat_cancel">Cancel</string>
-    <!-- A bot's main Mini App ("Open app", "Open") while Settings → Chats → "Mini Apps" is off; its action opens that page -->
+    <!-- A Mini App (a bot's "Open", a button in a chat, a link) while Settings → Chats → "Mini Apps" is off; its action opens that page -->
     <string name="mini_apps_off">Mini Apps are off</string>
     <string name="mini_apps_settings">Settings</string>
-    <!-- "Open" while Android System WebView is too old to run Mini Apps; its action opens WebView's app page -->
+    <!-- A Mini App while Android System WebView is too old to run it; its action opens WebView's app page -->
     <string name="mini_apps_webview_outdated">Update Android System WebView to open Mini Apps</string>
     <string name="mini_apps_update_webview">Update</string>
 </resources>

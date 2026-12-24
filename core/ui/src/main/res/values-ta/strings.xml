@@ -374,4 +374,8 @@
     <string name="delete_chat_confirm">நீக்கு</string>
     <string name="delete_chat_leave_confirm">வெளியேறு</string>
     <string name="delete_chat_cancel">ரத்துசெய்</string>
+    <string name="mini_apps_off">Mini App-கள் ஆஃப் ஆக உள்ளன</string>
+    <string name="mini_apps_settings">அமைப்புகள்</string>
+    <string name="mini_apps_webview_outdated">Mini App-களைத் திறக்க Android System WebView-ஐப் புதுப்பிக்கவும்</string>
+    <string name="mini_apps_update_webview">புதுப்பி</string>
 </resources>

@@ -54,6 +54,7 @@ import dev.kyralabs.pingogram.navigation.rememberChatBesideList
 import dev.kyralabs.pingogram.share.IncomingShare
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The app's [UriHandler] (`LocalAppUriHandler`, provided by `MainActivity` around the app): Telegram links tapped
@@ -192,9 +193,9 @@ private sealed class NoticeAction(
         val url: String,
     ) : NoticeAction(R.string.link_open_in_browser)
 
-    data object MiniAppSettings : NoticeAction(R.string.link_mini_apps_settings)
+    data object MiniAppSettings : NoticeAction(UiR.string.mini_apps_settings)
 
-    data object UpdateWebView : NoticeAction(R.string.link_mini_apps_update_webview)
+    data object UpdateWebView : NoticeAction(UiR.string.mini_apps_update_webview)
 }
 
 private fun noticeAction(notice: LinkNotice): NoticeAction? =
@@ -221,11 +222,11 @@ internal fun noticeText(
         }
 
         LinkNotice.MiniAppsOff -> {
-            resources.getString(R.string.link_mini_apps_off)
+            resources.getString(UiR.string.mini_apps_off)
         }
 
         LinkNotice.MiniAppsNeedWebView -> {
-            resources.getString(R.string.link_mini_apps_webview_outdated)
+            resources.getString(UiR.string.mini_apps_webview_outdated)
         }
 
         is LinkNotice.Restricted -> {

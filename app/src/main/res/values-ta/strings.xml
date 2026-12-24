@@ -81,10 +81,6 @@
     <string name="link_not_found_message">இந்தச் செய்தி கிடைக்கவில்லை</string>
     <string name="link_not_found_chat">இந்தச் சேனல் அல்லது குழு கிடைக்கவில்லை</string>
     <string name="link_not_found_mini_app">இந்த போட்டில் அப்படி ஒரு Mini App இல்லை</string>
-    <string name="link_mini_apps_off">Mini App-கள் ஆஃப் ஆக உள்ளன</string>
-    <string name="link_mini_apps_settings">அமைப்புகள்</string>
-    <string name="link_mini_apps_webview_outdated">Mini App-களைத் திறக்க Android System WebView-ஐப் புதுப்பிக்கவும்</string>
-    <string name="link_mini_apps_update_webview">புதுப்பி</string>
     <string name="demo_banner_label">டெமோ</string>
     <string name="demo_banner_text">இந்தச் சாதனத்தில் மாதிரி அரட்டைகள். Telegram-உடன் இணைக்கப்படவில்லை.</string>
     <string name="tile_focus">ஃபோகஸ்</string>

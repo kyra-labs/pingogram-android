@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.voice.voiceNoticeActionLabel
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Shows [message], the snackbar of [effect], with the action its effect has ([actionLabelOf]), which runs [onAction]
@@ -44,8 +45,8 @@ internal suspend fun SnackbarHostState.showNotice(
 @StringRes
 private fun miniAppActionLabel(effect: ChatEffect): Int? =
     when (effect) {
-        ChatEffect.MiniAppsOff -> R.string.bot_mini_apps_settings
-        ChatEffect.MiniAppsNeedWebView -> R.string.bot_mini_apps_update_webview
+        ChatEffect.MiniAppsOff -> UiR.string.mini_apps_settings
+        ChatEffect.MiniAppsNeedWebView -> UiR.string.mini_apps_update_webview
         else -> null
     }
 

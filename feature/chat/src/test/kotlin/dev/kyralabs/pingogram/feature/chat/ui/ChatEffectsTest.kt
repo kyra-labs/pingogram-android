@@ -263,8 +263,8 @@ class ChatEffectsTest {
 
         effects.trySend(ChatEffect.MiniAppsOff)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(string(R.string.bot_mini_apps_off)).assertExists()
-        composeRule.onNodeWithText(string(R.string.bot_mini_apps_settings)).performClick()
+        composeRule.onNodeWithText(string(UiR.string.mini_apps_off)).assertExists()
+        composeRule.onNodeWithText(string(UiR.string.mini_apps_settings)).performClick()
         composeRule.waitForIdle()
 
         assertEquals(1, miniAppSettingsOpened)
@@ -276,8 +276,8 @@ class ChatEffectsTest {
 
         effects.trySend(ChatEffect.MiniAppsNeedWebView)
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(string(R.string.bot_mini_apps_webview_outdated)).assertExists()
-        composeRule.onNodeWithText(string(R.string.bot_mini_apps_update_webview)).performClick()
+        composeRule.onNodeWithText(string(UiR.string.mini_apps_webview_outdated)).assertExists()
+        composeRule.onNodeWithText(string(UiR.string.mini_apps_update_webview)).performClick()
         composeRule.waitForIdle()
 
         assertEquals(listOf(1, 0), listOf(webViewUpdates, miniAppSettingsOpened))
@@ -291,7 +291,7 @@ class ChatEffectsTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.bot_mini_apps_unsupported)).assertExists()
-        composeRule.onNodeWithText(string(R.string.bot_mini_apps_settings)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(UiR.string.mini_apps_settings)).assertDoesNotExist()
     }
 
     @Test

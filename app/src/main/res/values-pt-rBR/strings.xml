@@ -84,10 +84,6 @@
     <string name="link_not_found_message">Esta mensagem não está disponível</string>
     <string name="link_not_found_chat">Este canal ou grupo não está disponível</string>
     <string name="link_not_found_mini_app">Este bot não tem esse Mini App</string>
-    <string name="link_mini_apps_off">Mini Apps estão desativados</string>
-    <string name="link_mini_apps_settings">Configurações</string>
-    <string name="link_mini_apps_webview_outdated">Atualize o Android System WebView para abrir Mini Apps</string>
-    <string name="link_mini_apps_update_webview">Atualizar</string>
     <string name="demo_banner_label">Demonstração</string>
     <string name="demo_banner_text">Conversas de exemplo neste dispositivo. Não conectado ao Telegram.</string>
     <string name="tile_focus">Foco</string>
