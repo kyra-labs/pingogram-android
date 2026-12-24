@@ -185,11 +185,13 @@ internal object ChatsScript {
         }
 }
 
-/** A wall clock stopped at [ChatsScript.now] in UTC, so times and dates in screenshots never change. */
-internal class StoppedWallClock : WallClock {
-    override fun now(): Instant = ChatsScript.now
+/** A wall clock stopped at [time] in UTC, so times and dates in screenshots never change. */
+internal class StoppedWallClock(
+    private val time: Instant = ChatsScript.now,
+) : WallClock {
+    override fun now(): Instant = time
 
     override fun zone(): ZoneId = ZoneOffset.UTC
 
-    override val minutes = MutableStateFlow(ChatsScript.now)
+    override val minutes = MutableStateFlow(time)
 }

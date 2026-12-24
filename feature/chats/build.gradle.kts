@@ -7,6 +7,8 @@ dependencies {
     // ReportDrawnWhen: the chat list reports the app fully drawn for the startup benchmark (docs/PERFORMANCE.md §1).
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    // When the app comes to the foreground, for the holidays' snow (HolidaySnowOpenings).
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.savedstate)
 

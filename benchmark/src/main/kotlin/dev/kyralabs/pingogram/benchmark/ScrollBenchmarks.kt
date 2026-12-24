@@ -130,14 +130,7 @@ class BookmarksScrollBenchmark {
 internal fun MacrobenchmarkScope.coldStart(intent: (Intent) -> Unit = {}) {
     killProcess()
     pressHome()
-    startActivityAndWait(intent)
+    startApp(intent)
 }
-
-/**
- * The launch extra that turns the GIFs in a conversation's bubbles off, honoured only by the builds the benchmarks run
- * (`benchmarkRelease`, `nonMinifiedRelease`): the app's `BenchmarkOverrides.NO_INLINE_GIFS`, which a test module cannot
- * reach, under the same name.
- */
-internal const val NO_INLINE_GIFS = "dev.kyralabs.pingogram.benchmark.NO_INLINE_GIFS"
 
 private const val ITERATIONS = 5

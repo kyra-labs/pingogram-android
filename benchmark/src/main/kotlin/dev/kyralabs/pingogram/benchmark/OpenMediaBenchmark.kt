@@ -47,7 +47,7 @@ class OpenMediaBenchmark {
             iterations = ITERATIONS,
             setupBlock = {
                 pressHome()
-                startActivityAndWait()
+                startApp()
                 returnToChatList()
                 openSavedMessages()
             },

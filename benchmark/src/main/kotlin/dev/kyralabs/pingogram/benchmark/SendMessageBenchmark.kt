@@ -40,7 +40,7 @@ class SendMessageBenchmark {
             iterations = ITERATIONS,
             setupBlock = {
                 pressHome()
-                startActivityAndWait()
+                startApp()
                 returnToChatList()
                 openSavedMessages()
                 text = "Pingogram benchmark ${System.nanoTime()}"
