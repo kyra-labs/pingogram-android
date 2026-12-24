@@ -71,6 +71,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Screen readers no longer offer "Send again" on a failed message that can't be sent again.
 - A message that failed because Telegram asked to wait shows the time left ("Not sent · Retry in 45 seconds")
   and offers the retry only once it can work.
 - A comment added while forwarding follows "Remove tracking from links", as every other sent text does.

@@ -60,7 +60,10 @@ class ContentActionsTest {
 
     @Test
     fun `a failed message is sent again through a custom action, not while it must wait`() {
-        val failed = bubble(ContentPreviewData.photo(minithumbnail = null)).copy(status = OutgoingStatus.Failed)
+        val failed =
+            bubble(
+                ContentPreviewData.photo(minithumbnail = null),
+            ).copy(status = OutgoingStatus.Failed, canResend = true)
         val time = TestTimeSource()
         val waiting = failed.copy(resendWait = ResendWait(time.markNow() + 45.seconds))
         val resend = ContentAction(R.string.message_action_resend, ChatEvent.Resend(MESSAGE))
@@ -71,6 +74,15 @@ class ContentActionsTest {
         assertTrue(resend !in actions(waiting))
         time += 45.seconds
         assertTrue(resend in actions(waiting))
+    }
+
+    @Test
+    fun `a failed message that cannot be sent again offers no custom action for it`() {
+        val failed = bubble(ContentPreviewData.photo(minithumbnail = null)).copy(status = OutgoingStatus.Failed)
+        val resend = ContentAction(R.string.message_action_resend, ChatEvent.Resend(MESSAGE))
+
+        assertTrue(resend !in messageShortcuts(failed.copy(canResend = false), MessageShortcuts()))
+        assertTrue(resend in messageShortcuts(failed.copy(canResend = true), MessageShortcuts()))
     }
 
     @Test
