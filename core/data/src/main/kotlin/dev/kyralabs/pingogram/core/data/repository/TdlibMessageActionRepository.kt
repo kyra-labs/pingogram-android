@@ -221,8 +221,9 @@ class TdlibMessageActionRepository
 
         /**
          * The comment as `sendMessage` of an `inputMessageText` that keeps the target chat's draft (`clear_draft`
-         * false: the user wrote the comment in the forward sheet, not in that chat) and makes no link preview in a
-         * secret chat unless allowed ([SecretChatLinkPreviews]), then `forwardMessages` of the messages in increasing
+         * false: the user wrote the comment in the forward sheet, not in that chat), loses its links' tracking as
+         * any sent text does ([OutgoingLinkCleaner]) and makes no link preview in a secret chat unless allowed
+         * ([SecretChatLinkPreviews]), then `forwardMessages` of the messages in increasing
          * order, as td_api.tl requires, to the chat itself (no topic), sent now with a sound.
          * TDLib answers with null for each message it does not forward.
          */
@@ -235,7 +236,7 @@ class TdlibMessageActionRepository
         ): Outcome<Unit> {
             if (comment != null) {
                 val preview = linkPreviews?.optionsFor(toChatId)
-                val content = TdApi.InputMessageText(comment.toTdFormattedText(), preview, false)
+                val content = TdApi.InputMessageText(comment.cleaned().toTdFormattedText(), preview, false)
                 val sent = client.request(TdApi.SendMessage(toChatId, null, null, NOW, null, content))
                 if (sent is Outcome.Failure) return sent
             }

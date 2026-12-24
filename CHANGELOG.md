@@ -71,6 +71,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- A comment added while forwarding follows "Remove tracking from links", as every other sent text does.
 - Editing a message no longer brings back a link preview its sender removed, and keeps a preview above the text or
   at the size chosen for it. A draft keeps these choices too, so a preview removed on another device stays removed.
 - A comment added while forwarding into a secret chat follows "Link previews in secret chats", as sending and sharing
