@@ -89,6 +89,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   shown first" offers your whole chat list too.
 - Locked chats no longer show in Settings while they are locked: not in the lists of a chat folder, a Focus profile,
   privacy and notification exceptions, "Chats shown first" and blocked users, nor where you choose chats for them.
+- Scrolling a chat no longer closes the app now and then, when a message on screen changes at that very moment, such as
+  a sticker that starts to move.
 
 ## [2.8.0] - 2026-12-19
 

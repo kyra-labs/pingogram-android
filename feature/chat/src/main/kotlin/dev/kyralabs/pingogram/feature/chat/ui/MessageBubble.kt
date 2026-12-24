@@ -262,12 +262,11 @@ internal fun BubbleRowContent(
     showsShare: Boolean = false,
     privacy: PrivacyHiding = PrivacyHiding.None,
 ) = CompositionLocalProvider(LocalPrivacyHidden provides privacy.hidden) {
-    Row(
+    WithAvatarColumn(
+        isOutgoing = bubble.isOutgoing,
         modifier = modifier.privacyReveal(privacy),
-        horizontalArrangement = if (bubble.isOutgoing) Arrangement.End else Arrangement.Start,
-        verticalAlignment = Alignment.Bottom,
+        avatarColumn = { if (bubble.hasAvatarColumn) SenderAvatarColumn(bubble.avatar, bubble.senderUserId, onEvent) },
     ) {
-        if (bubble.hasAvatarColumn) SenderAvatarColumn(bubble.avatar, bubble.senderUserId, onEvent)
         val messageBubble: @Composable (Modifier) -> Unit = { bubbleModifier ->
             MessageBubble(
                 bubble = bubble,
@@ -281,7 +280,6 @@ internal fun BubbleRowContent(
                 focus = focus,
             )
         }
-        val aligned = Modifier.alignBy { it.bubbleBottom() }
         // Vivid bubbles have their sender's name above them (docs/DESIGN_SYSTEM.md §13.6), with the button beside
         // them too where there is one, as on the pinned page.
         val named: @Composable (Modifier) -> Unit =
@@ -301,11 +299,11 @@ internal fun BubbleRowContent(
                 isOutgoing = bubble.isOutgoing,
                 style = resources.share,
                 onShare = { onEvent(resources.share.eventFor(bubble)) },
-                modifier = aligned,
+                modifier = Modifier,
                 bubble = { named(Modifier) },
             )
         } else {
-            named(aligned)
+            named(Modifier)
         }
     }
 }

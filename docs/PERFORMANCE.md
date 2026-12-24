@@ -437,6 +437,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   meta; a media bubble's media and overlay meta between its header and caption) with a measure policy remembered once
   per bubble, which measures every piece once, without intrinsics or subcomposition (`BubbleLayoutsTest`); the meta
   follows the text's last line from the text's cached `TextLayoutResult`.
+- No alignment lines around a message's content (`alignBy`, `FirstBaseline`): reading one makes Compose place everything
+  under it, also content that changed and is not measured again yet, which crashes (`BubbleContentScrollTest`), and
+  measures each new row a second time. The avatar and the share button line up with the bubble through `BubbleBottom`
+  (`BubbleBottomTest`).
 - A bubble's change to its translation or summary and back is read in the layout and draw phases (`feature:chat`
   `BubbleMotion.kt`): both texts are measured once at their own constraints, and only the bubble's bounds, clip and
   alphas change per frame. At rest, and for a bubble that scrolls into view, no animation is composed; a reply quote

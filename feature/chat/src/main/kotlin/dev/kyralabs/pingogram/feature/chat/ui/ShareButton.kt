@@ -59,7 +59,7 @@ internal fun shareAction(
 
 /**
  * [bubble] with the share button on its far side (the end for incoming messages, the start for outgoing ones),
- * `spacing.small` from it, the button's circle level with the bubble's bottom ([bubbleBottom], above its reaction
+ * `spacing.small` from it, the button's circle level with the bubble's bottom ([BubbleBottom], above its reaction
  * badges): a small `FilledIconButton` in `surfaceContainerHighest` / `onSurfaceVariant`, as the swipe-to-reply circle,
  * with the forward icon and its press morph, which opens the forward sheet through [onShare]. The bubble is measured
  * first, as without the button, which takes the room it leaves (a bubble is at most 80% of the row): so the bubble
@@ -82,9 +82,10 @@ internal fun WithShareButton(
             Icon(painter = style.icon, contentDescription = style.label)
         }
     }
+    val bubbleBottom = remember { BubbleBottom() }
     Layout(
         contents = listOf(bubble, button),
-        modifier = modifier,
+        modifier = modifier.then(bubbleBottom.modifier),
     ) { (bubbleMeasurables, buttonMeasurables), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val bubblePlaceable = bubbleMeasurables.first().measure(loose)
@@ -94,8 +95,9 @@ internal fun WithShareButton(
         // The gap and the circle beside the bubble.
         val side = gap.roundToPx() + buttonPlaceable.width - 2 * inset
         val width = (bubblePlaceable.width + side).coerceAtMost(constraints.maxWidth)
-        val bottom = bubblePlaceable.bubbleBottom()
-        layout(width, bubblePlaceable.height, mapOf(BubbleBottom to bottom)) {
+        val bottom = bubbleBottomOf(bubblePlaceable)
+        bubbleBottom.set(this, bottom, bubblePlaceable.height)
+        layout(width, bubblePlaceable.height) {
             // From the start; placeRelative mirrors both in right-to-left layouts.
             val bubbleX = if (isOutgoing) width - bubblePlaceable.width else 0
             val circleX = if (isOutgoing) bubbleX - side else bubbleX + bubblePlaceable.width + gap.roundToPx()

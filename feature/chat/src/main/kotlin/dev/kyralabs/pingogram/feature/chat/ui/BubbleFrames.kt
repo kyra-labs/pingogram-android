@@ -7,7 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -21,16 +20,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.AlignmentLine
-import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Measured
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
@@ -67,9 +66,10 @@ internal fun WithReactionBadges(
     bubble: @Composable () -> Unit,
     badges: @Composable () -> Unit,
 ) {
+    val bubbleBottom = remember { BubbleBottom() }
     Layout(
         contents = listOf(bubble, badges),
-        modifier = modifier,
+        modifier = modifier.then(bubbleBottom.modifier),
     ) { (bubbleMeasurables, badgeMeasurables), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val bubblePlaceable = bubbleMeasurables.first().measure(loose)
@@ -77,7 +77,8 @@ internal fun WithReactionBadges(
         val overlapPx = minOf(overlap.roundToPx(), badgesPlaceable.height, bubblePlaceable.height)
         val width = max(bubblePlaceable.width, badgesPlaceable.width)
         val height = bubblePlaceable.height + badgesPlaceable.height - overlapPx
-        layout(width, height, mapOf(BubbleBottom to bubblePlaceable.height)) {
+        bubbleBottom.set(this, bubblePlaceable.height, height)
+        layout(width, height) {
             // From the start; placeRelative mirrors both in right-to-left layouts.
             val bubbleX = if (isOutgoing) width - bubblePlaceable.width else 0
             val badgesX =
@@ -194,7 +195,7 @@ private fun KeyboardAndThread(
 
 /**
  * [bubble] (with its reaction badges) and [footer] below it, a gap of `spacing.extraSmall` apart, on the bubble's side
- * (the end for outgoing messages, the start for incoming ones). It keeps the bubble's bottom ([bubbleBottom]), which
+ * (the end for outgoing messages, the start for incoming ones). It keeps the bubble's bottom ([BubbleBottom]), which
  * the sender's avatar lines up with. One layout (`docs/PERFORMANCE.md` §4).
  */
 @Composable
@@ -205,16 +206,19 @@ internal fun WithFooter(
     footer: @Composable () -> Unit,
 ) {
     val gap = MaterialTheme.spacing.extraSmall
+    val bubbleBottom = remember { BubbleBottom() }
     Layout(
         contents = listOf(bubble, footer),
-        modifier = modifier,
+        modifier = modifier.then(bubbleBottom.modifier),
     ) { (bubbleMeasurables, footerMeasurables), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val bubblePlaceable = bubbleMeasurables.first().measure(loose)
         val footerPlaceable = footerMeasurables.first().measure(loose)
         val width = max(bubblePlaceable.width, footerPlaceable.width)
         val footerY = bubblePlaceable.height + gap.roundToPx()
-        layout(width, footerY + footerPlaceable.height, mapOf(BubbleBottom to bubblePlaceable.bubbleBottom())) {
+        val height = footerY + footerPlaceable.height
+        bubbleBottom.set(this, bubbleBottomOf(bubblePlaceable), height)
+        layout(width, height) {
             // From the start; placeRelative mirrors both in right-to-left layouts.
             bubblePlaceable.placeRelative(if (isOutgoing) width - bubblePlaceable.width else 0, 0)
             footerPlaceable.placeRelative(if (isOutgoing) width - footerPlaceable.width else 0, footerY)
@@ -306,13 +310,49 @@ internal fun BareBubble(
 }
 
 /**
- * The column of senders' avatars in a group chat: [avatar] beside the last bubble of a group (its bottom, not its
- * reaction badges'), else its space, and the gap to the bubble. Tapping the avatar of user [userId] opens their
+ * [bubble] on its side of the row (the end for outgoing messages, the start for incoming ones) with the
+ * [avatarColumn] before it in group chats ([SenderAvatarColumn]; empty elsewhere), the avatar level with the bubble's
+ * bottom ([BubbleBottom]), not its reaction badges'. One layout (`docs/PERFORMANCE.md` §4).
+ */
+@Composable
+internal fun WithAvatarColumn(
+    isOutgoing: Boolean,
+    modifier: Modifier,
+    avatarColumn: @Composable () -> Unit,
+    bubble: @Composable () -> Unit,
+) {
+    Layout(
+        contents = listOf(avatarColumn, bubble),
+        modifier = modifier,
+    ) { (columnMeasurables, bubbleMeasurables), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val column = columnMeasurables.map { it.measure(loose) }
+        val columnWidth = column.sumOf { it.width }
+        val bubblePlaceable = bubbleMeasurables.first().measure(loose.offset(horizontal = -columnWidth))
+        val bubbleBottom = bubbleBottomOf(bubblePlaceable)
+        // The avatar may be taller than the bubble.
+        val bottom = max(bubbleBottom, column.maxOfOrNull { it.height } ?: 0)
+        val width = constraints.constrainWidth(columnWidth + bubblePlaceable.width)
+        layout(width, constraints.constrainHeight(bottom + bubblePlaceable.height - bubbleBottom)) {
+            // From the start; placeRelative mirrors them in right-to-left layouts.
+            var x = if (isOutgoing) width - columnWidth - bubblePlaceable.width else 0
+            column.forEach {
+                it.placeRelative(x, bottom - it.height)
+                x += it.width
+            }
+            bubblePlaceable.placeRelative(x, bottom - bubbleBottom)
+        }
+    }
+}
+
+/**
+ * The column of senders' avatars in a group chat: [avatar] beside the last bubble of a group, else its space, and the
+ * gap to the bubble ([WithAvatarColumn]). Tapping the avatar of user [userId] opens their
  * profile ([ChatEvent.OpenProfile], [openProfileTarget]), on a 48 dp touch target that moves nothing, with its state
  * layer in the avatar's circle; screen readers get it as the bubble's custom action.
  */
 @Composable
-internal fun RowScope.SenderAvatarColumn(
+internal fun SenderAvatarColumn(
     avatar: SenderAvatar?,
     userId: Long? = null,
     onEvent: (ChatEvent) -> Unit = {},
@@ -324,10 +364,7 @@ internal fun RowScope.SenderAvatarColumn(
             name = avatar.name.resolve(),
             id = avatar.id,
             size = size,
-            modifier =
-                Modifier
-                    .alignBy { it.measuredHeight }
-                    .openProfileTarget(userId, CircleShape, onEvent),
+            modifier = Modifier.openProfileTarget(userId, CircleShape, onEvent),
             placeholderIcon = avatar.placeholderIcon,
         )
     } else {
@@ -338,9 +375,7 @@ internal fun RowScope.SenderAvatarColumn(
 
 /**
  * A vivid bubble ([bubble]) with its sender's [name] above it (`docs/DESIGN_SYSTEM.md` §13.6), both from the start,
- * telling the row where the bubble ends ([BubbleBottom]) itself: below the name, the bubble's own bottom. A `Column`
- * would merge the line from its children, which makes Compose place them while the row is still being measured, and
- * a bubble's text drawn with blocks (code, chips) then fails to place there.
+ * telling the row where the bubble ends ([BubbleBottom]): below the name, the bubble's own bottom.
  */
 @Composable
 internal fun WithNameAbove(
@@ -348,28 +383,20 @@ internal fun WithNameAbove(
     name: @Composable () -> Unit,
     bubble: @Composable () -> Unit,
 ) {
-    Layout(contents = listOf(name, bubble), modifier = modifier) { (nameMeasurables, bubbleMeasurables), constraints ->
+    val bubbleBottom = remember { BubbleBottom() }
+    Layout(
+        contents = listOf(name, bubble),
+        modifier = modifier.then(bubbleBottom.modifier),
+    ) { (nameMeasurables, bubbleMeasurables), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val namePlaceable = nameMeasurables.first().measure(loose)
         val bubblePlaceable = bubbleMeasurables.first().measure(loose)
         val width = max(namePlaceable.width, bubblePlaceable.width)
         val height = namePlaceable.height + bubblePlaceable.height
-        layout(width, height, mapOf(BubbleBottom to namePlaceable.height + bubblePlaceable.bubbleBottom())) {
+        bubbleBottom.set(this, namePlaceable.height + bubbleBottomOf(bubblePlaceable), height)
+        layout(width, height) {
             namePlaceable.placeRelative(0, 0)
             bubblePlaceable.placeRelative(0, namePlaceable.height)
         }
     }
 }
-
-/**
- * The bottom of a message's bubble above its reaction badges ([WithReactionBadges]) and its label ([WithFooter]), which
- * the sender's avatar and the share button ([WithShareButton]) line up with.
- */
-internal val BubbleBottom = HorizontalAlignmentLine(merger = ::minOf)
-
-/**
- * Where the bubble of this measured row content ends: [BubbleBottom] if it has badges or a label below, else its
- * bottom.
- */
-internal fun Measured.bubbleBottom(): Int =
-    this[BubbleBottom].takeIf { it != AlignmentLine.Unspecified } ?: measuredHeight
