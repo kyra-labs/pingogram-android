@@ -29,8 +29,9 @@ import kotlin.time.TimeSource
 /**
  * [SlowModeRepository] on TDLib: `supergroup.is_slow_mode_enabled` says whether a group has slow mode, and
  * `supergroupFullInfo` its delay and the seconds left before the user may send (`slow_mode_delay_expires_in`), which
- * becomes a deadline on [timeSource] the moment it is read. TDLib leaves administrators and boosters out and starts
- * the wait itself when the user's message arrives, so neither is calculated here.
+ * becomes a deadline on [timeSource] the moment it is read. TDLib starts the wait itself when the user's message
+ * arrives, so that is not calculated here. It only zeroes the time left for the owner, administrators and members
+ * whose boosts lift the limit (`my_boost_count` at least `unrestrict_boost_count`): for them there is no slow mode.
  *
  * TDLib sends no update when the time left changes from one value to another, so the full info is asked again
  * (from TDLib's memory) when collection starts, on [refresh], on `updateSupergroup` and `updateSupergroupFullInfo`,
@@ -105,7 +106,7 @@ class TdlibSlowModeRepository internal constructor(
             }
 
             is Outcome.Success -> {
-                if (group.value.isSlowModeEnabled) {
+                if (group.value.isSlowModeEnabled && !group.value.status.isAdministrator()) {
                     client.request(TdApi.GetSupergroupFullInfo(supergroupId)).map { it.toSlowMode() }
                 } else {
                     Outcome.Success(null)
@@ -114,10 +115,15 @@ class TdlibSlowModeRepository internal constructor(
         }
 
     private fun TdApi.SupergroupFullInfo.toSlowMode(): SlowMode? {
-        if (slowModeDelay <= 0) return null
+        // Enough boosts lift the limit; TDLib only zeroes the time left then.
+        val isLifted = unrestrictBoostCount in 1..myBoostCount
+        if (slowModeDelay <= 0 || isLifted) return null
         val left = slowModeDelayExpiresIn.takeIf { it > 0 }?.seconds
         return SlowMode(slowModeDelay, left?.let { timeSource.markNow() + it })
     }
+
+    private fun TdApi.ChatMemberStatus?.isAdministrator() =
+        this is TdApi.ChatMemberStatusCreator || this is TdApi.ChatMemberStatusAdministrator
 
     private companion object {
         /** Refreshes waiting for their collectors, for the few conversations open at once. */

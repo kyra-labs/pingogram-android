@@ -4,7 +4,11 @@ import dev.kyralabs.pingogram.core.domain.model.SlowMode
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.administratorStatus
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chat
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.creatorStatus
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.memberStatus
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures.restrictedStatus
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.supergroup
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.updateSupergroup
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,8 +27,8 @@ import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * [TdlibSlowModeRepository] on a [FakeTdlibClient] and the test's virtual clock: which chats have slow mode, the
- * deadline made of the seconds left, and when the full info is asked again (never on a timer).
+ * [TdlibSlowModeRepository] on a [FakeTdlibClient] and the test's virtual clock: which chats and which users
+ * have slow mode, the deadline made of the seconds left, and when the full info is asked again (never on a timer).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TdlibSlowModeRepositoryTest {
@@ -53,25 +57,54 @@ class TdlibSlowModeRepositoryTest {
     private fun chatOfType(type: TdApi.ChatType) =
         client.on(TdApi.GetChat::class, TdResult.Success(chat(id = CHAT, type = type)))
 
-    private fun group(slowMode: Boolean) = supergroup(id = GROUP).also { it.isSlowModeEnabled = slowMode }
+    private fun group(
+        slowMode: Boolean,
+        status: TdApi.ChatMemberStatus = memberStatus(),
+    ) = supergroup(id = GROUP, status = status).also { it.isSlowModeEnabled = slowMode }
 
-    private fun scriptGroup(slowMode: Boolean = true) {
+    private fun scriptGroup(
+        slowMode: Boolean = true,
+        status: TdApi.ChatMemberStatus = memberStatus(),
+    ) {
         chatOfType(TdApi.ChatTypeSupergroup(GROUP, false))
-        client.on(TdApi.GetSupergroup::class, TdResult.Success(group(slowMode)))
+        client.on(TdApi.GetSupergroup::class, TdResult.Success(group(slowMode, status)))
     }
 
     private fun fullInfo(
         delay: Int = DELAY,
         expiresIn: Double = 0.0,
+        myBoosts: Int = 0,
+        unrestrictBoosts: Int = 0,
     ) = TdApi.SupergroupFullInfo().also {
         it.slowModeDelay = delay
         it.slowModeDelayExpiresIn = expiresIn
+        it.myBoostCount = myBoosts
+        it.unrestrictBoostCount = unrestrictBoosts
     }
 
     private fun scriptFullInfo(
         delay: Int = DELAY,
         expiresIn: Double = 0.0,
-    ) = client.on(TdApi.GetSupergroupFullInfo::class, TdResult.Success(fullInfo(delay, expiresIn)))
+        myBoosts: Int = 0,
+        unrestrictBoosts: Int = 0,
+    ) = client.on(
+        TdApi.GetSupergroupFullInfo::class,
+        TdResult.Success(fullInfo(delay, expiresIn, myBoosts, unrestrictBoosts)),
+    )
+
+    /** TDLib reports the user's new status in the group, and answers with it from then on. */
+    private suspend fun TestScope.changeStatus(status: TdApi.ChatMemberStatus) {
+        scriptGroup(status = status)
+        client.emit(updateSupergroup(group(slowMode = true, status = status)))
+        runCurrent()
+    }
+
+    /** The user's boosts change, in a group where [BOOSTS] of them lift the limit. */
+    private suspend fun TestScope.changeBoosts(myBoosts: Int) {
+        scriptFullInfo(myBoosts = myBoosts, unrestrictBoosts = BOOSTS)
+        client.emit(TdApi.UpdateSupergroupFullInfo(GROUP, fullInfo(myBoosts = myBoosts, unrestrictBoosts = BOOSTS)))
+        runCurrent()
+    }
 
     private fun fullInfoRequests() = client.sentOf<TdApi.GetSupergroupFullInfo>().size
 
@@ -294,9 +327,133 @@ class TdlibSlowModeRepositoryTest {
             assertEquals(1, collected.values.size)
         }
 
+    @Test
+    fun `the owner of a slow mode group has no slow mode, and no full info is asked`() =
+        runTest {
+            scriptGroup(status = creatorStatus())
+            scriptFullInfo()
+
+            val collected = collectSlowMode()
+
+            assertEquals(listOf<SlowMode?>(null), collected.values)
+            assertEquals(0, fullInfoRequests())
+        }
+
+    @Test
+    fun `an administrator has no slow mode`() =
+        runTest {
+            scriptGroup(status = administratorStatus())
+            scriptFullInfo(expiresIn = 12.5)
+
+            val collected = collectSlowMode()
+
+            assertEquals(listOf<SlowMode?>(null), collected.values)
+            assertEquals(0, fullInfoRequests())
+        }
+
+    @Test
+    fun `a member and a restricted member have slow mode`() =
+        runTest {
+            for (status in listOf(memberStatus(), restrictedStatus())) {
+                scriptGroup(status = status)
+                scriptFullInfo()
+
+                val collected = collectSlowMode()
+
+                assertEquals(listOf<SlowMode?>(SlowMode(DELAY, null)), collected.values)
+                collected.job.cancel()
+            }
+        }
+
+    @Test
+    fun `a member whose boosts reach what lifts the limit has no slow mode`() =
+        runTest {
+            scriptGroup()
+            for (myBoosts in listOf(BOOSTS, BOOSTS + 1)) {
+                scriptFullInfo(expiresIn = 12.5, myBoosts = myBoosts, unrestrictBoosts = BOOSTS)
+
+                val collected = collectSlowMode()
+
+                assertEquals(listOf<SlowMode?>(null), collected.values)
+                collected.job.cancel()
+            }
+        }
+
+    @Test
+    fun `a member one boost short still has slow mode`() =
+        runTest {
+            scriptGroup()
+            scriptFullInfo(myBoosts = BOOSTS - 1, unrestrictBoosts = BOOSTS)
+
+            val collected = collectSlowMode()
+
+            assertEquals(listOf<SlowMode?>(SlowMode(DELAY, null)), collected.values)
+        }
+
+    @Test
+    fun `boosts lift nothing where no number of them lifts the limit`() =
+        runTest {
+            scriptGroup()
+            scriptFullInfo(myBoosts = BOOSTS, unrestrictBoosts = 0)
+
+            val collected = collectSlowMode()
+
+            assertEquals(listOf<SlowMode?>(SlowMode(DELAY, null)), collected.values)
+        }
+
+    @Test
+    fun `a promotion ends the slow mode and its running wait`() =
+        runTest {
+            scriptGroup()
+            scriptFullInfo(expiresIn = 12.5)
+            val collected = collectSlowMode()
+
+            changeStatus(administratorStatus())
+
+            assertEquals(2, collected.values.size)
+            assertNull(collected.values.last())
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(1, fullInfoRequests())
+            assertEquals(2, collected.values.size)
+        }
+
+    @Test
+    fun `a demotion brings the slow mode back, with the wait TDLib reports`() =
+        runTest {
+            scriptGroup(status = administratorStatus())
+            scriptFullInfo(expiresIn = 12.5)
+            val collected = collectSlowMode()
+            assertEquals(listOf<SlowMode?>(null), collected.values)
+
+            changeStatus(memberStatus())
+
+            assertEquals(2, collected.values.size)
+            val slowMode = checkNotNull(collected.values.last())
+            assertEquals(DELAY, slowMode.delaySeconds)
+            assertEquals(12.5.seconds, slowMode.wait)
+            assertEquals(1, fullInfoRequests())
+        }
+
+    @Test
+    fun `a boost that lifts the limit ends the slow mode, and losing it brings it back`() =
+        runTest {
+            scriptGroup()
+            scriptFullInfo(myBoosts = BOOSTS - 1, unrestrictBoosts = BOOSTS)
+            val collected = collectSlowMode()
+
+            changeBoosts(BOOSTS)
+            assertEquals(listOf(SlowMode(DELAY, null), null), collected.values)
+
+            changeBoosts(BOOSTS - 1)
+
+            assertEquals(listOf(SlowMode(DELAY, null), null, SlowMode(DELAY, null)), collected.values)
+        }
+
     private companion object {
         const val CHAT = -100L
         const val GROUP = 200L
         const val DELAY = 30
+        const val BOOSTS = 4
     }
 }

@@ -233,8 +233,11 @@ be sent.
 
 - Only for supergroups with `supergroup.is_slow_mode_enabled`; the values are `supergroupFullInfo.slow_mode_delay`
   and `slow_mode_delay_expires_in`.
-- TDLib decides who waits (not administrators, not members whose boosts lift the limit) and starts the wait when
-  the user's message is accepted. The app calculates neither and never lets a message through earlier.
+- A value means the limit applies to the user. It is null for the owner and administrators
+  (`supergroup.status`) and for a member with `my_boost_count >= unrestrict_boost_count > 0`: TDLib only zeroes
+  the time left for them and still reports the delay.
+- TDLib starts the wait when the user's message is accepted. The app does not calculate it and never lets a
+  message through earlier.
 - `slow_mode_delay_expires_in` is the seconds left at the moment it is read: it becomes a deadline on the
   monotonic clock (`ElapsedRealtimeTimeSource`) at once.
 - TDLib sends no update when the time left changes from one non-zero value to another. Ask again when the chat
