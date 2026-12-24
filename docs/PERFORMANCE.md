@@ -577,6 +577,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   one after download ahead only where the automatic download rules in effect allow their kind and size (a photo
   if photos, a video or GIF if videos and within the limit); one that is no longer allowed after a network change
   stops. Until it is shown, such a neighbour's page shows what is on the device.
+- The story viewer follows the same rules: the story on screen downloads on any network, and the next story's file
+  downloads ahead only where the rules in effect allow its kind and size (`StoryPrefetch`), so nothing ahead while
+  roaming or with Data Saver on, and no video ahead on mobile data unless the user turned videos on there. A
+  download ahead that is no longer allowed after a network change stops, unless its story is on screen by then.
 - Expose TDLib network statistics in Settings → Data & Storage.
 
 ## 8. Storage & size
