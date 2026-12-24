@@ -120,6 +120,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   a sticker that starts to move.
 - A file you share to several chats at once, or put in a message in place of another, can be opened, played and
   shared on; before, that could fail until you left the chat and opened it again.
+- The "Catch up" button in the Chats header keeps its size as Catch-up closes back into it; before, it looked bigger
+  for a moment.
 
 ## [2.8.0] - 2026-12-19
 

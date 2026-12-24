@@ -39,7 +39,6 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.HeaderPage
-import dev.kyralabs.pingogram.feature.chats.navigation.headerButtonTransform
 import dev.kyralabs.pingogram.feature.chats.navigation.opensHeaderPage
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
@@ -59,7 +58,7 @@ internal val LocalHeaderDownloads = staticCompositionLocalOf<() -> HeaderDownloa
  * are done the symbol turns into the check until the chip leaves. With animations off ([isReducedMotion]) the ring
  * jumps to its value, the symbol changes at once and the wave stays still. It says "Downloads, 45%" ("Downloads,
  * done"); screen readers hear "Downloads, 3 files, 45%". A tap opens the page, which grows out of the chip
- * ([headerButtonTransform]).
+ * ([HeaderButton]).
  */
 @Composable
 internal fun HeaderDownloadsChip(onClick: () -> Unit) {
@@ -78,7 +77,7 @@ internal fun HeaderDownloadsChip(onClick: () -> Unit) {
         text = text,
         onClick = opensHeaderPage(HeaderPage.Downloads, onClick),
         leadingIcon = { DownloadsRing(downloads) },
-        modifier = Modifier.headerButtonTransform(HeaderPage.Downloads),
+        page = HeaderPage.Downloads,
         description = description,
     )
 }

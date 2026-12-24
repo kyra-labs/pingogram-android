@@ -418,9 +418,13 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   - **Shared-axis Y** for vertical flows (auth).
   - **Fade-through** only for switching the navigation tabs (Chats, Contacts, Settings) and between the signed-out and signed-in graphs (§5.1). Chat folders slide instead (owner decision 2026-11-07, §6 "Folder tabs"), and crossfade on the effects springs with reduced motion.
   - **Container transform** via `SharedTransitionLayout` for avatar → profile (the conversation title's avatar into
-    the pushed profile or info page, `avatarTransform`), thumbnail → media viewer, the New chat button → New chat, and the
-    search button → search. A whole screen growing out of a button keeps the layout it ends with and is revealed by
-    the growing container (`containerTransform`'s `fixedLayout`), so no frame measures its lists and bars anew.
+    the pushed profile or info page, `avatarTransform`), thumbnail → media viewer, the New chat button → New chat, the
+    search button → search, and a Chats header button (Catch-up and the shortcut chips, §6) → its page. A whole screen
+    growing out of a button keeps the layout it ends with and is revealed by the growing container
+    (`containerTransform`'s `fixedLayout`), so no frame measures its lists and bars anew. A header button shares what it
+    draws, 32 dp high, with its 48 dp touch height around the transform (`HeaderButton`), and is never drawn smaller
+    than at rest (`keepsRestingSize`): as its page closes, the spring swings past the button's size by 1.5% of its way,
+    about 12 dp on a phone, so the button stays at its size in the middle of the bounds and only moves with them.
 - Predictive back: Navigation's predictive back with our transitions (`predictiveBackPopExit`,
   `core:ui`): the screen being left scales to 90% on `defaultSpatialSpec` and stays opaque while the
   gesture is held, so the destination beneath shows around it, never through it (owner decision
