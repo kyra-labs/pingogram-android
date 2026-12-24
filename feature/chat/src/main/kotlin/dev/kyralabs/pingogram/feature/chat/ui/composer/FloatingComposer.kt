@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
@@ -43,6 +44,9 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.snapWhenReducedMotion
 import kotlinx.coroutines.flow.collectLatest
+
+/** The composer's bar, for tests. */
+internal const val COMPOSER_BAR_TEST_TAG = "composer_bar"
 
 // The composer floats over the messages (docs/DESIGN_SYSTEM.md §6): nothing behind it, with or without a wallpaper.
 
@@ -64,7 +68,8 @@ internal fun ComposerBarSurface(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = MaterialTheme.sizes.composerBar)
-                .onSizeChanged { shape.onHeight(it.height) },
+                .onSizeChanged { shape.onHeight(it.height) }
+                .testTag(COMPOSER_BAR_TEST_TAG),
         shape = shape,
         color = composerBarColor(),
         shadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
