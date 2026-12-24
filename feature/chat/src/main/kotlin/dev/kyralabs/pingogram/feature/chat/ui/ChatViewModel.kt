@@ -1156,8 +1156,8 @@ class ChatViewModel internal constructor(
         when (event) {
             ChatEvent.Started -> setOpen(true)
             ChatEvent.Stopped -> setOpen(false)
-            is ChatEvent.NearOldestChanged -> window.onNearOldestChanged(event.isNearOldest)
-            is ChatEvent.NearNewestChanged -> window.onNearNewestChanged(event.isNearNewest)
+            is ChatEvent.NearOldestChanged -> window.onNearOldestChanged(event.isNearOldest, event.loadId)
+            is ChatEvent.NearNewestChanged -> window.onNearNewestChanged(event.isNearNewest, event.loadId)
             ChatEvent.ShowNewest -> window.showNewest()
             ChatEvent.JumpToMention -> headerActions.jumpToMention()
             is ChatEvent.SetMuted -> headerActions.setMuted(event.isMuted)
@@ -1340,6 +1340,7 @@ internal fun ChatItemMapper.content(
                 isLoadingNewer = load.isLoadingNewer || load.isFindingNewest,
                 newerError = load.newerError,
                 anchor = shown.anchor,
+                loadId = history.loadId,
             )
         }
 

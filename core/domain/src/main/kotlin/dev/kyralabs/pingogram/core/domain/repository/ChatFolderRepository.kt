@@ -10,7 +10,8 @@ import dev.kyralabs.pingogram.core.domain.model.RecommendedChatFolder
  * Creating and editing chat folders (`REQUIREMENTS.md` FR-L3, Settings → Chat folders). The folders themselves, their
  * order and the main list's place among them come from `ChatRepository.folders`, which follows every change made here
  * or on another device. Telegram's refusals: `DomainError.ChatFolderEmpty` for a folder that includes nothing,
- * `DomainError.TooManyChatFolders` past the account's limit (10, or 20 with Telegram Premium), and
+ * `DomainError.TooManyChatFolders` past the account's limit (10, or 20 with Telegram Premium),
+ * `DomainError.ChatFolderFull` for a folder with as many chats as it can hold, and
  * `DomainError.InviteLinkInvalid` for a folder invite link that no longer works.
  */
 @Suppress("TooManyFunctions") // One function per TDLib request of chat folders.
@@ -25,6 +26,22 @@ interface ChatFolderRepository {
     suspend fun editFolder(
         id: Int,
         settings: ChatFolderSettings,
+    ): Outcome<Unit>
+
+    /**
+     * The folders that can take chat [chatId] ([addChat]): all but those that include it by itself already and those
+     * that are full. TDLib answers from memory, also offline.
+     */
+    suspend fun foldersToAdd(chatId: Long): Outcome<Set<Int>>
+
+    /**
+     * Adds chat [chatId] to folder [id], also one the folder left out; nothing changes where the folder includes it
+     * already. TDLib changes the folder at once and tells Telegram when it can, so this works offline too.
+     * `DomainError.ChatFolderFull` for a full folder.
+     */
+    suspend fun addChat(
+        id: Int,
+        chatId: Long,
     ): Outcome<Unit>
 
     /**

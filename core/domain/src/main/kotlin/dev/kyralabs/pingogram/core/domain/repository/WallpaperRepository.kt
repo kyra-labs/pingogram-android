@@ -21,6 +21,9 @@ interface WallpaperRepository {
     /** Chat [chatId]'s own wallpaper, then every change; null while it has none. */
     fun chatWallpaper(chatId: Long): Flow<ChatWallpaperOverride?>
 
+    /** [chatWallpaper] as known now, at once: a first frame takes the chat's colors from it. */
+    fun knownChatWallpaper(chatId: Long): ChatWallpaperOverride?
+
     /**
      * The wallpapers installed on the account, suggested for [forDarkTheme], in TDLib's order, without chat themes.
      */

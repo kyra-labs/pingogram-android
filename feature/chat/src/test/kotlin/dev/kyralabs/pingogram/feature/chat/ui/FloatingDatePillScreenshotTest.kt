@@ -12,8 +12,8 @@ import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
+import dev.kyralabs.pingogram.core.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers

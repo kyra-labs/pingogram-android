@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.chat.ui.menu
 
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -17,22 +16,18 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 internal val LocalChatMenuEnd = compositionLocalOf<List<BarAction>> { emptyList() }
 
 /**
- * The end of "More options" of [viewModel]'s chat ([rememberChatMenuEnd]), with the dialogs and snackbars its items
- * lead to ([ChatMenuHost], in [snackbarHostState]); [onLeft] once the user has left or deleted the chat. Nothing
- * without [viewModel].
+ * The end of "More options" of [viewModel]'s chat ([rememberChatMenuEnd]); [ChatMenuHost] shows what its items lead
+ * to. Nothing without [viewModel].
  */
 @Composable
 internal fun rememberChatMenu(
     viewModel: ChatMenuViewModel?,
     title: UiText?,
-    snackbarHostState: SnackbarHostState,
-    onLeft: () -> Unit,
     onReport: () -> Unit,
 ): List<BarAction> {
     if (viewModel == null) return emptyList()
     val menu by viewModel.state.collectAsStateWithLifecycle()
     val onMenuEvent = remember(viewModel) { viewModel::onEvent }
-    ChatMenuHost(menu.dialog, viewModel.effects, onMenuEvent, snackbarHostState, onLeft)
     return rememberChatMenuEnd(menu, title, onMenuEvent, onReport)
 }
 

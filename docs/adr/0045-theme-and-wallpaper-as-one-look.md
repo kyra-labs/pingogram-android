@@ -26,9 +26,11 @@ wallpaper for light and for dark theme (`updateDefaultBackground(for_dark_theme)
    color flag reads as phone wallpaper, so nothing changes for people who upgrade. The source goes into backups with
    the other appearance settings, and settings search finds "Chat wallpaper colors".
 2. **The active account's wallpaper for the current mode.** In light theme the seed is the account's light wallpaper,
-   in dark theme its dark one: a photo's kept seed (ADR 0041 §4), a fill's colors. A chat's own wallpaper still colors
-   that chat alone, as now. A conversation whose wallpaper is the account's draws the app's scheme as it is, so the
-   chat and the screens around it are the same colors.
+   in dark theme its dark one: a photo's kept seed (ADR 0041 §4), a fill's colors. A chat's own wallpaper colors that
+   chat and all that belongs to it or its person (ADR 0041 §2), and nothing else. A conversation whose wallpaper is the
+   account's draws the app's scheme as it is, so the chat and the screens around it are the same colors.
+
+   Amended 2026-12-23 (owner decision): as accepted, "A chat's own wallpaper still colors that chat alone, as now."
 3. **The scheme of ADR 0041.** The same `SchemeContent` palettes (spec 2021), with containers at the standard tones (30
    in dark, 90 in light), so a seed gives one scheme everywhere. All three contrast levels on every Android version,
    because the port computes them (phone wallpaper colors before Android 14 can't). AMOLED applies on top, as to every
