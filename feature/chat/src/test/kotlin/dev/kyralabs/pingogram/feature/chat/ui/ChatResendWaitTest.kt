@@ -122,6 +122,46 @@ class ChatResendWaitTest : ChatViewModelHarness() {
             assertEquals(listOf("resend:$PRIVATE_CHAT:[3, 1]"), messageActions.calls)
         }
 
+    @Test
+    fun `a message slow mode refused for not coming alone says so on its bubble`() =
+        runViewModelTest {
+            val viewModel = showing(chat(), history(refusedBySlowMode(1)))
+
+            assertTrue(viewModel.bubble(1).isRefusedBySlowMode)
+        }
+
+    @Test
+    fun `a message that failed for another reason was not refused by slow mode`() =
+        runViewModelTest {
+            val viewModel = showing(chat(), history(failed(1, retryAt = null)))
+
+            assertFalse(viewModel.bubble(1).isRefusedBySlowMode)
+        }
+
+    @Test
+    fun `an album with one item slow mode refused says so on its bubble`() =
+        runViewModelTest {
+            val viewModel =
+                showing(
+                    chat(),
+                    history(
+                        inAlbum(failed(1, retryAt = null)),
+                        inAlbum(refusedBySlowMode(2)),
+                        inAlbum(failed(3, retryAt = null)),
+                    ),
+                )
+
+            assertTrue(viewModel.bubbles.single().isRefusedBySlowMode)
+        }
+
+    @Test
+    fun `a sent message was not refused by slow mode`() =
+        runViewModelTest {
+            val viewModel = showing(chat(), history(outgoing(1)))
+
+            assertFalse(viewModel.bubble(1).isRefusedBySlowMode)
+        }
+
     private fun TestScope.actionsOf(
         viewModel: ChatViewModel,
         id: Long,
@@ -135,6 +175,12 @@ class ChatResendWaitTest : ChatViewModelHarness() {
         retryAt: ComparableTimeMark?,
         canRetry: Boolean = true,
     ) = outgoing(id, sendingState = SendingState.Failed(DomainError.Network, canRetry, retryAt))
+
+    private fun refusedBySlowMode(id: Long) =
+        outgoing(
+            id,
+            sendingState = SendingState.Failed(DomainError.SlowModeOneAtATime, canRetry = false, retryAt = null),
+        )
 
     private fun inAlbum(message: Message) =
         message.copy(

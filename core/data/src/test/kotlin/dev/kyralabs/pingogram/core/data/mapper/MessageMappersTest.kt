@@ -111,6 +111,25 @@ class MessageMappersTest {
     }
 
     @Test
+    fun `a message slow mode refused for not coming alone fails with that error`() {
+        val failed =
+            TdApi.MessageSendingStateFailed(
+                TdApiFixtures.error(400, "SLOWMODE_MULTI_MSGS_DISABLED"),
+                false,
+                false,
+                false,
+                false,
+                0,
+                0.0,
+            )
+
+        assertEquals(
+            SendingState.Failed(DomainError.SlowModeOneAtATime, canRetry = false, retryAt = null),
+            TdApiFixtures.message(isOutgoing = true, sendingState = failed).toMessage().sendingState,
+        )
+    }
+
+    @Test
     fun `a failed message without a delay has no time to wait for`() {
         val failed =
             TdApi.MessageSendingStateFailed(

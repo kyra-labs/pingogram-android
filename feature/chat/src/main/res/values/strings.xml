@@ -129,6 +129,8 @@
     <string name="chat_not_sent_wait">Not sent · Retry in %1$s</string>
     <!-- Under a bubble whose message could not be sent and cannot be sent again. -->
     <string name="chat_not_sent">Not sent</string>
+    <!-- Under a bubble whose message a group in slow mode refused because it did not come alone. -->
+    <string name="chat_not_sent_slow_mode">Not sent · Slow mode allows one message at a time</string>
 
     <!-- Screen readers: a message bubble read as one ("Alice, 9:41 AM: Hello, read"). -->
     <!-- %1$s is the sender, %2$s the time, %3$s the content, %4$s the state of an outgoing message. -->
@@ -144,6 +146,7 @@
     <string name="chat_bubble_spoiler">spoiler</string>
     <string name="chat_status_pending">sending</string>
     <string name="chat_status_failed">not sent</string>
+    <string name="chat_status_failed_slow_mode">not sent, slow mode allows one message at a time</string>
     <!-- Screen readers: the state of an outgoing message that may be sent again only later. %1$s is the time left, "45 seconds" or "2 minutes". -->
     <string name="chat_status_failed_wait">not sent, retry in %1$s</string>
     <string name="chat_status_sent">sent</string>

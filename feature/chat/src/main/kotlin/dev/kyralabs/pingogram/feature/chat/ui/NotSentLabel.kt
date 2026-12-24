@@ -35,7 +35,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * error icon, in `onErrorContainer` on an `errorContainer` pill; just "Not sent" where TDLib cannot send it again
  * ([canRetry]). With [canRetry] it is a button that sends the message again ([onRetry]), its touch target 48 dp tall
  * without the label taking more room ([touchTarget]). While Telegram refuses that ([wait]) it says "Not sent · Retry
- * in 45 seconds" and is no button; only its text follows the seconds. Inside a bubble's row, screen readers hear
+ * in 45 seconds" and is no button; only its text follows the seconds. A message slow mode refused for not coming
+ * alone ([bySlowMode]) says so in place of just "Not sent". Inside a bubble's row, screen readers hear
  * "not sent" in the bubble's description and send it again through its custom action instead.
  */
 @Composable
@@ -44,6 +45,7 @@ internal fun NotSentLabel(
     wait: ResendWait?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    bySlowMode: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
@@ -75,7 +77,7 @@ internal fun NotSentLabel(
             modifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall),
             tint = scheme.onErrorContainer,
         )
-        NotSentText(canRetry, seconds)
+        NotSentText(canRetry, seconds, bySlowMode)
     }
 }
 
@@ -84,11 +86,13 @@ internal fun NotSentLabel(
 private fun NotSentText(
     canRetry: Boolean,
     seconds: LongState,
+    bySlowMode: Boolean,
 ) {
     val left = seconds.longValue
     Text(
         text =
             when {
+                !canRetry && bySlowMode -> stringResource(R.string.chat_not_sent_slow_mode)
                 !canRetry -> stringResource(R.string.chat_not_sent)
                 left > 0 -> stringResource(R.string.chat_not_sent_wait, durationText(left))
                 else -> stringResource(R.string.chat_not_sent_retry)

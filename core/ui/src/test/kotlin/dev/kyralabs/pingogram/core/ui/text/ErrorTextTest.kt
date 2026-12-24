@@ -41,6 +41,14 @@ class ErrorTextTest {
     }
 
     @Test
+    fun `slow mode refusing several messages at once says it takes one at a time`() {
+        val text = errorMessage(resources, DomainError.SlowModeOneAtATime, showDetails = false)
+
+        assertEquals(resources.getString(R.string.error_slow_mode_one_at_a_time), text)
+        assertEquals("Slow mode allows one message at a time.", text)
+    }
+
+    @Test
     fun everyErrorButSilentHasAText() {
         val errors =
             listOf(

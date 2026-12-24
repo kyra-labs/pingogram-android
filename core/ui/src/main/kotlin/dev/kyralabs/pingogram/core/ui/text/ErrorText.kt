@@ -56,6 +56,7 @@ private fun DomainError.messageRes(): Int =
         DomainError.Unauthorized -> R.string.error_unauthorized
         DomainError.NotFound -> R.string.error_not_found
         DomainError.AlreadyRequested -> R.string.error_already_requested
+        DomainError.SlowModeOneAtATime -> R.string.error_slow_mode_one_at_a_time
         DomainError.AppUpdateRequired -> R.string.error_app_update_required
         DomainError.InputRejected -> R.string.error_input_rejected
         DomainError.PhoneNumberInvalid -> R.string.error_phone_number_invalid

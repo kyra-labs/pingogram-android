@@ -52,6 +52,25 @@ class ResendWaitScreenTest {
     }
 
     @Test
+    fun `a description says slow mode takes one message at a time where it cannot be sent again`() {
+        val bubble = failedBubble().copy(isRefusedBySlowMode = true, canResend = false)
+
+        val description = bubbleDescription(resources, bubble, resendSeconds = 0)
+
+        assertTrue(description, description.endsWith("not sent, slow mode allows one message at a time"))
+    }
+
+    @Test
+    fun `a description of a slow mode refusal that can be sent again says only not sent`() {
+        val bubble = failedBubble().copy(isRefusedBySlowMode = true, canResend = true)
+
+        val description = bubbleDescription(resources, bubble, resendSeconds = 0)
+
+        assertTrue(description, description.endsWith("not sent"))
+        assertFalse(description, description.contains("slow mode"))
+    }
+
+    @Test
     fun `the row's description and actions follow the wait`() {
         val state = waitingChat(44.seconds)
         composeRule.mainClock.autoAdvance = false

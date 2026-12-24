@@ -53,6 +53,8 @@ internal fun bubbleDescription(
     val status =
         if (bubble.status == OutgoingStatus.Failed && resendSeconds > 0) {
             resources.getString(R.string.chat_status_failed_wait, durationText(resources, resendSeconds))
+        } else if (bubble.status == OutgoingStatus.Failed && bubble.isRefusedBySlowMode && !bubble.canResend) {
+            resources.getString(R.string.chat_status_failed_slow_mode)
         } else {
             bubble.status?.let { resources.getString(it.spoken) }
         }
