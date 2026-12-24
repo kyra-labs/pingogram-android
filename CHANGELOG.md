@@ -32,6 +32,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The message you reply to or edit shows in a colored strip inside the message bar, which grows and shrinks with it.
 - A long message fades out at the top of the field while you scroll it, and at the largest font sizes the field stays
   shorter, so more of the chat stays in view.
+- An empty message field stays one line tall at large font sizes and with a bot's long hint, which ends in "…" where
+  it doesn't fit.
 - Opening a photo, video or GIF from a chat is smoother: it grows out of its message in one motion with the buttons
   already there, and going back shrinks it into its message while the chat is ready to scroll and tap again.
 - A chat with a wallpaper of a photo or colors now gives its colors to everything that belongs to it: its sheets and

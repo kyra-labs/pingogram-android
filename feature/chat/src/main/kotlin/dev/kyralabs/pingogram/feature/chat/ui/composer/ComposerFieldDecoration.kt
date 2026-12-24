@@ -54,7 +54,15 @@ internal fun fieldDecorator(
             lineLimits = lineLimits,
             outputTransformation = outputTransformation,
             interactionSource = interactionSource,
-            placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyLarge) },
+            // One line, so an empty field is never taller than one with a word in it.
+            placeholder = {
+                Text(
+                    placeholder,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
             colors = colors,
             contentPadding =
                 TextFieldDefaults.contentPaddingWithoutLabel(

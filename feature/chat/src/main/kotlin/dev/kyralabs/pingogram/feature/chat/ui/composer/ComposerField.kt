@@ -60,10 +60,11 @@ import dev.kyralabs.pingogram.feature.chat.R
 /**
  * The text field (`docs/DESIGN_SYSTEM.md` §6 Composer), a [BasicTextField] with Material's text field decoration
  * ([TextFieldDefaults.decorator]): `bodyLarge`, its direction taken from what is typed ([userContent]), [placeholder]
- * ("Message") while empty. In the composer's bar ([inBar]) it has no container of its own, `sizes.composerAction`
- * (48 dp) tall at one line; it grows to [MAX_LINES] lines ([MAX_LINES_LARGE_FONT] from 200% font), then scrolls, the
- * text fading out at its top. Elsewhere (the attach preview's caption, the forward and share sheets' comment) it is a
- * filled tonal pill, `surfaceContainerHighest`, a step above a sheet, at `sizes.composerField` (56 dp).
+ * ("Message") on one line while empty, ending in "…" where it does not fit. In the composer's bar ([inBar]) it has no
+ * container of its own, `sizes.composerAction` (48 dp) tall at one line; it grows to [MAX_LINES] lines
+ * ([MAX_LINES_LARGE_FONT] from 200% font), then scrolls, the text fading out at its top. Elsewhere (the attach
+ * preview's caption, the forward and share sheets' comment) it is a filled tonal pill, `surfaceContainerHighest`, a
+ * step above a sheet, at `sizes.composerField` (56 dp).
  *
  * Which Enter sends ([onSend]) follows [LocalSendKeys]: a hardware keyboard's (Shift+Enter and Ctrl+Enter then start a
  * new line; else Ctrl+Enter sends and Enter starts one), and the on-screen keyboard's, whose action key then reads

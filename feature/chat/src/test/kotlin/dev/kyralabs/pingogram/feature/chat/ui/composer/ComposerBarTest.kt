@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -34,6 +35,9 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
+import dev.kyralabs.pingogram.feature.chat.ui.bot.ComposerBotButton
+import dev.kyralabs.pingogram.feature.chat.ui.bots.BotReplyUiState
+import dev.kyralabs.pingogram.feature.chat.ui.preview.SendAsPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -58,7 +62,8 @@ class ComposerBarTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private var bar by mutableStateOf<ComposerBar?>(null)
+    private var composer by mutableStateOf(AVAILABLE)
+    private var botHint by mutableStateOf("")
     private val text = ComposerText(FormattedText("", persistentListOf()))
     private var behind = 0
 
@@ -74,11 +79,12 @@ class ComposerBarTest {
     @Composable
     private fun Composer() {
         ChatBottomBar(
-            composer = AVAILABLE.copy(bar = bar),
+            composer = composer,
             text = text,
             onSend = {},
             onFocusChanged = {},
             modifier = Modifier.testTag(BAR),
+            bots = BotInput(reply = BotReplyUiState(placeholder = botHint)),
         )
     }
 
@@ -119,6 +125,25 @@ class ComposerBarTest {
         assertEquals(fieldHeight(lines = 4), fieldHeight(lines = 12))
     }
 
+    @Test
+    @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+    fun `an empty field stays one line tall, also with a bot's long hint, which screen readers get whole`() {
+        composer = FULLEST
+        setComposer()
+        val oneLine = fieldHeight(lines = 1)
+        composeRule.runOnIdle { text.state.edit { replace(0, length, "") } }
+
+        composeRule.waitForIdle()
+        assertEquals(oneLine, field().size.height)
+
+        composeRule.runOnIdle { botHint = BOT_HINT }
+        composeRule.waitForIdle()
+        assertEquals(oneLine, field().size.height)
+        assertTrue(field().config[SemanticsProperties.Text].any { it.text == BOT_HINT })
+    }
+
+    private fun field(): SemanticsNode = composeRule.onNode(hasSetTextAction()).fetchSemanticsNode()
+
     private fun fieldHeight(lines: Int): Int {
         composeRule.runOnIdle {
             text.state.edit {
@@ -127,10 +152,7 @@ class ComposerBarTest {
             }
         }
         composeRule.waitForIdle()
-        return composeRule
-            .onNode(hasSetTextAction())
-            .fetchSemanticsNode()
-            .size.height
+        return field().size.height
     }
 
     @Test
@@ -175,16 +197,14 @@ class ComposerBarTest {
     @Test
     fun `screen readers go through the bar from the emoji button to the voice button`() {
         setComposer()
-        val field = composeRule.onNode(hasSetTextAction()).fetchSemanticsNode()
-
-        val order = listOf(named(R.string.panel_open), field, named(R.string.attach), named(R.string.voice_record))
+        val order = listOf(named(R.string.panel_open), field(), named(R.string.attach), named(R.string.voice_record))
 
         assertEquals(order.drop(1).map { it.id }, order.dropLast(1).map { it.next() })
     }
 
     @Test
     fun `with a reply, screen readers start at its strip, then go on to the emoji button`() {
-        bar = REPLY
+        composer = REPLYING
         setComposer()
         val strip = composeRule.onNodeWithText(SENDER).fetchSemanticsNode()
 
@@ -198,17 +218,17 @@ class ComposerBarTest {
         setComposer()
         composeRule.waitForIdle()
         val oneLine = barHeight()
-        val field = fieldTop()
+        val fieldTop = field().positionInRoot.y
 
         composeRule.mainClock.autoAdvance = false
-        val growing = heightsAfter { bar = REPLY }
-        val shrinking = heightsAfter { bar = null }
+        val growing = heightsAfter { composer = REPLYING }
+        val shrinking = heightsAfter { composer = AVAILABLE }
 
         val full = growing.last()
         assertTrue("it grows in between: $growing", growing.count { it in oneLine + 1..<full } >= 2)
         assertTrue("it shrinks in between: $shrinking", shrinking.count { it in oneLine + 1..<full } >= 2)
         assertEquals(oneLine, shrinking.last())
-        assertEquals(field, fieldTop())
+        assertEquals(fieldTop, field().positionInRoot.y)
     }
 
     /** The composer's height in each frame after [change]. */
@@ -226,12 +246,6 @@ class ComposerBarTest {
             .onNodeWithTag(BAR)
             .fetchSemanticsNode()
             .size.height
-
-    private fun fieldTop(): Float =
-        composeRule
-            .onNode(hasSetTextAction())
-            .fetchSemanticsNode()
-            .positionInRoot.y
 
     private fun named(id: Int): SemanticsNode =
         composeRule
@@ -252,7 +266,16 @@ class ComposerBarTest {
         val AVAILABLE =
             ComposerUiState.Available(canSchedule = true, attachOptions = persistentListOf(AttachOption.File))
         const val SENDER = "Ada Lovelace"
-        val REPLY = ComposerBar.Reply(1, UiText.Plain(SENDER), UiText.Plain("Is the meetup still on?"))
+        val REPLYING =
+            AVAILABLE.copy(
+                bar = ComposerBar.Reply(1, UiText.Plain(SENDER), UiText.Plain("Is the meetup still on?")),
+            )
+
+        /** Where the bar has the least room for the field: with the send-as avatar and a bot's button. */
+        val FULLEST =
+            (SendAsPreviewData.groupChat.composer as ComposerUiState.Available).copy(bot = ComposerBotButton.Commands)
+        const val BOT_HINT = "Type the number of your order, then the street and the city"
+        const val SMALL_PHONE = "w360dp-h740dp-xxhdpi"
         const val BAR = "composer"
         const val SCREEN = "screen"
         const val ONE_LINE = 64
