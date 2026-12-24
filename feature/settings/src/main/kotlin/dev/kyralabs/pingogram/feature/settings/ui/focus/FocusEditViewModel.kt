@@ -9,9 +9,9 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.FocusIcon
 import dev.kyralabs.pingogram.core.domain.model.FocusProfile
 import dev.kyralabs.pingogram.core.domain.model.FocusSchedule
-import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FocusRepository
 import dev.kyralabs.pingogram.core.navigation.FocusProfileRoute
+import dev.kyralabs.pingogram.feature.settings.ui.PickerSources
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentSet
@@ -40,21 +40,21 @@ class FocusEditViewModel internal constructor(
     private val profileId: Long,
     private val template: FocusTemplate?,
     private val repository: FocusRepository,
-    chatRepository: ChatRepository,
+    pickerSources: PickerSources,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     @Inject
     constructor(
         savedStateHandle: SavedStateHandle,
         repository: FocusRepository,
-        chatRepository: ChatRepository,
+        pickerSources: PickerSources,
     ) : this(
         savedStateHandle.toRoute<FocusProfileRoute>().profileId,
         savedStateHandle.toRoute<FocusProfileRoute>().template?.let { name ->
             FocusTemplate.entries.firstOrNull { it.name == name }
         },
         repository,
-        chatRepository,
+        pickerSources,
         savedStateHandle,
     )
 
@@ -70,7 +70,7 @@ class FocusEditViewModel internal constructor(
 
     private val chats =
         FocusAllowedChats(
-            chats = chatRepository,
+            sources = pickerSources,
             scope = viewModelScope,
             savedStateHandle = savedStateHandle,
             draftChatIds = { uiState.value.draft?.chatIds },
@@ -101,7 +101,7 @@ class FocusEditViewModel internal constructor(
             }
         }
         viewModelScope.launch {
-            chatRepository.folders.collect { list ->
+            pickerSources.chats.folders.collect { list ->
                 mutableUiState.update { state ->
                     state.copy(folders = list.map { FocusFolderChoice(it.id, it.title.text) }.toImmutableList())
                 }

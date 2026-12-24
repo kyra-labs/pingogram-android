@@ -5,8 +5,10 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibNotificationSettingsRepo
 import dev.kyralabs.pingogram.core.domain.model.ChatMute
 import dev.kyralabs.pingogram.core.domain.model.MuteChange
 import dev.kyralabs.pingogram.core.domain.model.NotificationScope
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chat
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.chatNotificationSettings
@@ -63,11 +65,12 @@ class NotificationExceptionsViewModelTest {
     private fun own(muteFor: Int) = chatNotificationSettings(useDefaultMuteFor = false, muteFor = muteFor)
 
     // Through the real TDLib repository on FakeTdlibClient, as the app wires it.
-    private fun TestScope.viewModel() =
+    private fun TestScope.viewModel(chatLock: ChatLockRepository = FakeChatLockRepository()) =
         NotificationExceptionsViewModel(
             NotificationScope.GroupChats,
             TdlibNotificationSettingsRepository(client, FakeWallClock(TEST_NOW), backgroundScope),
             testTimeFormats(),
+            chatLock,
         ).also { runCurrent() }
 
     private fun TestScope.effectsOf(viewModel: NotificationExceptionsViewModel): List<NotificationExceptionsEffect> {
@@ -119,6 +122,28 @@ class NotificationExceptionsViewModelTest {
                 TdApi.NotificationSettingsScopeGroupChats::class.java,
                 client.sentOf<TdApi.GetChatNotificationSettingsExceptions>().single().scope,
             )
+        }
+
+    @Test
+    fun `a locked chat shows only while the locked chats are open`() =
+        runTest {
+            val chatLock = FakeChatLockRepository(known = false)
+            val viewModel = viewModel(chatLock)
+            assertEquals(ExceptionsState.Loading, viewModel.state.exceptions)
+
+            chatLock.lock(setOf(2))
+            runCurrent()
+            assertEquals(listOf("Engines", "Royal Society"), viewModel.items.map { it.title })
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            send(viewModel, NotificationExceptionsEvent.OpenMuteOptions(2))
+            assertEquals("Looms", viewModel.state.muteOptions?.title)
+
+            chatLock.setUnlocked(false)
+            runCurrent()
+            assertNull(viewModel.state.muteOptions)
+            assertEquals(listOf("Engines", "Royal Society"), viewModel.items.map { it.title })
         }
 
     @Test

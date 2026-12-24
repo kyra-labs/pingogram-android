@@ -86,11 +86,11 @@ class ChatFolderEditViewModel internal constructor(
     val effects: Flow<ChatFolderEditEffect> = effectChannel.receiveAsFlow()
 
     val uiState: StateFlow<ChatFolderEditUiState> =
-        combine(draft, status, knownChats, loadError) { draft, status, chats, error ->
+        combine(draft, status, knownChats, loadError, chatLock.hiddenChatIds) { draft, status, chats, error, hidden ->
             when {
                 error != null -> ChatFolderEditUiState.Error(error)
-                draft == null -> ChatFolderEditUiState.Loading
-                else -> draft.toContent(isNew = folderId == null, status, chats)
+                draft == null || hidden == null -> ChatFolderEditUiState.Loading
+                else -> draft.toContent(isNew = folderId == null, status, chats - hidden)
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatFolderEditUiState.Loading)
 

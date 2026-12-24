@@ -5,6 +5,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -107,15 +108,16 @@ private fun KeyEvent.zoomKey(): ZoomKey? {
 internal fun Modifier.pagesKeys(
     pagerState: PagerState,
     current: MediaItem,
-    playback: VideoPlayback?,
+    playback: State<VideoPlayback?>,
     zoom: ZoomState,
     onEvent: (MediaViewerEvent) -> Unit,
 ): Modifier {
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val canPlay = current.media is ViewerMedia.Clip && playback?.messageId == current.messageId
-    val currentCanPlay by rememberUpdatedState(canPlay)
+    // Read as a key is pressed, not as the player's state changes.
+    val currentItem by rememberUpdatedState(current)
+    val canPlay = { currentItem.media is ViewerMedia.Clip && playback.value?.messageId == currentItem.messageId }
     val currentOnEvent by rememberUpdatedState(onEvent)
     // The arrows turn the page as a swipe settles: on the default spatial spring.
     val turn = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -134,7 +136,7 @@ internal fun Modifier.pagesKeys(
                         inRange
                     }
 
-                    event.key == Key.Spacebar && currentCanPlay -> {
+                    event.key == Key.Spacebar && canPlay() -> {
                         if (event.type == KeyEventType.KeyDown) currentOnEvent(MediaViewerEvent.PlayPause)
                         true
                     }

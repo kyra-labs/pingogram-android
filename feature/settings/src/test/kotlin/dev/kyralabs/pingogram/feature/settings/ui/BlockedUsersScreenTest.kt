@@ -20,6 +20,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibGroupRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.tdlib.TdResult
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -151,6 +152,7 @@ class BlockedUsersScreenTest {
                 TdlibUserRepository(client, scope),
                 TdlibChatRepository(client, scope, Dispatchers.Unconfined, OpenChats()),
                 TdlibGroupRepository(client, scope),
+                FakeChatLockRepository(),
             )
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) { BlockedUsersRoute(onBack = {}, viewModel = viewModel) }

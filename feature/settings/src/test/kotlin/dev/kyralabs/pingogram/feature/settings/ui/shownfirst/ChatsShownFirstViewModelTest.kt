@@ -4,11 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.data.repository.OpenChats
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
-import dev.kyralabs.pingogram.core.tdlib.TdError
-import dev.kyralabs.pingogram.core.tdlib.TdResult
+import dev.kyralabs.pingogram.core.data.repository.TdlibSearchRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibUserRepository
+import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
+import dev.kyralabs.pingogram.core.tdlib.AuthState
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatsShownFirstRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
+import dev.kyralabs.pingogram.feature.settings.ui.FakeChatPages
+import dev.kyralabs.pingogram.feature.settings.ui.PickerSources
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -32,14 +38,16 @@ import org.junit.jupiter.api.Test
 /** Chats shown first: the chats in their order, adding through the picker up to the most, removing, moving, errors. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatsShownFirstViewModelTest {
-    private val client = FakeTdlibClient()
+    private val client = FakeTdlibClient(AuthState.Ready)
     private val savedState = SavedStateHandle()
+    private val chatLock = FakeChatLockRepository()
+    private val club = TdApiFixtures.chat(id = -300, type = TdApi.ChatTypeBasicGroup(3), title = "Book club")
+    private val attic = TdApiFixtures.chat(id = -400, type = TdApi.ChatTypeBasicGroup(4), title = "Attic")
     private val shownFirst = FakeChatsShownFirstRepository(listOf(TEAM, ADA))
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(StandardTestDispatcher())
-        client.on(TdApi.LoadChats::class, TdResult.Failure(TdError(404, "Not Found")))
     }
 
     @AfterEach
@@ -47,19 +55,24 @@ class ChatsShownFirstViewModelTest {
         Dispatchers.resetMain()
     }
 
-    // Through the real chat repository on FakeTdlibClient, TDLib having announced the chats.
+    // Through the real repositories on FakeTdlibClient, TDLib having announced the chats but [club] and [attic].
     private suspend fun TestScope.viewModel(handle: SavedStateHandle = savedState): ChatsShownFirstViewModel {
         val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
         runCurrent()
-        CHATS.forEachIndexed { index, (id, title) ->
-            val chat = TdApiFixtures.chat(id = id, type = TdApi.ChatTypePrivate(id), title = title)
-            chat.positions = arrayOf(TdApiFixtures.chatPosition(order = (CHATS.size - index).toLong()))
-            client.emit(TdApiFixtures.updateNewChat(chat))
-        }
+        val loaded =
+            CHATS.mapIndexed { index, (id, title) ->
+                val position = TdApiFixtures.chatPosition(order = 10L + CHATS.size - index)
+                TdApiFixtures.chat(id, TdApi.ChatTypePrivate(id), title, positions = arrayOf(position))
+            }
+        FakeChatPages(client, backgroundScope, main = listOf(club), archive = listOf(attic), loaded = loaded)
+        loaded.forEach { client.emit(TdApiFixtures.updateNewChat(it)) }
         runCurrent()
-        return ChatsShownFirstViewModel(handle, shownFirst, chats).also {
+        val search = TdlibSearchRepository(client, chats, TdlibUserRepository(client, backgroundScope))
+        return ChatsShownFirstViewModel(handle, shownFirst, PickerSources(chats, search, chatLock)).also {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.uiState.collect {} }
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { it.pickerState.collect {} }
+            // A restored query is searched once it rests.
+            advanceTimeBy(PickableChats.DEBOUNCE_MILLIS + 1)
             runCurrent()
         }
     }
@@ -70,9 +83,13 @@ class ChatsShownFirstViewModelTest {
     ) {
         events.forEach {
             viewModel.onEvent(it)
+            // A query is searched once it rests.
+            advanceTimeBy(PickableChats.DEBOUNCE_MILLIS + 1)
             runCurrent()
         }
     }
+
+    private val ChatsShownFirstViewModel.offered get() = pickerState.value!!.candidates.map { it.id }
 
     private val ChatsShownFirstViewModel.content get() = uiState.value as ChatsShownFirstUiState.Content
 
@@ -133,6 +150,44 @@ class ChatsShownFirstViewModelTest {
         }
 
     @Test
+    fun `the picker reaches the whole main list, scrolling and searching, but not the archive`() =
+        runTest {
+            val viewModel = viewModel()
+
+            send(viewModel, ChatsShownFirstEvent.OpenPicker, ChatsShownFirstEvent.PickerQueryChanged("attic"))
+            assertEquals(emptyList<Long>(), viewModel.offered)
+            send(viewModel, ChatsShownFirstEvent.PickerQueryChanged("club"))
+            assertEquals(listOf(-300L), viewModel.offered)
+
+            send(viewModel, ChatsShownFirstEvent.PickerQueryChanged(""))
+            repeat(3) { send(viewModel, ChatsShownFirstEvent.LoadMoreChats) }
+            assertEquals(listOf(GRACE, ALAN, CHARLES, KATHERINE, -300L), viewModel.offered)
+        }
+
+    @Test
+    fun `a locked chat is offered neither by scrolling, nor by search, nor picked, until the locked chats are open`() =
+        runTest {
+            chatLock.setUnlocked(true)
+            chatLock.lock(setOf(GRACE, ALAN, -300L))
+            val viewModel = viewModel()
+            send(viewModel, ChatsShownFirstEvent.OpenPicker, ChatsShownFirstEvent.TogglePicked(GRACE))
+
+            chatLock.setUnlocked(false)
+            repeat(3) { send(viewModel, ChatsShownFirstEvent.LoadMoreChats) }
+            assertEquals(listOf(CHARLES, KATHERINE), viewModel.offered)
+            listOf("grace", "alan", "club").forEach {
+                send(viewModel, ChatsShownFirstEvent.PickerQueryChanged(it))
+                assertEquals(emptyList<Long>(), viewModel.offered)
+            }
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf(-300L), viewModel.offered)
+            send(viewModel, ChatsShownFirstEvent.PickerQueryChanged(""))
+            assertEquals(listOf(GRACE, ALAN, CHARLES, KATHERINE, -300L), viewModel.offered)
+        }
+
+    @Test
     fun `removes and moves a chat`() =
         runTest {
             val viewModel = viewModel()
@@ -145,6 +200,30 @@ class ChatsShownFirstViewModelTest {
 
             send(viewModel, ChatsShownFirstEvent.Remove(ADA))
             assertEquals(listOf(TEAM), shownFirst.ids.value)
+        }
+
+    @Test
+    fun `a locked chat shows only while the locked chats are open, and keeps its place`() =
+        runTest {
+            shownFirst.ids.value = persistentListOf(TEAM, ADA, GRACE, ALAN, CHARLES)
+            chatLock.lock(setOf(ADA))
+            val viewModel = viewModel()
+
+            fun shown() = viewModel.content.chats.map { it.id }
+            assertEquals(listOf(TEAM, GRACE, ALAN, CHARLES), shown())
+            // Its place is taken, though the page does not show by whom.
+            assertFalse(viewModel.content.canAdd)
+
+            send(viewModel, ChatsShownFirstEvent.Move(GRACE, up = true))
+            assertEquals(listOf(GRACE, TEAM, ADA, ALAN, CHARLES), shownFirst.ids.value)
+            send(viewModel, ChatsShownFirstEvent.Move(TEAM, up = false))
+            assertEquals(listOf(GRACE, ADA, ALAN, TEAM, CHARLES), shownFirst.ids.value)
+            send(viewModel, ChatsShownFirstEvent.Remove(CHARLES))
+            assertEquals(listOf(GRACE, ADA, ALAN, TEAM), shownFirst.ids.value)
+
+            chatLock.setUnlocked(true)
+            runCurrent()
+            assertEquals(listOf(GRACE, ADA, ALAN, TEAM), shown())
         }
 
     @Test

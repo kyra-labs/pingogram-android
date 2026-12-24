@@ -13,8 +13,11 @@ import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -33,11 +36,11 @@ class PickableChatsTest {
     private val query = MutableStateFlow("")
     private var offered = OfferedChats()
 
-    private fun TestScope.pickable(): PickableChats {
+    private fun TestScope.pickable(offer: PickableChats.() -> Flow<OfferedChats> = { offered() }): PickableChats {
         val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
         val search = TdlibSearchRepository(client, chats, TdlibUserRepository(client, backgroundScope))
         return PickableChats(chats, search, query, backgroundScope, listOf(ChatListType.Main, ChatListType.Archive))
-            .also { backgroundScope.launch { it.offered().collect { now -> offered = now } } }
+            .also { backgroundScope.launch { it.offer().collect { now -> offered = now } } }
             .also { runCurrent() }
     }
 
@@ -149,5 +152,47 @@ class PickableChatsTest {
             runCurrent()
 
             assertTrue(offered.load.error is DomainError)
+        }
+
+    @Test
+    fun `a picker keeps its chats until the next query's first answer, but none that gets locked`() =
+        runTest {
+            val answer = CompletableDeferred<TdApi.Chats>()
+            client.on(TdApi.SearchChats::class) { TdResult.Success(answer.await()) }
+            client.on(TdApi.SearchChatsOnServer::class, TdResult.Success(TdApi.Chats(0, longArrayOf())))
+            answerPages()
+            val locked = MutableStateFlow(emptySet<Long>())
+            val pickable = pickable { offeredWith(picked = flowOf(emptySet()), hidden = locked) }
+            announce("Alan", id = 3)
+            pickable.loadMoreIn(this)
+
+            query.value = "ada"
+            advanceTimeBy(PickableChats.DEBOUNCE_MILLIS + 1)
+            runCurrent()
+            assertEquals(setOf("Ada", "Alan"), titles.toSet())
+            locked.value = setOf(3)
+            runCurrent()
+            assertEquals(listOf("Ada"), titles)
+            locked.value = emptySet()
+
+            answer.complete(TdApi.Chats(1, longArrayOf(1)))
+            runCurrent()
+            assertEquals(listOf("Ada"), titles)
+            assertEquals(OfferedChats.Load(isSearch = true), offered.load)
+        }
+
+    @Test
+    fun `a picker without chats says why its first page failed, until it is asked for again`() =
+        runTest {
+            client.on(TdApi.LoadChats::class, TdResult.Failure(TdError(500, "Internal")))
+            val pickable = pickable { offeredWith(picked = flowOf(emptySet()), hidden = flowOf(emptySet())) }
+            pickable.loadMoreIn(this)
+            assertTrue(offered.load.error is DomainError)
+
+            answerPages()
+            pickable.loadMoreIn(this)
+
+            assertEquals(listOf("Ada"), titles)
+            assertEquals(OfferedChats.Load(pages = 1), offered.load)
         }
 }

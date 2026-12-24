@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,38 +32,57 @@ import androidx.compose.ui.res.stringResource
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
+import dev.kyralabs.pingogram.feature.chats.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The selection toolbar (`REQUIREMENTS.md` FR-L8, `docs/DESIGN_SYSTEM.md` §6): an expressive
  * [HorizontalFloatingToolbar] in vibrant colors with one [IconButton] per action on the selected chats, named by its
- * label for screen readers and in a [PlainTooltip] on a long press or hover. Five buttons fit the narrowest phones at
- * any font scale, as icons do not grow with it.
+ * label for screen readers and in a [PlainTooltip] on a long press or hover. "Add to folder" ([onAddToFolder]), where
+ * the user has folders, comes before the last, which deletes. Six buttons fit the narrowest phones at any font scale,
+ * as icons do not grow with it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SelectionToolbar(
     actions: ImmutableList<ChatRowAction>,
     onAction: (ChatRowAction) -> Unit,
     modifier: Modifier = Modifier,
+    onAddToFolder: (() -> Unit)? = null,
 ) {
     HorizontalFloatingToolbar(
         expanded = true,
         modifier = modifier,
         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
     ) {
-        actions.forEach { action ->
-            val label = stringResource(action.label)
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(label) } },
-                state = rememberTooltipState(),
-            ) {
-                IconButton(onClick = { onAction(action) }, shapes = IconButtonDefaults.shapes()) {
-                    Icon(painter = painterResource(action.icon), contentDescription = label)
-                }
+        actions.forEachIndexed { index, action ->
+            if (onAddToFolder != null && index == actions.lastIndex) {
+                ToolbarButton(
+                    icon = UiR.drawable.ic_create_new_folder,
+                    label = stringResource(R.string.chat_list_action_add_to_folder),
+                    onClick = onAddToFolder,
+                )
             }
+            ToolbarButton(action.icon, stringResource(action.label), onClick = { onAction(action) })
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ToolbarButton(
+    @DrawableRes icon: Int,
+    label: String,
+    onClick: () -> Unit,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+            Icon(painter = painterResource(icon), contentDescription = label)
         }
     }
 }
@@ -79,6 +99,7 @@ internal fun SelectionToolbarHost(
     backProgress: () -> Float,
     onAction: (ChatRowAction) -> Unit,
     modifier: Modifier = Modifier,
+    onAddToFolder: (() -> Unit)? = null,
 ) {
     val motionScheme = MaterialTheme.motionScheme
     AnimatedContent(
@@ -102,7 +123,7 @@ internal fun SelectionToolbarHost(
         label = "selectionToolbar",
         contentKey = { it != null },
     ) { actions ->
-        if (actions != null) SelectionToolbar(actions = actions, onAction = onAction)
+        if (actions != null) SelectionToolbar(actions, onAction, onAddToFolder = onAddToFolder)
     }
 }
 
@@ -120,6 +141,7 @@ private fun SelectionToolbarPreview() {
                     ChatRowAction.Delete,
                 ),
             onAction = {},
+            onAddToFolder = {},
         )
     }
 }

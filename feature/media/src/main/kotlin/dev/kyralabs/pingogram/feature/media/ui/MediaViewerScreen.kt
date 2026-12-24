@@ -63,6 +63,7 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.ui.preview.MediaViewerPreviewStates
@@ -296,6 +297,9 @@ private fun ViewerContent(
         is MediaViewerUiState.Content -> {
             // Only what the pages show: the toolbar's actions, which come in while the viewer opens, as a state.
             val actions = rememberUpdatedState(state.actions)
+            // And the player's state, which each page reads for its own item: a video that starts or stops composes
+            // its page again, not the pager and the pages beside it.
+            val playback = rememberUpdatedState(state.playback)
             val list =
                 if (rememberViewerEntered()) {
                     PagerList(state.items, state.currentIndex, state.count)
@@ -303,7 +307,7 @@ private fun ViewerContent(
                     PagerList(persistentListOf(state.current), 0, null)
                 }
             val laidOut = rememberLaidOutPages(list)
-            val pages = PagerContent(laidOut.list, laidOut.pagerState, state.files, state.playback, actions)
+            val pages = PagerContent(laidOut.list, laidOut.pagerState, state.files, playback, actions)
             MediaPager(pages, chrome, zoom, onEvent, videoSurface, dragOut)
         }
     }
@@ -384,9 +388,8 @@ private fun MediaPager(
         val pageZoom = zoom.takeIf { isShown && item.media is ViewerMedia.Image && !item.isHidden }
         val onTap = pageTap(item, chrome, onEvent)
         val info = PageInfo(item, page, content.items.size, content.count?.positionOf(page))
-        val playback = content.playback?.takeIf { it.messageId == item.messageId }
-        val onHold = { held: Boolean -> onEvent(MediaViewerEvent.HoldLivePhoto(item.messageId, held)) }
-        val live = LiveActions(playing = playback != null, onHold).takeIf { item.isLivePhoto }
+        val playback by rememberPagePlayback(content.playback, item.messageId)
+        val live = LiveActions.of(item, playing = playback != null, onEvent)
         MediaPage(
             item = item,
             files = content.files,
@@ -418,8 +421,9 @@ private fun MediaPager(
                     onTap = onTap.takeUnless { chrome.keptShown && !item.isHidden },
                 ),
             zoom = pageZoom,
-            onHold = onHold.takeIf { item.isLivePhoto },
+            onHold = live?.hold,
             onDragOut = dragOut.forPage(content.files, item, isShown) { content.actions.value.canSave },
+            leaving = rememberPageLeaving(pagerState, page, isShown).takeIf { MEDIA_FLIGHT_ENABLED },
         )
     }
 }
@@ -428,19 +432,30 @@ private fun MediaPager(
 private class LiveActions(
     val playing: Boolean,
     val hold: (held: Boolean) -> Unit,
-)
+) {
+    companion object {
+        /** Those of [item] if it is a live photo, a hold going to [onEvent]. */
+        fun of(
+            item: MediaItem,
+            playing: Boolean,
+            onEvent: (MediaViewerEvent) -> Unit,
+        ): LiveActions? =
+            LiveActions(playing) { onEvent(MediaViewerEvent.HoldLivePhoto(item.messageId, it)) }
+                .takeIf { item.isLivePhoto }
+    }
+}
 
 /**
  * What [MediaPager] shows of the viewer's content: its pages as [pagerState] lays them out, their files, and the
- * toolbar's [actions] as a state read only where the shown page needs them, so their changes do not compose the pages
- * again.
+ * toolbar's [actions] and the player's [playback] as states read only where a page needs them, so their changes do
+ * not compose the other pages again.
  */
 @Immutable
 private data class PagerContent(
     val list: PagerList,
     val pagerState: PagerState,
     val files: ImmutableMap<Int, FileState>,
-    val playback: VideoPlayback?,
+    val playback: State<VideoPlayback?>,
     val actions: State<MediaActions>,
 ) {
     val items: ImmutableList<MediaItem> get() = list.items

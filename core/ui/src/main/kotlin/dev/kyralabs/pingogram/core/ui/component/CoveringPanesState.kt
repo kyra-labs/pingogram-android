@@ -54,6 +54,13 @@ class CoveringPanesState(
     }
 
     /**
+     * The cover has not been in yet: from [cover] over the layer below until its way in has ended, and on if it leaves
+     * before that. Unlike [isEntering], what waits for the way in never starts on a way out that cut it short.
+     */
+    internal var isArriving by mutableStateOf(false)
+        private set
+
+    /**
      * Whether the layer below holds its endless animations still: while the cover comes in over it, so they take none
      * of the way in's frames; while it is covered fully; and from Back by the button until the way out's last frame,
      * so the layer it fades in on stays as first rendered. Not after a back gesture, which started and showed it at
@@ -90,12 +97,15 @@ class CoveringPanesState(
         // One that has left is disposed of, never shown again: it stopped as it left, and a new one starts afresh.
         if (hasLeft) generation++
         teardownPending = false
+        // In already, what it shows next has no way in to wait for.
+        if (!coversFully) isArriving = true
         isCovering = true
         backProgress = null
         leavesByGesture = false
         OpenChatTrace.beginStep(OpenChatTrace.ENTER)
         try {
             progress.animateTo(1f, spec)
+            isArriving = false
         } finally {
             OpenChatTrace.endStep(OpenChatTrace.ENTER)
         }

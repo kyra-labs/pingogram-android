@@ -8,11 +8,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
-import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.PasscodeRepository
+import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
+import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,11 +60,15 @@ data class LockedChatRow(
     val unreadCount: Int,
 )
 
-/** The picker of chats to lock: the [query] and the chats it finds, those picked [LockedChatCandidate.selected]. */
+/**
+ * The picker of chats to lock: the [query], the chats it finds, those picked [LockedChatCandidate.selected], and how
+ * they [load].
+ */
 @Immutable
 data class LockedChatsPickerUiState(
     val query: String,
     val candidates: ImmutableList<LockedChatCandidate>,
+    val load: OfferedChats.Load = OfferedChats.Load(),
 )
 
 @Immutable
@@ -86,6 +92,9 @@ sealed interface LockedChatsEvent {
         val query: String,
     ) : LockedChatsEvent
 
+    /** The end of the picker's chats comes near: the next page loads. */
+    data object LoadMoreChats : LockedChatsEvent
+
     data class TogglePicked(
         val chatId: Long,
     ) : LockedChatsEvent
@@ -104,8 +113,8 @@ sealed interface LockedChatsEffect {
  * Settings → Privacy and security → Locked chats (`docs/adr/0029-locked-chats.md`): the chats kept behind the passcode,
  * which only works while the passcode lock is on ([LockedChatsUiState.NoPasscode]), and only once they are opened
  * ([LockedChatsUiState.Locked] until then, [ChatLockRepository.unlocked]). Their names come from TDLib's chats, as they
- * change. "Lock a chat" opens a picker of the chat list's and the archive's chats, filtered on the device; closing it
- * locks the chats picked. Whether it is open, its query and its picks survive process death in the [SavedStateHandle].
+ * change. "Lock a chat" opens a picker of the chat list's and the archive's chats ([PickableChats]); closing it locks
+ * the chats picked. Whether it is open, its query and its picks survive process death in the [SavedStateHandle].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -116,6 +125,7 @@ class LockedChatsViewModel
         private val chatLock: ChatLockRepository,
         passcodeRepository: PasscodeRepository,
         private val chatRepository: ChatRepository,
+        searchRepository: SearchRepository,
     ) : ViewModel() {
         private val saving = MutableStateFlow(false)
         private val picker = MutableStateFlow(savedPicker())
@@ -145,14 +155,16 @@ class LockedChatsViewModel
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LockedChatsUiState.Loading)
 
+        private val pickable =
+            PickableChats(chatRepository, searchRepository, picker.map { it?.query.orEmpty() }, viewModelScope)
+
         val pickerState: StateFlow<LockedChatsPickerUiState?> =
             combine(
                 picker,
-                chatRepository.chatList(ChatListType.Main),
-                chatRepository.chatList(ChatListType.Archive),
+                pickable.offeredWith(picker.map { it?.picked }, chatLock.hiddenChatIds),
                 chatLock.lockedChatIds,
-            ) { draft, main, archive, locked ->
-                draft?.let { pickerStateOf(it, main + archive, locked) }
+            ) { draft, offered, locked ->
+                draft?.let { pickerStateOf(it, offered, locked) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
         fun onEvent(event: LockedChatsEvent) {
@@ -160,6 +172,7 @@ class LockedChatsViewModel
                 is LockedChatsEvent.Unlock -> save(setOf(event.chatId), locked = false)
                 LockedChatsEvent.OpenPicker -> openPicker()
                 is LockedChatsEvent.PickerQueryChanged -> setPicker(picker.value?.copy(query = event.query))
+                LockedChatsEvent.LoadMoreChats -> pickable.loadMore()
                 is LockedChatsEvent.TogglePicked -> setPicker(picker.value?.toggled(event.chatId))
                 LockedChatsEvent.ClosePicker -> closePicker()
             }
@@ -168,7 +181,6 @@ class LockedChatsViewModel
         private fun openPicker() {
             if (saving.value || !chatLock.unlocked.value) return
             setPicker(PickerDraft(query = "", picked = emptyList()))
-            viewModelScope.launch { chatRepository.loadChats(ChatListType.Main) }
         }
 
         private fun closePicker() {
@@ -228,20 +240,15 @@ private data class PickerDraft(
 private fun List<Chat>.toRows(): ImmutableList<LockedChatRow> =
     map { LockedChatRow(it.id, it.title, it.photo, it.unreadCount) }.toImmutableList()
 
-/** The chats that may be locked: those of [chats] not locked yet whose title matches the query. */
+/** The chats that may be locked: those [offered] not locked yet. */
 private fun pickerStateOf(
     draft: PickerDraft,
-    chats: List<Chat>,
+    offered: OfferedChats,
     locked: Set<Long>,
 ): LockedChatsPickerUiState {
-    val needle = draft.query.trim()
     val candidates =
-        chats
-            .asSequence()
-            .distinctBy { it.id }
+        offered.chats
             .filter { it.id !in locked }
-            .filter { needle.isEmpty() || it.title.contains(needle, ignoreCase = true) }
             .map { LockedChatCandidate(it.id, it.title, it.photo, selected = it.id in draft.picked) }
-            .toList()
-    return LockedChatsPickerUiState(draft.query, candidates.toImmutableList())
+    return LockedChatsPickerUiState(draft.query, candidates.toImmutableList(), offered.load)
 }

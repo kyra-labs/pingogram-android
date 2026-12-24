@@ -255,8 +255,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   leaves; any other load runs to its end once its turn has come, and not at all if every caller left before that.
   With one pane the tap pushes the conversation once that page is ready, or after `CHAT_PREFETCH_TIMEOUT` (150 ms),
   so its messages compose before the slide; beside the list it opens at once. A conversation whose messages were not
-  in memory as it opened (the timeout, a notification, a link) shows them once its enter has settled. The `openChat`
-  trace begins at the tap, before the wait, and ends when the messages are drawn, so `OpenChatBenchmark` measures both.
+  in memory as it opened (the timeout, a notification, a link) shows them once its enter has settled, over the list its
+  pane's own slide (`rememberEnterSettled`). The `openChat` trace begins at the tap, before the wait, and ends when the
+  messages are drawn, so `OpenChatBenchmark` measures both.
 - Files: `downloadFile(priority)` — 32 for visible media, 16 for prefetch, 1 for background;
   `cancelDownloadFile` when the item leaves the screen: a message's photo stops the download its image started once
   no image shows the file (`TdlibFileFetcher`, counted across rows and the media viewer), unless the user asked for
@@ -379,6 +380,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   transform to settle, the thumbnail covering the video meanwhile; only the shown page shares its bounds with its
   bubble, and the pager takes the pages' state without the toolbar's actions (`docs/audit/smoothness-audit-2026-12.md`,
   F8, F10, F11; `ViewerEnterTest`).
+- A swipe away from a video does not take its surface down in the frame the next page's goes up. A `TextureView`
+  creates its layer in its first draw and gives it up as it leaves the window, each with a call that waits for the
+  RenderThread, and the RenderThread frees the old video's buffers meanwhile. The leaving page keeps its surface,
+  showing its last frame, for at least a frame and while any of it is on screen, then composes its thumbnail
+  (`rememberPageSurface`; `MediaViewerLeavingSurfaceTest`). Not in the old viewer (`-Ppingogram.mediaFlight=old`).
 - No blur effects on media: a placeholder's minithumbnail is blurred once on its 40 px bitmap and drawn scaled up
   (`core:ui`'s `BlurredMinithumbnail`), and is not drawn under an image that has faded in. A `Modifier.blur` there
   re-rendered a layer the size of the media in every frame, under every media bubble while scrolling and on both sides

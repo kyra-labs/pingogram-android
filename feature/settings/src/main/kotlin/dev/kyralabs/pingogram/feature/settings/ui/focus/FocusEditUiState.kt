@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.FocusIcon
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
@@ -56,11 +57,12 @@ data class FocusChatCandidate(
     val selected: Boolean,
 )
 
-/** The picker of chats to also allow: its [query] and the main list's other chats it finds ([candidates]). */
+/** The picker of chats to also allow: its [query], the other chats it finds ([candidates]) and how they [load]. */
 @Immutable
 data class FocusChatPickerUiState(
     val query: String,
     val candidates: ImmutableList<FocusChatCandidate>,
+    val load: OfferedChats.Load = OfferedChats.Load(),
 ) {
     override fun toString() = "FocusChatPickerUiState(candidates=${candidates.size})"
 }
@@ -149,6 +151,9 @@ sealed interface FocusChatEvent : FocusEditEvent {
     data class Query(
         val query: String,
     ) : FocusChatEvent
+
+    /** The end of the picker's chats comes near: the next page loads. */
+    data object LoadMore : FocusChatEvent
 
     data class Toggle(
         val chatId: Long,

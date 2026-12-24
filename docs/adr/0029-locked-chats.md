@@ -55,7 +55,8 @@ The owner's answers (2026-10-25): 1 (a), 2 **(b)**, 3 yes, 4 yes, 5 not now.
 
 - **Where they show:** nowhere in the chat list, its folders or the archive, open or not; a "Locked chats" row at the
   end of the main list, and Settings → Privacy and security → "Locked chats", open their own list behind the passcode.
-  Search and the share and forward sheets leave them out until they are opened.
+  Search, the share and forward sheets, and the lists and pickers of chats in Settings leave them out until they are
+  opened.
 - **Notifications:** one "New message" notification for all of them, in the Private chats channel, without the chat's
   name, sender, text or avatar, without conversation shortcut, reply or mark-as-read actions; it alerts only for a new
   message and opens Locked chats, which ask for the passcode first (as WhatsApp's Chat Lock does).

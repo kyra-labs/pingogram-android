@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.Supergroup
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.repository.BlockListRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
@@ -50,7 +51,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Pages** of `BlockListRepository.PAGE_SIZE` load as the end of the list comes near, one at a time; the first
  *   page's failure fails the page, a later one's shows at the end of the list with "Try again".
  * - **Rows** name a user as `UserRepository` knows them now, a chat by its title; the users and chats of a page are
- *   looked up before it shows, so every row has a name.
+ *   looked up before it shows, so every row has a name. Those whose chat is locked are left out while it is
+ *   ([ChatLockRepository.hiddenChatIds]).
  * - **Unblocking** waits for TDLib, then takes the row out and offers to undo it ([BlockedUsersEffect.Unblocked]);
  *   undoing blocks again and puts the row back where it was. Telegram has it in another place then (first or last), so
  *   after an undo the next page starts that much earlier, and rows already loaded are left out of it.
@@ -63,6 +65,7 @@ class BlockedUsersViewModel
         private val userRepository: UserRepository,
         private val chatRepository: ChatRepository,
         groupRepository: GroupRepository,
+        chatLock: ChatLockRepository,
     ) : ViewModel() {
         private val list = MutableStateFlow(BlockedList())
 
@@ -76,8 +79,9 @@ class BlockedUsersViewModel
                 // Names and photos: profiles, which no one's going online changes.
                 userRepository.profiles,
                 groupRepository.supergroups,
-            ) { list, lookedUp, users, groups ->
-                list.toUiState { sender -> item(sender, lookedUp, users, groups, sender in list.unblocking) }
+                chatLock.hiddenChatIds,
+            ) { list, lookedUp, users, groups, hidden ->
+                list.toUiState(hidden) { sender -> item(sender, lookedUp, users, groups, sender in list.unblocking) }
             }.stateIn(viewModelScope, SharingStarted.Eagerly, BlockedUsersUiState.Loading)
 
         private val effectChannel = Channel<BlockedUsersEffect>(Channel.BUFFERED)
@@ -245,7 +249,11 @@ private data class BlockedList(
     val endReached: Boolean = false,
     val unblocking: PersistentSet<MessageSender> = persistentSetOf(),
 ) {
-    fun toUiState(item: (MessageSender) -> BlockedSenderItem): BlockedUsersUiState =
+    /** The page without the chats [hidden] now, and the users they are with; loading until those are known. */
+    fun toUiState(
+        hidden: Set<Long>?,
+        item: (MessageSender) -> BlockedSenderItem,
+    ): BlockedUsersUiState =
         when (first) {
             FirstPage.Loading -> {
                 BlockedUsersUiState.Loading
@@ -256,12 +264,15 @@ private data class BlockedList(
             }
 
             FirstPage.Loaded -> {
-                if (senders.isEmpty() && endReached) {
+                val shown = senders.filterNot { it.id in hidden.orEmpty() }
+                if (hidden == null) {
+                    BlockedUsersUiState.Loading
+                } else if (shown.isEmpty() && endReached) {
                     BlockedUsersUiState.Empty
                 } else {
                     BlockedUsersUiState.Content(
-                        items = senders.map(item).toImmutableList(),
-                        totalCount = totalCount,
+                        items = shown.map(item).toImmutableList(),
+                        totalCount = totalCount - (senders.size - shown.size),
                         more =
                             when {
                                 endReached -> MoreBlockedSenders.None
@@ -274,6 +285,14 @@ private data class BlockedList(
             }
         }
 }
+
+/** The sender's chat: a private chat has its user's id. */
+private val MessageSender.id: Long
+    get() =
+        when (this) {
+            is MessageSender.User -> userId
+            is MessageSender.Chat -> chatId
+        }
 
 private sealed interface FirstPage {
     data object Loading : FirstPage
