@@ -125,6 +125,8 @@
     <string name="chat_reactions_more">+%1$d</string>
     <!-- Under a bubble whose message could not be sent; tapping it sends the message again. -->
     <string name="chat_not_sent_retry">Not sent · Tap to retry</string>
+    <!-- Under a bubble whose message could not be sent and may be sent again only later. %1$s is the time left, "45 seconds" or "2 minutes". -->
+    <string name="chat_not_sent_wait">Not sent · Retry in %1$s</string>
     <!-- Under a bubble whose message could not be sent and cannot be sent again. -->
     <string name="chat_not_sent">Not sent</string>
 
@@ -142,6 +144,8 @@
     <string name="chat_bubble_spoiler">spoiler</string>
     <string name="chat_status_pending">sending</string>
     <string name="chat_status_failed">not sent</string>
+    <!-- Screen readers: the state of an outgoing message that may be sent again only later. %1$s is the time left, "45 seconds" or "2 minutes". -->
+    <string name="chat_status_failed_wait">not sent, retry in %1$s</string>
     <string name="chat_status_sent">sent</string>
     <string name="chat_status_read">read</string>
     <string name="chat_reaction_custom_emoji">custom emoji</string>

@@ -2,7 +2,7 @@ package dev.kyralabs.pingogram.core.domain.model
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import kotlinx.collections.immutable.ImmutableList
-import kotlin.time.Duration
+import kotlin.time.ComparableTimeMark
 
 /**
  * A message in a chat, for the conversation screen and the chat list preview (`REQUIREMENTS.md` FR-C1–C4). Plain data,
@@ -69,14 +69,17 @@ sealed interface SendingState {
     data object Pending : SendingState
 
     /**
-     * Sending failed because of [error]. If [canRetry], the message can be sent again, after [retryAfter] when that is
-     * not null; it counts from when this state was received.
+     * Sending failed because of [error]. If [canRetry], the message can be sent again, from [retryAt] on when that is
+     * not null: Telegram refuses it earlier. The moment is on a clock that keeps running while the device sleeps.
      */
     data class Failed(
         val error: DomainError,
         val canRetry: Boolean,
-        val retryAfter: Duration?,
-    ) : SendingState
+        val retryAt: ComparableTimeMark?,
+    ) : SendingState {
+        /** Whether the message can be sent again at this moment. */
+        val canRetryNow: Boolean get() = canRetry && retryAt?.hasPassedNow() != false
+    }
 }
 
 /** What a message replies to. */

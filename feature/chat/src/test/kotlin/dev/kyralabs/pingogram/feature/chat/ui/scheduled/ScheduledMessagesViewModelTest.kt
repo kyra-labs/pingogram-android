@@ -53,6 +53,8 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
 import java.util.Locale
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /**
  * The list of scheduled messages of [ScheduledMessagesViewModel] (`REQUIREMENTS.md` FR-C5): the bubbles under their
@@ -209,6 +211,19 @@ class ScheduledMessagesViewModelTest {
 
             assertEquals(OutgoingStatus.Failed, viewModel.bubbles.single().status)
             assertEquals(false, viewModel.bubbles.single().canResend)
+        }
+
+    @Test
+    fun `a failed scheduled message counts down to no retry it does not offer`() =
+        runTest {
+            val later = TestTimeSource().markNow() + 45.seconds
+            val message = mine(11).copy(sendingState = SendingState.Failed(DomainError.Network, true, later))
+            scheduled.setScheduled(
+                PRIVATE_CHAT,
+                ScheduledMessage(message, MessageSchedule.At(TODAY_EVENING.epochSecond)),
+            )
+
+            assertEquals(null, viewModel().bubbles.single().resendWait)
         }
 
     @Test

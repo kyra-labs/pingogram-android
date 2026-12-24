@@ -27,6 +27,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
+import kotlin.time.ComparableTimeMark
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
 
 // What one item of the conversation shows (REQUIREMENTS.md FR-C2–C4), from its ItemInputs alone.
@@ -80,6 +81,7 @@ private fun ItemInputs.toBubble(content: MessageContent): ChatItem.Bubble {
         status = status(newest),
         showsTime = !position.joinsNext || timeShown,
         canResend = (album.ifEmpty { listOf(message) }).any { it.canResend },
+        resendWait = (album.ifEmpty { listOf(message) }).mapNotNull { it.resendAt }.maxOrNull()?.let(::ResendWait),
         senderUserId = (message.sender as? MessageSender.User)?.userId?.takeIf { showsSender },
         forwardedFrom = message.forwardInfo?.takeUnless { message.isFromItsChannel }?.let(::forwardedFrom),
         reply = reply?.let { toQuote(it) },
@@ -156,6 +158,10 @@ private fun ItemInputs.status(message: Message): OutgoingStatus? =
 
 /** Sending failed, and TDLib can send it again. */
 private val Message.canResend: Boolean get() = (sendingState as? SendingState.Failed)?.canRetry == true
+
+/** From when a failed message that can be sent again may be. */
+private val Message.resendAt: ComparableTimeMark?
+    get() = (sendingState as? SendingState.Failed)?.takeIf { it.canRetry }?.retryAt
 
 /** "Forwarded from X": a user's full name, a chat's title with the author's signature, or a hidden user's name. */
 private fun ItemInputs.forwardedFrom(info: ForwardInfo): UiText {

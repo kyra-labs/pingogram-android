@@ -9,6 +9,7 @@ internal class ChatPreviewStates : PreviewParameterProvider<ChatUiState> {
         with(ChatPreviewData) {
             sequenceOf(
                 privateChat,
+                resendWaiting,
                 groupChat,
                 PinnedPreviewData.privateWithPin,
                 PinnedPreviewData.groupWithPins,

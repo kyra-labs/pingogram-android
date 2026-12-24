@@ -30,6 +30,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.OutgoingStatus
 import dev.kyralabs.pingogram.feature.chat.ui.ReactionChip
 import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyQuote
+import dev.kyralabs.pingogram.feature.chat.ui.ResendWait
 import dev.kyralabs.pingogram.feature.chat.ui.SenderAvatar
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
 import dev.kyralabs.pingogram.feature.chat.ui.attach.MessageUpload
@@ -42,6 +43,9 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentList
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -164,6 +168,10 @@ internal object ChatPreviewData {
                 ),
             unreadCount = 2,
         )
+
+    /** [privateChat] with a failed message Telegram refuses to send again for 45 seconds, on a clock that stands. */
+    val resendWaiting =
+        privateChat.copy(content = waitingToResend(privateChat.content, TestTimeSource().markNow() + 45.seconds))
 
     val groupChat =
         ChatUiState(
@@ -706,6 +714,23 @@ internal object ChatPreviewData {
             isEmojiOnly = isEmojiOnly,
         )
     }
+}
+
+/** [content] with its failed bubbles waiting until [deadline]. */
+private fun waitingToResend(
+    content: ChatContent,
+    deadline: ComparableTimeMark,
+): ChatContent {
+    val loaded = content as ChatContent.Content
+    val items =
+        loaded.items.map { item ->
+            if (item is ChatItem.Bubble && item.status == OutgoingStatus.Failed) {
+                item.copy(resendWait = ResendWait(deadline))
+            } else {
+                item
+            }
+        }
+    return loaded.copy(items = items.toImmutableList())
 }
 
 /** A name as the mappers put it into a string: isolated (`bidiIsolated`). */

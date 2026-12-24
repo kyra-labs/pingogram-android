@@ -357,7 +357,7 @@ class ChatMessageActionsTest : ChatViewModelHarness() {
         @Test
         fun `a failed message offers sending it again first`() =
             runViewModelTest {
-                val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAfter = null)
+                val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAt = null)
                 val viewModel = privateChat(mine = outgoing(1, sendingState = failed))
 
                 send(viewModel, ChatEvent.ShowMessageActions(1))
@@ -368,7 +368,7 @@ class ChatMessageActionsTest : ChatViewModelHarness() {
         @Test
         fun `a failed message TDLib cannot send again is not offered for it`() =
             runViewModelTest {
-                val failed = SendingState.Failed(DomainError.Network, canRetry = false, retryAfter = null)
+                val failed = SendingState.Failed(DomainError.Network, canRetry = false, retryAt = null)
                 val viewModel = privateChat(mine = outgoing(1, sendingState = failed))
 
                 send(viewModel, ChatEvent.ShowMessageActions(1))
@@ -926,7 +926,7 @@ class ChatMessageActionsTest : ChatViewModelHarness() {
         @Test
         fun `a failed message is sent again`() =
             runViewModelTest {
-                val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAfter = null)
+                val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAt = null)
                 val viewModel = privateChat(mine = outgoing(1, sendingState = failed))
 
                 send(viewModel, ChatEvent.Resend(1))

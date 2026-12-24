@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SendFailuresTest : ChatViewModelHarness() {
-    private val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAfter = null)
+    private val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAt = null)
 
     @Test
     fun `a message being sent that fails is a failure`() {

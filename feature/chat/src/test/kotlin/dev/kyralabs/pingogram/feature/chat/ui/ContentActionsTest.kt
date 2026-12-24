@@ -11,6 +11,8 @@ import kotlinx.collections.immutable.toImmutableList
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /** What screen readers can do with a bubble's content, which they hear as one with the bubble. */
 class ContentActionsTest {
@@ -54,6 +56,21 @@ class ContentActionsTest {
             forwardSourceAction(bubble(photo).copy(forwardSource = source)),
         )
         assertEquals(null, forwardSourceAction(bubble(photo)))
+    }
+
+    @Test
+    fun `a failed message is sent again through a custom action, not while it must wait`() {
+        val failed = bubble(ContentPreviewData.photo(minithumbnail = null)).copy(status = OutgoingStatus.Failed)
+        val time = TestTimeSource()
+        val waiting = failed.copy(resendWait = ResendWait(time.markNow() + 45.seconds))
+        val resend = ContentAction(R.string.message_action_resend, ChatEvent.Resend(MESSAGE))
+
+        fun actions(bubble: ChatItem.Bubble) = messageShortcuts(bubble, MessageShortcuts())
+
+        assertTrue(resend in actions(failed))
+        assertTrue(resend !in actions(waiting))
+        time += 45.seconds
+        assertTrue(resend in actions(waiting))
     }
 
     @Test

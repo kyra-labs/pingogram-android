@@ -149,7 +149,13 @@ internal fun BubbleStack(
                 isOutgoing = bubble.isOutgoing,
                 modifier = stackModifier,
                 bubble = { withBadges(Modifier) },
-                footer = { NotSentLabel(bubble.canResend, onRetry = { onEvent(ChatEvent.Resend(bubble.id)) }) },
+                footer = {
+                    NotSentLabel(
+                        bubble.canResend,
+                        bubble.resendWait,
+                        onRetry = { onEvent(ChatEvent.Resend(bubble.id)) },
+                    )
+                },
             )
         }
 
