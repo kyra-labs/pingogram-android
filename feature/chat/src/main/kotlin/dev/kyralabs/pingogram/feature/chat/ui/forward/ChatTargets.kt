@@ -16,6 +16,7 @@ import dev.kyralabs.pingogram.core.domain.repository.LocalNameChats
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.shownName
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
 import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import dev.kyralabs.pingogram.core.ui.R
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
@@ -28,15 +29,18 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -71,17 +75,25 @@ internal class ChatTargets(
             named = { text -> localNameChats.matching(text, Locale.getDefault()) },
         )
 
+    /** How many targets the list shows without a query, and how many it had when the sheet last asked for more. */
+    @Volatile private var shownCount = 0
+
+    @Volatile private var askedAtCount = 0
+
     /** What the search field holds now; it is searched once it has not changed for [DEBOUNCE_MILLIS]. */
     fun setQuery(text: String) {
         query.value = text
     }
 
     /**
-     * Loads the next page of the main chat list, one at a time, until TDLib has no more; not while a query shows
-     * search results, which come whole.
+     * Loads pages of the main chat list, one at a time, until the list has more targets than now or TDLib has no more;
+     * not while a query shows search results, which come whole. A sheet asks as its list grows or scrolls, so going
+     * past the pages that add nothing to it is done here ([loadingOn]), as is the first page of an empty sheet.
      */
     fun loadMore() {
-        if (query.value.isBlank()) pickable.loadMore()
+        if (query.value.isNotBlank()) return
+        askedAtCount = shownCount
+        pickable.loadMore()
     }
 
     /**
@@ -109,16 +121,37 @@ internal class ChatTargets(
             combine(found, preferences.hidden) { found, hidden ->
                 if (hidden.isEmpty()) found else found.copy(chats = found.chats.filterNot { it.id in hidden })
             }
-        return combine(shown, people) { found, people ->
-            val targets = people.targetsOf(found.chats, canReceive)
-            TargetList(
-                targets = targets,
-                isSearching = found.load.isSearch,
-                isLoading = targets.isEmpty() && found.load.isLoading,
-                error = found.load.error,
-            )
-        }
+        return combine(shown, people) { found, people -> found.load to people.targetsOf(found.chats, canReceive) }
+            .loadingOn()
     }
+
+    /**
+     * The lists the sheet shows, the next page asked for while the targets are no more than it asked at, also before it
+     * left the screen: once per page, so that one that failed is not asked for over and over, and [SETTLE_MILLIS] after
+     * its answer, as TDLib's chats come apart from it.
+     */
+    private fun Flow<Pair<OfferedChats.Load, ImmutableList<ForwardTarget>>>.loadingOn(): Flow<TargetList> =
+        flow {
+            var askedAfterPages = -1
+            val lists =
+                transformLatest { (load, targets) ->
+                    if (!load.isSearch) {
+                        shownCount = targets.size
+                        if (askedAtCount > targets.size) askedAtCount = targets.size
+                    }
+                    val isIdle = !load.isSearch && !load.isLoading && load.pages != askedAfterPages
+                    val needsMore = isIdle && targets.size <= askedAtCount
+                    val isLoading = targets.isEmpty() && (load.isLoading || needsMore)
+                    val list = TargetList(targets, load.isSearch, isLoading, load.error)
+                    emit(list)
+                    if (needsMore) {
+                        delay(SETTLE_MILLIS)
+                        askedAfterPages = load.pages
+                        if (!pickable.loadMore()) emit(list.copy(isLoading = false))
+                    }
+                }
+            emitAll(lists)
+        }
 
     /**
      * Saved Messages, then the chats the user chose to show first (Settings → Appearance → Chats → "Chats shown
@@ -247,6 +280,9 @@ internal class ChatTargets(
     internal companion object {
         /** How long the query must stay unchanged before it is searched. */
         const val DEBOUNCE_MILLIS = PickableChats.DEBOUNCE_MILLIS
+
+        /** How long the chats must stay unchanged after a page before the next one is asked for in its place. */
+        const val SETTLE_MILLIS = 100L
     }
 }
 

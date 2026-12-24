@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.runningFold
@@ -44,13 +45,15 @@ class PickableChats(
 ) {
     private val paging = MutableStateFlow(Paging())
 
-    /** Loads the next page, one at a time, until TDLib has no more of any list. */
-    fun loadMore() {
-        val current = paging.value
-        if (current.isLoading || current.list > lists.lastIndex) return
-        paging.value = current.copy(isLoading = true, error = null)
+    /** Loads the next page, one at a time, until TDLib has no more of any list; whether one loads now. */
+    fun loadMore(): Boolean {
+        val before =
+            paging.getAndUpdate {
+                if (it.isLoading || it.list > lists.lastIndex) it else it.copy(isLoading = true, error = null)
+            }
+        if (before.isLoading || before.list > lists.lastIndex) return before.isLoading
         scope.launch {
-            var loaded = chats.loadChats(lists[current.list])
+            var loaded = chats.loadChats(lists[before.list])
             // A complete list gives way to the first page of the next one.
             while ((loaded as? Outcome.Success)?.value == false) {
                 val next = paging.value.list + 1
@@ -62,6 +65,7 @@ class PickableChats(
             val error = (loaded as? Outcome.Failure)?.error
             paging.update { it.copy(isLoading = false, pages = it.pages + pages, error = error) }
         }
+        return true
     }
 
     /**

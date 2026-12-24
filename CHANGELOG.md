@@ -87,6 +87,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
   a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
   couldn't offer a second.
+- Forwarding, sharing and other places where you choose a chat to send to go on loading until there's a chat you can
+  choose; before, the list could stop early or say there are no chats when you can't write in the next ones.
 - Choosing chats for a chat folder, to lock, to allow in a Focus profile or as a privacy exception shows all of them as
   you scroll, archived ones too, and the search finds every chat; before, older and archived chats were missing. "Chats
   shown first" offers your whole chat list too.

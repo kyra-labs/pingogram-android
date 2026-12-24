@@ -1420,7 +1420,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   time (`loadMore`, asked by `core:ui`'s `LoadMoreEffect` as the end comes near; of several lists, one after the other,
   so that no page is put above the user), or what `SearchRepository.searchChats` finds for a query, loaded or not.
   `feature:chat`'s `ChatTargets` builds the forward and share sheets on it, with Saved Messages, the chats shown first,
-  names on this phone and who may receive.
+  names on this phone and who may receive. It goes past the pages that add nothing to the sheet by itself, since a list
+  that does not grow never asks for the next one.
   The pickers in Settings take `offeredWith`: the user's own chats, locked ones only while they are open, those picked
   always among them, their page loaded or not.
   It keeps what a search finds by the lists TDLib says a chat is in now (`Chat.lists`), not as it was found: TDLib
