@@ -22,37 +22,42 @@ import kotlinx.coroutines.flow.map
 /**
  * Reports whether [listState] shows its oldest entry, or one within [LOAD_MORE_THRESHOLD] of it
  * ([ChatEvent.NearOldestChanged]), and the same for its newest one ([ChatEvent.NearNewestChanged]): on every change,
- * read from the layout, and false for both once the list leaves the screen.
+ * read from the layout with the load that layout shows ([MessageJumpState.laidOutLoad]), so also after a page that
+ * leaves the list as it was, and false for both once the list leaves the screen.
  */
 @Composable
 internal fun ReportNearEnds(
     listState: LazyListState,
+    jumpState: MessageJumpState,
     onEvent: (ChatEvent) -> Unit,
 ) {
     val currentOnEvent by rememberUpdatedState(onEvent)
-    LaunchedEffect(listState) {
+    LaunchedEffect(listState, jumpState) {
         try {
             snapshotFlow {
                 val layout = listState.layoutInfo
+                val count = layout.totalItemsCount
                 val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
-                layout.totalItemsCount > 0 && lastVisible >= layout.totalItemsCount - 1 - LOAD_MORE_THRESHOLD
+                val isNear = count > 0 && lastVisible >= count - 1 - LOAD_MORE_THRESHOLD
+                ChatEvent.NearOldestChanged(isNear, jumpState.laidOutLoad)
             }.distinctUntilChanged()
-                .collect { currentOnEvent(ChatEvent.NearOldestChanged(it)) }
+                .collect { currentOnEvent(it) }
         } finally {
             // Leaving the screen, or the list.
-            currentOnEvent(ChatEvent.NearOldestChanged(false))
+            currentOnEvent(ChatEvent.NearOldestChanged(false, jumpState.laidOutLoad))
         }
     }
-    LaunchedEffect(listState) {
+    LaunchedEffect(listState, jumpState) {
         try {
             snapshotFlow {
                 val layout = listState.layoutInfo
                 val firstVisible = layout.visibleItemsInfo.firstOrNull()?.index ?: Int.MAX_VALUE
-                layout.totalItemsCount > 0 && firstVisible <= LOAD_MORE_THRESHOLD
+                val isNear = layout.totalItemsCount > 0 && firstVisible <= LOAD_MORE_THRESHOLD
+                ChatEvent.NearNewestChanged(isNear, jumpState.laidOutLoad)
             }.distinctUntilChanged()
-                .collect { currentOnEvent(ChatEvent.NearNewestChanged(it)) }
+                .collect { currentOnEvent(it) }
         } finally {
-            currentOnEvent(ChatEvent.NearNewestChanged(false))
+            currentOnEvent(ChatEvent.NearNewestChanged(false, jumpState.laidOutLoad))
         }
     }
 }

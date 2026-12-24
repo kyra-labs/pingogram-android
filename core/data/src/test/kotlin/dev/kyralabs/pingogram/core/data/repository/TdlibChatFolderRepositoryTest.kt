@@ -196,6 +196,38 @@ class TdlibChatFolderRepositoryTest {
         }
 
     @Test
+    fun `the folders that can take a chat leave out the main list and the archive`() =
+        runTest {
+            val lists = arrayOf(TdApi.ChatListArchive(), TdApi.ChatListFolder(3), TdApi.ChatListFolder(5))
+            client.on(TdApi.GetChatListsToAddChat::class, TdResult.Success(TdApi.ChatLists(lists)))
+
+            assertEquals(Outcome.Success(setOf(3, 5)), repository.foldersToAdd(10))
+            assertEquals(10, client.sentOf<TdApi.GetChatListsToAddChat>().single().chatId)
+        }
+
+    @Test
+    fun `adds a chat to a folder`() =
+        runTest {
+            client.on(TdApi.AddChatToList::class, TdResult.Success(TdApi.Ok()))
+
+            assertEquals(Outcome.Success(Unit), repository.addChat(3, 10))
+            val request = client.sentOf<TdApi.AddChatToList>().single()
+            assertEquals(10, request.chatId)
+            assertEquals(3, (request.chatList as TdApi.ChatListFolder).chatFolderId)
+        }
+
+    @Test
+    fun `a full folder takes no chat, whichever of its limits TDLib names`() =
+        runTest {
+            listOf("included", "pinned").forEach { kind ->
+                val limit = TdError(400, "The maximum number of $kind chats exceeded")
+                client.on(TdApi.AddChatToList::class, TdResult.Failure(limit))
+
+                assertEquals(Outcome.Failure(DomainError.ChatFolderFull), repository.addChat(3, 10))
+            }
+        }
+
+    @Test
     fun `an expired folder invite link fails as an invalid link`() =
         runTest {
             client.on(TdApi.CheckChatFolderInviteLink::class, TdResult.Failure(TdError(400, "INVITE_SLUG_EXPIRED")))

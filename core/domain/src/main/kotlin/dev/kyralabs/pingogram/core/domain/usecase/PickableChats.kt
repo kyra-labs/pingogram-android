@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.domain.usecase
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import kotlinx.coroutines.CoroutineScope
@@ -10,14 +11,17 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -33,7 +37,7 @@ class PickableChats(
     private val search: SearchRepository,
     private val query: Flow<String>,
     private val scope: CoroutineScope,
-    private val lists: List<ChatListType>,
+    private val lists: List<ChatListType> = listOf(ChatListType.Main, ChatListType.Archive),
     private val named: suspend (query: String) -> List<Chat> = { emptyList() },
 ) {
     private val paging = MutableStateFlow(Paging())
@@ -51,7 +55,9 @@ class PickableChats(
                 paging.update { it.copy(list = next) }
                 loaded = lists.getOrNull(next)?.let { chats.loadChats(it) } ?: break
             }
-            paging.update { it.copy(isLoading = false) }
+            // A failed page counts for none: the list asks again as it scrolls, not over and over.
+            val pages = if (loaded is Outcome.Success) 1 else 0
+            paging.update { it.copy(isLoading = false, pages = it.pages + pages) }
         }
     }
 
@@ -71,6 +77,36 @@ class PickableChats(
             .distinctUntilChanged()
             .flatMapLatest { text -> if (text.isEmpty()) browsing(browsed) else searching(text, alsoFound(text)) }
 
+    /**
+     * The chats of a picker of the lists' own chats while it is open; none while [picked] is null, as it is closed. The
+     * chats picked since it opened come first while their page is not loaded, so they always show, unpicked ones too.
+     * A query finds only chats of the lists and those. The chats [hidden] now, the locked ones
+     * ([ChatLockRepository.hiddenChatIds]), are never among them, picked or not; until they are known, nothing is
+     * offered.
+     */
+    fun offeredWith(
+        picked: Flow<Collection<Long>?>,
+        hidden: Flow<Set<Long>?>,
+    ): Flow<OfferedChats> =
+        picked.map { it != null }.distinctUntilChanged().flatMapLatest { isOpen ->
+            if (isOpen) {
+                combine(offered().flatMapLatest(::current), known(picked.filterNotNull())) { offered, known ->
+                    val ids = known.mapTo(HashSet()) { it.id }
+                    if (offered.load.isSearch) {
+                        offered.copy(chats = offered.chats.filter { it.id in ids || isListed(it) })
+                    } else {
+                        val listed = offered.chats.mapTo(HashSet()) { it.id }
+                        offered.copy(chats = known.filter { it.id !in listed } + offered.chats)
+                    }
+                }.combine(hidden.filterNotNull()) { offered, hidden ->
+                    // Last, so that nothing else can bring a locked chat back.
+                    offered.copy(chats = offered.chats.filterNot { it.id in hidden })
+                }.onStart { emit(OfferedChats(load = OfferedChats.Load(isLoading = true))) }
+            } else {
+                flowOf(OfferedChats())
+            }
+        }
+
     /** The lists' chats; a list's once the ones before it are complete, so that no page is put above the user. */
     private fun listed(): Flow<List<Chat>> =
         paging.map { minOf(it.list, lists.lastIndex) }.distinctUntilChanged().flatMapLatest { last ->
@@ -81,7 +117,7 @@ class PickableChats(
 
     private fun browsing(browsed: Flow<List<Chat>>): Flow<OfferedChats> =
         combine(browsed, paging) { chats, paging ->
-            OfferedChats(chats, OfferedChats.Load(isLoading = paging.isLoading))
+            OfferedChats(chats, OfferedChats.Load(isLoading = paging.isLoading, pages = paging.pages))
         }
 
     private fun searching(
@@ -94,10 +130,35 @@ class PickableChats(
             OfferedChats(found.distinctBy { it.id }, OfferedChats.Load(isSearch = true, error = error))
         }.onStart { emit(OfferedChats(load = OfferedChats.Load(isSearch = true, isLoading = true))) }
 
-    /** Which of the lists loads now (past the last once all are complete), and whether a page does. */
+    /**
+     * What a search found, as TDLib knows it now: a chat only the server found is in no list at first, as TDLib asks
+     * for its place after it answered the search.
+     */
+    private fun current(offered: OfferedChats): Flow<OfferedChats> =
+        if (offered.load.isSearch) {
+            chats.chats(offered.chats.mapTo(HashSet()) { it.id }).map { now ->
+                offered.copy(chats = offered.chats.map { now[it.id] ?: it })
+            }
+        } else {
+            flowOf(offered)
+        }
+
+    /** The chats that were among [ids] at any time, in that order, asked for where TDLib has not announced them. */
+    private fun known(ids: Flow<Collection<Long>>): Flow<List<Chat>> =
+        ids.runningFold(emptySet<Long>()) { seen, now -> seen + now }.distinctUntilChanged().flatMapLatest { seen ->
+            channelFlow {
+                launch { seen.forEach { chats.getChat(it) } }
+                chats.chats(seen).collect { known -> send(seen.mapNotNull(known::get)) }
+            }
+        }
+
+    private fun isListed(chat: Chat) = lists.any { it in chat.lists || chat.positionIn(it) != null }
+
+    /** Which of the lists loads now (past the last once all are complete), whether a page does, and how many did. */
     private data class Paging(
         val list: Int = 0,
         val isLoading: Boolean = false,
+        val pages: Int = 0,
     )
 
     companion object {

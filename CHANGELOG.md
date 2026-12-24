@@ -63,16 +63,21 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   sticker's set opens from the menu.
 - Tapping quickly through the search results in a chat shows the last one sooner: the messages around each result you
   skipped no longer load first.
+- After a jump to an older message, from a reply, a search result or a pinned message, the chat stays at that message
+  while the ones around it load, and newer messages load as you scroll back down; at times it moved on to much older
+  ones, or stopped short of the newer ones.
 - A group with topics no longer keeps an unread count after you've read all its topics, in the chat list, folder tabs,
   widgets and notifications. If a group already shows one, open it once and the count goes away.
 - The media viewer no longer stutters shortly after opening, or while you page back through a chat's media, when
   older photos and videos load.
 - Swiping from a video to the next item in the media viewer no longer hitches as the finger lifts.
+- An archived chat added to a folder, here or on another device, now shows in the folder's tab, and the folder's other
+  chats stay in place; before, the tab could stay empty until you restarted the app.
 - When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
   a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
   couldn't offer a second.
-- An archived chat added to a folder, here or on another device, now shows in the folder's tab, and the folder's other
-  chats stay in place; before, the tab could stay empty until you restarted the app.
+- Choosing a chat folder's chats shows all of them as you scroll, archived ones too, and its search finds every chat;
+  before, older and archived chats were missing.
 
 ## [2.8.0] - 2026-12-19
 

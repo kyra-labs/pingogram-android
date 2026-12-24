@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
@@ -41,7 +44,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.component.LoadMoreEffect
+import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -51,6 +57,30 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // The parts of the sheets that pick chats or people (a folder's chats, a privacy setting's exceptions): a title, the
 // search bar's field, headers, toggleable rows with avatars, and "Done".
+
+/** A picker's list, which asks for the next page of its chats ([onLoadMore]) as its end comes near. */
+@Composable
+internal fun PickerList(
+    load: OfferedChats.Load,
+    onLoadMore: () -> Unit,
+    content: LazyListScope.() -> Unit,
+) {
+    val state = rememberLazyListState()
+    LoadMoreEffect(state, enabled = !load.isSearch, pages = load.pages, onLoadMore = onLoadMore)
+    LazyColumn(Modifier.fillMaxWidth(), state, content = content)
+}
+
+/** In place of a picker's chats while it has none: why the search failed or that there are none, once they loaded. */
+@Composable
+internal fun PickerNoChats(load: OfferedChats.Load) {
+    if (load.isLoading) return
+    Text(
+        text = load.error?.let { errorText(it) } ?: stringResource(R.string.settings_chat_folder_picker_no_results),
+        modifier = Modifier.padding(horizontal = MaterialTheme.spacing.large),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
 
 /** A picker's title in `titleLargeEmphasized`, a heading for screen readers. */
 @Composable
