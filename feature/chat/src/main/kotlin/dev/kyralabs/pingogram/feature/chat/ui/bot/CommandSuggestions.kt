@@ -51,16 +51,18 @@ import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.theme.composerBarColor
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.composer.BotInput
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerCard
 import dev.kyralabs.pingogram.feature.chat.ui.preview.BotPreviewData
 
 /**
  * The commands suggested while one is typed (`docs/DESIGN_SYSTEM.md` §6 "Bot command suggestions"), above the composer
  * next to the field they complete: one group of segmented list items ([SegmentedListItem], `SegmentedGap` apart,
- * `large` outer corners) on `surfaceContainer`, the pill's color, inset `spacing.small` from the sides as the pill is,
+ * `large` outer corners) in the color of the card they sit on ([ComposerCard]), inset `spacing.small` in it,
  * at most `sizes.inputPanelHeight` (about four rows) or a third of the window tall, scrolling beyond. Each row shows
  * the command with the typed part highlighted ([CommandText]), what it does on one line, in a group its bot's avatar,
  * and the insert button: [bots]' suggestions, none while not [enabled] (recording). A tap sends the command
@@ -109,7 +111,7 @@ internal fun CommandSuggestionList(
     val listState = rememberLazyListState()
     LaunchedEffect(highlighted) { if (highlighted >= 0) listState.animateScrollToItem(highlighted) }
     val title = suggestionsTitle(commands.size, snippets.size)
-    val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    val colors = ListItemDefaults.segmentedColors(containerColor = composerBarColor())
     val motion = rememberItemMotion()
     LazyColumn(
         state = listState,
@@ -117,7 +119,7 @@ internal fun CommandSuggestionList(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxSuggestionsHeight())
-                .padding(start = spacing.small, top = spacing.small, end = spacing.small)
+                .padding(spacing.small)
                 .semantics { paneTitle = title }
                 .testTag(SUGGESTIONS_TEST_TAG),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),

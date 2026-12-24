@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -33,9 +34,9 @@ import kotlinx.collections.immutable.ImmutableList
 /**
  * The emoji suggested for the word typed after a ":" ([EmojiSuggestionState]), above the composer as the sticker
  * suggestions show ([StickerSuggestionsArea]): a row of the panel's emoji cells ([EmojiCell], `sizes.panelEmoji`) on
- * `surfaceContainer` with `large` corners, inset `spacing.small`, scrolling sideways, growing in and shrinking away on
- * the motion scheme's springs. A tap puts the emoji in place of the ":" word ([onPick]). Screen readers hear a pane,
- * "Emoji suggestions", and each emoji's name. Nothing while [enabled] is false (recording).
+ * the same card, inset `spacing.small`, scrolling sideways, growing in and shrinking away on the motion scheme's
+ * springs. A tap puts the emoji in place of the ":" word ([onPick]). Screen readers hear a pane, "Emoji suggestions",
+ * and each emoji's name. Nothing while [enabled] is false (recording).
  */
 @Composable
 internal fun EmojiSuggestionsArea(
@@ -61,11 +62,10 @@ internal fun EmojiSuggestionsArea(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = MaterialTheme.spacing.small)
-                    .padding(top = MaterialTheme.spacing.small)
+                    .padding(MaterialTheme.spacing.small)
                     .semantics { paneTitle = title },
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = Color.Transparent,
         ) {
             LazyRow(
                 contentPadding = PaddingValues(MaterialTheme.spacing.extraSmall),

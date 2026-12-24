@@ -33,19 +33,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpSize
+import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotMenuButton
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
-// The buttons of the composer: sending, with its menu of other ways to send, saving an edit, and those in the pill.
+// The buttons of the composer: sending, with its menu of other ways to send, and saving an edit.
 
 /**
- * The send button, the composer's 56 dp round button (`IconButtonDefaults.mediumContainerSize`, `primary`,
- * `docs/DESIGN_SYSTEM.md` §6 Composer): a tap sends, a long press (with its haptic) opens the menu of other
- * ways to send below it (without sound, or with sound while messages go silently by default, [onSendSound]; at a
- * time, where [canSchedule]; as a post suggested to a channel, where [onSuggestPost] is given), which screen readers
- * reach as the button's custom actions. Its shape morphs while pressed.
+ * The send button, a round `primary` button (`docs/DESIGN_SYSTEM.md` §6 Composer) of [size]: 56 dp in the sheets
+ * (`IconButtonDefaults.mediumContainerSize`), `sizes.composerAction` (48 dp) in the composer's bar. A tap sends, a long
+ * press (with its haptic) opens the menu of other ways to send below it (without sound, or with sound while messages
+ * go silently by default, [onSendSound]; at a time, where [canSchedule]; as a post suggested to a channel, where
+ * [onSuggestPost] is given), which screen readers reach as the button's custom actions. Its shape morphs while pressed.
  * Not [enabled], it is disabled, e.g. while picked files are being prepared.
  */
 @Composable
@@ -56,6 +58,7 @@ internal fun SendButton(
     onSchedule: () -> Unit,
     enabled: Boolean = true,
     onSuggestPost: (() -> Unit)? = null,
+    size: DpSize = IconButtonDefaults.mediumContainerSize(),
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -73,12 +76,12 @@ internal fun SendButton(
             onClick = onSend,
             modifier =
                 Modifier
-                    .size(IconButtonDefaults.mediumContainerSize())
+                    .size(size)
                     .testTag(SEND_BUTTON_TEST_TAG)
                     .longPress(enabled, openMenu)
                     .semantics { customActions = actions },
             enabled = enabled,
-            shapes = sendShapes(),
+            shapes = composerActionShapes(),
             colors = composerActionColors(),
         ) {
             Icon(
@@ -131,17 +134,6 @@ internal fun composerActionShapes(): IconButtonShapes =
     )
 
 /**
- * The send button's shapes: a rounded square (`IconButtonDefaults.mediumSquareShape`) beside the round microphone
- * (`docs/DESIGN_SYSTEM.md` §13.5).
- */
-@Composable
-private fun sendShapes(): IconButtonShapes =
-    IconButtonDefaults.shapes(
-        shape = IconButtonDefaults.mediumSquareShape,
-        pressedShape = IconButtonDefaults.mediumPressedShape,
-    )
-
-/**
  * Calls [onLongPress] when a press lasts the platform's long-press time while [enabled]; that press's later changes
  * are then taken in the initial pass, before the button's click sees them, so it does not also click.
  */
@@ -171,14 +163,14 @@ private fun Modifier.longPress(
 }
 
 /**
- * The button that saves an edit, in the send button's place and as large: a round filled icon button with a check, in
- * the Expressive shapes that morph as it is pressed.
+ * The button that saves an edit, in the send button's place in the bar and as large: a round filled icon button with a
+ * check, in the Expressive shapes that morph as it is pressed.
  */
 @Composable
 internal fun SaveEditButton(onSave: () -> Unit) {
     FilledIconButton(
         onClick = onSave,
-        modifier = Modifier.size(IconButtonDefaults.mediumContainerSize()),
+        modifier = Modifier.size(MaterialTheme.sizes.composerAction),
         shapes = composerActionShapes(),
         colors = composerActionColors(),
     ) {
@@ -241,12 +233,12 @@ internal fun SendOptionsMenu(
 internal const val SEND_BUTTON_TEST_TAG = "composer_send"
 
 /**
- * The composer's round button (send, save an edit, and the microphone or camera at rest): `primaryContainer` with
- * `onPrimaryContainer`, a deep container with a light icon in dark theme (owner decision 2026-11-22).
+ * The colors of the composer's round button (voice, send, save an edit): `primary` with `onPrimary`, the main action
+ * of the bar (owner decision 2026-12-24).
  */
 @Composable
 internal fun composerActionColors(): IconButtonColors =
     IconButtonDefaults.filledIconButtonColors(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
     )

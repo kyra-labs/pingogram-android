@@ -223,17 +223,14 @@ private fun ComposerEditBarPreview() {
     }
 }
 
-/** The send-as avatar, where there is one, before the pill ([content]), as the composer's row lays them out. */
+/** The send-as avatar, where there is one, first in the bar, before the field and its buttons ([content]). */
 @Composable
 internal fun ComposerPillRow(
     composer: ComposerUiState.Available,
     onSendAs: () -> Unit,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-        verticalAlignment = Alignment.Bottom,
-    ) {
+    Row(verticalAlignment = Alignment.Bottom) {
         composer.sendAs?.let { SendAsButton(it, onSendAs) }
         content()
     }

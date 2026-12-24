@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -30,20 +28,14 @@ import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -82,16 +74,16 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
+import dev.kyralabs.pingogram.feature.chat.ui.composer.composerActionColors
 import dev.kyralabs.pingogram.feature.chat.ui.composer.composerActionShapes
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The composer's microphone in the send button's place while the field is empty (`docs/DESIGN_SYSTEM.md` §6
- * Composer): the composer's 56 dp round button (`IconButtonDefaults.mediumContainerSize`) in `primaryContainer`,
- * which morphs into a wide `primary` pill while it records, its icon giving way to a
- * [LinearWavyProgressIndicator] whose waves rise and fall with the voice ([RecordingMeter.level]); locked, the pill
- * sends. Its colors cross-fade on the motion scheme's effects spring. Switched to round video messages
+ * Composer): the bar's round button (`sizes.composerAction`, 48 dp) in `primary`, Pingogram's own waveform symbol on
+ * it, which morphs into a wide pill while it records, its icon giving way to a [LinearWavyProgressIndicator] whose
+ * waves rise and fall with the voice ([RecordingMeter.level]); locked, the pill sends. Switched to round video messages
  * ([RecordModeUiState.video], `docs/adr/0032-round-video-messages.md`), it shows a camera instead of the microphone and
  * records video with the same gestures.
  *
@@ -124,11 +116,11 @@ internal fun RecordButton(
     val tooltip = rememberTooltipState()
     val scope = rememberCoroutineScope()
     val actions = rememberRecordActions(recording, mode, onEvent, onVideoEvent) { scope.launch { tooltip.show() } }
-    val uniform = IconButtonDefaults.mediumContainerSize()
+    val diameter = MaterialTheme.sizes.composerAction
     val wide = IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)
     val width =
         animateDpAsState(
-            targetValue = if (recording != null) wide.width else uniform.width,
+            targetValue = if (recording != null) wide.width else diameter,
             animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
             label = "recordButtonWidth",
         )
@@ -137,7 +129,6 @@ internal fun RecordButton(
     val input = recordInputOf(video, canSwitch = mode.canSwitch && recording == null)
     val idle = if (video) ButtonFace.Camera else ButtonFace.Mic
     val face = recording?.let { if (it.isLocked) ButtonFace.Send else ButtonFace.Level } ?: idle
-    val colors = rememberRecordButtonColors(mic = face == ButtonFace.Mic || face == ButtonFace.Camera)
     // Shown after a switch only: touch would show it on the long press that records.
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -151,22 +142,18 @@ internal fun RecordButton(
             modifier =
                 Modifier
                     .minimumInteractiveComponentSize()
-                    .animatedWidth(width, uniform.height)
-                    .recordInput(input, drag, actions, isLocked = face == ButtonFace.Send)
-                    .fadingContainer(colors, shapes.shape),
+                    .animatedWidth(width, diameter)
+                    .recordInput(input, drag, actions, isLocked = face == ButtonFace.Send),
             // A pill while it records, the press morph only while it is the microphone or camera, or sends.
             shapes = if (face == ButtonFace.Level) IconButtonShapes(shapes.shape, shapes.shape) else shapes,
-            colors = colors.button(),
+            colors = composerActionColors(),
         ) {
             Crossfade(
                 targetState = face,
                 animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                 label = "recordButtonFace",
             ) {
-                // Each face in its own content color: the crossfade carries the change.
-                CompositionLocalProvider(LocalContentColor provides colors.contentOf(it)) {
-                    RecordButtonFace(it, recording?.meter, video)
-                }
+                RecordButtonFace(it, recording?.meter, video)
             }
         }
     }
@@ -191,64 +178,6 @@ private fun recordInputOf(
     )
 }
 
-/**
- * The record button's colors (M-034): `primaryContainer` while it is the microphone or the camera ([mic]), `primary`
- * while it records, its container cross-fading on the motion scheme's default effects spring. The fade is read in the
- * draw phase ([fadingContainer]), so it recomposes nothing: the button draws its own container at rest (with its press
- * morph) and a transparent one while the fade runs, which this draws behind it in the button's resting shape instead.
- * The content takes each face's color at once ([contentOf]), as the faces crossfade.
- */
-@Stable
-private class RecordButtonColors(
-    private val mic: Boolean,
-    private val container: State<Color>,
-    private val target: Color,
-    private val micContent: Color,
-    private val recordingContent: Color,
-) {
-    /** The fade runs, and this draws the container. */
-    val fading: Boolean by derivedStateOf { container.value != target }
-
-    /** What the container is now, read in the draw phase. */
-    val containerColor: Color get() = container.value
-
-    fun contentOf(face: ButtonFace): Color =
-        if (face == ButtonFace.Mic || face == ButtonFace.Camera) micContent else recordingContent
-
-    @Composable
-    fun button(): IconButtonColors =
-        IconButtonDefaults.filledIconButtonColors(
-            containerColor = if (fading) Color.Transparent else target,
-            contentColor = if (mic) micContent else recordingContent,
-        )
-}
-
-@Composable
-private fun rememberRecordButtonColors(mic: Boolean): RecordButtonColors {
-    val colorScheme = MaterialTheme.colorScheme
-    val target = if (mic) colorScheme.primaryContainer else colorScheme.primary
-    val container =
-        animateColorAsState(
-            targetValue = target,
-            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-            label = "recordButtonContainer",
-        )
-    val micContent = colorScheme.onPrimaryContainer
-    val recordingContent = colorScheme.onPrimary
-    return remember(mic, container, target, micContent, recordingContent) {
-        RecordButtonColors(mic, container, target, micContent, recordingContent)
-    }
-}
-
-/** While [colors] fade, the button's container in [shape], drawn behind it from the fade's color. */
-private fun Modifier.fadingContainer(
-    colors: RecordButtonColors,
-    shape: Shape,
-): Modifier =
-    drawBehind {
-        if (colors.fading) drawOutline(shape.createOutline(size, layoutDirection, this), colors.containerColor)
-    }
-
 /** What the record button shows: the microphone or the camera, the voice's level while held, or send while locked. */
 private enum class ButtonFace {
     Mic,
@@ -257,7 +186,7 @@ private enum class ButtonFace {
     Send,
 }
 
-/** The voice face (`graphic_eq`) or the camera, the wavy level of the voice in [meter], or a [video] message's send. */
+/** The voice symbol or the camera, the wavy level of the voice in [meter], or a [video] message's send. */
 @Composable
 private fun RecordButtonFace(
     face: ButtonFace,
@@ -274,7 +203,7 @@ private fun RecordButtonFace(
                         ) {
                             UiR.drawable.ic_videocam_filled
                         } else {
-                            UiR.drawable.ic_graphic_eq
+                            UiR.drawable.ic_waveform
                         },
                     ),
                 contentDescription = null,

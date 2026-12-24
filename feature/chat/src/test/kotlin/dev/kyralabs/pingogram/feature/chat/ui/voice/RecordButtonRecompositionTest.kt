@@ -17,8 +17,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The record button's colors cross-fade in the draw phase (plan A-5, M-034): starting or ending a recording recomposes
- * the button as its face and the fade start and end, never in the frames between.
+ * The record button grows and changes its face in the layout and draw phases (plan A-5, M-034): starting or ending a
+ * recording recomposes the button as its face changes, never in the frames between.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -34,7 +34,7 @@ class RecordButtonRecompositionTest {
     private var shown by mutableStateOf(false)
 
     @Test
-    fun `starting a recording recomposes the button a few times, not in every frame of its fade`() {
+    fun `starting a recording recomposes the button a few times, not in every frame of its growth`() {
         setButton()
 
         recording = VoiceRecordingUiState()
@@ -45,7 +45,7 @@ class RecordButtonRecompositionTest {
     }
 
     @Test
-    fun `ending a recording recomposes the button a few times, not in every frame of its fade`() {
+    fun `ending a recording recomposes the button a few times, not in every frame of its growth`() {
         recording = VoiceRecordingUiState()
         setButton()
 
@@ -79,7 +79,7 @@ class RecordButtonRecompositionTest {
         const val FRAMES = 40
         const val BUTTON = "RecordButtonKt.RecordButton"
 
-        /** The face changing, and the fade starting and ending. */
+        /** The face changing, and its crossfade starting and ending. */
         const val AT_MOST = 3
     }
 }

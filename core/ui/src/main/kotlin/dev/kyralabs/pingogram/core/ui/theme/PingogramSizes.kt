@@ -93,9 +93,12 @@ import androidx.compose.ui.unit.dp
  *   the archive (`docs/DESIGN_SYSTEM.md` §7, Density): Material's compact top app bar, 8 dp lower than its default.
  * @property pinPadMaxWidth the widest the passcode lock's keypad gets, so its keys stay within a thumb's reach.
  * @property passcodeDot the diameter of a dot that stands for an entered digit of a passcode.
- * @property composerField the height of the conversation composer's text field at one line, a filled tonal pill
- *   (`docs/DESIGN_SYSTEM.md` §6), as tall as the round send button beside it, and of the recording
- *   bar in its place.
+ * @property composerField the height at one line of the text field for a caption or a comment in the sheets, a filled
+ *   tonal pill (`docs/DESIGN_SYSTEM.md` §6) as tall as the round send button beside it.
+ * @property composerBar the height of the conversation composer's floating bar at one line (`docs/DESIGN_SYSTEM.md`
+ *   §6 "Composer"): the floating toolbar's 64 dp.
+ * @property composerAction the diameter of the round voice, send or save button at the composer bar's end, as large as
+ *   its touch target, and so the height of the field beside it at one line.
  * @property recordingDot the dot that shows a voice message is being recorded, as loud as the microphone.
  * @property recordingCancelDistance how far the finger slides toward the start, holding the microphone, to cancel.
  * @property recordingLockDistance how far it slides up to lock the recording, which then goes on hands-free.
@@ -182,6 +185,8 @@ data class PingogramSizes(
     val pinPadMaxWidth: Dp = 360.dp,
     val passcodeDot: Dp = 14.dp,
     val composerField: Dp = 56.dp,
+    val composerBar: Dp = 64.dp,
+    val composerAction: Dp = 48.dp,
     val recordingDot: Dp = 10.dp,
     val recordingCancelDistance: Dp = 112.dp,
     val recordingLockDistance: Dp = 72.dp,

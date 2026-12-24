@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.settings.ui.wallpaper
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,8 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
@@ -32,10 +38,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
 import dev.kyralabs.pingogram.core.ui.theme.brush
+import dev.kyralabs.pingogram.core.ui.theme.composerBarColor
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.wallpaper.PHONE_SCREEN_ASPECT_RATIO
@@ -50,7 +58,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The wallpaper page's live preview (ADR 0041): a conversation shaped like a phone's screen, on the wallpaper the page
  * shows (the pick, else what is set, over the account's theme-color one), with its top bar (the chat's photo and name,
- * or a sample's), a date chip, the sample messages and the composer pill, in the wallpaper's colors (the page's
+ * or a sample's), a date chip, the sample messages and the composer, in the wallpaper's colors (the page's
  * [WallpaperColorsTheme]). No status bar. Screen readers hear one description; the names and messages are samples,
  * user content.
  */
@@ -83,7 +91,7 @@ internal fun WallpaperPagePreview(
             ) {
                 DateChip()
                 ChatPreview(drawsWallpaper = false)
-                ComposerPill()
+                ComposerBar()
             }
         }
     }
@@ -131,38 +139,59 @@ private fun DateChip() {
     }
 }
 
-/** The floating composer: an emoji symbol and "Message" on a pill, beside the round voice button. */
+/**
+ * The conversation's floating composer: the emoji button, "Message", attach and the round voice button on one bar, the
+ * buttons a size smaller than there, as the preview is narrower than a phone.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class) // ContainerExpandedElevationWithFab
 @Composable
-private fun ComposerPill() {
+private fun ComposerBar() {
     val colors = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
-    Row(
+    Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.small),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.small),
+        shape = MaterialTheme.shapes.extraLargeIncreased,
+        color = composerBarColor(),
+        shadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
     ) {
-        Surface(modifier = Modifier.weight(1f), shape = CircleShape, color = colors.surfaceContainerHigh) {
-            Row(
-                modifier = Modifier.padding(spacing.medium),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.small),
-            ) {
-                Icon(painterResource(UiR.drawable.ic_mood), contentDescription = null, tint = colors.onSurfaceVariant)
-                Text(
-                    text = stringResource(R.string.settings_wallpaper_preview_composer),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Surface(shape = CircleShape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
-            Icon(
-                painter = painterResource(UiR.drawable.ic_graphic_eq),
-                contentDescription = null,
-                modifier = Modifier.padding(spacing.medium),
+        Row(
+            modifier = Modifier.padding(spacing.small),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.small),
+        ) {
+            val tonal = IconButtonDefaults.extraSmallContainerSize()
+            BarSymbol(UiR.drawable.ic_mood_filled, tonal, colors.secondaryContainer, colors.onSecondaryContainer)
+            Text(
+                text = stringResource(R.string.settings_wallpaper_preview_composer),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            BarSymbol(UiR.drawable.ic_add, tonal, colors.secondaryContainer, colors.onSecondaryContainer)
+            BarSymbol(
+                UiR.drawable.ic_waveform,
+                IconButtonDefaults.smallContainerSize(),
+                colors.primary,
+                colors.onPrimary,
+            )
+        }
+    }
+}
+
+/** One of the composer's buttons as it looks at rest: [symbol] in [content] on a circle of [size] and [container]. */
+@Composable
+private fun BarSymbol(
+    @DrawableRes symbol: Int,
+    size: DpSize,
+    container: Color,
+    content: Color,
+) {
+    Surface(modifier = Modifier.size(size), shape = CircleShape, color = container, contentColor = content) {
+        Box(contentAlignment = Alignment.Center) {
+            val iconSize = Modifier.size(IconButtonDefaults.extraSmallIconSize)
+            Icon(painterResource(symbol), contentDescription = null, modifier = iconSize)
         }
     }
 }

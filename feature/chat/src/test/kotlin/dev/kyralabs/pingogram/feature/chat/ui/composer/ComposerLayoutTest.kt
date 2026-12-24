@@ -43,11 +43,11 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * The composer's size (`docs/DESIGN_SYSTEM.md` §6 Composer, §7 Density): a 72 dp bar with a 56 dp pill at one
- * line beside a 56 dp round button, buttons with 48 dp touch targets, the emoji button at the bottom of a growing
- * field, the emoji button at the pill's start and attach at its end, the send menu on a long press, a field that
- * keeps most of the width at 200% font, a width capped like the bubbles' on wide windows, and the field and buttons
- * named for screen readers.
+ * The composer's size (`docs/DESIGN_SYSTEM.md` §6 Composer, §7 Density): a 64 dp floating bar at one line, 8 dp from
+ * everything around it, with a 48 dp round button in it, buttons with 48 dp touch targets, the emoji button at the
+ * bottom of a growing field, before it, and attach after it, the send menu on a long press, a field that keeps most of
+ * the width at 200% font, a width capped like the bubbles' on wide windows, and the field and buttons named for screen
+ * readers.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -107,10 +107,10 @@ class ComposerLayoutTest {
     }
 
     @Test
-    fun `at one line the composer is a 72 dp bar around a 56 dp pill and a 56 dp button`() {
+    fun `at one line the composer is a 64 dp bar, 8 dp from its edges, around a 48 dp field and button`() {
         setComposer()
 
-        assertEquals(PingogramSizes().composerField.value, field().height().value, TOLERANCE)
+        assertEquals(ACTION_SIZE.value, field().height().value, TOLERANCE)
         assertEquals(ACTION_SIZE.value, button(R.string.voice_record).height().value, TOLERANCE)
         assertEquals(ACTION_SIZE.value, button(R.string.voice_record).width().value, TOLERANCE)
         assertEquals(BAR_HEIGHT.value, bar().height().value, TOLERANCE)
@@ -126,7 +126,7 @@ class ComposerLayoutTest {
     }
 
     @Test
-    fun `the emoji button starts the pill and the attach button ends it, while typing too, with no camera`() {
+    fun `the emoji button comes before the field and attach after it, while typing too, with no camera`() {
         setComposer()
         button(R.string.panel_open).assertTouchTarget()
         button(R.string.attach).assertTouchTarget()
@@ -189,7 +189,7 @@ class ComposerLayoutTest {
 
         val field = field().fetchSemanticsNode().boundsInRoot
         val emoji = button(R.string.panel_open).fetchSemanticsNode().boundsInRoot
-        val oneLine = with(composeRule.density) { PingogramSizes().composerField.toPx() }
+        val oneLine = with(composeRule.density) { ACTION_SIZE.toPx() }
         assertTrue("the field is ${field.height} px tall", field.height > 2 * oneLine)
         // Centred where it is on a one-line field: half its height above the field's bottom.
         assertEquals(oneLine / 2, field.bottom - emoji.center.y, PIXEL_TOLERANCE)
@@ -239,8 +239,10 @@ class ComposerLayoutTest {
 
     private companion object {
         const val BAR = "composer"
-        val BAR_HEIGHT = 72.dp
-        val ACTION_SIZE = 56.dp
+
+        /** The 64 dp bar and the 8 dp above and below it. */
+        val BAR_HEIGHT = 80.dp
+        val ACTION_SIZE = 48.dp
         val TOUCH_TARGET = 48.dp
         const val TOLERANCE = 0.5f
         const val PIXEL_TOLERANCE = 1.5f

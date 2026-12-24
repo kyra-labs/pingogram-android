@@ -8,16 +8,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
 
 /**
  * The composer's send button ([send]) and microphone ([record]) in one slot, the one shown while [showSend] or not:
- * they overlap, so the slot keeps the width of the one shown and the pill beside it never changes width as they
+ * they overlap, so the slot keeps the width of the one shown and the field beside it never changes width as they
  * morph. The morph is one spring (the motion scheme's fast spatial spec) read in each button's graphics layer, the
  * leaving one shrinking and fading as the coming one grows in, so no frame of it recomposes; a button is composed
- * only while it shows or leaves. The one leaving lies under the other and is hidden from screen readers.
+ * only while it shows or leaves. The one leaving lies under the other and is hidden from screen readers. Both are the
+ * same round `primary` button, so meanwhile the slot draws that container behind them: the icon changes, the button
+ * stays.
  */
 @Composable
 internal fun SendOrRecord(
@@ -31,7 +37,11 @@ internal fun SendOrRecord(
     // Changes only as the morph starts and ends (the spring overshoots, so its value would cross 1 again): the button
     // leaving stays composed while it runs, not a frame more.
     val morphing = progress.isRunning
-    Box(contentAlignment = Alignment.Center) {
+    val container = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier.drawBehind { if (progress.isRunning) drawPill(container) },
+        contentAlignment = Alignment.Center,
+    ) {
         if (morphing || !showSend) {
             MorphLayer(shown = !showSend, fraction = { 1f - progress.value }, content = record)
         }
@@ -40,6 +50,9 @@ internal fun SendOrRecord(
         }
     }
 }
+
+/** A pill of [color] as large as this: a circle where it is square. */
+private fun DrawScope.drawPill(color: Color) = drawRoundRect(color, cornerRadius = CornerRadius(size.minDimension / 2))
 
 /**
  * [content] at [fraction] of the way in (0 gone, 1 shown): scaled from [HIDDEN_SCALE] and faded, in its graphics layer.

@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -78,6 +79,7 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.InlineBotEvent
 import dev.kyralabs.pingogram.feature.chat.ui.bot.isHardwareEnter
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerCard
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ScheduleDialog
 import dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages
 import dev.kyralabs.pingogram.feature.chat.ui.preview.InlinePreviewData
@@ -89,8 +91,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * An inline bot's results above the composer (`docs/DESIGN_SYSTEM.md` §6 "Inline bot results"), where the "/"
- * suggestions show: one `surfaceContainer` panel (the pill's color) with `large` corners, inset `spacing.small` from
- * the sides as the pill is, at most [WINDOW_FRACTION] of the window tall, scrolling beyond ([InlineResultsPanel]).
+ * suggestions show, on the card above the composer's bar ([ComposerCard]): inset `spacing.small` with `large` corners,
+ * at most [WINDOW_FRACTION] of the window tall, scrolling beyond ([InlineResultsPanel]).
  * Nothing while not [enabled] (recording).
  *
  * It grows in from the bottom on the motion scheme's default spatial spring with an effects-spring fade and shrinks
@@ -151,12 +153,12 @@ internal fun InlineResultsPanel(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(start = spacing.small, top = spacing.small, end = spacing.small)
+                .padding(spacing.small)
                 .heightIn(max = maxPanelHeight())
                 .semantics { paneTitle = title }
                 .testTag(INLINE_RESULTS_TEST_TAG),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = Color.Transparent,
     ) {
         Box {
             when (val content = bot.content) {

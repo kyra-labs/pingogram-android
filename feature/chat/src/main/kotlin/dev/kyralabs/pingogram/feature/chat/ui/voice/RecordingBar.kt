@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -42,6 +41,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -52,9 +52,9 @@ import java.util.Locale
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The composer's text field while a voice message records (`REQUIREMENTS.md` FR-C5, `docs/DESIGN_SYSTEM.md` §6
- * Composer): a tonal pill (`surfaceContainer`, `extraLarge`) as tall as the field it replaces, with a dot in
- * `error` that swells with the voice and the length (`bodyLarge`, tabular figures).
+ * What takes the text field's and its buttons' place in the composer's bar while a voice message records
+ * (`REQUIREMENTS.md` FR-C5, `docs/DESIGN_SYSTEM.md` §6 Composer), as tall as they are: a dot in `error` that swells
+ * with the voice and the length (`bodyLarge`, tabular figures).
  *
  * - **Held**: "Slide to cancel" toward the start, fading as the finger slides there ([drag]), and a lock that grows as
  *   it slides up.
@@ -75,34 +75,26 @@ internal fun RecordingBar(
     modifier: Modifier = Modifier,
     onVideoEvent: (VideoNoteEvent) -> Unit = {},
 ) {
-    Surface(
-        modifier = modifier.heightIn(min = MaterialTheme.sizes.composerField),
-        shape = MaterialTheme.shapes.extraLarge,
-        // The text field's pill in its place.
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        StateCrossfade(
-            targetState = recording.isLocked,
-            contentAlignment = Alignment.CenterStart,
-            clip = true,
-            label = "recordingBar",
-        ) { locked ->
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = MaterialTheme.sizes.composerField)
-                        .padding(
-                            horizontal = if (locked) MaterialTheme.spacing.extraSmall else MaterialTheme.spacing.large,
-                        ),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (locked) {
-                    LockedContent(recording, onEvent, onVideoEvent)
-                } else {
-                    HeldContent(recording, drag)
-                }
+    StateCrossfade(
+        targetState = recording.isLocked,
+        modifier = modifier,
+        contentAlignment = Alignment.CenterStart,
+        clip = true,
+        label = "recordingBar",
+    ) { locked ->
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = MaterialTheme.sizes.composerAction)
+                    .padding(horizontal = if (locked) 0.dp else MaterialTheme.spacing.small),
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (locked) {
+                LockedContent(recording, onEvent, onVideoEvent)
+            } else {
+                HeldContent(recording, drag)
             }
         }
     }

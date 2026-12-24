@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
@@ -33,14 +34,15 @@ import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerCard
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import kotlinx.collections.immutable.ImmutableList
 
 /**
  * The stickers suggested for the one emoji the composer holds alone (Settings → Stickers → "Suggest stickers by
  * emoji"), above the composer as the "/" suggestions show: a row of the panel's sticker cells ([PanelSticker],
- * `sizes.panelSticker`) on `surfaceContainer` (the pill's color) with `large` corners, inset `spacing.small` as the
- * pill is, scrolling sideways, growing in and shrinking away on the motion scheme's springs. A tap sends the sticker
+ * `sizes.panelSticker`) on the card above the composer's bar ([ComposerCard]), inset `spacing.small`, scrolling
+ * sideways, growing in and shrinking away on the motion scheme's springs. A tap sends the sticker
  * ([onPick]), which takes the emoji's place. Screen readers hear a pane, "Sticker suggestions". Nothing while
  * [enabled] is false (editing, recording).
  */
@@ -65,11 +67,10 @@ internal fun StickerSuggestionsArea(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = MaterialTheme.spacing.small)
-                    .padding(top = MaterialTheme.spacing.small)
+                    .padding(MaterialTheme.spacing.small)
                     .semantics { paneTitle = title },
             shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = Color.Transparent,
         ) {
             LazyRow(
                 contentPadding = PaddingValues(MaterialTheme.spacing.extraSmall),

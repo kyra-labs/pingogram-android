@@ -25,6 +25,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- The message field, emoji, attach and the voice or send button now sit together on one floating bar, in place of a
+  field with a button beside it.
+- The voice message button has a new symbol, and it, the send button and the button that saves an edit are round and
+  in the theme's main color, also when sending photos, polls, checklists and a location.
+- A long message fades out at the top of the field while you scroll it, and at the largest font sizes the field stays
+  shorter, so more of the chat stays in view.
 - Opening a photo, video or GIF from a chat is smoother: it grows out of its message in one motion with the buttons
   already there, and going back shrinks it into its message while the chat is ready to scroll and tap again.
 - A chat with a wallpaper of a photo or colors now gives its colors to everything that belongs to it: its sheets and

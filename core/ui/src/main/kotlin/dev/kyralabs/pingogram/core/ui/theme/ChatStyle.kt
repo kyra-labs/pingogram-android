@@ -132,5 +132,19 @@ fun ChatWallpaper.brush(colorScheme: ColorScheme): Brush? {
     }
 }
 
+/**
+ * The container of the conversation's floating composer and the cards above it (`docs/DESIGN_SYSTEM.md` §13.5):
+ * `surfaceContainerHigh` in dark theme, as the floating navigation bar; `surfaceContainerLowest` in light, where
+ * received messages are `surfaceContainerHigh`.
+ */
+@Composable
+@ReadOnlyComposable
+fun composerBarColor(): Color =
+    if (isDarkTheme()) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+
 /** How much of a role tints `surface` in a wallpaper: Material's dragged state layer, a clear but quiet tint. */
 private const val WALLPAPER_TINT = 0.16f

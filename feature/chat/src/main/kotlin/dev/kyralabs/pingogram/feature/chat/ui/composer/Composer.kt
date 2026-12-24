@@ -6,23 +6,18 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -48,7 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -58,19 +52,18 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
-import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.resolve
-import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.theme.stateCrossfade
@@ -80,7 +73,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ai.LocalAiEditor
-import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotMenuButton
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotStartButton
 import dev.kyralabs.pingogram.feature.chat.ui.bot.CommandSuggestions
@@ -118,9 +110,8 @@ import java.time.Instant
  * The bottom of the conversation (`REQUIREMENTS.md` FR-C5, FR-C6, `docs/DESIGN_SYSTEM.md` §6): the [Composer] where
  * the user can write, below the bar of the message it replies to or edits ([ComposerBarRow]), which grows in and out on
  * the motion scheme's springs; a short centred label in `onSurfaceVariant` where they cannot; nothing in a channel
- * they only read. It is a `surface` below the messages' sheet, of the sheet's color, so the two read as one page, which
- * reaches under the keyboard and the system bars, edge to edge, while its content stays above them; on wide windows
- * the composer and its bar are no wider than a bubble can be (`sizes.bubbleMaxWidth`), centred.
+ * they only read. It floats over the messages with nothing behind it, above the keyboard and the system bars; on wide
+ * windows the composer and the cards above it are no wider than a bubble can be (`sizes.bubbleMaxWidth`), centred.
  *
  * [onSend] gets what to send once the user asked for it (the edit, while editing); [onFocusChanged] whether the text
  * field has the focus; [focus] asks the field for the focus when the user starts a reply or an edit. The bar shows its
@@ -141,13 +132,13 @@ import java.time.Instant
  * group or channel the user is not in, a filled "Join" button takes the composer's place
  * ([JoinButton], [onJoin]).
  *
- * Where the chat's bots offer commands or a menu ([bots]), their button comes before the attach button at the pill's
- * end ([BotMenuButton]); while a command is typed, the commands it starts show above
+ * Where the chat's bots offer commands or a menu ([bots]), their button comes before the attach button
+ * ([BotMenuButton]); while a command is typed, the commands it starts show above
  * the composer ([CommandSuggestionsArea]); in an empty bot chat, or one a start link opened, "Start" takes the
  * composer's place ([BotStartButton]). While the field holds an inline query to an inline bot ([inline], "@gif cats"),
  * its results show there instead ([InlineResultsArea]), and the bot's placeholder after "@gif " in the field. A bot's
  * keyboard in effect ([BotInput.reply]) shows in the panel's place ([BotReplyKeyboardPanel], by its rules:
- * [BotKeyboardEffects]), with a toggle in the pill ([BotKeyboardToggle]) and its hint in the field; not while editing,
+ * [BotKeyboardEffects]), with a toggle in the bar ([BotKeyboardToggle]) and its hint in the field; not while editing,
  * nor while an inline query shows its results, which win.
  */
 @Suppress("LongMethod") // One branch per kind of composer, and the areas stacked above the field: one place to read.
@@ -208,8 +199,8 @@ internal fun ChatBottomBar(
             // message stays above it.
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
         } else {
-            // The composer floats over the messages (docs/DESIGN_SYSTEM.md §6): no bar behind it in any state, the bars
-            // above the pill on a card of their own, an open panel on the surface.
+            // The composer floats over the messages (docs/DESIGN_SYSTEM.md §6): nothing behind it in any state, what
+            // shows above the bar on a card of its own, an open panel on the surface.
             Surface(color = Color.Transparent) {
                 when (shown) {
                     is ComposerUiState.Unavailable -> {
@@ -250,18 +241,20 @@ internal fun ChatBottomBar(
                                     .wrapContentWidth()
                                     .widthIn(max = MaterialTheme.sizes.bubbleMaxWidth),
                             ) {
-                                Column(Modifier.composerBars()) {
-                                    CommandSuggestionsArea(bots, suggestionsState, enabled = notRecording)
-                                    InlineResultsArea(inline, inlineState, enabled = notRecording, now = now)
-                                    PanelSuggestionsInput(
-                                        text,
-                                        panel,
-                                        onPanelEvent,
-                                        onSendSticker,
-                                        stickersEnabled = notRecording && usable,
-                                        emojiEnabled = notRecording,
-                                    )
-                                    BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
+                                ComposerCard {
+                                    Column {
+                                        CommandSuggestionsArea(bots, suggestionsState, enabled = notRecording)
+                                        InlineResultsArea(inline, inlineState, enabled = notRecording, now = now)
+                                        PanelSuggestionsInput(
+                                            text,
+                                            panel,
+                                            onPanelEvent,
+                                            onSendSticker,
+                                            stickersEnabled = notRecording && usable,
+                                            emojiEnabled = notRecording,
+                                        )
+                                        BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
+                                    }
                                 }
                                 Composer(
                                     shown,
@@ -317,40 +310,38 @@ private class OpeningBar {
 }
 
 /**
- * Why the user cannot write here ([reason]), centred in `onSurfaceVariant` on a card of its own over the messages
- * ([composerBars]), above the keyboard and system bars.
+ * Why the user cannot write here ([reason]), centred in `onSurfaceVariant` on the composer's bar
+ * ([ComposerBarSurface]), above the keyboard and system bars.
  */
 @Composable
 private fun UnavailableLabel(reason: UiText) {
-    Text(
-        text = reason.resolve(),
-        modifier =
-            Modifier
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(BOTTOM_EDGES))
-                .padding(bottom = MaterialTheme.spacing.small)
-                .composerBars()
-                .fillMaxWidth()
-                .padding(horizontal = MaterialTheme.spacing.large, vertical = MaterialTheme.spacing.large),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.bodyMedium,
-    )
+    val spacing = MaterialTheme.spacing
+    ComposerBarSurface(
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(BOTTOM_EDGES)).padding(spacing.small),
+    ) {
+        Text(
+            text = reason.resolve(),
+            modifier = Modifier.padding(horizontal = spacing.large, vertical = spacing.medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
 }
 
 /**
- * The composer (`docs/DESIGN_SYSTEM.md` §6 Composer): a 56 dp pill ([ComposerField], a multi-line text field that
- * grows to six lines and then scrolls) 8 dp from the window's sides, beside a 56 dp round button, the two
- * bottom-aligned. In the pill, the emoji button ([PanelButton]) at the start and the attach button ([AttachButton]) at
- * the end where the chat takes attachments. The round button is the microphone ([RecordButton]) while the field is
- * empty and, once there is something to send, the send button ([SendButton], a rounded square, a long press for its
- * other ways to send), growing in on the motion scheme's spatial spring; while editing, a check ([SaveEditButton]) in
- * its place, also for an emptied caption, and no attach button. Formatting comes from the selection menu
+ * The composer (`docs/DESIGN_SYSTEM.md` §6 Composer): one floating bar ([ComposerBarSurface]), 8 dp from the window's
+ * sides, holding everything in a row aligned to its bottom: the send-as avatar ([SendAsButton]) where the user can
+ * choose who they send as ([onSendAs]), the emoji button ([PanelButton]), the text field ([ComposerField], which grows
+ * to six lines and then scrolls), the bots' and the attach button ([PillTrailingButtons]) and one round button: the
+ * microphone ([RecordButton]) while the field is empty and, once there is something to send, send ([SendButton], a long
+ * press for its other ways to send), one morphing into the other; while editing, a check ([SaveEditButton]) in its
+ * place, also for an emptied caption, and no attach button. Formatting comes from the selection menu
  * ([formattingItems]) and Ctrl shortcuts, a link from [LinkDialog], a time from [ScheduleDialog]. Sending and saving
  * confirm with a haptic (`HapticFeedbackType.Confirm`).
- * [focus] moves the focus to the text field. While it records, the recording bar ([RecordingBar]) takes the place of
- * the pill. Before the pill, the send-as avatar ([SendAsButton]) where the user can choose who they send as
- * ([onSendAs]). The bot button opens the bots' commands or menu ([bots]); [onFieldKey] sees the field's keys first,
- * for the command suggestions.
+ * [focus] moves the focus to the text field. While it records, [RecordingBar] takes the place of all but the round
+ * button. The bot button opens the bots' commands or menu ([bots]); [onFieldKey] sees the field's keys first, for the
+ * command suggestions.
  */
 @Suppress("LongParameterList") // Its state and text, where sends and the focus go, and the attach button.
 @Composable
@@ -387,41 +378,42 @@ private fun Composer(
     val canSend = remember(text) { derivedStateOf { !text.isBlank } }
     val focusRequester = rememberFocusRequester(focus)
     val gap = MaterialTheme.spacing.small
-    Row(Modifier.fillMaxWidth().padding(gap), Arrangement.spacedBy(gap), Alignment.Bottom) {
-        // The pill and the recording bar crossfade in place as a recording starts and ends.
-        StateCrossfade(
-            targetState = voice.recording,
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.BottomStart,
-            contentKey = { it != null },
-            label = "composerPill",
-        ) { recording ->
-            if (recording != null) {
-                RecordingBar(recording, voice.drag, voice.onEvent, Modifier.fillMaxWidth(), voice.onVideoEvent)
-            } else {
-                ComposerPillRow(composer, onSendAs) {
-                    ComposerPill(
-                        composer = composer,
-                        text = text,
-                        onSend = { send(SendOptions()) },
-                        onLink = { linking = it },
-                        onFocusChanged = onFocusChanged,
-                        onAttach = onAttach,
-                        panel = panel,
-                        focusRequester = focusRequester,
-                        canSend = canSend,
-                        modifier = Modifier.weight(1f),
-                        bots = bots,
-                        onFieldKey = onFieldKey,
-                        hint = fieldHint,
-                        botKeyboard = botKeyboard,
-                        onPasteFiles = onPasteFiles,
-                        onKeyboardFiles = onKeyboardFiles,
-                    )
+    ComposerBarSurface(Modifier.padding(gap)) {
+        Row(Modifier.fillMaxWidth().padding(gap), Arrangement.spacedBy(gap), Alignment.Bottom) {
+            // The field with its buttons and the recording crossfade in place as one starts and ends.
+            StateCrossfade(
+                targetState = voice.recording,
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.BottomStart,
+                contentKey = { it != null },
+                label = "composerPill",
+            ) { recording ->
+                if (recording != null) {
+                    RecordingBar(recording, voice.drag, voice.onEvent, Modifier.fillMaxWidth(), voice.onVideoEvent)
+                } else {
+                    ComposerPillRow(composer, onSendAs) {
+                        ComposerPill(
+                            composer = composer,
+                            text = text,
+                            onSend = { send(SendOptions()) },
+                            onLink = { linking = it },
+                            onFocusChanged = onFocusChanged,
+                            onAttach = onAttach,
+                            panel = panel,
+                            focusRequester = focusRequester,
+                            canSend = canSend,
+                            bots = bots,
+                            onFieldKey = onFieldKey,
+                            hint = fieldHint,
+                            botKeyboard = botKeyboard,
+                            onPasteFiles = onPasteFiles,
+                            onKeyboardFiles = onKeyboardFiles,
+                        )
+                    }
                 }
             }
+            ComposerAction(edit, canSend, composer, send, onSchedule = { scheduling = true }, voice)
         }
-        ComposerAction(edit, canSend, composer, send, onSchedule = { scheduling = true }, voice)
     }
     linking?.let { selection -> TextLinkDialog(text, selection, onDone = { linking = null }) }
     if (scheduling) {
@@ -433,11 +425,11 @@ private fun Composer(
 }
 
 /**
- * The button beside the text field: the check that saves an [edit] while there is something to save (also for an
+ * The round button at the bar's end: the check that saves an [edit] while there is something to save (also for an
  * emptied caption); else the send button while there is something to send ([canSend]), whose menu schedules where
  * the [composer] allows it ([onSchedule]) and suggests a post where it may, and the microphone ([RecordButton])
  * while there is not. While a voice message records, the record button stays, also when an edit starts meanwhile.
- * Send and the microphone share one slot ([SendOrRecord]), so the pill beside it keeps its width as they morph.
+ * Send and the microphone share one slot ([SendOrRecord]), so the field beside it keeps its width as they morph.
  */
 @Suppress("LongParameterList") // What to save or send and how, and the voice recording.
 @Composable
@@ -480,6 +472,7 @@ private fun RowScope.ComposerAction(
                         } else {
                             null
                         },
+                    size = DpSize(MaterialTheme.sizes.composerAction, MaterialTheme.sizes.composerAction),
                 )
             },
             record = record,
@@ -488,14 +481,14 @@ private fun RowScope.ComposerAction(
 }
 
 /**
- * The composer's pill ([ComposerField]): the emoji button at its start ([PanelButton]); at its end a bot's keyboard
- * toggle, the bot button where the chat's bots offer commands or a menu ([BotMenuButton], [BotInput.onMenu]), and
- * the attach button where the chat takes attachments ([pillTrailingIcons], owner decision 2026-12-04). With snippets
+ * The bar's text field ([ComposerField]) between its buttons: the emoji button before it ([PanelButton]); after it a
+ * bot's keyboard toggle, the bot button where the chat's bots offer commands or a menu ([BotInput.onMenu]), and the
+ * attach button where the chat takes attachments ([PillTrailingButtons], owner decision 2026-12-04). With snippets
  * saved, the field's menu offers "Insert snippet" ([BotInput.onOpenSnippets]).
  */
 @Suppress("LongParameterList") // The field's state, where its text and focus go, and its buttons.
 @Composable
-private fun ComposerPill(
+private fun RowScope.ComposerPill(
     composer: ComposerUiState.Available,
     text: ComposerText,
     onSend: () -> Unit,
@@ -505,7 +498,6 @@ private fun ComposerPill(
     panel: ComposerPanelState,
     focusRequester: FocusRequester,
     canSend: State<Boolean>,
-    modifier: Modifier = Modifier,
     bots: BotInput = BotInput(),
     onFieldKey: (KeyEvent) -> Boolean = { false },
     hint: String? = null,
@@ -513,17 +505,17 @@ private fun ComposerPill(
     onPasteFiles: (uris: List<String>, isMedia: Boolean) -> Unit = { _, _ -> },
     onKeyboardFiles: (ChatEvent.KeyboardFiles) -> Unit = {},
 ) {
-    val hasText = canSend.value
     val keyboardToggle: (@Composable () -> Unit)? =
         botKeyboard?.keyboard?.let { { BotKeyboardToggle(panel, it, botKeyboard.state, focusRequester) } }
-    // `docs/DESIGN_SYSTEM.md` §13.5: the pill on surfaceContainerLow in dark theme (surfaceContainerHigh in light).
+    PanelButton(panel, focusRequester)
     ComposerField(
         text = text,
         onSend = onSend,
         onLink = onLink,
         onFocusChanged = onFocusChanged,
         modifier =
-            modifier
+            Modifier
+                .weight(1f)
                 .focusRequester(focusRequester)
                 .composerContentReceiver(
                     enabled = composer.attachOptions.isNotEmpty() && composer.bar !is ComposerBar.Edit,
@@ -531,15 +523,14 @@ private fun ComposerPill(
                     onKeyboardFiles = onKeyboardFiles,
                 ),
         placeholder = botKeyboard?.placeholder.orEmpty().ifBlank { stringResource(R.string.composer_placeholder) },
-        containerColor = pillColor(),
-        leadingIcons = { PanelButton(panel, focusRequester) },
-        trailingIcons = pillTrailingIcons(composer, hasText, onAttach, bots.onMenu, keyboardToggle),
+        inBar = true,
         onKeyEvent = onFieldKey,
         hint = hint,
         // The AI editor rewrites the message being written, never a caption or a comment.
         onAiEdit = LocalAiEditor.current?.let { open -> { open(text.content) } },
         onSnippets = bots.onOpenSnippets.takeIf { composer.hasSnippets },
     )
+    PillTrailingButtons(composer, canSend, onAttach, bots.onMenu, keyboardToggle)
 }
 
 /**
@@ -639,8 +630,3 @@ private val PREVIEW_TEXT =
             TextEntity(19, 4, TextEntityType.TextUrl("https://example.org")),
         ),
     )
-
-/** The pill's container: `surfaceContainerLow` in dark theme, `surfaceContainerHigh` in light (§13.5). */
-@Composable
-private fun pillColor(): Color =
-    if (isDarkTheme()) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh

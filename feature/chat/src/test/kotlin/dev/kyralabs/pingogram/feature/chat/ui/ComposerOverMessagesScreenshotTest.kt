@@ -16,8 +16,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The messages scrolling under the floating composer (`docs/DESIGN_SYSTEM.md` §6 "Composer", owner decision
- * 2026-11-22): no bar behind the pill, so once the list is scrolled away from its newest message the messages show
- * around the pill and under the navigation bar, in every look the audit asks for (§12).
+ * 2026-11-22): nothing behind its bar, so once the list is scrolled away from its newest message the messages show
+ * around the bar and under the navigation bar, in every look the audit asks for (§12).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
