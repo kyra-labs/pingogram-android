@@ -50,6 +50,11 @@ class SettingsBackupKeysTest {
     }
 
     @Test
+    fun `the day the snow last fell stays out of backups`() {
+        assertTrue("holiday_snow.last_fell" in keys && !isBackedUp("holiday_snow.last_fell"))
+    }
+
+    @Test
     fun `no key is both backed up and left out, and each listed key is still in the settings file`() {
         assertEquals(emptySet<String>(), BackedUpSettings intersect LeftOutSettings.keys)
         val stale = listed.filterNot { name -> keys.any { name.covers(it) || it.startsWith(name) } }

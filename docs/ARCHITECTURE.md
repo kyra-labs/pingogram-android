@@ -712,6 +712,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   moves on by itself. `CatchUpRoute` of `core:navigation` is registered in `:app` beside the archive. In the holidays
   (`core:domain`'s `isHolidaySeason`, asked with `WallClock`'s date) `CatchUpUiState.isHolidays` shows its winter
   picture, unless `ChatListSettings.showHolidayDecorations` is off (`REQUIREMENTS.md` FR-X31).
+- **Holiday snow** (`REQUIREMENTS.md` FR-X31): `HolidaySnowViewModel` (`feature:chats`) says whether the snow may fall
+  in the Chats header: in the season, with `ChatListSettings.showHolidayDecorations` on, while `PowerSavingPolicy`
+  turns nothing off, and once a day. The day it last fell is `core:domain`'s `HolidaySnowRepository`
+  (`DataStoreHolidaySnowRepository`, the settings file; left out of backups), saved as it starts. Outside the season
+  the view model reads the date alone.
 - **Bookmarks** (the owner's board 34, kept on this phone only): `core:domain`'s `BookmarkRepository`
   (`FileBookmarkRepository`, `core:data`, account-scoped: `bookmarks.txt` in the account's TDLib directory, which
   `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout; the demo's in memory) keeps the
