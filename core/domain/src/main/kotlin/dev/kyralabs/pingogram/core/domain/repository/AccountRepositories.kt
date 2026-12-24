@@ -164,6 +164,8 @@ interface AccountRepositories {
 
     fun botInfoRepository(): BotInfoRepository
 
+    fun slowModeRepository(): SlowModeRepository
+
     fun inlineBotRepository(): InlineBotRepository
 
     fun miniAppRepository(): MiniAppRepository

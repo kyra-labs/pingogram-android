@@ -226,6 +226,21 @@ when the switch turns off. A push is not decrypted or passed to `processPushNoti
 client, which connects and catches up (`connectionState` ready, no `hasPendingNotifications`) within the receiver's
 9 s, or in expedited work after. `FLOOD_WAIT` on `registerDevice` waits and retries, a few times at most.
 
+## Slow mode
+
+`SlowModeRepository` gives a group's slow mode as it applies to the user: the delay, and when the next message may
+be sent.
+
+- Only for supergroups with `supergroup.is_slow_mode_enabled`; the values are `supergroupFullInfo.slow_mode_delay`
+  and `slow_mode_delay_expires_in`.
+- TDLib decides who waits (not administrators, not members whose boosts lift the limit) and starts the wait when
+  the user's message is accepted. The app calculates neither and never lets a message through earlier.
+- `slow_mode_delay_expires_in` is the seconds left at the moment it is read: it becomes a deadline on the
+  monotonic clock (`ElapsedRealtimeTimeSource`) at once.
+- TDLib sends no update when the time left changes from one non-zero value to another. Ask again when the chat
+  opens, when the app returns to the foreground (`refresh`), on `updateSupergroup` and `updateSupergroupFullInfo`,
+  and once when the wait ends. Never on a timer.
+
 ## Profile stories and story albums
 
 What the pinned TDLib (`TdApi.java`, checked 2026-11-20) offers for a profile's Stories tab

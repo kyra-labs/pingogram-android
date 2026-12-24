@@ -113,6 +113,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibSendAsRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibSessionRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibShareRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibSharedMediaRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibSlowModeRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibSponsoredMessageRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibStickerMakerRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibStickerRepository
@@ -240,6 +241,7 @@ import dev.kyralabs.pingogram.core.domain.repository.SessionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ShareRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
+import dev.kyralabs.pingogram.core.domain.repository.SlowModeRepository
 import dev.kyralabs.pingogram.core.domain.repository.SnippetRepository
 import dev.kyralabs.pingogram.core.domain.repository.SponsoredMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.StickerMakerRepository
@@ -507,6 +509,9 @@ interface RepositoryModule {
 
     @Binds
     fun botInfoRepository(repository: TdlibBotInfoRepository): BotInfoRepository
+
+    @Binds
+    fun slowModeRepository(repository: TdlibSlowModeRepository): SlowModeRepository
 
     @Binds
     fun inlineBotRepository(repository: TdlibInlineBotRepository): InlineBotRepository

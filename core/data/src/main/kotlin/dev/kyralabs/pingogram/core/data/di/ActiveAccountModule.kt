@@ -105,6 +105,7 @@ import dev.kyralabs.pingogram.core.domain.repository.SendAsRepository
 import dev.kyralabs.pingogram.core.domain.repository.SessionRepository
 import dev.kyralabs.pingogram.core.domain.repository.ShareRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedMediaRepository
+import dev.kyralabs.pingogram.core.domain.repository.SlowModeRepository
 import dev.kyralabs.pingogram.core.domain.repository.SnippetRepository
 import dev.kyralabs.pingogram.core.domain.repository.SponsoredMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.StickerMakerRepository
@@ -386,6 +387,9 @@ object ActiveAccountModule {
 
     @Provides
     fun botInfoRepository(accounts: Accounts): BotInfoRepository = accounts.active.botInfoRepository()
+
+    @Provides
+    fun slowModeRepository(accounts: Accounts): SlowModeRepository = accounts.active.slowModeRepository()
 
     @Provides
     fun inlineBotRepository(accounts: Accounts): InlineBotRepository = accounts.active.inlineBotRepository()
