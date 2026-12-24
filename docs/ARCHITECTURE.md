@@ -2231,8 +2231,9 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   and unlocked, as a page another app asks for, as `WidgetChatPickerRoute`, a dialog destination of `:app`
   (`WidgetChatPickerViewModel`: the shown account's main list from `PickableChats`, all of it as the list scrolls or a
   query finds it, without secret chats and locked ones, open or not), whose pick `ConversationWidgetSetup.choose`
-  keeps in the widget once it checked the id is a Conversation widget of this app; the app then goes to the background, showing the widget. `WidgetAccount` carries each account's
-  `MessageRepository` for it. Reply sends `MainActivity` `WidgetReply.ACTION_REPLY` with the chat and its account,
+  keeps in the widget once it checked the id is a Conversation widget of this app; the app then goes to the
+  background, showing the widget. `WidgetAccount` carries each account's `MessageRepository` for it. Reply sends
+  `MainActivity` `WidgetReply.ACTION_REPLY` with the chat and its account,
   which `AccountRestart` switches to first (`accountOf`), then `PageToOpen.WidgetReply`, opened as the picker is, as
   `WidgetReplyRoute`, a dialog destination of `:app` (`WidgetReplyViewModel`: the chat from `ChatRepository`, the text
   sent with `MessageRepository.sendText` only on the send button's tap); once sent, the app goes to the background.
