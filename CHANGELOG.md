@@ -89,6 +89,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   shown first" offers your whole chat list too.
 - Locked chats no longer show in Settings while they are locked: not in the lists of a chat folder, a Focus profile,
   privacy and notification exceptions, "Chats shown first" and blocked users, nor where you choose chats for them.
+- A photo of yours set as the wallpaper, for one chat or for all of them, shows as soon as it is set; before, only the
+  colors changed until you restarted the app.
 
 ## [2.8.0] - 2026-12-19
 
