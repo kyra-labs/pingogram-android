@@ -93,6 +93,7 @@ internal class MediaPlayback(
 
             override fun onStopped() {
                 val due = lettingGo.done() ?: return
+                detachLeavingSurface()
                 val next = due.session?.takeIf { it === session && isStarted }
                 if (next != null) start(next) else publish()
             }
@@ -264,6 +265,17 @@ internal class MediaPlayback(
     private fun stopPlayer() {
         lettingGo.begin()
         player.stop()
+    }
+
+    /**
+     * The player has let go and what shows now is not the video whose page holds its surface (the state last
+     * published): that surface leaves with the next state. It is taken from the player first, while the player is
+     * idle; left to leave by itself after the next video was given to the player, the main thread would wait for
+     * the playback thread to prepare that video, its decoder included.
+     */
+    private fun detachLeavingSurface() {
+        val holder = mutableState.value?.messageId ?: return
+        if (holder != session?.target?.messageId) player.detachSurface()
     }
 
     private fun publish() {

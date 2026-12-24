@@ -142,6 +142,20 @@ class DemoSettingsTest {
         }
 
     @Test
+    fun `a chat added to a folder shows there, and the folder no longer offers to take it`() =
+        runTest {
+            val (client, _) = client()
+            val work = TdApi.ChatListFolder(DemoData.WORK_FOLDER)
+            val before = client.ask(TdApi.GetChatListsToAddChat(DemoData.DEV_CHAT)).chatLists
+
+            client.ask(TdApi.AddChatToList(DemoData.DEV_CHAT, work))
+
+            assertEquals(listOf(DemoData.WORK_FOLDER), before.map { (it as TdApi.ChatListFolder).chatFolderId })
+            assertTrue(client.ask(TdApi.GetChatListsToAddChat(DemoData.DEV_CHAT)).chatLists.isEmpty())
+            assertTrue(DemoData.DEV_CHAT in client.ask(TdApi.GetChats(work, 20)).chatIds)
+        }
+
+    @Test
     fun `after a restart the folders and groups announced are those the user left`() =
         runTest {
             val (client, _) = client()

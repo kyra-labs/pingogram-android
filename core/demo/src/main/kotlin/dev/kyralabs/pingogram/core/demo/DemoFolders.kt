@@ -37,6 +37,15 @@ internal class DemoFolders : DemoArea {
                 edit(world, function.chatFolderId, function.folder)
             }
 
+            is TdApi.GetChatListsToAddChat -> {
+                val open = folders.filterValues { function.chatId !in it.includedChatIds + it.pinnedChatIds }
+                ok(TdApi.ChatLists(open.keys.map { TdApi.ChatListFolder(it) }.toTypedArray()))
+            }
+
+            is TdApi.AddChatToList -> {
+                (function.chatList as? TdApi.ChatListFolder)?.let { addChat(world, it.chatFolderId, function.chatId) }
+            }
+
             is TdApi.DeleteChatFolder -> {
                 delete(world, function.chatFolderId)
             }
@@ -67,19 +76,8 @@ internal class DemoFolders : DemoArea {
                 deleteLink(function.chatFolderId, function.inviteLink)
             }
 
-            // The groups and channels a folder holds, which its link may share.
             is TdApi.GetChatsForChatFolderInviteLink -> {
-                val folder = folders[function.chatFolderId]
-                if (folder == null) {
-                    notFound()
-                } else {
-                    val shareable =
-                        world.allChats().filter { chat ->
-                            chat.type !is TdApi.ChatTypePrivate && chat.type !is TdApi.ChatTypeSecret &&
-                                holds(world, folder, chat)
-                        }
-                    ok(TdApi.Chats(shareable.size, shareable.map { it.id }.toLongArray()))
-                }
+                shareable(world, function.chatFolderId)
             }
 
             is TdApi.CheckChatFolderInviteLink -> {
@@ -130,6 +128,31 @@ internal class DemoFolders : DemoArea {
         folders[id] = folder
         val updates = world.placeInFolder(id) { chat -> holds(world, folder, chat) } + foldersUpdate()
         return changed(info(id, folder), updates)
+    }
+
+    private fun addChat(
+        world: DemoWorld,
+        id: Int,
+        chatId: Long,
+    ): DemoAnswer {
+        val folder = folders[id] ?: return notFound()
+        folder.includedChatIds = (folder.includedChatIds.toSet() + chatId).toLongArray()
+        folder.excludedChatIds = folder.excludedChatIds.filter { it != chatId }.toLongArray()
+        return edit(world, id, folder)
+    }
+
+    /** The groups and channels a folder holds, which its link may share. */
+    private fun shareable(
+        world: DemoWorld,
+        id: Int,
+    ): DemoAnswer {
+        val folder = folders[id] ?: return notFound()
+        val shareable =
+            world.allChats().filter { chat ->
+                chat.type !is TdApi.ChatTypePrivate && chat.type !is TdApi.ChatTypeSecret &&
+                    holds(world, folder, chat)
+            }
+        return ok(TdApi.Chats(shareable.size, shareable.map { it.id }.toLongArray()))
     }
 
     private fun delete(

@@ -167,6 +167,10 @@ internal class ExoVideoPlayer
             player.createMessage { _, _ -> listener?.onStopped() }.setLooper(Looper.getMainLooper()).send()
         }
 
+        override fun detachSurface() {
+            player?.clearVideoSurface()
+        }
+
         override fun release() {
             listener = null
             released = true

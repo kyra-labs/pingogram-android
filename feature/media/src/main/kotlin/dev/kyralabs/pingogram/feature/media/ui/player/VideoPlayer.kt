@@ -58,6 +58,13 @@ interface VideoPlayer {
     /** Stops and empties the player; it can [play] again. [Listener.onStopped] follows, at once or a little later. */
     fun stop()
 
+    /**
+     * Takes the video surface the player draws on away from it: the surface is about to leave the screen. After
+     * [Listener.onStopped] this costs nothing; once the player prepares the next video, the main thread would wait
+     * for that. The next surface attaches by itself.
+     */
+    fun detachSurface() {}
+
     /** Frees the player for good. */
     fun release()
 
