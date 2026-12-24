@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.domain.model.SharedContent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerMode
+import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.VideoNoteRecording
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,6 +53,7 @@ class ChatComposerPartsTest : ChatViewModelHarness() {
                     sendAs = sendAs,
                     shareInbox = shareInbox,
                     polls = polls,
+                    targetPreferences = TargetPreferences(),
                 ),
             conversation =
                 ComposerConversation(

@@ -373,7 +373,7 @@ class ChatViewModel internal constructor(
     sendsPhotosInOriginalQuality: Flow<Boolean> = flowOf(false),
     confirmsBotCommands: Flow<Boolean> = flowOf(false),
     sendsTypingStatus: Flow<Boolean> = flowOf(false),
-    targetPreferences: TargetPreferences = TargetPreferences(),
+    targetPreferences: TargetPreferences,
     private val cleanupScope: CoroutineScope? = null,
     appInfo: AppInfo = AppInfo(versionName = ""),
     transcriptionRepositories: TranscriptionRepositories? = null,
@@ -656,6 +656,7 @@ class ChatViewModel internal constructor(
                     sendAs = sendAsRepository,
                     shareInbox = shareInbox,
                     polls = pollRepository,
+                    targetPreferences = targetPreferences,
                 ),
             conversation =
                 ComposerConversation(
@@ -701,8 +702,7 @@ class ChatViewModel internal constructor(
                     starts = botStartInbox,
                     inline = inlineBotRepositories,
                     inlineBots = thread.inlineBots(inlineBotRepositories.bots),
-                    buttons = botButtonRepository,
-                    shareInbox = shareInbox,
+                    buttons = BotButtonSources(botButtonRepository, shareInbox, targetPreferences),
                 ),
             repositories = repositories,
             conversation =

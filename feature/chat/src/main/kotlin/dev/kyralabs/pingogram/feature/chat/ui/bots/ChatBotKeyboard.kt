@@ -41,6 +41,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerMode
 import dev.kyralabs.pingogram.feature.chat.ui.findById
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetCandidate
+import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -117,6 +118,7 @@ internal class ChatBotKeyboard(
     chats: ChatRepository,
     search: SearchRepository,
     groups: GroupRepository,
+    targetPreferences: TargetPreferences,
     private val composer: ChatComposer,
     private val savedState: SavedStateHandle,
     private val canWrite: () -> Boolean,
@@ -166,8 +168,9 @@ internal class ChatBotKeyboard(
     /** The button whose question or picker is open: its message, id and request. */
     private var asking: Asking? = null
 
-    private val chatTargets = ChatTargets(chats, search, users, groups, scope)
-    private val userTargets = ChatTargets(chats, search, users, groups, scope, withContacts = true)
+    private val chatTargets = ChatTargets(chats, search, users, groups, scope, targetPreferences)
+    private val userTargets =
+        ChatTargets(chats, search, users, groups, scope, targetPreferences, withContacts = true)
     private val sheetRequest = MutableStateFlow<SheetRequest?>(null)
 
     /** The users or chat picker of a keyboard button; null while it is closed. */

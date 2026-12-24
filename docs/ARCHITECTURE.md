@@ -258,10 +258,10 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   again when the app lock locks or after a minute out of sight (`MainActivity.onStop`/`onStart`). `hiddenChatIds` (a
   `StateFlow`, current from the start) is what to hide now. Readers: `ChatListViewModel` (`feature:chats`) leaves locked
   chats out of every list, folder and the archive row, and shows a "Locked chats" row (`LockedChatsRow`) at the end of
-  the main list; `SearchViewModel`, `ChatTargets` (the forward and share sheets, `feature:chat`) and the pickers in
-  Settings (`PickableChats.offeredWith`) leave the hidden ones out, as do Settings' lists of chats: a folder's, a Focus
-  profile's, the privacy and notification exceptions, "Chats shown first" and the blocked users, none of which loses
-  them when it is saved;
+  the main list; `SearchViewModel`, `ChatTargets` (every sheet of `feature:chat` that picks chats or people) and the
+  pickers in Settings (`PickableChats.offeredWith`) leave the hidden ones out, as do Settings' lists of chats: a
+  folder's, a Focus profile's, the privacy and notification exceptions, "Chats shown first" and the blocked users, none
+  of which loses them when it is saved;
   `ChatRoute` wraps the conversation in `core:ui`'s `LocalLockedChatGate`, which `MainActivity` provides as
   `feature:settings`' `LockedChatGate` (the passcode entry, `ChatUnlockRoute` and `ChatUnlockViewModel`, in the
   conversation's place, its saved state kept). `NotificationRenderer` posts one anonymous "New message" for their
@@ -293,13 +293,14 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   chat's notification opens Locked chats (`MainActivityViewModel.pageToOpen`, `OpenPageEffect`). `NewMessageTileService`
   sends the app shortcut's `tg://new` to `MainActivity`.
 - **Chats shown first** (`docs/audit/feature-gaps-octogram.md` P2): `core:domain`'s `ChatsShownFirstRepository`
-  (`DataStoreChatsShownFirstRepository`, the settings file, at most 5 ids in order) lists the chats the forward and
-  share sheets show right after Saved Messages. `feature:chat`'s `ChatTargets` takes it with the locked chats as one
-  `TargetPreferences` (the hidden chats, the chats shown first), so `ChatForwarding`, `ForwardViewModel`,
-  `ShareViewModel` and `ChatViewModel` take one parameter for both; chats shown first go through the same checks as the
-  rest (locked chats left out, only chats the sheet may send to), and one TDLib does not know is left out. `feature:settings`' `ChatsShownFirstRoute` (`ChatsShownFirstViewModel`: removing,
-  moving with screen readers' "Move up" / "Move down", a picker of the main list limited to the places left, its picks
-  in saved state) sits above Appearance, whose Chats group opens it.
+  (`DataStoreChatsShownFirstRepository`, the settings file, at most 5 ids in order) lists the chats the sheets that
+  pick chats show right after Saved Messages. `feature:chat`'s `ChatTargets` takes it with the locked chats and the
+  names on this phone as one `TargetPreferences`, without a default, so no sheet leaves them out: forwarding, sharing,
+  "Reply in another chat" and the bots' pickers. Chats shown first go through the same checks as the rest (locked chats
+  left out, only chats the sheet may send to), and one TDLib does not know is left out. `feature:settings`'
+  `ChatsShownFirstRoute` (`ChatsShownFirstViewModel`: removing, moving with screen readers' "Move up" / "Move down", a
+  picker of the main list limited to the places left, its picks in saved state) sits above Appearance, whose Chats
+  group opens it.
 - **Chat folders** (FR-L3): `ChatRepository` keeps the folders TDLib announces (`updateChatFolders`: the tabs above
   the chat list and the main list's place among them). TDLib sends that update for every edit of a folder, here or on
   another device, after it built the folder's list anew: `ChatRepository.folderReports` counts it, and the chat list

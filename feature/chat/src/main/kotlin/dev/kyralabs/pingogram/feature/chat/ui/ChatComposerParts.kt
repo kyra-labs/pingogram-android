@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.attach.ChatAttachments
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerTargets
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
+import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.reply.ChatMediaReplacement
 import dev.kyralabs.pingogram.feature.chat.ui.reply.ChatReplyElsewhere
 import dev.kyralabs.pingogram.feature.chat.ui.sendas.ChatSendAs
@@ -105,6 +106,7 @@ internal class ChatComposerParts(
                     repositories.users,
                     repositories.groups,
                     parts.scope,
+                    sources.targetPreferences,
                 ),
             inbox = sources.shareInbox,
             onScreen = conversation.onScreen,
@@ -146,6 +148,7 @@ internal class ComposerSources(
     val sendAs: SendAsRepository,
     val shareInbox: ShareInbox,
     val polls: PollRepository,
+    val targetPreferences: TargetPreferences,
 )
 
 /** What records voice and video messages, and where they go ([voiceNotes] and [videoNotes] the topic's in a topic). */

@@ -79,7 +79,7 @@ internal class ChatForwarding(
     dispatcher: CoroutineDispatcher,
     private val sendScope: CoroutineScope = scope,
     private val onClosed: () -> Unit = {},
-    targetPreferences: TargetPreferences = TargetPreferences(),
+    targetPreferences: TargetPreferences,
     private val onEffect: (ChatEffect) -> Unit,
 ) {
     /** The comment sent before the messages, formatting included; emptied whenever the sheet opens. */

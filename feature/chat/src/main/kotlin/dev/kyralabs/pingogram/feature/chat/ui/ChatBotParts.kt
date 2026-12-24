@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
 import dev.kyralabs.pingogram.feature.chat.ui.bots.ChatBotButtons
 import dev.kyralabs.pingogram.feature.chat.ui.bots.ChatBotKeyboard
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
+import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.inline.ChatInlineBots
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
@@ -69,13 +70,14 @@ internal class ChatBotParts(
     val buttons =
         ChatBotButtons(
             chatId = parts.chatId,
-            repository = bots.buttons,
+            repository = bots.buttons.repository,
             users = repositories.users,
             chats = repositories.chats,
             search = repositories.search,
             groups = repositories.groups,
+            targetPreferences = bots.buttons.targetPreferences,
             composer = composer,
-            shareInbox = bots.shareInbox,
+            shareInbox = bots.buttons.shareInbox,
             messageOf = parts.messageOf,
             canWrite = conversation.canWrite,
             scope = parts.scope,
@@ -92,11 +94,12 @@ internal class ChatBotParts(
             history = parts.history,
             messages = repositories.messages,
             attachments = repositories.attachments,
-            repository = bots.buttons,
+            repository = bots.buttons.repository,
             users = repositories.users,
             chats = repositories.chats,
             search = repositories.search,
             groups = repositories.groups,
+            targetPreferences = bots.buttons.targetPreferences,
             composer = composer,
             savedState = parts.savedState,
             canWrite = conversation.canWrite,
@@ -111,15 +114,24 @@ internal class ChatBotParts(
 
 /**
  * Where [ChatBotParts] reach bots: their commands and Mini Apps, their starts, inline bots ([inlineBots] the
- * topic's in a topic), the buttons under their messages, and the shares those buttons hand to other chats.
+ * topic's in a topic), and the buttons they attach.
  */
 internal class BotRepositories(
     val slash: SlashSources,
     val starts: BotStartInbox,
     val inline: InlineBotRepositories,
     val inlineBots: InlineBotRepository,
-    val buttons: BotButtonRepository,
+    val buttons: BotButtonSources,
+)
+
+/**
+ * What the buttons under bots' messages and on their keyboards work through: the bots' answers, the shares they hand
+ * to other chats, and what their sheets of chats take from the settings, locked chats among it.
+ */
+internal class BotButtonSources(
+    val repository: BotButtonRepository,
     val shareInbox: ShareInbox,
+    val targetPreferences: TargetPreferences,
 )
 
 /**

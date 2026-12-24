@@ -56,8 +56,8 @@ internal class ChatTargets(
     private val users: UserRepository,
     private val groups: GroupRepository,
     scope: CoroutineScope,
+    private val preferences: TargetPreferences,
     private val withContacts: Boolean = false,
-    private val preferences: TargetPreferences = TargetPreferences(),
 ) {
     private val query = MutableStateFlow("")
     private val localNameChats = LocalNameChats(preferences.localNames, users, chats)

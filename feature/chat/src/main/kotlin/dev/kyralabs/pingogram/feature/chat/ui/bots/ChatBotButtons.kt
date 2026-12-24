@@ -33,6 +33,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.asksBeforeOpening
 import dev.kyralabs.pingogram.feature.chat.ui.bot.MiniAppOpener
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
+import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
@@ -93,6 +94,7 @@ internal class ChatBotButtons(
     chats: ChatRepository,
     search: SearchRepository,
     groups: GroupRepository,
+    targetPreferences: TargetPreferences,
     private val composer: ChatComposer,
     private val shareInbox: ShareInbox,
     private val messageOf: (messageId: Long) -> Message?,
@@ -122,7 +124,7 @@ internal class ChatBotButtons(
     /** The open question's request (checking a password, making a login link), which dismissing it cancels. */
     private var answering: Job? = null
 
-    private val chatTargets = ChatTargets(chats, search, users, groups, scope)
+    private val chatTargets = ChatTargets(chats, search, users, groups, scope, targetPreferences)
     private val pickerRequest = MutableStateFlow<PickerRequest?>(null)
 
     /** The chat picker of a switch-inline button; null while it is closed. */

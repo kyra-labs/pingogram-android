@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotButtonPosition
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
+import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotRepositories
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -79,8 +80,7 @@ class ChatBotPartsTest : ChatViewModelHarness() {
                     starts = botStarts,
                     inline = InlineBotRepositories(inlineBots, deviceLocation, locationConsent, botStarts),
                     inlineBots = inlineBots,
-                    buttons = botButtons,
-                    shareInbox = shareInbox,
+                    buttons = BotButtonSources(botButtons, shareInbox, TargetPreferences()),
                 ),
             repositories = ConversationRepositories(users, chats, search, groups, messages, attachments),
             conversation =

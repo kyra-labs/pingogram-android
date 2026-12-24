@@ -13,12 +13,15 @@ import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.LanguageDetection
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.testing.FakeAppLanguageRepository
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
+import dev.kyralabs.pingogram.core.testing.FakeChatsShownFirstRepository
 import dev.kyralabs.pingogram.core.testing.FakeComposerSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeCustomEmojiRepository
 import dev.kyralabs.pingogram.core.testing.FakeDeviceLanguageDetector
 import dev.kyralabs.pingogram.core.testing.FakeDeviceLocationRepository
 import dev.kyralabs.pingogram.core.testing.FakeDeviceTextFinder
 import dev.kyralabs.pingogram.core.testing.FakeDirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.testing.FakeLocalChatNamesRepository
 import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeSavedMessagesTopicRepository
@@ -35,6 +38,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ME
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.NOW
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotStartInbox
 import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
+import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotRepositories
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineLocationConsent
 import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedJumps
@@ -91,6 +95,11 @@ abstract class ChatViewModelHarness {
     protected val sharedStorage = FakeSharedStorageRepository()
     protected val clock = FakeWallClock(NOW)
     protected val savedState = SavedStateHandle()
+
+    /** What the sheets that pick chats take from the settings ([TargetPreferences]): no chat is locked by default. */
+    protected var chatLock = FakeChatLockRepository()
+    protected val shownFirst = FakeChatsShownFirstRepository()
+    protected val localNames = FakeLocalChatNamesRepository()
 
     /** The account the screens show, for where [chatPlaces] keeps each conversation's place. */
     protected var activeAccount = 0
@@ -160,6 +169,8 @@ abstract class ChatViewModelHarness {
     protected val languageDetector = FakeDeviceLanguageDetector(default = LanguageDetection.Detected("en"))
     protected val appLanguage = FakeAppLanguageRepository()
     protected val hiddenTranslateBars = FakeHiddenTranslateBarsRepository()
+    private val translation get() =
+        TranslationRepositories(translations, languageDetector, appLanguage, hiddenTranslateBars)
     internal val chatSearch = FakeChatSearchRepository()
     internal val groupMembers = FakeGroupInfoRepository()
     protected val customEmoji = FakeCustomEmojiRepository()
@@ -231,8 +242,7 @@ abstract class ChatViewModelHarness {
                     SlashSources(bots, snippets, DefaultCheckMiniApp(miniAppSettings, webView) { users }),
                 botStartInbox = botStarts,
                 inlineBotRepositories = InlineBotRepositories(inlineBots, deviceLocation, locationConsent, botStarts),
-                translationRepositories =
-                    TranslationRepositories(translations, languageDetector, appLanguage, hiddenTranslateBars),
+                translationRepositories = translation,
                 searchRepositories = ChatSearchRepositories(chatSearch, groupMembers),
                 customEmojiRepository = customEmoji,
                 pollRepository = polls,
@@ -245,6 +255,7 @@ abstract class ChatViewModelHarness {
                 topic = topic,
                 sendsPhotosInOriginalQuality = flowOf(originalQuality),
                 sendsTypingStatus = typingStatus.enabled,
+                targetPreferences = TargetPreferences(chatLock, shownFirst, localNames),
                 cleanupScope = appScope,
                 appInfo = appInfo,
                 transcriptionRepositories = transcription,
