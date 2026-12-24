@@ -582,7 +582,7 @@ private fun MessageList(
                     .tracedMeasure(OpenChatTrace.MESSAGES_MEASURE)
                     .fillMaxSize()
                     .then(if (changes != null) Modifier.holdPlace(changes, entryIndex) else Modifier)
-                    .anchorPlacement(jumpState, listState, listPadding, margin = spacing.extraExtraLarge)
+                    .anchorPlacement(jumpState, listState, listPadding, spacing.extraExtraLarge, content.loadId)
                     .hideUntilAnchored(content.anchor, content.items, jumpState)
                     .testTag(MESSAGE_LIST_TEST_TAG),
             state = listState,
@@ -617,7 +617,7 @@ private fun MessageList(
     ReportVisibleMessages(content.items, listState, onEvent)
     ReportListDrags(listState, onEvent)
     ReportSponsoredViews(content.items, listState, onEvent)
-    ReportNearEnds(listState, onEvent)
+    ReportNearEnds(listState, jumpState, onEvent)
 }
 
 /** What a secret chat with [name] says at its start. */

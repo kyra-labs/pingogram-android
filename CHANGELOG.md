@@ -24,6 +24,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - Opening a photo, video or GIF from a chat is smoother: it grows out of its message in one motion with the buttons
   already there, and going back shrinks it into its message while the chat is ready to scroll and tap again.
+- A chat with a wallpaper of a photo or colors now gives its colors to its sheets and dialogs, its scheduled messages
+  and its export page too.
 - The button that transcribes a voice message, a bot's Mini App button and a bot command's fill-in arrow use
   Material's own symbols.
 - A photo, video or GIF opened from a chat shows its place among the chat's media ("2 of 14") and can be swiped to
@@ -64,6 +66,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   sticker's set opens from the menu.
 - Tapping quickly through the search results in a chat shows the last one sooner: the messages around each result you
   skipped no longer load first.
+- After a jump to an older message, from a reply, a search result or a pinned message, the chat stays at that message
+  while the ones around it load, and newer messages load as you scroll back down; at times it moved on to much older
+  ones, or stopped short of the newer ones.
 - A group with topics no longer keeps an unread count after you've read all its topics, in the chat list, folder tabs,
   widgets and notifications. If a group already shows one, open it once and the count goes away.
 - The media viewer no longer stutters shortly after opening, or while you page back through a chat's media, when
@@ -72,6 +77,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
   a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
   couldn't offer a second.
+- Choosing a chat folder's chats shows all of them as you scroll, archived ones too, and its search finds every chat;
+  before, older and archived chats were missing.
 
 ## [2.8.0] - 2026-12-19
 

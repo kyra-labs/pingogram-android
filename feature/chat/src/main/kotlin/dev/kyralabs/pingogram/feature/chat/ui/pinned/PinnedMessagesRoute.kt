@@ -29,10 +29,7 @@ import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.file.viewTdlibFile
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
-import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
-import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
-import dev.kyralabs.pingogram.core.ui.wallpaper.PhotoSeedEffect
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.DeleteMessagesAlert
@@ -51,8 +48,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.quizAnswered
 import dev.kyralabs.pingogram.feature.chat.ui.rememberOnDemand
 import dev.kyralabs.pingogram.feature.chat.ui.rememberUriOpener
 import dev.kyralabs.pingogram.feature.chat.ui.replyNotice
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ChatWallpaperViewModel
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
+import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -65,7 +61,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * downloaded document in another app through [openFile], or a snackbar says that no app can. What plays pauses when
  * the page stops, and a round video message draws on the page's player. Polls show their voters' sheet, open their
  * links and answer a quiz with the conversation's haptic. All of it shows in chat [chatId]'s wallpaper and its colors,
- * as the conversation does ([PinnedPageWallpaper]). The conversation's message menu shows over the page, with its
+ * as the conversation does ([ConversationColors]). The conversation's message menu shows over the page, with its
  * questions before a pin is deleted or a poll stopped, and who saw or reacted to a pin ([PinnedMenuOverlays]).
  */
 @Composable
@@ -74,10 +70,6 @@ internal fun PinnedMessagesRoute(
     navigation: PinnedPageNavigation,
     modifier: Modifier = Modifier,
     viewModel: PinnedMessagesViewModel = hiltViewModel(),
-    wallpaperViewModel: ChatWallpaperViewModel =
-        hiltViewModel<ChatWallpaperViewModel, ChatWallpaperViewModel.Factory>(key = "wallpaper-$chatId") {
-            it.create(chatId)
-        },
     openFile: Context.(path: String, mimeType: String?, chooserTitle: String) -> ExternalFileResult =
         Context::viewTdlibFile,
 ) {
@@ -90,7 +82,7 @@ internal fun PinnedMessagesRoute(
     val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
     val votersSheet by viewModel.votersSheet.collectAsStateWithLifecycle()
     val actions by viewModel.messageActions.collectAsStateWithLifecycle()
-    PinnedPageWallpaper(wallpaperViewModel) {
+    ConversationColors(chatId) {
         CompositionLocalProvider(LocalVideoNoteSurface provides videoNoteSurface) {
             PinnedMessagesScreen(
                 state = state,
@@ -114,24 +106,6 @@ internal fun PinnedMessagesRoute(
                 onDismiss = { viewModel.onEvent(PinnedPageEvent.DismissUnpinAll) },
             )
         }
-    }
-}
-
-/**
- * [content] in the conversation's wallpaper ([ChatWallpaperViewModel]: the chat's own, else the account's) and in its
- * colors (`docs/adr/0041-chat-colors-from-the-wallpaper.md`), as `ChatRoute` shows the conversation; a photo's seed
- * color is found and kept the first time, as there.
- */
-@Composable
-private fun PinnedPageWallpaper(
-    viewModel: ChatWallpaperViewModel,
-    content: @Composable () -> Unit,
-) {
-    val wallpaper by viewModel.wallpaper.collectAsStateWithLifecycle()
-    val shown = wallpaper.forTheme(isDarkTheme())
-    PhotoSeedEffect(shown.wallpaper, seedKnown = shown.seed != null, viewModel::keepSeed)
-    CompositionLocalProvider(LocalConversationWallpaper provides wallpaper) {
-        WallpaperColorsTheme(shown.seed, content = content)
     }
 }
 

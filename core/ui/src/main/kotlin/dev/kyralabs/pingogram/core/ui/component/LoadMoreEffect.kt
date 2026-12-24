@@ -6,30 +6,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 
 /**
- * While [enabled], asks for the next page ([onLoadMore]) when the end of [listState]'s list comes near, and again when
- * the entries a page added leave it near.
+ * While [enabled], asks for the next page ([onLoadMore]) whenever the end of [listState]'s list comes near, and again
+ * when a page leaves it near: one that added entries, or, where [pages] counts the pages loaded, one that added none
+ * the list shows. After a failed page the end has to come near once more.
  */
 @Composable
 fun LoadMoreEffect(
     listState: LazyListState,
     enabled: Boolean,
+    pages: Int = 0,
     onLoadMore: () -> Unit,
 ) {
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
-    LaunchedEffect(listState, enabled) {
+    LaunchedEffect(listState, enabled, pages) {
         if (!enabled) return@LaunchedEffect
         snapshotFlow {
             val layout = listState.layoutInfo
             val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
             // The entry count, so that a page that leaves the end near asks again.
             layout.totalItemsCount.takeIf { it > 0 && lastVisible >= it - 1 - LOAD_MORE_THRESHOLD }
-        }.filterNotNull()
-            .distinctUntilChanged()
-            .collect { currentOnLoadMore() }
+        }.filterNotNull().collect { currentOnLoadMore() }
     }
 }
 

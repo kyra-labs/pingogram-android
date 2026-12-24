@@ -246,7 +246,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `offset = -30`), a jump to a message far back loads the page around it, never every page up to
   it; the conversation shows nothing until that page is there, so it never jumps. A history holds at most 300
   messages (six pages, `HistoryCache`'s `MAX_WINDOW_MESSAGES`): a page loaded past that drops as many from the other
-  end, which loads again as pages when the list comes back to it.
+  end, which loads again as pages when the list comes back to it. The page after a page loads once the list has laid
+  the first one out (`ChatHistory.loadId`, `WindowEnd`): pages answered faster than the list draws would otherwise
+  drop the messages on screen.
 - A tap on a chat in the chat list reads its opening page ahead of the conversation (`prefetchOpening`): the same load
   the conversation joins, history only (no `openChat`, no `viewMessages`), its local reads continued until about a
   screenful (20 messages) since TDLib's first local answer often holds one. Only it stops half-way when its caller

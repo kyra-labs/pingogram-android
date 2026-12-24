@@ -9,8 +9,8 @@ import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.preview.PinnedPreviewData
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assume.assumeTrue

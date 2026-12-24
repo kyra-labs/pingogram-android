@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Locked chats (`docs/adr/0029-locked-chats.md`): chats the user keeps behind the app's passcode, which only works
  * while a passcode is set ([PasscodeRepository]). Locked chats never show in the chat list, its folders or the archive:
- * they have a list of their own, behind the passcode. While locked they show nowhere else either (search, the share
- * and forward sheets), and opening one asks for the passcode or biometrics first. Their notifications say only "New
+ * they have a list of their own, behind the passcode. While locked they show nowhere else either (search, the sheets
+ * that pick chats), and opening one asks for the passcode or biometrics first. Their notifications say only "New
  * message", and the widget, conversation shortcuts and Direct Share leave them out, whether unlocked or not.
  *
  * One unlock opens all of them until the app was out of sight for a while ([onAppHidden], [onAppShown]) or locks.

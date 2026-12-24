@@ -103,7 +103,7 @@ class PickableChatsTest {
         }
 
     @Test
-    fun `a page that fails can be asked for again`() =
+    fun `a page that fails can be asked for again, and does not count as loaded`() =
         runTest {
             client.on(TdApi.LoadChats::class, TdResult.Failure(TdError(500, "Internal")))
             val pickable = pickable()
@@ -114,6 +114,7 @@ class PickableChatsTest {
             pickable.loadMoreIn(this)
 
             assertEquals(listOf("Ada"), titles)
+            assertEquals(OfferedChats.Load(pages = 1), offered.load)
         }
 
     @Test

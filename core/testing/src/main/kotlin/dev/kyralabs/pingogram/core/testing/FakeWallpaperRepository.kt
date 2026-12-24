@@ -54,6 +54,8 @@ class FakeWallpaperRepository(
     override fun chatWallpaper(chatId: Long): Flow<ChatWallpaperOverride?> =
         chats.map { it[chatId] }.distinctUntilChanged()
 
+    override fun knownChatWallpaper(chatId: Long): ChatWallpaperOverride? = chats.value[chatId]
+
     /** Gives chat [chatId] [wallpaper] as its own, as an update from the other person would; null removes it. */
     fun setChat(
         chatId: Long,

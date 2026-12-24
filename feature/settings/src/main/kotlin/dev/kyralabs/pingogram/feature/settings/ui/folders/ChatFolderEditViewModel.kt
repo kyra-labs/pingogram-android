@@ -11,23 +11,23 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderExcludedType
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderIncludedType
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderSettings
-import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.repository.ChatFolderRepository
+import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
+import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
+import dev.kyralabs.pingogram.core.domain.usecase.OfferedChats
+import dev.kyralabs.pingogram.core.domain.usecase.PickableChats
 import dev.kyralabs.pingogram.core.navigation.ChatFolderEditRoute
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -43,24 +43,29 @@ import javax.inject.Inject
  * its text) comes from the folder as Telegram has it. A chat goes to one side at a time: picking it for one side takes
  * it from the other. "Save" asks for a name and for something to include before it reaches Telegram.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ChatFolderEditViewModel internal constructor(
     private val folderId: Int?,
     private val savedStateHandle: SavedStateHandle,
     private val chatRepository: ChatRepository,
     private val folderRepository: ChatFolderRepository,
+    searchRepository: SearchRepository,
+    chatLock: ChatLockRepository,
 ) : ViewModel() {
     @Inject
     constructor(
         savedStateHandle: SavedStateHandle,
         chatRepository: ChatRepository,
         folderRepository: ChatFolderRepository,
+        searchRepository: SearchRepository,
+        chatLock: ChatLockRepository,
     ) : this(
         savedStateHandle.toRoute<ChatFolderEditRoute>().folderId,
         savedStateHandle,
         chatRepository,
         folderRepository,
+        searchRepository,
+        chatLock,
     )
 
     /** The folder as Telegram has it; an empty one for a new folder. Null until it is loaded. */
@@ -89,18 +94,21 @@ class ChatFolderEditViewModel internal constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatFolderEditUiState.Loading)
 
+    /** The chats of the picker, those on its side among them wherever they are; locked chats only while open. */
+    private val pickable = PickableChats(chatRepository, searchRepository, pickerQuery, viewModelScope)
+
     /** The picker sheet while it shows; null otherwise. */
     val picker: StateFlow<FolderPickerUiState?> =
-        pickerSide
-            .flatMapLatest { side ->
-                if (side == null) {
-                    flowOf(null)
-                } else {
-                    combine(chatRepository.chatList(ChatListType.Main), pickerQuery, draft) { chats, query, draft ->
-                        pickerState(side, query, chats, draft)
-                    }
-                }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+        combine(
+            pickerSide,
+            pickerQuery,
+            draft,
+            pickable.offeredWith(
+                picked = combine(pickerSide, draft) { side, draft -> side?.let { draft?.chatsOf(it).orEmpty() } },
+                hidden = chatLock.hiddenChatIds,
+            ),
+        ) { side, query, draft, offered -> side?.let { pickerState(it, query, offered, draft) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     init {
         viewModelScope.launch { load() }
@@ -124,19 +132,11 @@ class ChatFolderEditViewModel internal constructor(
             }
 
             is ChatFolderEditEvent.ToggleIncludedType -> {
-                editDraft {
-                    copy(
-                        includedTypes = includedTypes.toggle(event.type),
-                    )
-                }
+                editDraft { copy(includedTypes = includedTypes.toggle(event.type)) }
             }
 
             is ChatFolderEditEvent.ToggleExcludedType -> {
-                editDraft {
-                    copy(
-                        excludedTypes = excludedTypes.toggle(event.type),
-                    )
-                }
+                editDraft { copy(excludedTypes = excludedTypes.toggle(event.type)) }
             }
 
             is ChatFolderEditEvent.RemoveChat -> {
@@ -149,6 +149,10 @@ class ChatFolderEditViewModel internal constructor(
 
             is ChatFolderEditEvent.PickerQueryChanged -> {
                 setPickerQuery(event.query)
+            }
+
+            ChatFolderEditEvent.LoadMoreChats -> {
+                pickable.loadMore()
             }
 
             is ChatFolderEditEvent.TogglePickedChat -> {
@@ -227,8 +231,6 @@ class ChatFolderEditViewModel internal constructor(
         pickerSide.value = side
         savedStateHandle[KEY_PICKER] = side?.name
         setPickerQuery("")
-        // The chat list shows the chats TDLib loaded; the picker asks for its first page itself.
-        if (side != null) viewModelScope.launch { chatRepository.loadChats(ChatListType.Main) }
     }
 
     private fun setPickerQuery(query: String) {
@@ -339,20 +341,16 @@ private fun FolderDraft.toContent(
 private fun pickerState(
     side: FolderPickerSide,
     query: String,
-    chats: List<Chat>,
+    offered: OfferedChats,
     draft: FolderDraft?,
 ): FolderPickerUiState {
     val picked = draft?.chatsOf(side).orEmpty()
-    val needle = query.trim()
-    val matches =
-        chats
-            .filter { needle.isEmpty() || it.title.contains(needle, ignoreCase = true) }
-            .map { it.toFolderChatItem().copy(selected = it.id in picked) }
     return FolderPickerUiState(
         side = side,
         query = query,
         includedTypes = draft?.includedTypes.orEmpty().toImmutableSet(),
         excludedTypes = draft?.excludedTypes.orEmpty().toImmutableSet(),
-        chats = matches.toImmutableList(),
+        chats = offered.chats.map { it.toFolderChatItem().copy(selected = it.id in picked) }.toImmutableList(),
+        load = offered.load,
     )
 }

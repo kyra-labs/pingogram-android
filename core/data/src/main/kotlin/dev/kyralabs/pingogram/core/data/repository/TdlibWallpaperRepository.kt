@@ -49,6 +49,8 @@ class TdlibWallpaperRepository
         override fun chatWallpaper(chatId: Long): Flow<ChatWallpaperOverride?> =
             chatStore.state.map { it[chatId] }.distinctUntilChanged()
 
+        override fun knownChatWallpaper(chatId: Long): ChatWallpaperOverride? = chatStore.state.value[chatId]
+
         override suspend fun installed(forDarkTheme: Boolean): Outcome<List<Wallpaper>> =
             client.request(TdApi.GetInstalledBackgrounds(forDarkTheme)).map { answer ->
                 answer.backgrounds.mapNotNull { it.toWallpaper() }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -59,6 +58,8 @@ import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.PickerAvatarRow
 import dev.kyralabs.pingogram.feature.settings.ui.PickerDone
 import dev.kyralabs.pingogram.feature.settings.ui.PickerHeader
+import dev.kyralabs.pingogram.feature.settings.ui.PickerList
+import dev.kyralabs.pingogram.feature.settings.ui.PickerNoChats
 import dev.kyralabs.pingogram.feature.settings.ui.PickerSearchField
 import dev.kyralabs.pingogram.feature.settings.ui.PickerTitle
 import dev.kyralabs.pingogram.feature.settings.ui.pickerRow
@@ -96,7 +97,7 @@ internal fun FolderPickerContent(
     onEvent: (ChatFolderEditEvent) -> Unit,
 ) {
     val included = picker.side == FolderPickerSide.Included
-    LazyColumn(Modifier.fillMaxWidth()) {
+    PickerList(picker.load, onLoadMore = { onEvent(ChatFolderEditEvent.LoadMoreChats) }) {
         item(key = TITLE) {
             PickerTitle(
                 stringResource(
@@ -130,14 +131,7 @@ internal fun FolderPickerContent(
         }
         item(key = CHATS) { PickerHeader(stringResource(R.string.settings_chat_folder_picker_chats)) }
         if (picker.chats.isEmpty()) {
-            item(key = NO_RESULTS) {
-                Text(
-                    text = stringResource(R.string.settings_chat_folder_picker_no_results),
-                    modifier = Modifier.padding(horizontal = MaterialTheme.spacing.large),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            item(key = NO_RESULTS) { PickerNoChats(picker.load) }
         }
         items(picker.chats, key = { it.chatId }) { chat ->
             PickerAvatarRow(id = chat.chatId, title = chat.title, photo = chat.photo, selected = chat.selected) {

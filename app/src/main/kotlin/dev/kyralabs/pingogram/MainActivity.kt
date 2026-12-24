@@ -61,6 +61,8 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.isDark
 import dev.kyralabs.pingogram.core.ui.theme.themeWallpaperSeeds
 import dev.kyralabs.pingogram.core.ui.transition.LocalAutoplay
+import dev.kyralabs.pingogram.core.ui.wallpaper.ChatWallpapers
+import dev.kyralabs.pingogram.core.ui.wallpaper.LocalChatWallpapers
 import dev.kyralabs.pingogram.feature.calls.Calls
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
 import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusSwitcherRequests
@@ -164,6 +166,10 @@ class MainActivity : ComponentActivity() {
     /** Plays animated stickers in the conversation and the sticker panel ([LocalAnimatedStickers]). */
     @Inject
     lateinit var animatedStickers: AnimatedStickers
+
+    /** The chats' wallpapers, whose colors a chat's pages take ([LocalChatWallpapers]). */
+    @Inject
+    lateinit var chatWallpapers: ChatWallpapers
 
     /** Power saving, whose "Stop autoplay" holds the conversation's GIFs on their still ([LocalAutoplay]). */
     @Inject
@@ -412,8 +418,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * [PingogramTheme] for [settings], with system bar icons that contrast with the theme it resolves to, and whether
-     * GIFs move by themselves ([LocalAutoplay]), which power saving decides.
+     * [PingogramTheme] for [settings], with system bar icons that contrast with the theme it resolves to, whether GIFs
+     * move by themselves ([LocalAutoplay]), which power saving decides, and the wallpapers that color the chats' pages
+     * ([LocalChatWallpapers]).
      */
     @Composable
     private fun AppTheme(
@@ -445,7 +452,11 @@ class MainActivity : ComponentActivity() {
             val background = MaterialTheme.colorScheme.background
             LaunchedEffect(background) { window.setBackgroundDrawable(background.toArgb().toDrawable()) }
             val gifsMove by autoplay.collectAsStateWithLifecycle(initialValue = false)
-            CompositionLocalProvider(LocalAutoplay provides gifsMove, content = content)
+            CompositionLocalProvider(
+                LocalAutoplay provides gifsMove,
+                LocalChatWallpapers provides chatWallpapers,
+                content = content,
+            )
         }
     }
 
