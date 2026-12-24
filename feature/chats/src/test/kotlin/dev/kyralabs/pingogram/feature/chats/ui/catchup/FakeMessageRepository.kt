@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chats.ui.catchup
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
@@ -99,6 +100,7 @@ class FakeMessageRepository : MessageRepository {
         text: FormattedText,
         options: SendOptions,
         replyTo: ReplyTarget?,
+        linkPreview: LinkPreviewOptions?,
     ): Outcome<Unit> {
         sent += Triple(chatId, text.text, replyTo)
         return sendOutcome
@@ -108,6 +110,7 @@ class FakeMessageRepository : MessageRepository {
         chatId: Long,
         text: FormattedText,
         replyTo: ReplyTarget?,
+        linkPreview: LinkPreviewOptions?,
     ): Outcome<Unit> = unused()
 }
 

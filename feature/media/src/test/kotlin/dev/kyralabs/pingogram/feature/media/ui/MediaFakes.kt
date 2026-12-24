@@ -19,6 +19,7 @@ import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FileUpload
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.ForwardOptions
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageLink
 import dev.kyralabs.pingogram.core.domain.model.MessageProperties
@@ -526,6 +527,7 @@ class FakeMessageActionRepository : MessageActionRepository {
         chatId: Long,
         messageId: Long,
         text: FormattedText,
+        linkPreview: LinkPreviewOptions?,
     ): Outcome<Unit> = unused()
 
     override suspend fun editCaption(

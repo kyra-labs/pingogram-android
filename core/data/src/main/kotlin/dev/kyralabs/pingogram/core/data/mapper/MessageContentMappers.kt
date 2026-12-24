@@ -24,7 +24,7 @@ internal fun TdApi.MessageContent.toMessageContent(
 ): MessageContent =
     when (this) {
         is TdApi.MessageText -> {
-            MessageContent.Text(text.toFormattedText(), linkPreview?.toLinkPreview())
+            MessageContent.Text(text.toFormattedText(), linkPreview?.toLinkPreview(), toLinkPreviewOptions())
         }
 
         is TdApi.MessageLocation -> {

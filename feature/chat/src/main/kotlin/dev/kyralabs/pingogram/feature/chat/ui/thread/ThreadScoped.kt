@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.Contact
 import dev.kyralabs.pingogram.core.domain.model.DeviceLocation
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.NewChecklist
@@ -69,7 +70,8 @@ internal class TopicMessageRepository(
         text: FormattedText,
         options: SendOptions,
         replyTo: ReplyTarget?,
-    ) = messages.sendText(chatId, text, options.copy(topic = topic), replyTo)
+        linkPreview: LinkPreviewOptions?,
+    ) = messages.sendText(chatId, text, options.copy(topic = topic), replyTo, linkPreview)
 }
 
 /** The history with [head] after its oldest message, once it reaches the start: older than every reply. */

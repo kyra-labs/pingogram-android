@@ -10,9 +10,11 @@ import kotlinx.collections.immutable.ImmutableList
  * [dev.kyralabs.pingogram.core.domain.model.Photo]).
  */
 sealed interface MessageContent {
+    /** [linkPreviewOptions]: what the sender chose for the link preview; null for Telegram's default. */
     data class Text(
         val text: FormattedText,
         val linkPreview: LinkPreview?,
+        val linkPreviewOptions: LinkPreviewOptions? = null,
     ) : MessageContent
 
     /**

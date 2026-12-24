@@ -152,6 +152,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   send-as (channels), silent send, schedule send, reply/edit bar, draft sync. A picked photo can be cropped, turned,
   flipped and drawn on before it is sent or posted to a story (owner decision 2026-12-20,
   `docs/adr/0054-photo-editor.md`).
+  What a text says about its link preview (removed, above the text, its size) is kept when the message is edited
+  and with the draft; a secret chat gets a preview only where "Link previews in secret chats" allows it.
 - FR-C6 Must: Message actions on long-press, in a menu anchored to the lifted message (a bottom sheet with
   TalkBack or in short windows): reply, copy, forward, edit, pin, delete (for me / for all), select, report,
   save to downloads, react.

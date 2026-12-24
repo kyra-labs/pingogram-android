@@ -1,0 +1,179 @@
+package dev.kyralabs.pingogram.feature.chat.ui
+
+import androidx.compose.runtime.snapshots.Snapshot
+import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.ChatDraft
+import dev.kyralabs.pingogram.core.domain.model.DraftContent
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
+import dev.kyralabs.pingogram.core.domain.model.Message
+import dev.kyralabs.pingogram.core.domain.model.MessageContent
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.text
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+/** What a draft or an edited message says about its link preview goes back with what the composer sends. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatComposerLinkPreviewTest : ChatViewModelHarness() {
+    private val disabled = LinkPreviewOptions(isDisabled = true)
+    private val above = LinkPreviewOptions(url = "https://example.com/a", showAboveText = true, forceLargeMedia = true)
+
+    private fun draft(
+        text: String,
+        options: LinkPreviewOptions?,
+    ) = ChatDraft(DraftContent.Text(text(text), options), date = 0)
+
+    private fun textMessage(
+        id: Long,
+        options: LinkPreviewOptions?,
+    ) = message(
+        id,
+        isOutgoing = true,
+        content = MessageContent.Text(text("Message $id"), linkPreview = null, linkPreviewOptions = options),
+    )
+
+    /** A view model of a private chat with [draft] and [messages]. */
+    private fun TestScope.privateChat(
+        draft: ChatDraft? = null,
+        vararg messages: Message = arrayOf(message(1)),
+    ) = showing(chat(draft = draft), history(*messages))
+
+    private fun TestScope.type(
+        viewModel: ChatViewModel,
+        text: String,
+    ) {
+        viewModel.composerText.state.edit { replace(0, length, text) }
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+    }
+
+    private fun TestScope.waitForDraftSave() {
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        advanceTimeBy(ChatComposer.DRAFT_SAVE_DELAY_MILLIS)
+        runCurrent()
+    }
+
+    private fun TestScope.edit(
+        viewModel: ChatViewModel,
+        messageId: Long,
+        newText: String,
+    ) {
+        send(viewModel, ChatEvent.ShowMessageActions(messageId), ChatEvent.Edit(messageId))
+        type(viewModel, newText)
+        send(viewModel, ChatEvent.Send())
+    }
+
+    @Test
+    fun `a saved draft keeps the draft's link preview options`() =
+        runViewModelTest {
+            val viewModel = privateChat(draft("Later", disabled))
+
+            type(viewModel, "Later today")
+            waitForDraftSave()
+
+            assertEquals(listOf<LinkPreviewOptions?>(disabled), messages.draftPreviews)
+        }
+
+    @Test
+    fun `a sent draft takes its link preview options along`() =
+        runViewModelTest {
+            val viewModel = privateChat(draft("Later", disabled))
+
+            send(viewModel, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(disabled), messages.sentPreviews)
+        }
+
+    @Test
+    fun `emptying the field forgets the options`() =
+        runViewModelTest {
+            val viewModel = privateChat(draft("Later", disabled))
+
+            type(viewModel, "")
+            waitForDraftSave()
+            type(viewModel, "Something else")
+            send(viewModel, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(null), messages.draftPreviews)
+            assertEquals(listOf<LinkPreviewOptions?>(null), messages.sentPreviews)
+        }
+
+    @Test
+    fun `a link no longer in the text is dropped from the saved and sent options`() =
+        runViewModelTest {
+            val viewModel = privateChat(draft("see https://example.com/a", above))
+
+            type(viewModel, "see this")
+            waitForDraftSave()
+            send(viewModel, ChatEvent.Send())
+
+            val expected = above.copy(url = "")
+            assertEquals(listOf<LinkPreviewOptions?>(expected), messages.draftPreviews)
+            assertEquals(listOf<LinkPreviewOptions?>(expected), messages.sentPreviews)
+        }
+
+    @Test
+    fun `a refused message comes back with its options`() =
+        runViewModelTest {
+            val answer = CompletableDeferred<Outcome<Unit>>()
+            messages.onSendText = { answer.await() }
+            val viewModel = privateChat(draft("Later", disabled))
+
+            send(viewModel, ChatEvent.Send())
+            // The field is seen empty before Telegram answers, as with a real request.
+            Snapshot.sendApplyNotifications()
+            runCurrent()
+            answer.complete(Outcome.Failure(DomainError.Network))
+            waitForDraftSave()
+            send(viewModel, ChatEvent.Send())
+
+            assertEquals(text("Later"), viewModel.composerText.content)
+            assertEquals(listOf<LinkPreviewOptions?>(disabled), messages.draftPreviews)
+            assertEquals(listOf<LinkPreviewOptions?>(disabled, disabled), messages.sentPreviews)
+        }
+
+    @Test
+    fun `an edit keeps the message's options, and the draft keeps its own`() =
+        runViewModelTest {
+            val viewModel = privateChat(draft("Later", above.copy(url = "")), textMessage(2, disabled))
+
+            edit(viewModel, 2, "Message 2, edited")
+            send(viewModel, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(disabled), messageActions.editPreviews)
+            assertEquals(listOf<LinkPreviewOptions?>(above.copy(url = "")), messages.sentPreviews)
+        }
+
+    @Test
+    fun `an edit of a message without options sends none, whatever the draft's are`() =
+        runViewModelTest {
+            val viewModel = privateChat(draft("Later", disabled), textMessage(2, null))
+
+            edit(viewModel, 2, "Message 2, edited")
+
+            assertEquals(listOf<LinkPreviewOptions?>(null), messageActions.editPreviews)
+        }
+
+    @Test
+    fun `a text typed into a chat without a draft goes without options`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+
+            type(viewModel, "Hi")
+            waitForDraftSave()
+            send(viewModel, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(null), messages.draftPreviews)
+            assertEquals(listOf<LinkPreviewOptions?>(null), messages.sentPreviews)
+        }
+}

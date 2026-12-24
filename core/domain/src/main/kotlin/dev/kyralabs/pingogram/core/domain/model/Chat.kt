@@ -166,8 +166,10 @@ data class ChatDraft(
 
 /** What a [ChatDraft] holds. */
 sealed interface DraftContent {
+    /** [linkPreviewOptions]: what the user chose for the text's link preview; null for Telegram's default. */
     data class Text(
         val text: FormattedText,
+        val linkPreviewOptions: LinkPreviewOptions? = null,
     ) : DraftContent
 
     /** A recorded voice note, not sent yet. */

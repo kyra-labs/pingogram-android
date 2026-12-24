@@ -63,6 +63,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Editing a message no longer brings back a link preview its sender removed, and keeps a preview above the text or
+  at the size chosen for it. A draft keeps these choices too, so a preview removed on another device stays removed.
+- A comment added while forwarding into a secret chat follows "Link previews in secret chats", as sending and sharing
+  already do.
 - The media viewer no longer downloads the videos next to the one you opened on mobile data, while roaming or with
   Data Saver on: nearby photos and videos follow your automatic download settings.
 - Stories no longer download the next story ahead while roaming or with Data Saver on, nor the next video on mobile

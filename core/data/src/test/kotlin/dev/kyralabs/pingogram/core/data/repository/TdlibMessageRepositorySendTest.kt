@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.data.repository
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.SendingState
@@ -347,6 +348,59 @@ class TdlibMessageRepositorySendTest {
             val draft = client.sentOf<TdApi.SetChatDraftMessage>().single().draftMessage
             assertEquals(42L, (draft.replyTo as TdApi.InputMessageReplyToMessage).messageId)
             assertEquals(listOf(""), (draft.content as TdApi.DraftMessageContentText).text.describe())
+        }
+
+    @Test
+    fun `a chosen link preview goes with the message`() =
+        runTest {
+            answerSend()
+            client.on(TdApi.GetChat::class, TdResult.Success(TdApiFixtures.chat(id = CHAT)))
+
+            repository().sendText(CHAT, text("Hi"), linkPreview = LinkPreviewOptions(showAboveText = true))
+
+            val options = (sentMessage().inputMessageContent as TdApi.InputMessageText).linkPreviewOptions
+            assertEquals(listOf(false, true), listOf(options?.isDisabled, options?.showAboveText))
+        }
+
+    @Test
+    fun `with link cleaning on, the chosen preview's link is cleaned like the text's`() =
+        runTest {
+            answerSend()
+            val chosen = LinkPreviewOptions(url = "https://example.com/?utm_source=x&id=1")
+
+            repository(cleanLinks = true).sendText(CHAT, text("See ${chosen.url}"), linkPreview = chosen)
+
+            val content = sentMessage().inputMessageContent as TdApi.InputMessageText
+            assertEquals("https://example.com/?id=1", content.linkPreviewOptions?.url)
+        }
+
+    @Test
+    fun `a secret chat without previews gets none, whatever was chosen`() =
+        runTest {
+            answerSend()
+            val secret = TdApiFixtures.chat(id = CHAT, type = TdApi.ChatTypeSecret(3, 42))
+            client.on(TdApi.GetChat::class, TdResult.Success(secret))
+
+            repository().sendText(CHAT, text("Hi"), linkPreview = LinkPreviewOptions(showAboveText = true))
+
+            val options = (sentMessage().inputMessageContent as TdApi.InputMessageText).linkPreviewOptions
+            assertEquals(listOf(true, false), listOf(options?.isDisabled, options?.showAboveText))
+        }
+
+    @Test
+    fun `a draft keeps what was chosen for its link preview`() =
+        runTest {
+            client.on(TdApi.SetChatDraftMessage::class, TdResult.Success(TdApi.Ok()))
+            val repository = repository()
+
+            repository.setDraft(CHAT, text("Hi"), linkPreview = LinkPreviewOptions(isDisabled = true))
+            repository.setDraft(CHAT, text("Hi"))
+
+            val options =
+                client.sentOf<TdApi.SetChatDraftMessage>().map {
+                    (it.draftMessage.content as TdApi.DraftMessageContentText).linkPreviewOptions
+                }
+            assertEquals(listOf(true, null), options.map { it?.isDisabled })
         }
 
     // Messages for the reply and edit bars

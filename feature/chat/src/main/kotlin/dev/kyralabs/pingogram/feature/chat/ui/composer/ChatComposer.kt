@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.domain.model.ChatDraft
 import dev.kyralabs.pingogram.core.domain.model.DraftContent
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
@@ -56,6 +57,8 @@ import kotlinx.coroutines.launch
  *   the composer is still as the edit left it, with a snackbar. [cancelEdit] gives the composer back without editing.
  *   Replacing the edited message's media ([takeMediaEdit]) leaves the edit the same way, with its text as the new
  *   media's caption, and [restoreMediaEdit] brings it back when Telegram refuses the new media.
+ * - **Link previews**: what a draft or an edited message says about its link preview (removed, above the text, its
+ *   size) goes back with the draft, the message sent from it and the edit, so a choice made on any device is kept.
  * - **Shared text** ([addShared], direct share) joins the field once the chat's draft is known, for the user to send.
  * - **Process death**: the text, its formatting and the mode are kept in [savedState] on every change.
  *
@@ -246,6 +249,7 @@ internal class ChatComposer(
     ) {
         val content = text.content
         if (content.text.isBlank()) return
+        val preview = chatDraft?.linkPreview?.forText(content.text)
         // A scheduled message shows no bubble in the conversation.
         if (options.scheduledAt == null) SendMessageTrace.begin()
         pendingSave?.cancel()
@@ -255,13 +259,14 @@ internal class ChatComposer(
         setMode(ComposerMode.Writing)
         text.setContent(FormattedText.Empty)
         scope.launch {
-            when (val result = repository.sendText(chatId, content, options, replyTo)) {
+            when (val result = repository.sendText(chatId, content, options, replyTo, preview)) {
                 is Outcome.Success -> {
                     options.scheduledAt?.let { onEffect(ChatEffect.MessageScheduled(it)) }
                 }
 
                 is Outcome.Failure -> {
                     if (text.isEmpty && mode.value == ComposerMode.Writing) {
+                        chatDraft = chatDraft?.copy(linkPreview = preview)
                         text.setContent(content)
                         replyTo?.let { setMode(ComposerMode.Replying(it)) }
                     }
@@ -283,14 +288,17 @@ internal class ChatComposer(
             onEffect(ChatEffect.ShowError(DomainError.NotFound))
         } else if (target != EditTarget.Text || content.text.isNotBlank()) {
             val restored = restore(editing.stash)
-            if (content != message.editableText) sendEdit(editing, message.id, target, content, restored)
+            if (content != message.editableText) sendEdit(editing, message, target, content, restored)
         }
     }
 
-    /** Sends [content] as the edit of [editing]'s message; a failure brings the edit back if [restored] still shows. */
+    /**
+     * Sends [content] as the edit of [editing]'s [message], keeping its link preview's options; a failure brings the
+     * edit back if [restored] still shows.
+     */
     private fun sendEdit(
         editing: ComposerMode.Editing,
-        messageId: Long,
+        message: Message,
         target: EditTarget,
         content: FormattedText,
         restored: Restored,
@@ -298,8 +306,14 @@ internal class ChatComposer(
         scope.launch {
             val result =
                 when (target) {
-                    EditTarget.Text -> actions.editText(chatId, messageId, content)
-                    is EditTarget.Caption -> actions.editCaption(chatId, messageId, content, target.showAboveMedia)
+                    EditTarget.Text -> {
+                        val preview = message.linkPreviewOptions?.forText(content.text)
+                        actions.editText(chatId, message.id, content, preview)
+                    }
+
+                    is EditTarget.Caption -> {
+                        actions.editCaption(chatId, message.id, content, target.showAboveMedia)
+                    }
                 }
             result.onFailure { error ->
                 if (mode.value == restored.mode && text.content == restored.text) {
@@ -366,21 +380,19 @@ internal class ChatComposer(
         // An edit is not a draft: the draft stays as it was before the edit. Before TDLib reported the chat's draft,
         // saving could overwrite one not shown yet.
         val known = chatDraft?.takeIf { current !is ComposerMode.Editing } ?: return
-        val draft = ComposerDraft(text.content, current.replyTo)
+        val content = text.content
+        val draft = ComposerDraft(content, current.replyTo, known.linkPreview?.forText(content.text))
         if (draft == known) return
         chatDraft = draft
         remember(draft)
-        repository.setDraft(chatId, draft.text, draft.replyTo).onFailure { error ->
+        repository.setDraft(chatId, draft.text, draft.replyTo, draft.linkPreview).onFailure { error ->
             log.warn("setChatDraftMessage failed: ${error::class.simpleName}")
         }
     }
 
     private fun onChatDraft(draft: ChatDraft?) {
-        val reported =
-            ComposerDraft(
-                text = (draft?.content as? DraftContent.Text)?.text ?: FormattedText.Empty,
-                replyTo = draft?.replyTo,
-            )
+        val content = draft?.content as? DraftContent.Text
+        val reported = ComposerDraft(content?.text ?: FormattedText.Empty, draft?.replyTo, content?.linkPreviewOptions)
         val echo = echoes.indexOf(reported.echoKey)
         if (echo >= 0) {
             // TDLib reports the drafts in the order they were saved, and may skip one that changed nothing. Until the
@@ -418,10 +430,11 @@ internal class ChatComposer(
         if (echoes.size > MAX_ECHOES) echoes.removeFirst()
     }
 
-    /** A draft as the composer compares it: the text with its formatting, and what it replies to. */
+    /** A draft as the composer compares it: the text with its formatting, its reply and its link preview's options. */
     private data class ComposerDraft(
         val text: FormattedText,
         val replyTo: ReplyTarget?,
+        val linkPreview: LinkPreviewOptions? = null,
     ) {
         val isEmpty: Boolean get() = text.text.isEmpty() && replyTo == null
 

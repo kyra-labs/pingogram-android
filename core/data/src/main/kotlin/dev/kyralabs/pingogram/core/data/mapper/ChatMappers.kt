@@ -97,14 +97,22 @@ internal fun TdApi.DraftMessage.toChatDraft(): ChatDraft =
 
 private fun TdApi.DraftMessageContent.toDraftContent(): DraftContent =
     when (this) {
-        is TdApi.DraftMessageContentText -> DraftContent.Text(text.toFormattedText())
+        is TdApi.DraftMessageContentText -> {
+            DraftContent.Text(text.toFormattedText(), linkPreviewOptions?.toLinkPreviewOptions())
+        }
 
-        is TdApi.DraftMessageContentVoiceNote -> DraftContent.VoiceNote
+        is TdApi.DraftMessageContentVoiceNote -> {
+            DraftContent.VoiceNote
+        }
 
-        is TdApi.DraftMessageContentVideoNote -> DraftContent.VideoNote
+        is TdApi.DraftMessageContentVideoNote -> {
+            DraftContent.VideoNote
+        }
 
         // Rich messages, and content added by a newer TDLib.
-        else -> DraftContent.Unsupported
+        else -> {
+            DraftContent.Unsupported
+        }
     }
 
 internal fun TdApi.ChatFolderInfo.toChatFolder(): ChatFolder =

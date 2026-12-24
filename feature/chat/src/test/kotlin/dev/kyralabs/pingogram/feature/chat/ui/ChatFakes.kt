@@ -28,6 +28,7 @@ import dev.kyralabs.pingogram.core.domain.model.FoundChats
 import dev.kyralabs.pingogram.core.domain.model.FoundMessages
 import dev.kyralabs.pingogram.core.domain.model.FoundPublicPosts
 import dev.kyralabs.pingogram.core.domain.model.JoinResult
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageLink
 import dev.kyralabs.pingogram.core.domain.model.MessageProperties
@@ -453,12 +454,20 @@ class FakeMessageRepository : MessageRepository {
 
     var onSetDraft: suspend (FormattedText) -> Outcome<Unit> = { Outcome.Success(Unit) }
 
+    /** The link preview options of each [sendText] call, in order; null for none. */
+    val sentPreviews = mutableListOf<LinkPreviewOptions?>()
+
+    /** The link preview options of each [setDraft] call, in order; null for none. */
+    val draftPreviews = mutableListOf<LinkPreviewOptions?>()
+
     override suspend fun sendText(
         chatId: Long,
         text: FormattedText,
         options: SendOptions,
         replyTo: ReplyTarget?,
+        linkPreview: LinkPreviewOptions?,
     ): Outcome<Unit> {
+        sentPreviews += linkPreview
         sent += Triple(chatId, text, options)
         sentReplies += replyTo?.messageId
         sentReplyTargets += replyTo
@@ -469,7 +478,9 @@ class FakeMessageRepository : MessageRepository {
         chatId: Long,
         text: FormattedText,
         replyTo: ReplyTarget?,
+        linkPreview: LinkPreviewOptions?,
     ): Outcome<Unit> {
+        draftPreviews += linkPreview
         drafts += chatId to text
         draftReplies += replyTo?.messageId
         draftReplyTargets += replyTo
@@ -512,6 +523,9 @@ class FakeMessageActionRepository : MessageActionRepository {
     /** The texts of every edit, in order. */
     val edits = mutableListOf<FormattedText>()
 
+    /** The link preview options of each [editText] call, in order; null for none. */
+    val editPreviews = mutableListOf<LinkPreviewOptions?>()
+
     override suspend fun properties(
         chatId: Long,
         messageId: Long,
@@ -549,7 +563,9 @@ class FakeMessageActionRepository : MessageActionRepository {
         chatId: Long,
         messageId: Long,
         text: FormattedText,
+        linkPreview: LinkPreviewOptions?,
     ): Outcome<Unit> {
+        editPreviews += linkPreview
         edits += text
         return record("editText:$chatId:$messageId")
     }

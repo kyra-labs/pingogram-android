@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.composer
 
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
@@ -135,6 +136,10 @@ internal val Message.textOrCaption: FormattedText
  * finds in the text itself (links, mentions, hashtags) it finds again in the edit.
  */
 internal val Message.editableText: FormattedText get() = textOrCaption.withSenderFormatting()
+
+/** What a text message's sender chose for its link preview, which an edit keeps; null for none or other content. */
+internal val Message.linkPreviewOptions: LinkPreviewOptions?
+    get() = (content as? MessageContent.Text)?.linkPreviewOptions
 
 /**
  * Where [this] message's media can be replaced from while it is edited, if TDLib allows it ([canEditMedia]): photos,

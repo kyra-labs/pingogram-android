@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.data.repository
 
 import dev.kyralabs.pingogram.core.domain.link.LinkCleaner
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.repository.CleanLinksRepository
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -19,4 +20,12 @@ class OutgoingLinkCleaner
         /** [text] as it is sent: cleaned while the setting is on. */
         suspend fun clean(text: FormattedText): FormattedText =
             if (settings.enabled.first()) LinkCleaner.clean(text) else text
+
+        /** [options] with the link they name as it is sent, so the preview is asked for the same link as the text's. */
+        suspend fun clean(options: LinkPreviewOptions): LinkPreviewOptions =
+            if (options.url.isNotEmpty() && settings.enabled.first()) {
+                options.copy(url = LinkCleaner.cleanUrl(options.url))
+            } else {
+                options
+            }
     }

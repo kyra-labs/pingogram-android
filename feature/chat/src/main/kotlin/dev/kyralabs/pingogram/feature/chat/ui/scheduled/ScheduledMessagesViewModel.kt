@@ -40,6 +40,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.EditTarget
 import dev.kyralabs.pingogram.feature.chat.ui.composer.editTarget
 import dev.kyralabs.pingogram.feature.chat.ui.composer.editableText
+import dev.kyralabs.pingogram.feature.chat.ui.composer.linkPreviewOptions
 import dev.kyralabs.pingogram.feature.chat.ui.composer.restoredText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.savedEntities
 import dev.kyralabs.pingogram.feature.chat.ui.composer.textOrCaption
@@ -364,14 +365,17 @@ class ScheduledMessagesViewModel internal constructor(
 
             else -> {
                 endEdit()
-                if (content != message.editableText) sendEdit(messageId, target, content)
+                if (content != message.editableText) sendEdit(message, target, content)
             }
         }
     }
 
-    /** Sends [content] as the edit of [messageId]; a refusal brings the edit back, unless another one began. */
+    /**
+     * Sends [content] as the edit of [message], keeping its link preview's options; a refusal brings the edit back,
+     * unless another one began.
+     */
     private fun sendEdit(
-        messageId: Long,
+        message: Message,
         target: EditTarget,
         content: FormattedText,
     ) {
@@ -379,16 +383,17 @@ class ScheduledMessagesViewModel internal constructor(
             val result =
                 when (target) {
                     EditTarget.Text -> {
-                        actionRepository.editText(chatId, messageId, content)
+                        val preview = message.linkPreviewOptions?.forText(content.text)
+                        actionRepository.editText(chatId, message.id, content, preview)
                     }
 
                     is EditTarget.Caption -> {
-                        actionRepository.editCaption(chatId, messageId, content, target.showAboveMedia)
+                        actionRepository.editCaption(chatId, message.id, content, target.showAboveMedia)
                     }
                 }
             if (result is Outcome.Failure) {
                 if (editingId.value == null) {
-                    savedState[KEY_EDITING] = messageId
+                    savedState[KEY_EDITING] = message.id
                     composerText.setContent(content)
                 }
                 effectChannel.trySend(ScheduledEffect.ShowError(result.error))

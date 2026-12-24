@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.domain.model.AvailableReactions
 import dev.kyralabs.pingogram.core.domain.model.ChatReportResult
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.ForwardOptions
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.MessageLink
 import dev.kyralabs.pingogram.core.domain.model.MessageProperties
 import dev.kyralabs.pingogram.core.domain.model.ReactionType
@@ -63,12 +64,14 @@ interface MessageActionRepository {
 
     /**
      * Replaces the text of the text message [messageId] of chat [chatId] with [text]; only the formatting a sender may
-     * set is sent, as for a new message. Succeeds once Telegram has the edit.
+     * set is sent, as for a new message. [linkPreview] is what the message's link preview keeps (removed, above the
+     * text, its size); null for Telegram's default. Succeeds once Telegram has the edit.
      */
     suspend fun editText(
         chatId: Long,
         messageId: Long,
         text: FormattedText,
+        linkPreview: LinkPreviewOptions? = null,
     ): Outcome<Unit>
 
     /**

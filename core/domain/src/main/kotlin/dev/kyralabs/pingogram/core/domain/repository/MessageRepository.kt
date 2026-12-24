@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.domain.repository
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
@@ -155,23 +156,27 @@ interface MessageRepository {
      * underline, strikethrough, spoiler, code, links behind text, quotes); TDLib finds URLs, mentions and hashtags
      * itself. Fails with `DomainError.FloodWait`,
      * `DomainError.Network` for a request that gets no answer in time, or another `DomainError` when TDLib refuses it
-     * (no right to write, a text too long, a date too far ahead, …).
+     * (no right to write, a text too long, a date too far ahead, …). [linkPreview] is what the user chose for the
+     * text's link preview, null for Telegram's default; a secret chat gets none unless the user allowed them there.
      */
     suspend fun sendText(
         chatId: Long,
         text: FormattedText,
         options: SendOptions = SendOptions(),
         replyTo: ReplyTarget? = null,
+        linkPreview: LinkPreviewOptions? = null,
     ): Outcome<Unit>
 
     /**
      * Keeps [text], replying as [replyTo] says if it is not null, as the draft of chat [chatId] on every device of the
      * account; an empty text without a reply removes the draft. The chat's draft (`Chat.draft`)
-     * follows through TDLib's update.
+     * follows through TDLib's update. [linkPreview] is what the user chose for the text's link preview, kept with
+     * the draft; null for Telegram's default.
      */
     suspend fun setDraft(
         chatId: Long,
         text: FormattedText,
         replyTo: ReplyTarget? = null,
+        linkPreview: LinkPreviewOptions? = null,
     ): Outcome<Unit>
 }

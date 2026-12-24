@@ -10,10 +10,12 @@ import dev.kyralabs.pingogram.core.data.mapper.toInputMessageReplyTo
 import dev.kyralabs.pingogram.core.data.mapper.toMessage
 import dev.kyralabs.pingogram.core.data.mapper.toRichMessage
 import dev.kyralabs.pingogram.core.data.mapper.toTdFormattedText
+import dev.kyralabs.pingogram.core.data.mapper.toTdLinkPreviewOptions
 import dev.kyralabs.pingogram.core.data.mapper.toTdMessageTopic
 import dev.kyralabs.pingogram.core.data.repository.HistoryPage.Kind
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
@@ -249,8 +251,8 @@ class TdlibMessageRepository
 
         /**
          * `sendMessage` of an `inputMessageText` that clears the draft, its links without tracking parameters while the
-         * setting says so ([OutgoingLinkCleaner]), with TDLib's default link preview (none in a secret chat unless
-         * allowed, [SecretChatLinkPreviews]) and [options]' notification, scheduling and topic,
+         * setting says so ([OutgoingLinkCleaner]), with the link preview the user chose or TDLib's default (none in
+         * a secret chat unless allowed, [SecretChatLinkPreviews]) and [options]' notification, scheduling and topic,
          * replying as [replyTo] says (a message of the chat or of another one, with its quote). TDLib puts the message
          * into the chat as being sent (`updateNewMessage`) before it answers, so the window shows it at once
          * (`docs/PERFORMANCE.md` §1: tap to bubble ≤ 50 ms); `updateMessageSendSucceeded` or `updateMessageSendFailed`
@@ -261,9 +263,12 @@ class TdlibMessageRepository
             text: FormattedText,
             options: SendOptions,
             replyTo: ReplyTarget?,
+            linkPreview: LinkPreviewOptions?,
         ): Outcome<Unit> {
             val sent = outgoingLinks?.clean(text) ?: text
-            val content = TdApi.InputMessageText(sent.toTdFormattedText(), linkPreviews.optionsFor(chatId), true)
+            val chosen = linkPreview?.let { outgoingLinks?.clean(it) ?: it }
+            val preview = linkPreviews.optionsFor(chatId, chosen)
+            val content = TdApi.InputMessageText(sent.toTdFormattedText(), preview, true)
             val tdReplyTo = replyTo?.toInputMessageReplyTo()
             val resolved = sendDefaults?.resolve(options) ?: options
             val send = TdApi.SendMessage(chatId, resolved.tdTopic(), tdReplyTo, resolved.toTdOptions(), null, content)
@@ -272,12 +277,14 @@ class TdlibMessageRepository
 
         /**
          * `setChatDraftMessage` of the chat itself (no topic) with a text draft replying as [replyTo] says, or none for
-         * an empty [text] without a reply. TDLib dates the draft itself, and reports it in `updateChatDraftMessage`.
+         * an empty [text] without a reply, keeping the link preview the user chose. TDLib dates the draft itself, and
+         * reports it in `updateChatDraftMessage`.
          */
         override suspend fun setDraft(
             chatId: Long,
             text: FormattedText,
             replyTo: ReplyTarget?,
+            linkPreview: LinkPreviewOptions?,
         ): Outcome<Unit> {
             val draft =
                 if (text.text.isEmpty() && replyTo == null) {
@@ -286,7 +293,7 @@ class TdlibMessageRepository
                     TdApi.DraftMessage(
                         replyTo?.toInputMessageReplyTo(),
                         0,
-                        TdApi.DraftMessageContentText(text.toTdFormattedText(), null),
+                        TdApi.DraftMessageContentText(text.toTdFormattedText(), linkPreview?.toTdLinkPreviewOptions()),
                         0,
                         null,
                     )
