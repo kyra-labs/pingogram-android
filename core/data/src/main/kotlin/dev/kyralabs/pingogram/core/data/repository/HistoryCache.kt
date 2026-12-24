@@ -181,7 +181,8 @@ internal data class HistoryKey(
  *
  * A window loaded around an older message ([HistoryPage.Kind.Replacing]) does not reach the newest message until newer
  * pages do: new messages stay out of it meanwhile, as messages between could be missing. [windowId] is the load that
- * last replaced loaded messages, 0 before any did ([ChatHistory.windowId]).
+ * last replaced loaded messages, 0 before any did ([ChatHistory.windowId]); [lastLoadId] the last load that ended with
+ * a page ([ChatHistory.loadId]).
  */
 internal data class HistoryWindow(
     val messages: PersistentList<Message> = persistentListOf(),
@@ -193,8 +194,9 @@ internal data class HistoryWindow(
     val changesWhileLoading: PersistentList<HistoryChange> = persistentListOf(),
     val replied: PersistentMap<Long, Message> = persistentMapOf(),
     val windowId: Long = 0,
+    val lastLoadId: Long = 0,
 ) {
-    val history get() = ChatHistory(messages, reachedStart, reachedEnd, windowId)
+    val history get() = ChatHistory(messages, reachedStart, reachedEnd, windowId, lastLoadId)
 
     /** Applies [change], from one of the chat's updates, for this window ([HistoryChange.within]). */
     fun applying(change: HistoryChange): HistoryWindow {
@@ -207,7 +209,7 @@ internal data class HistoryWindow(
     fun finishingLoad(page: HistoryPage?): HistoryWindow {
         val done = copy(loadId = null, changesWhileLoading = persistentListOf())
         if (page == null) return done
-        val merged = done.merging(page)
+        val merged = done.merging(page).copy(lastLoadId = loadId ?: lastLoadId)
         // Filling an empty window replaces no run of messages.
         val replacing = page.kind == HistoryPage.Kind.Replacing && messages.isNotEmpty()
         val replaced = if (replacing) merged.copy(windowId = loadId ?: windowId) else merged

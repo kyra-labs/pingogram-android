@@ -90,8 +90,13 @@ internal class DemoChats : DemoArea {
                 okChanged(world.mute(function.chatId, function.notificationSettings.muteFor))
             }
 
+            // Adding to a folder is DemoFolders'.
             is TdApi.AddChatToList -> {
-                okChanged(world.archive(function.chatId, function.chatList is TdApi.ChatListArchive))
+                if (function.chatList is TdApi.ChatListFolder) {
+                    null
+                } else {
+                    okChanged(world.archive(function.chatId, function.chatList is TdApi.ChatListArchive))
+                }
             }
 
             else -> {

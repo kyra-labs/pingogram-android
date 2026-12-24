@@ -33,8 +33,10 @@ import kotlinx.coroutines.launch
  *   The unread divider is fixed first ([KEY_UNREAD_AFTER]), where it stays while the screen lives.
  * - **Paging**: older pages load for as long as the screen reports that the oldest message is near
  *   ([onNearOldestChanged]), one at a time, until the start; newer ones while the newest loaded message is near
- *   ([onNearNewestChanged]) and the history does not reach the chat's newest message. A failure shows; nothing is
- *   retried by itself: [retry], or the end coming near again, tries again.
+ *   ([onNearNewestChanged]) and the history does not reach the chat's newest message. After a page the next one waits
+ *   until the list has laid that page out ([WindowEnd]): pages that came faster than the list draws would push the
+ *   messages on screen out of the history, which drops the ones at its other end. A failure shows; nothing is retried
+ *   by itself: [retry], or the end coming near again, tries again.
  * - **Jumps**: [showMessage] anchors a loaded message at once, and loads the messages around one far back first, as
  *   the older pages' indicator shows; [ChatEffect.MessageUnavailable] when it no longer exists. [showNewest] loads the
  *   newest page in place of the loaded one. A new jump, or leaving the screen, cancels the one still loading. While a
@@ -62,11 +64,11 @@ internal class ChatWindow(
     /** The messages shown and how far pages have loaded. */
     val state: StateFlow<WindowState> = mutableState.asStateFlow()
 
-    /** The screen shows the oldest message, or close to it. */
-    private var isNearOldest = false
+    /** The oldest message, where older pages load. */
+    private val oldest = WindowEnd()
 
-    /** The screen shows the newest loaded message, or close to it. */
-    private var isNearNewest = false
+    /** The newest loaded message, where newer pages load. */
+    private val newest = WindowEnd()
 
     /** Loading the messages the conversation opens at. */
     private var opening: Job? = null
@@ -105,18 +107,27 @@ internal class ChatWindow(
             }
     }
 
-    /** The oldest message coming near loads the next page, also after a failure; once at the start nothing. */
-    fun onNearOldestChanged(nearOldest: Boolean) {
-        isNearOldest = nearOldest
+    /**
+     * The oldest message coming near loads the next page, also after a failure, as does the list having laid out the
+     * page before; once at the start nothing. [loadId] is the last load in what the list laid out.
+     */
+    fun onNearOldestChanged(
+        nearOldest: Boolean,
+        loadId: Long,
+    ) {
+        val loads = oldest.reported(nearOldest, loadId, hasFailed = mutableState.value.error != null)
         val reachedStart = (content() as? ChatContent.Content)?.reachedStart == true
-        if (nearOldest && !reachedStart) loadOlderPage()
+        if (loads && !reachedStart) loadOlderPage()
     }
 
-    /** The newest loaded message coming near loads the next newer page, also after a failure; nothing at the end. */
-    fun onNearNewestChanged(nearNewest: Boolean) {
-        isNearNewest = nearNewest
+    /** The newest loaded message, as [onNearOldestChanged] for the oldest; nothing loads at the end. */
+    fun onNearNewestChanged(
+        nearNewest: Boolean,
+        loadId: Long,
+    ) {
+        val loads = newest.reported(nearNewest, loadId, hasFailed = mutableState.value.newerError != null)
         val content = content() as? ChatContent.Content
-        if (nearNewest && content != null && !content.reachedEnd) loadNewerPage()
+        if (loads && content != null && !content.reachedEnd) loadNewerPage()
     }
 
     /**
@@ -214,8 +225,8 @@ internal class ChatWindow(
 
     /**
      * Loads the page before the oldest loaded message; nothing while one loads. A page that succeeds while the screen
-     * still shows the oldest message loads the next one, until the start; a failed page waits for [retry] or the oldest
-     * message coming near again.
+     * still shows the oldest message leads to the next one, once the list has laid it out ([WindowEnd]), until the
+     * start; a failed page waits for [retry] or the oldest message coming near again.
      */
     private fun loadOlderPage() {
         val state = mutableState.value
@@ -224,9 +235,9 @@ internal class ChatWindow(
         scope.launch {
             val result = repository.loadOlder(chatId)
             // The repository has applied the page by now; a fresh look tells whether it reached the start.
-            val reachedStart = result is Outcome.Success && repository.history(chatId).first().reachedStart
+            val loaded = if (result is Outcome.Success) repository.history(chatId).first() else null
             mutableState.update { it.copy(isLoading = false, error = (result as? Outcome.Failure)?.error) }
-            if (result is Outcome.Success && !reachedStart && isNearOldest) loadOlderPage()
+            if (oldest.pageEnded(loaded, hasMore = loaded?.reachedStart == false)) loadOlderPage()
         }
     }
 
@@ -237,9 +248,9 @@ internal class ChatWindow(
         mutableState.value = state.copy(isLoadingNewer = true, newerError = null)
         scope.launch {
             val result = repository.loadNewer(chatId)
-            val reachedEnd = result is Outcome.Success && repository.history(chatId).first().reachedEnd
+            val loaded = if (result is Outcome.Success) repository.history(chatId).first() else null
             mutableState.update { it.copy(isLoadingNewer = false, newerError = (result as? Outcome.Failure)?.error) }
-            if (result is Outcome.Success && !reachedEnd && isNearNewest) loadNewerPage()
+            if (newest.pageEnded(loaded, hasMore = loaded?.reachedEnd == false)) loadNewerPage()
         }
     }
 
@@ -252,6 +263,53 @@ internal class ChatWindow(
 
         /** The newest message the list showed, which the conversation opens around after process death. */
         const val KEY_SHOWN_MESSAGE = "chat.shownMessage"
+    }
+}
+
+/**
+ * One end of the loaded messages, where pages load: whether the list is near it, as it last [reported], and whether a
+ * page is due. One is due as the end comes near, and after a page that ended while the list still was: that one waits
+ * until the list has laid the ended page out, and loads wherever the list is by then, a page ahead of it.
+ */
+private class WindowEnd {
+    private var isNear = false
+
+    /** The last load in what the list laid out, as it last reported, and in the last page here. */
+    private var laidOut = 0L
+    private var lastPage = 0L
+
+    private var isDue = false
+
+    /**
+     * The list [near] this end, or not, with load [loadId] laid out; true if a page loads now. With the last page
+     * failed ([hasFailed]), only the end coming near loads it again.
+     */
+    fun reported(
+        near: Boolean,
+        loadId: Long,
+        hasFailed: Boolean,
+    ): Boolean {
+        val comesNear = near && !isNear
+        isNear = near
+        laidOut = loadId
+        isDue = isDue || comesNear || (near && !hasFailed)
+        return takeDue()
+    }
+
+    /** A page here ended with the history [loaded], null if it failed; true if the next one loads now. */
+    fun pageEnded(
+        loaded: ChatHistory?,
+        hasMore: Boolean,
+    ): Boolean {
+        if (loaded != null) lastPage = loaded.loadId
+        isDue = isNear && hasMore
+        return takeDue()
+    }
+
+    private fun takeDue(): Boolean {
+        val loads = isDue && laidOut >= lastPage
+        if (loads) isDue = false
+        return loads
     }
 }
 

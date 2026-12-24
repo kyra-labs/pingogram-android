@@ -19,20 +19,23 @@ sealed interface ChatEvent {
     data object Stopped : ChatEvent
 
     /**
-     * Whether the list shows its oldest loaded message or is within about a page of it; reported on every change,
-     * and false when the list leaves the screen. While true, older messages load, page after page, until the start.
+     * Whether the list shows its oldest loaded message or is within about a page of it, as it laid out the messages of
+     * load [loadId] ([ChatContent.Content.loadId]); reported on every change of either, and false when the list leaves
+     * the screen. While true, older messages load, page after page, until the start.
      */
     data class NearOldestChanged(
         val isNearOldest: Boolean,
+        val loadId: Long = 0,
     ) : ChatEvent
 
     /**
-     * Whether the list shows its newest loaded message or is within about a page of it; reported on every change, and
-     * false when the list leaves the screen. While true, and the items do not reach the chat's newest message, newer
-     * messages load, page after page.
+     * Whether the list shows its newest loaded message or is within about a page of it, reported as
+     * [NearOldestChanged] is. While true, and the items do not reach the chat's newest message, newer messages load,
+     * page after page.
      */
     data class NearNewestChanged(
         val isNearNewest: Boolean,
+        val loadId: Long = 0,
     ) : ChatEvent
 
     /**

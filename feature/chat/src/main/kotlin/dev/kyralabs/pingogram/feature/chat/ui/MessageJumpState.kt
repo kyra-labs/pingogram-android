@@ -14,6 +14,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
@@ -64,6 +65,9 @@ internal class MessageJumpState(
 
     /** The last anchor the list was measured at, placed there or found on screen: its layout shows the entry. */
     internal var laidOutAnchor: Int = NO_ANCHOR
+
+    /** The last load whose messages the list was measured with ([ChatContent.Content.loadId]). */
+    internal var laidOutLoad: Long by mutableLongStateOf(0)
 
     /** Whether the list glides to the last anchor taken up, whose entry was on screen. */
     internal var glides: Boolean = false
@@ -275,28 +279,32 @@ internal data class AnchorPlacement(
 /**
  * Puts [state]'s pending [AnchorPlacement] into [listState] as the list measures, before it lays out its entries: the
  * entry at its position in the viewport this measure gives, taken as if it had no height, which [FollowListAnchor]
- * corrects once it is measured. [contentPadding] is the list's own.
+ * corrects once it is measured. [contentPadding] is the list's own. Then it notes the [loadId] of the items measured
+ * ([MessageJumpState.laidOutLoad]).
  */
 internal fun Modifier.anchorPlacement(
     state: MessageJumpState,
     listState: LazyListState,
     contentPadding: PaddingValues,
     margin: Dp,
-): Modifier = this then AnchorPlacementElement(state, listState, contentPadding, margin)
+    loadId: Long = 0,
+): Modifier = this then AnchorPlacementElement(state, listState, contentPadding, margin, loadId)
 
 private data class AnchorPlacementElement(
     val state: MessageJumpState,
     val listState: LazyListState,
     val contentPadding: PaddingValues,
     val margin: Dp,
+    val loadId: Long,
 ) : ModifierNodeElement<AnchorPlacementNode>() {
-    override fun create() = AnchorPlacementNode(state, listState, contentPadding, margin)
+    override fun create() = AnchorPlacementNode(state, listState, contentPadding, margin, loadId)
 
     override fun update(node: AnchorPlacementNode) {
         node.state = state
         node.listState = listState
         node.contentPadding = contentPadding
         node.margin = margin
+        node.loadId = loadId
     }
 }
 
@@ -305,6 +313,7 @@ private class AnchorPlacementNode(
     var listState: LazyListState,
     var contentPadding: PaddingValues,
     var margin: Dp,
+    var loadId: Long,
 ) : Modifier.Node(),
     LayoutModifierNode {
     override fun MeasureScope.measure(
@@ -323,6 +332,7 @@ private class AnchorPlacementNode(
         }
         val placeable = measurable.measure(constraints)
         if (placement != null) state.laidOutAnchor = placement.anchorId
+        state.laidOutLoad = loadId
         return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 }
