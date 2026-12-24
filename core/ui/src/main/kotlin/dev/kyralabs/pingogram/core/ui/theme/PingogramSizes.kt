@@ -125,6 +125,11 @@ import androidx.compose.ui.unit.dp
  *   third of the page's width.
  * @property masterSwitchMinHeight the least height of a settings page's master switch card, as tall as Android's
  *   Settings draws its own (`docs/DESIGN_SYSTEM.md` §13.10, "Master switch").
+ * @property snowPieceMin the smallest a piece of the holidays' snow in the Chats header is across (`REQUIREMENTS.md`
+ *   FR-X31).
+ * @property snowPieceMax the largest a piece of that snow is across.
+ * @property snowSway how far a piece of that snow sways to either side as it falls.
+ * @property snowFade over how much of its fall a piece of that snow fades out above a text of the header.
  */
 @Immutable
 data class PingogramSizes(
@@ -202,6 +207,10 @@ data class PingogramSizes(
     val rowChipMaxWidth: Dp = 96.dp,
     val sideTapZone: Dp = 96.dp,
     val masterSwitchMinHeight: Dp = 72.dp,
+    val snowPieceMin: Dp = 8.dp,
+    val snowPieceMax: Dp = 16.dp,
+    val snowSway: Dp = 6.dp,
+    val snowFade: Dp = 24.dp,
 )
 
 val LocalPingogramSizes = staticCompositionLocalOf { PingogramSizes() }

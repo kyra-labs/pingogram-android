@@ -49,6 +49,8 @@ import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.HeaderPage
 import dev.kyralabs.pingogram.feature.chats.navigation.headerButtonTransform
 import dev.kyralabs.pingogram.feature.chats.navigation.opensHeaderPage
+import dev.kyralabs.pingogram.feature.chats.ui.snow.SnowText
+import dev.kyralabs.pingogram.feature.chats.ui.snow.keepsSnowOff
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -79,7 +81,8 @@ internal fun HeaderShortcutChips(
                 .bleedHorizontally(margin)
                 .fadingEdges(scroll)
                 .horizontalScroll(scroll)
-                .padding(horizontal = margin),
+                .padding(horizontal = margin)
+                .keepsSnowOff(SnowText.Chips),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {

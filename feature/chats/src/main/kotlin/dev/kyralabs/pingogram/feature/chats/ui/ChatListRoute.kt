@@ -39,6 +39,9 @@ import dev.kyralabs.pingogram.feature.chats.ui.folder.AddToFolderHost
 import dev.kyralabs.pingogram.feature.chats.ui.folder.AddToFolderViewModel
 import dev.kyralabs.pingogram.feature.chats.ui.folder.addToFolderAction
 import dev.kyralabs.pingogram.feature.chats.ui.restore.RestorePromptHost
+import dev.kyralabs.pingogram.feature.chats.ui.snow.HolidaySnow
+import dev.kyralabs.pingogram.feature.chats.ui.snow.HolidaySnowRules
+import dev.kyralabs.pingogram.feature.chats.ui.snow.LocalHolidaySnow
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsEvent
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsRow
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsUiState
@@ -60,7 +63,8 @@ import kotlinx.coroutines.launch
  * chat, and the user's own ring [onNewStory] to post one (`docs/adr/0036-posting-stories.md`). The route reads only
  * whether there are rings, so the rings changing recomposes the row alone. A folder tab's menu calls
  * [onEditFolder] with its folder (null for "All chats"), and offers "Edit folder" only where it is given. The header's
- * search and account buttons do what [headerActions] says; its status line reads [ChatListViewModel.summary]. A row
+ * search and account buttons do what [headerActions] says; its status line reads [ChatListViewModel.summary]. Once the
+ * list shows chats, the holidays' snow may fall in the header ([HolidaySnow]). A row
  * of the "Keyword alerts" tab opens its chat at its match through [onOpenMessage], or as any row without it. A topic a
  * forum's row names opens through [onOpenTopic], or the forum without it. The user's own Saved Messages opens through
  * [onOpenSavedMessages], which knows it is (as any chat without it).
@@ -113,7 +117,13 @@ internal fun ChatListRoute(
     // Read by the header's Downloads button alone.
     val downloadsState = downloadsViewModel.downloads.collectAsStateWithLifecycle()
     val downloads = remember(downloadsState) { { downloadsState.value } }
-    CompositionLocalProvider(LocalChatListFocus provides focus, LocalHeaderDownloads provides downloads) {
+    val snow = remember { HolidaySnow() }
+    if (state.content is ChatListContent.Content) HolidaySnowRules(snow)
+    CompositionLocalProvider(
+        LocalChatListFocus provides focus,
+        LocalHeaderDownloads provides downloads,
+        LocalHolidaySnow provides snow,
+    ) {
         ChatListDestination(
             state = state,
             viewModel = viewModel,

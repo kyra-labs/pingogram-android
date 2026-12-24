@@ -716,7 +716,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   in the Chats header: in the season, with `ChatListSettings.showHolidayDecorations` on, while `PowerSavingPolicy`
   turns nothing off, and once a day. The day it last fell is `core:domain`'s `HolidaySnowRepository`
   (`DataStoreHolidaySnowRepository`, the settings file; left out of backups), saved as it starts. Outside the season
-  the view model reads the date alone.
+  the view model reads the date alone. `ChatListRoute` makes the `HolidaySnow` the header reads (`LocalHolidaySnow`,
+  null in the archive and in previews) and composes its rules once the list shows chats, so a start does nothing for
+  it; `ChatListTopBar`'s `HolidaySnowfall` starts and ends it, and draws it in one draw modifier that reads its time.
 - **Bookmarks** (the owner's board 34, kept on this phone only): `core:domain`'s `BookmarkRepository`
   (`FileBookmarkRepository`, `core:data`, account-scoped: `bookmarks.txt` in the account's TDLib directory, which
   `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout; the demo's in memory) keeps the

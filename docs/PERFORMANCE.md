@@ -670,6 +670,9 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   and nothing else (video stickers keep playing); `ConversationScrollBenchmark.scrollNoGifsBaselineProfile` starts
   with it, the other arm of `scrollBaselineProfile`. The `*BaselineProfile` budgets apply to it; no baseline
   records it.
+- From 24 December to 1 January, the first start of a day plays the snow in the Chats header for 5 seconds
+  (`REQUIREMENTS.md` FR-X31), so its frames would count in the first iteration alone. Before measuring in those days,
+  open the app once and wait until the snow has ended, or turn off Appearance → Chat list → "Holiday decorations".
 - Regenerate the Baseline + Startup Profile with `tools/benchmark/generate-profiles.sh` (or
   `powershell -ExecutionPolicy Bypass -File tools\benchmark\generate-profiles.ps1`; device on API 33+, or rooted on
   API 28+) and commit `app/src/main/generated/baselineProfiles/`; both flavors ship it. Do this before benchmarking:

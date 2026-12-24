@@ -45,6 +45,8 @@ import dev.kyralabs.pingogram.feature.chats.navigation.opensHeaderPage
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChip
 import dev.kyralabs.pingogram.feature.chats.ui.focus.ChatListFocus
 import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusPillChip
+import dev.kyralabs.pingogram.feature.chats.ui.snow.SnowText
+import dev.kyralabs.pingogram.feature.chats.ui.snow.keepsSnowOff
 
 /**
  * Under the title: on the [expanded] row the connection pill while not connected, else the status line while
@@ -67,7 +69,11 @@ internal fun HeaderSubtitle(
         expanded -> {
             Column {
                 // One slot for both, so the pill and the status line take each other's place, its size on the scheme.
-                StateCrossfade(targetState = notConnected, label = "headerSubtitle") { pill ->
+                StateCrossfade(
+                    targetState = notConnected,
+                    modifier = Modifier.keepsSnowOff(SnowText.Status),
+                    label = "headerSubtitle",
+                ) { pill ->
                     if (pill) {
                         ConnectionPill(
                             connection,
@@ -159,6 +165,7 @@ private fun FocusPillSlot(focus: ChatListFocus) {
     val motion = MaterialTheme.motionScheme
     AnimatedContent(
         targetState = focus.pill(),
+        modifier = Modifier.keepsSnowOff(SnowText.Focus),
         transitionSpec = {
             fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) using
                 SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSpec() }

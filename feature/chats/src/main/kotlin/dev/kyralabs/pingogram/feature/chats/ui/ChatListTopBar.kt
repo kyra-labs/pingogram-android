@@ -81,6 +81,9 @@ import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.ui.focus.LocalChatListFocus
+import dev.kyralabs.pingogram.feature.chats.ui.snow.HolidaySnowfall
+import dev.kyralabs.pingogram.feature.chats.ui.snow.SnowText
+import dev.kyralabs.pingogram.feature.chats.ui.snow.keepsSnowOff
 import kotlinx.coroutines.delay
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -139,6 +142,8 @@ internal fun ChatListScreenTopBar(
  * - **Actions**: search ([HeaderSearchButton]) and the signed-in user's avatar ([HeaderAccountButton]), from
  *   [actions], on both rows.
  *
+ * In the holidays snow falls behind it once a day, clear of its texts ([HolidaySnowfall], `REQUIREMENTS.md` FR-X31).
+ *
  * The bar keeps the window margin ([windowMargin]): on medium and wider windows its title lines up with the rows'
  * content. In selection mode it shows how many chats are selected, with a button that clears the selection, no
  * actions and no status.
@@ -172,6 +177,12 @@ internal fun ChatListTopBar(
     val chips = remember { HeaderChipsRoom() }
     val chipsRoom = headerChipsRoom(chips, shows = selectedCount == null)
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        HolidaySnowfall(
+            scroll = scrollBehavior.state,
+            isSelecting = selectedCount != null,
+            isSearchOpen = { actions?.isSearchOpen == true },
+            modifier = Modifier.matchParentSize(),
+        )
         // Behind the bar: what the user touches there stays the bar's.
         ConnectedAnnouncement(connection, Modifier.matchParentSize())
         // As wide as the rows below, so the title lines up with them on wide windows.
@@ -186,6 +197,7 @@ internal fun ChatListTopBar(
                         title = stringResource(R.string.chat_list_title),
                         selectedCount = selectedCount,
                         style = style,
+                        modifier = Modifier.keepsSnowOff(SnowText.Title),
                     )
                 },
                 subtitle = { expanded ->
@@ -279,10 +291,11 @@ private fun SelectionTitle(
     title: String,
     selectedCount: Int?,
     style: TextStyle,
+    modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
     // Its width changes on the scheme's spring too, unclipped.
-    StateCrossfade(targetState = selectedCount, label = "title", contentKey = { it != null }) { count ->
+    StateCrossfade(targetState = selectedCount, modifier, label = "title", contentKey = { it != null }) { count ->
         Text(
             text =
                 if (count !=

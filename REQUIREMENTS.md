@@ -438,9 +438,14 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   sent for the user without a tap in Pingogram's own dialog.
 - FR-X31 Should: **Holiday decorations** (owner decisions 2026-12-24). From 24 December to 1 January, both days
   included, by the phone's date: Catch-up's "All caught up" shows a winter picture in place of its badge, with "Happy
-  holidays from Pingogram" under the summary, and "Nothing to catch up on" shows the same picture. Appearance → Chat
-  list → "Holiday decorations" turns them off (on by default, listed all year, backed up; settings search finds it);
-  off, the app looks as it does the rest of the year. The app's texts say "holidays".
+  holidays from Pingogram" under the summary, and "Nothing to catch up on" shows the same picture. And once a day,
+  the first time the Chats tab shows its expanded header over a loaded list, about 20 small shapes fall through the
+  header like snow, behind its content and never behind a text, for about 5 seconds; the day counts as soon as they
+  start (kept on the phone, left out of backups). No snow with reduced motion, while power saving turns anything off,
+  on a phone low on memory, in the archive, in selection mode or behind the passcode lock. Scrolling the header,
+  selecting a chat, opening search or a chat, leaving the tab or the app, or turning the decorations off ends it for
+  that day. Appearance → Chat list → "Holiday decorations" turns them all off (on by default, listed all year, backed
+  up; settings search finds it); off, the app looks as it does the rest of the year. The app's texts say "holidays".
 
 ## 6. Non-functional requirements
 

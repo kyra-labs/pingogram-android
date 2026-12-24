@@ -176,3 +176,26 @@ internal fun illustrationTween(
  */
 internal fun illustrationClock(durationMillis: Int): FiniteAnimationSpec<Float> =
     tween(durationMillis, easing = LinearEasing)
+
+/*
+ * The holidays' snow in the Chats header (owner decision 2026-12-24, `docs/DESIGN_SYSTEM.md` §5.1). Falling is steady
+ * movement, not a change of state, so its time passes evenly instead of on a spring: the one such exception.
+ */
+
+/** How long the snow falls in all, from its first piece to its last. */
+const val SNOWFALL_MILLIS = 5_000
+
+/** The snow's time, from 0 to [SNOWFALL_MILLIS], at a steady pace; it follows the animator duration scale. */
+val SnowfallSpec: FiniteAnimationSpec<Float> = tween(SNOWFALL_MILLIS, easing = LinearEasing)
+
+/** How long a piece takes from the header's top to its bottom, the fastest and the slowest. */
+val SnowPieceMillis: ClosedFloatingPointRange<Float> = 2_400f..3_400f
+
+/** How long a piece takes to sway to both sides and back. */
+const val SNOW_SWAY_MILLIS = 2_600
+
+/** How far a piece turns as it falls, in degrees, to either side. */
+val SnowPieceTurn: ClosedFloatingPointRange<Float> = 40f..120f
+
+/** How opaque a piece is, the faintest and the strongest. */
+val SnowPieceAlpha: ClosedFloatingPointRange<Float> = 0.3f..0.6f
