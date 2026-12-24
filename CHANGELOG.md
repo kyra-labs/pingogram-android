@@ -71,6 +71,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Forwarding or sharing into a group in slow mode no longer ends in "Not sent": before anything is sent, the sheet
+  says which group can't take it and why (one message at a time, or how long to wait), and keeps your picks.
 - A message that failed because Telegram asked to wait shows the time left ("Not sent · Retry in 45 seconds")
   and offers the retry only once it can work.
 - A comment added while forwarding follows "Remove tracking from links", as every other sent text does.

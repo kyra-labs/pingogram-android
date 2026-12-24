@@ -138,9 +138,14 @@ class PreparedMessageViewModel internal constructor(
         if (closedState.value != null || sending.value) return
         when (event) {
             is ShareEvent.QueryChanged -> chatTargets.setQuery(event.query)
+
             is ShareEvent.ToggleTarget -> selected.value = event.chatId.takeUnless { it == selected.value }
+
             ShareEvent.LoadMore -> chatTargets.loadMore()
-            ShareEvent.Send -> send()
+
+            // One message to one chat, sent at once: this sheet asks nothing first.
+            ShareEvent.CheckSend, ShareEvent.Send -> send()
+
             ShareEvent.Dismiss -> close(PreparedMessageClose.Cancelled)
         }
     }

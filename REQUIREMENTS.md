@@ -154,10 +154,14 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   "Composer"). A picked photo can be cropped, turned, flipped and drawn on before it is sent or posted to a story
   (owner decision 2026-12-20, `docs/adr/0054-photo-editor.md`).
   What a text says about its link preview (removed, above the text, its size) is kept with the draft, and when the
-  message is edited for as long as its link stays in the text; a secret chat gets a preview only where "Link previews in secret chats" allows it.
+  message is edited for as long as its link stays in the text; a secret chat gets a preview only where "Link
+  previews in secret chats" allows it.
 - FR-C6 Must: Message actions on long-press, in a menu anchored to the lifted message (a bottom sheet with
   TalkBack or in short windows): reply, copy, forward, edit, pin, delete (for me / for all), select, report,
-  save to downloads, react.
+  save to downloads, react. Forwarding, and sharing into several chats, checks each picked chat's slow mode when
+  Send is tapped: while a group would refuse what goes (the user's wait still runs, or more than one message would
+  go, a comment counting as one and an album as one), nothing is sent to anyone and the sheet says which chat and
+  why. Where the slow mode cannot be read in time, it is sent and Telegram's own refusal shows on the message.
 - FR-C7 Must: Reactions picker (quick row + full grid) with Expressive spring animations.
 - FR-C8 Must: Chat header → profile; typing/online status; muted state; call buttons (later).
 - FR-C9 Should: Threads / comments, topics in forums, pinned messages bar with cycling.

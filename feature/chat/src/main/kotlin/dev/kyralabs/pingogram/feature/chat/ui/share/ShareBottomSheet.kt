@@ -58,6 +58,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.LinkDialog
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatSearchField
 import dev.kyralabs.pingogram.feature.chat.ui.forward.NoTargets
+import dev.kyralabs.pingogram.feature.chat.ui.forward.SendRefusalLine
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetList
 import dev.kyralabs.pingogram.feature.chat.ui.preview.SharePreviewData
 import kotlinx.coroutines.launch
@@ -86,20 +87,23 @@ internal fun ShareBottomSheet(
 ) {
     val sheetState =
         rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val currentOnEvent by rememberUpdatedState(onEvent)
-    val currentSheet by rememberUpdatedState(sheet)
-    val send: () -> Unit =
-        remember(sheetState, scope, haptics) {
-            {
-                val selected = currentSheet.selectedIds.size
-                if (selected > 0) {
-                    if (currentSheet.sendsAtOnce) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { currentOnEvent(ShareEvent.Send) }
-                }
+    val send: () -> Unit = remember { { currentOnEvent(ShareEvent.CheckSend) } }
+    // No picked chat refuses: the sheet hides on its spring, then sends, also when a touch stops the hiding.
+    LaunchedEffect(sheet.sendAnswers) {
+        if (sheet.isCleared) {
+            if (sheet.sendsAtOnce) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            try {
+                sheetState.hide()
+            } finally {
+                currentOnEvent(ShareEvent.Send)
             }
+        } else if (sheet.refusal != null) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            sheetState.show()
         }
+    }
     val query = rememberTextFieldState()
     LaunchedEffect(query) {
         snapshotFlow { query.text.toString() }.collect { currentOnEvent(ShareEvent.QueryChanged(it)) }
@@ -175,7 +179,10 @@ internal fun ColumnScope.ShareContent(
             label = "shareBottom",
         ) { several ->
             if (several) {
-                SendToSeveral(sheet.selectedIds.size, comment, onSend, onLink)
+                Column {
+                    SendRefusalLine(sheet.refusal)
+                    SendToSeveral(sheet.selectedIds.size, comment, onSend, onLink)
+                }
             } else {
                 OpenOneChat(onSend)
             }

@@ -26,6 +26,7 @@ import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeSavedMessagesTopicRepository
 import dev.kyralabs.pingogram.core.testing.FakeShownChatListRepository
+import dev.kyralabs.pingogram.core.testing.FakeSlowModeRepository
 import dev.kyralabs.pingogram.core.testing.FakeSnippetRepository
 import dev.kyralabs.pingogram.core.testing.FakeSponsoredMessageRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptRepository
@@ -100,6 +101,9 @@ abstract class ChatViewModelHarness {
     protected var chatLock = FakeChatLockRepository()
     protected val shownFirst = FakeChatsShownFirstRepository()
     protected val localNames = FakeLocalChatNamesRepository()
+
+    /** Each chat's slow mode, which the sheets that send to several chats check; none unless a test sets one. */
+    protected val slowModes = FakeSlowModeRepository()
 
     /** The account the screens show, for where [chatPlaces] keeps each conversation's place. */
     protected var activeAccount = 0
@@ -255,7 +259,7 @@ abstract class ChatViewModelHarness {
                 topic = topic,
                 sendsPhotosInOriginalQuality = flowOf(originalQuality),
                 sendsTypingStatus = typingStatus.enabled,
-                targetPreferences = TargetPreferences(chatLock, shownFirst, localNames),
+                targetPreferences = TargetPreferences(chatLock, shownFirst, localNames, slowModes),
                 cleanupScope = appScope,
                 appInfo = appInfo,
                 transcriptionRepositories = transcription,

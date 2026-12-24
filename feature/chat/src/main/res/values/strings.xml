@@ -696,6 +696,15 @@
         <item quantity="one">Send to %d chat</item>
         <item quantity="other">Send to %d chats</item>
     </plurals>
+    <!-- Above the comment when Send sent nothing: %1$s is the group's name. -->
+    <string name="forward_slow_mode_one">%1$s is in slow mode. You can send one message at a time there, without a comment.</string>
+    <!-- Above the comment when Send sent nothing: %1$s is the group's name, %2$s the time left ("45 seconds"). -->
+    <string name="forward_slow_mode_wait">%1$s is in slow mode. You can send there again in %2$s.</string>
+    <!-- Above the comment when Send sent nothing: %d of the picked chats are groups in slow mode. -->
+    <plurals name="forward_slow_mode_chats">
+        <item quantity="one">%d picked chat is in slow mode. You can send one message at a time there, without a comment, once its wait is over.</item>
+        <item quantity="other">%d picked chats are in slow mode. You can send one message at a time there, without a comment, once their wait is over.</item>
+    </plurals>
     <!-- Snackbars after forwarding: to %d chats, to the one chat named %1$s, and the action that opens it. -->
     <plurals name="forward_done">
         <item quantity="one">Forwarded to %d chat</item>

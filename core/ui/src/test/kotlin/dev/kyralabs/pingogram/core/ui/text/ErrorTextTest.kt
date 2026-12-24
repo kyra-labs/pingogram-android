@@ -25,6 +25,13 @@ class ErrorTextTest {
     }
 
     @Test
+    fun `a duration text resolved later says the same`() {
+        val texts = listOf(0L, 1, 59, 60, 61, 3_600).map { durationUiText(it).resolve(resources) }
+
+        assertEquals(listOf("0 seconds", "1 second", "59 seconds", "1 minute", "2 minutes", "1 hour"), texts)
+    }
+
+    @Test
     fun floodWaitSaysHowLongToWait() {
         assertEquals(
             "Too many attempts. Try again in 5 minutes.",

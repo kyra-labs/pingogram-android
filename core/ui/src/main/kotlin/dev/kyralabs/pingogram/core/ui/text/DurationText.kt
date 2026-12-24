@@ -19,21 +19,24 @@ fun durationText(seconds: Long): String = durationText(LocalResources.current, s
 fun durationText(
     resources: Resources,
     seconds: Long,
-): String {
+): String = durationUiText(seconds).resolve(resources)
+
+/** [durationText] as a text resolved later, for state built outside composition. */
+fun durationUiText(seconds: Long): UiText {
     val remaining = seconds.coerceAtLeast(0)
     return when {
         remaining < SECONDS_PER_MINUTE -> {
-            resources.getQuantityString(R.plurals.duration_seconds, remaining.toInt(), remaining.toInt())
+            UiText.plural(R.plurals.duration_seconds, remaining.toInt(), remaining.toInt())
         }
 
         remaining < SECONDS_PER_HOUR -> {
             val minutes = ceilDiv(remaining, SECONDS_PER_MINUTE).toInt()
-            resources.getQuantityString(R.plurals.duration_minutes, minutes, minutes)
+            UiText.plural(R.plurals.duration_minutes, minutes, minutes)
         }
 
         else -> {
             val hours = ceilDiv(remaining, SECONDS_PER_HOUR).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            resources.getQuantityString(R.plurals.duration_hours, hours, hours)
+            UiText.plural(R.plurals.duration_hours, hours, hours)
         }
     }
 }
