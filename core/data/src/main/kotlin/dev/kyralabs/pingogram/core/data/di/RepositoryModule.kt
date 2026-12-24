@@ -65,6 +65,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibCustomEmojiRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibDataOptionsRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibDirectMessagesTopicRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibDownloadsRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibEmojiEffectRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibEmojiSearchRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibFileStreamRepository
@@ -187,6 +188,7 @@ import dev.kyralabs.pingogram.core.domain.repository.DeviceLocationRepository
 import dev.kyralabs.pingogram.core.domain.repository.DirectMessagesTopicRepository
 import dev.kyralabs.pingogram.core.domain.repository.DownloadsRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiCatalogRepository
+import dev.kyralabs.pingogram.core.domain.repository.EmojiEffectRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileStreamRepository
@@ -347,6 +349,9 @@ interface RepositoryModule {
 
     @Binds
     fun chatActionRepository(repository: TdlibChatActionRepository): ChatActionRepository
+
+    @Binds
+    fun emojiEffectRepository(repository: TdlibEmojiEffectRepository): EmojiEffectRepository
 
     @Binds
     fun chatMediaRepository(repository: TdlibChatMediaRepository): ChatMediaRepository

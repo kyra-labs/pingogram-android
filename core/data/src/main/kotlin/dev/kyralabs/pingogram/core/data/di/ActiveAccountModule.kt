@@ -52,6 +52,7 @@ import dev.kyralabs.pingogram.core.domain.repository.CustomEmojiRepository
 import dev.kyralabs.pingogram.core.domain.repository.DataOptionsRepository
 import dev.kyralabs.pingogram.core.domain.repository.DirectMessagesTopicRepository
 import dev.kyralabs.pingogram.core.domain.repository.DownloadsRepository
+import dev.kyralabs.pingogram.core.domain.repository.EmojiEffectRepository
 import dev.kyralabs.pingogram.core.domain.repository.EmojiSearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileStreamRepository
@@ -215,6 +216,9 @@ object ActiveAccountModule {
 
     @Provides
     fun chatActionRepository(accounts: Accounts): ChatActionRepository = accounts.active.chatActionRepository()
+
+    @Provides
+    fun emojiEffectRepository(accounts: Accounts): EmojiEffectRepository = accounts.active.emojiEffectRepository()
 
     @Provides
     fun chatMediaRepository(accounts: Accounts): ChatMediaRepository = accounts.active.chatMediaRepository()

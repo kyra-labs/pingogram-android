@@ -1752,7 +1752,9 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   in previews, where stickers show their thumbnail) downloads the file through `FileRepository`, decodes it with Lottie
   for Android behind `StickerAnimationDecoder` (the seam for rlottie later), and renders frames on two background
   threads; `AnimatedSticker` (a `Modifier.Node` in its own layer) draws them in bubbles and the sticker panel. WebM
-  stickers show their thumbnail.
+  stickers show their thumbnail. `StickerEffect` plays one once, as a big emoji's effect (FR-X32), which `core:domain`'s
+  `EmojiEffectRepository` (`TdlibEmojiEffectRepository`, `core:data`, no cache) asks TDLib for when the user taps
+  (`tap`) and reports when the other person does (`taps`, events without replay).
 - Custom emoji (`docs/adr/0022-custom-emoji-rendering.md`): `core:domain`'s `CustomEmojiRepository`
   (`TdlibCustomEmojiRepository`, `core:data`, an `UpdateStore` emptied when TDLib closes, no `TdlibUpdateCache`: no
   update announces custom emoji) keeps every `CustomEmoji` (its sticker, whether it takes the text's color) that

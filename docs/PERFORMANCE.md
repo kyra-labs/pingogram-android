@@ -397,6 +397,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   animating items at ≤ 30 fps; pause everything off-screen (a frame not drawn within 250 ms) and when the window
   loses focus; a new frame invalidates only the sticker's own layer. There is no animated WebP decoder: WebP stickers
   are still images that Coil decodes with the platform's decoder.
+- Effects of big emoji (`core:ui`'s `StickerEffect`) play once, among those 8 items and at most 3 at once, each counted
+  while it waits for its file, at most 2 seconds. With all 8 places taken, the sticker or custom emoji that has played
+  longest lends its own, the tapped emoji only if no other can: it holds its frame, gets that same place back when the
+  effect ends, however it ends, and plays on from there (`AnimationPlaces`). Video stickers' two places are never lent.
+  An effect draws into two bitmaps of at most 512 px a side (2 MB; at its full size on a 1440 px wide phone they would
+  take about 11 MB), scaled up as they are drawn and let go when it ends.
 - Video (WebM) stickers (`docs/adr/0048-animated-content-plays-in-the-chat.md`) play in messages only, through the
   same player: `c2.android.vp9.decoder` from API 29 (a still below, or without it), each plane copied once from the
   decoder's buffers and converted on the CPU from the copies, never from the buffers (76.5 ms a frame against about

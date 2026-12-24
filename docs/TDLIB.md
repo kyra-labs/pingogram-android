@@ -300,7 +300,8 @@ WaitTdlibParameters ─▶ WaitPhoneNumber ─▶ WaitCode ─▶ WaitPassword? 
 `updateDefaultReactionType`, `updateContactCloseBirthdays`, `updateAvailableMessageEffects`, `updateStickerSet`,
 `updateInstalledStickerSets`, `updateRecentStickers`, `updateSavedAnimations`, `updateMessageIsPinned` (pinned
 messages), `updateForumTopicInfo`, `updateForumTopic` (forum topics, while a forum is observed),
-`updateDefaultBackground`, `updateChatBackground` (wallpapers, "Backgrounds" below).
+`updateDefaultBackground`, `updateChatBackground` (wallpapers, "Backgrounds" below),
+`updateAnimatedEmojiMessageClicked` (a big emoji's effect, while its chat shows).
 
 Unknown updates are ignored but counted in debug logs.
 

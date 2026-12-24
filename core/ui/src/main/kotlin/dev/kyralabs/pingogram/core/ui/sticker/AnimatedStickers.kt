@@ -43,6 +43,8 @@ import kotlin.time.TimeSource
  *   `PowerSaving.stillStickers`), none play: each shows its first frame, and plays on once it is false again. While
  *   [loop] is false (Settings → Stickers → "Loop animated stickers" off), each plays once where it shows, then rests on
  *   its first frame.
+ * - **Effects** ([StickerEffect]) play once, at most [MAX_EFFECTS] at a time ([effects]), among those [maxAnimating]:
+ *   with all [slots] taken, the sticker or custom emoji that has played longest lends its own ([AnimationPlaces]).
  *
  * - **Video stickers** (`docs/adr/0048-animated-content-plays-in-the-chat.md`) draw on the CPU at a cost that leaves
  *   little margin: at most [MAX_VIDEO_PLAYING] play at once ([videoSlots]), apart from the others, on threads of their
@@ -72,11 +74,14 @@ class AnimatedStickers(
     logProblems: Boolean = false,
     onUiHidden: (trim: () -> Unit) -> Unit = {},
 ) {
-    /** One permit per sticker that may play now. */
-    internal val slots = Semaphore(maxAnimating)
+    /** One place per sticker that may play now. */
+    internal val slots = AnimationPlaces(maxAnimating)
 
-    /** One permit per video sticker that may play now. */
-    internal val videoSlots = Semaphore(MAX_VIDEO_PLAYING)
+    /** One place per video sticker that may play now; no effect borrows them. */
+    internal val videoSlots = AnimationPlaces(MAX_VIDEO_PLAYING)
+
+    /** One permit per effect that may play, or wait for its file, now. */
+    internal val effects = Semaphore(MAX_EFFECTS)
 
     private val decoded =
         object : LruCache<Int, StickerAnimation>(DECODED_BYTES) {
@@ -180,7 +185,7 @@ class AnimatedStickers(
     internal fun dispatcherFor(animation: StickerAnimation) =
         if (animation.isVideo) videoDispatcher else renderDispatcher
 
-    /** The permits [animation] plays with. */
+    /** The places [animation] plays in. */
     internal fun slotsFor(animation: StickerAnimation) = if (animation.isVideo) videoSlots else slots
 
     /** While this is true, [animation] holds still. */
@@ -264,6 +269,9 @@ class AnimatedStickers(
     companion object {
         /** `docs/PERFORMANCE.md` §4: at most this many stickers animate at once. */
         const val MAX_ANIMATING = 8
+
+        /** `docs/PERFORMANCE.md` §4: at most this many effects play or wait for their file at once. */
+        const val MAX_EFFECTS = 3
 
         /** `docs/adr/0048-animated-content-plays-in-the-chat.md`: at most this many video stickers play at once. */
         const val MAX_VIDEO_PLAYING = 2

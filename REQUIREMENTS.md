@@ -447,6 +447,12 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   selecting a chat, opening search or a chat, leaving the tab or the app, or turning the decorations off ends it for
   that day. Appearance → Chat list → "Holiday decorations" turns them all off (on by default, listed all year, backed
   up; settings search finds it); off, the app looks as it does the rest of the year. The app's texts say "holidays".
+- FR-X32 Should: **Effects of big emoji**. In a private chat, never a secret one, a tap on a message of one emoji plays
+  its effect over the chat for both people, if TDLib has one (`clickAnimatedEmojiMessage`): once, over the messages and
+  below the bars, following its message, without a sound. The other person's tap plays it if the message is on screen,
+  and only then tells them that the user is watching. Quick taps each play one, at most three at once: a tap beyond
+  them does nothing and is not sent. Without an effect, a double tap reacts or replies as on any message (FR-X15). With
+  reduced motion, or while power saving holds stickers still, no tap is sent and nothing plays.
 
 ## 6. Non-functional requirements
 

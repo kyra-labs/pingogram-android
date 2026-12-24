@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.feature.chat.R
@@ -12,6 +13,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.checklist.checklistDescription
 import dev.kyralabs.pingogram.feature.chat.ui.content.paidMediaDescription
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayDescription
 import dev.kyralabs.pingogram.feature.chat.ui.poll.pollDescription
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.rich.richDescription
 import dev.kyralabs.pingogram.feature.chat.ui.scheduled.scheduleDescription
 import dev.kyralabs.pingogram.feature.chat.ui.secret.selfDestructText
@@ -34,6 +36,7 @@ internal fun bubbleDescription(
     resources: Resources,
     bubble: ChatItem.Bubble,
     reminder: UiText? = null,
+    resendSeconds: Long = 0,
 ): String {
     val sender = bubble.sender.resolve(resources)
     // A scheduled message's time is when it goes out: "Sends 9:41 AM", "Sends when Ada is online".
@@ -47,13 +50,30 @@ internal fun bubbleDescription(
                     reminder?.let { resources.getString(R.string.chat_bubble_reminder, it.resolve(resources)) },
                 ),
         )
-    val status = bubble.status?.let { resources.getString(it.spoken) }
+    val status =
+        if (bubble.status == OutgoingStatus.Failed && resendSeconds > 0) {
+            resources.getString(R.string.chat_status_failed_wait, durationText(resources, resendSeconds))
+        } else {
+            bubble.status?.let { resources.getString(it.spoken) }
+        }
     return if (status != null) {
         resources.getString(R.string.chat_bubble_description, sender, time, content, status)
     } else {
         resources.getString(R.string.chat_bubble_description_incoming, sender, time, content)
     }
 }
+
+/**
+ * What screen readers hear for the row of [bubble]: [privacy]'s words while it hides the content, else
+ * [bubbleDescription].
+ */
+internal fun rowDescription(
+    resources: Resources,
+    privacy: PrivacyHiding,
+    bubble: ChatItem.Bubble,
+    reminder: UiText?,
+    resendSeconds: Long,
+): String = privacy.spoken(resources, bubble) ?: bubbleDescription(resources, bubble, reminder, resendSeconds)
 
 /** The parts of [bubble]'s content screen readers hear, in [bubbleDescription]'s order. */
 private fun bubbleContent(

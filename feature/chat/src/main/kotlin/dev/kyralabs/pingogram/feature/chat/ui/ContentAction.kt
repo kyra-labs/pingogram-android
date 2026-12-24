@@ -73,7 +73,7 @@ internal fun messageShortcuts(
 ): List<ContentAction> =
     listOfNotNull(
         ContentAction(R.string.message_action_resend, ChatEvent.Resend(bubble.id))
-            .takeIf { bubble.status == OutgoingStatus.Failed },
+            .takeIf { bubble.status == OutgoingStatus.Failed && bubble.resendWait?.isOver != false },
         ContentAction(
             R.string.message_action_reply,
             ChatEvent.Reply(bubble.id),
