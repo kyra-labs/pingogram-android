@@ -177,12 +177,7 @@ internal fun ChatListTopBar(
     val chips = remember { HeaderChipsRoom() }
     val chipsRoom = headerChipsRoom(chips, shows = selectedCount == null)
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        HolidaySnowfall(
-            scroll = scrollBehavior.state,
-            isSelecting = selectedCount != null,
-            isSearchOpen = { actions?.isSearchOpen == true },
-            modifier = Modifier.matchParentSize(),
-        )
+        HolidaySnowfall(scrollBehavior.state, isSelecting = selectedCount != null, actions, Modifier.matchParentSize())
         // Behind the bar: what the user touches there stays the bar's.
         ConnectedAnnouncement(connection, Modifier.matchParentSize())
         // As wide as the rows below, so the title lines up with them on wide windows.

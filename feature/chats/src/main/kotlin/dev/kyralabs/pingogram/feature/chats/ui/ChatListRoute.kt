@@ -40,8 +40,8 @@ import dev.kyralabs.pingogram.feature.chats.ui.folder.AddToFolderViewModel
 import dev.kyralabs.pingogram.feature.chats.ui.folder.addToFolderAction
 import dev.kyralabs.pingogram.feature.chats.ui.restore.RestorePromptHost
 import dev.kyralabs.pingogram.feature.chats.ui.snow.HolidaySnow
-import dev.kyralabs.pingogram.feature.chats.ui.snow.HolidaySnowRules
 import dev.kyralabs.pingogram.feature.chats.ui.snow.LocalHolidaySnow
+import dev.kyralabs.pingogram.feature.chats.ui.snow.rememberHolidaySnow
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsEvent
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsRow
 import dev.kyralabs.pingogram.feature.chats.ui.stories.StoryRingsUiState
@@ -117,13 +117,8 @@ internal fun ChatListRoute(
     // Read by the header's Downloads button alone.
     val downloadsState = downloadsViewModel.downloads.collectAsStateWithLifecycle()
     val downloads = remember(downloadsState) { { downloadsState.value } }
-    val snow = remember { HolidaySnow() }
-    if (state.content is ChatListContent.Content) HolidaySnowRules(snow)
-    CompositionLocalProvider(
-        LocalChatListFocus provides focus,
-        LocalHeaderDownloads provides downloads,
-        LocalHolidaySnow provides snow,
-    ) {
+    val snow = LocalHolidaySnow provides rememberHolidaySnow(isListShown = state.content is ChatListContent.Content)
+    CompositionLocalProvider(LocalChatListFocus provides focus, LocalHeaderDownloads provides downloads, snow) {
         ChatListDestination(
             state = state,
             viewModel = viewModel,

@@ -13,10 +13,12 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import dev.kyralabs.pingogram.core.ui.theme.SNOWFALL_MILLIS
+import dev.kyralabs.pingogram.core.ui.theme.SNOW_SWAY_MILLIS
 import dev.kyralabs.pingogram.core.ui.theme.SnowPieceAlpha
 import dev.kyralabs.pingogram.core.ui.theme.SnowPieceMillis
 import dev.kyralabs.pingogram.core.ui.theme.SnowPieceTurn
 import kotlin.math.PI
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -38,7 +40,8 @@ internal class Snowfall(
 
 /**
  * One piece of the snow, the same on every phone: a [shape] one pixel across around the origin, drawn between the
- * smallest and the largest size ([scale], from 0 to 1) and [place] from the header's start (0) to its end (1).
+ * smallest and the largest size ([scale], from 0 to 1), [place] from the header's start (0) to its end (1), falling as
+ * its [motion] says.
  */
 internal class SnowPiece(
     val shape: Path,
@@ -46,16 +49,28 @@ internal class SnowPiece(
     val scale: Float,
     val alpha: Float,
     val place: Float,
-    /** When it starts to fall, and for how long it does, in milliseconds. */
-    val start: Float,
-    val duration: Float,
-    /** Where in its sway it starts, in radians, and its turn at the start and by the end, in degrees. */
-    val sway: Float,
-    val angle: Float,
-    val turn: Float,
+    val motion: SnowMotion,
+)
+
+/**
+ * How a piece falls: from [start] for [duration], in milliseconds, its sway [sway] radians in at first, turned by
+ * [angle] degrees and by [turn] more at the end.
+ */
+internal class SnowMotion(
+    private val start: Float,
+    private val duration: Float,
+    private val sway: Float,
+    private val angle: Float,
+    private val turn: Float,
 ) {
     /** How much of its way it has fallen at [time]: below 0 before it starts, above 1 once it is through. */
     fun fallen(time: Float): Float = (time - start) / duration
+
+    /** How far it is swayed at [time], from -1 to 1. */
+    fun swayed(time: Float): Float = sin(sway + 2 * PI.toFloat() * time / SNOW_SWAY_MILLIS)
+
+    /** How far it is turned, in degrees, once it has [fallen]. */
+    fun turned(fallen: Float): Float = angle + turn * fallen
 }
 
 /** The snow's [SNOW_PIECES], always the same ones; their paths are built here, once. */
@@ -74,11 +89,14 @@ internal fun snowPieces(): List<SnowPiece> {
             scale = if (shape == DOT) 0f else random.nextFloat(),
             alpha = SnowPieceAlpha.at(random.nextFloat()),
             place = (place + random.nextFloat()) / SNOW_PIECES,
-            start = (index + random.nextFloat()) / SNOW_PIECES * (SNOWFALL_MILLIS - duration),
-            duration = duration,
-            sway = random.nextFloat() * 2 * PI.toFloat(),
-            angle = random.nextFloat() * FULL_TURN,
-            turn = SnowPieceTurn.at(random.nextFloat()) * if (random.nextBoolean()) 1 else -1,
+            motion =
+                SnowMotion(
+                    start = (index + random.nextFloat()) / SNOW_PIECES * (SNOWFALL_MILLIS - duration),
+                    duration = duration,
+                    sway = random.nextFloat() * 2 * PI.toFloat(),
+                    angle = random.nextFloat() * FULL_TURN,
+                    turn = SnowPieceTurn.at(random.nextFloat()) * if (random.nextBoolean()) 1 else -1,
+                ),
         )
     }
 }
@@ -131,7 +149,7 @@ internal class SnowGround {
 
     private val texts = arrayOfNulls<LayoutCoordinates>(SnowText.entries.size)
     private val left = FloatArray(texts.size)
-    private val top = FloatArray(texts.size)
+    private val top = FloatArray(texts.size) { Float.POSITIVE_INFINITY }
     private val right = FloatArray(texts.size)
     private var isStale = true
 
@@ -149,7 +167,8 @@ internal class SnowGround {
             val text = texts[index]?.takeIf { it.isAttached } ?: continue
             val bounds = layer.localBoundingBoxOf(text)
             left[index] = bounds.left
-            top[index] = bounds.top
+            // A slot with nothing in it, as the Focus pill's while no profile is on, stops no piece.
+            top[index] = if (bounds.isEmpty) Float.POSITIVE_INFINITY else bounds.top
             right[index] = bounds.right
         }
         isStale = false
@@ -162,8 +181,8 @@ internal class SnowGround {
     ): Float {
         var first = Float.POSITIVE_INFINITY
         for (index in texts.indices) {
-            val isThere = texts[index]?.isAttached == true && left[index] < right[index]
-            if (isThere && from < right[index] && to > left[index] && top[index] < first) first = top[index]
+            val isInTheWay = texts[index]?.isAttached == true && from < right[index] && to > left[index]
+            if (isInTheWay) first = minOf(first, top[index])
         }
         return first
     }

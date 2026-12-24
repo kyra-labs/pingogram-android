@@ -39,19 +39,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import dev.kyralabs.pingogram.core.ui.theme.PingogramSizes
 import dev.kyralabs.pingogram.core.ui.theme.SNOWFALL_MILLIS
-import dev.kyralabs.pingogram.core.ui.theme.SNOW_SWAY_MILLIS
 import dev.kyralabs.pingogram.core.ui.theme.SnowfallSpec
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
+import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
-import kotlin.math.PI
-import kotlin.math.sin
 
 /**
  * The Chats tab's holiday snow (`REQUIREMENTS.md` FR-X31, owner decision 2026-12-24): what its rules say
@@ -126,6 +124,14 @@ internal class HolidaySnow(
 /** The Chats tab's [HolidaySnow], or null where the header never has one (the archive, previews). */
 internal val LocalHolidaySnow = staticCompositionLocalOf<HolidaySnow?> { null }
 
+/** The Chats tab's [HolidaySnow], which follows its rules once the tab's list shows chats ([isListShown]). */
+@Composable
+internal fun rememberHolidaySnow(isListShown: Boolean): HolidaySnow {
+    val snow = remember { HolidaySnow() }
+    if (isListShown) HolidaySnowRules(snow)
+    return snow
+}
+
 /**
  * Has [snow] follow its rules ([viewModel], made only then) from the frame after this one on. The Chats tab composes
  * it with its list's first chats, so the snow adds nothing to the app's start.
@@ -135,12 +141,12 @@ internal fun HolidaySnowRules(
     snow: HolidaySnow,
     viewModel: @Composable () -> HolidaySnowViewModel = { hiltViewModel() },
 ) {
-    var isListShown by remember { mutableStateOf(false) }
+    var isListDrawn by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         withFrameNanos {}
-        isListShown = true
+        isListDrawn = true
     }
-    if (isListShown) FollowRules(snow, viewModel())
+    if (isListDrawn) FollowRules(snow, viewModel())
 }
 
 @Composable
@@ -158,7 +164,7 @@ private fun FollowRules(
 /**
  * The holidays' snow behind the Chats header's content ([LocalHolidaySnow]), as large as [modifier] makes it: it starts
  * once its rules allow it while the header is expanded ([scroll]), nothing is selected ([isSelecting]), no search
- * covers it ([isSearchOpen]) and the tab is the one in front, and ends early when any of that changes. Never with
+ * covers it ([actions]) and the tab is the one in front, and ends early when any of that changes. Never with
  * reduced motion or on a phone the system counts as low on memory. It is decoration: screen readers and touches pass
  * it by. Composes nothing while no snow is due.
  */
@@ -167,13 +173,13 @@ private fun FollowRules(
 internal fun HolidaySnowfall(
     scroll: TopAppBarState,
     isSelecting: Boolean,
-    isSearchOpen: () -> Boolean,
+    actions: ChatListHeaderActions?,
     modifier: Modifier = Modifier,
 ) {
     val snow = LocalHolidaySnow.current ?: return
     if (!snow.isDue || isReducedMotion() || isLowRamPhone()) return
     val selecting by rememberUpdatedState(isSelecting)
-    val searching by rememberUpdatedState(isSearchOpen)
+    val header by rememberUpdatedState(actions)
     val paused by rememberUpdatedState(LocalAnimationsPaused.current)
     val lifecycle =
         LocalLifecycleOwner.current.lifecycle
@@ -183,7 +189,7 @@ internal fun HolidaySnowfall(
         snow.play(
             fade = fade,
             isCalm = {
-                scroll.collapsedFraction == 0f && !selecting && !searching() && !paused() &&
+                scroll.collapsedFraction == 0f && !selecting && header?.isSearchOpen != true && !paused() &&
                     lifecycle.value.isAtLeast(Lifecycle.State.RESUMED)
             },
             isInSight = { lifecycle.value.isAtLeast(Lifecycle.State.STARTED) },
@@ -227,22 +233,23 @@ private fun SnowLayer(
             .drawBehind {
                 val scrolled = scroll.heightOffset
                 if (scrolled == 0f) fall.ground.measure()
-                for (index in fall.pieces.indices) drawPiece(fall, index, scrolled, sizes, primary, tertiary)
+                for (index in fall.pieces.indices) {
+                    val piece = fall.pieces[index]
+                    drawPiece(fall, piece, if (piece.isTertiary) tertiary else primary, scrolled, sizes)
+                }
             },
     )
 }
 
-/** Draws the piece of [fall] at [index] where it is now, unless it is still above, landed or faded out. */
+/** Draws [piece] of [fall] in [color] where it is now, unless it is still above, landed or faded out. */
 private fun DrawScope.drawPiece(
     fall: Snowfall,
-    index: Int,
+    piece: SnowPiece,
+    color: Color,
     scrolled: Float,
     sizes: PingogramSizes,
-    primary: Color,
-    tertiary: Color,
 ) {
-    val piece = fall.pieces[index]
-    val fallen = piece.fallen(fall.time)
+    val fallen = piece.motion.fallen(fall.time)
     if (fallen <= 0f || fallen >= 1f) return
     val across = lerp(sizes.snowPieceMin.toPx(), sizes.snowPieceMax.toPx(), piece.scale)
     val sway = sizes.snowSway.toPx()
@@ -255,11 +262,9 @@ private fun DrawScope.drawPiece(
     val alpha = piece.alpha * above * fall.visibility
     if (alpha <= 0f) return
     val side = if (isRtl) -1 else 1
-    val swayed = side * sway * sin(piece.sway + 2 * PI.toFloat() * fall.time / SNOW_SWAY_MILLIS)
-    val color = if (piece.isTertiary) tertiary else primary
     withTransform({
-        translate(place + swayed, y + scrolled)
-        rotate(side * (piece.angle + piece.turn * fallen), Offset.Zero)
+        translate(place + side * sway * piece.motion.swayed(fall.time), y + scrolled)
+        rotate(side * piece.motion.turned(fallen), Offset.Zero)
         scale(across, across, Offset.Zero)
     }) { drawPath(piece.shape, color.copy(alpha = alpha)) }
 }
