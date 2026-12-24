@@ -56,6 +56,8 @@ interface AccountRepositories {
 
     fun chatActionRepository(): ChatActionRepository
 
+    fun emojiEffectRepository(): EmojiEffectRepository
+
     fun chatMediaRepository(): ChatMediaRepository
 
     fun groupRepository(): GroupRepository
