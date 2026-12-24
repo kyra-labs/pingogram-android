@@ -326,7 +326,16 @@ Chat wallpapers are the account's, synced to its other apps (owner decision 2026
   (`local.path` is the copy), so the copy stays once the photo is set. It goes with the upload cache's cleaning at
   start (`UploadCleaner`), and the photo is then downloaded like any other.
 - TDLib does not notice by itself that a downloaded file is gone from the disk while it runs: `downloadFile` looks for
-  it, sends `updateFile` without the path and downloads it again. `TdlibFileFetcher` asks for that.
+  it, sends `updateFile` without the path and downloads it again. `TdlibFileFetcher` asks for that. `viewMessages`
+  looks for the files of the messages it names, whatever its source but the event log, and only sends that
+  `updateFile`; it skips scheduled messages (`MessagesManager::view_messages`). At its next start TDLib looks for each
+  file as it loads it from its database. `deleteFile` leaves a file outside TDLib's own folder as it is.
+- The same goes for every file sent from a copy, of any kind: when the message is sent
+  (`updateMessageSendSucceeded`) or its file replaced (`editMessageMedia`), TDLib merges Telegram's file with the
+  uploaded one and calls it downloaded at the copy's path. The conversation views a message once under each id, so it
+  finds the copy gone only when that was deleted before. Whoever deletes such a copy therefore asks TDLib to look
+  (`lookForFilesOf`, `viewMessages` as from a notification, which reads and counts nothing): `UploadCleaner` for sent
+  messages, `TdlibAttachmentRepository.editMedia` for a replaced file.
 
 ## Compliance notes (must read)
 

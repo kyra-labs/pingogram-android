@@ -26,7 +26,8 @@ import kotlin.time.Duration.Companion.seconds
  * - `updateNewMessage` of an outgoing message being sent whose files are copies starts following it: a new message,
  *   or one sent again (`resendMessages` deletes the failed message, then adds a new one with the same files).
  * - `updateMessageSendSucceeded`: Telegram has the files, so the copies go, the message's own and those the update
- *   names (after a restart nothing is remembered, but TDLib keeps the local paths of the files it uploaded).
+ *   names (after a restart nothing is remembered, but TDLib keeps the local paths of the files it uploaded). TDLib
+ *   then looks for the files of each message sent from them ([SentCopies]), as it calls them downloaded until it does.
  * - `updateMessageSendFailed`: the copies go, unless the message can be sent again; then its new id is followed.
  * - `updateDeleteMessages` (an upload cancelled, a message deleted): the copies go after [DELETE_GRACE], unless a
  *   message sent again took them over meanwhile, which TDLib announces right after deleting the failed one.
@@ -59,6 +60,9 @@ class UploadCleaner internal constructor(
 
     /** How many holds keep each copy ([hold]); touched on the queue only. */
     private val held = HashMap<String, Int>()
+
+    /** The sent messages TDLib still names each copy in; touched on the queue only. */
+    private val sentCopies = SentCopies(client, scope)
 
     private val queue = Channel<Event>(Channel.UNLIMITED)
 
@@ -121,7 +125,7 @@ class UploadCleaner internal constructor(
     private fun handle(update: TdApi.Update) {
         when (update) {
             is TdApi.UpdateNewMessage -> follow(update.message.id, update.message.content.localPaths())
-            is TdApi.UpdateMessageSendSucceeded -> delete(stopFollowing(update.oldMessageId) + update.localPaths())
+            is TdApi.UpdateMessageSendSucceeded -> sent(update)
             is TdApi.UpdateMessageSendFailed -> failed(update)
             is TdApi.UpdateDeleteMessages -> deleted(update.messageIds)
             is TdApi.UpdateAuthorizationState -> closed()
@@ -137,16 +141,20 @@ class UploadCleaner internal constructor(
         if (copies.isNotEmpty()) following[messageId] = copies
     }
 
-    private fun stopFollowing(messageId: Long): Set<String> = following.remove(messageId).orEmpty()
+    private fun sent(update: TdApi.UpdateMessageSendSucceeded) {
+        val paths = following.remove(update.oldMessageId).orEmpty() + update.localPaths().filter(files::isUpload)
+        sentCopies.add(update.message.chatId, update.message.id, paths)
+        delete(paths)
+    }
 
     private fun failed(update: TdApi.UpdateMessageSendFailed) {
-        val paths = stopFollowing(update.oldMessageId) + update.localPaths()
+        val paths = following.remove(update.oldMessageId).orEmpty() + update.localPaths()
         val canRetry = (update.message.sendingState as? TdApi.MessageSendingStateFailed)?.canRetry == true
         if (canRetry) follow(update.message.id, paths) else delete(paths)
     }
 
     private fun deleted(messageIds: LongArray) {
-        val orphans = messageIds.flatMapTo(HashSet()) { stopFollowing(it) }
+        val orphans = messageIds.flatMapTo(HashSet()) { following.remove(it).orEmpty() }
         if (orphans.isEmpty()) return
         scope.launch(io) {
             delay(DELETE_GRACE)
@@ -157,6 +165,7 @@ class UploadCleaner internal constructor(
     private fun closed() {
         val all = following.values.flatten()
         following.clear()
+        sentCopies.clear()
         delete(all)
     }
 
@@ -164,7 +173,9 @@ class UploadCleaner internal constructor(
     private fun delete(paths: Collection<String>) {
         if (paths.isEmpty()) return
         val inUse = following.values.flatten().toSet()
-        files.deleteUploads(paths.filter { it !in inUse && it !in held && files.isUpload(it) })
+        val unused = paths.filter { it !in inUse && it !in held && files.isUpload(it) }
+        files.deleteUploads(unused)
+        sentCopies.deleted(unused)
     }
 
     /** What the queue holds: an update, the end of a deleted message's grace, or a hold taken or ended. */

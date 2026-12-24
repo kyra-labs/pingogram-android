@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -271,6 +272,60 @@ class UploadCleanerTest {
         }
 
     @Test
+    fun `TDLib calls no sent file downloaded once its copy is deleted, whatever its kind`() =
+        runTest {
+            cleaner()
+            val named = NamedFiles(client)
+            val contents: Map<String, (TdApi.File) -> TdApi.MessageContent> =
+                mapOf(
+                    "voice.ogg" to { TdApiFixtures.messageVoiceNote(TdApiFixtures.voiceNote(file = it)) },
+                    "video_note.mp4" to { TdApi.MessageVideoNote(TdApiFixtures.videoNote(file = it), false, false) },
+                    "clip.mp4" to { TdApiFixtures.messageVideo(TdApiFixtures.video(file = it)) },
+                    "funny.gif" to
+                        {
+                            val caption = TdApiFixtures.formattedText("")
+                            TdApi.MessageAnimation(TdApiFixtures.animation(file = it), caption, false, false, false)
+                        },
+                    "report.pdf" to { TdApiFixtures.messageDocument(TdApiFixtures.document(file = it)) },
+                )
+
+            contents.entries.forEachIndexed { index, (name, content) ->
+                val copy = copy(name)
+                val id = 10L + index
+                val sent = content(file(id = 40 + index, localPath = copy.path))
+                emit(updateNewMessage(message(-id, isOutgoing = true, sendingState = pendingState(), content = sent)))
+                named.uploaded(id, copy)
+                emit(updateMessageSendSucceeded(message(id, isOutgoing = true, content = sent), oldMessageId = -id))
+                assertFalse(copy.exists(), name)
+            }
+
+            assertEquals(emptySet<Long>(), named.missing())
+        }
+
+    @Test
+    fun `TDLib calls no shared file downloaded once its held copy is deleted, in every chat it went to`() =
+        runTest {
+            val cleaner = cleaner()
+            val named = NamedFiles(client)
+            val copy = copy()
+
+            cleaner.hold(listOf(copy.path))
+            for (id in listOf(10L, 11L)) {
+                emit(updateNewMessage(photoMessage(-id, copy)))
+                named.uploaded(id, copy)
+                emit(updateMessageSendSucceeded(photoMessage(id, copy, state = null), oldMessageId = -id))
+                // The conversation shows it: TDLib finds the copy still there.
+                client.send(TdApi.ViewMessages(CHAT, longArrayOf(id), TdApi.MessageSourceChatHistory(), false))
+            }
+            cleaner.release(listOf(copy.path))
+            advanceTimeBy(UploadCleaner.DELETE_GRACE + 1.milliseconds)
+            runCurrent()
+
+            assertFalse(copy.exists())
+            assertEquals(emptySet<Long>(), named.missing())
+        }
+
+    @Test
     fun `a released copy no message uploads is deleted after the grace`() =
         runTest {
             val cleaner = cleaner()
@@ -286,4 +341,9 @@ class UploadCleanerTest {
             runCurrent()
             assertFalse(copy.exists())
         }
+
+    private companion object {
+        /** The chat of [TdApiFixtures]' messages. */
+        const val CHAT = 100L
+    }
 }

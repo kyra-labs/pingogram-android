@@ -2035,7 +2035,8 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   to record as `ChatEffect.RecordVoiceNow`, which the route turns into a locked voice recording
   (`VoiceEvent.Start(voiceOnly)`) or the microphone's snackbar (`voiceStartOrAsk`).
 - **Several chats**: `TdlibShareRepository` prepares the files once (`AttachmentPreparer`) and sends the same copies to
-  each chat (`sendAttachments`), holding them from `UploadCleaner` (`hold`, `release`) until all were sent.
+  each chat (`sendAttachments`), holding them from `UploadCleaner` (`hold`, `release`) until all were sent. Once they
+  are deleted, TDLib looks for the files of every message sent from them (`SentCopies`, `docs/TDLIB.md`).
 - **Drag and drop** (the owner's board 35a): `feature:chat`'s `drop/` makes the conversation's message area
   (`MessagesArea`) a Compose drag and drop target (`chatDropTarget`) where the chat takes attachments. It shows
   `ChatDropZone` while a drag of files is under way (`ChatDropState`, from the drag's MIME types), reads the dropped

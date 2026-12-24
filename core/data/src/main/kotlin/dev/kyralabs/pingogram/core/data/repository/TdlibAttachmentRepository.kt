@@ -16,6 +16,7 @@ import dev.kyralabs.pingogram.core.data.attachment.MAX_PHOTO_SIDE
 import dev.kyralabs.pingogram.core.data.attachment.MediaProcessor
 import dev.kyralabs.pingogram.core.data.attachment.PhotoEditFiles
 import dev.kyralabs.pingogram.core.data.attachment.UploadFiles
+import dev.kyralabs.pingogram.core.data.attachment.lookForFilesOf
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
 import dev.kyralabs.pingogram.core.data.error.toOutcome
 import dev.kyralabs.pingogram.core.data.mapper.albumGroups
@@ -306,7 +307,8 @@ class TdlibAttachmentRepository internal constructor(
     /**
      * `editMessageMedia` of [attachment] with [caption], sent in the application [scope] and waited for without a
      * timeout: TDLib answers once Telegram has the uploaded file, which takes as long as the upload, and the copy is
-     * deleted only then, when TDLib no longer reads it, even if the caller left meanwhile.
+     * deleted only then, when TDLib no longer reads it, even if the caller left meanwhile. TDLib then looks for the
+     * message's file ([lookForFilesOf]), as it names the copy as the downloaded file.
      */
     override suspend fun editMedia(
         chatId: Long,
@@ -322,7 +324,10 @@ class TdlibAttachmentRepository internal constructor(
                 try {
                     client.send(TdApi.EditMessageMedia(chatId, messageId, null, content)).toOutcome()
                 } finally {
-                    withContext(NonCancellable + io) { files.delete(listOf(attachment)) }
+                    withContext(NonCancellable + io) {
+                        files.delete(listOf(attachment))
+                        client.lookForFilesOf(chatId, listOf(messageId))
+                    }
                 }
             }
         return edit.await().map {}
