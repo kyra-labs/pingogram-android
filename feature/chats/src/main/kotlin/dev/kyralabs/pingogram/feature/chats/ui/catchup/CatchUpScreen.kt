@@ -113,9 +113,9 @@ internal fun CatchUpScreen(
             ) { stage ->
                 when (stage) {
                     CatchUpStage.Loading -> CatchUpLoading()
-                    CatchUpStage.Empty -> CatchUpEmpty(onBack)
+                    CatchUpStage.Empty -> CatchUpEmpty(state.isHolidays, onBack)
                     is CatchUpStage.Cards -> CatchUpCards(stage, onEvent)
-                    is CatchUpStage.Done -> CatchUpDone(stage, onEvent, onBack)
+                    is CatchUpStage.Done -> CatchUpDone(stage, state.isHolidays, onEvent, onBack)
                 }
             }
         }

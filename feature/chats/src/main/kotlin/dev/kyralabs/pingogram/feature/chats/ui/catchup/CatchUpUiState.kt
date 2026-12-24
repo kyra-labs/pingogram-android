@@ -16,6 +16,8 @@ data class CatchUpUiState(
     val includesMuted: Boolean = false,
     /** The settings sheet shows. */
     val showsSettings: Boolean = false,
+    /** It is the holidays (`isHolidaySeason`) and their decorations are on: the winter picture shows. */
+    val isHolidays: Boolean = false,
 )
 
 /** What Catch-up shows. */

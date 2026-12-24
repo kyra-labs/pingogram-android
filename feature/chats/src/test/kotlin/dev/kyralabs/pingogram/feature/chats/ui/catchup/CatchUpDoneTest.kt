@@ -3,6 +3,10 @@ package dev.kyralabs.pingogram.feature.chats.ui.catchup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -74,12 +78,36 @@ class CatchUpDoneTest {
         assertTile("5", "தவிர்த்தவை")
     }
 
-    private fun showDone() {
+    private fun showDone(isHolidays: Boolean = false) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CatchUpDone(CatchUpPreviewData.done.stage as CatchUpStage.Done, onEvent = {}, onBack = {})
+                CatchUpDone(
+                    stage = CatchUpPreviewData.done.stage as CatchUpStage.Done,
+                    isHolidays = isHolidays,
+                    onEvent = {},
+                    onBack = {},
+                )
             }
         }
+    }
+
+    @Test
+    fun `in the holidays the greeting is heard with the title and the summary`() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val greeting = resources.getString(R.string.catch_up_done_holidays)
+        showDone(isHolidays = true)
+
+        composeRule
+            .onNode(hasTextExactly("All caught up", "12 chats in 4 minutes. Nice.", greeting))
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
+    @Test
+    fun `outside the holidays there is no greeting`() {
+        showDone()
+
+        composeRule.onNode(hasTextExactly("All caught up", "12 chats in 4 minutes. Nice.")).assertIsDisplayed()
     }
 
     private fun assertTile(vararg texts: String) {

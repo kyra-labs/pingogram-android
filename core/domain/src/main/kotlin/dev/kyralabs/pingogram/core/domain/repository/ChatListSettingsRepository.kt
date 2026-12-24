@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.Flow
  * ([ChatListSettings.folderTabCountersIncludeMuted], off by default), whether the folder tabs sit at the bottom of
  * the chat list ([ChatListSettings.folderTabsAtBottom], off by default), and whether the Chats tab's header offers
  * the drafts ([ChatListSettings.showDraftsButton], on by default) and Catch-up ([ChatListSettings.showCatchUp], on by
- * default).
+ * default), and whether the holiday decorations show ([ChatListSettings.showHolidayDecorations], on by default).
  */
 @Suppress("TooManyFunctions") // One setter per setting.
 interface ChatListSettingsRepository {
@@ -61,6 +61,9 @@ interface ChatListSettingsRepository {
 
     /** Saves whether the Chats tab's header offers Catch-up; fails as [setShowStories] does. */
     suspend fun setShowCatchUp(show: Boolean): Outcome<Unit>
+
+    /** Saves whether the holiday decorations show in the season; fails as [setShowStories] does. */
+    suspend fun setShowHolidayDecorations(show: Boolean): Outcome<Unit>
 }
 
 /**
@@ -76,7 +79,8 @@ interface ChatListSettingsRepository {
  * chats unless [folderTabCountersIncludeMuted]. While [folderTabsAtBottom] is on, the folder tabs float at the
  * bottom of the chat list, above the navigation bar. While [showDraftsButton] is off, the Chats
  * tab's header has no Drafts button (FR-X16). While [showCatchUp] is off, the header has no Catch-up chip, however
- * many chats there are to catch up on.
+ * many chats there are to catch up on. While [showHolidayDecorations] is on, Catch-up shows its winter picture in the
+ * holidays (`isHolidaySeason`); off, the app looks as it does the rest of the year.
  */
 data class ChatListSettings(
     val showStories: Boolean = true,
@@ -92,6 +96,7 @@ data class ChatListSettings(
     val folderTabsAtBottom: Boolean = false,
     val showDraftsButton: Boolean = true,
     val showCatchUp: Boolean = true,
+    val showHolidayDecorations: Boolean = true,
 )
 
 /**

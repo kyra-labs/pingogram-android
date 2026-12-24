@@ -90,6 +90,7 @@ The artwork has no text: titles stay in the app, translated.
    | 28 | Stories: a profile's stories and an empty story album, or none to pick; a story that cannot be shown (the story viewer's notices) |
    | 29 | The GIF and sticker panels, empty (`panel_gifs_empty_title`, `panel_stickers_empty_title`); Settings → Stickers and emoji's empty lists of sticker sets, emoji sets and masks |
    | 41 | A chat that cannot be exported (`chat_export_not_allowed_title`), besides the secret chat intro (point 8) |
+   | 48 | Catch-up in the holidays, 24 December to 1 January (owner, 2026-12-24): in place of 11 (`catch_up_empty_title`) and of the badge of "All caught up" (`catch_up_done_title`). A finished chat export keeps 11 |
 
    `EmptyState` keeps its title, body and action, and takes a scene in place of the polygon, symbol and colors.
 8. **Welcome, sign-in and explainers.**

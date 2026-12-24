@@ -309,6 +309,23 @@ class AppearanceViewModelTest {
             assertFalse((viewModel.state as AppearanceUiState.Content).chatList.showChatTypeIcons)
         }
 
+    @Test
+    fun `holiday decorations show at first, turning them off saves and shows, and a reset leaves them off`() =
+        runTest {
+            repository.save(AppearanceSettings())
+            val viewModel = viewModel()
+            assertTrue((viewModel.state as AppearanceUiState.Content).chatList.showHolidayDecorations)
+
+            send(viewModel, AppearanceEvent.SetShowHolidayDecorations(false))
+
+            assertFalse(chatListSettings.settings.value.showHolidayDecorations)
+            assertFalse((viewModel.state as AppearanceUiState.Content).chatList.showHolidayDecorations)
+
+            // As the chat list's other switches: "Reset" is the look's.
+            send(viewModel, AppearanceEvent.Reset)
+            assertFalse(chatListSettings.settings.value.showHolidayDecorations)
+        }
+
     private companion object {
         val PHOTO = Wallpaper.Photo(1, WallpaperImage(FileRef(10, 0)), isBlurred = false)
     }

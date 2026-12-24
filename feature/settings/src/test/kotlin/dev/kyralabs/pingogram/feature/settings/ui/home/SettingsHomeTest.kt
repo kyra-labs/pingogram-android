@@ -266,6 +266,18 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds the holiday decorations switch by its name`() {
+        show()
+        search("holiday")
+
+        composeRule
+            .onNode(hasText(string(R.string.settings_holiday_decorations)) and hasClickAction())
+            .performClick()
+
+        assertEquals(listOf(SettingsPage.Appearance), opened)
+    }
+
+    @Test
     fun `search finds the compact chat list switch by its name`() {
         show()
         search("compact")

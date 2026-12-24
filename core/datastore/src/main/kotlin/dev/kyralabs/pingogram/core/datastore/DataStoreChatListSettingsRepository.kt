@@ -53,6 +53,7 @@ class DataStoreChatListSettingsRepository
                         folderTabsAtBottom = preferences[FOLDER_TABS_AT_BOTTOM] ?: defaults.folderTabsAtBottom,
                         showDraftsButton = preferences[DRAFTS_BUTTON] ?: defaults.showDraftsButton,
                         showCatchUp = preferences[CATCH_UP] ?: defaults.showCatchUp,
+                        showHolidayDecorations = preferences[HOLIDAY_DECORATIONS] ?: defaults.showHolidayDecorations,
                     )
                 }.distinctUntilChanged()
 
@@ -95,6 +96,9 @@ class DataStoreChatListSettingsRepository
             dataStore.save { it[DRAFTS_BUTTON] = show }
 
         override suspend fun setShowCatchUp(show: Boolean): Outcome<Unit> = dataStore.save { it[CATCH_UP] = show }
+
+        override suspend fun setShowHolidayDecorations(show: Boolean): Outcome<Unit> =
+            dataStore.save { it[HOLIDAY_DECORATIONS] = show }
     }
 
 /**
@@ -128,3 +132,4 @@ private val FOLDER_TAB_COUNTERS_INCLUDE_MUTED =
 private val FOLDER_TABS_AT_BOTTOM = booleanPreferencesKey("chat_list.folder_tabs_at_bottom")
 private val DRAFTS_BUTTON = booleanPreferencesKey("chat_list.drafts_button")
 private val CATCH_UP = booleanPreferencesKey("chat_list.catch_up")
+private val HOLIDAY_DECORATIONS = booleanPreferencesKey("chat_list.holiday_decorations")

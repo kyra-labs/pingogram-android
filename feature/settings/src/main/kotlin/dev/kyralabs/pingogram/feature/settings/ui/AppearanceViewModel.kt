@@ -68,6 +68,11 @@ sealed interface AppearanceEvent {
         val show: Boolean,
     ) : AppearanceEvent
 
+    /** "Holiday decorations" turned on or off. */
+    data class SetShowHolidayDecorations(
+        val show: Boolean,
+    ) : AppearanceEvent
+
     /** A color theme picked from the row of chips. */
     data class SetColorTheme(
         val option: ColorThemeOption,
@@ -172,6 +177,10 @@ class AppearanceViewModel
 
                 is AppearanceEvent.SetShowChatTypeIcons -> {
                     chatListSettingsRepository.setShowChatTypeIcons(event.show)
+                }
+
+                is AppearanceEvent.SetShowHolidayDecorations -> {
+                    chatListSettingsRepository.setShowHolidayDecorations(event.show)
                 }
 
                 else -> {

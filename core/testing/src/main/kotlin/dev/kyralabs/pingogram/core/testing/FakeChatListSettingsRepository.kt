@@ -90,4 +90,10 @@ class FakeChatListSettingsRepository(
         settings.value = settings.value.copy(showCatchUp = show)
         return Outcome.Success(Unit)
     }
+
+    override suspend fun setShowHolidayDecorations(show: Boolean): Outcome<Unit> {
+        failure?.let { return Outcome.Failure(it) }
+        settings.value = settings.value.copy(showHolidayDecorations = show)
+        return Outcome.Success(Unit)
+    }
 }

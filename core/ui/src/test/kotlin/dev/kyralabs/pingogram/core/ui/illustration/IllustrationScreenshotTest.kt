@@ -26,8 +26,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Goldens of every illustration's still frame (ADR 0046), a sheet per set in light and dark, and one scene right to
- * left, at high contrast and in AMOLED.
+ * Goldens of every illustration's still frame (ADR 0046), a sheet per set and the holidays' scene in light and dark,
+ * and one scene right to left, at high contrast and in AMOLED.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1000dp-h1100dp-hdpi")
@@ -52,6 +52,12 @@ class IllustrationScreenshotTest {
 
     @Test
     fun set3Dark() = capture(ThemeMode.Dark, set3, columns = 6)
+
+    @Test
+    fun holidaysLight() = capture(ThemeMode.Light, listOf(Illustrations.s48), columns = 1)
+
+    @Test
+    fun holidaysDark() = capture(ThemeMode.Dark, listOf(Illustrations.s48), columns = 1)
 
     // s01 mirrors; s16 (a clock) does not.
     @Test
@@ -98,7 +104,7 @@ class IllustrationScreenshotTest {
     private companion object {
         val set1 = Illustrations.all.filter { it.number() <= 12 }
         val set2 = Illustrations.all.filter { it.number() in 13..29 }
-        val set3 = Illustrations.all.filter { it.number() >= 30 }
+        val set3 = Illustrations.all.filter { it.number() in 30..47 }
 
         fun IllustrationScene.number(): Int = id.filter(Char::isDigit).toInt()
     }

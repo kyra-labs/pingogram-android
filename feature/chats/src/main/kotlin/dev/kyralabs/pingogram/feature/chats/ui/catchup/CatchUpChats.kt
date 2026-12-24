@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatListType
 import dev.kyralabs.pingogram.core.domain.model.catchUpOrder
 import dev.kyralabs.pingogram.core.domain.model.isToCatchUp
+import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
@@ -33,6 +34,9 @@ class CatchUpChats
         private val settingsRepository: ChatListSettingsRepository,
         chatLock: ChatLockRepository,
     ) {
+        /** The chat list's settings, Catch-up's among them, then every change. */
+        internal val settings: Flow<ChatListSettings> = settingsRepository.settings
+
         /** Whether muted chats and channels are included, then every change. */
         internal val includesMuted: Flow<Boolean> =
             settingsRepository.settings.map { it.catchUpIncludesMuted }.distinctUntilChanged()

@@ -45,6 +45,11 @@ class SettingsBackupKeysTest {
     }
 
     @Test
+    fun `the holiday decorations switch is backed up`() {
+        assertTrue("chat_list.holiday_decorations" in keys && isBackedUp("chat_list.holiday_decorations"))
+    }
+
+    @Test
     fun `no key is both backed up and left out, and each listed key is still in the settings file`() {
         assertEquals(emptySet<String>(), BackedUpSettings intersect LeftOutSettings.keys)
         val stale = listed.filterNot { name -> keys.any { name.covers(it) || it.startsWith(name) } }

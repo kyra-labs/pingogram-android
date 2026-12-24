@@ -434,6 +434,11 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   the first time for each bot on each account saying whose site it is, what Telegram gives it and where its privacy
   policy is. Payments, clipboard reads, biometry, device storage, sensors and shortcuts are refused, and nothing is
   sent for the user without a tap in Pingogram's own dialog.
+- FR-X31 Should: **Holiday decorations** (owner decisions 2026-12-24). From 24 December to 1 January, both days
+  included, by the phone's date: Catch-up's "All caught up" shows a winter picture in place of its badge, with "Happy
+  holidays from Pingogram" under the summary, and "Nothing to catch up on" shows the same picture. Appearance → Chat
+  list → "Holiday decorations" turns them off (on by default, listed all year, backed up; settings search finds it);
+  off, the app looks as it does the rest of the year. The app's texts say "holidays".
 
 ## 6. Non-functional requirements
 

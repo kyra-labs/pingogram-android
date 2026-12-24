@@ -48,8 +48,8 @@ import java.text.NumberFormat
 
 /**
  * The "Chat list" group, how the list looks: "Chat type icons", the symbols before a group's or channel's name
- * (`docs/DESIGN_SYSTEM.md` §13.3), and "Show stories", whether the story rings show above the chats (they load only
- * then). The folder tabs' settings are on Chat folders.
+ * (`docs/DESIGN_SYSTEM.md` §13.3), "Show stories", whether the story rings show above the chats (they load only then),
+ * and "Holiday decorations", listed all year. The folder tabs' settings are on Chat folders.
  */
 @Composable
 internal fun ChatListGroup(
@@ -73,6 +73,15 @@ internal fun ChatListGroup(
                 checked = chatList.showStories,
                 shapes = shapes,
                 onCheckedChange = { onEvent(AppearanceEvent.SetShowStories(it)) },
+            )
+        }
+        item { shapes ->
+            SwitchItem(
+                title = stringResource(R.string.settings_holiday_decorations),
+                summary = stringResource(R.string.settings_holiday_decorations_summary),
+                checked = chatList.showHolidayDecorations,
+                shapes = shapes,
+                onCheckedChange = { onEvent(AppearanceEvent.SetShowHolidayDecorations(it)) },
             )
         }
     }

@@ -32,6 +32,20 @@ private fun CatchUpEmptyPreview() {
 
 @PingogramPreviews
 @Composable
+private fun CatchUpDoneHolidaysPreview() {
+    PingogramPreview { CatchUpScreen(CatchUpPreviewData.done.copy(isHolidays = true), onEvent = {}, onBack = {}) }
+}
+
+@PingogramPreviews
+@Composable
+private fun CatchUpEmptyHolidaysPreview() {
+    PingogramPreview {
+        CatchUpScreen(CatchUpUiState(CatchUpStage.Empty, isHolidays = true), onEvent = {}, onBack = {})
+    }
+}
+
+@PingogramPreviews
+@Composable
 private fun CatchUpLoadingPreview() {
     PingogramPreview { CatchUpScreen(CatchUpUiState(), onEvent = {}, onBack = {}) }
 }

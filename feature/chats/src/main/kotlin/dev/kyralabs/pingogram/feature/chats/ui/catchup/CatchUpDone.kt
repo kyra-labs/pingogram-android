@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.illustration.Illustration
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.CountSentence
 import dev.kyralabs.pingogram.core.ui.text.splitAtCount
@@ -56,12 +57,15 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * "All caught up" (the owner's board 32e): the double tick on a `MaterialShapes.Cookie9Sided` badge in `primary`
  * inside a `Cookie12Sided` one in `primaryContainer`, "All caught up" in the wide display style, "12 chats in 4
  * minutes. Nice.", the counts (read, replied, skipped; stacked from 150% font), then "Back to chats" and, with chats
- * skipped, "Review 1 skipped chat", both at Material's medium height. Heard as a status on arrival.
+ * skipped, "Review 1 skipped chat", both at Material's medium height. Heard as a status on arrival. In the holidays
+ * ([isHolidays], owner decision 2026-12-24) the winter picture (s48) takes the badge's place and "Happy holidays from
+ * Pingogram" follows the summary.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CatchUpDone(
     stage: CatchUpStage.Done,
+    isHolidays: Boolean,
     onEvent: (CatchUpEvent) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -77,7 +81,7 @@ internal fun CatchUpDone(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium, Alignment.CenterVertically),
     ) {
-        DoneIllustration()
+        if (isHolidays) Illustration(Illustrations.s48) else DoneBadge()
         Column(
             modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -88,21 +92,28 @@ internal fun CatchUpDone(
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.experimentalTypography.displaySmallWide,
             )
-            Text(
-                text = summary,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            DoneText(summary)
+            if (isHolidays) DoneText(stringResource(R.string.catch_up_done_holidays))
         }
         DoneStats(stage)
         DoneActions(stage.skipped, onEvent, onBack)
     }
 }
 
+/** A line under "All caught up". */
+@Composable
+private fun DoneText(text: String) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyLarge,
+    )
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DoneIllustration() {
+private fun DoneBadge() {
     Box(
         modifier =
             Modifier
@@ -228,12 +239,15 @@ private fun DoneActions(
     }
 }
 
-/** Nothing to catch up on: the empty state with "Back to chats". */
+/** Nothing to catch up on: the empty state with "Back to chats"; in the holidays ([isHolidays]) with their picture. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun CatchUpEmpty(onBack: () -> Unit) {
+internal fun CatchUpEmpty(
+    isHolidays: Boolean,
+    onBack: () -> Unit,
+) {
     EmptyState(
-        scene = Illustrations.s11,
+        scene = if (isHolidays) Illustrations.s48 else Illustrations.s11,
         title = stringResource(R.string.catch_up_empty_title),
         body = stringResource(R.string.catch_up_empty_body),
         action = {

@@ -641,6 +641,8 @@
         <item quantity="one">%1$d chat in %2$s. Nice.</item>
         <item quantity="other">%1$d chats in %2$s. Nice.</item>
     </plurals>
+    <!-- Under "12 chats in 4 minutes. Nice.", from 24 December to 1 January. -->
+    <string name="catch_up_done_holidays">Happy holidays from Pingogram</string>
     <plurals name="catch_up_done_minutes">
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>

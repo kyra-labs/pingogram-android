@@ -42,6 +42,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 
 /** Catch-up's round ([CatchUpViewModel]): the order, marking as read, skipping, the done state, the settings. */
@@ -52,7 +54,7 @@ class CatchUpViewModelTest {
     private val users = FakeUserRepository()
     private val settings = FakeChatListSettingsRepository()
     private val chatLock = FakeChatLockRepository()
-    private val clock = FakeWallClock(NOW)
+    private var clock = FakeWallClock(NOW)
 
     @BeforeEach
     fun setUp() {
@@ -238,6 +240,33 @@ class CatchUpViewModelTest {
 
             assertEquals(2L, viewModel.cards.current.chatId)
             assertEquals(1, viewModel.cards.total)
+        }
+
+    @Test
+    fun `the winter picture shows in the holidays only, by the phone's date`() =
+        runTest {
+            assertFalse(createViewModel().uiState.value.isHolidays)
+
+            // 24 December has begun in India, where the phone is, and not in UTC.
+            clock = FakeWallClock(Instant.parse("2026-12-23T18:29:00Z"), ZoneId.of("Asia/Kolkata"))
+            assertFalse(createViewModel().uiState.value.isHolidays)
+            clock = FakeWallClock(Instant.parse("2026-12-23T18:30:00Z"), ZoneId.of("Asia/Kolkata"))
+            assertTrue(createViewModel().uiState.value.isHolidays)
+        }
+
+    @Test
+    fun `with holiday decorations off nothing changes in the holidays, and turning them on shows them`() =
+        runTest {
+            val outside = createViewModel().uiState.value
+            clock = FakeWallClock(Instant.parse("2026-12-25T09:00:00Z"))
+            settings.setShowHolidayDecorations(false)
+            val viewModel = createViewModel()
+
+            assertEquals(outside, viewModel.uiState.value)
+
+            settings.setShowHolidayDecorations(true)
+            runCurrent()
+            assertEquals(outside.copy(isHolidays = true), viewModel.uiState.value)
         }
 
     @Test

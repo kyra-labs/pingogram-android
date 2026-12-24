@@ -186,6 +186,19 @@ class DataStoreChatListSettingsRepositoryTest {
         }
 
     @Test
+    fun `holiday decorations show until they are turned off, and turning them off is kept`() =
+        runTest {
+            val store = dataStore()
+            val repository = DataStoreChatListSettingsRepository(store)
+            assertTrue(repository.settings.first().showHolidayDecorations)
+
+            assertEquals(Outcome.Success(Unit), repository.setShowHolidayDecorations(false))
+
+            assertEquals(ChatListSettings(showHolidayDecorations = false), repository.settings.first())
+            assertFalse(DataStoreChatListSettingsRepository(store).settings.first().showHolidayDecorations)
+        }
+
+    @Test
     fun `chat type icons show until they are turned off, and turning them off is kept`() =
         runTest {
             val store = dataStore()

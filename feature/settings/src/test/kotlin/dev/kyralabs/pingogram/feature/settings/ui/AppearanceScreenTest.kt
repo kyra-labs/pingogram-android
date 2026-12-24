@@ -223,6 +223,15 @@ class AppearanceScreenTest {
     }
 
     @Test
+    fun `holiday decorations are listed and on by default, and the row turns them off`() {
+        setScreen()
+
+        switchRow(R.string.settings_holiday_decorations).performScrollTo().assertIsOn().performClick()
+
+        assertEquals(listOf(AppearanceEvent.SetShowHolidayDecorations(false)), events)
+    }
+
+    @Test
     fun `shouts are on by default, with a preview screen readers skip, and the row turns them off`() {
         setScreen()
 

@@ -189,6 +189,9 @@ object Illustrations {
     /** Mini Apps. */
     val s47: IllustrationScene get() = s47Scene
 
+    /** You're all caught up, in the holidays. */
+    val s48: IllustrationScene get() = s48Scene
+
     /** Every scene, in their numbers' order. */
     internal val all: List<IllustrationScene>
         get() =
@@ -242,6 +245,7 @@ object Illustrations {
                 s45,
                 s46,
                 s47,
+                s48,
             )
 }
 
@@ -7165,6 +7169,237 @@ private val s47Scene by lazy {
                 Track(Loop, 1, Rotation, floatArrayOf(0f, -6f, 6f, 0f), Window(1200, 1400, Emphasized)),
                 Track(Loop, 5, FillAlpha, floatArrayOf(1f, 0.5f, 1f), Window(600, 400, Standard)),
                 Track(Loop, 6, FillAlpha, floatArrayOf(1f, 0.5f, 1f), Window(600, 700, Standard)),
+            ),
+    )
+}
+
+/** s48, "You're all caught up, in the holidays". */
+private val s48Scene by lazy {
+    IllustrationScene(
+        id = "s48",
+        frame = Frame(240, 180, mirrors = true),
+        timing = Timing(600, 3600, loops = 2),
+        groups =
+            listOf(
+                Group("anim-burst", 120f, 92f),
+                Group("anim-tree", 120f, 136f),
+                Group("anim-star", 120f, 56f),
+                Group("anim-flake-1", 40f, 50f),
+                Group("anim-flake-2", 200f, 42f),
+                Group("anim-flake-3", 30f, 108f),
+                Group("anim-flake-4", 210f, 112f),
+                Group("anim-flake-5", 196f, 148f),
+                Group("anim-flake-6", 46f, 146f),
+            ),
+        paths =
+            listOf(
+                PathSpec(
+                    name = null,
+                    group = -1,
+                    ink = Ink(PrimaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M120,27.5L125.5,29L130.6,32.2L135.4,34.5L140.8,34.9L146.7,34.7L152.2,36.2L156.3,40.2" +
+                            "L159.1,45.5L162.1,49.9L166.5,52.9L171.8,55.7L175.8,59.8L177.3,65.3L177.1,71.2L177.5,76.6" +
+                            "L179.8,81.4L183,86.5L184.5,92L183,97.5L179.8,102.6L177.5,107.4L177.1,112.8L177.3,118.7" +
+                            "L175.8,124.2L171.8,128.3L166.5,131.1L162.1,134.1L159.1,138.5L156.3,143.8L152.2,147.8" +
+                            "L146.7,149.3L140.8,149.1L135.4,149.5L130.6,151.8L125.5,155L120,156.5L114.5,155" +
+                            "L109.4,151.8L104.6,149.5L99.2,149.1L93.3,149.3L87.8,147.8L83.7,143.8L80.9,138.5" +
+                            "L77.9,134.1L73.5,131.1L68.2,128.3L64.2,124.2L62.7,118.7L62.9,112.8L62.5,107.4L60.2,102.6" +
+                            "L57,97.5L55.5,92L57,86.5L60.2,81.4L62.5,76.6L62.9,71.2L62.7,65.3L64.2,59.8L68.2,55.7" +
+                            "L73.5,52.9L77.9,49.9L80.9,45.5L83.7,40.2L87.8,36.2L93.3,34.7L99.2,34.9L104.6,34.5" +
+                            "L109.4,32.2L114.5,29Z",
+                ),
+                PathSpec(
+                    name = "anim-burst/fill",
+                    group = 0,
+                    ink = Ink(SecondaryContainer, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M120,40.9L123.9,42.6L127.2,46.6L129.9,50.8L132.7,53.1L136.2,52.8L140.9,51L145.9,49.7" +
+                            "L150,50.7L152.2,54.3L152.5,59.5L152.3,64.4L153.1,67.9L156.2,69.8L161,71.1L165.8,73" +
+                            "L168.6,76.2L168.2,80.4L165.4,84.8L162.3,88.7L160.9,92L162.3,95.3L165.4,99.2L168.2,103.6" +
+                            "L168.6,107.8L165.8,111L161,112.9L156.2,114.2L153.1,116.1L152.3,119.6L152.5,124.5" +
+                            "L152.2,129.7L150,133.3L145.9,134.3L140.9,133L136.2,131.2L132.7,130.9L129.9,133.2" +
+                            "L127.2,137.4L123.9,141.4L120,143.1L116.1,141.4L112.8,137.4L110.1,133.2L107.3,130.9" +
+                            "L103.8,131.2L99.1,133L94.1,134.3L90,133.3L87.8,129.7L87.5,124.5L87.7,119.6L86.9,116.1" +
+                            "L83.8,114.2L79,112.9L74.2,111L71.4,107.8L71.8,103.6L74.6,99.2L77.7,95.3L79.1,92" +
+                            "L77.7,88.7L74.6,84.8L71.8,80.4L71.4,76.2L74.2,73L79,71.1L83.8,69.8L86.9,67.9L87.7,64.4" +
+                            "L87.5,59.5L87.8,54.3L90,50.7L94.1,49.7L99.1,51L103.8,52.8L107.3,53.1L110.1,50.8" +
+                            "L112.8,46.6L116.1,42.6Z",
+                ),
+                PathSpec(
+                    name = "anim-burst/line",
+                    group = 0,
+                    ink = Ink(Line, Stroke, 2f, StrokeCap.Round, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M164.9,63A50,50 0 1 1 141.2,43.1",
+                ),
+                PathSpec(
+                    name = "anim-tree/trunk",
+                    group = 1,
+                    ink = Ink(Line, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M116.5,120H123.5V134A2,2 0 0 1 121.5,136H118.5A2,2 0 0 1 116.5,134Z",
+                ),
+                PathSpec(
+                    name = "anim-tree/tier-1",
+                    group = 1,
+                    ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M116.6,92.3L101.1,127.9C100,130.3 102.6,132.7 104.9,131.4L116,125.1" +
+                            "C118.5,123.7 121.6,123.7 124.1,125.1L135.1,131.6C137.4,133 140,130.7 138.9,128.3" +
+                            "L124,92.3C122.6,89.1 118,89 116.6,92.3Z",
+                ),
+                PathSpec(
+                    name = "anim-tree/gap-2",
+                    group = 1,
+                    ink = Ink(SecondaryContainer, FillAndStroke, 7f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M117.2,74.7L104.1,104.7C103.2,106.7 105.4,108.7 107.3,107.6L116.6,102.3" +
+                            "C118.7,101.2 121.3,101.2 123.5,102.4L132.7,107.8C134.6,109 136.8,107.1 135.9,105.1" +
+                            "L123.3,74.8C122.2,72.1 118.4,72 117.2,74.7Z",
+                ),
+                PathSpec(
+                    name = "anim-tree/tier-2",
+                    group = 1,
+                    ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M117.2,74.7L104.1,104.7C103.2,106.7 105.4,108.7 107.3,107.6L116.6,102.3" +
+                            "C118.7,101.2 121.3,101.2 123.5,102.4L132.7,107.8C134.6,109 136.8,107.1 135.9,105.1" +
+                            "L123.3,74.8C122.2,72.1 118.4,72 117.2,74.7Z",
+                ),
+                PathSpec(
+                    name = "anim-tree/gap-3",
+                    group = 1,
+                    ink = Ink(SecondaryContainer, FillAndStroke, 7f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M117.7,60.2L107.1,84.5C106.4,86.2 108.2,87.8 109.7,86.9L117.3,82.6" +
+                            "C119,81.6 121.1,81.7 122.8,82.6L130.3,87.1C131.8,88 133.6,86.4 132.9,84.8L122.7,60.3" +
+                            "C121.8,58.1 118.7,58 117.7,60.2Z",
+                ),
+                PathSpec(
+                    name = "anim-tree/tier-3",
+                    group = 1,
+                    ink = Ink(Primary, FillAndStroke, 3f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M117.7,60.2L107.1,84.5C106.4,86.2 108.2,87.8 109.7,86.9L117.3,82.6" +
+                            "C119,81.6 121.1,81.7 122.8,82.6L130.3,87.1C131.8,88 133.6,86.4 132.9,84.8L122.7,60.3" +
+                            "C121.8,58.1 118.7,58 117.7,60.2Z",
+                ),
+                PathSpec(
+                    name = "anim-star/star",
+                    group = 2,
+                    ink = Ink(Accent, FillAndStroke, 1.5f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M120,49.5L121.9,53.4L126.2,54L123.1,57L123.8,61.3L120,59.2L116.2,61.3L116.9,57L113.8,54" +
+                            "L118.1,53.4Z",
+                ),
+                PathSpec(
+                    name = "anim-flake-1/flake",
+                    group = 3,
+                    ink = Ink(Accent, FillAndStroke, 1.5f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M40,45L40.86,45.86L41.07,47.36L41.21,48.21L41.5,48.5L41.79,48.79L42.64,48.93L44.14,49.14" +
+                            "L45,50L44.14,50.86L42.64,51.07L41.79,51.21L41.5,51.5L41.21,51.79L41.07,52.64L40.86,54.14" +
+                            "L40,55L39.14,54.14L38.93,52.64L38.79,51.79L38.5,51.5L38.21,51.21L37.36,51.07L35.86,50.86" +
+                            "L35,50L35.86,49.14L37.36,48.93L38.21,48.79L38.5,48.5L38.79,48.21L38.93,47.36L39.14,45.86" +
+                            "Z",
+                ),
+                PathSpec(
+                    name = "anim-flake-2/flake",
+                    group = 4,
+                    ink = Ink(Accent, FillAndStroke, 1.5f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M200,35L201.2,36.2L201.5,38.3L201.7,39.5L202.1,39.9L202.5,40.3L203.7,40.5L205.8,40.8" +
+                            "L207,42L205.8,43.2L203.7,43.5L202.5,43.7L202.1,44.1L201.7,44.5L201.5,45.7L201.2,47.8" +
+                            "L200,49L198.8,47.8L198.5,45.7L198.3,44.5L197.9,44.1L197.5,43.7L196.3,43.5L194.2,43.2" +
+                            "L193,42L194.2,40.8L196.3,40.5L197.5,40.3L197.9,39.9L198.3,39.5L198.5,38.3L198.8,36.2Z",
+                ),
+                PathSpec(
+                    name = "anim-flake-3/flake",
+                    group = 5,
+                    ink = Ink(Line, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M27.8,108A2.2,2.2 0 1 1 32.2,108A2.2,2.2 0 1 1 27.8,108Z",
+                ),
+                PathSpec(
+                    name = "anim-flake-4/flake",
+                    group = 6,
+                    ink = Ink(Accent, FillAndStroke, 1.5f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M210,107L210.86,107.86L211.07,109.36L211.21,110.21L211.5,110.5L211.79,110.79" +
+                            "L212.64,110.93L214.14,111.14L215,112L214.14,112.86L212.64,113.07L211.79,113.21" +
+                            "L211.5,113.5L211.21,113.79L211.07,114.64L210.86,116.14L210,117L209.14,116.14" +
+                            "L208.93,114.64L208.79,113.79L208.5,113.5L208.21,113.21L207.36,113.07L205.86,112.86" +
+                            "L205,112L205.86,111.14L207.36,110.93L208.21,110.79L208.5,110.5L208.79,110.21" +
+                            "L208.93,109.36L209.14,107.86Z",
+                ),
+                PathSpec(
+                    name = "anim-flake-5/flake",
+                    group = 7,
+                    ink = Ink(Line, Fill, 0f, StrokeCap.Butt, StrokeJoin.Miter),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M193.8,148A2.2,2.2 0 1 1 198.2,148A2.2,2.2 0 1 1 193.8,148Z",
+                ),
+                PathSpec(
+                    name = "anim-flake-6/flake",
+                    group = 8,
+                    ink = Ink(Accent, FillAndStroke, 1.5f, StrokeCap.Butt, StrokeJoin.Round),
+                    alpha = Alpha(1f, 1f),
+                    data =
+                        "M46,142L46.69,142.69L46.86,143.89L46.97,144.57L47.2,144.8L47.43,145.03L48.11,145.14" +
+                            "L49.31,145.31L50,146L49.31,146.69L48.11,146.86L47.43,146.97L47.2,147.2L46.97,147.43" +
+                            "L46.86,148.11L46.69,149.31L46,150L45.31,149.31L45.14,148.11L45.03,147.43L44.8,147.2" +
+                            "L44.57,146.97L43.89,146.86L42.69,146.69L42,146L42.69,145.31L43.89,145.14L44.57,145.03" +
+                            "L44.8,144.8L45.03,144.57L45.14,143.89L45.31,142.69Z",
+                ),
+            ),
+        tracks =
+            listOf(
+                Track(Entrance, 1, ScaleX, floatArrayOf(0.6f, 1f), Window(600, 0, Spring)),
+                Track(Entrance, 1, ScaleY, floatArrayOf(0.6f, 1f), Window(600, 0, Spring)),
+                Track(Entrance, 2, ScaleX, floatArrayOf(0f, 1f), Window(400, 200, Spring)),
+                Track(Entrance, 2, ScaleY, floatArrayOf(0f, 1f), Window(400, 200, Spring)),
+                Track(Entrance, 3, TranslateX, floatArrayOf(0f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 3, TranslateY, floatArrayOf(-24f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 4, TranslateX, floatArrayOf(0f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 4, TranslateY, floatArrayOf(-24f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 5, TranslateX, floatArrayOf(0f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 5, TranslateY, floatArrayOf(-24f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 6, TranslateX, floatArrayOf(0f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 6, TranslateY, floatArrayOf(-24f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 7, TranslateX, floatArrayOf(0f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 7, TranslateY, floatArrayOf(-24f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 8, TranslateX, floatArrayOf(0f, 0f), Window(600, 0, Spring)),
+                Track(Entrance, 8, TranslateY, floatArrayOf(-24f, 0f), Window(600, 0, Spring)),
+                Track(Loop, 2, ScaleX, floatArrayOf(1f, 1.2f, 1f), Window(900, 300, Emphasized)),
+                Track(Loop, 2, ScaleY, floatArrayOf(1f, 1.2f, 1f), Window(900, 300, Emphasized)),
+                Track(Loop, 3, TranslateX, floatArrayOf(0f, -4f, 0f), Window(2400, 0, Standard)),
+                Track(Loop, 3, TranslateY, floatArrayOf(0f, 6f, 0f), Window(2400, 0, Standard)),
+                Track(Loop, 4, TranslateX, floatArrayOf(0f, 4f, 0f), Window(2400, 150, Standard)),
+                Track(Loop, 4, TranslateY, floatArrayOf(0f, 6f, 0f), Window(2400, 150, Standard)),
+                Track(Loop, 5, TranslateX, floatArrayOf(0f, -4f, 0f), Window(2400, 300, Standard)),
+                Track(Loop, 5, TranslateY, floatArrayOf(0f, 6f, 0f), Window(2400, 300, Standard)),
+                Track(Loop, 6, TranslateX, floatArrayOf(0f, 4f, 0f), Window(2400, 450, Standard)),
+                Track(Loop, 6, TranslateY, floatArrayOf(0f, 6f, 0f), Window(2400, 450, Standard)),
+                Track(Loop, 7, TranslateX, floatArrayOf(0f, -4f, 0f), Window(2400, 600, Standard)),
+                Track(Loop, 7, TranslateY, floatArrayOf(0f, 6f, 0f), Window(2400, 600, Standard)),
+                Track(Loop, 8, TranslateX, floatArrayOf(0f, 4f, 0f), Window(2400, 750, Standard)),
+                Track(Loop, 8, TranslateY, floatArrayOf(0f, 6f, 0f), Window(2400, 750, Standard)),
             ),
     )
 }

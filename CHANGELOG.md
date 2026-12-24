@@ -20,6 +20,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Edit a photo before sending it: crop, rotate, flip and draw on it from the attach preview.
 - Edit a photo before posting it to your story.
 - Add the chats you select in the chat list to one of your folders with "Add to folder", with Undo.
+- From 24 December to 1 January, Catch-up shows a winter picture. Appearance → Chat list → "Holiday decorations" turns
+  it off.
 
 ### Changed
 

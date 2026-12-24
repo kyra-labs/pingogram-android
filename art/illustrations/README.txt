@@ -1,4 +1,4 @@
-Pingogram illustration system, final (49 illustrations: 01-47, with 10a/10b/10c)
+Pingogram illustration system, final (50 illustrations: 01-48, with 10a/10b/10c)
 
 Sizes  240 x 180: most empty states (16 px margin)
        320 x 200: s09, s10a, s10b, s10c (16 px margin)
@@ -22,7 +22,7 @@ svg/            One static SVG per scene = the still frame = the reduced-motion 
   fill-rule     Rings with holes are an outer shape plus a reversed inner one (nonZero works):
                 s03 lens, s28 story ring, s39 link rings, s43 key bow.
 
-motion-spec.json  All 49 scenes in one file, keyed s01...s47. Per scene: entrance, then loop x2, then rest on the still frame.
+motion-spec.json  All 50 scenes in one file, keyed s01...s48. Per scene: entrance, then loop x2, then rest on the still frame.
                   Groups move by translateX/Y, rotation, scaleX/Y only; fades are
                   fillAlpha/strokeAlpha on named paths. Easing = M3 tokens; entrances are a
                   spring (medium stiffness, low bounce). Loop delays are offsets within the loop.

@@ -325,9 +325,10 @@ class FakeConnectionRepository : ConnectionRepository {
     override val throughProxy = MutableStateFlow(false)
 }
 
-/** A wall clock at [now] in UTC; [setTime] moves it and emits the new time as the minute. */
+/** A wall clock at [now] in [zone] (UTC unless given); [setTime] moves it and emits the new time as the minute. */
 class FakeWallClock(
     now: Instant,
+    private val zone: ZoneId = ZoneOffset.UTC,
 ) : WallClock {
     private var current = now
 
@@ -335,7 +336,7 @@ class FakeWallClock(
 
     override fun now(): Instant = current
 
-    override fun zone(): ZoneId = ZoneOffset.UTC
+    override fun zone(): ZoneId = zone
 
     fun setTime(time: Instant) {
         current = time

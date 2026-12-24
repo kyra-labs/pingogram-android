@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
 import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.common.time.WallClock
+import dev.kyralabs.pingogram.core.domain.holiday.isHolidaySeason
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import kotlinx.coroutines.CoroutineDispatcher
@@ -47,6 +48,9 @@ import kotlin.math.ceil
  * - **Skipping** leaves a chat for "Review skipped", a new round of the skipped chats once the round is over.
  * - **A card** shows the newest unread messages of its chat (its history from TDLib's local database, as the
  *   conversation loads it; loading it reads nothing), the older ones on "N earlier messages".
+ *
+ * In the holidays ([isHolidaySeason], by the phone's date) the last page shows its winter picture, unless Appearance →
+ * "Holiday decorations" is off.
  *
  * Where it stands is kept in the saved state, so a process death resumes the round where it was.
  */
@@ -116,15 +120,18 @@ class CatchUpViewModel internal constructor(
         combine(
             round,
             cards,
-            catchUpChats.includesMuted,
+            catchUpChats.settings,
             settingsShown,
             reply.state(round.map { it?.queue?.firstOrNull() }),
-        ) { round, cards, includesMuted, settings, replyState ->
-            val stage = catchUpStage(round, cards, clock.now().toEpochMilli())
+        ) { round, cards, settings, showsSettings, replyState ->
+            val now = clock.now()
+            val stage = catchUpStage(round, cards, now.toEpochMilli())
             CatchUpUiState(
                 stage = if (stage is CatchUpStage.Cards) stage.copy(reply = replyState) else stage,
-                includesMuted = includesMuted,
-                showsSettings = settings,
+                includesMuted = settings.catchUpIncludesMuted,
+                showsSettings = showsSettings,
+                isHolidays =
+                    settings.showHolidayDecorations && isHolidaySeason(now.atZone(clock.zone()).toLocalDate()),
             )
         }.flowOn(dispatcher)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CatchUpUiState())

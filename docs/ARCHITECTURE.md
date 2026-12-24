@@ -709,7 +709,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `CatchUpViewModel` takes once as its round (`CatchUpRound`, in the saved state). Its cards (`CatchUpSources`,
   `CatchUpCardMapper`) read each chat, its history (`MessageRepository.loadNewest`, from TDLib's local database first)
   and the users; "Mark as read" is `ChatRepository.markAsRead`, for the shown chat only, and a chat read anywhere else
-  moves on by itself. `CatchUpRoute` of `core:navigation` is registered in `:app` beside the archive.
+  moves on by itself. `CatchUpRoute` of `core:navigation` is registered in `:app` beside the archive. In the holidays
+  (`core:domain`'s `isHolidaySeason`, asked with `WallClock`'s date) `CatchUpUiState.isHolidays` shows its winter
+  picture, unless `ChatListSettings.showHolidayDecorations` is off (`REQUIREMENTS.md` FR-X31).
 - **Bookmarks** (the owner's board 34, kept on this phone only): `core:domain`'s `BookmarkRepository`
   (`FileBookmarkRepository`, `core:data`, account-scoped: `bookmarks.txt` in the account's TDLib directory, which
   `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout; the demo's in memory) keeps the
