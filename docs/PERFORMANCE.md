@@ -671,14 +671,16 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   need no release credentials. They keep the release `applicationId` but not its signature:
   uninstall a release-signed Pingogram from the device first.
 - Benchmark overrides: launch extras that only these two build types read (`BuildConfig.BENCHMARK_OVERRIDES`; in
-  every other build the read is compiled out), each turning one thing off for an A/B without a setting on the
+  every other build the read is compiled out), each turning one thing off without a setting on the
   device. `NO_INLINE_GIFS` (`:app`'s `BenchmarkOverrides`) turns off the GIFs that play in a conversation's bubbles
   and nothing else (video stickers keep playing); `ConversationScrollBenchmark.scrollNoGifsBaselineProfile` starts
   with it, the other arm of `scrollBaselineProfile`. The `*BaselineProfile` budgets apply to it; no baseline
   records it.
-- From 24 December to 1 January, the first start of a day plays the snow in the Chats header for 5 seconds
-  (`REQUIREMENTS.md` FR-X31), so its frames would count in the first iteration alone. Before measuring in those days,
-  open the app once and wait until the snow has ended, or turn off Appearance → Chat list → "Holiday decorations".
+- From 24 December to 1 January snow falls in the Chats header for 5 seconds each time the app is opened
+  (`REQUIREMENTS.md` FR-X31), so its frames would count in every start. A second override, `NO_HOLIDAY_SNOW`, holds it
+  back: every benchmark and the Baseline Profile generator start the app through `startApp` (`TargetApp.kt`), which
+  passes it, so a new benchmark must too (`BenchmarkOverridesTest` checks it). Opened from the launcher, the same builds
+  have their snow: before measuring by hand in those days, turn off Appearance → Chat list → "Holiday decorations".
 - Regenerate the Baseline + Startup Profile with `tools/benchmark/generate-profiles.sh` (or
   `powershell -ExecutionPolicy Bypass -File tools\benchmark\generate-profiles.ps1`; device on API 33+, or rooted on
   API 28+) and commit `app/src/main/generated/baselineProfiles/`; both flavors ship it. Do this before benchmarking:

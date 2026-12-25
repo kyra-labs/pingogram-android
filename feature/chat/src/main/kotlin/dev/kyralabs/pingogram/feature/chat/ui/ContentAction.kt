@@ -64,8 +64,8 @@ internal fun contentActions(
 
 /**
  * The message actions screen readers get directly on [bubble], each checked against TDLib when chosen: sending a failed
- * message again, replying to a sent one, copying its text, replying to it in another chat and copying its link, as
- * [shortcuts] allow in this chat. The rest are in the actions sheet.
+ * message again where TDLib can and its wait is over, replying to a sent one, copying its text, replying to it in
+ * another chat and copying its link, as [shortcuts] allow in this chat. The rest are in the actions sheet.
  */
 internal fun messageShortcuts(
     bubble: ChatItem.Bubble,
@@ -73,7 +73,7 @@ internal fun messageShortcuts(
 ): List<ContentAction> =
     listOfNotNull(
         ContentAction(R.string.message_action_resend, ChatEvent.Resend(bubble.id))
-            .takeIf { bubble.status == OutgoingStatus.Failed && bubble.resendWait?.isOver != false },
+            .takeIf { bubble.canResend && bubble.resendWait?.isOver != false },
         ContentAction(
             R.string.message_action_reply,
             ChatEvent.Reply(bubble.id),

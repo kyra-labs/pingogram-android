@@ -142,7 +142,8 @@ internal fun ChatListScreenTopBar(
  * - **Actions**: search ([HeaderSearchButton]) and the signed-in user's avatar ([HeaderAccountButton]), from
  *   [actions], on both rows.
  *
- * In the holidays snow falls behind it once a day, clear of its texts ([HolidaySnowfall], `REQUIREMENTS.md` FR-X31).
+ * In the holidays snow falls behind it once each time the app is opened, clear of its texts ([HolidaySnowfall],
+ * `REQUIREMENTS.md` FR-X31).
  *
  * The bar keeps the window margin ([windowMargin]): on medium and wider windows its title lines up with the rows'
  * content. In selection mode it shows how many chats are selected, with a button that clears the selection, no

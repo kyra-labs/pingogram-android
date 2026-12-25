@@ -20,8 +20,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Edit a photo before sending it: crop, rotate, flip and draw on it from the attach preview.
 - Edit a photo before posting it to your story.
 - Add the chats you select in the chat list to one of your folders with "Add to folder", with Undo.
-- From 24 December to 1 January, Catch-up shows a winter picture, and once a day snow falls in the Chats header.
-  Appearance → Chat list → "Holiday decorations" turns both off.
+- From 24 December to 1 January, Catch-up shows a winter picture, and snow falls in the Chats header each time you open
+  the app. Appearance → Chat list → "Holiday decorations" turns both off.
 
 ### Changed
 
@@ -71,6 +71,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Screen readers no longer offer "Send again" on a failed message that can't be sent again.
 - Forwarding or sharing into a group in slow mode no longer ends in "Not sent": before anything is sent, the sheet
   says which group can't take it and why (one message at a time, or how long to wait), and keeps your picks.
 - A message that failed because Telegram asked to wait shows the time left ("Not sent · Retry in 45 seconds")
@@ -122,6 +123,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   a sticker that starts to move.
 - A file you share to several chats at once, or put in a message in place of another, can be opened, played and
   shared on; before, that could fail until you left the chat and opened it again.
+- The "Catch up" button in the Chats header keeps its size as Catch-up closes back into it; before, it looked bigger
+  for a moment.
 
 ## [2.8.0] - 2026-12-19
 

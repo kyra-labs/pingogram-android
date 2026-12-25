@@ -79,9 +79,9 @@ interface ChatListSettingsRepository {
  * chats unless [folderTabCountersIncludeMuted]. While [folderTabsAtBottom] is on, the folder tabs float at the
  * bottom of the chat list, above the navigation bar. While [showDraftsButton] is off, the Chats
  * tab's header has no Drafts button (FR-X16). While [showCatchUp] is off, the header has no Catch-up chip, however
- * many chats there are to catch up on. While [showHolidayDecorations] is on, snow falls in the Chats header once a day
- * and Catch-up shows its winter picture in the holidays (`isHolidaySeason`); off, the app looks as it does the rest of
- * the year.
+ * many chats there are to catch up on. While [showHolidayDecorations] is on, snow falls in the Chats header each time
+ * the app is opened and Catch-up shows its winter picture in the holidays (`isHolidaySeason`); off, the app looks as it
+ * does the rest of the year.
  */
 data class ChatListSettings(
     val showStories: Boolean = true,

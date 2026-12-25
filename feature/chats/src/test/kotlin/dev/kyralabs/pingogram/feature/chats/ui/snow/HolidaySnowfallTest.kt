@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chats.ui.snow
 
 import android.app.ActivityManager
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +29,6 @@ import androidx.lifecycle.Lifecycle
 import dev.kyralabs.pingogram.core.domain.model.FocusIcon
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
-import dev.kyralabs.pingogram.core.testing.FakeHolidaySnowRepository
 import dev.kyralabs.pingogram.core.testing.FakePowerSavingPolicy
 import dev.kyralabs.pingogram.core.ui.theme.SNOWFALL_MILLIS
 import dev.kyralabs.pingogram.feature.chats.R
@@ -53,7 +53,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Instant
-import java.time.LocalDate
 
 /**
  * The holidays' snow in the Chats header (`REQUIREMENTS.md` FR-X31): when it starts, what keeps it away and what ends
@@ -93,7 +92,7 @@ class HolidaySnowfallTest {
     }
 
     @Test
-    fun `it falls again the next day`() {
+    fun `it falls again at the next opening`() {
         show()
         start()
         frames(SNOWFALL_MILLIS + MARGIN_MILLIS)
@@ -105,8 +104,41 @@ class HolidaySnowfallTest {
     }
 
     @Test
-    fun `it does not fall outside its season or with the decorations off, nor twice a day`() {
-        scaffold.rules.value = HolidaySnowUiState(isAllowed = true, fellToday = true)
+    fun `left as it falls, it falls again at the next opening, though nothing composed while the app was away`() {
+        scaffold.focusPill = FocusPill("Work hours", FocusIcon.Work, endsAt = null)
+        show()
+        val without = pixels()
+        start()
+        frames(MIDDLE_MILLIS)
+
+        scaffold.lifecycle.currentState = Lifecycle.State.CREATED
+        withoutFrames()
+        assertNull("away", fall)
+        scaffold.lifecycle.currentState = Lifecycle.State.RESUMED
+        scaffold.rules.value = HolidaySnowUiState(isAllowed = true)
+        frames(START_MILLIS)
+
+        assertNotNull("back", fall)
+        assertEquals(2, scaffold.starts)
+        assertShowsClearOfTexts(without)
+    }
+
+    @Test
+    fun `a benchmark that holds it back has none, and nothing asks for its rules`() {
+        lateinit var snow: HolidaySnow
+        composeRule.setContent {
+            CompositionLocalProvider(LocalHolidaySnowHeldBack provides true) {
+                snow = rememberHolidaySnow(isListShown = true) { error("Asked for its rules") }
+            }
+        }
+        composeRule.waitForIdle()
+
+        assertFalse(snow.isDue)
+    }
+
+    @Test
+    fun `it does not fall outside its season or with the decorations off, nor twice in an opening`() {
+        scaffold.rules.value = HolidaySnowUiState(isAllowed = true, untilNextOpening = true)
         show()
         follow()
         assertStaysAway("already fallen")
@@ -176,31 +208,36 @@ class HolidaySnowfallTest {
     }
 
     @Test
-    fun `scrolling the header fades it out for the day`() = assertEnds { scroll(UP) }
+    fun `scrolling the header fades it out until the next opening`() = assertEnds { scroll(UP) }
 
     @Test
-    fun `selecting a chat fades it out for the day`() = assertEnds { scaffold.state = ChatListPreviewData.selecting }
+    fun `selecting a chat fades it out until the next opening`() =
+        assertEnds {
+            scaffold.state =
+                ChatListPreviewData.selecting
+        }
 
     @Test
-    fun `opening search fades it out for the day`() = assertEnds { scaffold.searchOpen.value = true }
+    fun `opening search fades it out until the next opening`() = assertEnds { scaffold.searchOpen.value = true }
 
     @Test
-    fun `leaving the tab fades it out for the day`() =
+    fun `leaving the tab fades it out until the next opening`() =
         assertEnds { scaffold.lifecycle.currentState = Lifecycle.State.STARTED }
 
     @Test
-    fun `a chat opened over the list fades it out for the day`() = assertEnds { scaffold.isPaused = true }
+    fun `a chat opened over the list fades it out until the next opening`() = assertEnds { scaffold.isPaused = true }
 
     @Test
-    fun `turning the decorations off fades it out for the day`() =
-        assertEnds { scaffold.rules.value = HolidaySnowUiState(isAllowed = false, fellToday = true) }
+    fun `turning the decorations off fades it out until the next opening`() =
+        assertEnds { scaffold.rules.value = HolidaySnowUiState(isAllowed = false, untilNextOpening = true) }
 
     @Test
-    fun `with its real rules it starts after the list, and the switch ends it for the day`() {
+    fun `with its real rules it starts after the list, and the switch ends it until the next opening`() {
         val settings = FakeChatListSettingsRepository()
-        val days = FakeHolidaySnowRepository()
+        val app = AppInFront()
         val clock = FakeWallClock(Instant.parse("2026-12-25T09:00:00Z"))
-        val rules = HolidaySnowViewModel(settings, FakePowerSavingPolicy(), days, clock)
+        val rules =
+            HolidaySnowViewModel(settings, FakePowerSavingPolicy(), HolidaySnowOpenings(app.lifecycle), clock)
         var isListShown by mutableStateOf(false)
         var made = 0
         composeRule.mainClock.autoAdvance = false
@@ -216,7 +253,6 @@ class HolidaySnowfallTest {
         assertEquals("made with the list's first frame", 0, made)
         frames(SETTLE_MILLIS)
         assertNotNull("it falls", fall)
-        assertEquals(LocalDate.of(2026, 12, 25), days.lastFell.value)
 
         change { settings.settings.value = ChatListSettings(showHolidayDecorations = false) }
         frames(SETTLE_MILLIS)
@@ -224,7 +260,17 @@ class HolidaySnowfallTest {
 
         change { settings.settings.value = ChatListSettings() }
         frames(SETTLE_MILLIS)
-        assertNull("turned on again the same day", fall)
+        assertNull("turned on again in the same opening", fall)
+
+        change { clock.setTime(Instant.parse("2026-12-26T00:00:00Z")) }
+        frames(SETTLE_MILLIS)
+        assertNull("the next day, still open", fall)
+
+        change {
+            app.leave()
+            app.open()
+        }
+        assertNotNull("at the next opening", fall)
     }
 
     @Test
@@ -259,19 +305,9 @@ class HolidaySnowfallTest {
         scaffold.focusPill = FocusPill("Work hours", FocusIcon.Work, endsAt = null)
         show()
         val without = pixels()
-        val texts = HEADER_TEXTS.map { boundsOf(it) }
-        val sheet = with(composeRule.density) { listTop().roundToPx() }
 
         start()
-        var shown = 0
-        repeat(SNOWFALL_MILLIS / SAMPLE_MILLIS - 1) {
-            frames(SAMPLE_MILLIS)
-            val changed = without.changedIn(pixels())
-            shown = maxOf(shown, changed.size)
-            val behind = changed.filter { (x, y) -> y >= sheet || texts.any { it.holds(x, y) } }
-            assertEquals("behind a text after ${fall?.time} ms", emptyList<Pair<Int, Int>>(), behind)
-        }
-        assertTrue("snow shows: $shown pixels at most", shown > MIN_SHOWN)
+        assertShowsClearOfTexts(without)
     }
 
     @Test
@@ -317,11 +353,32 @@ class HolidaySnowfallTest {
         assertNotNull("it starts", fall)
     }
 
+    /** The snow that has just started shows, compared with the screen [without] it, but never behind a text. */
+    private fun assertShowsClearOfTexts(without: PixelMap) {
+        val texts = HEADER_TEXTS.map { boundsOf(it) }
+        val sheet = with(composeRule.density) { listTop().roundToPx() }
+        var shown = 0
+        repeat(SNOWFALL_MILLIS / SAMPLE_MILLIS - 1) {
+            frames(SAMPLE_MILLIS)
+            val changed = without.changedIn(pixels())
+            shown = maxOf(shown, changed.size)
+            val behind = changed.filter { (x, y) -> y >= sheet || texts.any { it.holds(x, y) } }
+            assertEquals("behind a text after ${fall?.time} ms", emptyList<Pair<Int, Int>>(), behind)
+        }
+        assertTrue("snow shows: $shown pixels at most", shown > MIN_SHOWN)
+    }
+
     private fun change(block: () -> Unit) {
         composeRule.runOnUiThread(block)
         // What the main thread was sent, too: the real rules hear of a setting through it.
         composeRule.waitForIdle()
         frames(START_MILLIS)
+    }
+
+    /** Lets the main thread do what is waiting, but draws no frame, as in an app out of sight. */
+    private fun withoutFrames() {
+        Snapshot.sendApplyNotifications()
+        composeRule.runOnUiThread { composeRule.mainClock.scheduler.runCurrent() }
     }
 
     private fun frames(millis: Int) = composeRule.mainClock.advanceTimeBy(millis.toLong())
@@ -371,7 +428,7 @@ class HolidaySnowfallTest {
         assertNull("faded out", fall)
 
         frames(SNOWFALL_MILLIS)
-        assertNull("the same day", fall)
+        assertNull("in the same opening", fall)
         assertEquals(1, scaffold.starts)
     }
 
