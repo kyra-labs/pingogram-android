@@ -1,11 +1,11 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import android.os.Bundle
-import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.FakeAttachmentRepository.Companion
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -30,9 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
-import java.time.Duration
 
 /**
  * A conversation on a page of its own, whose activity Android destroys in the background as it does for memory: the
@@ -41,8 +40,12 @@ import java.time.Duration
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class ChatDestroyedByAndroidTest : ChatViewModelHarness() {
-    @get:Rule
+    @get:Rule(order = 0)
     val componentActivity = ComponentActivityRegistration()
+
+    /** Runs the frames of the activities the test starts itself. */
+    @get:Rule(order = 1)
+    val composeRule = createEmptyComposeRule()
 
     private val testScope = TestScope()
     private lateinit var activity: ActivityController<ComponentActivity>
@@ -50,6 +53,11 @@ class ChatDestroyedByAndroidTest : ChatViewModelHarness() {
 
     /** The view model of the conversation on screen. */
     private lateinit var shown: ChatViewModel
+
+    @After
+    fun closeTheApp() {
+        activity.pause().stop().destroy()
+    }
 
     @Test
     fun `a picked photo is there again when the user is back, and goes once they leave the chat`() {
@@ -153,20 +161,17 @@ class ChatDestroyedByAndroidTest : ChatViewModelHarness() {
         }
     }
 
-    /** Runs what waits, with the frames a change of page takes. */
+    /** Lets the screen and the view model, whose state is made on the test's dispatcher, answer each other to the end. */
     private fun settle() {
-        repeat(FRAMES) {
+        repeat(ROUNDS) {
             testScope.runCurrent()
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FRAME_MILLIS))
+            composeRule.waitForIdle()
         }
     }
 
     private companion object {
         const val LIST = "list"
         const val CHAT = "chat"
-
-        /** Two seconds, past a page's transition. */
-        const val FRAMES = 20
-        const val FRAME_MILLIS = 100L
+        const val ROUNDS = 3
     }
 }
