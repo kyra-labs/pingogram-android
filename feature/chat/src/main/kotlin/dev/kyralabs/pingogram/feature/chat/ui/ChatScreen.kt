@@ -444,6 +444,7 @@ private fun ChatScreenBottomBar(
                 onShowBarMessage = { onEvent(ChatEvent.OpenReply(it)) },
                 onCloseBar = { onEvent(if (editing) ChatEvent.CancelEdit else ChatEvent.CancelReply) },
                 onReplaceMedia = { onEvent(ReplyEvent.ReplaceMedia) },
+                onRemoveLinkPreview = { onEvent(ReplyEvent.RemoveLinkPreview) },
                 attachMenu = attachMenu,
                 onAttachPick = attach.onPick,
                 recording = recording,

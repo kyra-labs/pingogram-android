@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
+import dev.kyralabs.pingogram.core.domain.repository.LinkPreviewRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
@@ -19,4 +20,5 @@ internal class ConversationRepositories(
     val groups: GroupRepository,
     val messages: MessageRepository,
     val attachments: AttachmentRepository,
+    val linkPreviews: LinkPreviewRepository? = null,
 )

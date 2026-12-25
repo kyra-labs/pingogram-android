@@ -96,6 +96,10 @@ internal class DemoSearch : DemoArea {
                 ok(TdApi.TextEntities(entitiesOf(function.text).toTypedArray()))
             }
 
+            is TdApi.GetLinkPreview -> {
+                linkPreviewOf(function.text.text)?.let(::ok) ?: notFound()
+            }
+
             else -> {
                 null
             }
@@ -267,6 +271,36 @@ internal class DemoSearch : DemoArea {
             }
             return kept
         }
+
+        /**
+         * The preview of the first link written in [text], as `getLinkPreview` gives it: the site from the link's
+         * host and a sample title, without a picture; none for a text without a link, or with a bare domain only.
+         */
+        fun linkPreviewOf(text: String): TdApi.LinkPreview? {
+            val link = WRITTEN_LINK.find(text)?.value ?: return null
+            val shown = link.substringAfter("://").removePrefix("www.").trimEnd('/')
+            val site = shown.substringBefore('/').substringBefore('.').replaceFirstChar(Char::uppercase)
+            val article = TdApi.LinkPreviewTypeArticle(null)
+            val description = TdApi.FormattedText("", emptyArray())
+            // No large media, nothing above the description or the text, and the usual confirmation to open it.
+            return TdApi.LinkPreview(
+                link,
+                shown,
+                site,
+                "A sample page on $site",
+                description,
+                "",
+                article,
+                false,
+                false,
+                false,
+                false,
+                false,
+                0,
+            )
+        }
+
+        val WRITTEN_LINK = Regex("""https?://[^\s/]+/[^\s]*""")
 
         val PATTERNS: List<Pair<Regex, () -> TdApi.TextEntityType>> =
             listOf(

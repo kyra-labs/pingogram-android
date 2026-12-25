@@ -157,6 +157,7 @@ internal fun ChatBottomBar(
     onShowBarMessage: (messageId: Long) -> Unit = {},
     onCloseBar: () -> Unit = {},
     onReplaceMedia: () -> Unit = {},
+    onRemoveLinkPreview: () -> Unit = {},
     attachMenu: AttachMenuState = rememberAttachMenuState(),
     onAttachPick: (AttachOption) -> Unit = {},
     recording: VoiceRecordingUiState? = null,
@@ -282,6 +283,7 @@ internal fun ChatBottomBar(
                                     onKeyboardFiles = onKeyboardFiles,
                                     top = {
                                         BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
+                                        LinkStripArea(shown.linkPreview, onRemoveLinkPreview)
                                         AttachMenuArea(attachMenu, shown.attachOptions, onAttachPick)
                                     },
                                 )

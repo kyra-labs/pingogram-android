@@ -57,8 +57,10 @@ import kotlinx.coroutines.launch
  *   the composer is still as the edit left it, with a snackbar. [cancelEdit] gives the composer back without editing.
  *   Replacing the edited message's media ([takeMediaEdit]) leaves the edit the same way, with its text as the new
  *   media's caption, and [restoreMediaEdit] brings it back when Telegram refuses the new media.
- * - **Link previews**: what a draft or an edited message says about its link preview (removed, above the text, its
- *   size) goes back with the draft, the message sent from it and the edit, so a choice made on any device is kept.
+ * - **Link previews** ([previews]): what a draft or an edited message says about its link preview (removed, above the
+ *   text, its size) goes back with the draft, the message sent from it and the edit, so a choice made on any device
+ *   is kept. The strip's close button removes the preview ([removeLinkPreview]), which an edit saves even when its
+ *   text did not change.
  * - **Shared text** ([addShared], direct share) joins the field once the chat's draft is known, for the user to send.
  * - **Process death**: the text, its formatting and the mode are kept in [savedState] on every change.
  *
@@ -79,6 +81,7 @@ internal class ChatComposer(
     private val messageOf: (Long) -> Message?,
     private val onEffect: (ChatEffect) -> Unit,
     private val log: ChatLog,
+    private val previews: ComposerLinkPreview,
 ) : ReplyHandoff,
     MessageDrafts {
     /** The text the composer edits. */
@@ -100,6 +103,9 @@ internal class ChatComposer(
 
     private var pendingSave: Job? = null
 
+    /** The link preview options of the caption [takeCaption] last took, for [restoreCaption]. */
+    private var captionPreview: LinkPreviewOptions? = null
+
     /** Completed once TDLib reported the chat's draft, which fills an empty field first ([addShared]). */
     private val draftReported = CompletableDeferred<Unit>()
 
@@ -113,6 +119,13 @@ internal class ChatComposer(
             }
         }
         scope.launch { drafts.collect(::onChatDraft) }
+        previews.follow(text)
+    }
+
+    /** The link preview strip's close button: the text goes without its preview, and the draft says so. */
+    fun removeLinkPreview() {
+        previews.remove()
+        scheduleSave()
     }
 
     /** The field gained or lost the focus. */
@@ -189,6 +202,7 @@ internal class ChatComposer(
                 }
             }
         setMode(ComposerMode.Editing(message.id, stash, replace))
+        previews.adopt(message.linkPreviewOptions, message.linkPreview, message.editTarget != EditTarget.Text)
         text.setContent(message.editableText)
     }
 
@@ -225,13 +239,16 @@ internal class ChatComposer(
         pendingSave?.cancel()
         if (chatDraft?.isEmpty == false) remember(ComposerDraft.Empty)
         chatDraft = ComposerDraft.Empty
+        captionPreview = previews.current()
         text.setContent(FormattedText.Empty)
         return content
     }
 
-    /** Gives back a caption [takeCaption] took, unless the field holds something new by then. */
+    /** Gives back a caption [takeCaption] took, with its link preview's options, unless the field holds new text. */
     fun restoreCaption(caption: FormattedText) {
-        if (text.isEmpty) text.setContent(caption)
+        if (!text.isEmpty) return
+        previews.adopt(captionPreview)
+        text.setContent(caption)
     }
 
     /**
@@ -249,7 +266,7 @@ internal class ChatComposer(
     ) {
         val content = text.content
         if (content.text.isBlank()) return
-        val preview = chatDraft?.linkPreview?.forText(content.text)
+        val chosen = previews.optionsFor(content)
         // A scheduled message shows no bubble in the conversation.
         if (options.scheduledAt == null) SendMessageTrace.begin()
         pendingSave?.cancel()
@@ -259,6 +276,7 @@ internal class ChatComposer(
         setMode(ComposerMode.Writing)
         text.setContent(FormattedText.Empty)
         scope.launch {
+            val preview = chosen()
             when (val result = repository.sendText(chatId, content, options, replyTo, preview)) {
                 is Outcome.Success -> {
                     options.scheduledAt?.let { onEffect(ChatEffect.MessageScheduled(it)) }
@@ -267,6 +285,7 @@ internal class ChatComposer(
                 is Outcome.Failure -> {
                     if (text.isEmpty && mode.value == ComposerMode.Writing) {
                         chatDraft = chatDraft?.copy(linkPreview = preview)
+                        previews.adopt(preview)
                         text.setContent(content)
                         replyTo?.let { setMode(ComposerMode.Replying(it)) }
                     }
@@ -278,7 +297,8 @@ internal class ChatComposer(
 
     /**
      * Sends the edit of [editing]'s message: a text message needs more than white space. Leaves the edit first; an
-     * unchanged text sends nothing. A failure brings the edit back while the composer holds what the edit gave back.
+     * unchanged text sends nothing, unless its link preview was removed. A failure brings the edit back while the
+     * composer holds what the edit gave back.
      */
     private fun saveEdit(editing: ComposerMode.Editing) {
         val content = text.content
@@ -287,36 +307,46 @@ internal class ChatComposer(
         if (message == null || target == null) {
             onEffect(ChatEffect.ShowError(DomainError.NotFound))
         } else if (target != EditTarget.Text || content.text.isNotBlank()) {
+            // From the message itself: after process death the edit is back, but not what it was filled with.
+            // A removal names its link, so it holds for a link the edit put first, and for no other.
+            val own = message.linkPreviewOptions.removed(previews.isRemoved)
+            val preview =
+                (
+                    previews.removedLink?.let {
+                        own?.copy(
+                            url = it,
+                        )
+                    } ?: own
+                ).takeIf { target == EditTarget.Text }
             val restored = restore(editing.stash)
-            if (content != message.editableText) sendEdit(editing, message, target, content, restored)
+            val removed = preview?.isDisabled == true && message.linkPreviewOptions?.isDisabled != true
+            if (content != message.editableText || removed) sendEdit(editing, message, content, preview, restored)
         }
     }
 
     /**
-     * Sends [content] as the edit of [editing]'s [message], keeping its link preview's options; a failure brings the
-     * edit back if [restored] still shows.
+     * Sends [content] as the edit of [editing]'s [message], with its link preview's options as the edit left them
+     * ([preview]); a failure brings the edit back if [restored] still shows.
      */
     private fun sendEdit(
         editing: ComposerMode.Editing,
         message: Message,
-        target: EditTarget,
         content: FormattedText,
+        preview: LinkPreviewOptions?,
         restored: Restored,
     ) {
         scope.launch {
+            val caption = message.editTarget as? EditTarget.Caption
             val result =
-                when (target) {
-                    EditTarget.Text -> {
-                        actions.editText(chatId, message.id, content, message.linkPreviewOptions)
-                    }
-
-                    is EditTarget.Caption -> {
-                        actions.editCaption(chatId, message.id, content, target.showAboveMedia)
-                    }
+                if (caption == null) {
+                    actions.editText(chatId, message.id, content, preview)
+                } else {
+                    actions.editCaption(chatId, message.id, content, caption.showAboveMedia)
                 }
             result.onFailure { error ->
                 if (mode.value == restored.mode && text.content == restored.text) {
                     setMode(editing)
+                    previews.adopt(preview, isCaption = caption != null)
                     text.setContent(content)
                 }
                 onEffect(ChatEffect.ShowError(error))
@@ -356,6 +386,7 @@ internal class ChatComposer(
         val restored = if (stash.isEmpty && draft != null) ComposerStash(draft.text, draft.replyTo) else stash
         val mode = restored.replyTo?.let { ComposerMode.Replying(it) } ?: ComposerMode.Writing
         setMode(mode)
+        previews.adopt(draft?.linkPreview)
         text.setContent(restored.text)
         return Restored(mode, restored.text)
     }
@@ -380,7 +411,7 @@ internal class ChatComposer(
         // saving could overwrite one not shown yet.
         val known = chatDraft?.takeIf { current !is ComposerMode.Editing } ?: return
         val content = text.content
-        val draft = ComposerDraft(content, current.replyTo, known.linkPreview?.forText(content.text))
+        val draft = ComposerDraft(content, current.replyTo, previews.optionsFor(content)())
         if (draft == known) return
         chatDraft = draft
         remember(draft)
@@ -404,7 +435,11 @@ internal class ChatComposer(
         val fills = !isFocused && text.isEmpty && mode.value == ComposerMode.Writing && !reported.isEmpty
         if (fills) {
             reported.replyTo?.let { setMode(ComposerMode.Replying(it)) }
+            previews.adopt(reported.linkPreview)
             text.setContent(reported.text)
+        } else if (!draftReported.isCompleted && reported.text == text.content) {
+            // The field came back after process death with the text of this draft: its options are the text's.
+            previews.keep(reported.linkPreview)
         }
         draftReported.complete(Unit)
     }
@@ -475,23 +510,3 @@ internal class ChatComposer(
         private const val MAX_ECHOES = 8
     }
 }
-
-/** This text, a line break, then [next], whose formatting moves along: shared text after what a field holds. */
-internal fun FormattedText.followedBy(next: FormattedText): FormattedText {
-    val offset = text.length + 1
-    val moved = next.entities.map { it.copy(offset = it.offset + offset) }
-    return FormattedText("$text\n${next.text}", (entities + moved).toImmutableList())
-}
-
-/**
- * An edit left for the replacement of its message's media ([ChatComposer.takeMediaEdit]): the [editing] mode, its text
- * as the new [caption] (above the media if [showCaptionAboveMedia], as the message had it), and what the composer was
- * given back ([restoredMode], [restoredText]), which [ChatComposer.restoreMediaEdit] checks.
- */
-internal class MediaEdit(
-    val editing: ComposerMode.Editing,
-    val caption: FormattedText,
-    val showCaptionAboveMedia: Boolean,
-    val restoredMode: ComposerMode,
-    val restoredText: FormattedText,
-)
