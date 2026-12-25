@@ -21,6 +21,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Text you've already typed becomes the caption when you add photos, videos or files, and returns to the message field if
   you don't send them or they can't be sent.
 - A caption that's too long now says by how many characters before you send it.
+- Animated emoji statuses beside names play twice, then rest, instead of playing on and on, which saves battery. They
+  play again when they come back on screen, when you open the list or the chat again and when the status changes.
 - Animated stickers and emoji on screen together show their pictures at the same moments, which saves battery.
 
 ### Fixed

@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyralabs.pingogram.core.domain.model.CustomEmoji
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.focusedUnless
@@ -27,7 +28,8 @@ import dev.kyralabs.pingogram.core.ui.transition.focusedUnless
  * Custom emoji [customEmojiId] on its own (a reaction's), drawn by [renderer] as texts draw theirs (`customEmoji`):
  * its picture in the largest square this composable's size holds, centred, in [tint] where it takes the text's color;
  * [placeholder] until it is there, and where it never loads. A newly loaded emoji or a new frame redraws only its own
- * graphics layer. Decorative: the component around it describes it.
+ * graphics layer. An animated one [playsTwice] (an emoji status), or as custom emoji in texts play. Decorative: the
+ * component around it describes it.
  */
 @Composable
 fun CustomEmojiImage(
@@ -35,20 +37,24 @@ fun CustomEmojiImage(
     customEmojiId: Long,
     tint: ColorProducer,
     modifier: Modifier = Modifier,
+    playsTwice: Boolean = false,
     placeholder: DrawScope.() -> Unit = {},
 ) {
-    Spacer(modifier.graphicsLayer().then(CustomEmojiImageElement(renderer, customEmojiId, tint, placeholder)))
+    val image = CustomEmojiImageElement(renderer, customEmojiId, tint, playsTwice, placeholder)
+    Spacer(modifier.graphicsLayer().then(image))
 }
 
 private data class CustomEmojiImageElement(
     val renderer: CustomEmojiRenderer,
     val customEmojiId: Long,
     val tint: ColorProducer,
+    val playsTwice: Boolean,
     val placeholder: DrawScope.() -> Unit,
 ) : ModifierNodeElement<CustomEmojiImageNode>() {
-    override fun create() = CustomEmojiImageNode(renderer, customEmojiId, tint, placeholder)
+    override fun create() = CustomEmojiImageNode(renderer, customEmojiId, tint, playsTwice, placeholder)
 
-    override fun update(node: CustomEmojiImageNode) = node.update(renderer, customEmojiId, tint, placeholder)
+    override fun update(node: CustomEmojiImageNode) =
+        node.update(renderer, customEmojiId, tint, playsTwice, placeholder)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "customEmojiImage"
@@ -65,6 +71,7 @@ private class CustomEmojiImageNode(
     private var renderer: CustomEmojiRenderer,
     private var customEmojiId: Long,
     private var tint: ColorProducer,
+    private var playsTwice: Boolean,
     private var placeholder: DrawScope.() -> Unit,
 ) : Modifier.Node(),
     DrawModifierNode,
@@ -82,13 +89,15 @@ private class CustomEmojiImageNode(
         renderer: CustomEmojiRenderer,
         customEmojiId: Long,
         tint: ColorProducer,
+        playsTwice: Boolean,
         placeholder: DrawScope.() -> Unit,
     ) {
         this.tint = tint
         this.placeholder = placeholder
-        if (renderer != this.renderer || customEmojiId != this.customEmojiId) {
+        if (renderer != this.renderer || customEmojiId != this.customEmojiId || playsTwice != this.playsTwice) {
             this.renderer = renderer
             this.customEmojiId = customEmojiId
+            this.playsTwice = playsTwice
             reset()
         }
         invalidateDraw()
@@ -125,7 +134,8 @@ private class CustomEmojiImageNode(
         syncedEmoji = emoji
         val known = if (emoji == null) emptyMap() else mapOf(customEmojiId to emoji)
         val windowInfo = currentValueOf(LocalWindowInfo).focusedUnless(currentValueOf(LocalAnimationsPaused))
-        return frames.sync(renderer, mapOf(customEmojiId to side), known, coroutineScope, windowInfo)
+        val lifecycle = if (playsTwice) currentValueOf(LocalLifecycleOwner).lifecycle else null
+        return frames.sync(renderer, mapOf(customEmojiId to side), known, coroutineScope, windowInfo, lifecycle)
     }
 
     override fun ContentDrawScope.draw() {

@@ -43,7 +43,8 @@ import kotlin.time.TimeSource
  *   while the window has the focus, and not at all with animations off (or [animate] false, as in previews and
  *   screenshots). While [still] is true (power saving, `PowerSaving.stillStickers`), none play: each shows its first
  *   frame, and plays on once it is false again. While [loop] is false (Settings → Stickers → "Loop animated stickers"
- *   off), each plays once where it shows, then rests on its first frame.
+ *   off), each plays once where it shows, then rests on its first frame; an emoji status plays twice, then rests,
+ *   either way ([EmojiStatus]).
  * - **Effects** ([StickerEffect]) play once, at most [MAX_EFFECTS] at a time ([effects]), among those [maxAnimating]:
  *   with all [slots] taken, the sticker or custom emoji that has played longest lends its own ([AnimationPlaces]).
  *
