@@ -31,6 +31,7 @@ import dev.kyralabs.pingogram.core.testing.FakeActivityResultRegistry
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
+import dev.kyralabs.pingogram.ui.ChatsScript.GRACE_TITLE
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,16 +84,24 @@ class ChatPaneDestroyedByAndroidTest {
     }
 
     @Test
-    fun `over the list, a picked photo is there again, and its copy goes once the user leaves the chat`() = keepsPhoto()
+    fun `over the list, a picked photo is there again, and its copy goes once the user leaves the chat`() {
+        show(savedState = null)
+        keepsPhoto()
+    }
 
     @Test
     @Config(qualifiers = "w840dp-h891dp-xxhdpi")
-    fun `beside the list, a picked photo is there again, and its copy goes once the user leaves the chat`() =
+    fun `beside the list, after another chat, it is there again, and its copy goes once the user leaves the chat`() {
+        show(savedState = null)
+        open(GRACE_TITLE)
+        await(hasContentDescription(ChatsScript.olderMessage.getValue(ChatsScript.GRACE), substring = true))
         keepsPhoto()
+    }
 
     @Test
     fun `in the tab of a forum's topic it is there again, once the tabs have loaded`() {
         ForumScript(tdlib, showsTabs = true)
+        show(savedState = null)
         keepsPhoto(chat = ForumScript.TITLE, tab = ForumScript.TOPIC_NAME)
     }
 
@@ -101,11 +110,7 @@ class ChatPaneDestroyedByAndroidTest {
         chat: String = ADA_TITLE,
         tab: String? = null,
     ) {
-        show(savedState = null)
-        val row = hasContentDescription(chat, substring = true) and hasClickAction()
-        await(row)
-        // On its title: a forum's topics below it open on their own.
-        composeRule.onNode(row).performTouchInput { click(Offset(centerX, height * TITLE_LINE)) }
+        open(chat)
         if (tab != null) click(hasText(tab) and hasClickAction())
         pickPhoto()
         await(photo)
@@ -120,6 +125,13 @@ class ChatPaneDestroyedByAndroidTest {
         // The preview, then the chat.
         repeat(2) { back() }
         composeRule.waitUntil("the copy is deleted", TIMEOUT_MILLIS) { copies().isEmpty() }
+    }
+
+    private fun open(chat: String) {
+        val row = hasContentDescription(chat, substring = true) and hasClickAction()
+        await(row)
+        // On its title: a forum's topics below it open on their own.
+        composeRule.onNode(row).performTouchInput { click(Offset(centerX, height * TITLE_LINE)) }
     }
 
     private fun show(savedState: Bundle?) {
