@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -22,7 +23,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.DpSize
 import dev.kyralabs.pingogram.core.ui.component.CountdownIndicator
-import dev.kyralabs.pingogram.core.ui.text.clockText
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.SendWait
@@ -77,8 +77,9 @@ private fun WaitFace(
     val style = MaterialTheme.typography.labelSmall
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // The time as long as it is now, against the room inside the ring: measured again only when it loses a digit.
-    val shape = clockText(seconds).replace(DIGIT, "0")
+    val text = sendWaitText(seconds, LocalConfiguration.current.locales[0])
+    // The time as long as it is now, against the room inside the ring: measured again only when its form changes.
+    val shape = text.replace(DIGIT, "0")
     val fits =
         remember(style, density, size, shape) {
             val width = measurer.measure(shape, style, maxLines = 1).size.width
@@ -92,7 +93,7 @@ private fun WaitFace(
         color = color,
     ) {
         if (fits && wait.until != null) {
-            Text(text = clockText(seconds), style = style, maxLines = 1)
+            Text(text = text, style = style, maxLines = 1)
         } else {
             Icon(painter = painterResource(UiR.drawable.ic_schedule), contentDescription = null)
         }

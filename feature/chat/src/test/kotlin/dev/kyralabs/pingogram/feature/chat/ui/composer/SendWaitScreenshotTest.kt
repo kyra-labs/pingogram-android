@@ -29,8 +29,8 @@ import kotlin.time.TestTimeSource
 
 /**
  * Goldens of the composer's bar while a slow mode makes the user wait (`docs/DESIGN_SYSTEM.md` §6 Composer), 360 dp
- * wide: 20 of 30 seconds left in light, dark, AMOLED, high contrast, at 200% font and right to left, and the wait
- * without a time while the user's own message is being sent.
+ * wide: 20 of 30 seconds left in light, dark, AMOLED, high contrast, at 200% font and right to left, the wait
+ * without a time while the user's own message is being sent, and a long wait as "15m", "1h" and in German.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = BAR_WINDOW)
@@ -65,6 +65,18 @@ class SendWaitScreenshotTest {
     @Test
     fun sending() = capture(ScreenshotVariant.Light, "sending", SendWait(null, 30))
 
+    @Test
+    fun minutes() = capture(ScreenshotVariant.Light, "minutes", long(MINUTES_LEFT))
+
+    @Test
+    fun hour() = capture(ScreenshotVariant.Light, "hour", long(HOUR))
+
+    @Test
+    @Config(qualifiers = "de-$BAR_WINDOW")
+    fun minutesGerman() = capture(ScreenshotVariant.Light, "minutes.de", long(MINUTES_LEFT))
+
+    private fun long(seconds: Int) = SendWait(TestTimeSource().markNow() + seconds.seconds, HOUR)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         variant: ScreenshotVariant,
@@ -95,6 +107,8 @@ class SendWaitScreenshotTest {
 
     private companion object {
         const val SETTLE_MILLIS = 1_000L
+        const val MINUTES_LEFT = 870
+        const val HOUR = 3_600
     }
 }
 

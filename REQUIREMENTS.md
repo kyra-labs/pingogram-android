@@ -167,8 +167,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   and across process death. Editing a message shows its own preview, and removing it is saved even
   when the text did not change. An edit keeps what the message says about its preview only while its
   link stays the first in the text (a link named by the sender: anywhere in it).
-  Slow mode: while a group's slow mode makes the user wait, the round button shows the time left (`m:ss`) in a ring
-  and a tap on it says how often one may write. Nothing that sends a message to the chat goes out meanwhile (text,
+  Slow mode: while a group's slow mode makes the user wait, the round button shows the time left in
+  a ring (`m:ss`; from ten minutes up whole minutes or hours, rounded up), and a tap on it says how
+  often one may write. Nothing that sends a message to the chat goes out meanwhile (text,
   voice and video messages, stickers, GIFs, inline results, a bot's commands and keyboard buttons, attachments,
   polls, checklists, a failed message sent again), and a recording does not start; the wait also holds while the
   user's own message is still being sent. Writing, drafts, editing, reactions, deleting and scheduling a message
