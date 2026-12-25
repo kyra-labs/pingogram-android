@@ -164,8 +164,8 @@ private fun TypeSample(
 }
 
 /**
- * Chinese beside Latin in every emphasized style: the Chinese is the system's fallback font, which takes the style's
- * weight from its typeface ([GoogleSansFlexTypefaces], Android 10+), so it stands as bold as the Latin beside it.
+ * Chinese beside Latin in every emphasized style: the Chinese is the system's fallback font, which takes its weight
+ * from the style's typeface, 600 or more ([GoogleSansFlexTypefaces], Android 10+), so it is bold as the Latin is.
  */
 @Composable
 internal fun CjkFallbackShowcase(modifier: Modifier = Modifier) {
