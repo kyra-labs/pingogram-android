@@ -65,6 +65,7 @@ class FakeAttachmentRepository : AttachmentRepository {
 
     /** What sending a GIF answers. */
     var animationResult: Outcome<Unit> = Outcome.Success(Unit)
+    var onSendAnimation: suspend () -> Outcome<Unit> = { animationResult }
     var onSendSticker: suspend (Sticker) -> Outcome<Unit> = { Outcome.Success(Unit) }
 
     val sentPolls = mutableListOf<SentPoll>()
@@ -267,7 +268,7 @@ class FakeAttachmentRepository : AttachmentRepository {
         val replyToMessageId = replyTo?.messageId
         sentAnimations += Triple(animation, options, replyToMessageId)
         animationCaptions += caption to captionAbove
-        return animationResult
+        return onSendAnimation()
     }
 
     override suspend fun sendPoll(

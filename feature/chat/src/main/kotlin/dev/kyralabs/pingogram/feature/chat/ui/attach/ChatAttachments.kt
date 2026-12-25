@@ -754,9 +754,9 @@ internal class ChatAttachments(
             }
 
             is Outcome.Failure -> {
-                caption?.let(composer::restoreCaption)
+                val place = caption?.let(composer::restoreCaption)
                 replyTo?.let(composer::restoreReply)
-                onEffect(ChatEffect.ShowError(result.error))
+                onEffect(ChatEffect.ShowError(result.error, place))
             }
         }
     }

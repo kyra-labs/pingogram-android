@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.SummaryEvent
 import dev.kyralabs.pingogram.feature.chat.ui.TranslationEffect
 import dev.kyralabs.pingogram.feature.chat.ui.TranslationEvent
+import dev.kyralabs.pingogram.feature.chat.ui.composer.CaptionPlace
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
@@ -105,9 +106,22 @@ internal fun failureNotice(
     showErrorDetails: Boolean,
 ): String =
     when (effect) {
-        is TranslationEffect -> translationNotice(resources, effect, showErrorDetails)
-        is ChatEffect.ShowError -> errorMessage(resources, effect.error, showErrorDetails)
-        else -> ""
+        is TranslationEffect -> {
+            translationNotice(resources, effect, showErrorDetails)
+        }
+
+        is ChatEffect.ShowError -> {
+            val why = errorMessage(resources, effect.error, showErrorDetails)
+            when (effect.caption) {
+                null -> why
+                CaptionPlace.BelowText -> resources.getString(R.string.attach_caption_below_text, why).trim()
+                CaptionPlace.BehindEdit -> resources.getString(R.string.attach_caption_behind_edit, why).trim()
+            }
+        }
+
+        else -> {
+            ""
+        }
     }
 
 /**

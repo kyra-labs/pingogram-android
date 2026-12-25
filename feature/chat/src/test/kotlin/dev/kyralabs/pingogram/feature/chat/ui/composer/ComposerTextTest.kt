@@ -83,6 +83,22 @@ class ComposerTextTest {
     }
 
     @Test
+    fun `append puts a text below, the cursor and a backward selection where they were`() {
+        for (selection in listOf(TextRange(2), TextRange(3, 1), TextRange(4))) {
+            val text = ComposerText(formatted("Mine", TextEntity(0, 4, TextEntityType.Bold)))
+            text.state.edit { this.selection = selection }
+
+            text.append(formatted("Its own", TextEntity(4, 3, TextEntityType.CustomEmoji(7))))
+
+            val bold = TextEntity(0, 4, TextEntityType.Bold)
+            val emoji = TextEntity(9, 3, TextEntityType.CustomEmoji(7))
+            assertEquals(formatted("Mine\nIts own", bold, emoji), text.content)
+            assertEquals(selection, text.state.selection)
+            assertEquals(0, text.userEdits)
+        }
+    }
+
+    @Test
     fun `an edit made outside the text field moves the formatting as well as it can`() {
         val text = ComposerText(formatted("Say word now", TextEntity(4, 4, TextEntityType.Bold)))
 

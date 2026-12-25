@@ -15,11 +15,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.ui.component.LocalMiniAppSettingsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.composer.CaptionPlace
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerFocusState
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -242,6 +244,23 @@ class ChatEffectsTest {
     private fun string(
         @StringRes id: Int,
     ): String = RuntimeEnvironment.getApplication().getString(id)
+
+    @Test
+    fun `a refused caption's snackbar says why, and where the caption is`() {
+        setEffects()
+        val why = "You can't send this kind of message here."
+
+        for ((place, where) in listOf(
+            CaptionPlace.BelowText to "$why Your caption goes below your text.",
+            CaptionPlace.BehindEdit to "$why Your caption comes back after the edit.",
+            null to why,
+        )) {
+            effects.trySend(ChatEffect.ShowError(DomainError.SendingNotAllowed, place))
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText(where).assertExists()
+        }
+    }
 
     @Test
     fun `the microphone's reason is a snackbar whose action asks for the permission`() {

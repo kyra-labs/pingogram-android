@@ -147,6 +147,49 @@ class ChatCaptionDraftTest : TextAsCaptionHarness() {
             }
 
         @Test
+        fun `a caption on its way stays in it beside a text too long for one, until Telegram answers`() =
+            runViewModelTest {
+                attachments.captionLengthMax.value = 10
+                val both = text("Longer than that\nThe lake")
+                for ((result, left) in listOf(
+                    Outcome.Success(Unit) to text("Longer than that"),
+                    Outcome.Failure(DomainError.SendingNotAllowed) to both,
+                )) {
+                    val answer = CompletableDeferred<Outcome<Unit>>()
+                    attachments.onSend = { answer.await() }
+                    val viewModel = privateChat(handle = SavedStateHandle())
+                    write(viewModel, text("Longer than that"))
+                    send(viewModel, GALLERY)
+                    changeCaption(viewModel, "The lake")
+                    send(viewModel, ChatEvent.SendAttachments())
+                    send(viewModel, ChatEvent.Started, ChatEvent.Stopped)
+                    assertEquals(both, kept.formatted)
+
+                    clear(viewModel)
+                    answer.complete(result)
+                    runCurrent()
+
+                    assertEquals(left, kept.formatted)
+                }
+            }
+
+        @Test
+        fun `it does not come back when an edit ends while the caption is on its way`() =
+            runViewModelTest {
+                val answer = CompletableDeferred<Outcome<Unit>>()
+                attachments.onSend = { answer.await() }
+                val viewModel = privateChat(draft())
+                send(viewModel, GALLERY, ChatEvent.SendAttachments())
+                send(viewModel, ChatEvent.ShowMessageActions(2), ChatEvent.Edit(2), ChatEvent.CancelEdit)
+                assertEquals(NOTHING, viewModel.composerText.content)
+
+                answer.complete(Outcome.Success(Unit))
+                waitForDraftSave()
+
+                assertNull(kept)
+            }
+
+        @Test
         fun `a GIF's caption is the draft no longer once it is sent`() =
             runViewModelTest {
                 val gif = Animation(2, 320, 240, "video/mp4", minithumbnail = null, thumbnail = null, FileRef(10, 100))
@@ -184,19 +227,6 @@ class ChatCaptionDraftTest : TextAsCaptionHarness() {
 
                 send(viewModel, ChatEvent.Send())
                 assertEquals(listOf<LinkPreviewOptions?>(noPreview), messages.sentPreviews)
-            }
-
-        @Test
-        fun `it does not replace what was written meanwhile`() =
-            runViewModelTest {
-                val answer = CompletableDeferred<Unit>()
-                val viewModel = sending(answer)
-                write(viewModel, text("Something new"))
-
-                answer.complete(Unit)
-                runCurrent()
-
-                assertEquals(text("Something new"), viewModel.composerText.content)
             }
 
         @Test

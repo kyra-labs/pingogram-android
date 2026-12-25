@@ -8,14 +8,17 @@ import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.ChatDraft
 import dev.kyralabs.pingogram.core.domain.model.DraftContent
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
+import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewRepository
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.groupChat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.text
 import dev.kyralabs.pingogram.feature.chat.ui.FakeAttachmentRepository.Companion.photo
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
@@ -114,7 +117,7 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
         }
 
     @Test
-    fun `a draft the chat has by then is not replaced by the caption`() =
+    fun `the draft that still is the caption stays as it is`() =
         runViewModelTest {
             val answer = leftWithCaption(draft = ChatDraft(DraftContent.Text(CAPTION), 0))
 
@@ -122,6 +125,33 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
             runCurrent()
 
             unsent.errors.test { assertEquals(DomainError.SendingNotAllowed, awaitItem()) }
+            assertTrue(messages.drafts.isEmpty())
+        }
+
+    @Test
+    fun `a text written by then keeps its reply and link preview choice, the caption below it`() =
+        runViewModelTest {
+            linkPreviews = FakeLinkPreviewRepository()
+            val newer = DraftContent.Text(text("See https://example.com"), LinkPreviewOptions(isDisabled = true))
+            val answer = leftWithCaption(draft = ChatDraft(newer, 0, ReplyTarget(2)))
+
+            answer.complete(Unit)
+            runCurrent()
+
+            unsent.errors.test { assertEquals(DomainError.SendingNotAllowed, awaitItem()) }
+            assertEquals(listOf(ADA to text("See https://example.com\nFrom the lake")), messages.drafts)
+            assertEquals(listOf<ReplyTarget?>(ReplyTarget(2)), messages.draftReplyTargets)
+            assertEquals(newer.linkPreviewOptions, messages.draftPreviews.last())
+        }
+
+    @Test
+    fun `a recording another app left as the draft by then stays`() =
+        runViewModelTest {
+            val answer = leftWithCaption(draft = ChatDraft(DraftContent.VoiceNote, 0))
+
+            answer.complete(Unit)
+            runCurrent()
+
             assertTrue(messages.drafts.isEmpty())
         }
 

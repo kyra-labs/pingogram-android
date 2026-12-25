@@ -81,6 +81,21 @@ class ComposerText(
     }
 
     /**
+     * Puts [next] below the text, on a line of its own; alone where there is only white space. The cursor and the
+     * selection stay, and it is no edit of the user's. Compose ends the word the keyboard is composing with it.
+     */
+    fun append(next: FormattedText) {
+        val joined = content.joinedBy(next)
+        if (isBlank) return setContent(joined)
+        state.edit {
+            val kept = selection
+            append(joined.text, length, joined.text.length)
+            selection = kept
+        }
+        formatting = Formatting(joined.text, joined.entities.toList())
+    }
+
+    /**
      * Puts [text] in place of the selection, or at the cursor, and the cursor after it: an emoji from the emoji panel.
      * Formatting around it moves as it does for typed text.
      */

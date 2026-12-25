@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.composer
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.DomainError
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -54,7 +56,7 @@ import kotlinx.coroutines.launch
  *   [caption], unless it is too long for one ([captionLengths]): it then stays in the field. The composer's text is
  *   what the two hold together ([composed]), which is what the draft follows and what comes back ([returnText]). A
  *   caption being sent stays the draft until Telegram took the message ([takeCaption], [onCaptionSent]); TDLib clears
- *   the draft only for a text message.
+ *   the draft only for a text message. A [refused] one goes below what was written meanwhile ([place]).
  * - **Editing** ([edit]) saves the draft as it is, keeps the composer's text and reply aside ([ComposerStash]), and
  *   fills the field with the message's text or caption. Drafts are left alone meanwhile. [send] then leaves the edit
  *   at once, giving the composer back what it held, and sends the edit ([MessageActionRepository.editText] or
@@ -98,14 +100,23 @@ internal class ChatComposer(
 
     /** Whether the text is lent to the attach preview, whose [caption] is part of it then ([composed]). */
     private var isLent: Boolean
-        get() = savedState[KEY_LENT] ?: false
+        get() = lent.value
         set(value) {
+            lent.value = value
             savedState[KEY_LENT] = value
         }
+    private val lent = mutableStateOf(savedState[KEY_LENT] ?: false)
 
     /** The composer's text, wherever it is: what the field holds, then the [caption] while it is lent. */
     private val composed: FormattedText
         get() = if (isLent) text.content.joinedBy(caption.content) else text.content
+
+    /** [composed] with the captions about to join it ([refused]), as the draft keeps it. */
+    private val kept: FormattedText
+        get() = refused.below(composed)
+
+    /** The captions Telegram refused, until each has its place ([place]). */
+    private val refused = RefusedCaptions(savedState)
 
     /** The last caption taken to be sent, until Telegram took or refused it: the chat's draft meanwhile. */
     private var sending: SentCaption? = null
@@ -153,6 +164,7 @@ internal class ChatComposer(
         }
         scope.launch { drafts.collect(::onChatDraft) }
         scope.launch { captionLengths.collect { captionLengthMax = it } }
+        refused.waiting.forEach { scope.launch { place(it) } }
         // Behind the attach preview the empty field says nothing about the text's link preview.
         previews.isAway = isLent && text.isEmpty
         previews.follow(text)
@@ -325,11 +337,74 @@ internal class ChatComposer(
         }
     }
 
-    override fun restoreCaption(sent: SentCaption) {
+    override fun restoreCaption(sent: SentCaption): CaptionPlace? {
         if (sending === sent) sending = null
-        if (mode.value is ComposerMode.Editing || text.content != sent.beside) return
-        previews.adopt(sent.draft.linkPreview)
-        text.setContent(sent.text)
+        if (sent.content.text.isBlank()) return null
+        val isAlone = kept.text.isBlank()
+        refused.add(sent)
+        scope.launch { place(sent) }
+        scheduleSave()
+        return when {
+            mode.value is ComposerMode.Editing -> CaptionPlace.BehindEdit
+            isAlone -> null
+            else -> CaptionPlace.BelowText
+        }
+    }
+
+    /**
+     * Adds the refused [caption] below the composer's text, or the text an edit keeps aside, one at a time. The text's
+     * own link preview choice stays, unless the caption has its first link. In the field it waits for the end of the
+     * word the keyboard is composing, which any change from code would end, and for the text lent to come back.
+     */
+    private suspend fun place(caption: SentCaption) =
+        refused.inTurn {
+            var before: ComposerStash
+            var isFirstLink: Boolean
+            do {
+                snapshotFlow { hasPlace }.first { it }
+                before = held
+                isFirstLink = previews.firstLink(before.text) == null
+            } while (!hasPlace || held != before)
+            refused.remove(caption)
+            val editing = mode.value as? ComposerMode.Editing
+            if (editing == null) {
+                if (isFirstLink) previews.adopt(caption.draft.linkPreview)
+                text.append(caption.content)
+            } else {
+                val options = if (isFirstLink) caption.draft.linkPreview else chatDraft?.linkPreview
+                placeBehind(editing, before, caption, options)
+            }
+        }
+
+    /** Adds [caption] to what [editing] gives back ([held]), unless that is the draft, still the caption by itself. */
+    private suspend fun placeBehind(
+        editing: ComposerMode.Editing,
+        held: ComposerStash,
+        caption: SentCaption,
+        options: LinkPreviewOptions?,
+    ) {
+        if (editing.stash.isEmpty && caption.isKeptBy(chatDraft)) return
+        val stash = ComposerStash(held.text.joinedBy(caption.content), held.replyTo ?: caption.draft.replyTo)
+        setMode(editing.copy(stash = stash))
+        saveDraft(stash) { options }
+    }
+
+    /** Whether a refused caption can have its place now ([place]). */
+    private val hasPlace: Boolean
+        get() = mode.value is ComposerMode.Editing || (!isLent && text.state.composition == null)
+
+    /** What the composer holds, or held before the edit in progress. */
+    private val held: ComposerStash
+        get() =
+            when (val current = mode.value) {
+                is ComposerMode.Editing -> current.stash.orDraft()
+                else -> ComposerStash(text.content, current.replyTo)
+            }
+
+    /** An empty stash stands for the chat's draft, unless that is a caption on its way. */
+    private fun ComposerStash.orDraft(): ComposerStash {
+        val draft = chatDraft?.takeIf { isEmpty && sending?.isKeptBy(it) != true }
+        return draft?.let { ComposerStash(it.text, it.replyTo) } ?: this
     }
 
     /**
@@ -463,11 +538,10 @@ internal class ChatComposer(
      * have changed on another device meanwhile and would otherwise be removed.
      */
     private fun restore(stash: ComposerStash): Restored {
-        val draft = chatDraft
-        val restored = if (stash.isEmpty && draft != null) ComposerStash(draft.text, draft.replyTo) else stash
+        val restored = stash.orDraft()
         val mode = restored.replyTo?.let { ComposerMode.Replying(it) } ?: ComposerMode.Writing
         setMode(mode)
-        previews.adopt(draft?.linkPreview)
+        previews.adopt(chatDraft?.linkPreview)
         text.setContent(restored.text)
         return Restored(mode, restored.text)
     }
@@ -488,13 +562,14 @@ internal class ChatComposer(
 
     private suspend fun saveDraft() {
         val current = mode.value
-        val content = composed
+        val content = kept
         // An edit is not a draft: the draft stays as it was before the edit. A caption on its way stays the draft too,
-        // until something new is written.
-        val isLeftAlone =
-            current is ComposerMode.Editing ||
-                (sending != null && content.text.isEmpty() && current.replyTo == null)
-        if (!isLeftAlone) saveDraft(ComposerStash(content, current.replyTo), previews.optionsFor(content))
+        // with what the field held beside it, until something new is written.
+        val isOnItsWay = content == sending?.beside && current.replyTo == null
+        if (current is ComposerMode.Editing || isOnItsWay) return
+        val text = composed
+        val own = previews.optionsFor(text)
+        saveDraft(ComposerStash(content, current.replyTo)) { refused.optionsBelow(text, own(), previews.firstLink) }
     }
 
     private suspend fun saveDraft(
@@ -524,15 +599,15 @@ internal class ChatComposer(
             return
         }
         chatDraft = reported
-        // Not a second time while it is the preview's caption, or on its way.
-        val isCaption = isLent || reported.echoKey == sending?.draft?.echoKey
+        // Not a second time while it is the preview's caption, on its way, or about to come back.
+        val isCaption = isLent || refused.waiting.isNotEmpty() || reported.echoKey == sending?.draft?.echoKey
         val fills =
             !isFocused && !isCaption && text.isEmpty && mode.value == ComposerMode.Writing && !reported.isEmpty
         if (fills) {
             reported.replyTo?.let { setMode(ComposerMode.Replying(it)) }
             previews.adopt(reported.linkPreview)
             text.setContent(reported.text)
-        } else if (!draftReported.isCompleted && reported.text == composed) {
+        } else if (!draftReported.isCompleted && reported.text == kept) {
             // The text came back after process death, in the field or as the caption, and this draft is it: its
             // options are the text's.
             previews.keep(reported.linkPreview)

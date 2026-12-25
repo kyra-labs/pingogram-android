@@ -98,9 +98,9 @@ internal class ComposerLinkPreview(
                         hide()
                     }
 
-                    // An emptied field starts anew; a caption being edited stays one.
+                    // An emptied field starts anew, unless a text came back by now; a caption being edited stays one.
                     content.text.isBlank() -> {
-                        adopt(options = null, isCaption = isPaused)
+                        if (text.isBlank) adopt(options = null, isCaption = isPaused)
                     }
 
                     else -> {
@@ -143,6 +143,9 @@ internal class ComposerLinkPreview(
 
     /** The text's own options with whether the preview is removed, as they are now; null for Telegram's default. */
     fun current(): LinkPreviewOptions? = options.removed(isRemoved)
+
+    /** Finds a text's first link, as Telegram sees it; null for none. */
+    val firstLink: suspend (FormattedText) -> String? = { content -> repository?.firstLink(content) }
 
     /** The strip's close button: the preview is removed, the text stays. */
     fun remove() {

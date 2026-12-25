@@ -1877,8 +1877,8 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   videos go as they are. A photo whose metadata cannot be taken out is not sent so: its compressed copy goes instead.
   That takes a while, so what the preview and the poll form send goes on in the application scope once the chat is left
   (`ChatPartContext.sendScope`), and leaving keeps its files. If Telegram refuses it by then, the app shell's snackbar
-  says so (`UnsentAttachments`, `UnsentNotices`), and the caption is the chat's draft, with the reply, unless another
-  is by then (`AfterLeaving`).
+  says so (`UnsentAttachments`, `UnsentNotices`), and the caption is in the chat's draft, with the reply,
+  below a text written by then (`AfterLeaving`).
   A photo more than 20 times as long as wide (td_api.tl `inputPhoto`'s limit) goes as such a file either way.
 - The composer's text as a caption (`REQUIREMENTS.md` FR-C5): `ChatComposer` holds both the field's text and the attach
   preview's caption, and `ChatAttachments` moves the text between them through `CaptionHandoff`: `lendText` as a
@@ -1891,6 +1891,11 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   code points (`characterCount`). Files shared from another app (`ChatAttachments.addShared`) lend nothing. The text's
   link preview is away meanwhile (`ComposerLinkPreview.isAway`): it asks for nothing and shows no strip over the empty
   field, and its options go with the draft and come back with the text, a removed preview also after process death.
+  A refused caption goes below what the composer holds by then, one at a time (`RefusedCaptions`): the field's text, or
+  the text an edit keeps aside (`ComposerStash`). Compose ends the keyboard's composing region with any change from code
+  (`TextFieldState.edit`), which would leave half-typed Japanese or Pinyin behind, so a caption waits for
+  `TextFieldState.composition` to end, and for a text lent to the preview to come back. The draft and the saved state
+  hold it meanwhile. The text's own link preview options stay, unless the caption has the first link.
 - Picked photos (Edit profile, a new group or channel, a group's or channel's info): `core:domain`'s
   `PickedPhotoRepository` (`AndroidPickedPhotoRepository`, `core:data`) is the one place that prepares them, as picked
   photos are prepared for sending (`AttachmentPreparer`: copied into `uploads/`, decoded and written anew as an
