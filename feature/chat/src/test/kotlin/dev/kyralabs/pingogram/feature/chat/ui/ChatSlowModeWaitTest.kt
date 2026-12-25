@@ -101,6 +101,39 @@ class ChatSlowModeWaitTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `an attach preview does not send, keeps the typed text as its caption, and gives it back when closed`() =
+        runViewModelTest {
+            val viewModel = group()
+            type(viewModel, "Hi")
+            send(viewModel, ChatEvent.AttachMedia(listOf("content://a")))
+            assertEquals("Hi", viewModel.attachCaption.content.text)
+            assertEquals("", viewModel.typed)
+
+            viewModel.effects.test {
+                send(viewModel, ChatEvent.SendAttachments())
+
+                assertEquals(ChatEffect.SlowModeWait(30, 20), awaitItem())
+                expectNoEvents()
+            }
+            assertTrue(attachments.sent.isEmpty())
+            assertEquals(
+                1,
+                viewModel.state.attachPreview
+                    ?.items
+                    ?.size,
+            )
+            assertEquals("Hi", viewModel.attachCaption.content.text)
+            assertEquals("", viewModel.typed)
+
+            send(viewModel, ChatEvent.DismissAttachments)
+
+            assertNull(viewModel.state.attachPreview)
+            assertEquals("Hi", viewModel.typed)
+            assertEquals("", viewModel.attachCaption.content.text)
+            assertTrue(attachments.sent.isEmpty())
+        }
+
+    @Test
     fun `no recording starts`() =
         runViewModelTest {
             val viewModel = group()
