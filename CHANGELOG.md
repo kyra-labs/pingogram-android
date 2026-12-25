@@ -38,6 +38,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   when the edits themselves are lost.
 - Pingogram no longer crashes when a screen reader or another accessibility service is on and a message has dozens of
   buttons, as search bots send. If the actions menu has no room for all of them, "All buttons" lists every one.
+- Sheets, such as Send location or a message's menu, no longer jump up and back down when they open while the keyboard
+  is showing.
 
 ## [2.9.0] - 2026-12-25
 
