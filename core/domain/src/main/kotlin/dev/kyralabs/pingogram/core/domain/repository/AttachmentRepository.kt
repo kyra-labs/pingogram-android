@@ -104,6 +104,9 @@ interface AttachmentRepository {
     /** Deletes [path], a file from [newCameraFile] that holds no photo to send. Returns at once. */
     fun discardCameraFile(path: String)
 
+    /** Those of [attachments] whose copy is gone, as of a screen that comes back long after. Off the main thread. */
+    suspend fun missing(attachments: List<Attachment>): List<Attachment>
+
     /** Deletes the copies of [attachments], which will not be sent. Returns at once. */
     fun discard(attachments: List<Attachment>)
 

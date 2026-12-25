@@ -86,6 +86,8 @@ internal class FakeAttachmentRepository : AttachmentRepository {
         discardedCameraFiles += path
     }
 
+    override suspend fun missing(attachments: List<Attachment>): List<Attachment> = emptyList()
+
     override fun discard(attachments: List<Attachment>) {
         discarded += attachments
     }

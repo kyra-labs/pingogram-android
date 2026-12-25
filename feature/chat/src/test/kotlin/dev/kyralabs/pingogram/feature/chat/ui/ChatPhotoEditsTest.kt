@@ -286,6 +286,21 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `an edited photo whose unedited copy is gone is dropped, and its other copy deleted`() =
+        runViewModelTest {
+            val handle = SavedStateHandle()
+            val viewModel = privateChat(handle = handle)
+            editedA(viewModel)
+            val edited = viewModel.previewItems.first().attachment
+            attachments.missingPaths += photo("a").path
+
+            val restored = privateChat(handle = handle)
+
+            assertEquals(listOf(photo("b")), restored.previewItems.map { it.attachment })
+            assertTrue(edited in attachments.discarded)
+        }
+
+    @Test
     fun `after a process death an edited photo comes back with its edit, and so does an open editor`() =
         runViewModelTest {
             val handle = SavedStateHandle()

@@ -1880,6 +1880,11 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   says so (`UnsentAttachments`, `UnsentNotices`), and the caption is the chat's draft, with the reply, unless another
   is by then (`AfterLeaving`).
   A photo more than 20 times as long as wide (td_api.tl `inputPhoto`'s limit) goes as such a file either way.
+- What the attach menu holds unsent (the preview's copies, the poll's photo, the camera's file) is deleted once the user
+  leaves the chat, not when Android destroys its screen in the background, which clears the view model too: the saved
+  state brings it back (`SavedInBackground`: the state was taken since the screen last started). What comes back without
+  its copy (`AttachmentRepository.missing`) is dropped with a snackbar; a preview with nothing left closes and gives its
+  caption back. A `ChatPane`'s view model has no saved state across that, so its copies go.
 - The composer's text as a caption (`REQUIREMENTS.md` FR-C5): `ChatComposer` holds both the field's text and the attach
   preview's caption, and `ChatAttachments` moves the text between them through `CaptionHandoff`: `lendText` as a
   preview opens, `returnText` as it closes without sending, `takeCaption` to send it (`takeText` for a GIF), then

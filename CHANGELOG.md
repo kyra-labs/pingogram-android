@@ -27,6 +27,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   waits until you try again, undo the edits or remove the photo.
 - Pressing a folder tab no longer cuts the names of the tabs beside it or breaks their unread counts onto two lines.
   The tabs in Saved Messages, in a profile's shared media and in a message's reactions are fixed too.
+- Photos, videos and files you picked, or a photo you take with the camera, are no longer lost when Android closes
+  Pingogram in the background, in a chat you opened from search, a profile or the archive.
 
 ## [2.9.0] - 2026-12-25
 
