@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.WindowInfo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -155,13 +157,15 @@ val LocalCustomEmoji = staticCompositionLocalOf<CustomEmojiRenderer?> { null }
 /**
  * Shows [emoji] at [sizePx] × [sizePx] through [show]: the first frame of an animated one, then its frames while it is
  * on screen (the draws of [frames]' node, and [windowInfo]'s focus, as [StickerPlayer] takes them), for as long as the
- * caller runs; else its still picture. Shows nothing if neither loads: the fallback emoji stays.
+ * caller runs; else its still picture. Shows nothing if neither loads: the fallback emoji stays. With the [lifecycle]
+ * of an emoji status's screen it plays [STATUS_TURNS] times whenever that starts, then rests on its first frame.
  */
 internal suspend fun CustomEmojiRenderer.play(
     emoji: CustomEmoji,
     sizePx: Int,
     frames: CustomEmojiFrames,
     windowInfo: WindowInfo,
+    lifecycle: Lifecycle? = null,
     show: (ImageBitmap) -> Unit,
 ) {
     val sticker = emoji.sticker
@@ -170,16 +174,27 @@ internal suspend fun CustomEmojiRenderer.play(
         val animation = stickers.animation(sticker.file.id)
         val first = animation?.let { stickers.firstFrame(sticker.file.id, it, sizePx, sizePx) }
         if (animation != null && first != null) {
-            show(first.asImageBitmap())
+            val rest = first.asImageBitmap()
+            show(rest)
             if (stickers.plays(animation)) {
-                StickerPlayer(stickers, animation, sizePx, sizePx, frames.draws, show = show)
-                    .playOnScreen(windowInfo, frames.requestDraw)
+                lifecycle.onEachStart {
+                    // Again from its start: it may have stopped halfway as its screen went out of sight.
+                    show(rest)
+                    val turns = lifecycle?.let { STATUS_TURNS }
+                    StickerPlayer(stickers, animation, sizePx, sizePx, frames.draws, turns = turns, show = show)
+                        .playOnScreen(windowInfo, frames.requestDraw)
+                }
             }
             return
         }
     }
     val still = sticker.stillPicture() ?: return
     still(still, sizePx)?.let(show)
+}
+
+/** Runs [block] whenever this lifecycle starts, until it stops; once, and for as long as it takes, without one. */
+private suspend fun Lifecycle?.onEachStart(block: suspend () -> Unit) {
+    if (this == null) block() else repeatOnLifecycle(Lifecycle.State.STARTED) { block() }
 }
 
 /**
@@ -211,5 +226,8 @@ internal fun Sticker.stillPicture(): Int? =
     } else {
         thumbnail?.takeIf { it.format in PICTURE_FORMATS }?.file?.id
     }
+
+/** How many times an emoji status plays before it rests (owner decision 2026-12-25). */
+private const val STATUS_TURNS = 2
 
 private val PICTURE_FORMATS = setOf(ThumbnailFormat.Jpeg, ThumbnailFormat.Png, ThumbnailFormat.Webp)
