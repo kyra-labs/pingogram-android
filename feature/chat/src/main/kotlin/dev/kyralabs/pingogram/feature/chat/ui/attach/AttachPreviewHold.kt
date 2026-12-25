@@ -1,10 +1,14 @@
 package dev.kyralabs.pingogram.feature.chat.ui.attach
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import dev.kyralabs.pingogram.core.ui.component.RefusalLine
+import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
+import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
+import dev.kyralabs.pingogram.feature.chat.ui.preview.AttachPreviewData
 
 // What holds the attach preview's send button, and the line that says so.
 
@@ -31,4 +35,12 @@ internal fun WhyItWaits(
             },
         announcement = if (excess > 0) UiText.resource(R.string.attach_caption_too_long_announcement) else null,
     )
+}
+
+@PingogramPreviews
+@Composable
+private fun LongCaptionPreview() {
+    PingogramPreview {
+        WhyItWaits(AttachPreviewData.gif, remember { AttachPreviewData.longCaption() })
+    }
 }

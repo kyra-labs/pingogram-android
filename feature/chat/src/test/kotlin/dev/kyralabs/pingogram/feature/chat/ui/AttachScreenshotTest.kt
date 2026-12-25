@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachInputs
@@ -20,7 +19,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages
 import dev.kyralabs.pingogram.feature.chat.ui.preview.AttachPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -96,7 +94,14 @@ class AttachScreenshotTest(
                             onBack = {},
                             attach =
                                 AttachInputs(
-                                    caption = if (state.attachPreview == tooLong) longCaption() else ComposerText(),
+                                    caption =
+                                        if (state.attachPreview ==
+                                            tooLong
+                                        ) {
+                                            AttachPreviewData.longCaption()
+                                        } else {
+                                            ComposerText()
+                                        },
                                     pollEditor = PollEditor(AttachPreviewData.quiz),
                                 ),
                         )
@@ -116,12 +121,6 @@ class AttachScreenshotTest(
         private const val FONT_SCALE_200 = 2f
 
         private val tooLong = AttachPreviewData.edited.copy(offersOriginal = false)
-
-        /** A caption of 24 characters more than its limit. */
-        private fun longCaption(): ComposerText {
-            val text = "The lake at dawn, before anyone else was up. ".repeat(6).trim()
-            return ComposerText(FormattedText(text, persistentListOf())).apply { lengthMax = text.length - 24 }
-        }
 
         val STATES: Map<String, ChatUiState> =
             mapOf(
