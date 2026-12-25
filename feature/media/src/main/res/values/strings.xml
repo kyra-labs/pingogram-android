@@ -219,6 +219,10 @@
     <string name="new_story_edit">Edit photo</string>
     <!-- On an edited photo; screen readers hear new_story_a11y_edited. -->
     <string name="new_story_edited">Edited</string>
+    <!-- Above "Next" while the edits made to a photo could not be applied to it: "Next" waits. -->
+    <string name="new_story_edit_failed">Couldn\'t apply your edits. Tap the photo to try again or undo them.</string>
+    <!-- Screen readers: what a double tap on a photo whose edits could not be applied does. -->
+    <string name="new_story_edit_again">Edit again</string>
     <string name="new_story_remove">Remove from story</string>
     <string name="new_story_move_earlier">Move earlier</string>
     <string name="new_story_move_later">Move later</string>
@@ -226,6 +230,8 @@
     <string name="new_story_a11y_photo">Photo %1$d of %2$d</string>
     <!-- %1$s is new_story_a11y_photo. -->
     <string name="new_story_a11y_edited">%1$s, edited</string>
+    <!-- A photo whose edits could not be applied. %1$s is new_story_a11y_photo. -->
+    <string name="new_story_a11y_edit_failed">%1$s, edits not applied</string>
     <string name="new_story_a11y_video">Video %1$d of %2$d, %3$s</string>
     <string name="new_story_a11y_preparing">Adding a photo or video</string>
     <!-- Under the picked items; Pingogram never asks for the storage permission. -->

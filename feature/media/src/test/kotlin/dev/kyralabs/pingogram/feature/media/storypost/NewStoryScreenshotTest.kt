@@ -23,9 +23,9 @@ import org.robolectric.annotation.Config
 /**
  * Goldens of picking a story's photos and videos (board 10a, `docs/DESIGN_SYSTEM.md` §6 "New story") on a compact
  * phone, light and dark: four items, the first shown; the video shown with two more being added; an edited photo shown;
- * an edit being applied to the one shown; one photo; the first still being added; ten, the post full. For the four
- * items also true black, high contrast, right to left, a 700 dp window and 200% font, the last for the edited photo
- * too. Inspection mode, so Coil shows solid colors for the files ([PreviewImages]).
+ * an edit being applied to the one shown; one that could not be; one photo; the first still being added; ten, the post
+ * full. For the four items and the failed edit also true black, high contrast, right to left, a 700 dp window and 200%
+ * font, the last for the edited photo too. Inspection mode, so Coil shows solid colors for the files ([PreviewImages]).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -45,21 +45,22 @@ class NewStoryScreenshotTest(
     fun dark() = capture(ScreenshotVariant.Dark)
 
     @Test
-    fun amoled() = only("picked") { capture(ScreenshotVariant.Amoled) }
+    fun amoled() = only("picked", "editFailed") { capture(ScreenshotVariant.Amoled) }
 
     @Test
-    fun highContrast() = only("picked") { capture(ScreenshotVariant.HighContrast) }
+    fun highContrast() = only("picked", "editFailed") { capture(ScreenshotVariant.HighContrast) }
 
     @Test
-    fun rtl() = only("picked") { capture(ScreenshotVariant.Rtl) }
+    fun rtl() = only("picked", "editFailed") { capture(ScreenshotVariant.Rtl) }
 
     @Test
     @Config(qualifiers = MEDIUM)
-    fun medium() = only("picked") { capture(ScreenshotVariant.Medium) }
+    fun medium() = only("picked", "editFailed") { capture(ScreenshotVariant.Medium) }
 
     @Test
     @Config(fontScale = FONT_SCALE_200)
-    fun fontScale200() = only("picked", "edited") { capture(ScreenshotVariant.Light, goldenName = "fontScale200") }
+    fun fontScale200() =
+        only("picked", "edited", "editFailed") { capture(ScreenshotVariant.Light, goldenName = "fontScale200") }
 
     private fun only(
         vararg names: String,
@@ -95,6 +96,7 @@ class NewStoryScreenshotTest(
                 "videoShown" to NewStoryPreviewData.videoShown,
                 "edited" to NewStoryPreviewData.edited,
                 "applying" to NewStoryPreviewData.applying,
+                "editFailed" to NewStoryPreviewData.editFailed,
                 "single" to NewStoryPreviewData.single,
                 "adding" to NewStoryPreviewData.adding,
                 "full" to NewStoryPreviewData.full,

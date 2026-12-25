@@ -99,6 +99,9 @@ Limits:
   Amended 2026-12-25: a snackbar is behind the attach preview's sheet, and the photo could be sent without its edit.
   The attach preview says it in the sheet, above the caption, and marks the photo; "Send" stays off until the edit is
   applied, undone (the editor's "Reset"), or the photo removed. A tap on the photo opens the edit again, as "Edit" does.
+  The story composer does the same while picking, its line above "Next", which stays off: the story is neither composed
+  nor posted while an edit is not applied. After a process death it waits too, also for an edit that was still being
+  applied and for one too long to keep that no file could be written for (§3), which starts anew.
 
 ### 3. Where the editor lives, and how its result comes back
 
@@ -257,8 +260,8 @@ strokes"), and undo, redo, "Clear drawing" (a custom action) and reset; the ADR 
 - **Very wide or tall photos**: past 1 : 20 they already go as files and get no "Edit"; within it, the crop keeps
   them within it (§2).
 - **A photo that fails to decode** in the editor: "Couldn't open this photo" with Close; the item stays as it was.
-- **A failed export**: §2's line in the attach preview, which holds "Send", also after a process death; in the story
-  composer §2's snackbar.
+- **A failed export**: §2's line in the attach preview, which holds "Send", and in the story composer, which holds
+  "Next"; both also after a process death.
 
 ### 9. No new dependency
 

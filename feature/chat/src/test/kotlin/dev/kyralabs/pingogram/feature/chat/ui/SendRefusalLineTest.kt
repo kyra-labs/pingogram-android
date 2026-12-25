@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.testing.assertAccessible
+import dev.kyralabs.pingogram.core.ui.component.RefusalLine
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.durationUiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -20,7 +21,6 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ForwardBottomSheet
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ForwardSheet
-import dev.kyralabs.pingogram.feature.chat.ui.forward.SendRefusalLine
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ForwardPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.SharePreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareBottomSheet
@@ -55,7 +55,7 @@ class SendRefusalLineTest {
 
     private fun setLine(refusal: UiText?) {
         composeRule.setContent {
-            PingogramTheme(dynamicColor = false) { SendRefusalLine(refusal) }
+            PingogramTheme(dynamicColor = false) { RefusalLine(refusal) }
         }
     }
 

@@ -1,4 +1,4 @@
-package dev.kyralabs.pingogram.feature.chat.ui.forward
+package dev.kyralabs.pingogram.core.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -25,20 +25,21 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import dev.kyralabs.pingogram.core.ui.R
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * Why Send sent nothing, or cannot yet, above a sheet's comment or caption field (`docs/DESIGN_SYSTEM.md` §6 "Forward
- * sheet", "Attach preview"): [refusal] with the error icon on `errorContainer`, so it is not told by color alone. It
- * grows in on the motion scheme's spring, keeps its text while it leaves, and screen readers announce it politely.
+ * Why "Send" sent nothing, or it or "Next" waits, above the button or the field beside it (`docs/DESIGN_SYSTEM.md` §6
+ * "Forward sheet", "Attach preview", "New story"): [refusal] with the error icon on `errorContainer`, so it is not told
+ * by color alone. It grows in on the motion scheme's spring, keeps its text while it leaves, and screen readers
+ * announce it politely.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun SendRefusalLine(
+fun RefusalLine(
     refusal: UiText?,
     modifier: Modifier = Modifier,
 ) {
@@ -65,7 +66,7 @@ internal fun SendRefusalLine(
             horizontalArrangement = Arrangement.spacedBy(spacing.small),
         ) {
             Icon(
-                painter = painterResource(UiR.drawable.ic_error),
+                painter = painterResource(R.drawable.ic_error),
                 contentDescription = null,
                 modifier = Modifier.size(MaterialTheme.sizes.inlineIcon),
                 tint = scheme.onErrorContainer,

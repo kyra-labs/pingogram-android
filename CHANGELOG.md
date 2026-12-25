@@ -21,6 +21,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- A photo whose edits couldn't be applied no longer goes into your story without them. New story marks the photo and
+  waits until you try again, undo the edits or remove the photo.
 - Pressing a folder tab no longer cuts the names of the tabs beside it or breaks their unread counts onto two lines.
   The tabs in Saved Messages, in a profile's shared media and in a message's reactions are fixed too.
 

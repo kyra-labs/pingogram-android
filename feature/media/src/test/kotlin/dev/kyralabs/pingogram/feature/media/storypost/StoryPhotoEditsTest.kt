@@ -16,6 +16,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -110,7 +111,7 @@ class StoryPhotoEditsTest {
         }
 
     @Test
-    fun `Next and Edit wait while an edit is being applied, and one that fails is said and kept`() =
+    fun `Next and Edit wait while an edit is being applied, and Next goes on waiting for one that failed`() =
         runTest {
             val result = CompletableDeferred<Outcome<Attachment.Photo>>()
             repository.onEdit = { result.await() }
@@ -123,13 +124,122 @@ class StoryPhotoEditsTest {
                 expectNoEvents()
 
                 result.complete(Outcome.Failure(DomainError.PhotoEditFailed))
-                assertEquals(NewStoryEffect.Failed(DomainError.PhotoEditFailed), awaitItem())
-                assertTrue(viewModel.uiState.value.canGoNext)
+                // The screen says it itself for as long as Next waits, not a snackbar.
+                expectNoEvents()
+                assertFalse(viewModel.uiState.value.canGoNext)
                 assertEquals(listOf(photo("a.jpg")), viewModel.picked)
+                viewModel.onEvent(NewStoryEvent.Next)
+                assertEquals(NewStoryStep.Pick, viewModel.uiState.value.step)
 
                 viewModel.onEvent(NewStoryEvent.Edit("a.jpg"))
                 assertEquals(NewStoryEffect.OpenPhotoEditor("a.jpg", KEY_A, previous = TURNED), awaitItem())
             }
+        }
+
+    @Test
+    fun `a failed edit lets the story go on once it is applied, undone, or its photo removed`() =
+        runTest {
+            val viewModel = picking("a.jpg", "b.jpg")
+            val works = repository.onEdit
+
+            fun failed(): Boolean {
+                repository.onEdit = { Outcome.Failure(DomainError.PhotoEditFailed) }
+                viewModel.handBack("a.jpg", TURNED)
+                return !viewModel.uiState.value.canGoNext
+            }
+            assertTrue(failed())
+            repository.onEdit = works
+            viewModel.handBack("a.jpg", TURNED)
+            assertTrue(viewModel.uiState.value.canGoNext, "applied")
+            viewModel.handBack("a.jpg", UNEDITED)
+
+            assertTrue(failed())
+            viewModel.handBack("a.jpg", UNEDITED)
+            assertTrue(viewModel.uiState.value.canGoNext, "undone")
+            assertEquals(listOf(photo("a.jpg"), photo("b.jpg")), viewModel.picked)
+
+            assertTrue(failed())
+            viewModel.onEvent(NewStoryEvent.Remove("a.jpg"))
+            assertTrue(viewModel.uiState.value.canGoNext, "removed")
+        }
+
+    @Test
+    fun `an edit handed back once the story is composed goes back to picking, and nothing is posted without it`() =
+        runTest {
+            val result = CompletableDeferred<Outcome<Attachment.Photo>>()
+            repository.onEdit = { result.await() }
+            val viewModel = picking("a.jpg")
+            viewModel.onEvent(NewStoryEvent.Edit("a.jpg"))
+            viewModel.onEvent(NewStoryEvent.Next)
+
+            viewModel.onEvent(NewStoryEvent.PhotoEdited(KEY_A, TURNED))
+            assertEquals(NewStoryStep.Pick, viewModel.uiState.value.step)
+            // From the step still sliding away.
+            viewModel.onEvent(NewStoryEvent.Post)
+            result.complete(Outcome.Failure(DomainError.PhotoEditFailed))
+            viewModel.onEvent(NewStoryEvent.Post)
+
+            assertTrue(posts.posts.isEmpty())
+        }
+
+    @Test
+    fun `after a process death a photo whose edit failed still holds the story, out of the composing step`() =
+        runTest {
+            repository.onEdit = { Outcome.Failure(DomainError.PhotoEditFailed) }
+            picking("a.jpg", "b.jpg").handBack("a.jpg", TURNED)
+            // As a version that let such a photo go on kept it.
+            savedState["newStory.step"] = NewStoryStep.Compose.name
+
+            val after = viewModel(restored())
+            assertEquals(NewStoryStep.Pick, after.uiState.value.step)
+            assertFalse(after.uiState.value.canGoNext)
+            after.onEvent(NewStoryEvent.Post)
+            assertTrue(posts.posts.isEmpty())
+
+            after.handBack("a.jpg", UNEDITED)
+            assertTrue(after.uiState.value.canGoNext)
+        }
+
+    @Test
+    fun `an edit being applied as the app was ended holds the story too`() =
+        runTest {
+            repository.onEdit = { awaitCancellation() }
+            picking("a.jpg").handBack("a.jpg", TURNED)
+
+            assertFalse(viewModel(restored()).uiState.value.canGoNext)
+        }
+
+    @Test
+    fun `a failed edit too long to keep, with no file for it, holds the story after a process death`() =
+        runTest {
+            repository.editFilesFail = true
+            repository.onEdit = { Outcome.Failure(DomainError.PhotoEditFailed) }
+            picking("a.jpg").handBack("a.jpg", LONG)
+
+            val after = viewModel(restored())
+            assertFalse(after.uiState.value.canGoNext)
+
+            after.effects.test {
+                after.onEvent(NewStoryEvent.Edit("a.jpg"))
+                assertEquals(NewStoryEffect.OpenPhotoEditor("a.jpg", KEY_A, previous = null), awaitItem())
+            }
+            after.onEvent(NewStoryEvent.PhotoEdited(KEY_A, UNEDITED))
+            assertTrue(after.uiState.value.canGoNext)
+        }
+
+    @Test
+    fun `a failed edit holds the story after a process death that lost the edit before it`() =
+        runTest {
+            repository.editFilesFail = true
+            val before = picking("a.jpg")
+            before.handBack("a.jpg", LONG)
+            repository.onEdit = { Outcome.Failure(DomainError.PhotoEditFailed) }
+            before.handBack("a.jpg", TURNED)
+
+            val after = viewModel(restored())
+
+            assertEquals(listOf(photo("a.jpg.edited1")), after.picked)
+            assertFalse(after.uiState.value.canGoNext)
         }
 
     @Test
@@ -190,7 +300,7 @@ class StoryPhotoEditsTest {
             before.edit("b.jpg", TURNED)
             before.onEvent(NewStoryEvent.Edit("a.jpg"))
 
-            val after = viewModel(SavedStateHandle(savedState.keys().associateWith { savedState.get<Any>(it) }))
+            val after = viewModel(restored())
 
             assertEquals(before.uiState.value, after.uiState.value)
             assertEquals(KEY_A, after.uiState.value.editing)
@@ -207,6 +317,9 @@ class StoryPhotoEditsTest {
     private fun TestScope.viewModel(savedState: SavedStateHandle = this@StoryPhotoEditsTest.savedState) =
         NewStoryViewModel(savedState, repository, posts, backgroundScope)
 
+    /** What [savedState] holds, in a new handle, as after a process death. */
+    private fun restored() = SavedStateHandle(savedState.keys().associateWith { savedState.get<Any>(it) })
+
     private fun TestScope.picking(vararg uris: String) =
         viewModel().apply { onEvent(NewStoryEvent.Picked(uris.toList())) }
 
@@ -220,8 +333,18 @@ class StoryPhotoEditsTest {
         onEvent(NewStoryEvent.PhotoEdited(opened.requestKey, edit))
     }
 
+    /** The editor opened on photo [key] hands back [edit]; what the screen would open is not read. */
+    private fun NewStoryViewModel.handBack(
+        key: String,
+        edit: SavedPhotoEdit,
+    ) {
+        onEvent(NewStoryEvent.Edit(key))
+        onEvent(NewStoryEvent.PhotoEdited("story:$key", edit))
+    }
+
     private companion object {
         const val KEY_A = "story:a.jpg"
+        val UNEDITED = SavedPhotoEdit.Whole(PhotoEdit())
         val TURNED = SavedPhotoEdit.Whole(PhotoEdit(quarterTurns = 1))
         val FLIPPED = SavedPhotoEdit.Whole(PhotoEdit(flipped = true))
 

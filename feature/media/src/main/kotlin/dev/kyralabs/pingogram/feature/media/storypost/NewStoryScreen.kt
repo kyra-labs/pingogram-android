@@ -1,5 +1,10 @@
 package dev.kyralabs.pingogram.feature.media.storypost
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +45,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import dev.kyralabs.pingogram.core.ui.component.RefusalLine
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.countStringResource
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -49,8 +56,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * Picking the photos and videos of a new story (board 10a, `docs/DESIGN_SYSTEM.md` §6 "New story"): the shown item
  * large, with its number, a photo's "Edit" and "Remove from story"; "In this story", the picked items in the order they
- * will be posted, dragged to reorder; that Android's photo picker chose them; then "Camera" and "Next". At most
- * `contentMaxWidth` wide, centred. [hasCamera] false leaves "Camera" out, [canEdit] false "Edit".
+ * will be posted, dragged to reorder; that Android's photo picker chose them, or that a photo's edit could not be
+ * applied; then "Camera" and "Next". At most `contentMaxWidth` wide, centred. [hasCamera] false leaves "Camera" out,
+ * [canEdit] false "Edit".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,6 +129,7 @@ private fun SelectedCount(count: Int) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NewStoryBody(
     state: NewStoryUiState,
@@ -138,7 +147,17 @@ private fun NewStoryBody(
         )
         StripHeader(reorderable = state.items.size > 1)
         PickStrip(state, onEvent, canEdit = canEdit)
-        if (state.items.isNotEmpty()) PickerNote(state.items.size)
+        if (state.items.isNotEmpty()) {
+            val motion = MaterialTheme.motionScheme
+            // Gives way to the line above "Next", so that the shown photo keeps its height in a low window.
+            AnimatedVisibility(
+                visible = !state.hasFailedEdit,
+                enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+            ) {
+                PickerNote(state.items.size)
+            }
+        }
     }
 }
 
@@ -193,7 +212,10 @@ private fun PickerNote(count: Int) {
     }
 }
 
-/** "Camera" (where the device has one) and "Next", at the medium button height the board gives them. */
+/**
+ * "Camera" (where the device has one) and "Next", at the medium button height the board gives them, and above them why
+ * "Next" waits while an edit could not be applied to a photo.
+ */
 @Composable
 private fun NewStoryActions(
     state: NewStoryUiState,
@@ -205,11 +227,14 @@ private fun NewStoryActions(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding(),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth).fillMaxWidth().padding(spacing.medium),
-            horizontalArrangement = Arrangement.spacedBy(spacing.small),
-        ) {
-            StoryActionButtons(state, hasCamera, onEvent)
+        Column(Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth)) {
+            RefusalLine(if (state.hasFailedEdit) UiText.resource(R.string.new_story_edit_failed) else null)
+            Row(
+                Modifier.fillMaxWidth().padding(spacing.medium),
+                horizontalArrangement = Arrangement.spacedBy(spacing.small),
+            ) {
+                StoryActionButtons(state, hasCamera, onEvent)
+            }
         }
     }
 }
