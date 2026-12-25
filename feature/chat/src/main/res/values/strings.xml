@@ -443,6 +443,13 @@
     <string name="attach_edit_again">Edit again</string>
     <!-- The preview's line above the caption while the edits made to a photo could not be applied to it: sending waits. -->
     <string name="attach_edit_failed">Couldn\'t apply your edits. Tap the photo to try again or undo them.</string>
+    <!-- The same line while the caption is longer than Telegram takes: how many characters to remove before it can be sent. -->
+    <plurals name="attach_caption_too_long">
+        <item quantity="one">The caption is %d character too long.</item>
+        <item quantity="other">The caption is %d characters too long.</item>
+    </plurals>
+    <!-- What screen readers say once as the caption gets too long, before the line with the number of characters. -->
+    <string name="attach_caption_too_long_announcement">The caption is too long to send.</string>
     <!-- The mark on a photo of the preview edited in the photo editor. -->
     <string name="attach_edited">Edited</string>
     <!-- Screen readers: an edited photo of the preview. %1$s is the item, "Photo 2 of 3". -->

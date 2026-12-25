@@ -8,16 +8,19 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachInputs
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollEditor
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollSheet
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages
 import dev.kyralabs.pingogram.feature.chat.ui.preview.AttachPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -28,10 +31,10 @@ import org.robolectric.annotation.Config
 
 /**
  * Goldens of the attach menu on a compact phone, light and dark (`docs/TESTING.md`): the menu in the composer's bar,
- * the preview of photos and videos (one still being prepared) and of files, the poll form with a quiz, and photos and
- * a file being uploaded; the files' preview and the menu also on an expanded window, and the menu on a narrow phone
- * and at 200% font scale, where its options wrap into more rows. Inspection mode, so Coil shows solid colors
- * for the images ([PreviewImages]). Brand colors.
+ * the preview of photos and videos (one still being prepared), of files and with a caption that is too long, the poll
+ * form with a quiz, and photos and a file being uploaded; the files' preview and the menu also on an expanded window,
+ * and the menu on a narrow phone and, as the long caption, at 200% font scale, where its options wrap into more rows.
+ * Inspection mode, so Coil shows solid colors for the images ([PreviewImages]). Brand colors.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -66,11 +69,14 @@ class AttachScreenshotTest(
         capture("narrow", ThemeMode.Light)
     }
 
-    /** At 200% font scale the attach menu's options wrap into more rows, labels whole (`REQUIREMENTS.md` §6.3). */
+    /**
+     * At 200% font scale the attach menu's options wrap into more rows, labels whole (`REQUIREMENTS.md` §6.3), and a
+     * caption that is too long, the line that says so and the send button are all in sight.
+     */
     @Test
     @Config(fontScale = FONT_SCALE_200)
     fun fontScale200() {
-        assumeTrue(stateName == "attachMenu")
+        assumeTrue(stateName == "attachMenu" || stateName == "previewCaptionTooLong")
         capture("fontScale200", ThemeMode.Light)
     }
 
@@ -88,7 +94,11 @@ class AttachScreenshotTest(
                             state = state,
                             onEvent = {},
                             onBack = {},
-                            attach = AttachInputs(pollEditor = PollEditor(AttachPreviewData.quiz)),
+                            attach =
+                                AttachInputs(
+                                    caption = if (state.attachPreview == tooLong) longCaption() else ComposerText(),
+                                    pollEditor = PollEditor(AttachPreviewData.quiz),
+                                ),
                         )
                     }
                 }
@@ -105,6 +115,14 @@ class AttachScreenshotTest(
     companion object {
         private const val FONT_SCALE_200 = 2f
 
+        private val tooLong = AttachPreviewData.edited.copy(offersOriginal = false)
+
+        /** A caption of 24 characters more than its limit. */
+        private fun longCaption(): ComposerText {
+            val text = "The lake at dawn, before anyone else was up. ".repeat(6).trim()
+            return ComposerText(FormattedText(text, persistentListOf())).apply { lengthMax = text.length - 24 }
+        }
+
         val STATES: Map<String, ChatUiState> =
             mapOf(
                 "attachMenu" to
@@ -117,6 +135,7 @@ class AttachScreenshotTest(
                     ChatPreviewData.privateChat.copy(
                         attachPreview = AttachPreviewData.media.copy(offersOriginal = true, original = true),
                     ),
+                "previewCaptionTooLong" to ChatPreviewData.privateChat.copy(attachPreview = tooLong),
                 "previewGif" to ChatPreviewData.privateChat.copy(attachPreview = AttachPreviewData.gif),
                 "previewFiles" to ChatPreviewData.privateChat.copy(attachPreview = AttachPreviewData.files),
                 "pollForm" to ChatPreviewData.groupChat.copy(poll = PollSheet()),

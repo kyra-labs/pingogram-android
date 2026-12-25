@@ -50,6 +50,20 @@ class ComposerTextTest {
     }
 
     @Test
+    fun `it counts the characters too many for its limit as Telegram does`() {
+        val text = ComposerText(formatted("👋".repeat(12)))
+        assertEquals(0, text.excess)
+
+        text.lengthMax = 10
+        assertEquals(2, text.excess)
+        assertTrue(text.isTooLong)
+
+        text.setContent(formatted("\n " + "👋".repeat(10) + " \n"))
+        assertEquals(0, text.excess)
+        assertFalse(text.isTooLong)
+    }
+
+    @Test
     fun `setLink links the selection, which linkAt then finds`() {
         val text = ComposerText(formatted("Read this"))
 

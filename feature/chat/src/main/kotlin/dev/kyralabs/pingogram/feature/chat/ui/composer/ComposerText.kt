@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +16,7 @@ import androidx.compose.ui.text.TextRange
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.TextEntity
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
+import dev.kyralabs.pingogram.core.domain.model.characterCount
 import kotlinx.collections.immutable.toImmutableList
 
 /**
@@ -67,6 +69,15 @@ class ComposerText(
 
     /** Whether the field holds no text at all. */
     val isEmpty: Boolean get() = state.text.isEmpty()
+
+    /** The most characters ([characterCount]) Telegram takes in this text, where that is less than in a message. */
+    var lengthMax by mutableStateOf<Int?>(null)
+
+    /** How many characters are too many for [lengthMax], white space around the text aside, which is not sent. */
+    val excess: Int by derivedStateOf { lengthMax?.let(state.text::excess) ?: 0 }
+
+    /** Whether there is any [excess]: readers follow this, not every character. */
+    val isTooLong: Boolean by derivedStateOf { excess > 0 }
 
     /** The entities of [text], which is the field's text now or right after an edit. */
     fun entitiesFor(text: String): List<TextEntity> {
@@ -223,3 +234,7 @@ class ComposerText(
         override fun toString() = "Formatting(length=${text.length}, entities=${entities.size})"
     }
 }
+
+/** How many characters of this text, white space around it aside, are more than [max]. */
+internal fun CharSequence.excess(max: Int): Int =
+    if (length <= max) 0 else (trim().toString().characterCount() - max).coerceAtLeast(0)

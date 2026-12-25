@@ -1888,7 +1888,8 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   the saved state. TDLib clears a chat's draft only for text messages, so the composer clears it itself, and only once
   TDLib took the message (`AfterLeaving` where the chat was left by then): until then the draft is the only copy. The
   longest caption is TDLib's option `message_caption_length_max` (`AttachmentRepository.captionLengthMax`), counted in
-  code points (`characterCount`). Files shared from another app (`ChatAttachments.addShared`) lend nothing. The text's
+  code points (`characterCount`); the caption knows it (`ComposerText.lengthMax`), and the preview holds "Send" while
+  there is any `excess`. Files shared from another app (`ChatAttachments.addShared`) lend nothing. The text's
   link preview is away meanwhile (`ComposerLinkPreview.isAway`): it asks for nothing and shows no strip over the empty
   field, and its options go with the draft and come back with the text, a removed preview also after process death.
   A refused caption goes below what the composer holds by then, one at a time (`RefusedCaptions`): the field's text, or

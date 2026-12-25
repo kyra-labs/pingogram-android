@@ -20,6 +20,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   chat, swipe the menu down or go back to close it.
 - Text you've already typed becomes the caption when you add photos, videos or files, and returns to the message field if
   you don't send them or they can't be sent.
+- A caption that's too long now says by how many characters before you send it.
 
 ### Fixed
 

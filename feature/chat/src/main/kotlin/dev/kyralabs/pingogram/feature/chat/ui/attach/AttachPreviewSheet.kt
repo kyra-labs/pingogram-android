@@ -65,10 +65,8 @@ import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
-import dev.kyralabs.pingogram.core.ui.component.RefusalLine
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
-import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -107,7 +105,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   extension stays) and size, and a remove button; the list scrolls where the window is short.
  * - **Caption** ([caption], the view model's): the composer's text field, formatting included; Enter on a hardware
  *   keyboard sends. The send button waits until every item is ready; its menu sends without sound or at a time
- *   ([ScheduleDialog]) where the chat allows it.
+ *   ([ScheduleDialog]) where the chat allows it. A caption longer than Telegram takes holds the button too, and the
+ *   line above it says by how many characters ([ComposerText.excess]).
  *
  * Sending confirms with a haptic, hides the sheet on its spring, then [onSend] gets the options. Removing the last
  * item, dragging the sheet down, the scrim and the back gesture (Material's predictive back) dismiss it
@@ -138,9 +137,9 @@ internal fun AttachPreviewSheet(
     val currentOnEvent by rememberUpdatedState(onEvent)
     // Sending and replacing both confirm, hide the sheet, then act once it is gone.
     val hideThen: (() -> Unit) -> Unit =
-        remember(sheetState, scope, haptics) {
+        remember(sheetState, scope, haptics, caption) {
             { action ->
-                if (currentPreview.isReady) {
+                if (currentPreview.canGoWith(caption)) {
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch { sheetState.hide() }.invokeOnCompletion { action() }
                 }
@@ -254,7 +253,7 @@ internal fun ColumnScope.AttachPreviewContent(
             }
         }
     }
-    RefusalLine(if (preview.hasFailedEdit) UiText.resource(R.string.attach_edit_failed) else null)
+    WhyItWaits(preview, caption)
     if (preview.isReplacement) {
         ReplaceRow(preview, onReplace, onChooseAnother)
     } else {
@@ -312,7 +311,7 @@ private fun OriginalQualityRow(
     }
 }
 
-/** The caption field and the send split button, which waits until every item of [preview] is ready. */
+/** The caption field and the send split button, which waits until [preview] can go with its caption. */
 @Composable
 private fun CaptionRow(
     preview: AttachPreview,
@@ -340,7 +339,7 @@ private fun CaptionRow(
             onSend = { onSend(SendOptions()) },
             onSendSound = { onSend(SendOptions(silent = it)) },
             onSchedule = onSchedule,
-            enabled = preview.isReady,
+            enabled = preview.canGoWith(caption),
         )
     }
 }

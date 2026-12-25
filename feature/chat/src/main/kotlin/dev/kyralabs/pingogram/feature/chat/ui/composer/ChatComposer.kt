@@ -14,7 +14,6 @@ import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.TextQuote
-import dev.kyralabs.pingogram.core.domain.model.characterCount
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.ui.trace.SendMessageTrace
@@ -97,6 +96,7 @@ internal class ChatComposer(
 
     override val caption =
         ComposerText(restoredText(savedState[KEY_CAPTION], savedState[KEY_CAPTION_ENTITIES]) ?: FormattedText.Empty)
+            .apply { lengthMax = AttachmentLimits.CAPTION_LENGTH_MAX_DEFAULT }
 
     /** Whether the text is lent to the attach preview, whose [caption] is part of it then ([composed]). */
     private var isLent: Boolean
@@ -120,9 +120,6 @@ internal class ChatComposer(
 
     /** The last caption taken to be sent, until Telegram took or refused it: the chat's draft meanwhile. */
     private var sending: SentCaption? = null
-
-    /** The longest caption Telegram takes, in characters. */
-    private var captionLengthMax = AttachmentLimits.CAPTION_LENGTH_MAX_DEFAULT
 
     private val mutableMode = MutableStateFlow(savedState.restoredMode())
 
@@ -163,7 +160,7 @@ internal class ChatComposer(
             }
         }
         scope.launch { drafts.collect(::onChatDraft) }
-        scope.launch { captionLengths.collect { captionLengthMax = it } }
+        scope.launch { captionLengths.collect { caption.lengthMax = it } }
         refused.waiting.forEach { scope.launch { place(it) } }
         // Behind the attach preview the empty field says nothing about the text's link preview.
         previews.isAway = isLent && text.isEmpty
@@ -282,7 +279,7 @@ internal class ChatComposer(
         flush()
         isLent = true
         val content = text.content
-        if (content.text.trim().characterCount() > captionLengthMax) return
+        if (content.text.excess(caption.lengthMax ?: Int.MAX_VALUE) > 0) return
         caption.setContent(content)
         previews.isAway = true
         text.setContent(FormattedText.Empty)

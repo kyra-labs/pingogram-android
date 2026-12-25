@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.R
@@ -36,15 +37,21 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
  * "Forward sheet", "Attach preview", "New story"): [refusal] with the error icon on `errorContainer`, so it is not told
  * by color alone. It grows in on the motion scheme's spring, keeps its text while it leaves, and screen readers
  * announce it politely.
+ *
+ * A [refusal] whose text changes while it shows, such as a number that follows the typing, gives an [announcement] that
+ * doesn't: screen readers say that once, before the text, instead of every change.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RefusalLine(
     refusal: UiText?,
     modifier: Modifier = Modifier,
+    announcement: UiText? = null,
 ) {
-    var shown by remember { mutableStateOf(refusal) }
-    if (refusal != null) shown = refusal
+    var shown by remember { mutableStateOf(refusal to announcement) }
+    if (refusal != null) shown = refusal to announcement
+    val (text, announced) = shown
+    val spoken = announced?.resolve()
     val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         visible = refusal != null,
@@ -62,17 +69,23 @@ fun RefusalLine(
                     .padding(top = spacing.small)
                     .background(scheme.errorContainer, MaterialTheme.shapes.medium)
                     .padding(horizontal = spacing.medium, vertical = spacing.small)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                    .semantics { if (spoken == null) liveRegion = LiveRegionMode.Polite },
             horizontalArrangement = Arrangement.spacedBy(spacing.small),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_error),
                 contentDescription = null,
-                modifier = Modifier.size(MaterialTheme.sizes.inlineIcon),
+                modifier =
+                    Modifier.size(MaterialTheme.sizes.inlineIcon).semantics {
+                        if (spoken != null) {
+                            contentDescription = spoken
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                    },
                 tint = scheme.onErrorContainer,
             )
             Text(
-                text = shown?.resolve().orEmpty(),
+                text = text?.resolve().orEmpty(),
                 color = scheme.onErrorContainer,
                 style = MaterialTheme.typography.bodyMedium,
             )
