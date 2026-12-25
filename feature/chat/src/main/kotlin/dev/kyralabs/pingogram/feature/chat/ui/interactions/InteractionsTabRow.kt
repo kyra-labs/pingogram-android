@@ -13,7 +13,6 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
@@ -31,7 +30,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import dev.kyralabs.pingogram.core.ui.component.TabButton
 import dev.kyralabs.pingogram.core.ui.component.fadingEdges
+import dev.kyralabs.pingogram.core.ui.component.growWhenPressed
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -42,7 +43,7 @@ import kotlinx.collections.immutable.ImmutableList
 
 /**
  * The sheet's tabs, as the shared media's and the chat list's folder tabs (`docs/DESIGN_SYSTEM.md` §6 "Folder tabs"):
- * a connected [ButtonGroup] of [ToggleButton]s in a horizontal scroll that brings the selected tab into view and fades
+ * a connected [ButtonGroup] of [TabButton]s in a horizontal scroll that brings the selected tab into view and fades
  * at its edges, so the group never overflows into its menu, however many kinds of reaction the message has. Each tab
  * shows its label ("Seen", "All") or its reaction, then its count where known; the selected label is
  * `labelLargeEmphasized`, unchecked buttons on `surfaceContainerHighest`. Screen readers hear tabs, each with its
@@ -77,12 +78,12 @@ internal fun InteractionsTabRow(
             customItem(
                 buttonGroupContent = {
                     val interactionSource = remember { MutableInteractionSource() }
-                    ToggleButton(
+                    TabButton(
                         checked = isSelected,
                         onCheckedChange = { onSelect(item.tab) },
                         modifier =
                             Modifier
-                                .animateWidth(interactionSource)
+                                .growWhenPressed(this@ButtonGroup, interactionSource)
                                 .onPlaced { scroll.buttonBounds[index] = it.boundsInParent() }
                                 .semantics {
                                     role = Role.Tab

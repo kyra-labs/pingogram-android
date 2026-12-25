@@ -19,6 +19,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The attach menu opens inside the message bar, above the field, instead of in a sheet over the chat. Tap or scroll the
   chat, swipe the menu down or go back to close it.
 
+### Fixed
+
+- Pressing a folder tab no longer cuts the names of the tabs beside it or breaks their unread counts onto two lines.
+  The tabs in Saved Messages, in a profile's shared media and in a message's reactions are fixed too.
+
 ## [2.9.0] - 2026-12-25
 
 ### Added
