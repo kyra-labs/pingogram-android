@@ -124,8 +124,8 @@ private fun entryResults(): SavedStateHandle? =
  * ([rememberConversationViewModelStoreOwner]), which keeps the view model across rotations and clears it once the pane
  * shows another chat or leaves, closing the chat first: after the frame that disposes of the conversation, never in
  * it; while the photo editor covers the pane it stays, with the photo being edited. In the store of the Chats tab
- * every chat ever shown would keep its view model, and its messages, until logout, and its saved state
- * (`docs/PERFORMANCE.md` §3). So the pane keeps one saved state, of the conversation it shows
+ * every chat ever shown would keep its view model, its messages and its saved state until logout
+ * (`docs/PERFORMANCE.md` §3), so the pane keeps the saved state of the conversation it shows alone
  * ([rememberKeptConversation]), for process death and for what covers it.
  *
  * A forum topic or message thread opened in the pane (`REQUIREMENTS.md` FR-C9: a topic of the forum's topic list, a
