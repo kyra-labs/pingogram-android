@@ -69,6 +69,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - The user puts it away by leaving it: for the system keyboard (the toggle, a tap in the field), the emoji panel or
  *   back. A persistent keyboard ([ReplyKeyboardUiState.persistent]) is never put away that way, and back passes by it.
  * - It closes once there is no keyboard, or the composer cannot use it.
+ * - It steps aside while the attach menu is open ([aside]), and comes back after it.
  *
  * What it reads is read in a snapshot flow, never in composition: the keyboard's insets only lay the bar out again.
  */
@@ -79,10 +80,12 @@ internal fun BotKeyboardEffects(
     keyboard: ReplyKeyboardUiState?,
     enabled: Boolean,
     state: BotKeyboardState,
+    aside: () -> Boolean,
 ) {
     val imeTarget = WindowInsets.imeAnimationTarget
     val density = LocalDensity.current
     val current by rememberUpdatedState(keyboard?.takeIf { enabled })
+    val currentAside by rememberUpdatedState(aside)
     LaunchedEffect(panel, state, imeTarget, density) {
         var shown: ReplyKeyboardUiState? = null
         snapshotFlow {
@@ -92,14 +95,15 @@ internal fun BotKeyboardEffects(
                 isOpen = panel.isOpen,
                 isImeUp = imeTarget.getBottom(density) > 0,
                 hiddenFor = state.hiddenFor,
+                isAside = currentAside(),
             )
         }.collect { snapshot ->
             val keyboardNow = snapshot.keyboard
             // Left for the system keyboard, the emoji panel or back: away until asked for.
             shown?.takeIf { snapshot.leaves(it) }?.let(state::hide)
-            shown = keyboardNow.takeIf { snapshot.shows }
+            shown = keyboardNow.takeIf { snapshot.shows && !snapshot.isAside }
             when {
-                keyboardNow == null -> {
+                keyboardNow == null || snapshot.isAside -> {
                     if (snapshot.shows) panel.close()
                 }
 
@@ -120,7 +124,7 @@ internal fun BotKeyboardEffects(
 
 /**
  * What [BotKeyboardEffects] decides on: the usable keyboard, whether the panel shows it, whether the panel is open,
- * whether the system keyboard is up or coming, and the keyboard the user put away.
+ * whether the system keyboard is up or coming, the keyboard the user put away, and whether it steps aside.
  */
 private data class PanelSnapshot(
     val keyboard: ReplyKeyboardUiState?,
@@ -128,19 +132,21 @@ private data class PanelSnapshot(
     val isOpen: Boolean,
     val isImeUp: Boolean,
     val hiddenFor: Long,
+    val isAside: Boolean,
 ) {
     /**
      * Whether the user left [shown], which the panel showed until now, while it is still in effect: it does not show
      * any more, and it does not keep itself on screen.
      */
     fun leaves(shown: ReplyKeyboardUiState): Boolean =
-        !shows && keyboard?.messageId == shown.messageId && !shown.persistent
+        !shows && !isAside && keyboard?.messageId == shown.messageId && !shown.persistent
 }
 
 /**
  * The toggle in the composer's pill while a bot's keyboard is in effect: a grid that brings the bot's [keyboard] back
  * (`ic_grid_view`, "Show bot keyboard"), hiding the system keyboard; while it shows, a keyboard that brings the system
- * keyboard back and gives the field the focus ([focusRequester]), as the emoji button does. Each with a tooltip.
+ * keyboard back and gives the field the focus ([focusRequester]), as the emoji button does. Each with a tooltip. The
+ * bot's keyboard comes back in the place of an open attach menu ([onOpen]).
  */
 @OptIn(ExperimentalMaterial3Api::class) // TooltipBox
 @Composable
@@ -149,6 +155,7 @@ internal fun BotKeyboardToggle(
     keyboard: ReplyKeyboardUiState,
     state: BotKeyboardState,
     focusRequester: FocusRequester,
+    onOpen: () -> Unit,
 ) {
     val systemKeyboard = LocalSoftwareKeyboardController.current
     val shows = panel.shows(PanelContent.BotKeyboard)
@@ -165,6 +172,7 @@ internal fun BotKeyboardToggle(
                     focusRequester.requestFocus()
                     systemKeyboard?.show()
                 } else {
+                    onOpen()
                     state.show()
                     panel.open(PanelContent.BotKeyboard, closesOnBack = !keyboard.persistent)
                     systemKeyboard?.hide()
@@ -267,8 +275,8 @@ private fun ResizedPanelArea(
 
 /**
  * The composer's view of the bot's keyboard in [reply]: the keyboard where it may show ([usable]: not while editing,
- * nor while an inline query shows its results), shown in [panel] by [BotKeyboardEffects] while [enabled], and the
- * field's hint.
+ * nor while an inline query shows its results), shown in [panel] by [BotKeyboardEffects] while [enabled] and not
+ * [aside], and the field's hint.
  */
 @Composable
 internal fun composerBotKeyboard(
@@ -276,10 +284,11 @@ internal fun composerBotKeyboard(
     reply: BotReplyUiState,
     usable: Boolean,
     enabled: Boolean,
+    aside: () -> Boolean,
 ): BotKeyboardInput {
     val state = rememberBotKeyboardState()
     val keyboard = reply.keyboard?.takeIf { usable }
-    BotKeyboardEffects(panel, keyboard, enabled, state)
+    BotKeyboardEffects(panel, keyboard, enabled, state, aside)
     return BotKeyboardInput(keyboard, state, reply.placeholder)
 }
 

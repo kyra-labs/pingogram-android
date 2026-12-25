@@ -48,6 +48,7 @@ import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.text.spokenList
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachMenuState
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -191,7 +192,8 @@ internal fun rememberScrollingToSent(
 /**
  * The jump-to-bottom button, while the list is away from the newest message ([showJump]) or the history does not reach
  * it yet, with [state]'s unread count; [onClick] goes there. "Jump to mention" above it, while [state] has unread
- * mentions, which sends [ChatEvent.JumpToMention]. The screen centres both on the conversation's pane.
+ * mentions, which sends [ChatEvent.JumpToMention]. The screen centres both on the conversation's pane. Neither shows
+ * while the open [attachMenu] leaves them no room.
  */
 @Composable
 internal fun JumpButtonSlot(
@@ -200,10 +202,12 @@ internal fun JumpButtonSlot(
     state: ChatUiState,
     onClick: () -> Unit,
     onEvent: (ChatEvent) -> Unit,
+    attachMenu: AttachMenuState? = null,
 ) {
+    val hasRoom = attachMenu?.crowdsJumpButtons != true
     // "Jump to mention" above the jump button (`docs/DESIGN_SYSTEM.md` §13.5), so the jump button never moves as
     // mentions come and go; while "@" shows, the jump button's room stays, so "@" never moves as it comes and goes.
-    val mentions = content is ChatContent.Content && state.unreadMentionCount > 0
+    val mentions = hasRoom && content is ChatContent.Content && state.unreadMentionCount > 0
     Column(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -218,7 +222,7 @@ internal fun JumpButtonSlot(
             contentAlignment = Alignment.Center,
         ) {
             JumpToBottomButton(
-                visible = content is ChatContent.Content && (showJump || !content.reachedEnd),
+                visible = hasRoom && content is ChatContent.Content && (showJump || !content.reachedEnd),
                 unreadCount = state.unreadCount,
                 motionScheme = MaterialTheme.motionScheme,
                 onClick = onClick,

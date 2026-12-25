@@ -27,10 +27,10 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Goldens of the attach menu on a compact phone, light and dark (`docs/TESTING.md`): the attach sheet, the preview of
- * photos and videos (one still being prepared) and of files, the poll form with a quiz, and photos and a file being
- * uploaded; the files' preview and the attach sheet also on an expanded window, and the attach sheet on a narrow
- * phone and at 200% font scale, where its options wrap into more rows. Inspection mode, so Coil shows solid colors
+ * Goldens of the attach menu on a compact phone, light and dark (`docs/TESTING.md`): the menu in the composer's bar,
+ * the preview of photos and videos (one still being prepared) and of files, the poll form with a quiz, and photos and
+ * a file being uploaded; the files' preview and the menu also on an expanded window, and the menu on a narrow phone
+ * and at 200% font scale, where its options wrap into more rows. Inspection mode, so Coil shows solid colors
  * for the images ([PreviewImages]). Brand colors.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)

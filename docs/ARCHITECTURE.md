@@ -1368,7 +1368,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   windows). Their intents name the build's own package through the generated string `shortcut_target_package`
   (`app/build.gradle.kts`), as debug builds add ".debug". They count toward Android's shortcut limit with the
   conversation shortcuts, whose oldest `pushDynamicShortcut` drops.
-- Predictive back: `PredictiveBackHandler` for the media viewer, attach sheet and selection
+- Predictive back: `PredictiveBackHandler` for the media viewer, attach menu and selection
   mode; everything else relies on Navigation's built-in support, with the `NavHost`'s predictive
   pop transitions from `core:ui` (`docs/DESIGN_SYSTEM.md` §5).
 - Shared elements: the app shell (`PingogramApp`: the navigation bar or rail and the `NavHost`) sits in a

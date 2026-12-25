@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
+import dev.kyralabs.pingogram.feature.chat.ui.videonote.VideoNotePermissionSheet
+import dev.kyralabs.pingogram.feature.chat.ui.voice.CameraRationale
 
 /**
  * The floating menu of the open [actions] ([MessageActionsMenu]), with the [lifted] copy of their message ([message],
@@ -45,14 +47,15 @@ internal fun ConversationMenus(
 
 /**
  * What shows over the conversation: a message's actions where they are not in the floating menu ([actionsInSheet]),
- * the report of messages with its [reportComment], "About this ad" of a sponsored message, and the confirmation before
- * messages are deleted.
+ * the report of messages with its [reportComment], "About this ad" of a sponsored message, the confirmation before
+ * messages are deleted, and why video messages need the camera ([cameraRationale]).
  */
 @Composable
 internal fun ChatSheets(
     state: ChatUiState,
     onEvent: (ChatEvent) -> Unit,
     reportComment: TextFieldState,
+    cameraRationale: CameraRationale?,
     actionsInSheet: Boolean,
 ) {
     if (actionsInSheet) state.messageActions?.let { MessageActionsBottomSheet(it, onEvent) }
@@ -65,4 +68,5 @@ internal fun ChatSheets(
             onDismiss = { onEvent(ChatEvent.DismissDelete) },
         )
     }
+    cameraRationale?.let { VideoNotePermissionSheet(it, onEvent) }
 }

@@ -33,7 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The attach menu on the conversation screen (`REQUIREMENTS.md` FR-C5): the attach button and its sheet, the preview
+ * The attach menu on the conversation screen (`REQUIREMENTS.md` FR-C5): the attach button and its menu, the preview
  * of picked items, the poll form, and cancelling uploads, also for screen readers. The screen is stateless: these
  * check what it sends.
  */
@@ -74,7 +74,7 @@ class AttachScreenTest {
     }
 
     @Test
-    fun `the attach button opens the menu, whose option goes to the screen once the sheet hid`() {
+    fun `the attach button opens the menu, whose option goes to the screen as it closes`() {
         setScreen(ChatPreviewData.privateChat)
         openMenu()
 
