@@ -18,8 +18,8 @@ import kotlin.math.abs
  * Checks what a press leaves of a `ButtonGroup`'s other buttons (`docs/DESIGN_SYSTEM.md` §6 "Folder tabs"): in every
  * frame from the touch to the end of the release, each button that is not [pressed] shows its whole content, as large
  * as at rest and with the same pixels, wherever the press moved it; the pressed ones grow, their content as large as
- * before; and the row starts and ends where it did. For rows whose buttons are all on screen and light, with dark content (the light
- * theme), and without a ripple (`LocalRippleConfiguration`), which Android fades in its own time.
+ * before; and the row starts and ends where it did. For rows whose buttons are all on screen and light, with dark
+ * content (the light theme), and without a ripple (`LocalRippleConfiguration`), which Android fades in its own time.
  *
  * @param buttons matches every button of the row, in its order.
  * @param pressed the buttons held down together, by their index.
@@ -94,12 +94,15 @@ private class Content(
         rest: Content,
         exact: Boolean,
     ): String? {
-        val sizes = "is $width × $height px, not ${rest.width} × ${rest.height}"
-        if (!exact) return sizes.takeIf { abs(width - rest.width) > 1 || abs(height - rest.height) > 1 }
-        if (width != rest.width || height != rest.height) return sizes
-        val different = (dark.clone() as BitSet).apply { xor(rest.dark) }.cardinality()
+        val tolerance = if (exact) 0 else 1
+        val resized = abs(width - rest.width) > tolerance || abs(height - rest.height) > tolerance
         val all = rest.dark.cardinality()
-        return "differs in $different of $all px".takeIf { different > all / EDGE_PIXELS }
+        val different = (dark.clone() as BitSet).apply { xor(rest.dark) }.cardinality()
+        return when {
+            resized -> "is $width × $height px, not ${rest.width} × ${rest.height}"
+            exact && different > all / EDGE_PIXELS -> "differs in $different of $all px"
+            else -> null
+        }
     }
 }
 

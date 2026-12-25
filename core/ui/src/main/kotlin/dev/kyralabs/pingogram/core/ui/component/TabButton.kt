@@ -36,9 +36,9 @@ fun TabButton(
     onCheckedChange: (Boolean) -> Unit,
     shapes: ToggleButtonShapes,
     colors: ToggleButtonColors,
-    interactionSource: MutableInteractionSource,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     ToggleButton(
