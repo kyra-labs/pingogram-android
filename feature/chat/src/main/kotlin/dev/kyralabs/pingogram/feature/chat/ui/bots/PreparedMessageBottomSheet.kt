@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.domain.model.InlineResult
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.RefusalLine
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -50,7 +51,6 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.content.rememberSampleMinithumbnail
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatSearchField
 import dev.kyralabs.pingogram.feature.chat.ui.forward.NoTargets
-import dev.kyralabs.pingogram.feature.chat.ui.forward.SendRefusalLine
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetList
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineResultCell
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineResultEntry
@@ -68,7 +68,7 @@ import kotlinx.collections.immutable.persistentSetOf
  * first; a tap picks one, another moves or drops the pick. Once one is picked, the bottom grows in on the default
  * spatial spring: why the bot writes it (`bodyMedium` `onSurfaceVariant`) and a default "Send" button, which asks
  * first ([ShareEvent.CheckSend]) and sends after a `Confirm` haptic as the sheet hides; a group whose slow mode makes
- * the user wait says so above it ([SendRefusalLine], `Reject` haptic) and the sheet stays. Dragging the sheet down,
+ * the user wait says so above it ([RefusalLine], `Reject` haptic) and the sheet stays. Dragging the sheet down,
  * the scrim and the back gesture dismiss it ([ShareEvent.Dismiss]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,7 +156,7 @@ internal fun ColumnScope.PreparedMessageContent(
         exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
     ) {
         Column {
-            SendRefusalLine(sheet.refusal)
+            RefusalLine(sheet.refusal)
             SendPrepared(onSend)
         }
     }

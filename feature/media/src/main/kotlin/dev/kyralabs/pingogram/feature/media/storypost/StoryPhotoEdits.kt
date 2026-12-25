@@ -42,8 +42,8 @@ internal class StoryPhotoEdits(
     /**
      * The editor opened with [requestKey] handed back [edit]: applied to the photo's unedited copy as a new photo, in
      * place of the one shown, whose copy is deleted; an edit that changes nothing takes the photo back to its copy. One
-     * that cannot be applied is said, the photo as it was and the edit kept for the next opening. Nothing for an editor
-     * this story did not open, or a photo removed meanwhile.
+     * that cannot be applied leaves the photo as it was and is kept for the next opening, and the story waits for it
+     * ([PickedItem.editFailed]). Nothing for an editor this story did not open, or a photo removed meanwhile.
      */
     fun edited(
         requestKey: String,
@@ -56,7 +56,7 @@ internal class StoryPhotoEdits(
         when (edit) {
             // What the photo shows already.
             item.edit ?: UNEDITED -> {
-                picks.update(item.key) { it.copy(unapplied = null) }
+                picks.update(item.key) { it.copy(unapplied = null, editFailed = false) }
             }
 
             UNEDITED -> {
@@ -66,7 +66,7 @@ internal class StoryPhotoEdits(
 
             else -> {
                 val room = photoEditsRoom(picks.items.value.flatMap { listOf(it.edit, it.unapplied) })
-                picks.update(item.key) { it.copy(unapplied = edit, isApplying = true) }
+                picks.update(item.key) { it.copy(unapplied = edit, isApplying = true, editFailed = false) }
                 scope.launch { apply(source, edit, room) }
             }
         }
@@ -74,8 +74,7 @@ internal class StoryPhotoEdits(
 
     /**
      * Applies [edit] to [source], once it is kept as the saved state can hold it: in a file when it takes more than
-     * [room] bytes. A photo removed meanwhile deletes the new one, and says nothing of a failure: removing it deleted
-     * the copy being read.
+     * [room] bytes. A photo removed meanwhile deletes the new one.
      */
     private suspend fun apply(
         source: Attachment.Photo,
@@ -98,8 +97,7 @@ internal class StoryPhotoEdits(
             }
 
             is Outcome.Failure -> {
-                if (item != null) onEffect(NewStoryEffect.Failed(result.error))
-                picks.update(source.path) { it.copy(isApplying = false) }
+                picks.update(source.path) { it.copy(isApplying = false, editFailed = true) }
             }
         }
     }

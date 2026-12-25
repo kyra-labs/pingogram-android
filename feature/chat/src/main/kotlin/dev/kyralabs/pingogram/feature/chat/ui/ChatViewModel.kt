@@ -846,7 +846,7 @@ class ChatViewModel internal constructor(
             nextChannels = nextChannels,
             playback = playback,
             forwarding = forwarding,
-            attachEvents = ChatAttachEvents(attachments, composer) { uiState.value.poll?.isChannel == true },
+            attachEvents = ChatAttachEvents(attachments) { uiState.value.poll?.isChannel == true },
         )
 
     /** The forward sheet; null while none is open. */
@@ -862,7 +862,7 @@ class ChatViewModel internal constructor(
     val composerText: ComposerText get() = composer.text
 
     /** The caption of the attach preview, for its text field; kept like [composerText]. */
-    val attachCaption: ComposerText get() = attachments.caption
+    val attachCaption: ComposerText get() = composer.caption
 
     /** What the form of a new poll holds, for its fields; kept like [composerText]. */
     val pollEditor: PollEditor get() = attachments.poll
@@ -1168,7 +1168,10 @@ class ChatViewModel internal constructor(
                 )
                 views.start()
                 autoDownloads.start()
-                customEmojis.start(composer.text, partnerEmojiStatus(foundChat, userRepository))
+                customEmojis.start(
+                    listOf(composer.text, composer.caption),
+                    partnerEmojiStatus(foundChat, userRepository),
+                )
                 translation.start()
                 summaries.start()
                 giveaways.restore()

@@ -381,7 +381,7 @@ class ChatComposerLinkPreviewTest : ChatViewModelHarness() {
             composer.start()
             settle()
 
-            val caption = requireNotNull(composer.takeCaption())
+            val caption = requireNotNull(composer.takeText())
             settle()
             composer.restoreCaption(caption)
             settle()

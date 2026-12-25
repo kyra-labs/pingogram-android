@@ -48,6 +48,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.RefusalLine
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -58,7 +59,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.LinkDialog
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatSearchField
 import dev.kyralabs.pingogram.feature.chat.ui.forward.NoTargets
-import dev.kyralabs.pingogram.feature.chat.ui.forward.SendRefusalLine
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetList
 import dev.kyralabs.pingogram.feature.chat.ui.preview.SharePreviewData
 import kotlinx.coroutines.launch
@@ -180,7 +180,7 @@ internal fun ColumnScope.ShareContent(
         ) { several ->
             if (several) {
                 Column {
-                    SendRefusalLine(sheet.refusal)
+                    RefusalLine(sheet.refusal)
                     SendToSeveral(sheet.selectedIds.size, comment, onSend, onLink)
                 }
             } else {

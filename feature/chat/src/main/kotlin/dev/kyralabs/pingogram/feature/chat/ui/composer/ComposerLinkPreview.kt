@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.composer
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.Outcome
@@ -30,6 +31,8 @@ import kotlinx.coroutines.launch
  *   with the draft, the message and the edit ([optionsFor]) and survives process death ([savedState]).
  * - **Adopting** ([adopt]): a draft or an edited message brings its own options, and a message its own preview,
  *   which shows at once.
+ * - **Away** ([isAway]): while the text is the attach preview's caption, its options are kept, but nothing is asked
+ *   or shows over the empty field until it is back.
  */
 internal class ComposerLinkPreview(
     private val chatId: Long,
@@ -60,6 +63,23 @@ internal class ComposerLinkPreview(
     private val answers = LinkedHashMap<String, ComposerLinkStrip?>()
     private var request: Job? = null
 
+    /** [isAway] as a state, so that [follow] sees it change. */
+    private val away = mutableStateOf(false)
+
+    /** Whether the text is away as the attach preview's caption, until it is back in the field or gone for good. */
+    var isAway: Boolean
+        get() = away.value
+        set(value) {
+            if (value == away.value) return
+            away.value = value
+            // Back, it is looked at anew, so that its preview shows again; a removed one is so for the link known.
+            if (value) {
+                hide()
+            } else if (!isRemoved) {
+                isLinkKnown = false
+            }
+        }
+
     /** Whether the user may add link previews in this chat; null until the chat said. */
     private val allowed = MutableStateFlow<Boolean?>(null)
 
@@ -72,13 +92,21 @@ internal class ComposerLinkPreview(
             }
         }
         scope.launch {
-            snapshotFlow { text.content }.collectLatest { content ->
-                if (content.text.isBlank()) {
+            snapshotFlow { text.content.takeUnless { isAway } }.collectLatest { content ->
+                when {
+                    content == null -> {
+                        hide()
+                    }
+
                     // An emptied field starts anew; a caption being edited stays one.
-                    adopt(options = null, isCaption = isPaused)
-                } else {
-                    delay(PAUSE_MILLIS)
-                    look(content)
+                    content.text.isBlank() -> {
+                        adopt(options = null, isCaption = isPaused)
+                    }
+
+                    else -> {
+                        delay(PAUSE_MILLIS)
+                        look(content)
+                    }
                 }
             }
         }
@@ -95,6 +123,7 @@ internal class ComposerLinkPreview(
         isCaption: Boolean = false,
     ) {
         request?.cancel()
+        away.value = false
         this.options = options
         link = null
         isLinkKnown = false

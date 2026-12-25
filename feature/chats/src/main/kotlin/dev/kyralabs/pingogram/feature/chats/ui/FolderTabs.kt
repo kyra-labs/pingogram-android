@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.DropdownMenuItem
@@ -23,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
@@ -48,7 +46,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
+import dev.kyralabs.pingogram.core.ui.component.BadgedTabIcon
+import dev.kyralabs.pingogram.core.ui.component.TabButton
 import dev.kyralabs.pingogram.core.ui.component.folderIconDrawable
+import dev.kyralabs.pingogram.core.ui.component.growWhenPressed
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -66,7 +67,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * The folder tabs (`REQUIREMENTS.md` FR-L3, `docs/DESIGN_SYSTEM.md` §6, §13.3; owner decision 2026-11-13): one floating
  * bar over the top of the chat list's sheet, a full pill on `surfaceContainerHigh` with the floating navigation bar's
  * elevation, as wide as its chips and never wider than the sheet. Inside it "All chats" and the user's folders, each
- * with the number of its unread unmuted chats: [ToggleButton] chips in a [ButtonGroup] that scrolls sideways, whatever
+ * with the number of its unread unmuted chats: [TabButton] chips in a [ButtonGroup] that scrolls sideways, whatever
  * their number, fading at the bar's edges, `spacing.extraSmall` around them.
  *
  * A long press on a tab (or a right click) opens its menu below it ([FolderTabMenuAnchor]): "Edit folder" ("Edit
@@ -139,10 +140,10 @@ internal fun FolderTabs(
 }
 
 /**
- * The tabs as a [ButtonGroup] of chips with Material 3 Expressive's press physics: a pressed button grows and
- * squeezes its neighbours (`animateWidth`, on the motion scheme's fast spatial spring), and the chips' shapes morph
- * on press and to a pill when checked ([chipShapes]). The selected folder's label is `labelLargeEmphasized`, the
- * others `labelLarge`.
+ * The tabs as a [ButtonGroup] of chips with Material 3 Expressive's press physics: a pressed button grows into its
+ * neighbours' padding, never their names or counts ([growWhenPressed], on the motion scheme's fast spatial spring),
+ * and the chips' shapes morph on press and to a pill when checked ([chipShapes]). The selected folder's label is
+ * `labelLargeEmphasized`, the others `labelLarge`.
  *
  * In a horizontal scroll the group is measured with an unbounded width, so every button fits: its overflow menu,
  * which would hide folders and their unread counts, never shows (material3 1.5.0-beta01 overflows only past the
@@ -201,7 +202,7 @@ private fun FolderButtonGroup(
                         interactionSource = interactionSource,
                         modifier =
                             Modifier
-                                .animateWidth(interactionSource)
+                                .growWhenPressed(this@ButtonGroup, interactionSource)
                                 .onPlaced { scroll.buttonBounds[index] = it.boundsInParent() }
                                 .tabMenu(tabMenu, tab, index),
                     )
@@ -264,7 +265,7 @@ private fun FolderButton(
  * label, its icon before its label, or its icon alone, and its unread count in a badge unless "Unread counters" is off
  * ([ChatSwipes.folderCounters]). With icons alone the selected
  * tab still shows its name, as a tab's long press opens its menu rather than a tooltip, and the others carry their
- * count on the icon ([BadgedBox]); screen readers hear every tab's name ([FolderButton]).
+ * count on the icon ([BadgedTabIcon]); screen readers hear every tab's name ([FolderButton]).
  */
 @Suppress("LongParameterList") // The tab, its label and state, and the group's shapes, colors and interactions.
 @Composable
@@ -281,7 +282,7 @@ private fun FolderToggleButton(
     val swipes = LocalChatSwipes.current
     val style = swipes.folderTabStyle
     val unread = tab.shownUnreadCount(swipes)
-    ToggleButton(
+    TabButton(
         checked = selected,
         onCheckedChange = { onSelect(tab.folderId) },
         enabled = enabled,
@@ -295,7 +296,7 @@ private fun FolderToggleButton(
             if (showsLabel) {
                 TabIcon(tab)
             } else {
-                BadgedBox(badge = { TabBadge(unread, badge.first, badge.second, inline = false) }) { TabIcon(tab) }
+                BadgedTabIcon(badge = { TabBadge(unread, badge.first, badge.second, inline = false) }) { TabIcon(tab) }
             }
         }
         if (showsLabel) {
