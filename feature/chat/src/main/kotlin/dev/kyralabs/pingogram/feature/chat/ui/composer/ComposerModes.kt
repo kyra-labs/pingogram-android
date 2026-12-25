@@ -2,11 +2,13 @@ package dev.kyralabs.pingogram.feature.chat.ui.composer
 
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreview
 import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.TextQuote
+import kotlinx.collections.immutable.toImmutableList
 
 /** What the composer does besides writing a new message (`REQUIREMENTS.md` FR-C5, FR-C6). */
 internal sealed interface ComposerMode {
@@ -141,6 +143,14 @@ internal val Message.editableText: FormattedText get() = textOrCaption.withSende
 internal val Message.linkPreviewOptions: LinkPreviewOptions?
     get() = (content as? MessageContent.Text)?.linkPreviewOptions
 
+/** These options with the preview removed or not ([isRemoved]); null for Telegram's default. */
+internal fun LinkPreviewOptions?.removed(isRemoved: Boolean): LinkPreviewOptions? =
+    (this ?: LinkPreviewOptions()).copy(isDisabled = isRemoved).takeUnless { it == LinkPreviewOptions() }
+
+/** The link preview a text message shows; null without one, and for other messages. */
+internal val Message.linkPreview: LinkPreview?
+    get() = (content as? MessageContent.Text)?.linkPreview
+
 /**
  * Where [this] message's media can be replaced from while it is edited, if TDLib allows it ([canEditMedia]): photos,
  * videos and GIFs from the Photo Picker, files and songs from the file picker; null for anything else.
@@ -223,3 +233,23 @@ private const val KEY_EDIT_REPLACE = "chat.composerEditReplace"
 private const val KEY_STASH_TEXT = "chat.composerStashText"
 private const val KEY_STASH_ENTITIES = "chat.composerStashEntities"
 private const val KEY_STASH_REPLY = "chat.composerStashReplyTo"
+
+/** This text, a line break, then [next], whose formatting moves along: shared text after what a field holds. */
+internal fun FormattedText.followedBy(next: FormattedText): FormattedText {
+    val offset = text.length + 1
+    val moved = next.entities.map { it.copy(offset = it.offset + offset) }
+    return FormattedText("$text\n${next.text}", (entities + moved).toImmutableList())
+}
+
+/**
+ * An edit left for the replacement of its message's media ([ChatComposer.takeMediaEdit]): the [editing] mode, its text
+ * as the new [caption] (above the media if [showCaptionAboveMedia], as the message had it), and what the composer was
+ * given back ([restoredMode], [restoredText]), which [ChatComposer.restoreMediaEdit] checks.
+ */
+internal class MediaEdit(
+    val editing: ComposerMode.Editing,
+    val caption: FormattedText,
+    val showCaptionAboveMedia: Boolean,
+    val restoredMode: ComposerMode,
+    val restoredText: FormattedText,
+)

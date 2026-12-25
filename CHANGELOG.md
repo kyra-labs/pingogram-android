@@ -9,6 +9,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+
+- A preview of the first link you write now shows above the message field while you type. Its close
+  button sends the message without the preview.
+
 ## [2.9.0] - 2026-12-25
 
 ### Added

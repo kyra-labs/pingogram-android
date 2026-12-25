@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachPreview
 import dev.kyralabs.pingogram.feature.chat.ui.attach.attachOptions
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerBar
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerLinkStrip
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.composerState
 import dev.kyralabs.pingogram.feature.chat.ui.thread.composer
@@ -83,7 +84,7 @@ internal class ChatStateMapper(
             unreadMentionCount = chat.unreadMentionCount,
             showsUpdateLink = !appInfo.isFromAppStore,
             typing = if (chat.isGroup) typingBubble(chatSources.actions, people, header) else null,
-            composer = if (canWrite) composer.withBar(bar, options, premium) else composer,
+            composer = if (canWrite) composer.withBar(bar, options, premium, overlays.linkStrip) else composer,
             // A message deleted meanwhile takes its sheet with it.
             messageActions = overlays.sheet?.takeIf { history.messages.findById(it.messageId) != null },
             deleteDialog = overlays.deleteDialog,
@@ -151,14 +152,19 @@ internal class ChatStateMapper(
     }
 }
 
-/** The composer with [bar], and the [attachOptions] of the chat unless it edits: an edit sends no attachments. */
+/**
+ * The composer with [bar] and [linkPreview], and the [attachOptions] of the chat unless it edits: an edit sends no
+ * attachments.
+ */
 private fun ComposerUiState.Available.withBar(
     bar: ComposerBar?,
     attachOptions: ImmutableList<AttachOption>,
     canRepeat: Boolean,
+    linkPreview: ComposerLinkStrip? = null,
 ): ComposerUiState.Available =
     copy(
         bar = bar,
+        linkPreview = linkPreview,
         attachOptions = if (bar is ComposerBar.Edit) persistentListOf() else attachOptions,
         // A Telegram Premium subscriber may repeat what they schedule; an edit schedules nothing.
         canRepeat = canRepeat && canSchedule && bar !is ComposerBar.Edit,

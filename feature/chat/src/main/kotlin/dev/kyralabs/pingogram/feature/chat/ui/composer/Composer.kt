@@ -151,6 +151,7 @@ internal fun ChatBottomBar(
     onShowBarMessage: (messageId: Long) -> Unit = {},
     onCloseBar: () -> Unit = {},
     onReplaceMedia: () -> Unit = {},
+    onRemoveLinkPreview: () -> Unit = {},
     onAttach: () -> Unit = {},
     recording: VoiceRecordingUiState? = null,
     onVoiceEvent: (VoiceEvent) -> Unit = {},
@@ -272,7 +273,10 @@ internal fun ChatBottomBar(
                                     botKeyboard = botKeyboard,
                                     onPasteFiles = onPasteFiles,
                                     onKeyboardFiles = onKeyboardFiles,
-                                    strip = { BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia) },
+                                    strip = {
+                                        BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
+                                        LinkStripArea(shown.linkPreview, onRemoveLinkPreview)
+                                    },
                                 )
                             }
                             // A GIF from the panel takes the field's text as its caption, where the GIF tab's bar says.

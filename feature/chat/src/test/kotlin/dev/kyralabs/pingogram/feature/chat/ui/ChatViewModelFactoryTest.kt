@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.testing.FakeDeviceLanguageDetector
 import dev.kyralabs.pingogram.core.testing.FakeDeviceLocationRepository
 import dev.kyralabs.pingogram.core.testing.FakeDeviceTextFinder
 import dev.kyralabs.pingogram.core.testing.FakeDirectMessagesTopicRepository
+import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewRepository
 import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeSavedMessagesTopicRepository
 import dev.kyralabs.pingogram.core.testing.FakeShownChatListRepository
@@ -137,12 +138,12 @@ class ChatViewModelFactoryTest : ChatViewModelHarness() {
                 places = ChatPlaces(),
                 textFinder = FakeDeviceTextFinder(),
                 unsent = UnsentAttachments(),
+                linkPreviews = FakeLinkPreviewRepository(),
                 typingStatus = FakeTypingStatusRepository(),
                 applicationScope = backgroundScope,
             )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-        runCurrent()
-        return viewModel
+        return viewModel.also { runCurrent() }
     }
 
     private fun slashSources() =
