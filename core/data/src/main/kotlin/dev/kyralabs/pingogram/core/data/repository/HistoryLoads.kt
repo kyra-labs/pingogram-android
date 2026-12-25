@@ -8,15 +8,19 @@ import dev.kyralabs.pingogram.core.data.repository.HistoryPage.Kind
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Runs the loads of [TdlibMessageRepository] on the windows of [store]: one load of a history at a time ([chatLocks]),
@@ -27,6 +31,9 @@ import java.util.concurrent.atomic.AtomicLong
  * tapped, not each in between. One that runs still ends up in the window, as TDLib could not cancel the request anyway;
  * only a prefetch's ([load] with `cancellable`) stops then, unless another caller had joined it: the window then stays
  * as it was.
+ *
+ * A load that hangs, as on a proxy that swallows an answer, holds up nobody who asks for one after [LATE_AFTER]: it
+ * stops, whatever TDLib answers it later, and the new load, which asks TDLib anew, ends the wait for its callers too.
  */
 internal class HistoryLoads(
     private val store: UpdateStore<HistoryCache>,
@@ -53,25 +60,44 @@ internal class HistoryLoads(
         cancellable: Boolean = false,
         fetch: suspend (HistoryWindow) -> Outcome<HistoryPage?>,
     ): Outcome<Unit> {
-        val running = join(key, cancellable, fetch)
+        val late = takeLate(key.history)
+        // The callers of the late one, who wait for this one from now on, count as one that never leaves.
+        val running = join(key, cancellable, callers = if (late == null) 1 else 2, fetch)
         running.load.start()
+        late?.load?.cancel(Passed(running))
         return try {
-            running.load.await()
+            running.outcome()
         } finally {
             leave(key, running)
         }
     }
 
-    /** Load [key] running or waiting, or a new one, with one caller more; never one that [leave] stops. */
+    /** What this load ends in, or the one that passed it. */
+    private suspend fun Running.outcome(): Outcome<Unit> =
+        try {
+            load.await()
+        } catch (passed: Passed) {
+            passed.by.outcome()
+        }
+
+    /** The load of [history] that hangs, if any, out of [loads], so whoever asks now does not join it. */
+    private fun takeLate(history: HistoryKey): Running? =
+        loads.entries
+            .firstOrNull { (key, running) -> key.history == history && running.isLate }
+            ?.takeIf { (key, running) -> loads.remove(key, running) }
+            ?.value
+
+    /** Load [key] running or waiting, or a new one, with [callers] more; never one that [leave] stops. */
     private fun join(
         key: LoadKey,
         cancellable: Boolean,
+        callers: Int,
         fetch: suspend (HistoryWindow) -> Outcome<HistoryPage?>,
     ): Running =
         checkNotNull(
             loads.compute(key) { _, current ->
                 (current ?: newLoad(key, fetch)).also { running ->
-                    running.callers++
+                    running.callers += callers
                     if (!cancellable) running.joined = true
                 }
             },
@@ -106,7 +132,12 @@ internal class HistoryLoads(
                 try {
                     chatLocks.computeIfAbsent(key.history) { Mutex() }.withLock {
                         running.started = true
-                        loadPage(key.history, fetch)
+                        val timer =
+                            launch {
+                                delay(LATE_AFTER)
+                                running.isLate = true
+                            }
+                        loadPage(key.history, fetch).also { timer.cancel() }
                     }
                 } finally {
                     // Unless a newer load took its place after this one was stopped.
@@ -149,6 +180,23 @@ internal class HistoryLoads(
         /** Whether its turn has come: until then it has sent nothing. */
         @Volatile
         var started = false
+
+        /** Whether TDLib has not answered it for [LATE_AFTER]. */
+        @Volatile
+        var isLate = false
+    }
+
+    /** Stops a late load: those who wait for it wait for [by] instead. */
+    private class Passed(
+        val by: Running,
+    ) : CancellationException("Another load took its turn")
+
+    private companion object {
+        /**
+         * How long a load has its history to itself: a little less than the ten seconds or so after which someone gives
+         * up on a conversation that loads, and opens it again.
+         */
+        val LATE_AFTER = 8.seconds
     }
 }
 

@@ -42,6 +42,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   is showing.
 - A chat no longer keeps loading forever when you open it or come back to it after a while, from another app or another
   chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
+- When a chat's messages don't load because the connection is stuck, opening the chat again asks for them anew instead of
+  waiting for the old request.
 
 ## [2.9.0] - 2026-12-25
 

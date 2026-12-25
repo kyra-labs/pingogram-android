@@ -253,6 +253,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   the conversation joins, history only (no `openChat`, no `viewMessages`), its local reads continued until about a
   screenful (20 messages) since TDLib's first local answer often holds one. Only it stops half-way when its caller
   leaves; any other load runs to its end once its turn has come, and not at all if every caller left before that.
+  A load that TDLib has not answered for 8 s (`HistoryLoads`' `LATE_AFTER`) is joined no more and holds up no other one:
+  whoever asks then, with "Try again" or by opening the chat anew, sends a new request, and the old one stops.
   With one pane the tap pushes the conversation once that page is ready, or after `CHAT_PREFETCH_TIMEOUT` (150 ms),
   so its messages compose before the slide; beside the list it opens at once. A conversation whose messages were not
   in memory as it opened (the timeout, a notification, a link) shows them once its enter has settled, over the list its
