@@ -12,6 +12,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -71,6 +72,10 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ai.LocalAiEditor
+import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachMenuArea
+import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachMenuState
+import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
+import dev.kyralabs.pingogram.feature.chat.ui.attach.rememberAttachMenuState
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotMenuButton
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotStartButton
 import dev.kyralabs.pingogram.feature.chat.ui.bot.CommandSuggestions
@@ -116,7 +121,8 @@ import java.time.Instant
  * field has the focus; [focus] asks the field for the focus when the user starts a reply or an edit. The strip shows
  * its message through [onShowBarMessage] and ends the reply or edit through [onCloseBar]; its "Replace", while editing
  * a message whose media can be replaced, goes to [onReplaceMedia]. The attach button, where the chat takes attachments
- * and the composer does not edit, opens the attach menu through [onAttach]. The microphone in the send button's place
+ * and the composer does not edit, opens the attach menu in the bar ([AttachMenuArea], [attachMenu]), whose choice goes
+ * to [onAttachPick]; it and the panel below take each other's place. The microphone in the send button's place
  * records voice messages ([recording], the one in progress; what the user does goes to [onVoiceEvent]), or round video
  * messages once a tap switched it ([recordMode], `docs/adr/0032-round-video-messages.md`; switching and flipping the
  * camera go to [onVideoNoteEvent]). Where the user can choose who they send as, that sender's avatar comes first and
@@ -152,7 +158,8 @@ internal fun ChatBottomBar(
     onCloseBar: () -> Unit = {},
     onReplaceMedia: () -> Unit = {},
     onRemoveLinkPreview: () -> Unit = {},
-    onAttach: () -> Unit = {},
+    attachMenu: AttachMenuState = rememberAttachMenuState(),
+    onAttachPick: (AttachOption) -> Unit = {},
     recording: VoiceRecordingUiState? = null,
     onVoiceEvent: (VoiceEvent) -> Unit = {},
     recordMode: RecordModeUiState = RecordModeUiState(),
@@ -228,7 +235,8 @@ internal fun ChatBottomBar(
                         // results.
                         val usable = shown.bar !is ComposerBar.Edit && inline.state == null
                         val notRecording = recording == null
-                        val botKeyboard = composerBotKeyboard(panelState, bots.reply, usable, enabled = notRecording)
+                        val botKeyboard =
+                            composerBotKeyboard(panelState, bots.reply, usable, notRecording) { attachMenu.isOpen }
                         Column(
                             Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                         ) {
@@ -259,7 +267,7 @@ internal fun ChatBottomBar(
                                     onSend,
                                     onFocusChanged,
                                     focus,
-                                    onAttach,
+                                    attachMenu,
                                     VoiceInput(recording, onVoiceEvent, drag, recordMode, onVideoNoteEvent),
                                     panelState,
                                     now,
@@ -273,9 +281,10 @@ internal fun ChatBottomBar(
                                     botKeyboard = botKeyboard,
                                     onPasteFiles = onPasteFiles,
                                     onKeyboardFiles = onKeyboardFiles,
-                                    strip = {
+                                    top = {
                                         BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
                                         LinkStripArea(shown.linkPreview, onRemoveLinkPreview)
+                                        AttachMenuArea(attachMenu, shown.attachOptions, onAttachPick)
                                     },
                                 )
                             }
@@ -331,20 +340,19 @@ private fun UnavailableLabel(reason: UiText) {
 }
 
 /**
- * The composer (`docs/DESIGN_SYSTEM.md` §6 Composer): one floating bar ([ComposerBarWithStrip]) with the [strip] of
- * the message it replies to or edits and, in a row under it, everything else: the send-as avatar ([SendAsButton])
- * where the user can choose who they send as ([onSendAs]), the emoji button ([PanelButton]), the text field
- * ([ComposerField], which grows to six lines and then scrolls), the bots' and the attach button
- * ([PillTrailingButtons]) and one round button: the microphone ([RecordButton]) while the field is empty and, once
- * there is something to send, send ([SendButton], a long press for its other ways to send), one morphing into the
- * other; while editing, a check ([SaveEditButton]) in its place, also for an emptied caption, and no attach button.
+ * The composer (`docs/DESIGN_SYSTEM.md` §6 Composer): one floating bar ([ComposerBarWithTop]) with the strip of the
+ * message it replies to or edits and the attach menu at its [top] and, in a row under them, everything else: the
+ * send-as avatar ([SendAsButton]) where the user can choose who they send as ([onSendAs]), the emoji button
+ * ([PanelButton]), the text field ([ComposerField], which grows to six lines and then scrolls), the bots' and the
+ * attach button ([PillTrailingButtons]) and one round button: the microphone ([RecordButton]) while the field is empty
+ * and, once there is something to send, send ([SendButton], a long press for its other ways to send), one morphing into
+ * the other; while editing, a check ([SaveEditButton]) in its place, also for an emptied caption, and no attach button.
  * Formatting comes from the selection menu ([formattingItems]) and Ctrl shortcuts, a link from [LinkDialog], a time
- * from [ScheduleDialog]. Sending and saving confirm with a haptic (`HapticFeedbackType.Confirm`).
- * [focus] moves the focus to the text field. While it records, [RecordingBar] takes the place of all but the round
- * button. The bot button opens the bots' commands or menu ([bots]); [onFieldKey] sees the field's keys first, for the
- * command suggestions.
+ * from [ScheduleDialog]. Sending and saving confirm with a haptic (`HapticFeedbackType.Confirm`). [focus] moves the
+ * focus to the text field. While it records, [RecordingBar] takes the place of all but the round button. The bot button
+ * opens the bots' commands or menu ([bots]); [onFieldKey] sees the field's keys first, for the command suggestions.
  */
-@Suppress("LongParameterList") // Its state and text, where sends and the focus go, the attach button and the strip.
+@Suppress("LongParameterList") // Its state and text, where sends and the focus go, the attach menu and the top.
 @Composable
 private fun Composer(
     composer: ComposerUiState.Available,
@@ -352,7 +360,7 @@ private fun Composer(
     onSend: (SendOptions) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
     focus: ComposerFocusState,
-    onAttach: () -> Unit,
+    attachMenu: AttachMenuState,
     voice: VoiceInput,
     panel: ComposerPanelState,
     now: () -> Instant = Instant::now,
@@ -363,7 +371,7 @@ private fun Composer(
     botKeyboard: BotKeyboardInput? = null,
     onPasteFiles: (uris: List<String>, isMedia: Boolean) -> Unit = { _, _ -> },
     onKeyboardFiles: (ChatEvent.KeyboardFiles) -> Unit = {},
-    strip: @Composable () -> Unit = {},
+    top: @Composable ColumnScope.() -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     val edit = composer.bar as? ComposerBar.Edit
@@ -379,7 +387,7 @@ private fun Composer(
     // Read by the pill and the button only, so the first letter typed recomposes them and not this row.
     val canSend = remember(text) { derivedStateOf { !text.isBlank } }
     val focusRequester = rememberFocusRequester(focus)
-    ComposerBarWithStrip(strip) {
+    ComposerBarWithTop(top) {
         // The field with its buttons and the recording crossfade in place as one starts and ends.
         StateCrossfade(
             targetState = voice.recording,
@@ -398,7 +406,7 @@ private fun Composer(
                         onSend = { send(SendOptions()) },
                         onLink = { linking = it },
                         onFocusChanged = onFocusChanged,
-                        onAttach = onAttach,
+                        attachMenu = attachMenu,
                         panel = panel,
                         focusRequester = focusRequester,
                         canSend = canSend,
@@ -493,7 +501,7 @@ private fun RowScope.ComposerPill(
     onSend: () -> Unit,
     onLink: (TextRange) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
-    onAttach: () -> Unit,
+    attachMenu: AttachMenuState,
     panel: ComposerPanelState,
     focusRequester: FocusRequester,
     canSend: State<Boolean>,
@@ -505,8 +513,10 @@ private fun RowScope.ComposerPill(
     onKeyboardFiles: (ChatEvent.KeyboardFiles) -> Unit = {},
 ) {
     val keyboardToggle: (@Composable () -> Unit)? =
-        botKeyboard?.keyboard?.let { { BotKeyboardToggle(panel, it, botKeyboard.state, focusRequester) } }
-    PanelButton(panel, focusRequester)
+        botKeyboard?.keyboard?.let {
+            { BotKeyboardToggle(panel, it, botKeyboard.state, focusRequester, onOpen = { attachMenu.close() }) }
+        }
+    PanelButton(panel, focusRequester, onOpen = { attachMenu.close() })
     ComposerField(
         text = text,
         onSend = onSend,
@@ -529,7 +539,10 @@ private fun RowScope.ComposerPill(
         onAiEdit = LocalAiEditor.current?.let { open -> { open(text.content) } },
         onSnippets = bots.onOpenSnippets.takeIf { composer.hasSnippets },
     )
-    PillTrailingButtons(composer, canSend, onAttach, bots.onMenu, keyboardToggle)
+    // An open menu keeps its button, which closes it, also once there is text.
+    PillTrailingButtons(composer, { !canSend.value || attachMenu.isOpen }, bots.onMenu, keyboardToggle) {
+        AttachButton(attachMenu, panel)
+    }
 }
 
 /**

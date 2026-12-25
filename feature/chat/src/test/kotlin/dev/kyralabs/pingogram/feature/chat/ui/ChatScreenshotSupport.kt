@@ -8,11 +8,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.ui.illustration.LocalIllustrationStill
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
+import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
+import dev.kyralabs.pingogram.core.ui.wallpaper.ConversationWallpaper
+import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
 import org.junit.rules.ExternalResource
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -102,6 +110,26 @@ fun ScreenshotTheme(
         CompositionLocalProvider(
             LocalLayoutDirection provides variant.layoutDirection,
             LocalIllustrationStill provides true,
+            content = content,
+        )
+    }
+}
+
+/** A warm gradient, whose colors a chat over it takes. */
+val WARM_FILL = Wallpaper.Fill(1, persistentListOf(0xB4744B, 0xE8C9A0), rotationDegrees = 45)
+
+/** The chat over [wallpaper], in its colors; [content] as it is without one. */
+@Composable
+fun OnWallpaper(
+    wallpaper: Wallpaper?,
+    content: @Composable () -> Unit,
+) {
+    if (wallpaper == null) return content()
+    val conversation = ConversationWallpaper(account = AccountWallpapers(light = wallpaper, dark = wallpaper))
+    CompositionLocalProvider(LocalConversationWallpaper provides conversation) {
+        WallpaperColorsTheme(
+            seed = conversation.forTheme(isDarkTheme()).seed,
+            dispatcher = Dispatchers.Unconfined,
             content = content,
         )
     }

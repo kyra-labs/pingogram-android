@@ -30,13 +30,11 @@ import androidx.compose.runtime.IntState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import dev.kyralabs.pingogram.core.common.result.DomainError
@@ -62,8 +60,11 @@ import dev.kyralabs.pingogram.core.ui.trace.tracedMeasure
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaViewport
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachInputs
-import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
+import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachMenuEffects
+import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachMenuState
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachSheets
+import dev.kyralabs.pingogram.feature.chat.ui.attach.closesAttachMenu
+import dev.kyralabs.pingogram.feature.chat.ui.attach.rememberAttachMenuState
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotIntroArea
 import dev.kyralabs.pingogram.feature.chat.ui.bot.CommandSuggestions
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotReplyUiState
@@ -99,7 +100,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.translation.TranslateBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.translation.holdPlace
 import dev.kyralabs.pingogram.feature.chat.ui.translation.rememberEntryIndex
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.RoundVideoPreview
-import dev.kyralabs.pingogram.feature.chat.ui.videonote.VideoNotePermissionSheet
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordModeUiState
 import dev.kyralabs.pingogram.feature.chat.ui.voice.VoiceRecordingUiState
 import dev.kyralabs.pingogram.feature.chat.ui.voice.voiceEvents
@@ -149,9 +149,10 @@ import kotlinx.collections.immutable.toImmutableList
  *   conversation ([MessageActionsMenu], [lift]); screen readers and short windows get them in a sheet
  *   ([MessageActionsBottomSheet]). Deleting asks first ([DeleteMessagesAlert]); tapping a bubble's reaction chip
  *   toggles the user's reaction; swiping a bubble toward the end replies to it ([swipeToReply]).
- * - **Attach menu**: the composer's attach button opens it, with what [attach] gives; picked photos, videos and
- *   files show in their preview, a new poll in its form ([AttachSheets]). Sending them now scrolls to the newest
- *   message, as sending a text does. Bubbles being sent show their uploads ([ChatUiState.transfers]).
+ * - **Attach menu**: the composer's attach button opens it inside the bar, with what [attach] gives; back, Esc, a
+ *   swipe down on it, and a tap or scroll on the messages close it ([AttachMenuEffects], [closesAttachMenu]). Picked
+ *   photos, videos and files show in their preview, a new poll in its form ([AttachSheets]). Sending them now scrolls
+ *   to the newest message, as sending a text does. Bubbles being sent show their uploads ([ChatUiState.transfers]).
  * - **Selection mode** ([ChatUiState.selection]): the top bar shows how many messages are selected with a close
  *   button, the bubbles a check, and the selection toolbar ([SelectionBottomBar]) takes the composer's place, which
  *   leaves with the keyboard. Back (predictive, the toolbar following the gesture) and the close button leave it.
@@ -205,6 +206,7 @@ internal fun ChatScreen(
     composerText: ComposerText = remember { ComposerText() },
     composerFocus: ComposerFocusState = rememberComposerFocusState(),
     attach: AttachInputs = remember { AttachInputs() },
+    attachMenu: AttachMenuState = rememberAttachMenuState(),
     recording: VoiceRecordingUiState? = null,
     reportComment: TextFieldState = remember { TextFieldState() },
     emojiPanel: EmojiPanelUiState = EmojiPanelUiState(),
@@ -230,11 +232,10 @@ internal fun ChatScreen(
     val selectionBack = rememberSelectionBack(enabled = state.selection != null) { onEvent(SelectionEvent.Clear) }
     val showJump by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     val scrollToNewest = rememberJumpToNewest(listState, state.content, onEvent)
-    var attachMenuOpen by rememberSaveable { mutableStateOf(false) }
     val scrollToSent = rememberScrollingToSent(state.content, scrollToNewest)
     val bubbleResources = rememberChatBubbleResources(state, jumpState, lift, onEvent)
     val lifted = liftedBubble(state.messageActions, (state.content as? ChatContent.Content)?.items, lift)
-    Box(modifier.conversationKeys(state, searching = search != null, onEvent)) {
+    Box(modifier.conversationKeys(state, searching = search != null, attachMenu, onEvent)) {
         PausedUnderMenu(lift) {
             ChatScaffold(
                 state = state,
@@ -269,13 +270,15 @@ internal fun ChatScreen(
                         commandSuggestions = commandSuggestions,
                         inlineResults = inlineResults,
                         botReply = botReply,
-                        hasCamera = attach.hasCamera,
-                    ) { option -> if (option == null) attachMenuOpen = true else attach.onPick(option) }
+                        attach = attach,
+                        attachMenu = attachMenu,
+                    )
                 },
                 onOpenScheduledMessages = onOpenScheduledMessages,
                 welcome = welcome,
                 onWelcomeEvent = onWelcomeEvent,
-                jumpButton = { JumpButtonSlot(state.content, showJump, state, scrollToNewest, onEvent) },
+                attachMenu = attachMenu,
+                jumpButton = { JumpButtonSlot(state.content, showJump, state, scrollToNewest, onEvent, attachMenu) },
                 modifier = Modifier.fillMaxSize().blurBehindMenu(lift, MaterialTheme.sizes.messageMenuBlur),
                 // Over the messages, above the composer, while a video message records.
                 overlay = { RoundVideoPreview(recording, videoNotePreview) },
@@ -283,15 +286,15 @@ internal fun ChatScreen(
         }
         ConversationMenus(state, lifted, lift, bubbleResources, onEvent)
     }
-    ChatSheets(state, onEvent, reportComment, actionsInSheet = lifted == null)
-    recordMode.rationale?.let { VideoNotePermissionSheet(it, onEvent) }
-    AttachSheets(state, attach, attachMenuOpen, onCloseMenu = { attachMenuOpen = false }, onEvent, scrollToSent)
+    ChatSheets(state, onEvent, reportComment, recordMode.rationale, actionsInSheet = lifted == null)
+    AttachSheets(state, attach, onEvent, scrollToSent)
 }
 
 /**
  * The screen's [Scaffold]: the top bar (with the selection's count), the [bottomBar], the [jumpButton] and the
- * snackbars around the messages on their sheet; [modifier] blurs it all behind the floating message menu. Over a
- * Telegram wallpaper ([ConversationBackdropBox]) the wallpaper fills it, blurred behind the top bar.
+ * snackbars around the messages on their sheet; [modifier] blurs it all behind the floating message menu. The
+ * composer's [attachMenu] stays below the top bar, and a tap or scroll on the messages closes it. Over a Telegram
+ * wallpaper ([ConversationBackdropBox]) the wallpaper fills it, blurred behind the top bar.
  */
 @Suppress("LongParameterList") // The state, back, list, snackbars, what the bubbles share, search, connection, slots.
 @Composable
@@ -310,6 +313,7 @@ private fun ChatScaffold(
     topicAction: BarAction?,
     connection: ConnectionStatus,
     nextChannel: NextChannel?,
+    attachMenu: AttachMenuState,
     bottomBar: @Composable () -> Unit,
     jumpButton: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -327,7 +331,7 @@ private fun ChatScaffold(
             topBar = {
                 tracedDisposal("chat.topBars.dispose") {
                     ConversationBarSlot { barColor ->
-                        Column {
+                        Column(Modifier.onSizeChanged { attachMenu.topBarHeight = it.height }) {
                             SearchTopBarSlot(
                                 searching = search != null && selection == null,
                                 query = searchQuery,
@@ -368,7 +372,7 @@ private fun ChatScaffold(
         ) { innerPadding ->
             // The messages' sheet on the conversation's wallpaper, which shows blurred around it over a Telegram one.
             ConversationSheet(innerPadding, Modifier.consumeWindowInsets(innerPadding)) { padding ->
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().closesAttachMenu(attachMenu)) {
                     // The search the top bar's More options opens, outside search and selection mode.
                     val onSearch = { onEvent(ChatSearchEvent.Open) }.takeIf { search == null && selection == null }
                     MessagesArea(state, onEvent, listState, bubbleResources, padding, nextChannel, onSearch, overlay) {
@@ -384,9 +388,9 @@ private fun ChatScaffold(
  * The bottom of the screen: the composer ([ChatBottomBar]), or in selection mode the selection toolbar in its place
  * ([SelectionBottomBar]), which shrinks with the predictive back gesture's [selectionBack]. Sending reports through
  * [onSent], except an edit, whose message stays where it is; so does sending the voice message being [recording].
- * [onAttach] gets the option the composer's gallery button picks at once, or null for its "+", the attach menu. A
- * command sent from the [commandSuggestions] reports through [onSent] too, and so do a result of the
- * [inlineResults] and a button of the bot's keyboard ([botReply]) that sends its text.
+ * The option picked in the composer's [attachMenu] goes to [attach]. A command sent from the [commandSuggestions]
+ * reports through [onSent] too, and so do a result of the [inlineResults] and a button of the bot's keyboard
+ * ([botReply]) that sends its text.
  */
 @Suppress("LongParameterList") // The state, search, the recording, the composer's text and focus, the panel, buttons.
 @Composable
@@ -406,16 +410,18 @@ private fun ChatScreenBottomBar(
     commandSuggestions: CommandSuggestions?,
     inlineResults: InlineBotUiState?,
     botReply: BotReplyUiState,
-    hasCamera: Boolean,
-    onAttach: (option: AttachOption?) -> Unit,
+    attach: AttachInputs,
+    attachMenu: AttachMenuState,
 ) {
     val composerState = shownComposer(state, known)
-    // The composer's camera button only where the device has a camera, as the attach menu's.
-    val composer = remember(composerState, hasCamera) { composerState.withoutCameraUnless(hasCamera) }
+    // The attach menu's camera only where the device has one.
+    val composer = remember(composerState, attach.hasCamera) { composerState.withoutCameraUnless(attach.hasCamera) }
     val bots = rememberBotInput(commandSuggestions, botReply, onEvent, onSent)
     val inline = rememberInlineInput(inlineResults, composerState, onEvent, onSent)
     // Remembered, so a new state (its first, say) does not compose the composer again for an equal function.
     val voice = remember(onEvent, onSent) { voiceEvents(onEvent, onSent = { onSent(SendOptions()) }) }
+    val writing = state.selection == null && search == null && recording == null
+    AttachMenuEffects(attachMenu, composer, enabled = writing)
     LeaveComposerWhileSelecting(selecting = state.selection != null)
     // Not while selecting: selection mode shows over search, and back leaves it first.
     val searchBack = rememberSearchBack(open = search != null, selecting = state.selection != null, onEvent)
@@ -439,7 +445,8 @@ private fun ChatScreenBottomBar(
                 onCloseBar = { onEvent(if (editing) ChatEvent.CancelEdit else ChatEvent.CancelReply) },
                 onReplaceMedia = { onEvent(ReplyEvent.ReplaceMedia) },
                 onRemoveLinkPreview = { onEvent(ReplyEvent.RemoveLinkPreview) },
-                onAttach = { onAttach(null) },
+                attachMenu = attachMenu,
+                onAttachPick = attach.onPick,
                 recording = recording,
                 onVoiceEvent = voice,
                 recordMode = recordMode,

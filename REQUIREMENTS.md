@@ -147,13 +147,15 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-C4 Must: Photos, albums (grid), videos (inline player), GIFs/animated, stickers (static +
   animated TGS via rlottie or Lottie-compatible renderer), voice (waveform + player),
   documents, locations, contacts, polls, dice, service messages.
-- FR-C5 Must: Composer: multi-line text, formatting menu, attach sheet (gallery via Photo
-  Picker, file, camera, location, contact, poll), voice record (hold), emoji & sticker panel,
-  send-as (channels), silent send, schedule send, reply/edit strip, draft sync. One floating bar over
-  the messages holds the strip, the field and all its buttons, with nothing behind it (owner decision
-  2026-12-24, `docs/DESIGN_SYSTEM.md` §6 "Composer"). A picked photo can be cropped, turned, flipped
-  and drawn on before it is sent or posted to a story (owner decision 2026-12-20,
-  `docs/adr/0054-photo-editor.md`).
+- FR-C5 Must: Composer: multi-line text, formatting menu, attach menu (gallery via Photo
+  Picker, camera, file, location, contact, poll, checklist), voice record (hold), emoji & sticker panel,
+  send-as (channels), silent send, schedule send, reply/edit strip, draft sync. One floating bar over the messages holds
+  the strip, the attach menu, the field and all its buttons, with nothing behind it (owner decision 2026-12-24,
+  `docs/DESIGN_SYSTEM.md` §6 "Composer" and "Attach menu"). A picked photo can be cropped, turned, flipped and drawn on
+  before it is sent or posted to a story (owner decision 2026-12-20, `docs/adr/0054-photo-editor.md`).
+  What a text says about its link preview (removed, above the text, its size) is kept with the draft, and when the
+  message is edited for as long as its link stays in the text; a secret chat gets a preview only where "Link
+  previews in secret chats" allows it.
   Link preview while writing: the bar shows a strip with the preview of the text's first link (a small
   picture, the site, the title), under the reply strip. Telegram's servers make the preview, so it is
   asked for only when the first link changed and typing paused for about 500 ms, one request at a
@@ -162,9 +164,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   never logged. Nothing shows until there is an answer. The strip's close button removes the preview
   and keeps the text, until the first link changes or the field is emptied; it is kept with the draft
   and across process death. Editing a message shows its own preview, and removing it is saved even
-  when the text did not change. What a text says about its link preview (removed, above the text, its
-  size) is kept with the draft, and when the message is edited for as long as its link stays the
-  first in the text (a link named by the sender: anywhere in it).
+  when the text did not change. An edit keeps what the message says about its preview only while its
+  link stays the first in the text (a link named by the sender: anywhere in it).
 - FR-C6 Must: Message actions on long-press, in a menu anchored to the lifted message (a bottom sheet with
   TalkBack or in short windows): reply, copy, forward, edit, pin, delete (for me / for all), select, report,
   save to downloads, react. Forwarding, and sharing into several chats, checks each picked chat's slow mode when

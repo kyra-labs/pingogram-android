@@ -5,6 +5,7 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,19 +80,19 @@ internal fun ComposerBarSurface(
 }
 
 /**
- * The composer's bar ([ComposerBarSurface]), 8 dp from the window's sides: the [strip] of the message it replies to or
- * edits at its top, over the row of its field and buttons ([content]), aligned to its bottom, 8 dp apart and from the
- * bar's edges.
+ * The composer's bar ([ComposerBarSurface]), 8 dp from the window's sides: at its [top] the strip of the message it
+ * replies to or edits and the attach menu, over the row of its field and buttons ([content]), aligned to its bottom,
+ * 8 dp apart and from the bar's edges.
  */
 @Composable
-internal fun ComposerBarWithStrip(
-    strip: @Composable () -> Unit,
+internal fun ComposerBarWithTop(
+    top: @Composable ColumnScope.() -> Unit,
     content: @Composable RowScope.() -> Unit,
 ) {
     val gap = MaterialTheme.spacing.small
     ComposerBarSurface(Modifier.padding(gap)) {
         Column {
-            strip()
+            top()
             Row(Modifier.fillMaxWidth().padding(gap), Arrangement.spacedBy(gap), Alignment.Bottom, content)
         }
     }

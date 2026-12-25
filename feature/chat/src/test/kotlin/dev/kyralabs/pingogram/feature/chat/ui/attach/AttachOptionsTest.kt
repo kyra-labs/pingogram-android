@@ -60,7 +60,7 @@ class AttachOptionsTest {
 
     @Test
     @Config(fontScale = FONT_SCALE_200)
-    fun `the options are tiles of one width in rows centred in the sheet`() {
+    fun `the options are tiles of one width in centred rows`() {
         setOptions()
 
         val tiles = AttachOption.entries.map { bounds(it) }
