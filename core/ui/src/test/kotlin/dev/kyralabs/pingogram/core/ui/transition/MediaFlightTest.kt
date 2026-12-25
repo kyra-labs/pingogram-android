@@ -1,5 +1,7 @@
 package dev.kyralabs.pingogram.core.ui.transition
 
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * A flight opens from its bubble to rest at the viewer within ADR 0053's floor, closes back from wherever the finger
@@ -347,6 +350,31 @@ class MediaFlightTest {
     }
 
     @Test
+    fun `a hard throw let go beside the bubble passes it by no more than a small bounce`() {
+        // Held at twice the bubble's size with its centre 2 px under the bubble's: the way is 2 px, the throw
+        // 3000 px/s.
+        val widths = mutableListOf<Float>()
+        onFrame = { if (flight.frame(into)) widths += into.picture.width }
+
+        val tops = closeTops(MediaFlightHold(Offset(-100f, 2f - TRAVEL), 2f, velocity = Offset(0f, -THROW)))
+
+        val narrowest = BUBBLE.picture.width * (1f - MAX_BOUNCE)
+        assertTrue(widths.min() >= narrowest, "passed the bubble: the narrowest frame is ${widths.min()} px wide")
+        assertEquals(BUBBLE.picture.top, tops.last(), 1f)
+    }
+
+    @Test
+    fun `a throw is limited to the spring's natural frequency, and an ordinary one is far under it`() {
+        val spring = mediaFlightSpec(specs.spatial, TRAVEL) as SpringSpec<Float>
+        // 3000 px/s over a way of some 1500 px is about 2 a second.
+        val ordinary = MediaFlightHold(Offset.Zero, 1f, velocity = Offset(0f, -THROW)).thrownTowards(BUBBLE, VIEWER)
+
+        assertEquals(sqrt(spring.stiffness), maxThrow(spring), 0.001f)
+        assertTrue(-ordinary < maxThrow(spring) / 2, "an ordinary throw of $ordinary is near the limit")
+        assertEquals(Float.MAX_VALUE, maxThrow(tween(durationMillis = 200)))
+    }
+
+    @Test
     fun `a close from a thrown hold with nothing to interrupt lands once and ends idle`() {
         run { flight.open(::bubble, ::viewer, specs) }
         flight.hold = MediaFlightHold(Offset(0f, 120f), 0.9f, scrim = HELD_SCRIM, velocity = Offset(0f, -THROW))
@@ -542,6 +570,7 @@ class MediaFlightTest {
         const val INTERRUPT_AT_FRAME = 6
         const val THROW = 3000f
         const val THROWN_FRAMES = 3
+        const val MAX_BOUNCE = 0.1f
         const val HELD_SCRIM = 0.5f
         const val RIDE_DELTA = 0.05f
         const val HALF = 0.5f
