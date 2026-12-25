@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.core.testing
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
@@ -11,14 +10,15 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.toSize
 import java.util.BitSet
 import kotlin.math.abs
 
 /**
  * Checks what a press leaves of a `ButtonGroup`'s other buttons (`docs/DESIGN_SYSTEM.md` §6 "Folder tabs"): in every
  * frame from the touch to the end of the release, each button that is not [pressed] shows its whole content, as large
- * as at rest and with the same pixels, wherever the press moved it; the pressed ones' content keeps its size; and the
- * row starts and ends where it did. For rows whose buttons are all on screen and light, with dark content (the light
+ * as at rest and with the same pixels, wherever the press moved it; the pressed ones grow, their content as large as
+ * before; and the row starts and ends where it did. For rows whose buttons are all on screen and light, with dark content (the light
  * theme), and without a ripple (`LocalRippleConfiguration`), which Android fades in its own time.
  *
  * @param buttons matches every button of the row, in its order.
@@ -29,8 +29,10 @@ fun ComposeTestRule.assertPressKeepsContents(
     vararg pressed: Int,
 ) {
     val rest = looks(buttons)
+    val grown = mutableSetOf<Int>()
     onEachFrameOfPress(buttons, *pressed) { frame ->
         val now = looks(buttons)
+        grown += pressed.filter { now[it].bounds.width > rest[it].bounds.width }
         val what = "Buttons ${pressed.toList()} pressed, frame $frame"
         val row = rest.minOf { it.bounds.left } to rest.maxOf { it.bounds.right }
         val rowNow = now.minOf { it.bounds.left } to now.maxOf { it.bounds.right }
@@ -40,6 +42,7 @@ fun ComposeTestRule.assertPressKeepsContents(
             check(problem == null) { "$what: button $index's content $problem" }
         }
     }
+    check(grown == pressed.toSet()) { "Buttons ${pressed.toSet() - grown} did not grow when pressed" }
 }
 
 /**
@@ -78,14 +81,7 @@ private fun ComposeTestRule.looks(buttons: SemanticsMatcher): List<ButtonLook> {
 }
 
 /** Where the button is, whether or not a scroll cuts it. */
-private fun SemanticsNode.placed(): Rect =
-    Rect(
-        Offset(positionInRoot.x, positionInRoot.y),
-        Offset(
-            positionInRoot.x + size.width,
-            positionInRoot.y + size.height,
-        ),
-    )
+private fun SemanticsNode.placed(): Rect = Rect(positionInRoot, size.toSize())
 
 /** The dark pixels of a button from the first to the last in each direction: its text, icon and badge. */
 private class Content(
@@ -102,10 +98,8 @@ private class Content(
         if (!exact) return sizes.takeIf { abs(width - rest.width) > 1 || abs(height - rest.height) > 1 }
         if (width != rest.width || height != rest.height) return sizes
         val different = (dark.clone() as BitSet).apply { xor(rest.dark) }.cardinality()
-        return "differs in $different of ${rest.dark.cardinality()} px".takeIf {
-            different >
-                rest.dark.cardinality() / EDGE_PIXELS
-        }
+        val all = rest.dark.cardinality()
+        return "differs in $different of $all px".takeIf { different > all / EDGE_PIXELS }
     }
 }
 
