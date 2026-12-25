@@ -646,6 +646,9 @@
     <string name="message_reactions_more">More reactions</string>
     <!-- Screen readers: opens every reaction of a message, as its "+N" badge does. -->
     <string name="message_reactions_all">All reactions</string>
+    <!-- Screen readers: opens a list of every button of a message that has more than their actions menu holds; also the
+         list's title. The buttons are a bot's, a poll's answers, a checklist's tasks and the like. -->
+    <string name="message_all_buttons">All buttons</string>
     <!-- The title of the reactions picker in the message actions sheet. -->
     <string name="reaction_picker_title">Reactions</string>
     <!-- The reactions picker's back button: back to the quick reactions and the message actions. -->
