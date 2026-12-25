@@ -147,12 +147,12 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-C4 Must: Photos, albums (grid), videos (inline player), GIFs/animated, stickers (static +
   animated TGS via rlottie or Lottie-compatible renderer), voice (waveform + player),
   documents, locations, contacts, polls, dice, service messages.
-- FR-C5 Must: Composer: multi-line text, formatting menu, attach sheet (gallery via Photo
-  Picker, file, camera, location, contact, poll), voice record (hold), emoji & sticker panel,
+- FR-C5 Must: Composer: multi-line text, formatting menu, attach menu (gallery via Photo
+  Picker, camera, file, location, contact, poll, checklist), voice record (hold), emoji & sticker panel,
   send-as (channels), silent send, schedule send, reply/edit strip, draft sync. One floating bar over the messages holds
-  the strip, the field and all its buttons, with nothing behind it (owner decision 2026-12-24, `docs/DESIGN_SYSTEM.md` §6
-  "Composer"). A picked photo can be cropped, turned, flipped and drawn on before it is sent or posted to a story
-  (owner decision 2026-12-20, `docs/adr/0054-photo-editor.md`).
+  the strip, the attach menu, the field and all its buttons, with nothing behind it (owner decision 2026-12-24,
+  `docs/DESIGN_SYSTEM.md` §6 "Composer" and "Attach menu"). A picked photo can be cropped, turned, flipped and drawn on
+  before it is sent or posted to a story (owner decision 2026-12-20, `docs/adr/0054-photo-editor.md`).
   What a text says about its link preview (removed, above the text, its size) is kept with the draft, and when the
   message is edited for as long as its link stays in the text; a secret chat gets a preview only where "Link
   previews in secret chats" allows it.

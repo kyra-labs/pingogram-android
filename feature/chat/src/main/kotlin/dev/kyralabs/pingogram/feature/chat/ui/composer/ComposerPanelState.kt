@@ -173,13 +173,14 @@ internal fun rememberComposerPanelState(): ComposerPanelState =
 /**
  * The button before the text field: a filled smiley (Material Symbols "mood") on a 40 dp tonal circle
  * (`secondaryContainer`, owner decision 2026-12-24) in a 48 dp touch target, which opens the panel, hiding the
- * keyboard; while the panel shows, a keyboard that brings the keyboard back and gives the field the focus
- * ([focusRequester]).
+ * keyboard, in the place of an open attach menu ([onOpen]); while the panel shows, a keyboard that brings the keyboard
+ * back and gives the field the focus ([focusRequester]).
  */
 @Composable
 internal fun PanelButton(
     panel: ComposerPanelState,
     focusRequester: FocusRequester,
+    onOpen: () -> Unit,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     FilledTonalIconButton(
@@ -189,6 +190,7 @@ internal fun PanelButton(
                 focusRequester.requestFocus()
                 keyboard?.show()
             } else {
+                onOpen()
                 panel.open()
                 keyboard?.hide()
             }

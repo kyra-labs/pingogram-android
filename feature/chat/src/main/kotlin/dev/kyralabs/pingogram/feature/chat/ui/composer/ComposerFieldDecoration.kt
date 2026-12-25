@@ -13,12 +13,9 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.text.customEmoji
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.composerBarColor
@@ -46,7 +43,8 @@ internal fun fieldDecorator(
 ): TextFieldDecorator {
     val shape = MaterialTheme.shapes.extraLarge
     val spacing = MaterialTheme.spacing
-    val fade = scrollInBar?.let { Modifier.topFade(it, composerBarColor(), spacing.large) } ?: Modifier
+    val fade =
+        scrollInBar?.let { Modifier.edgeFades(it, composerBarColor(), spacing.large, atBottom = false) } ?: Modifier
     val material =
         TextFieldDefaults.decorator(
             state = text.state,
@@ -104,32 +102,6 @@ internal fun fieldDecorator(
         }
     }
 }
-
-/**
- * Fades the text out at its top while lines are scrolled away above it, over [height], growing with the scroll from
- * nothing: [color], the bar's, over the text, which gives the pixels of masking it without a layer. The scroll is read
- * in the draw phase.
- */
-private fun Modifier.topFade(
-    scroll: ScrollState,
-    color: Color,
-    height: Dp,
-): Modifier =
-    drawWithContent {
-        drawContent()
-        val end = height.toPx()
-        val strength = (scroll.value / end).coerceAtMost(1f)
-        if (strength > 0f) {
-            drawRect(
-                brush =
-                    Brush.verticalGradient(
-                        listOf(color.copy(alpha = strength), color.copy(alpha = 0f)),
-                        endY = end,
-                    ),
-                size = size.copy(height = end.coerceAtMost(size.height)),
-            )
-        }
-    }
 
 /** A hint ([text]) drawn after the text of the field whose layout [layout] holds. */
 internal class InlineHintText(

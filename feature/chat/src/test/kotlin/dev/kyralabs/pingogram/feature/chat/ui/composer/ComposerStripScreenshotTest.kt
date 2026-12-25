@@ -1,31 +1,25 @@
 package dev.kyralabs.pingogram.feature.chat.ui.composer
 
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
-import dev.kyralabs.pingogram.core.ui.theme.WallpaperColorsTheme
-import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
-import dev.kyralabs.pingogram.core.ui.wallpaper.ConversationWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.ChatScreen
 import dev.kyralabs.pingogram.feature.chat.ui.ChatUiState
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.chat.ui.FONT_SCALE_200
+import dev.kyralabs.pingogram.feature.chat.ui.OnWallpaper
 import dev.kyralabs.pingogram.feature.chat.ui.ScreenshotTheme
 import dev.kyralabs.pingogram.feature.chat.ui.ScreenshotVariant
+import dev.kyralabs.pingogram.feature.chat.ui.WARM_FILL
 import dev.kyralabs.pingogram.feature.chat.ui.bot.ComposerBotButton
 import dev.kyralabs.pingogram.feature.chat.ui.goldenPath
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ReplyPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.SendAsPreviewData
-import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.LocalConversationWallpaper
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,26 +87,7 @@ class ComposerStripScreenshotTest(
         captureScreenRoboImage(goldenPath(javaClass, "$strip.$name"))
     }
 
-    /** The chat over [wallpaper], in its colors; [content] as it is without one. */
-    @Composable
-    private fun OnWallpaper(
-        wallpaper: Wallpaper?,
-        content: @Composable () -> Unit,
-    ) {
-        if (wallpaper == null) return content()
-        val conversation = ConversationWallpaper(account = AccountWallpapers(light = wallpaper, dark = wallpaper))
-        CompositionLocalProvider(LocalConversationWallpaper provides conversation) {
-            WallpaperColorsTheme(
-                seed = conversation.forTheme(isDarkTheme()).seed,
-                dispatcher = Dispatchers.Unconfined,
-                content = content,
-            )
-        }
-    }
-
     companion object {
-        private val WARM_FILL = Wallpaper.Fill(1, persistentListOf(0xB4744B, 0xE8C9A0), rotationDegrees = 45)
-
         /** A reply in a group whose user sends as a channel, with a bot that takes commands. */
         private val replying: ChatUiState =
             SendAsPreviewData.groupChat.let { chat ->

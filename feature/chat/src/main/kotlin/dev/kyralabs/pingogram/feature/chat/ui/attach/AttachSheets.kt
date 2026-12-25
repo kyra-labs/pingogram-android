@@ -11,35 +11,21 @@ import dev.kyralabs.pingogram.feature.chat.ui.location.LocationInputs
 import dev.kyralabs.pingogram.feature.chat.ui.location.ShareLocationEvent
 import dev.kyralabs.pingogram.feature.chat.ui.location.ShareLocationSheet
 import dev.kyralabs.pingogram.feature.chat.ui.location.ShareLocationUiState
-import kotlinx.collections.immutable.toImmutableList
 
 /**
- * The attach menu's sheets over the conversation: the menu ([AttachMenuSheet]) while [menuOpen] and the chat takes
- * attachments, closing through [onCloseMenu]; the preview of picked items ([AttachPreviewSheet]), with what the photo
- * editor hands back for its photos ([PhotoEditResult]), and the poll form ([PollFormSheet]) while [state] has them; the
- * "Location" sheet ([ShareLocationSheet]) while [inputs] has it open and the chat takes attachments. [onSent] gets the
- * options of what they send.
+ * The sheets over the conversation of what the attach menu picks: the preview of picked items ([AttachPreviewSheet]),
+ * with what the photo editor hands back for its photos ([PhotoEditResult]), and the poll form ([PollFormSheet]) while
+ * [state] has them; the "Location" sheet ([ShareLocationSheet]) while [inputs] has it open and the chat takes
+ * attachments. [onSent] gets the options of what they send.
  */
 @Composable
 internal fun AttachSheets(
     state: ChatUiState,
     inputs: AttachInputs,
-    menuOpen: Boolean,
-    onCloseMenu: () -> Unit,
     onEvent: (ChatEvent) -> Unit,
     onSent: (SendOptions) -> Unit = {},
 ) {
     val options = (state.composer as? ComposerUiState.Available)?.attachOptions.orEmpty()
-    if (menuOpen && options.isNotEmpty()) {
-        AttachMenuSheet(
-            options = options.filter { inputs.hasCamera || it != AttachOption.Camera }.toImmutableList(),
-            onPick = { option ->
-                onCloseMenu()
-                inputs.onPick(option)
-            },
-            onDismiss = onCloseMenu,
-        )
-    }
     state.attachPreview?.let { preview ->
         PhotoEditResult(preview.editing) { requestKey, edit -> onEvent(ChatEvent.PhotoEdited(requestKey, edit)) }
         AttachPreviewSheet(
