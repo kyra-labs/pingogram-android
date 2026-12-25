@@ -45,6 +45,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Editing a message no longer brings back a link preview you removed.
 - Archived chats you add to a folder show in it, and wherever you choose chats, you can find all of them.
 - Locked chats no longer show in Settings or where you choose chats while they are locked.
+- A photo you send without compression is no longer lost when you leave the chat right away.
 - A file you share to several chats at once opens in each of them.
 - Stories and videos load ahead only as your automatic download settings allow.
 

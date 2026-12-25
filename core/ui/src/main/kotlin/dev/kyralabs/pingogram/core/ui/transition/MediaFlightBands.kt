@@ -13,7 +13,7 @@ import kotlin.math.round
  * (`docs/adr/0053-media-viewer-flight.md`, decision 6): the part inside the conversation's message area at full
  * opacity, and the parts outside it (over the bars, over the list pane) at the scrim's alpha, so the bars show over
  * the media as the scrim goes. Whole-pixel rectangles ([rects]) that do not overlap, each with its alpha ([alphas]);
- * rewritten each frame ([set]).
+ * rewritten each frame ([set]); none for an empty rectangle or one turned inside out.
  */
 internal class MediaFlightBands {
     /** How many bands the frame takes: 1 without a message area, 5 at most. */
@@ -24,21 +24,36 @@ internal class MediaFlightBands {
 
     val alphas = FloatArray(MEDIA_FLIGHT_BANDS)
 
+    /** The frame's rectangle grown to whole pixels, kept between [set] and [around] so a frame allocates nothing. */
+    private val whole = MutableRect(0f, 0f, 0f, 0f)
+
     /** The bands of [visible] around [viewport], the message area in the window, with [outside] the scrim's alpha. */
     fun set(
         visible: MutableRect,
         viewport: Rect?,
         outside: Float,
     ) {
-        val left = floor(visible.left)
-        val top = floor(visible.top)
-        val right = ceil(visible.right)
-        val bottom = ceil(visible.bottom)
+        whole.set(floor(visible.left), floor(visible.top), ceil(visible.right), ceil(visible.bottom))
         count = 0
-        if (viewport == null || outside >= 1f) {
-            band(left, top, right, bottom, 1f)
-            return
+        when {
+            // A spring far past the bubble can turn the rectangle inside out: nothing of it shows.
+            whole.left >= whole.right || whole.top >= whole.bottom -> Unit
+
+            viewport == null || outside >= 1f -> band(whole.left, whole.top, whole.right, whole.bottom, 1f)
+
+            else -> around(viewport, outside)
         }
+    }
+
+    /** The part of [whole] inside [viewport] at alpha 1, and its parts outside at [outside], if that shows. */
+    private fun around(
+        viewport: Rect,
+        outside: Float,
+    ) {
+        val left = whole.left
+        val top = whole.top
+        val right = whole.right
+        val bottom = whole.bottom
         val innerLeft = round(viewport.left).coerceIn(left, right)
         val innerRight = round(viewport.right).coerceIn(innerLeft, right)
         val innerTop = round(viewport.top).coerceIn(top, bottom)

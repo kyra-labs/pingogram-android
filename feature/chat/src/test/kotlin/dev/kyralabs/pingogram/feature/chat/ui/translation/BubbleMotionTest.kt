@@ -145,6 +145,23 @@ class BubbleMotionTest {
     }
 
     @Test
+    fun `under a finger a very tall message that becomes short keeps its top`() {
+        setScreen(at = MIDDLE)
+        val message = middleMessage()
+        framesOf(message, tallText(lines = 400)) {}
+        composeRule.onNodeWithTag(MESSAGE_LIST_TEST_TAG).performTouchInput {
+            down(center)
+            repeat(DRAG_STEPS) { moveBy(Offset(0f, viewConfiguration.touchSlop)) }
+        }
+        val top = entry(message).run { offset + size }
+
+        framesOf(message, SHORT) { assertEquals(top, entry(message).run { offset + size }) }
+
+        assertTrue("the change let the list go", listState.isScrollInProgress)
+        composeRule.onNodeWithTag(MESSAGE_LIST_TEST_TAG).performTouchInput { up() }
+    }
+
+    @Test
     fun `at the newest message the newest one stays in place`() {
         setScreen(at = 0)
         val newest = entry(MESSAGES)
@@ -179,6 +196,41 @@ class BubbleMotionTest {
         val steps = (listOf(there.last()) + back).zipWithNext { a, b -> abs(b - a) }
         assertTrue("it jumped by ${steps.max()} px", steps.max() <= there.zipWithNext { a, b -> abs(b - a) }.max() * 2)
         assertEquals(start, entry(message).size)
+    }
+
+    @Test
+    fun `a very tall message changes to a short text and back`() {
+        for (lines in listOf(200, 400)) {
+            val tall = tallText(lines)
+            val message = MESSAGES - MIDDLE
+            setScreen(at = MIDDLE)
+            framesOf(message, SHORT) {}
+            val short = entry(message).size
+
+            framesOf(message, tall) {}
+            assertTrue("$lines lines are not taller than the screen", entry(message).size > viewport())
+            framesOf(message, SHORT) {}
+
+            assertEquals("$lines lines left something behind", short, entry(message).size)
+        }
+    }
+
+    @Test
+    fun `a very tall message whose change turns back on the way comes to rest`() {
+        for (lines in listOf(200, 400)) {
+            val tall = tallText(lines)
+            val message = MESSAGES - MIDDLE
+            setScreen(at = MIDDLE)
+            framesOf(message, tall) {}
+            val height = entry(message).size
+
+            framesOf(message, SHORT, frames = PART_WAY) {}
+            framesOf(message, tall, frames = PART_WAY) {}
+            framesOf(message, SHORT) {}
+            framesOf(message, tall) {}
+
+            assertEquals("$lines lines came back at another height", height, entry(message).size)
+        }
     }
 
     @Test
@@ -312,6 +364,8 @@ class BubbleMotionTest {
             content = ChatContent.Content(items.toImmutableList(), reachedStart = true, isLoadingOlder = false, null),
         )
     }
+
+    private fun tallText(lines: Int) = List(lines) { "Line ${it + 1}" }.joinToString("\n")
 
     private fun textOf(id: Long) = "Message (id $id)"
 

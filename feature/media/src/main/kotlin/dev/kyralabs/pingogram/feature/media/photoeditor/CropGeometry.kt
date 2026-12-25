@@ -101,9 +101,22 @@ internal object CropGeometry {
     /** [this] as a rectangle of fractions, for drawing and animating. */
     fun CropRect.toRect(): Rect = Rect(left, top, right, bottom)
 
-    /** [this], a rectangle of fractions of the photo, as a crop. */
-    fun Rect.toCrop(): CropRect =
-        CropRect(left.coerceIn(0f, 1f), top.coerceIn(0f, 1f), right.coerceIn(0f, 1f), bottom.coerceIn(0f, 1f))
+    /**
+     * [this], the frame as drawn on a photo [aspect] times wider than tall, as a crop: on the photo and no smaller than
+     * the least frame, as the spring that moves it swings past both, and its sides past each other.
+     */
+    fun Rect.toCrop(aspect: Float): CropRect {
+        val height = CropFrame.MIN_SIDE * min(aspect, 1f)
+        val width = height / aspect
+        val left = left.coerceIn(0f, 1f - width)
+        val top = top.coerceIn(0f, 1f - height)
+        return CropRect(
+            left,
+            top,
+            right.coerceAtLeast(left + width).coerceAtMost(1f),
+            bottom.coerceAtLeast(top + height).coerceAtMost(1f),
+        )
+    }
 
     /** A rectangle of [size] centred on [center]. */
     fun centred(

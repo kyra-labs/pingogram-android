@@ -6,7 +6,10 @@ import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.PixelSize
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.math.min
+import kotlin.random.Random
 
 /**
  * The crop frame as shown: the same place as the domain's matrix puts the crop for every turn and flip, and back;
@@ -153,6 +156,64 @@ class CropFrameTest {
         assertCrop(CropRect(0f, 0.25f, 1f, 0.75f), wide)
     }
 
+    @Test
+    fun `with every ratio many corner drags stay on the photo and keep the ratio`() =
+        onEveryPhoto { random, aspect, ratio, what ->
+            var frame = CropFrame.fitted(CropRect.FULL, aspect, ratio)
+            repeat(DRAGS) {
+                val drag = random.offset()
+                frame = CropFrame.resized(frame, CORNERS.random(random), drag, aspect, ratio)
+                assertKept(frame, aspect, ratio, "$what, drag $it by $drag")
+            }
+        }
+
+    @Test
+    fun `with every ratio many moves and changes of size stay on the photo and keep the ratio`() =
+        onEveryPhoto { random, aspect, ratio, what ->
+            var frame = CropFrame.fitted(CropRect.FULL, aspect, ratio)
+            repeat(DRAGS) {
+                val by = random.offset()
+                frame = CropFrame.scaled(frame, random.nextDouble(0.5, 2.0).toFloat(), aspect)
+                assertKept(frame, aspect, ratio, "$what, size $it")
+                frame = CropFrame.moved(frame, by.x, by.y)
+                assertKept(frame, aspect, ratio, "$what, move $it by $by")
+            }
+        }
+
+    /** [check] on tall and wide photos of a camera's, a screen's and random sizes, with every ratio, wide and tall. */
+    private fun onEveryPhoto(check: (random: Random, aspect: Float, ratio: Float?, what: String) -> Unit) {
+        val random = Random(SEED)
+        val sizes = PHOTOS + List(RANDOM_PHOTOS) { PixelSize(random.nextInt(200, 6000), random.nextInt(200, 6000)) }
+        for (size in sizes + sizes.map { PixelSize(it.height, it.width) }) {
+            val aspect = size.width.toFloat() / size.height
+            for (choice in CropRatio.entries) {
+                for (portrait in listOf(false, true)) {
+                    val what = "$choice, portrait $portrait, ${size.width} x ${size.height}"
+                    check(random, aspect, choice.aspect(aspect, portrait), what)
+                }
+            }
+        }
+    }
+
+    /** A drag as fractions of the photo: mostly within it, some far past its edges. */
+    private fun Random.offset(): Offset {
+        val reach = if (nextInt(4) == 0) 2.0 else 0.3
+        return Offset(nextDouble(-reach, reach).toFloat(), nextDouble(-reach, reach).toFloat())
+    }
+
+    /** [frame] keeps [ratio] in pixels and the least size; a [CropRect] itself refuses to be off the photo. */
+    private fun assertKept(
+        frame: CropRect,
+        aspect: Float,
+        ratio: Float?,
+        what: String,
+    ) {
+        val width = frame.width * aspect
+        val least = CropFrame.MIN_SIDE * min(aspect, 1f)
+        assertTrue(min(width, frame.height) >= least * (1f - ROUNDING), "$what: $frame is too small")
+        if (ratio != null) assertEquals(1f, width / frame.height / ratio, ROUNDING, "$what: $frame lost its ratio")
+    }
+
     private fun assertCrop(
         expected: CropRect,
         actual: CropRect,
@@ -167,5 +228,14 @@ class CropFrameTest {
     private companion object {
         const val TOLERANCE = 1e-4f
         val CROP = CropRect(0.1f, 0.2f, 0.5f, 0.9f)
+
+        const val SEED = 29
+        const val DRAGS = 300
+        const val RANDOM_PHOTOS = 20
+
+        /** How far a side may be off by rounding, as a share of it. */
+        const val ROUNDING = 1e-3f
+        val CORNERS = CropHandle.entries.filter { it.isCorner }
+        val PHOTOS = listOf(PixelSize(4000, 3000), PixelSize(1920, 1080), PixelSize(2400, 1080), PixelSize(1000, 1000))
     }
 }

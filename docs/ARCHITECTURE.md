@@ -1875,6 +1875,10 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   (`JpegMetadata`: every application segment but JFIF and every comment taken out, the EXIF orientation written back
   alone), and writes any other photo anew as a JPEG at its size (at most `ORIGINAL_MAX_SIDE`, 8192 px) and quality 100;
   videos go as they are. A photo whose metadata cannot be taken out is not sent so: its compressed copy goes instead.
+  That takes a while, so what the preview and the poll form send goes on in the application scope once the chat is left
+  (`ChatPartContext.sendScope`), and leaving keeps its files. If Telegram refuses it by then, the app shell's snackbar
+  says so (`UnsentAttachments`, `UnsentNotices`), and the caption becomes the chat's draft, with the reply, unless the
+  chat has one.
   A photo more than 20 times as long as wide (td_api.tl `inputPhoto`'s limit) goes as such a file either way.
 - Picked photos (Edit profile, a new group or channel, a group's or channel's info): `core:domain`'s
   `PickedPhotoRepository` (`AndroidPickedPhotoRepository`, `core:data`) is the one place that prepares them, as picked

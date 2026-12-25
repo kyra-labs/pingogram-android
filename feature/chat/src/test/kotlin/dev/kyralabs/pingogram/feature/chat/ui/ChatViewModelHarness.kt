@@ -37,6 +37,7 @@ import dev.kyralabs.pingogram.core.testing.FakeWebViewSupportRepository
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ME
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.NOW
+import dev.kyralabs.pingogram.feature.chat.ui.attach.UnsentAttachments
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotStartInbox
 import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
@@ -115,6 +116,9 @@ abstract class ChatViewModelHarness {
     protected val textFinder = FakeDeviceTextFinder()
     protected val playbackSettings = FakePlaybackSettingsRepository()
     protected val typingStatus = FakeTypingStatusRepository()
+
+    /** What the view models could not send once cleared. */
+    internal val unsent = UnsentAttachments()
 
     /** The app's scope the view models get, where clearing one finishes its work; none unless a test sets it. */
     protected var appScope: CoroutineScope? = null
@@ -265,16 +269,17 @@ abstract class ChatViewModelHarness {
                 transcriptionRepositories = transcription,
                 places = chatPlaces,
                 textFinder = textFinder,
+                unsent = unsent,
             )
-        opened(viewModel)
-        return viewModel
+        return opened(viewModel)
     }
 
-    /** Keeps [viewModel] for [runViewModelTest] and collects it as the screen does. */
-    private fun TestScope.opened(viewModel: ChatViewModel) {
+    /** [viewModel], kept for [runViewModelTest] and collected as the screen does. */
+    private fun TestScope.opened(viewModel: ChatViewModel): ChatViewModel {
         created += viewModel
         collectAsTheScreen(viewModel)
         runCurrent()
+        return viewModel
     }
 
     /**
