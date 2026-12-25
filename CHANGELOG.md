@@ -38,6 +38,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   when the edits themselves are lost.
 - Pingogram no longer crashes when a screen reader or another accessibility service is on and a message has dozens of
   buttons, as search bots send. If the actions menu has no room for all of them, "All buttons" lists every one.
+- A chat no longer keeps loading forever when you open it or come back to it after a while, from another app or another
+  chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
 
 ## [2.9.0] - 2026-12-25
 

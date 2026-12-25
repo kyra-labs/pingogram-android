@@ -42,6 +42,8 @@ import kotlinx.coroutines.launch
  *   newest page in place of the loaded one. A new jump, or leaving the screen, cancels the one still loading. While a
  *   jump loads, the old messages stay; the new ones and the anchor show in one state ([ShownWindow]), so the list never
  *   draws them where the old ones were.
+ * - **Loading again** ([messages]): the messages can go from memory while the screen is out of sight. Back on screen,
+ *   what it showed stays there while the messages the list was at load again, and the list does not move.
  *
  * [history] is the view model's history, [content] what the screen shows now; [place] where the list is, which the
  * view model keeps up to date.
@@ -75,6 +77,23 @@ internal class ChatWindow(
 
     /** The jump loading its messages. */
     private var jump: Job? = null
+
+    /** What the list shows, kept there when it goes from memory. */
+    val messages =
+        ShownMessages(
+            chatId = chatId,
+            repository = repository,
+            scope = scope,
+            state = mutableState,
+            loadAnchor = {
+                val target =
+                    mutableState.value.shown
+                        ?.anchor
+                        ?.target ?: AnchorTarget.Newest
+                repository.loadFor(chatId, target, savedState[KEY_UNREAD_AFTER] ?: NO_UNREAD_DIVIDER)
+            },
+            showAt = ::showLoaded,
+        )
 
     /**
      * Loads the messages the conversation opens at, and shows them with their anchor, unless a jump asked for first
@@ -115,9 +134,16 @@ internal class ChatWindow(
         nearOldest: Boolean,
         loadId: Long,
     ) {
-        val loads = oldest.reported(nearOldest, loadId, hasFailed = mutableState.value.error != null)
+        val loads = oldest.reported(nearOldest, loadId, hasFailed = mutableState.value.olderError != null)
         val reachedStart = (content() as? ChatContent.Content)?.reachedStart == true
-        if (loads && !reachedStart) loadOlderPage()
+        when {
+            !loads -> Unit
+
+            // The page follows once the list has laid out the messages loaded again.
+            mutableState.value.isGone -> messages.reload()
+
+            !reachedStart -> loadOlderPage()
+        }
     }
 
     /** The newest loaded message, as [onNearOldestChanged] for the oldest; nothing loads at the end. */
@@ -127,7 +153,11 @@ internal class ChatWindow(
     ) {
         val loads = newest.reported(nearNewest, loadId, hasFailed = mutableState.value.newerError != null)
         val content = content() as? ChatContent.Content
-        if (loads && content != null && !content.reachedEnd) loadNewerPage()
+        when {
+            !loads -> Unit
+            mutableState.value.isGone -> messages.reload()
+            content != null && !content.reachedEnd -> loadNewerPage()
+        }
     }
 
     /**
@@ -137,13 +167,14 @@ internal class ChatWindow(
      */
     fun showMessage(messageId: Long) {
         startJump { job ->
-            val messages = history.first().messages
+            val loaded = history.first().messages
+            val isLoaded = loaded.findById(messageId) != null
             when {
-                messages.findById(messageId) != null -> {
+                isLoaded && !mutableState.value.isGone -> {
                     showLoaded(AnchorTarget.Message(messageId))
                 }
 
-                messages.isNotEmpty() && messageId > messages.last().id && messageId < messages.first().id -> {
+                !isLoaded && loaded.isNotEmpty() && messageId in loaded.last().id..loaded.first().id -> {
                     onEffect(ChatEffect.MessageUnavailable)
                 }
 
@@ -184,13 +215,24 @@ internal class ChatWindow(
         }
     }
 
-    /** Opens again if that failed, and loads the pages that failed; false if nothing failed here. */
+    /** Opens again if that failed, and loads what failed; false if nothing failed here. */
     fun retry(): Boolean {
         val state = mutableState.value
-        if (state.openError != null) open()
-        if (state.error != null) loadOlderPage()
-        if (state.newerError != null) loadNewerPage()
-        return state.openError != null || state.error != null || state.newerError != null
+        when {
+            state.openError != null -> {
+                open()
+            }
+
+            state.reloadError != null -> {
+                messages.reload()
+            }
+
+            else -> {
+                if (state.olderError != null) loadOlderPage()
+                if (state.newerError != null) loadNewerPage()
+            }
+        }
+        return state.openError != null || state.olderError != null || state.newerError != null
     }
 
     /**
@@ -203,6 +245,7 @@ internal class ChatWindow(
         unavailable: Boolean = false,
     ) {
         val loaded = repository.history(chatId).first()
+        messages.onAnchored()
         val anchor = ListAnchor(id = (savedState.get<Int>(KEY_ANCHOR) ?: 0) + 1, target = target)
         savedState[KEY_ANCHOR] = anchor.id
         mutableState.update { it.copy(shown = ShownWindow(anchor, loaded), openError = null) }
@@ -231,12 +274,12 @@ internal class ChatWindow(
     private fun loadOlderPage() {
         val state = mutableState.value
         if (state.isLoading) return
-        mutableState.value = state.copy(isLoading = true, error = null)
+        mutableState.update { it.copy(isLoading = true, olderPageError = null) }
         scope.launch {
             val result = repository.loadOlder(chatId)
             // The repository has applied the page by now; a fresh look tells whether it reached the start.
             val loaded = if (result is Outcome.Success) repository.history(chatId).first() else null
-            mutableState.update { it.copy(isLoading = false, error = (result as? Outcome.Failure)?.error) }
+            mutableState.update { it.copy(isLoading = false, olderPageError = (result as? Outcome.Failure)?.error) }
             if (oldest.pageEnded(loaded, hasMore = loaded?.reachedStart == false)) loadOlderPage()
         }
     }
@@ -245,11 +288,13 @@ internal class ChatWindow(
     private fun loadNewerPage() {
         val state = mutableState.value
         if (state.isLoadingNewer) return
-        mutableState.value = state.copy(isLoadingNewer = true, newerError = null)
+        mutableState.update { it.copy(isLoadingNewer = true, newerPageError = null) }
         scope.launch {
             val result = repository.loadNewer(chatId)
             val loaded = if (result is Outcome.Success) repository.history(chatId).first() else null
-            mutableState.update { it.copy(isLoadingNewer = false, newerError = (result as? Outcome.Failure)?.error) }
+            mutableState.update {
+                it.copy(isLoadingNewer = false, newerPageError = (result as? Outcome.Failure)?.error)
+            }
             if (newest.pageEnded(loaded, hasMore = loaded?.reachedEnd == false)) loadNewerPage()
         }
     }
@@ -315,19 +360,28 @@ private class WindowEnd {
 
 /**
  * The messages shown ([shown], null until the conversation opened at them, or [openError] if that failed), how far
- * older ([isLoading], [error]) and newer ([isLoadingNewer], [newerError]) pages have loaded, and whether the messages
- * around a tapped quote's message ([isFindingMessage]) or the newest ones ([isFindingNewest]) load.
+ * older ([isLoading], [olderPageError]) and newer ([isLoadingNewer], [newerPageError]) pages have loaded, whether the
+ * messages around a tapped quote's message ([isFindingMessage]) or the newest ones ([isFindingNewest]) load, and
+ * whether those on screen load again ([isReloading]). If that failed ([reloadError]), both ends say so.
  */
 internal data class WindowState(
     val isLoading: Boolean = false,
-    val error: DomainError? = null,
+    val olderPageError: DomainError? = null,
     val isFindingMessage: Boolean = false,
     val isLoadingNewer: Boolean = false,
-    val newerError: DomainError? = null,
+    val newerPageError: DomainError? = null,
     val isFindingNewest: Boolean = false,
     val shown: ShownWindow? = null,
     val openError: DomainError? = null,
+    val isReloading: Boolean = false,
+    val reloadError: DomainError? = null,
 ) {
+    val olderError: DomainError? get() = olderPageError ?: reloadError
+    val newerError: DomainError? get() = newerPageError ?: reloadError
+
+    /** The messages on screen are gone from memory ([ShownMessages]): a page would load beside nothing. */
+    val isGone: Boolean get() = isReloading || reloadError != null
+
     /** [live], or what [shown] took from the repository while [live] comes from before that ([ShownWindow]). */
     fun historyFor(live: ChatHistory): ChatHistory = shown?.snapshot?.takeIf { live.windowId < it.windowId } ?: live
 }

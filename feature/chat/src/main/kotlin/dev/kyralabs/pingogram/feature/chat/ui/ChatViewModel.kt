@@ -552,12 +552,12 @@ class ChatViewModel internal constructor(
     val effects: Flow<ChatEffect> = effectChannel.receiveAsFlow()
 
     /**
-     * The history as the screen shows it, for what follows it while the screen collects. A snapshot is
-     * [currentHistory], or [loadedMessage] for one message without suspending.
+     * The history as the screen shows it ([ShownMessages.following]), for what follows it while the screen collects. A
+     * snapshot is [currentHistory], or [loadedMessage] for one message without suspending.
      */
     private val history: SharedFlow<ChatHistory> =
-        messageRepository
-            .history(chatId)
+        // In a flow of its own, as [window] is made after this.
+        flow { emitAll(window.messages.following(messageRepository.history(chatId), onScreen)) }
             .onEach(replies::fetchMissing)
             // A `Reject` haptic when a message being sent fails while the screen is shown (SendFailures).
             .onEach { if (sendFailures.failedSince(it) && onScreen.value) effectChannel.trySend(ChatEffect.SendFailed) }
@@ -1282,7 +1282,7 @@ class ChatViewModel internal constructor(
      * translated while the chat's translation is on (`ChatTranslation`) and have their custom emoji loaded
      * ([ChatCustomEmoji]); the
      * newest of them is where the conversation opens again, after process death or later in this process
-     * ([ChatPlaces.Place.shown]).
+     * ([ChatPlaces.Place.shown]), and what stays on screen if the history goes from memory ([ShownMessages]).
      */
     private fun onMessagesVisible(messageIds: Set<Long>) {
         shownMessages.value = messageIds
@@ -1290,6 +1290,7 @@ class ChatViewModel internal constructor(
         pinned.setVisible(messageIds)
         translation.setVisible(messageIds)
         transcripts?.onVisible(messageIds)
+        window.messages.onVisible(messageIds)
         messageIds.maxOrNull()?.let(window.place::shown)
         val messages =
             history.replayCache
@@ -1347,7 +1348,7 @@ internal fun ChatItemMapper.content(
 ): ChatContent {
     val history = messages.state.history
     val load = messages.pageLoad
-    val error = load.error
+    val error = load.olderError
     val shown = load.shown
     return when {
         shown == null -> {
