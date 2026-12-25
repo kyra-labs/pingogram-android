@@ -1877,8 +1877,8 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   videos go as they are. A photo whose metadata cannot be taken out is not sent so: its compressed copy goes instead.
   That takes a while, so what the preview and the poll form send goes on in the application scope once the chat is left
   (`ChatPartContext.sendScope`), and leaving keeps its files. If Telegram refuses it by then, the app shell's snackbar
-  says so (`UnsentAttachments`, `UnsentNotices`), and the caption is the chat's draft, with the reply, unless another
-  is by then (`AfterLeaving`).
+  says so (`UnsentAttachments`, `UnsentNotices`), and the caption is in the chat's draft, with the reply,
+  below a text written by then (`AfterLeaving`).
   A photo more than 20 times as long as wide (td_api.tl `inputPhoto`'s limit) goes as such a file either way.
 - What the attach menu holds unsent (the preview's copies, the poll's photo, the camera's file) is deleted once the user
   leaves the chat, not when Android destroys its screen in the background, which clears the view model too: the saved
@@ -1893,9 +1893,15 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   the saved state. TDLib clears a chat's draft only for text messages, so the composer clears it itself, and only once
   TDLib took the message (`AfterLeaving` where the chat was left by then): until then the draft is the only copy. The
   longest caption is TDLib's option `message_caption_length_max` (`AttachmentRepository.captionLengthMax`), counted in
-  code points (`characterCount`). Files shared from another app (`ChatAttachments.addShared`) lend nothing. The text's
+  code points (`characterCount`); the caption knows it (`ComposerText.lengthMax`), and the preview holds "Send" while
+  there is any `excess`. Files shared from another app (`ChatAttachments.addShared`) lend nothing. The text's
   link preview is away meanwhile (`ComposerLinkPreview.isAway`): it asks for nothing and shows no strip over the empty
   field, and its options go with the draft and come back with the text, a removed preview also after process death.
+  A refused caption goes below what the composer holds by then, one at a time (`RefusedCaptions`): the field's text, or
+  the text an edit keeps aside (`ComposerStash`). Compose ends the keyboard's composing region with any change from code
+  (`TextFieldState.edit`), which would leave half-typed Japanese or Pinyin behind, so a caption waits for
+  `TextFieldState.composition` to end, and for a text lent to the preview to come back. The draft and the saved state
+  hold it meanwhile. The text's own link preview options stay, unless the caption has the first link.
 - Picked photos (Edit profile, a new group or channel, a group's or channel's info): `core:domain`'s
   `PickedPhotoRepository` (`AndroidPickedPhotoRepository`, `core:data`) is the one place that prepares them, as picked
   photos are prepared for sending (`AttachmentPreparer`: copied into `uploads/`, decoded and written anew as an

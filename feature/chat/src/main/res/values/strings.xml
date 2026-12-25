@@ -443,12 +443,25 @@
     <string name="attach_edit_again">Edit again</string>
     <!-- The preview's line above the caption while the edits made to a photo could not be applied to it: sending waits. -->
     <string name="attach_edit_failed">Couldn\'t apply your edits. Tap the photo to try again or undo them.</string>
+    <!-- The same line while the caption is longer than Telegram takes: how many characters to remove before it can be sent. -->
+    <plurals name="attach_caption_too_long">
+        <item quantity="one">The caption is %d character too long.</item>
+        <item quantity="other">The caption is %d characters too long.</item>
+    </plurals>
+    <!-- What screen readers say once as the caption gets too long, before the line with the number of characters. -->
+    <string name="attach_caption_too_long_announcement">The caption is too long to send.</string>
     <!-- The mark on a photo of the preview edited in the photo editor. -->
     <string name="attach_edited">Edited</string>
     <!-- Screen readers: an edited photo of the preview. %1$s is the item, "Photo 2 of 3". -->
     <string name="attach_item_edited">%1$s, edited</string>
     <!-- Snackbar when what was attached could not be sent and its chat is closed by then. %1$s is why, a sentence. -->
     <string name="attach_unsent">Not sent to the chat you left. %1$s</string>
+    <!-- Snackbar when a photo, video or file could not be sent and something new is written by then. %1$s is why, a
+         sentence. The caption joins that text, on a line of its own. -->
+    <string name="attach_caption_below_text">%1$s Your caption goes below your text.</string>
+    <!-- Snackbar when a photo, video or file could not be sent while another message is being edited. %1$s is why, a
+         sentence. -->
+    <string name="attach_caption_behind_edit">%1$s Your caption comes back after the edit.</string>
     <!-- The button over a photo, video or file being sent that stops sending it. -->
     <string name="attach_cancel_upload">Cancel upload</string>
 

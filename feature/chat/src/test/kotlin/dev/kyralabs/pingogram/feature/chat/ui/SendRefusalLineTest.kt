@@ -1,16 +1,21 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.height
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.component.RefusalLine
@@ -76,6 +81,59 @@ class SendRefusalLineTest {
                     (hasText(waitingText) or hasAnyDescendant(hasText(waitingText))),
                 useUnmergedTree = true,
             ).assert(hasAnyDescendant(hasText(waitingText)))
+    }
+
+    @Test
+    fun `a number that changes is announced once, in words that stay, until the line is gone`() {
+        val tooMany = mutableIntStateOf(1)
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                val count = tooMany.intValue
+                RefusalLine(
+                    refusal = UiText.Plain("$count too many").takeIf { count > 0 },
+                    announcement = UiText.Plain("Too long").takeIf { count > 0 },
+                )
+            }
+        }
+        val live =
+            composeRule.onAllNodes(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion),
+                useUnmergedTree = true,
+            )
+        val announced =
+            live
+                .assertCountEquals(1)
+                .fetchSemanticsNodes()
+                .single()
+                .id
+
+        for (count in listOf(2, 24, 1)) {
+            tooMany.intValue = count
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText("$count too many").assertIsDisplayed()
+            live.assertCountEquals(1)[0].assert(hasContentDescriptionExactly("Too long"))
+            assertEquals(announced, live.fetchSemanticsNodes().single().id)
+        }
+
+        // While it leaves, too.
+        val height = composeRule.onNodeWithText("1 too many").getBoundsInRoot().height
+        composeRule.mainClock.autoAdvance = false
+        composeRule.runOnUiThread { tooMany.intValue = 0 }
+        composeRule.mainClock.advanceTimeUntil {
+            composeRule.onNodeWithText("1 too many").getBoundsInRoot().height < height
+        }
+        assertEquals(
+            announced,
+            live
+                .assertCountEquals(1)
+                .fetchSemanticsNodes()
+                .single()
+                .id,
+        )
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        live.assertCountEquals(0)
     }
 
     @Test

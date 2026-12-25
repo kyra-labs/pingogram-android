@@ -9,8 +9,9 @@ import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ReplyHandoff
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.take
 
 /**
  * How the composer's text goes along with what the attach menu sends, as its caption (`REQUIREMENTS.md` FR-C5):
@@ -38,8 +39,8 @@ internal interface CaptionHandoff : ReplyHandoff {
     /** Telegram took the message with [sent], which is the chat's draft no longer. */
     fun onCaptionSent(sent: SentCaption)
 
-    /** Telegram refused the message with [sent], which returns to the field unless that holds something new. */
-    fun restoreCaption(sent: SentCaption)
+    /** Telegram refused the message with [sent], which returns to the composer: where, or null for alone there. */
+    fun restoreCaption(sent: SentCaption): CaptionPlace?
 }
 
 /**
@@ -51,18 +52,20 @@ internal class SentCaption(
     val beside: FormattedText,
     val draft: ComposerDraft,
 ) {
-    /** The composer's text as it was before the caption was taken. */
-    val text: FormattedText get() = beside.joinedBy(content)
+    /** Whether [other] still is the draft that keeps this caption; TDLib may trim it, or drop its reply. */
+    fun isKeptBy(other: ComposerDraft?): Boolean = other?.text?.text?.trim() == draft.text.text.trim()
 }
 
 /**
  * What comes of a message sent from the attach menu once its conversation was left, its composer gone with it: only
- * the chat's draft in [drafts] is there for its caption. A topic has none. [onError] says what Telegram refused.
+ * the chat's draft in [drafts] is there for its caption. A topic has none. [firstLink] finds a text's first link, and
+ * [onError] says what Telegram refused.
  */
 internal class AfterLeaving(
     private val chatId: Long,
     private val drafts: Flow<ChatDraft?>,
     private val messages: MessageRepository,
+    private val firstLink: suspend (FormattedText) -> String?,
     private val onError: (DomainError) -> Unit,
 ) {
     /** Telegram took the message with [sent]: its draft goes, but for what the field held beside the caption. */
@@ -72,25 +75,29 @@ internal class AfterLeaving(
         messages.setDraft(chatId, sent.beside, replyTo = null, draft.linkPreview?.forText(sent.beside.text))
     }
 
-    /** Telegram refused the message, which replied to [replyTo]: [sent] is in the chat's draft, unless another is. */
+    /** Telegram refused the message, which replied to [replyTo]: [sent] is in the chat's draft, below a newer text. */
     suspend fun onRefused(
         error: DomainError,
         sent: SentCaption?,
         replyTo: ReplyTarget?,
     ) {
         onError(error)
-        val hasRoom = drafts.map { it == null }.firstOrNull() == true
-        if (hasRoom && sent != null && sent.content.text.isNotBlank()) {
-            messages.setDraft(chatId, sent.text, replyTo, sent.draft.linkPreview)
+        if (sent == null || sent.content.text.isBlank()) return
+        // Not where the draft is a recording of another app.
+        drafts.take(1).filter { it == null || it.content is DraftContent.Text }.collect {
+            val draft = it.toComposerDraft()
+            if (sent.isKeptBy(draft)) return@collect
+            val options = if (firstLink(draft.text) == null) sent.draft.linkPreview else draft.linkPreview
+            messages.setDraft(chatId, draft.text.joinedBy(sent.content), draft.replyTo ?: replyTo, options)
         }
     }
 }
 
-/** This text and [next] after it, on a line of its own; the other one alone where one is empty. */
+/** This text and [next] after it, on a line of its own; [next] alone where this is only white space. */
 internal fun FormattedText.joinedBy(next: FormattedText): FormattedText =
     when {
-        text.isEmpty() -> next
         next.text.isEmpty() -> this
+        text.isBlank() -> next
         else -> followedBy(next)
     }
 

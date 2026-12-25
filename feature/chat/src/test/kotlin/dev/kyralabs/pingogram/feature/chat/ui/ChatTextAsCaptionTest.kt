@@ -21,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -135,6 +136,24 @@ class ChatTextAsCaptionTest : TextAsCaptionHarness() {
                 write(viewModel, tooLong)
                 send(viewModel, GALLERY)
                 assertHeld(viewModel, field = tooLong, caption = NOTHING, isOpen = true)
+            }
+
+        @Test
+        fun `a caption that grows too long keeps every character, and is right again when Telegram takes more`() =
+            runViewModelTest {
+                attachments.captionLengthMax.value = 10
+                val viewModel = privateChat()
+                write(viewModel, text("The lake"))
+                send(viewModel, GALLERY)
+                assertFalse(viewModel.attachCaption.isTooLong)
+
+                changeCaption(viewModel, " at night")
+                assertEquals(7, viewModel.attachCaption.excess)
+                assertHeld(viewModel, field = NOTHING, caption = text("The lake at night"), isOpen = true)
+
+                attachments.captionLengthMax.value = 20
+                runCurrent()
+                assertFalse(viewModel.attachCaption.isTooLong)
             }
 
         @Test
