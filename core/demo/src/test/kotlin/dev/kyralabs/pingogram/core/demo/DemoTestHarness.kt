@@ -20,6 +20,9 @@ internal class DemoTestHarness(
 ) {
     private val lines = mutableListOf<String>()
 
+    /** The client's clock (unix seconds); a test moves it on to let time pass. */
+    var now = NOW
+
     private val journal =
         DemoJournal(
             object : DemoJournalStorage {
@@ -45,7 +48,7 @@ internal class DemoTestHarness(
                 },
                 scope = scope,
                 io = dispatcher,
-                clock = { NOW },
+                clock = { now },
             )
         val updates = mutableListOf<TdApi.Update>()
         scope.launch { client.updates.collect { updates += it } }

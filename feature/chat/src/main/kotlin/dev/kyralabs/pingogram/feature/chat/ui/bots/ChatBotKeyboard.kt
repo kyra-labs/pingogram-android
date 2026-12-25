@@ -214,6 +214,12 @@ internal class ChatBotKeyboard(
         }
     }
 
+    /** Whether the button of [event] sends its text to the chat as a message. */
+    fun sendsText(event: BotKeyboardEvent.Press): Boolean {
+        val markup = markupMessage.value?.takeIf { it.id == event.messageId }?.replyMarkup as? ReplyMarkup.ShowKeyboard
+        return markup?.buttonAt(event.position)?.type == KeyboardButtonType.Text
+    }
+
     private fun forceReply(message: Message?) {
         val asks =
             when (val markup = message?.replyMarkup) {

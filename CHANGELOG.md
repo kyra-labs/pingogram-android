@@ -13,6 +13,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - A preview of the first link you write now shows above the message field while you type. Its close
   button sends the message without the preview.
+- In groups with slow mode, the send button now counts down the time until you can write again, and a tap on it
+  explains the limit. Sharing a bot's prepared message to such a group now tells you how long to wait.
 
 ### Changed
 

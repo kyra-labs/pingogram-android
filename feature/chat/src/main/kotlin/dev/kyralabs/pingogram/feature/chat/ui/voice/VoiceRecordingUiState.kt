@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import dev.kyralabs.pingogram.feature.chat.ui.SendWait
 import kotlinx.collections.immutable.ImmutableList
 
 /**
@@ -59,6 +60,7 @@ data class RecordModeUiState(
     val video: Boolean = false,
     val canSwitch: Boolean = false,
     val rationale: CameraRationale? = null,
+    val wait: SendWait? = null,
 )
 
 /**
