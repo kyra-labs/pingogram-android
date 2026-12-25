@@ -81,7 +81,7 @@ class HeldRecordingOverPhotoScreenshotTest {
         captureScreenRoboImage(goldenPath(javaClass, variant.goldenName))
     }
 
-    /** The hardest photo to read text on: slanted stripes in black, white and strong colors, about as wide as a letter. */
+    /** The hardest photo to read text on: slanted stripes in black, white and strong colors, a few dp wide. */
     private fun stripes(): Bitmap =
         createBitmap(PHOTO_SIZE, PHOTO_SIZE).apply {
             val pixels = IntArray(PHOTO_SIZE * PHOTO_SIZE)
