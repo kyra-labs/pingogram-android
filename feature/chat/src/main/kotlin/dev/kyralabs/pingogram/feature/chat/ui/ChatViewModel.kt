@@ -688,6 +688,12 @@ class ChatViewModel internal constructor(
     private val composerTargets = composerParts.targets
     private val attachments = composerParts.attachments
     private val recorder = composerParts.recorder
+
+    /** The slow mode's wait in front of everything that sends here ([ChatSendWait]). */
+    private val sendWait =
+        ChatSendWait(targetPreferences.slowModes?.slowMode(chatId) ?: flowOf(null), history) {
+            effectChannel.trySend(it)
+        }
     private val shares = composerParts.shares
     private val replyElsewhere = composerParts.replyElsewhere
     private val mediaReplacement = composerParts.mediaReplacement
@@ -701,6 +707,10 @@ class ChatViewModel internal constructor(
 
     /** What the composer's record button records, and the camera's rationale sheet while it shows. */
     val recordMode: StateFlow<RecordModeUiState> get() = recorder.mode
+
+    /** The slow mode's wait before the user may send to this chat again; null while nothing waits. */
+    val sendWaiting: StateFlow<SendWait?> =
+        sendWait.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /** The camera's preview while a video message records, for the round preview; null otherwise. */
     val videoNotePreview: StateFlow<SurfaceRequest?> = videoNotes.recorder.preview
@@ -1168,7 +1178,13 @@ class ChatViewModel internal constructor(
         }
     }
 
+    /** What the user did; what would send to the chat during a slow mode's wait is held back ([ChatSendWait]). */
     fun onEvent(event: ChatEvent) {
+        val isEditing = composer.mode.value is ComposerMode.Editing
+        if (!sendWait.refuses(event, isEditing, botKeyboard::sendsText)) dispatch(event)
+    }
+
+    private fun dispatch(event: ChatEvent) {
         when (event) {
             ChatEvent.Started -> setOpen(true)
             ChatEvent.Stopped -> setOpen(false)

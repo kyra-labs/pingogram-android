@@ -202,6 +202,11 @@ sealed interface ChatEffect {
      */
     data object SendFailed : ChatEffect
 
+    /** Nothing was sent: the group's slow mode takes one message every [delaySeconds], and the user's wait runs. */
+    data class SlowModeWait(
+        val delaySeconds: Int,
+    ) : ChatEffect
+
     /**
      * Open the camera app to take a photo into the file at [path] (in the app's cache, handed over as a content URI),
      * asking for the camera permission first where it is not granted; the screen reports what came of it with

@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -51,6 +50,7 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.content.rememberSampleMinithumbnail
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatSearchField
 import dev.kyralabs.pingogram.feature.chat.ui.forward.NoTargets
+import dev.kyralabs.pingogram.feature.chat.ui.forward.SendRefusalLine
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetList
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineResultCell
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineResultEntry
@@ -58,7 +58,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineResultRow
 import dev.kyralabs.pingogram.feature.chat.ui.preview.PreparedMessagePreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareEvent
 import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.coroutines.launch
 
 /**
  * The sheet of a message a bot prepared for its Mini App to share (`docs/DESIGN_SYSTEM.md` §6 "Mini App"): a
@@ -67,9 +66,10 @@ import kotlinx.coroutines.launch
  * results' own tile ([InlineResultCell], [InlineResultRow]), only shown, since Telegram gives that rather than the
  * message, which the bot writes. Below, the search field and the chats of the kinds the bot allows, Saved Messages
  * first; a tap picks one, another moves or drops the pick. Once one is picked, the bottom grows in on the default
- * spatial spring: why the bot writes it (`bodyMedium` `onSurfaceVariant`) and a default "Send" button, which sends
- * after a `Confirm` haptic as the sheet hides. Dragging the sheet down, the scrim and the back gesture dismiss it
- * ([ShareEvent.Dismiss]).
+ * spatial spring: why the bot writes it (`bodyMedium` `onSurfaceVariant`) and a default "Send" button, which asks
+ * first ([ShareEvent.CheckSend]) and sends after a `Confirm` haptic as the sheet hides; a group whose slow mode makes
+ * the user wait says so above it ([SendRefusalLine], `Reject` haptic) and the sheet stays. Dragging the sheet down,
+ * the scrim and the back gesture dismiss it ([ShareEvent.Dismiss]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,16 +79,22 @@ internal fun PreparedMessageBottomSheet(
 ) {
     val sheetState =
         rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val currentOnEvent by rememberUpdatedState(onEvent)
-    val send: () -> Unit =
-        remember(sheetState, scope, haptics) {
-            {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                scope.launch { sheetState.hide() }.invokeOnCompletion { currentOnEvent(ShareEvent.Send) }
+    val send: () -> Unit = remember { { currentOnEvent(ShareEvent.CheckSend) } }
+    // The chat picked refuses nothing: the sheet hides on its spring, then sends, also when a touch stops the hiding.
+    LaunchedEffect(sheet.sendAnswers) {
+        if (sheet.isCleared) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            try {
+                sheetState.hide()
+            } finally {
+                currentOnEvent(ShareEvent.Send)
             }
+        } else if (sheet.refusal != null) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
         }
+    }
     val query = rememberTextFieldState()
     LaunchedEffect(query) {
         snapshotFlow { query.text.toString() }.collect { currentOnEvent(ShareEvent.QueryChanged(it)) }
@@ -149,7 +155,10 @@ internal fun ColumnScope.PreparedMessageContent(
         enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
         exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
     ) {
-        SendPrepared(onSend)
+        Column {
+            SendRefusalLine(sheet.refusal)
+            SendPrepared(onSend)
+        }
     }
 }
 

@@ -167,6 +167,13 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   and across process death. Editing a message shows its own preview, and removing it is saved even
   when the text did not change. An edit keeps what the message says about its preview only while its
   link stays the first in the text (a link named by the sender: anywhere in it).
+  Slow mode: while a group's slow mode makes the user wait, the round button shows the time left (`m:ss`) in a ring
+  and a tap on it says how often one may write. Nothing that sends a message to the chat goes out meanwhile (text,
+  voice and video messages, stickers, GIFs, inline results, a bot's commands and keyboard buttons, attachments,
+  polls, checklists, a failed message sent again), and a recording does not start; the wait also holds while the
+  user's own message is still being sent. Writing, drafts, editing, reactions, deleting and scheduling a message
+  stay as they are. Telegram counts the wait; the app never lets a message through earlier. A bot's
+  prepared message is not sent to such a group either: its sheet stays and says how long to wait.
 - FR-C6 Must: Message actions on long-press, in a menu anchored to the lifted message (a bottom sheet with
   TalkBack or in short windows): reply, copy, forward, edit, pin, delete (for me / for all), select, report,
   save to downloads, react. Forwarding, and sharing into several chats, checks each picked chat's slow mode when

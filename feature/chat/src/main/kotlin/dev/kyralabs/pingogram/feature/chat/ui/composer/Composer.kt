@@ -69,6 +69,7 @@ import dev.kyralabs.pingogram.core.ui.theme.stateCrossfade
 import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
+import dev.kyralabs.pingogram.feature.chat.ui.SendWait
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ai.LocalAiEditor
@@ -459,31 +460,30 @@ private fun RowScope.ComposerAction(
         }
         Appearing(visible = recording != null) { record() }
     } else {
+        // A slow mode's wait takes the slot; voice or send comes back on the same spring when it ends.
+        val wait = voice.mode.wait.takeIf { recording == null }
+        val shown = remember { arrayOfNulls<SendWait>(1) }.also { if (wait != null) it[0] = wait }
+        val action = DpSize(MaterialTheme.sizes.composerAction, MaterialTheme.sizes.composerAction)
         SendOrRecord(
-            showSend = canSend.value && recording == null,
-            send = {
-                SendButton(
-                    canSchedule = composer.canSchedule,
-                    onSend = { send(SendOptions()) },
-                    onSendSound = { send(SendOptions(silent = it)) },
-                    onSchedule = onSchedule,
-                    onSuggestPost =
-                        if (composer.canSuggestPost) {
-                            (
-                                {
-                                    send(
-                                        SendOptions(suggestAsPost = true),
-                                    )
-                                }
-                            )
-                        } else {
-                            null
-                        },
-                    size = DpSize(MaterialTheme.sizes.composerAction, MaterialTheme.sizes.composerAction),
-                )
-            },
-            record = record,
-        )
+            showSend = wait != null,
+            send = { shown[0]?.let { SendWaitButton(it, { voice.onEvent(VoiceEvent.ExplainWait) }, action) } },
+            hasBackdrop = false,
+        ) {
+            SendOrRecord(
+                showSend = canSend.value && recording == null,
+                send = {
+                    SendButton(
+                        canSchedule = composer.canSchedule,
+                        onSend = { send(SendOptions()) },
+                        onSendSound = { send(SendOptions(silent = it)) },
+                        onSchedule = onSchedule,
+                        onSuggestPost = { send(SendOptions(suggestAsPost = true)) }.takeIf { composer.canSuggestPost },
+                        size = action,
+                    )
+                },
+                record = record,
+            )
+        }
     }
 }
 

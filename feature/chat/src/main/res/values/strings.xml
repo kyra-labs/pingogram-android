@@ -129,6 +129,12 @@
     <string name="chat_not_sent_wait">Not sent · Retry in %1$s</string>
     <!-- Under a bubble whose message could not be sent and cannot be sent again. -->
     <string name="chat_not_sent">Not sent</string>
+    <!-- Snackbar when something was not sent, or the waiting button was tapped: %1$s is how often one may write ("30 seconds"). -->
+    <string name="composer_slow_mode">Slow mode is on. You can send one message every %1$s.</string>
+    <!-- Screen readers on the round button while it counts down: %1$s is the time left ("45 seconds"). -->
+    <string name="composer_slow_mode_wait">Slow mode, you can send again in %1$s</string>
+    <!-- Screen readers on the round button while the user's own message is still being sent in a group with slow mode. -->
+    <string name="composer_slow_mode_sending">Slow mode, your message is being sent</string>
     <!-- Under a bubble whose message a group in slow mode refused because it did not come alone. -->
     <string name="chat_not_sent_slow_mode">Not sent · Slow mode allows one message at a time</string>
 
