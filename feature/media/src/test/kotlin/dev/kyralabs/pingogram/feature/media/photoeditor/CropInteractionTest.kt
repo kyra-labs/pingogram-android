@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import dev.kyralabs.pingogram.feature.media.photoeditor.CropGeometry.toRect
 import dev.kyralabs.pingogram.feature.media.ui.COMPACT
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -82,6 +84,36 @@ class CropInteractionTest {
         }
 
         assertFrame(CropRect(0.375f, 0.25f, 0.875f, 0.75f), cropped())
+    }
+
+    @Test
+    fun `a finger that takes a corner while the frame springs to a small one resizes it`() {
+        var edit by mutableStateOf(PhotoEdit())
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                val state = PhotoEditorUiState(edit = edit, sourceAspect = WIDE)
+                PhotoEditorCanvas(state, previewEditorPhoto(), onEvent = { events += it }, Modifier.fillMaxSize())
+            }
+        }
+        composeRule.mainClock.autoAdvance = false
+
+        repeat(SPRING_FRAMES) { frames ->
+            Snapshot.withMutableSnapshot { edit = PhotoEdit() }
+            composeRule.mainClock.advanceTimeBy(SETTLED)
+            Snapshot.withMutableSnapshot { edit = PhotoEdit(crop = CropRect(0f, 0f, 0.04f, 0.1f)) }
+            repeat(frames) { composeRule.mainClock.advanceTimeByFrame() }
+            events.clear()
+            composeRule.onRoot().performTouchInput {
+                val photo = photo(WIDE)
+                down(photo.topLeft)
+                repeat(STEPS) { moveBy(Offset(photo.width / 4f / STEPS, photo.height / 4f / STEPS)) }
+                up()
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+
+            val frame = cropped()
+            assertTrue("After $frames frames: $frame", frame.width * WIDE > SMALLEST && frame.height > SMALLEST)
+        }
     }
 
     @Test
@@ -237,8 +269,8 @@ class CropInteractionTest {
     private fun cropped(): CropRect = events.filterIsInstance<PhotoEditorEvent.Cropped>().single().frame
 
     /** Where the whole 4 : 3 photo shows while cropping: fitted within the canvas's margin. */
-    private fun TouchInjectionScope.photo(): Rect =
-        Fitting(Size(width.toFloat(), height.toFloat()), MARGIN.dp.toPx()).fit(ASPECT)
+    private fun TouchInjectionScope.photo(aspect: Float = ASPECT): Rect =
+        Fitting(Size(width.toFloat(), height.toFloat()), MARGIN.dp.toPx()).fit(aspect)
 
     private fun assertFrame(
         expected: CropRect,
@@ -254,6 +286,15 @@ class CropInteractionTest {
         const val ASPECT = 4f / 3f
         const val TOLERANCE = 0.005f
         const val STEPS = 8
+
+        /** A photo so wide that a small frame is less wide than a spring from the whole photo swings past it. */
+        const val WIDE = 3f
+
+        /** Past the first swing of the motion scheme's fast spring. */
+        const val SPRING_FRAMES = 16
+
+        /** The least side of a frame, a tenth of the photo's height, less some rounding. */
+        const val SMALLEST = 0.099f
 
         /** Half the minimum touch target: the canvas's margin around the photo. */
         const val MARGIN = 24

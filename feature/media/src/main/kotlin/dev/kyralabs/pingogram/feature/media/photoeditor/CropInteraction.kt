@@ -38,7 +38,7 @@ internal suspend fun PointerInputScope.frameGestures(
         val reach = viewConfiguration.minimumTouchTargetSize.width.toPx() / 2f
         val handle = CropGeometry.handleAt(onScreen, down.position, reach, cornersOnly = ratio != null)
         if (handle == null && !onScreen.contains(down.position)) return@awaitEachGesture
-        var frame = start.toCrop()
+        var frame = start.toCrop(aspect)
         var moved = false
         do {
             val event = awaitPointerEvent()

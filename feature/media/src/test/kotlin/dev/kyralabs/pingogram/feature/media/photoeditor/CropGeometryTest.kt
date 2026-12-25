@@ -3,6 +3,9 @@ package dev.kyralabs.pingogram.feature.media.photoeditor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
+import dev.kyralabs.pingogram.feature.media.photoeditor.CropGeometry.toCrop
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -49,6 +52,20 @@ class CropGeometryTest {
         assertNull(CropGeometry.handleAt(frame, Offset(300f, 110f), REACH, cornersOnly = true))
         assertNull(CropGeometry.handleAt(frame, Offset(300f, 250f), REACH, cornersOnly = false))
         assertNull(CropGeometry.handleAt(frame, Offset(700f, 250f), REACH, cornersOnly = false))
+    }
+
+    @Test
+    fun `a frame whose spring swings past the photo or past its other side is still a frame on the photo`() {
+        assertEquals(CropRect(0f, 0f, 0.5f, 1f), Rect(-0.1f, -0.02f, 0.5f, 1.05f).toCrop(aspect = 1f))
+
+        // A photo twice as wide as tall: the least frame is a tenth of its height, a twentieth of its width.
+        val whole = Rect(0f, 0f, 1f, 1f)
+        for (small in listOf(Rect(0.95f, 0.9f, 1f, 1f), Rect(0f, 0f, 0.05f, 0.1f), Rect(0.5f, 0.5f, 0.55f, 0.6f))) {
+            val swung = lerp(whole, small, 1.12f)
+            val crop = swung.toCrop(aspect = 2f)
+            assertEquals(0.05f, crop.width, TOLERANCE, "$swung became $crop")
+            assertEquals(0.1f, crop.height, TOLERANCE, "$swung became $crop")
+        }
     }
 
     @Test
