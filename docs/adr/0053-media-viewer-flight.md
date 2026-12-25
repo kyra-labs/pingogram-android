@@ -136,6 +136,8 @@ On the tap, in the input handler:
   When complete it is applied, measured ahead where possible, and drawn at the scrim's current alpha, so the controls
   fade in with the scrim. Nothing waits for the flight to end. `rememberEnterSettled`, `PostponeOverlayEnter` and the
   one-frame holds go.
+  Until the screen is placed its own back handler is not in the tree, so the overlay takes system back itself from
+  its first frame: it leaves, the photo flies back into its bubble, and what is left of the screen is not composed.
 - **The page takes over.** The opened page's media box follows the same flight in its own draw phase (decision 5).
   Once its picture has drawn, the stand-in stops in the same frame. Same picture, same rectangle: nothing to see
   (decision 2's table, for each thing a bubble can be showing).
