@@ -161,7 +161,7 @@ class ChatDestroyedByAndroidTest : ChatViewModelHarness() {
         }
     }
 
-    /** Lets the screen and the view model, whose state is made on the test's dispatcher, answer each other to the end. */
+    /** Lets the screen and the view model, whose state is made on the test's dispatcher, answer each other. */
     private fun settle() {
         repeat(ROUNDS) {
             testScope.runCurrent()
