@@ -261,7 +261,7 @@ internal enum class AnchorPosition {
     /** Its bottom at the bottom: the newest message the list showed when the user left the conversation. */
     Bottom,
 
-    /** Its top at the top: the oldest entry, which the end of the list keeps there unless it is taller. */
+    /** Its top at the top: the oldest entry. */
     Top,
     ;
 
@@ -278,7 +278,7 @@ internal enum class AnchorPosition {
             NearTop -> (viewport - margin - size).coerceAtLeast(0)
             Centre -> if (size <= viewport) (viewport - size) / 2 else viewport - size
             Bottom -> 0
-            Top -> (viewport - size).coerceAtMost(0)
+            Top -> viewport - size
         }
 }
 

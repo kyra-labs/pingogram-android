@@ -32,6 +32,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.supergroup
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.text
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -62,6 +63,9 @@ class ChatThreadOpeningTest : ChatViewModelHarness() {
     private val testScope = TestScope()
     private lateinit var listState: LazyListState
     private var loadId = 0L
+
+    /** The server's answer to the first load, which the conversation waits for with its composer on screen. */
+    private val answered = CompletableDeferred<Unit>()
 
     private val loadedIds get() =
         messages.histories.value
@@ -105,8 +109,12 @@ class ChatThreadOpeningTest : ChatViewModelHarness() {
                 lastReadOutboxMessageId = 0,
             )
         val all = (1..comments).map(::comment)
-        messages.onLoadNewest = { put(all.takeLast(PAGE), all, reachedStart = all.isEmpty()) }
+        messages.onLoadNewest = {
+            answered.await()
+            put(all.takeLast(PAGE), all, reachedStart = all.isEmpty())
+        }
         messages.onLoadAround = { _, id ->
+            answered.await()
             val older = all.filter { it <= id }.takeLast(PAGE - NEWER)
             put(older + all.filter { it > id }.take(NEWER), all, reachedStart = id <= THREAD)
         }
@@ -134,6 +142,8 @@ class ChatThreadOpeningTest : ChatViewModelHarness() {
                 ChatScreen(state = state, onEvent = viewModel::onEvent, onBack = {}, listState = list)
             }
         }
+        settle()
+        answered.complete(Unit)
         settle()
         return viewModel
     }
@@ -297,7 +307,7 @@ class ChatThreadOpeningTest : ChatViewModelHarness() {
         const val NEWER = 30
         const val TALL_LINES = 200
 
-        /** The day and the paddings above the post. */
-        val MOST_ABOVE_POST = 96.dp
+        /** The day, the paddings, the sender and "Forwarded from" above the post's text. */
+        val MOST_ABOVE_POST = 120.dp
     }
 }
