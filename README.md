@@ -14,7 +14,7 @@
 
 <sub><a href="#highlights">Highlights</a> · <a href="#screenshots">Screenshots</a> ·
 <a href="#download-and-install">Download</a> · <a href="CHANGELOG.md">What's new</a> ·
-<a href="docs/ROADMAP.md">Roadmap</a> · <a href="https://hosted.weblate.org/engage/pingogram/">Translate</a></sub>
+<a href="docs/ROADMAP.md">Roadmap</a> · <a href="https://hosted.weblate.org/engage/pingogram/">Translate</a> · <a href="README_zh_CN.md">中文</a></sub>
 
 <!-- Generated from the Roborazzi goldens; regenerate with tools/readme/screenshots.sh -->
 <picture>
