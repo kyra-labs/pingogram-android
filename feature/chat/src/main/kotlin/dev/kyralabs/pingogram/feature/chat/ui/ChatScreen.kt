@@ -100,7 +100,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.translation.TranslateBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.translation.holdPlace
 import dev.kyralabs.pingogram.feature.chat.ui.translation.rememberEntryIndex
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.RoundVideoPreview
-import dev.kyralabs.pingogram.feature.chat.ui.videonote.VideoNotePermissionSheet
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordModeUiState
 import dev.kyralabs.pingogram.feature.chat.ui.voice.VoiceRecordingUiState
 import dev.kyralabs.pingogram.feature.chat.ui.voice.voiceEvents
@@ -207,6 +206,7 @@ internal fun ChatScreen(
     composerText: ComposerText = remember { ComposerText() },
     composerFocus: ComposerFocusState = rememberComposerFocusState(),
     attach: AttachInputs = remember { AttachInputs() },
+    attachMenu: AttachMenuState = rememberAttachMenuState(),
     recording: VoiceRecordingUiState? = null,
     reportComment: TextFieldState = remember { TextFieldState() },
     emojiPanel: EmojiPanelUiState = EmojiPanelUiState(),
@@ -232,7 +232,6 @@ internal fun ChatScreen(
     val selectionBack = rememberSelectionBack(enabled = state.selection != null) { onEvent(SelectionEvent.Clear) }
     val showJump by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     val scrollToNewest = rememberJumpToNewest(listState, state.content, onEvent)
-    val attachMenu = rememberAttachMenuState()
     val scrollToSent = rememberScrollingToSent(state.content, scrollToNewest)
     val bubbleResources = rememberChatBubbleResources(state, jumpState, lift, onEvent)
     val lifted = liftedBubble(state.messageActions, (state.content as? ChatContent.Content)?.items, lift)
@@ -279,10 +278,7 @@ internal fun ChatScreen(
                 welcome = welcome,
                 onWelcomeEvent = onWelcomeEvent,
                 attachMenu = attachMenu,
-                jumpButton = {
-                    val hasRoom = !attachMenu.crowdsJumpButtons
-                    JumpButtonSlot(state.content, showJump, state, scrollToNewest, onEvent, hasRoom)
-                },
+                jumpButton = { JumpButtonSlot(state.content, showJump, state, scrollToNewest, onEvent, attachMenu) },
                 modifier = Modifier.fillMaxSize().blurBehindMenu(lift, MaterialTheme.sizes.messageMenuBlur),
                 // Over the messages, above the composer, while a video message records.
                 overlay = { RoundVideoPreview(recording, videoNotePreview) },
@@ -290,8 +286,7 @@ internal fun ChatScreen(
         }
         ConversationMenus(state, lifted, lift, bubbleResources, onEvent)
     }
-    ChatSheets(state, onEvent, reportComment, actionsInSheet = lifted == null)
-    recordMode.rationale?.let { VideoNotePermissionSheet(it, onEvent) }
+    ChatSheets(state, onEvent, reportComment, recordMode.rationale, actionsInSheet = lifted == null)
     AttachSheets(state, attach, onEvent, scrollToSent)
 }
 

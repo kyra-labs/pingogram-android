@@ -8,7 +8,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -82,17 +81,16 @@ internal fun AttachButton(
 /**
  * The buttons after the field (owner decision 2026-12-04): a bot's keyboard toggle ([keyboardToggle]) while it has
  * one, the bot button where the chat's bots offer commands or a menu, both without a container, then, where the chat
- * takes attachments, the attach button, which opens the attach [menu]; beside the bot button it gives way while the
- * field holds text ([canSend]), so the field keeps its width, but for an open menu, which it closes.
+ * takes attachments, the [attachButton]; beside the bot button it gives way while the field holds text
+ * ([keepsAttach] false), so the field keeps its width.
  */
 @Composable
 internal fun PillTrailingButtons(
     composer: ComposerUiState.Available,
-    canSend: State<Boolean>,
-    menu: AttachMenuState,
-    panel: ComposerPanelState,
+    keepsAttach: () -> Boolean,
     onBotMenu: () -> Unit,
     keyboardToggle: (@Composable () -> Unit)?,
+    attachButton: @Composable () -> Unit,
 ) {
     val bot = composer.bot
     val canAttach = composer.attachOptions.isNotEmpty()
@@ -105,11 +103,11 @@ internal fun PillTrailingButtons(
             !canAttach -> {}
 
             bot == null -> {
-                AttachButton(menu, panel)
+                attachButton()
             }
 
             else -> {
-                Appearing(visible = !canSend.value || menu.isOpen) { AttachButton(menu, panel) }
+                Appearing(visible = keepsAttach()) { attachButton() }
             }
         }
     }

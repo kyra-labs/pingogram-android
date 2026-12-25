@@ -134,7 +134,8 @@ internal class AttachMenuState(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (!isOpen || shown >= 1f || growth.isSettling || height == 0) return Velocity.Zero
+                val isDragged = isOpen && shown < 1f && !growth.isSettling
+                if (!isDragged || height == 0) return Velocity.Zero
                 // Downward (positive) flings shrink the menu.
                 val velocity = -available.y / height
                 val isFar = shown < 1f - CLOSE_FRACTION && velocity <= 0f

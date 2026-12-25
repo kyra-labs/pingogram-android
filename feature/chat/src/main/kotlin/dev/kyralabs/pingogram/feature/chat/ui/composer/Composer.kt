@@ -537,7 +537,10 @@ private fun RowScope.ComposerPill(
         onAiEdit = LocalAiEditor.current?.let { open -> { open(text.content) } },
         onSnippets = bots.onOpenSnippets.takeIf { composer.hasSnippets },
     )
-    PillTrailingButtons(composer, canSend, attachMenu, panel, bots.onMenu, keyboardToggle)
+    // An open menu keeps its button, which closes it, also once there is text.
+    PillTrailingButtons(composer, { !canSend.value || attachMenu.isOpen }, bots.onMenu, keyboardToggle) {
+        AttachButton(attachMenu, panel)
+    }
 }
 
 /**

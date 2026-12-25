@@ -14,6 +14,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -122,25 +123,32 @@ internal fun Modifier.closesAttachMenu(menu: AttachMenuState): Modifier =
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (!menu.isOpen) continue
-                if (event.type == PointerEventType.Scroll) menu.close()
-                val down = event.changes.firstOrNull { it.changedToDownIgnoreConsumed() } ?: continue
-                // The messages take no tap or long press of a consumed touch; the list still scrolls with it.
-                down.consume()
-                if (tapsOrScrolls(down)) menu.close()
+                if (menu.isOpen && tapsOrScrolls(event)) menu.close()
             }
         }
     }
 
+/** Whether [event] scrolls with a wheel, or starts a touch that lifts or scrolls. */
+private suspend fun AwaitPointerEventScope.tapsOrScrolls(event: PointerEvent): Boolean {
+    val down = event.changes.firstOrNull { it.changedToDownIgnoreConsumed() }
+    // The messages take no tap or long press of a consumed touch; the list still scrolls with it.
+    down?.consume()
+    return if (down == null) event.type == PointerEventType.Scroll else liftsOrScrolls(down)
+}
+
 /** Whether the touch that started [down] lifts or scrolls; false once the system takes it for a gesture of its own. */
-private suspend fun AwaitPointerEventScope.tapsOrScrolls(down: PointerInputChange): Boolean {
-    while (true) {
+private suspend fun AwaitPointerEventScope.liftsOrScrolls(down: PointerInputChange): Boolean {
+    var result: Boolean? = null
+    while (result == null) {
         val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
         val moved = change?.let { abs(it.position.y - down.position.y) } ?: 0f
-        when {
-            change == null -> return false
-            change.changedToUp() || moved > viewConfiguration.touchSlop -> return true
-            !change.pressed -> return false
-        }
+        result =
+            when {
+                change == null -> false
+                change.changedToUp() || moved > viewConfiguration.touchSlop -> true
+                !change.pressed -> false
+                else -> null
+            }
     }
+    return result
 }
