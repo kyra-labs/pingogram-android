@@ -66,6 +66,7 @@ import dev.kyralabs.pingogram.core.ui.wallpaper.LocalChatWallpapers
 import dev.kyralabs.pingogram.feature.calls.Calls
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
 import dev.kyralabs.pingogram.feature.chats.ui.focus.FocusSwitcherRequests
+import dev.kyralabs.pingogram.feature.chats.ui.snow.LocalHolidaySnowHeldBack
 import dev.kyralabs.pingogram.feature.settings.ui.lockedchats.LockedChatGate
 import dev.kyralabs.pingogram.feature.settings.ui.passcode.AppLockRoute
 import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.LocalOffersUnifiedPush
@@ -184,6 +185,14 @@ class MainActivity : ComponentActivity() {
         // A constant false outside the benchmarks' builds, where the compiler leaves the intent's read out.
         val gifsOff = if (BuildConfig.BENCHMARK_OVERRIDES) BenchmarkOverrides.noInlineGifs(intent) else false
         powerSaving.inEffect.map { !it.noAutoplay && !gifsOff }
+    }
+
+    /**
+     * Whether a benchmark starts the app without the holidays' snow ([LocalHolidaySnowHeldBack], [BenchmarkOverrides]);
+     * a constant false outside the benchmarks' builds, as [autoplay]'s.
+     */
+    private val snowHeldBack by lazy {
+        if (BuildConfig.BENCHMARK_OVERRIDES) BenchmarkOverrides.noHolidaySnow(intent) else false
     }
 
     /** What the call buttons call through ([LocalCallStarter]): `feature:calls`' call screen. */
@@ -419,8 +428,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * [PingogramTheme] for [settings], with system bar icons that contrast with the theme it resolves to, whether GIFs
-     * move by themselves ([LocalAutoplay]), which power saving decides, and the wallpapers that color the chats' pages
-     * ([LocalChatWallpapers]).
+     * move by themselves ([LocalAutoplay]), which power saving decides, the wallpapers that color the chats' pages
+     * ([LocalChatWallpapers]), and whether a benchmark holds the holidays' snow back ([LocalHolidaySnowHeldBack]).
      */
     @Composable
     private fun AppTheme(
@@ -455,6 +464,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalAutoplay provides gifsMove,
                 LocalChatWallpapers provides chatWallpapers,
+                LocalHolidaySnowHeldBack provides snowHeldBack,
                 content = content,
             )
         }

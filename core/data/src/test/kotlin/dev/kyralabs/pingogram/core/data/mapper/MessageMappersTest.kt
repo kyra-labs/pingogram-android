@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class MessageMappersTest {
     @Test
@@ -101,14 +102,35 @@ class MessageMappersTest {
         val failed =
             TdApi.MessageSendingStateFailed(TdApiFixtures.floodWait(30), true, false, false, false, 0, 30.0)
 
+        val clock = TestTimeSource()
+
         assertEquals(
-            SendingState.Failed(DomainError.FloodWait(30), canRetry = true, retryAfter = 30.seconds),
+            SendingState.Failed(DomainError.FloodWait(30), canRetry = true, retryAt = clock.markNow() + 30.seconds),
+            TdApiFixtures.message(isOutgoing = true, sendingState = failed).toMessage(clock).sendingState,
+        )
+    }
+
+    @Test
+    fun `a message slow mode refused for not coming alone fails with that error`() {
+        val failed =
+            TdApi.MessageSendingStateFailed(
+                TdApiFixtures.error(400, "SLOWMODE_MULTI_MSGS_DISABLED"),
+                false,
+                false,
+                false,
+                false,
+                0,
+                0.0,
+            )
+
+        assertEquals(
+            SendingState.Failed(DomainError.SlowModeOneAtATime, canRetry = false, retryAt = null),
             TdApiFixtures.message(isOutgoing = true, sendingState = failed).toMessage().sendingState,
         )
     }
 
     @Test
-    fun `a failed message without a delay has no retry-after`() {
+    fun `a failed message without a delay has no time to wait for`() {
         val failed =
             TdApi.MessageSendingStateFailed(
                 TdApiFixtures.error(403, "CHAT_WRITE_FORBIDDEN"),
@@ -121,7 +143,7 @@ class MessageMappersTest {
             )
 
         assertEquals(
-            SendingState.Failed(DomainError.Unknown(403, "CHAT_WRITE_FORBIDDEN"), canRetry = false, retryAfter = null),
+            SendingState.Failed(DomainError.Unknown(403, "CHAT_WRITE_FORBIDDEN"), canRetry = false, retryAt = null),
             TdApiFixtures.message(isOutgoing = true, sendingState = failed).toMessage().sendingState,
         )
     }

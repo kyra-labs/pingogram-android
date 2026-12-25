@@ -25,6 +25,13 @@ class ErrorTextTest {
     }
 
     @Test
+    fun `a duration text resolved later says the same`() {
+        val texts = listOf(0L, 1, 59, 60, 61, 3_600).map { durationUiText(it).resolve(resources) }
+
+        assertEquals(listOf("0 seconds", "1 second", "59 seconds", "1 minute", "2 minutes", "1 hour"), texts)
+    }
+
+    @Test
     fun floodWaitSaysHowLongToWait() {
         assertEquals(
             "Too many attempts. Try again in 5 minutes.",
@@ -38,6 +45,14 @@ class ErrorTextTest {
 
         assertEquals("Something went wrong. Please try again.", errorMessage(resources, error, showDetails = false))
         assertEquals("Something went wrong (500: SOMETHING_NEW).", errorMessage(resources, error, showDetails = true))
+    }
+
+    @Test
+    fun `slow mode refusing several messages at once says it takes one at a time`() {
+        val text = errorMessage(resources, DomainError.SlowModeOneAtATime, showDetails = false)
+
+        assertEquals(resources.getString(R.string.error_slow_mode_one_at_a_time), text)
+        assertEquals("Slow mode allows one message at a time.", text)
     }
 
     @Test

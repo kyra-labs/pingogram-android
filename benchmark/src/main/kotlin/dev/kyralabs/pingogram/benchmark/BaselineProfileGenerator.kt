@@ -29,7 +29,7 @@ class BaselineProfileGenerator {
     fun startup() {
         rule.collect(packageName = TARGET_PACKAGE, includeInStartupProfile = true) {
             pressHome()
-            startActivityAndWait()
+            startApp()
             waitForChatList()
         }
     }
@@ -38,7 +38,7 @@ class BaselineProfileGenerator {
     fun chatListAndConversation() {
         rule.collect(packageName = TARGET_PACKAGE) {
             pressHome()
-            startActivityAndWait()
+            startApp()
             scrollChatList()
             openSavedMessages()
             showAllSavedMessages()
@@ -53,7 +53,7 @@ class BaselineProfileGenerator {
     fun mediaComposerAndProfile() {
         rule.collect(packageName = TARGET_PACKAGE) {
             pressHome()
-            startActivityAndWait()
+            startApp()
             openSavedMessages()
             showAllSavedMessages()
             if (photoOnScreen()) {
@@ -74,7 +74,7 @@ class BaselineProfileGenerator {
     fun searchAndSettings() {
         rule.collect(packageName = TARGET_PACKAGE) {
             pressHome()
-            startActivityAndWait()
+            startApp()
             waitForChatList()
             searchChats(SEARCH_QUERY)
             browseSettings()
@@ -85,7 +85,7 @@ class BaselineProfileGenerator {
     fun catchUpAndBookmarks() {
         rule.collect(packageName = TARGET_PACKAGE) {
             pressHome()
-            startActivityAndWait()
+            startApp()
             if (openCatchUp() != null) {
                 skipCatchUpCards()
                 returnToChatList()
@@ -99,7 +99,7 @@ class BaselineProfileGenerator {
     fun callsAndStories() {
         rule.collect(packageName = TARGET_PACKAGE) {
             pressHome()
-            startActivityAndWait()
+            startApp()
             if (openRecentCalls() != null) {
                 scrollRecentCalls()
                 closeRecentCalls()

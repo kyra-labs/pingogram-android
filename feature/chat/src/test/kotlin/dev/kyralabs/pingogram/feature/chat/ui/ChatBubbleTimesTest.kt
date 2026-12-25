@@ -30,7 +30,7 @@ class ChatBubbleTimesTest : ChatViewModelHarness() {
     @Test
     fun `channels and Saved Messages still show messages being sent and failed ones`() =
         runTest {
-            val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAfter = null)
+            val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAt = null)
             val channel =
                 showing(
                     channelChat,
@@ -49,7 +49,7 @@ class ChatBubbleTimesTest : ChatViewModelHarness() {
     @Test
     fun `a failed message offers to send it again where TDLib can`() =
         runTest {
-            val retryable = SendingState.Failed(DomainError.Network, canRetry = true, retryAfter = null)
+            val retryable = SendingState.Failed(DomainError.Network, canRetry = true, retryAt = null)
             val final = SendingState.Failed(DomainError.Unknown(400, "MESSAGE_EMPTY"), canRetry = false, null)
             val viewModel =
                 showing(

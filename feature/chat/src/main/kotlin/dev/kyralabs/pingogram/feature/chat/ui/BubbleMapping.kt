@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.ForwardInfo
 import dev.kyralabs.pingogram.core.domain.model.LinkPreview
@@ -27,6 +28,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
+import kotlin.time.ComparableTimeMark
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
 
 // What one item of the conversation shows (REQUIREMENTS.md FR-C2–C4), from its ItemInputs alone.
@@ -80,6 +82,8 @@ private fun ItemInputs.toBubble(content: MessageContent): ChatItem.Bubble {
         status = status(newest),
         showsTime = !position.joinsNext || timeShown,
         canResend = (album.ifEmpty { listOf(message) }).any { it.canResend },
+        resendWait = (album.ifEmpty { listOf(message) }).mapNotNull { it.resendAt }.maxOrNull()?.let(::ResendWait),
+        isRefusedBySlowMode = (album.ifEmpty { listOf(message) }).any { it.isRefusedBySlowMode },
         senderUserId = (message.sender as? MessageSender.User)?.userId?.takeIf { showsSender },
         forwardedFrom = message.forwardInfo?.takeUnless { message.isFromItsChannel }?.let(::forwardedFrom),
         reply = reply?.let { toQuote(it) },
@@ -90,14 +94,7 @@ private fun ItemInputs.toBubble(content: MessageContent): ChatItem.Bubble {
         linkPreview = (content as? MessageContent.Text)?.linkPreview?.let(::linkPreviewCard),
         reactions = newest.reactionChips(),
         date = date,
-        album =
-            album.takeIf { it.isNotEmpty() }?.let { items ->
-                MessageAlbum(
-                    id = items.first().mediaAlbumId,
-                    messageIds = items.map { it.id }.toImmutableList(),
-                    items = items.map { it.content }.toImmutableList(),
-                )
-            },
+        album = messageAlbum,
         isEmojiOnly = showsLargeEmoji(content, text),
         isShout = isShout(content, text),
         headlineLength = headlineLength(text),
@@ -118,6 +115,17 @@ private fun ItemInputs.toBubble(content: MessageContent): ChatItem.Bubble {
         giveaway = giveawayUi(content),
     )
 }
+
+/** The album the bubble shows, its items in their order; null for a message of its own. */
+private val ItemInputs.messageAlbum: MessageAlbum?
+    get() =
+        album.takeIf { it.isNotEmpty() }?.let { items ->
+            MessageAlbum(
+                id = items.first().mediaAlbumId,
+                messageIds = items.map { it.id }.toImmutableList(),
+                items = items.map { it.content }.toImmutableList(),
+            )
+        }
 
 /** How long the message's open poll stays open as of the current minute, in seconds; null where it does not close. */
 private fun ItemInputs.pollClosesIn(): Long? =
@@ -154,8 +162,16 @@ private fun ItemInputs.status(message: Message): OutgoingStatus? =
         else -> OutgoingStatus.Sent
     }
 
+/** Sending failed because slow mode takes one message at a time. */
+private val Message.isRefusedBySlowMode: Boolean
+    get() = (sendingState as? SendingState.Failed)?.error == DomainError.SlowModeOneAtATime
+
 /** Sending failed, and TDLib can send it again. */
 private val Message.canResend: Boolean get() = (sendingState as? SendingState.Failed)?.canRetry == true
+
+/** From when a failed message that can be sent again may be. */
+private val Message.resendAt: ComparableTimeMark?
+    get() = (sendingState as? SendingState.Failed)?.takeIf { it.canRetry }?.retryAt
 
 /** "Forwarded from X": a user's full name, a chat's title with the author's signature, or a hidden user's name. */
 private fun ItemInputs.forwardedFrom(info: ForwardInfo): UiText {

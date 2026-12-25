@@ -421,7 +421,7 @@ internal class ChatMessageActions(
     fun resend(messageId: Long) =
         act(messageId, MessageAction.Resend) { context, message, _ ->
             val failed = context.albumOf(message).filter { it.canBeResent }.map { it.id }
-            request { repository.resend(chatId, failed) }
+            if (failed.isNotEmpty()) request { repository.resend(chatId, failed) }
         }
 
     /** Takes the user's reaction [label] off message [messageId] if they chose it, else adds it. */
@@ -688,7 +688,7 @@ private val Message.listedReactions: List<Reaction>
     }
 
 /** A failed message TDLib can send again. */
-private val Message.canBeResent: Boolean get() = (sendingState as? SendingState.Failed)?.canRetry == true
+private val Message.canBeResent: Boolean get() = (sendingState as? SendingState.Failed)?.canRetryNow == true
 
 /** A private chat with someone else, where a message can be pinned for the user alone; not Saved Messages. */
 private val ActionContext.pinsForSelf: Boolean

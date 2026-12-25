@@ -39,6 +39,9 @@ data class SharedContent(
         /** The most files one share takes; more are left out. */
         const val MAX_FILES = 100
 
+        /** The most files one album holds (td_api.tl `sendMessageAlbum`): more go as several messages. */
+        const val MAX_ALBUM = 10
+
         /**
          * How files of MIME type [mimeType] go, the type the sharing app gave all of them (for several of different
          * types, a wildcard type such as "image" or "any"): as photos and videos for images and videos, else as

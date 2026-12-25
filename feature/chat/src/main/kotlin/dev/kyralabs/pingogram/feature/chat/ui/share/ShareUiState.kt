@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.share
 import androidx.compose.runtime.Immutable
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ForwardTarget
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -27,6 +28,9 @@ import kotlinx.collections.immutable.persistentSetOf
  * @property isSearching the list shows what a query found rather than the chat list.
  * @property isLoading the list's first chats, or a query's results, are on their way.
  * @property searchError the search failed; shown in place of the results.
+ * @property refusal why nothing was sent when Send was tapped: a picked chat's slow mode refuses it (`SendGate`).
+ * @property isCleared Send was tapped and no picked chat refuses: the sheet closes and sends.
+ * @property sendAnswers how many answers Send got, so the same one twice is still felt and announced.
  */
 @Immutable
 data class ShareSheet(
@@ -40,6 +44,9 @@ data class ShareSheet(
     val isSearching: Boolean = false,
     val isLoading: Boolean = false,
     val searchError: DomainError? = null,
+    val refusal: UiText? = null,
+    val isCleared: Boolean = false,
+    val sendAnswers: Int = 0,
 ) {
     override fun toString() =
         "ShareSheet(textLength=${text.length}, files=$fileCount, story=$isStory, voiceNote=$isVoiceNote, " +
@@ -86,7 +93,10 @@ sealed interface ShareEvent {
     /** The list comes near its end: the next page of the chat list loads. */
     data object LoadMore : ShareEvent
 
-    /** The button: the one chat picked opens with the share, or the share goes to the chats picked. */
+    /** The send button was tapped: the picked chats are checked, and the sheet says whether it may close and send. */
+    data object CheckSend : ShareEvent
+
+    /** The sheet closed to send: the one chat picked opens with the share, or it goes to the chats picked. */
     data object Send : ShareEvent
 
     /** The sheet was dismissed: nothing is sent. */

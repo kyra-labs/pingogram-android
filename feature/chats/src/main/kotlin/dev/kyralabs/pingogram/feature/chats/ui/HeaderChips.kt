@@ -15,10 +15,13 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,46 +124,66 @@ private fun Modifier.bleedHorizontally(by: Dp): Modifier =
     }
 
 /**
+ * A header button's touch height around the button itself, so what [page] grows out of ([headerButtonTransform]) is the
+ * button as it is drawn, and not the room its touches take. [button] gets the modifier the button draws with, and no
+ * touch height of its own; touches reach it over the whole of this one's, as Compose widens them.
+ */
+@Composable
+internal fun HeaderButton(
+    page: HeaderPage?,
+    button: @Composable (Modifier) -> Unit,
+) {
+    Box(Modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+            button(if (page != null) Modifier.headerButtonTransform(page) else Modifier)
+        }
+    }
+}
+
+/**
  * A shortcut of the header: an [AssistChip] with Material's default colors, [text] after its [leadingIcon] (in
  * `primary`, at the chips' icon size) and before its [trailingIcon]. Screen readers hear [description] once, as they
  * did the header buttons it replaces, with [clickLabel] for what a tap does where the text alone does not say it.
+ * [page], where the chip opens one of the header's, grows out of it ([HeaderButton]).
  */
 @Composable
 internal fun HeaderChip(
     text: String,
     onClick: () -> Unit,
     leadingIcon: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
+    page: HeaderPage? = null,
     description: String = text,
     clickLabel: String? = null,
     customActions: List<CustomAccessibilityAction> = emptyList(),
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-    AssistChip(
-        onClick = onClick,
-        label = {
-            // The chip's description says it.
-            Text(
-                text = text,
-                modifier = Modifier.clearAndSetSemantics {},
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        modifier =
-            modifier.semantics {
-                contentDescription = description
-                if (clickLabel != null) {
-                    onClick(label = clickLabel) {
-                        onClick()
-                        true
-                    }
-                }
-                if (customActions.isNotEmpty()) this.customActions = customActions
+    HeaderButton(page) { modifier ->
+        AssistChip(
+            onClick = onClick,
+            label = {
+                // The chip's description says it.
+                Text(
+                    text = text,
+                    modifier = Modifier.clearAndSetSemantics {},
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             },
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-    )
+            modifier =
+                modifier.semantics {
+                    contentDescription = description
+                    if (clickLabel != null) {
+                        onClick(label = clickLabel) {
+                            onClick()
+                            true
+                        }
+                    }
+                    if (customActions.isNotEmpty()) this.customActions = customActions
+                },
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
+        )
+    }
 }
 
 /** [icon] at the chips' icon size, in the chip's leading icon color. */
@@ -239,7 +262,7 @@ private fun MentionsChip(
                 },
             onClick = opensHeaderPage(HeaderPage.Mentions, onClick),
             leadingIcon = { ChipIcon(UiR.drawable.ic_alternate_email) },
-            modifier = Modifier.headerButtonTransform(HeaderPage.Mentions),
+            page = HeaderPage.Mentions,
             description =
                 if (unread) {
                     val chats = resources.getQuantityString(R.plurals.mentions_a11y_unread_chats, count, count)
@@ -295,7 +318,7 @@ private fun PageChip(
         text = stringResource(if (drafts) R.string.drafts_title else R.string.unanswered_title),
         onClick = opensHeaderPage(page, onClick),
         leadingIcon = { ChipIcon(if (drafts) UiR.drawable.ic_description else UiR.drawable.ic_reply) },
-        modifier = Modifier.headerButtonTransform(page),
+        page = page,
     )
 }
 

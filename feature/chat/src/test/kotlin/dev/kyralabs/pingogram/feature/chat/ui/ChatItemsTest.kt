@@ -384,7 +384,7 @@ class ChatItemsTest : ChatViewModelHarness() {
     @Test
     fun `outgoing messages are pending, failed, sent or read`() =
         runTest {
-            val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAfter = null)
+            val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAt = null)
             val viewModel =
                 showing(
                     chat(lastReadOutboxMessageId = 2),

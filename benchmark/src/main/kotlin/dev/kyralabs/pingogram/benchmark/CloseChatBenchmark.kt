@@ -45,7 +45,7 @@ class CloseChatBenchmark {
             iterations = ITERATIONS,
             setupBlock = {
                 pressHome()
-                startActivityAndWait()
+                startApp()
                 returnToChatList()
                 openSavedMessages()
                 device.waitForIdle()

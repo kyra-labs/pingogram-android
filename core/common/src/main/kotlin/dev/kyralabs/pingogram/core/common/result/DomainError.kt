@@ -31,6 +31,9 @@ sealed interface DomainError {
      */
     data object InputRejected : DomainError
 
+    /** A group in slow mode takes one message at a time, and several were sent (`SLOWMODE_MULTI_MSGS_DISABLED`). */
+    data object SlowModeOneAtATime : DomainError
+
     /** An earlier, identical request is still being processed (`TASK_ALREADY_EXISTS`). */
     data object AlreadyRequested : DomainError
 

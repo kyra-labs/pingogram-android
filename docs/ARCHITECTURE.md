@@ -714,11 +714,14 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   picture, unless `ChatListSettings.showHolidayDecorations` is off (`REQUIREMENTS.md` FR-X31).
 - **Holiday snow** (`REQUIREMENTS.md` FR-X31): `HolidaySnowViewModel` (`feature:chats`) says whether the snow may fall
   in the Chats header: in the season, with `ChatListSettings.showHolidayDecorations` on, while `PowerSavingPolicy`
-  turns nothing off, and once a day. The day it last fell is `core:domain`'s `HolidaySnowRepository`
-  (`DataStoreHolidaySnowRepository`, the settings file; left out of backups), saved as it starts. Outside the season
-  the view model reads the date alone. `ChatListRoute` makes the `HolidaySnow` the header reads (`LocalHolidaySnow`,
-  null in the archive and in previews) and composes its rules once the list shows chats, so a start does nothing for
-  it; `ChatListTopBar`'s `HolidaySnowfall` starts and ends it, and draws it in one draw modifier that reads its time.
+  turns nothing off, and once each time the app is opened. `HolidaySnowOpenings`, one for the process, counts the
+  openings by `ProcessLifecycleOwner` and keeps, in memory alone, the last one it fell in: it goes on while the app is
+  away, when nobody collects the view model's state, and is the same for each view model. It counts from the first time
+  the view model asks, in the season; outside it the view model reads the date alone. `ChatListRoute` makes the
+  `HolidaySnow` the header reads (`LocalHolidaySnow`, null in the archive and in previews) and composes its rules once
+  the list shows chats, so a start does nothing for it; `ChatListTopBar`'s `HolidaySnowfall` starts and ends it, and
+  draws it in one draw modifier that reads its time. A benchmark holds it back through `LocalHolidaySnowHeldBack`
+  (`docs/PERFORMANCE.md` §9).
 - **Bookmarks** (the owner's board 34, kept on this phone only): `core:domain`'s `BookmarkRepository`
   (`FileBookmarkRepository`, `core:data`, account-scoped: `bookmarks.txt` in the account's TDLib directory, which
   `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout; the demo's in memory) keeps the
@@ -1752,7 +1755,9 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   in previews, where stickers show their thumbnail) downloads the file through `FileRepository`, decodes it with Lottie
   for Android behind `StickerAnimationDecoder` (the seam for rlottie later), and renders frames on two background
   threads; `AnimatedSticker` (a `Modifier.Node` in its own layer) draws them in bubbles and the sticker panel. WebM
-  stickers show their thumbnail.
+  stickers show their thumbnail. `StickerEffect` plays one once, as a big emoji's effect (FR-X32), which `core:domain`'s
+  `EmojiEffectRepository` (`TdlibEmojiEffectRepository`, `core:data`, no cache) asks TDLib for when the user taps
+  (`tap`) and reports when the other person does (`taps`, events without replay).
 - Custom emoji (`docs/adr/0022-custom-emoji-rendering.md`): `core:domain`'s `CustomEmojiRepository`
   (`TdlibCustomEmojiRepository`, `core:data`, an `UpdateStore` emptied when TDLib closes, no `TdlibUpdateCache`: no
   update announces custom emoji) keeps every `CustomEmoji` (its sticker, whether it takes the text's color) that

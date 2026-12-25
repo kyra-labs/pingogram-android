@@ -81,15 +81,19 @@ internal fun overlayClipRect(
         else -> null
     }
 
-/** The overlay's clip of a container transform whose corners are clipped as this says, at [fraction] of its way. */
+/**
+ * The overlay's clip of a container transform whose corners are clipped as this says, at [fraction] of its way, around
+ * content that keeps its [resting] size where it does.
+ */
 internal fun TransformCorners.overlayClip(
     counterpart: () -> CornerBasedShape,
     shape: CornerBasedShape,
     viewport: ViewportClipping?,
+    resting: RestingSize?,
     fraction: () -> Float,
 ): SharedTransitionScope.OverlayClip =
     if (this == TransformCorners.Overlay) {
-        MorphingClip(counterpart, shape, fraction)
+        MorphingClip(counterpart, shape, resting, fraction)
     } else {
         ViewportClip(viewport, fraction)
     }

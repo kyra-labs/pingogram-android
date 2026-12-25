@@ -153,7 +153,9 @@ import kotlin.math.max
  * - Everything shown is in [bubble], mapped by the ViewModel, in [fileState], the file of a voice message, song or
  *   document, in [playback], how a voice message or song plays, and in [uploads], the uploads of the bubble's messages
  *   being sent (cancelled by screen readers through a custom action too); the text is built once per message
- *   ([AnnotatedTextCache]). No effects, no fixed heights, so it grows with the font scale (`docs/PERFORMANCE.md` §4).
+ *   ([AnnotatedTextCache]). No effects but a failed message's wait ([rememberResendSeconds], read where the row is
+ *   described, so its moving on recomposes nothing), no fixed heights, so it grows with the font scale
+ *   (`docs/PERFORMANCE.md` §4).
  */
 @Composable
 internal fun MessageBubbleRow(
@@ -178,6 +180,7 @@ internal fun MessageBubbleRow(
     val dragOut = rememberBubbleDragOut(bubble, resources.dragOut)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reminder = LocalReminderChips.current?.labelFor(bubble.id)
+    val wait = rememberResendSeconds(bubble.resendWait, spoken = true)
     Row(
         modifier =
             modifier
@@ -186,7 +189,7 @@ internal fun MessageBubbleRow(
                 .bubbleGestures(selecting = selection != null, toggle, showActions, swipe, isRtl, dragOut)
                 .bubbleKeys(focus, selecting = selection != null, toggle, showActions)
                 .clearAndSetSemantics {
-                    contentDescription = privacy.spoken(strings, bubble) ?: bubbleDescription(strings, bubble, reminder)
+                    contentDescription = rowDescription(strings, privacy, bubble, reminder, wait.longValue)
                     if (selection != null) {
                         selectionSemantics(strings, isSelected, toggle)
                     } else {

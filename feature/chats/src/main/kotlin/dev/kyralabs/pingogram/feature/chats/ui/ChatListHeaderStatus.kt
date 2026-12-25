@@ -40,7 +40,6 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.navigation.HeaderPage
-import dev.kyralabs.pingogram.feature.chats.navigation.headerButtonTransform
 import dev.kyralabs.pingogram.feature.chats.navigation.opensHeaderPage
 import dev.kyralabs.pingogram.feature.chats.ui.catchup.CatchUpChip
 import dev.kyralabs.pingogram.feature.chats.ui.focus.ChatListFocus
@@ -105,7 +104,7 @@ internal fun HeaderSubtitle(
  * The status line (owner decisions 2026-11-06, 2026-12-21): the main list's unread chats, "12 unread", in `primary`
  * and the emphasized weight, in `bodyMedium`; the mentions are on their chip ([HeaderShortcutChips]). Nothing while
  * nothing is unread. From five chats to catch up on, the Catch-up chip ([CatchUpChip], owner decision 2026-11-15)
- * follows it, [onCatchUp] opening Catch-up, which grows out of the chip ([headerButtonTransform]).
+ * follows it, [onCatchUp] opening Catch-up, which grows out of the chip ([HeaderButton]).
  */
 @Composable
 private fun StatusLine(
@@ -120,11 +119,9 @@ private fun StatusLine(
         // The chip keeps its size; the counts give way to it at large font scales.
         if (summary.hasStatus) StatusText(summary, Modifier.weight(1f, fill = false))
         if (summary.offersCatchUp) {
-            CatchUpChip(
-                summary.catchUpChats,
-                opensHeaderPage(HeaderPage.CatchUp, onCatchUp),
-                Modifier.headerButtonTransform(HeaderPage.CatchUp),
-            )
+            HeaderButton(HeaderPage.CatchUp) { modifier ->
+                CatchUpChip(summary.catchUpChats, opensHeaderPage(HeaderPage.CatchUp, onCatchUp), modifier)
+            }
         }
     }
 }

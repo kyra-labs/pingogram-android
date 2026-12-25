@@ -22,6 +22,11 @@ class TdErrorMappingTest {
     }
 
     @Test
+    fun `slow mode refusing several messages at once has its own error`() {
+        assertEquals(DomainError.SlowModeOneAtATime, TdError(400, "SLOWMODE_MULTI_MSGS_DISABLED").toDomainError())
+    }
+
+    @Test
     fun `toOutcome keeps the value of a success`() {
         assertEquals(Outcome.Success("ok"), TdResult.Success("ok").toOutcome())
     }

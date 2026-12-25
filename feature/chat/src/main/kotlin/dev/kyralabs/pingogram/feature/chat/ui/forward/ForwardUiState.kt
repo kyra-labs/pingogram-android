@@ -25,6 +25,9 @@ import kotlinx.collections.immutable.persistentSetOf
  * @property hasCaptions some message has a caption, which "Hide captions" leaves out.
  * @property hideSenderName the messages go as copies, without "Forwarded from".
  * @property hideCaptions the copies go without their captions; only with [hideSenderName].
+ * @property refusal why nothing was sent when Send was tapped: a picked chat's slow mode refuses it ([SendGate]).
+ * @property isCleared Send was tapped and no picked chat refuses: the sheet closes and sends.
+ * @property sendAnswers how many answers Send got, so the same one twice is still felt and announced.
  */
 @Immutable
 data class ForwardSheet(
@@ -38,6 +41,9 @@ data class ForwardSheet(
     val hasCaptions: Boolean = false,
     val hideSenderName: Boolean = false,
     val hideCaptions: Boolean = false,
+    val refusal: UiText? = null,
+    val isCleared: Boolean = false,
+    val sendAnswers: Int = 0,
 )
 
 /**

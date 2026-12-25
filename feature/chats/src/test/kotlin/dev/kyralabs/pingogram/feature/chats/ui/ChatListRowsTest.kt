@@ -465,7 +465,7 @@ class ChatListRowsTest : ChatListViewModelHarness() {
     @Test
     fun `the current user's last message shows whether it is pending, failed, sent or read`() =
         runTest {
-            val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAfter = null)
+            val failed = SendingState.Failed(DomainError.Network, canRetry = true, retryAt = null)
             chats.setChats(
                 ChatListType.Main,
                 chat(id = 2, lastMessage = outgoing(2, sendingState = SendingState.Pending)),

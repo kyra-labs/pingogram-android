@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.data.mapper
 
 import dev.kyralabs.pingogram.core.data.error.toDomainError
+import dev.kyralabs.pingogram.core.data.repository.ElapsedRealtimeTimeSource
 import dev.kyralabs.pingogram.core.domain.model.ForwardInfo
 import dev.kyralabs.pingogram.core.domain.model.InteractionInfo
 import dev.kyralabs.pingogram.core.domain.model.Message
@@ -15,13 +16,14 @@ import dev.kyralabs.pingogram.core.tdlib.TdError
 import kotlinx.collections.immutable.toImmutableList
 import org.drinkless.tdlib.TdApi
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * The [Message] for a TDLib message: the one place where TDLib messages become domain messages, for the chat list
  * preview and the conversation alike. Nothing is dropped: content this version does not show becomes
  * `MessageContent.Unsupported`, service messages it does not describe `ServiceAction.Other`.
  */
-internal fun TdApi.Message.toMessage(): Message {
+internal fun TdApi.Message.toMessage(clock: TimeSource.WithComparableMarks = ElapsedRealtimeTimeSource): Message {
     // A sender type added by a newer TDLib: the message is attributed to the chat.
     val sender = senderId.toMessageSender() ?: MessageSender.Chat(chatId)
     return Message(
@@ -31,7 +33,7 @@ internal fun TdApi.Message.toMessage(): Message {
         date = date.toLong(),
         editDate = editDate.toLong(),
         isOutgoing = isOutgoing,
-        sendingState = sendingState?.toSendingState(),
+        sendingState = sendingState?.toSendingState(clock),
         isPinned = isPinned,
         isChannelPost = isChannelPost,
         containsUnreadMention = containsUnreadMention,
@@ -64,13 +66,14 @@ internal fun MessageSender.toTdMessageSender(): TdApi.MessageSender =
         is MessageSender.Chat -> TdApi.MessageSenderChat(chatId)
     }
 
-private fun TdApi.MessageSendingState.toSendingState(): SendingState =
+/** TDLib gives the seconds left before a retry at the moment it makes the object: a deadline on [clock] at once. */
+private fun TdApi.MessageSendingState.toSendingState(clock: TimeSource.WithComparableMarks): SendingState =
     when (this) {
         is TdApi.MessageSendingStateFailed -> {
             SendingState.Failed(
                 error = TdError(error.code, error.message).toDomainError(),
                 canRetry = canRetry,
-                retryAfter = retryAfter.takeIf { it > 0 }?.seconds,
+                retryAt = retryAfter.takeIf { it > 0 }?.let { clock.markNow() + it.seconds },
             )
         }
 

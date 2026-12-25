@@ -27,27 +27,29 @@ import kotlinx.coroutines.launch
  * §4): transparent until its first frame is ready, which [onFirstFrame] reports (e.g. to fade out the thumbnail
  * below), then playing in a loop while it is on screen, the window has the focus and one of the [AnimatedStickers]'
  * slots is free; still on its current frame otherwise. Its frames are drawn off the main thread and only invalidate
- * its own graphics layer: nothing recomposes or lays out again while it plays. Decorative: the component around it
- * describes the sticker.
+ * its own graphics layer: nothing recomposes or lays out again while it plays. An effect over it names it by [owner]
+ * ([StickerEffect]). Decorative: the component around it describes the sticker.
  */
 @Composable
 fun AnimatedSticker(
     stickers: AnimatedStickers,
     fileId: Int,
     modifier: Modifier = Modifier,
+    owner: Any? = null,
     onFirstFrame: () -> Unit = {},
 ) {
-    Spacer(modifier.graphicsLayer().then(AnimatedStickerElement(stickers, fileId, onFirstFrame)))
+    Spacer(modifier.graphicsLayer().then(AnimatedStickerElement(stickers, fileId, owner, onFirstFrame)))
 }
 
 private data class AnimatedStickerElement(
     val stickers: AnimatedStickers,
     val fileId: Int,
+    val owner: Any?,
     val onFirstFrame: () -> Unit,
 ) : ModifierNodeElement<AnimatedStickerNode>() {
-    override fun create() = AnimatedStickerNode(stickers, fileId, onFirstFrame)
+    override fun create() = AnimatedStickerNode(stickers, fileId, owner, onFirstFrame)
 
-    override fun update(node: AnimatedStickerNode) = node.update(stickers, fileId, onFirstFrame)
+    override fun update(node: AnimatedStickerNode) = node.update(stickers, fileId, owner, onFirstFrame)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "animatedSticker"
@@ -65,6 +67,7 @@ private data class AnimatedStickerElement(
 private class AnimatedStickerNode(
     private var stickers: AnimatedStickers,
     private var fileId: Int,
+    private var owner: Any?,
     private var onFirstFrame: () -> Unit,
 ) : Modifier.Node(),
     DrawModifierNode,
@@ -82,12 +85,14 @@ private class AnimatedStickerNode(
     fun update(
         stickers: AnimatedStickers,
         fileId: Int,
+        owner: Any?,
         onFirstFrame: () -> Unit,
     ) {
         this.onFirstFrame = onFirstFrame
-        if (stickers == this.stickers && fileId == this.fileId) return
+        if (stickers == this.stickers && fileId == this.fileId && owner == this.owner) return
         this.stickers = stickers
         this.fileId = fileId
+        this.owner = owner
         frame = null
         invalidateDraw()
         restart()
@@ -132,7 +137,7 @@ private class AnimatedStickerNode(
         show(first.asImageBitmap())
         onFirstFrame()
         if (stickers.plays(animation)) {
-            StickerPlayer(stickers, animation, width, height, draws, ::show)
+            StickerPlayer(stickers, animation, width, height, draws, owner, ::show)
                 .playOnScreen(
                     currentValueOf(LocalWindowInfo).focusedUnless(currentValueOf(LocalAnimationsPaused)),
                     ::invalidateDraw,

@@ -150,6 +150,7 @@ private fun ChatItem.scheduled(
         showsTime = true,
         status = if (failed) OutgoingStatus.Failed else null,
         canResend = false,
+        resendWait = null,
         reactions = persistentListOf(),
         thread = null,
         keyboard = null,
