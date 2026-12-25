@@ -127,6 +127,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   shared on; before, that could fail until you left the chat and opened it again.
 - The "Catch up" button in the Chats header keeps its size as Catch-up closes back into it; before, it looked bigger
   for a moment.
+- Bold text in messages and page titles in Chinese, Japanese and Korean are bold in the phone's own font, on Android 10
+  and later; before, many phones showed them like normal text.
 
 ## [2.8.0] - 2026-12-19
 

@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -74,7 +76,7 @@ class GoogleSansFlexRenderingTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var sample by mutableStateOf<(Typography) -> TextStyle>({ it.bodyLarge })
-    private var sampleText by mutableStateOf(SAMPLE_TEXT)
+    private var sampleText by mutableStateOf(AnnotatedString(SAMPLE_TEXT))
     private var started = false
 
     @After
@@ -117,20 +119,64 @@ class GoogleSansFlexRenderingTest {
         }
     }
 
-    // The system's CJK font takes the style's weight from the typeface. Robolectric's only CJK font is the regular
-    // one, which the platform draws bold from weight 600 up, so only the emphasized styles at 600 or more can render
-    // heavier here; a phone with CJK weights, or a variable CJK font, draws each style's own.
+    // The system's CJK font takes its weight from the typeface. Robolectric's only CJK font is the regular one, as a
+    // phone's may be: the platform draws it bold for a typeface that declares 600 or more, and as it is for any below.
     @Test
-    fun `text the font lacks falls back at the style's weight`() {
+    fun `text the font lacks is bolder in every emphasized style`() {
         val styles = pingogramTypography().styles()
 
-        styles
-            .filterKeys { it.endsWith("Emphasized") }
-            .filterValues { checkNotNull(it.fontWeight) >= FontWeight.SemiBold }
-            .forEach { (name, emphasized) ->
-                val base = styles.getValue(name.removeSuffix("Emphasized"))
-                assertTrue(name, render(CJK_TEXT) { emphasized }.ink > render(CJK_TEXT) { base }.ink)
+        styles.filterKeys { !it.endsWith("Emphasized") }.forEach { (name, base) ->
+            val emphasized = styles.getValue("${name}Emphasized")
+            assertTrue(name, render(CJK_TEXT) { emphasized }.ink > render(CJK_TEXT) { base }.ink)
+        }
+    }
+
+    @Test
+    fun `a bold span of text the font lacks is bolder than the text around it`() {
+        val typography = pingogramTypography()
+        // The weight a message's bold text asks for (FormattedTextStyles).
+        val bold = SpanStyle(fontWeight = typography.bodyLargeEmphasized.fontWeight)
+
+        with(typography) { mapOf("bodyLarge" to bodyLarge, "bodyMedium" to bodyMedium, "bodySmall" to bodySmall) }
+            .forEach { (name, style) ->
+                val span = render(AnnotatedString(CJK_TEXT, bold)) { style }
+                assertTrue(name, span.ink > render(CJK_TEXT) { style }.ink)
             }
+    }
+
+    @Test
+    fun `after bodyLarge's bold font, titleMedium keeps its own weight for text the font lacks`() {
+        // An optical size no style has, so that neither typeface is made yet. The system's font has no such axis.
+        val (bold, title) = sameAxes(opticalSize = 16.5f)
+        val boldText = render(CJK_TEXT) { bold }
+
+        val titleText = render(CJK_TEXT) { title }
+
+        assertTrue(titleText.looksLike(render(CJK_TEXT) { it.bodyLarge }))
+        assertTrue(boldText.ink > titleText.ink)
+    }
+
+    @Test
+    fun `after titleMedium's font, bodyLarge's bold text is still bold where the font lacks it`() {
+        val (bold, title) = sameAxes(opticalSize = 15.5f)
+        val titleText = render(CJK_TEXT) { title }
+
+        val boldText = render(CJK_TEXT) { bold }
+
+        assertTrue(boldText.ink > titleText.ink)
+        assertTrue(titleText.looksLike(render(CJK_TEXT) { it.bodyLarge }))
+    }
+
+    // What an emphasized font asks of the system's fonts must not show in its own glyphs: no synthetic bold.
+    @Test
+    fun `every font draws its own glyphs as the font file alone does`() {
+        pingogramTypography().styles().forEach { (name, style) ->
+            style.fonts().map { it.weight }.distinct().forEach { weight ->
+                val text = style.copy(fontWeight = weight)
+                val alone = text.fontAlone(wght = weight.weight.toFloat())
+                assertTrue("$name at ${weight.weight}", render { text }.looksLike(render { alone }))
+            }
+        }
     }
 
     @Test
@@ -162,6 +208,8 @@ class GoogleSansFlexRenderingTest {
 
         assertTrue(render { it.bodyLarge }.looksLike(render { plain.bodyLarge.fontAlone(wght = 400f) }))
         assertTrue(render { it.titleMedium }.looksLike(render { plain.titleMedium.fontAlone(wght = 500f) }))
+        val emphasized = plain.bodyLargeEmphasized.fontAlone(wght = 500f)
+        assertTrue(render { it.bodyLargeEmphasized }.looksLike(render { emphasized }))
         // Read and unread chat titles stay apart (800 and 900).
         assertFalse(render { it.titleMedium }.looksLike(render { it.titleMediumEmphasized }))
     }
@@ -215,6 +263,11 @@ class GoogleSansFlexRenderingTest {
     private fun render(
         text: String = SAMPLE_TEXT,
         style: (Typography) -> TextStyle,
+    ): Rendering = render(AnnotatedString(text), style)
+
+    private fun render(
+        text: AnnotatedString,
+        style: (Typography) -> TextStyle,
     ): Rendering {
         sample = style
         sampleText = text
@@ -248,14 +301,16 @@ class GoogleSansFlexRenderingTest {
         resources.forEach { it.setFontWeightAdjustment(adjustment) }
     }
 
-    @Suppress("DEPRECATION") // Robolectric applies configuration changes to existing resources only this way.
-    private fun Resources.setFontWeightAdjustment(adjustment: Int) {
-        val configuration = Configuration(configuration).apply { fontWeightAdjustment = adjustment }
-        updateConfiguration(configuration, displayMetrics)
+    /** `bodyLarge` in bold and `titleMedium`, whose fonts set the same axes, both at [opticalSize]. */
+    private fun sameAxes(opticalSize: Float): Pair<TextStyle, TextStyle> {
+        val typography = pingogramTypography()
+        val bold = typography.bodyLarge.copy(fontWeight = FontWeight.Medium).withAxis("opsz", opticalSize)
+        val title = typography.titleMedium.withAxis("opsz", opticalSize)
+        val (boldAxes, titleAxes) =
+            listOf(bold, title).map { style -> style.fonts().first { it.weight == style.fontWeight }.variationSettings }
+        assertEquals(boldAxes, titleAxes)
+        return bold to title
     }
-
-    private fun TextStyle.fonts(): List<GoogleSansFlexFont> =
-        (fontFamily as FontListFontFamily).fonts.map { it as GoogleSansFlexFont }
 
     /** This style with [tag] set to [value] in every font of its family. */
     private fun TextStyle.withAxis(
@@ -268,7 +323,8 @@ class GoogleSansFlexRenderingTest {
                     font.variationSettings.settings.map {
                         if (it.axisName == tag) FontVariation.Setting(tag, value) else it
                     }
-                GoogleSansFlexFont(font.weight, font.style, FontVariation.Settings(*settings.toTypedArray()))
+                val axes = FontVariation.Settings(*settings.toTypedArray())
+                GoogleSansFlexFont(font.weight, font.style, axes, font.leastFallbackWeight)
             }
         return copy(fontFamily = FontFamily(fonts))
     }
@@ -316,3 +372,14 @@ class GoogleSansFlexRenderingTest {
             mapOf("opsz" to 18f, "wdth" to 100f, "wght" to 400f, "GRAD" to 0f, "ROND" to 0f, "slnt" to 0f)
     }
 }
+
+/** Sets the system's "Bold text" adjustment in these resources. */
+@Suppress("DEPRECATION") // Robolectric applies configuration changes to existing resources only this way.
+internal fun Resources.setFontWeightAdjustment(adjustment: Int) {
+    val configuration = Configuration(configuration).apply { fontWeightAdjustment = adjustment }
+    updateConfiguration(configuration, displayMetrics)
+}
+
+/** The fonts of this style's family: its own weight's, and its bold one's if it is not emphasized. */
+internal fun TextStyle.fonts(): List<GoogleSansFlexFont> =
+    (fontFamily as FontListFontFamily).fonts.map { it as GoogleSansFlexFont }

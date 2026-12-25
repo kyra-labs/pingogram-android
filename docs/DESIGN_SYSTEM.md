@@ -271,6 +271,14 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   bold from 600 up where it has only a regular font for the script
   (`ThemeShowcaseScreenshotTest.cjkFallback*`), and the M3 tokens' letter spacing
   (`ThemeShowcaseScreenshotTest.scriptTracking*`).
+- Bold in fallback scripts: an emphasized font, that of an emphasized style or the one a bold span in a regular style
+  resolves to, declares at least 600, whatever its `wght` (`GoogleSansFlexFont.leastFallbackWeight`). Android takes
+  the script's font nearest to the declared weight, and draws it bold itself only from 600 up and only if the font is
+  at least 200 lighter. At the 500 of display, headline, `titleLarge` and body emphasis, a phone with a regular CJK
+  font, or a regular and a bold one, showed the regular one, so bold messages looked like any other. Regular styles at
+  500 (`titleMedium`, `titleSmall`, labels) declare 500, so a read and an unread chat name stay apart. Google Sans
+  Flex's own glyphs keep the style's `wght` and are never drawn bold by Android (`GoogleSansFlexRenderingTest`,
+  `ChineseFormattingScreenshotTest`).
 - Tabular figures for times/counters: `fontFeatureSettings = "tnum"`.
 - Material's typography (August 2026) adapts line heights to the script's height. We track it until
   Compose exposes it, and keep the M3 line heights meanwhile.

@@ -191,6 +191,12 @@ private const val BOLD_WEIGHT = 700
 private const val BOLD_EMPHASIS_MIN_SIZE = 14f
 private const val EMPHASIS_ROUND = 100f
 
+// The least weight an emphasized font asks the system's fonts for, where Google Sans Flex has no glyphs (CJK…),
+// whatever its own wght. Android takes the script's font nearest to the weight asked for; from 600 up, it also draws a
+// font that is at least 200 lighter bold itself. At the 500 of most emphasized styles, a phone with a regular CJK
+// font, or with a regular and a bold one, showed the regular one.
+private const val EMPHASIS_FALLBACK_WEIGHT = 600
+
 // Grade 0 in both themes (§3.1), as Android's SystemUI type scale: the bundled file's GRAD axis is 0..100, so a
 // negative dark grade would be clamped to 0 anyway.
 private const val GRADE = 0
@@ -287,7 +293,8 @@ private fun TextStyle.withGoogleSansFlex(
             // An extreme adjustment can push both to the end of the range; the style's own weight wins.
             .distinctBy { (_, registered) -> registered }
             .flatMap { (wght, registered) ->
-                listOf(instance.font(wght, registered, italic = false), instance.font(wght, registered, italic = true))
+                val leastFallbackWeight = if (wght == emphasizedWeight) EMPHASIS_FALLBACK_WEIGHT else 0
+                listOf(false, true).map { italic -> instance.font(wght, registered, italic, leastFallbackWeight) }
             }
     return copy(
         fontFamily = FontFamily(fonts),
@@ -317,7 +324,7 @@ private fun emphasizedWeight(
  * own Typeface when first used, kept for the process ([GoogleSansFlexTypefaces]), so a family holds
  * only the weights its style needs, upright and with a true variable slant for italics. Glyphs the
  * font lacks (CJK, Arabic, Devanagari, emoji…) fall back to the system fonts, at the style's weight
- * on Android 10+.
+ * on Android 10+, or bold for an emphasized font.
  */
 private class FontInstance(
     val opticalSize: Float,
@@ -325,11 +332,15 @@ private class FontInstance(
     val grade: Int,
     val width: Float = NORMAL_WIDTH,
 ) {
-    /** The font at `wght` [weight], registered in its family at [registeredWeight] (see [pingogramTypography]). */
+    /**
+     * The font at `wght` [weight], registered in its family at [registeredWeight] (see [pingogramTypography]), which
+     * asks the system's fonts for [leastFallbackWeight] or more.
+     */
     fun font(
         weight: Int,
         registeredWeight: FontWeight,
         italic: Boolean,
+        leastFallbackWeight: Int,
     ): Font =
         GoogleSansFlexFont(
             weight = registeredWeight,
@@ -344,5 +355,6 @@ private class FontInstance(
                     FontVariation.width(width),
                     FontVariation.slant(if (italic) ITALIC_SLANT else 0f),
                 ),
+            leastFallbackWeight = leastFallbackWeight,
         )
 }

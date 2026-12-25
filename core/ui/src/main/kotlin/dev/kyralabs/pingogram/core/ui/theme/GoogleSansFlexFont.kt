@@ -8,6 +8,7 @@ import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.AndroidFont
@@ -25,23 +26,29 @@ import android.graphics.fonts.FontStyle as PlatformFontStyle
  * Google Sans Flex at one set of variation settings (`docs/DESIGN_SYSTEM.md` §3), registered in its style's family at
  * [weight] and [style]. Like `Font(R.font.google_sans_flex, …)`, except that its typeface is made once per process
  * ([GoogleSansFlexTypefaces]).
+ *
+ * @property leastFallbackWeight the least weight its typeface asks the system's fonts for, where Google Sans Flex has
+ *   no glyphs (Android 10+); its own `wght` where that is heavier.
  */
 internal class GoogleSansFlexFont(
     override val weight: FontWeight,
     override val style: FontStyle,
     variationSettings: FontVariation.Settings,
+    val leastFallbackWeight: Int,
 ) : AndroidFont(FontLoadingStrategy.Blocking, GoogleSansFlexTypefaces, variationSettings) {
     override fun equals(other: Any?): Boolean =
         other is GoogleSansFlexFont &&
             weight == other.weight &&
             style == other.style &&
-            variationSettings == other.variationSettings
+            variationSettings == other.variationSettings &&
+            leastFallbackWeight == other.leastFallbackWeight
 
     override fun hashCode(): Int =
-        (weight.hashCode() * HASH_MULTIPLIER + style.hashCode()) * HASH_MULTIPLIER +
-            variationSettings.hashCode()
+        ((weight.hashCode() * HASH_MULTIPLIER + style.hashCode()) * HASH_MULTIPLIER + variationSettings.hashCode()) *
+            HASH_MULTIPLIER + leastFallbackWeight
 
-    override fun toString(): String = "GoogleSansFlexFont(weight=$weight, style=$style, $variationSettings)"
+    override fun toString(): String =
+        "GoogleSansFlexFont(weight=$weight, style=$style, $variationSettings, leastFallbackWeight=$leastFallbackWeight)"
 
     private companion object {
         const val HASH_MULTIPLIER = 31
@@ -65,10 +72,16 @@ internal class GoogleSansFlexFont(
  * On Android 10+ each typeface also declares its `wght` and slant as its style, and falls back to the system's
  * sans-serif at that style: text the font has no glyphs for (CJK, Hebrew…) is drawn in the phone's own font at the
  * style's weight, where a typeface made from the file alone declares the file's regular weight, so every style fell
- * back to the script's regular font. All of them share the one parsed font file.
+ * back to the script's regular font. An emphasized font declares more than its `wght` where that is too little for the
+ * phone's font to turn bold ([GoogleSansFlexFont.leastFallbackWeight]), so two fonts with the same variation settings
+ * can declare different weights and need a typeface each. All of them share the one parsed font file.
  */
 internal object GoogleSansFlexTypefaces : AndroidFont.TypefaceLoader {
-    private val typefaces = ConcurrentHashMap<String, Typeface>()
+    private val typefaces = ConcurrentHashMap<TypefaceKey, Typeface>()
+
+    /** How many typefaces are made. */
+    @get:VisibleForTesting
+    val made: Int get() = typefaces.size
 
     override fun loadBlocking(
         context: Context,
@@ -76,10 +89,12 @@ internal object GoogleSansFlexTypefaces : AndroidFont.TypefaceLoader {
     ): Typeface {
         val adjustment = context.fontWeightAdjustment()
         val settings = font.variationSettings.toAndroidString(adjustment)
-        return typefaces.computeIfAbsent(settings) {
+        // The adjustment is in the wght already, so it counts once here too.
+        val leastWeight = (font as GoogleSansFlexFont).leastFallbackWeight
+        val fallbackWeight = maxOf(font.variationSettings.weight(adjustment), leastWeight)
+        return typefaces.computeIfAbsent(TypefaceKey(settings, fallbackWeight)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val weight = font.variationSettings.weight(adjustment)
-                WeightedFallback.typeface(context, settings, weight, italic = font.style == FontStyle.Italic)
+                WeightedFallback.typeface(context, settings, fallbackWeight, italic = font.style == FontStyle.Italic)
             } else {
                 // The font file, which the platform loads once and keeps.
                 val file = context.resources.getFont(R.font.google_sans_flex)
@@ -130,11 +145,18 @@ internal object GoogleSansFlexTypefaces : AndroidFont.TypefaceLoader {
     private const val NORMAL_WEIGHT = 400
 }
 
+/** What tells two typefaces apart: the variation settings, and the weight they ask the system's fallback fonts for. */
+private data class TypefaceKey(
+    val settings: String,
+    val fallbackWeight: Int,
+)
+
 /** Typefaces whose system fallback follows their own weight and slant (Android 10+, see [GoogleSansFlexTypefaces]). */
 @RequiresApi(Build.VERSION_CODES.Q)
 private object WeightedFallback {
     @Volatile private var file: Font? = null
 
+    /** The font file at [settings], declaring [weight]; the `wght` its own glyphs are drawn at is in the settings. */
     fun typeface(
         context: Context,
         settings: String,
