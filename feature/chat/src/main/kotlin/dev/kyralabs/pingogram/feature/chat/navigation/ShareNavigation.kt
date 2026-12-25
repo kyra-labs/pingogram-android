@@ -7,6 +7,7 @@ import androidx.navigation.compose.dialog
 import dev.kyralabs.pingogram.core.navigation.ShareRoute
 import dev.kyralabs.pingogram.core.ui.component.NoDialogWindowDim
 import dev.kyralabs.pingogram.core.ui.component.SheetDialogProperties
+import dev.kyralabs.pingogram.feature.chat.ui.attach.UnsentAttachmentNotices
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareResultNotices
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareSheetRoute
 
@@ -33,4 +34,13 @@ fun NavGraphBuilder.shareSheet(
 @Composable
 fun ShareNotices(snackbarHostState: SnackbarHostState) {
     ShareResultNotices(snackbarHostState)
+}
+
+/**
+ * The snackbars of attachments that could not be sent from a conversation left meanwhile, in [snackbarHostState].
+ * Compose it once, in the app shell, as the conversation is gone by then.
+ */
+@Composable
+fun UnsentNotices(snackbarHostState: SnackbarHostState) {
+    UnsentAttachmentNotices(snackbarHostState)
 }

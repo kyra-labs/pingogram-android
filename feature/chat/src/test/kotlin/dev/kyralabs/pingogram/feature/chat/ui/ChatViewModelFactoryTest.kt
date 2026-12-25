@@ -24,6 +24,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
+import dev.kyralabs.pingogram.feature.chat.ui.attach.UnsentAttachments
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotStartInbox
 import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
@@ -135,6 +136,7 @@ class ChatViewModelFactoryTest : ChatViewModelHarness() {
                 transcriptionRepositories = transcriptionRepositories(),
                 places = ChatPlaces(),
                 textFinder = FakeDeviceTextFinder(),
+                unsent = UnsentAttachments(),
                 typingStatus = FakeTypingStatusRepository(),
                 applicationScope = backgroundScope,
             )
