@@ -3,7 +3,6 @@ package dev.kyralabs.pingogram.feature.chat.ui.content
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -35,8 +34,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * A photo message without its caption (`REQUIREMENTS.md` FR-C4; `docs/DESIGN_SYSTEM.md` §8): edge to edge in its
  * bubble ([isEdgeToEdge]), clipped to [shape].
  *
- * - **Size**: the photo's aspect ratio within [maxWidth] × `mediaMaxHeight`, no side shorter than `mediaMinSize`
- *   ([mediaDisplaySize]); the image cropped to fill it.
+ * - **Size**: the photo's aspect ratio at the width it really gets, at most [maxWidth], within `mediaMinSize` and
+ *   `mediaMaxHeight` ([mediaBox]); the image cropped to fill it where those limit it.
  * - **Image**: the smallest TDLib size that covers it in pixels ([selectPhotoSize], `docs/PERFORMANCE.md` §7), faded
  *   in over the blurred minithumbnail on the motion scheme's default effects spring ([PhotoImage]). The full size is
  *   for the media viewer.
@@ -82,7 +81,7 @@ internal fun MessagePhoto(
     Box(
         modifier =
             modifier
-                .size(displaySize)
+                .mediaBox(largest?.width ?: 0, largest?.height ?: 0, sizes.mediaMaxHeight, sizes.mediaMinSize, maxWidth)
                 .clipCorners(shape)
                 .clickable(onClickLabel = stringResource(R.string.content_open), onClick = onOpen)
                 .semantics { contentDescription = description },
