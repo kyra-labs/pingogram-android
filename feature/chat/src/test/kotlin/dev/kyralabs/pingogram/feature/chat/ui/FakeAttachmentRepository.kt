@@ -37,6 +37,9 @@ class FakeAttachmentRepository : AttachmentRepository {
 
     var onPrepareCameraPhoto: suspend (String) -> Outcome<Attachment> = { Outcome.Success(photo("camera")) }
 
+    /** The paths of the copies that are gone, for [missing]. */
+    val missingPaths = mutableSetOf<String>()
+
     val discarded = mutableListOf<Attachment>()
     val discardedCameraFiles = mutableListOf<String>()
 
@@ -65,6 +68,7 @@ class FakeAttachmentRepository : AttachmentRepository {
 
     /** What sending a GIF answers. */
     var animationResult: Outcome<Unit> = Outcome.Success(Unit)
+    var onSendAnimation: suspend () -> Outcome<Unit> = { animationResult }
     var onSendSticker: suspend (Sticker) -> Outcome<Unit> = { Outcome.Success(Unit) }
 
     val sentPolls = mutableListOf<SentPoll>()
@@ -155,6 +159,9 @@ class FakeAttachmentRepository : AttachmentRepository {
     override fun discardCameraFile(path: String) {
         discardedCameraFiles += path
     }
+
+    override suspend fun missing(attachments: List<Attachment>): List<Attachment> =
+        attachments.filter { it.path in missingPaths }
 
     override fun discard(attachments: List<Attachment>) {
         discarded += attachments
@@ -267,7 +274,7 @@ class FakeAttachmentRepository : AttachmentRepository {
         val replyToMessageId = replyTo?.messageId
         sentAnimations += Triple(animation, options, replyToMessageId)
         animationCaptions += caption to captionAbove
-        return animationResult
+        return onSendAnimation()
     }
 
     override suspend fun sendPoll(

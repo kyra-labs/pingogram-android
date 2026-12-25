@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.TdApi
+import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 
@@ -179,6 +180,9 @@ class TdlibAttachmentRepository internal constructor(
     override fun discardCameraFile(path: String) {
         scope.launch(io) { files.cameraFile(path)?.delete() }
     }
+
+    override suspend fun missing(attachments: List<Attachment>): List<Attachment> =
+        if (attachments.isEmpty()) attachments else withContext(io) { attachments.filterNot { File(it.path).isFile } }
 
     override fun discard(attachments: List<Attachment>) {
         if (attachments.isEmpty()) return

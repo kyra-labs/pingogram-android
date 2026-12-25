@@ -50,6 +50,20 @@ class ComposerTextTest {
     }
 
     @Test
+    fun `it counts the characters too many for its limit as Telegram does`() {
+        val text = ComposerText(formatted("👋".repeat(12)))
+        assertEquals(0, text.excess)
+
+        text.lengthMax = 10
+        assertEquals(2, text.excess)
+        assertTrue(text.isTooLong)
+
+        text.setContent(formatted("\n " + "👋".repeat(10) + " \n"))
+        assertEquals(0, text.excess)
+        assertFalse(text.isTooLong)
+    }
+
+    @Test
     fun `setLink links the selection, which linkAt then finds`() {
         val text = ComposerText(formatted("Read this"))
 
@@ -80,6 +94,22 @@ class ComposerTextTest {
 
         assertEquals(formatted("New text", TextEntity(4, 4, TextEntityType.Code)), text.content)
         assertEquals(TextRange(8), text.state.selection)
+    }
+
+    @Test
+    fun `append puts a text below, the cursor and a backward selection where they were`() {
+        for (selection in listOf(TextRange(2), TextRange(3, 1), TextRange(4))) {
+            val text = ComposerText(formatted("Mine", TextEntity(0, 4, TextEntityType.Bold)))
+            text.state.edit { this.selection = selection }
+
+            text.append(formatted("Its own", TextEntity(4, 3, TextEntityType.CustomEmoji(7))))
+
+            val bold = TextEntity(0, 4, TextEntityType.Bold)
+            val emoji = TextEntity(9, 3, TextEntityType.CustomEmoji(7))
+            assertEquals(formatted("Mine\nIts own", bold, emoji), text.content)
+            assertEquals(selection, text.state.selection)
+            assertEquals(0, text.userEdits)
+        }
     }
 
     @Test

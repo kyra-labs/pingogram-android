@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.preview
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
+import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.PollLimits
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
@@ -11,6 +12,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.attach.EditedPhoto
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollClosing
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollDraft
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PreviewItem
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import kotlinx.collections.immutable.persistentListOf
 
 /**
@@ -19,6 +21,16 @@ import kotlinx.collections.immutable.persistentListOf
  * no real files: previews show [dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages]' colors for them.
  */
 internal object AttachPreviewData {
+    private const val CAPTION_SENTENCES = 6
+    private const val CAPTION_EXCESS = 24
+
+    /** A caption of 24 characters more than Telegram takes, for a limit that keeps it short. */
+    fun longCaption(): ComposerText {
+        val text = "The lake at dawn, before anyone else was up. ".repeat(CAPTION_SENTENCES).trim()
+        val content = FormattedText(text, persistentListOf())
+        return ComposerText(content).apply { lengthMax = text.length - CAPTION_EXCESS }
+    }
+
     val media =
         AttachPreview(
             kind = AttachmentKind.Media,

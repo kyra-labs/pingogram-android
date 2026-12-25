@@ -6,14 +6,19 @@ import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.feature.chat.ui.composer.CaptionPlace
 import dev.kyralabs.pingogram.feature.chat.ui.interactions.MessageInteractionsRequest
 import dev.kyralabs.pingogram.feature.chat.ui.interactions.MessageInteractionsViewModel
 
 /** One-off effects of [ChatViewModel], handled by the screen once each (`docs/ARCHITECTURE.md`, ViewModels). */
 sealed interface ChatEffect {
-    /** An action failed: a snackbar shows the error's text, none for [DomainError.Silent]. Errors are never dialogs. */
+    /**
+     * An action failed: a snackbar shows the error's text, none for [DomainError.Silent], and where the [caption] of
+     * what was refused is now. Errors are never dialogs.
+     */
     data class ShowError(
         val error: DomainError,
+        val caption: CaptionPlace? = null,
     ) : ChatEffect
 
     /**

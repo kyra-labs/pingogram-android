@@ -19,7 +19,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The attach menu opens inside the message bar, above the field, instead of in a sheet over the chat. Tap or scroll the
   chat, swipe the menu down or go back to close it.
 - Text you've already typed becomes the caption when you add photos, videos or files, and returns to the message field if
-  you don't send them.
+  you don't send them or they can't be sent.
+- A caption that's too long now says by how many characters before you send it.
 - Animated emoji statuses beside names play twice, then rest, instead of playing on and on, which saves battery. They
   play again when they come back on screen, when you open the list or the chat again and when the status changes.
 
@@ -29,6 +30,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   waits until you try again, undo the edits or remove the photo.
 - Pressing a folder tab no longer cuts the names of the tabs beside it or breaks their unread counts onto two lines.
   The tabs in Saved Messages, in a profile's shared media and in a message's reactions are fixed too.
+- Photos, videos and files you picked, or a photo you take with the camera, are no longer lost when Android closes
+  Pingogram in the background, in a chat you opened from search, a profile or the archive.
+- A photo whose edits couldn't be applied stays marked and unsent after Android closes Pingogram in the background, also
+  when the edits themselves are lost.
 
 ## [2.9.0] - 2026-12-25
 

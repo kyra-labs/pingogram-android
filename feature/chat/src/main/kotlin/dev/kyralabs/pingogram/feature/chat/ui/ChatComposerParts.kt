@@ -82,7 +82,13 @@ internal class ChatComposerParts(
             repository = repositories.attachments,
             composer = composer,
             afterLeaving =
-                AfterLeaving(parts.chatId, conversation.drafts, repositories.messages, conversation.onUnsent),
+                AfterLeaving(
+                    parts.chatId,
+                    conversation.drafts,
+                    repositories.messages,
+                    linkPreview.firstLink,
+                    conversation.onUnsent,
+                ),
             originalByDefault = { originalQualityByDefault.value },
             pollLimits = { sources.polls.limits() },
             now = conversation.now,
