@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
@@ -39,6 +38,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.PlayBadge
 import dev.kyralabs.pingogram.feature.chat.ui.content.VideoStill
 import dev.kyralabs.pingogram.feature.chat.ui.content.VideoThumbnail
 import dev.kyralabs.pingogram.feature.chat.ui.content.largestPhotoSize
+import dev.kyralabs.pingogram.feature.chat.ui.content.mediaBox
 import dev.kyralabs.pingogram.feature.chat.ui.content.mediaDisplaySize
 import dev.kyralabs.pingogram.feature.chat.ui.content.still
 import kotlinx.collections.immutable.ImmutableList
@@ -46,10 +46,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A photo, video or GIF of a rich message, as wide as the bubble's content, as tall as its aspect ratio makes it at
- * `mediaMaxWidth` (within `mediaMinSize` and `mediaMaxHeight`), cropped to fill it, with `medium` corners; its
- * caption below it. Photos load the smallest size that covers the box, dimmed in dark theme as all media in the
- * conversation (`docs/DESIGN_SYSTEM.md` §10), and follow the automatic download rules; videos and GIFs show their
- * still with the play or GIF badge. Spoilers show only the blurred minithumbnail.
+ * that width (within `mediaMinSize` and `mediaMaxHeight`, [mediaBox]), cropped to fill it where those limit it,
+ * with `medium` corners; its caption below it. Photos load the smallest size that covers the box, dimmed in dark
+ * theme as all media in the conversation (`docs/DESIGN_SYSTEM.md` §10), and follow the automatic download rules;
+ * videos and GIFs show their still with the play or GIF badge. Spoilers show only the blurred minithumbnail.
  *
  * A tap opens the media viewer at it ([ChatEvent.OpenMedia] with its [richMediaId]), which pages through the message's
  * media; it grows into the viewer and shrinks back ([sharedMediaBounds], by that id). A photo that links somewhere
@@ -91,7 +91,15 @@ internal fun RichMedia(
                     photo = block.photo,
                     displaySize = size,
                     hidden = block.hasSpoiler,
-                    modifier = frame.fillMaxWidth().height(size.height),
+                    modifier =
+                        frame.mediaBox(
+                            largest?.width ?: 0,
+                            largest?.height ?: 0,
+                            sizes.mediaMaxHeight,
+                            sizes.mediaMinSize,
+                            sizes.mediaMaxWidth,
+                            fillsWidth = true,
+                        ),
                     downloads = scope.downloads,
                     onDownload = { scope.onEvent(ChatEvent.DownloadFile(it)) },
                     onCancelDownload = { scope.onEvent(ChatEvent.CancelDownload(it)) },
@@ -120,7 +128,16 @@ private fun RichVideoStill(
     val sizes = MaterialTheme.sizes
     val size =
         mediaDisplaySize(still.width, still.height, sizes.mediaMaxWidth, sizes.mediaMaxHeight, sizes.mediaMinSize)
-    Box(modifier.fillMaxWidth().height(size.height)) {
+    Box(
+        modifier.mediaBox(
+            still.width,
+            still.height,
+            sizes.mediaMaxHeight,
+            sizes.mediaMinSize,
+            sizes.mediaMaxWidth,
+            fillsWidth = true,
+        ),
+    ) {
         VideoThumbnail(still, size, hidden, Modifier.matchParentSize())
         if (isGif) GifBadge(Modifier.align(Alignment.Center)) else PlayBadge(Modifier.align(Alignment.Center))
     }

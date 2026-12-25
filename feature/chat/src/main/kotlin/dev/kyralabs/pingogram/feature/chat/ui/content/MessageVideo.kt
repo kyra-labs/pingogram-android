@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -37,7 +36,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A video message without its caption (`REQUIREMENTS.md` FR-C4): its thumbnail edge to edge in its bubble
- * ([isEdgeToEdge]), sized like a photo ([mediaDisplaySize]) and clipped to [shape], with a [PlayBadge] in the middle
+ * ([isEdgeToEdge]), sized like a photo ([mediaBox]) and clipped to [shape], with a [PlayBadge] in the middle
  * and its length and file size at the top start. Playback comes with the media viewer: tapping it calls [onOpen].
  * Spoilers and self-destructing videos show only the blurred minithumbnail.
  *
@@ -152,7 +151,7 @@ private fun VideoFrame(
     Box(
         modifier =
             modifier
-                .size(displaySize)
+                .mediaBox(still.width, still.height, sizes.mediaMaxHeight, sizes.mediaMinSize, maxWidth)
                 .clipCorners(shape)
                 .clickable(onClickLabel = stringResource(R.string.content_open), onClick = onOpen)
                 .semantics { contentDescription = frame.description },
