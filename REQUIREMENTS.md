@@ -159,8 +159,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   Link preview while writing: the bar shows a strip with the preview of the text's first link (a small
   picture, the site, the title), under the reply strip. Telegram's servers make the preview, so it is
   asked for only when the first link changed and typing paused for about 500 ms, one request at a
-  time, with the text as it will be sent (never a tracking link); never in a secret chat unless "Link
-  previews in secret chats" allows it, never where the user may not add link previews, and a link is
+  time, with the link alone as it will be sent (never a tracking link, never the words around it);
+  never in a secret chat unless "Link previews in secret chats" allows it, never where the user may
+  not add link previews, and a link is
   never logged. Nothing shows until there is an answer. The strip's close button removes the preview
   and keeps the text, until the first link changes or the field is emptied; it is kept with the draft
   and across process death. Editing a message shows its own preview, and removing it is saved even
