@@ -25,6 +25,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A caption that's too long now says by how many characters before you send it.
 - Animated emoji statuses beside names play twice, then rest, instead of playing on and on, which saves battery. They
   play again when they come back on screen, when you open the list or the chat again and when the status changes.
+- The bar you search a chat with now floats like the message bar and takes its exact place.
 
 ### Fixed
 
@@ -44,6 +45,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   is showing.
 - A chat no longer keeps loading forever when you open it or come back to it after a while, from another app or another
   chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
+- Closing the search in a chat no longer opens the keyboard again if you had started a reply before. With TalkBack, it
+  now takes you back to the message field.
 
 ## [2.9.0] - 2026-12-25
 
