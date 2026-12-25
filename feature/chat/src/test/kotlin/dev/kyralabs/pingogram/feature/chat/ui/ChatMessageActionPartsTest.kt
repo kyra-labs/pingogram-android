@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerLinkPreview
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerMode
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,6 +43,7 @@ class ChatMessageActionPartsTest : ChatViewModelHarness() {
             messageOf = { null },
             onEffect = { effects += it },
             log = { logged += it },
+            previews = ComposerLinkPreview(PRIVATE_CHAT, null, backgroundScope, savedState, flowOf(true)),
         )
 
     private fun TestScope.actionParts(composer: ChatComposer = composer()): ChatMessageActionParts =

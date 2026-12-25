@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.demo
 
+import dev.kyralabs.pingogram.core.tdlib.TdResult
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -111,6 +112,22 @@ class DemoSearchAndDetailsTest {
                 ),
                 entities.map { it.type.javaClass },
             )
+        }
+
+    @Test
+    fun `a typed link gets a sample preview, and a text without one gets none`() =
+        runTest {
+            val (client, _) = client()
+            val written = TdApi.FormattedText("See https://www.example.org/bread today", emptyArray())
+
+            val preview = client.ask(TdApi.GetLinkPreview(written, null))
+
+            assertEquals(
+                listOf("https://www.example.org/bread", "example.org/bread", "Example", "A sample page on Example"),
+                listOf(preview.url, preview.displayUrl, preview.siteName, preview.title),
+            )
+            val none = client.send(TdApi.GetLinkPreview(TdApi.FormattedText("No link here", emptyArray()), null))
+            assertEquals(404, (none as TdResult.Failure).error.code)
         }
 
     @Test

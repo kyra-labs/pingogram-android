@@ -74,7 +74,7 @@ internal fun MessageContent.pinnedThumbnail(): PinnedThumbnail? =
     }
 
 /** The smallest size at least [THUMBNAIL_MIN_PX] on its longer side, or the largest. */
-private fun List<PhotoSize>.forTile(): PhotoSize? =
+internal fun List<PhotoSize>.forTile(): PhotoSize? =
     firstOrNull { maxOf(it.width, it.height) >= THUMBNAIL_MIN_PX } ?: lastOrNull()
 
 private fun Thumbnail?.picture(

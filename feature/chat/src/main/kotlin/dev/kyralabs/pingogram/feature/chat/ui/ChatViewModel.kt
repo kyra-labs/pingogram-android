@@ -45,6 +45,7 @@ import dev.kyralabs.pingogram.core.domain.repository.DeviceTextFinder
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.GiveawayRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
+import dev.kyralabs.pingogram.core.domain.repository.LinkPreviewRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.PollRepository
@@ -168,9 +169,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -382,6 +385,7 @@ class ChatViewModel internal constructor(
     places: ChatPlaces = ChatPlaces(),
     private val textFinder: DeviceTextFinder? = null,
     unsent: UnsentAttachments = UnsentAttachments(),
+    linkPreviews: LinkPreviewRepository? = null,
 ) : ViewModel() {
     @AssistedInject
     constructor(
@@ -429,6 +433,7 @@ class ChatViewModel internal constructor(
         places: ChatPlaces,
         textFinder: DeviceTextFinder,
         unsent: UnsentAttachments,
+        linkPreviews: LinkPreviewRepository,
         typingStatus: TypingStatusRepository,
         @ApplicationScope applicationScope: CoroutineScope,
         @Assisted("messageId") messageId: Long? = null,
@@ -485,6 +490,7 @@ class ChatViewModel internal constructor(
         places = places,
         textFinder = textFinder,
         unsent = unsent,
+        linkPreviews = linkPreviews,
     )
 
     /**
@@ -588,6 +594,7 @@ class ChatViewModel internal constructor(
             groups = groupRepository,
             messages = messageRepository,
             attachments = thread.attachments(attachmentRepository),
+            linkPreviews = linkPreviews,
         )
 
     private val files = ChatFiles(fileRepository, viewModelScope) { effectChannel.trySend(ChatEffect.ShowError(it)) }
@@ -672,6 +679,7 @@ class ChatViewModel internal constructor(
                     now = { clock.now().epochSecond },
                     onRecordStart = { playback.pause() },
                     onUnsent = unsent::add,
+                    canAddLinkPreviews = flow { emitAll(foundChat.combine(group, ::canAddLinkPreviews)) },
                 ),
             dispatcher = dispatcher,
             log = log,
@@ -1042,15 +1050,16 @@ class ChatViewModel internal constructor(
      */
     private val overlays: Flow<Overlays> =
         combine(
-            combine(composer.mode, history, composerTargets.messages, composerTargets.elsewhere) {
-                mode,
+            combine(
+                composer.mode,
                 history,
-                targets,
-                elsewhere,
-                ->
+                composerTargets.messages,
+                composerTargets.elsewhere,
+                composerParts.linkPreview.strip,
+            ) { mode, history, targets, elsewhere, linkStrip ->
                 if (mode.replyTo?.chatId == null) composerTargets.require(mode.messageId, history)
                 composerTargets.requireElsewhere(mode.replyTo)
-                ComposerTargetState(mode, targets, elsewhere)
+                ComposerTargetState(mode, targets, elsewhere, linkStrip)
             },
             messageActions.sheet,
             messageActions.deleteDialog,

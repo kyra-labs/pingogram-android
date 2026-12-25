@@ -227,6 +227,10 @@
     <string name="composer_edit_save">Save changes</string>
     <!-- What tapping the reply or edit bar does, for screen readers: scroll to its message. -->
     <string name="composer_bar_show">Show message</string>
+    <!-- The strip above the text field that previews the first link in the text, for screen readers: %1$s is the page's title, "How to bake bread". -->
+    <string name="composer_link_preview">Link preview, %1$s</string>
+    <!-- The link preview strip's close button: the message goes without a preview of its link. -->
+    <string name="composer_link_preview_remove">Remove link preview</string>
 
     <!-- Send-as (FR-C5): the composer's avatar of who new messages go out as, for screen readers. -->
     <string name="send_as_button">Send as %1$s</string>

@@ -58,7 +58,10 @@ class TdlibLinkPreviewRepositoryTest {
     private suspend fun preview(
         text: FormattedText = text(LINK),
         options: LinkPreviewOptions? = null,
-    ): Outcome<LinkPreview?> = repository.preview(CHAT, text, options)
+    ): Outcome<LinkPreview?> {
+        answerEntities()
+        return repository.preview(CHAT, text, options)
+    }
 
     private fun asked() = client.sentOf<TdApi.GetLinkPreview>()
 
@@ -74,7 +77,29 @@ class TdlibLinkPreviewRepositoryTest {
 
             preview(text("see $TRACKED_LINK"))
 
-            assertEquals("see $LINK", asked().single().text.text)
+            assertEquals(LINK, asked().single().text.text)
+        }
+
+    @Test
+    fun `only the link goes to Telegram, never the words around it`() =
+        runTest {
+            answerPreview()
+            cleanLinks.setEnabled(false)
+
+            preview(text("my secret plan $LINK is here"))
+
+            val sent = asked().single().text
+            assertEquals(LINK, sent.text)
+            assertEquals(0, sent.entities.size)
+        }
+
+    @Test
+    fun `a text without a link asks Telegram nothing`() =
+        runTest {
+            answerPreview()
+
+            assertEquals(Outcome.Success(null), preview(text("no link here")))
+            assertEquals(emptyList<TdApi.GetLinkPreview>(), asked())
         }
 
     @Test
@@ -85,7 +110,7 @@ class TdlibLinkPreviewRepositoryTest {
 
             preview(text("see $TRACKED_LINK"))
 
-            assertEquals("see $TRACKED_LINK", asked().single().text.text)
+            assertEquals(TRACKED_LINK, asked().single().text.text)
         }
 
     @Test

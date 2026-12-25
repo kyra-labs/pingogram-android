@@ -4,21 +4,32 @@ import androidx.compose.runtime.snapshots.Snapshot
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ChatDraft
+import dev.kyralabs.pingogram.core.domain.model.ChatPermissions
 import dev.kyralabs.pingogram.core.domain.model.DraftContent
+import dev.kyralabs.pingogram.core.domain.model.LinkPreview
 import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
+import dev.kyralabs.pingogram.core.domain.model.SendOptions
+import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewRepository
+import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.text
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerLinkPreview
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerLinkStrip
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 /** What a draft or an edited message says about its link preview goes back with what the composer sends. */
@@ -26,6 +37,24 @@ import org.junit.jupiter.api.Test
 class ChatComposerLinkPreviewTest : ChatViewModelHarness() {
     private val disabled = LinkPreviewOptions(isDisabled = true)
     private val above = LinkPreviewOptions(url = "https://example.com/a", showAboveText = true, forceLargeMedia = true)
+
+    private val link = "https://example.com/a"
+    private val page =
+        LinkPreview(
+            url = link,
+            displayUrl = "example.com/a",
+            siteName = "Example",
+            title = "Bread",
+            description = text("How to bake it"),
+            photo = null,
+            showLargeMedia = false,
+            showAboveText = false,
+        )
+    private val previews = FakeLinkPreviewRepository().apply { previews[link] = page }
+
+    init {
+        linkPreviews = previews
+    }
 
     private fun draft(
         text: String,
@@ -176,4 +205,225 @@ class ChatComposerLinkPreviewTest : ChatViewModelHarness() {
             assertEquals(listOf<LinkPreviewOptions?>(null), messages.draftPreviews)
             assertEquals(listOf<LinkPreviewOptions?>(null), messages.sentPreviews)
         }
+
+    @Test
+    fun `the composer's state carries the preview of the typed link`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+
+            type(viewModel, "see $link")
+            waitForPreview()
+
+            assertEquals(ComposerLinkStrip("Example", "Bread"), viewModel.linkStrip)
+        }
+
+    @Test
+    fun `no preview is asked where the chat does not allow link previews`() =
+        runViewModelTest {
+            val permissions = ChatPermissions(canSendBasicMessages = true, canAddLinkPreviews = false)
+            val viewModel = showing(chat(permissions = permissions), history(message(1)))
+
+            type(viewModel, "see $link")
+            waitForPreview()
+
+            assertNull(viewModel.linkStrip)
+            assertEquals(emptyList<String>(), previews.asked)
+        }
+
+    @Test
+    fun `removing the preview is saved with the draft although the text did not change`() =
+        runViewModelTest {
+            val viewModel = privateChat(draft("see $link", null))
+            waitForPreview()
+
+            send(viewModel, ReplyEvent.RemoveLinkPreview)
+            waitForDraftSave()
+
+            assertNull(viewModel.linkStrip)
+            assertEquals(listOf<LinkPreviewOptions?>(disabled), messages.draftPreviews)
+        }
+
+    @Test
+    fun `a message sent after removing the preview goes without one`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            type(viewModel, "see $link")
+            waitForPreview()
+
+            send(viewModel, ReplyEvent.RemoveLinkPreview, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(disabled), messages.sentPreviews)
+        }
+
+    @Test
+    fun `a message sent after the removed preview's link changed goes without options`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            type(viewModel, "see $link")
+            waitForPreview()
+            send(viewModel, ReplyEvent.RemoveLinkPreview)
+
+            type(viewModel, "see https://example.com/b")
+            waitForPreview()
+            send(viewModel, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(null), messages.sentPreviews)
+        }
+
+    @Test
+    fun `sending before the preview's answer sends the text at once without options`() =
+        runViewModelTest {
+            previews.gate = CompletableDeferred()
+            val viewModel = privateChat()
+            type(viewModel, "see $link")
+            waitForPreview()
+
+            send(viewModel, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(null), messages.sentPreviews)
+        }
+
+    @Test
+    fun `editing a message shows its own preview at once and keeps its options on save`() =
+        runViewModelTest {
+            val viewModel = privateChat(messages = arrayOf(linkMessage(above)))
+
+            send(viewModel, ChatEvent.ShowMessageActions(2), ChatEvent.Edit(2))
+
+            assertEquals(ComposerLinkStrip("Example", "Bread"), viewModel.linkStrip)
+            assertEquals(emptyList<String>(), previews.asked)
+
+            type(viewModel, "see $link now")
+            send(viewModel, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(above), messageActions.editPreviews)
+        }
+
+    @Test
+    fun `an edit keeps the message's options after process death`() =
+        runViewModelTest {
+            val viewModel = privateChat(messages = arrayOf(linkMessage(above)))
+            send(viewModel, ChatEvent.ShowMessageActions(2), ChatEvent.Edit(2))
+            type(viewModel, "see $link now")
+            clear(viewModel)
+
+            val restored = viewModel()
+            send(restored, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(above), messageActions.editPreviews)
+        }
+
+    @Test
+    fun `removing the preview while editing is saved although the text did not change`() =
+        runViewModelTest {
+            val viewModel = privateChat(messages = arrayOf(linkMessage(null)))
+
+            send(
+                viewModel,
+                ChatEvent.ShowMessageActions(2),
+                ChatEvent.Edit(2),
+                ReplyEvent.RemoveLinkPreview,
+                ChatEvent.Send(),
+            )
+
+            assertEquals(listOf<LinkPreviewOptions?>(disabled), messageActions.editPreviews)
+        }
+
+    @Test
+    fun `a preview removed for a link the edit put first is saved for that link`() =
+        runViewModelTest {
+            val other = "https://example.com/b"
+            previews.previews[other] = page
+            val viewModel = privateChat(messages = arrayOf(linkMessage(null)))
+            send(viewModel, ChatEvent.ShowMessageActions(2), ChatEvent.Edit(2))
+
+            type(viewModel, "see $other")
+            waitForPreview()
+            send(viewModel, ReplyEvent.RemoveLinkPreview, ChatEvent.Send())
+
+            assertEquals(listOf<LinkPreviewOptions?>(disabled.copy(url = other)), messageActions.editPreviews)
+        }
+
+    @Test
+    fun `an unchanged edit of a message with a preview sends nothing`() =
+        runViewModelTest {
+            val viewModel = privateChat(messages = arrayOf(linkMessage(null)))
+
+            send(viewModel, ChatEvent.ShowMessageActions(2), ChatEvent.Edit(2), ChatEvent.Send())
+
+            assertEquals(emptyList<LinkPreviewOptions?>(), messageActions.editPreviews)
+        }
+
+    @Test
+    fun `a refused message comes back with its preview removed`() =
+        runViewModelTest {
+            val answer = CompletableDeferred<Outcome<Unit>>()
+            messages.onSendText = { answer.await() }
+            val viewModel = privateChat()
+            type(viewModel, "see $link")
+            waitForPreview()
+
+            send(viewModel, ReplyEvent.RemoveLinkPreview, ChatEvent.Send())
+            Snapshot.sendApplyNotifications()
+            runCurrent()
+            answer.complete(Outcome.Failure(DomainError.Network))
+            waitForPreview()
+
+            assertNull(viewModel.linkStrip)
+            send(viewModel, ChatEvent.Send())
+            assertEquals(listOf<LinkPreviewOptions?>(disabled, disabled), messages.sentPreviews)
+        }
+
+    @Test
+    fun `a given back GIF caption comes back with its link preview options`() =
+        runTest {
+            val composer = composer(draft("see $link", above))
+            composer.start()
+            settle()
+
+            val caption = requireNotNull(composer.takeText())
+            settle()
+            composer.restoreCaption(caption)
+            settle()
+            composer.send(SendOptions())
+            runCurrent()
+
+            assertEquals(listOf<LinkPreviewOptions?>(above), messages.sentPreviews)
+        }
+
+    private val ChatViewModel.linkStrip
+        get() = (state.composer as ComposerUiState.Available).linkPreview
+
+    private fun linkMessage(options: LinkPreviewOptions?) =
+        message(
+            2,
+            isOutgoing = true,
+            content = MessageContent.Text(text("see $link"), linkPreview = page, linkPreviewOptions = options),
+        )
+
+    private fun TestScope.composer(draft: ChatDraft) =
+        ChatComposer(
+            chatId = PRIVATE_CHAT,
+            repository = messages,
+            actions = messageActions,
+            savedState = savedState,
+            scope = backgroundScope,
+            drafts = flowOf(draft),
+            messageOf = { null },
+            onEffect = {},
+            log = { logged += it },
+            previews = ComposerLinkPreview(PRIVATE_CHAT, previews, backgroundScope, savedState, flowOf(true)),
+        )
+
+    private fun TestScope.settle() {
+        runCurrent()
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+    }
+
+    private fun TestScope.waitForPreview() {
+        settle()
+        advanceTimeBy(ComposerLinkPreview.PAUSE_MILLIS)
+        runCurrent()
+    }
 }

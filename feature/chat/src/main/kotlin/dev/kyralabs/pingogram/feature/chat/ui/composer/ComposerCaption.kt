@@ -80,7 +80,9 @@ internal class AfterLeaving(
     ) {
         onError(error)
         val hasRoom = drafts.map { it == null }.firstOrNull() == true
-        if (hasRoom && sent != null && sent.content.text.isNotBlank()) messages.setDraft(chatId, sent.text, replyTo)
+        if (hasRoom && sent != null && sent.content.text.isNotBlank()) {
+            messages.setDraft(chatId, sent.text, replyTo, sent.draft.linkPreview)
+        }
     }
 }
 

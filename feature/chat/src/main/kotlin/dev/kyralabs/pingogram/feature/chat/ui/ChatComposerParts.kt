@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.ui.text.messagePreviewText
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ChatAttachments
 import dev.kyralabs.pingogram.feature.chat.ui.composer.AfterLeaving
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerLinkPreview
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerTargets
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
@@ -26,6 +27,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -42,6 +44,16 @@ internal class ChatComposerParts(
     dispatcher: CoroutineDispatcher,
     log: ChatLog,
 ) {
+    /** The preview of the first link in the composer's text, for its strip. */
+    val linkPreview =
+        ComposerLinkPreview(
+            parts.chatId,
+            repositories.linkPreviews,
+            parts.scope,
+            parts.savedState,
+            conversation.canAddLinkPreviews,
+        )
+
     val composer: ChatComposer =
         ChatComposer(
             chatId = parts.chatId,
@@ -53,6 +65,7 @@ internal class ChatComposerParts(
             messageOf = { id -> parts.messageOf(id) ?: targets[id] },
             onEffect = parts.onEffect,
             log = log,
+            previews = linkPreview,
             captionLengths = repositories.attachments.captionLengthMax,
         )
 
@@ -174,4 +187,5 @@ internal class ComposerConversation(
     val now: () -> Long,
     val onRecordStart: () -> Unit,
     val onUnsent: (DomainError) -> Unit = {},
+    val canAddLinkPreviews: Flow<Boolean> = flowOf(true),
 )

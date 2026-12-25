@@ -62,7 +62,8 @@ sealed interface ComposerUiState {
 
     /**
      * The composer. [canSchedule] whether its send menu offers scheduling, which secret chats do not allow; [bar] the
-     * message it replies to or edits, shown above the text field; null for a new message. [attachOptions] what its
+     * message it replies to or edits, shown above the text field; null for a new message. [linkPreview] the preview of
+     * the first link in its text, shown under that; null without one. [attachOptions] what its
      * attach button offers, as the chat allows; empty hides the button, as while editing. [sendAs] who new messages go
      * out as, where the user can choose (its avatar opens the send-as picker); null hides it, as while editing. [bot]
      * the button of the chat's bots at the start of the pill, where they offer commands or a menu; null hides it, as
@@ -73,6 +74,7 @@ sealed interface ComposerUiState {
     data class Available(
         val canSchedule: Boolean,
         val bar: ComposerBar? = null,
+        val linkPreview: ComposerLinkStrip? = null,
         val attachOptions: ImmutableList<AttachOption> = persistentListOf(),
         val sendAs: SendAsChoice? = null,
         val bot: ComposerBotButton? = null,

@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.attach.PreviewDraft
 import dev.kyralabs.pingogram.feature.chat.ui.attach.isChannel
 import dev.kyralabs.pingogram.feature.chat.ui.checklist.ChecklistSheet
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerBar
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerLinkStrip
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerMode
 import dev.kyralabs.pingogram.feature.chat.ui.thread.composer
 import kotlinx.collections.immutable.ImmutableList
@@ -25,6 +26,9 @@ internal class Overlays(
     val checklistOpen: Boolean,
 ) {
     val mode: ComposerMode get() = composerTargets.mode
+
+    /** The preview of the first link in the composer's text; null without one. */
+    val linkStrip: ComposerLinkStrip? get() = composerTargets.linkStrip
 
     /** The poll form while it is open, where the user may write and the chat takes polls. */
     fun pollSheet(

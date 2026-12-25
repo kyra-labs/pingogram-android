@@ -80,6 +80,9 @@ sealed interface ReplyEvent : ChatEvent {
     /** The edit bar's "Replace": the picker of the edited message's kind of media opens ([ReplyEffect.Pick]). */
     data object ReplaceMedia : ReplyEvent
 
+    /** The link preview strip's close button: the text goes without the preview of its first link. */
+    data object RemoveLinkPreview : ReplyEvent
+
     /** The picker returned the content at [uri] for the edited message: it opens in the attach preview. */
     data class ReplacementPicked(
         val uri: String,
@@ -172,7 +175,9 @@ internal fun ReplyEvent.dispatch(
             actions.openInMaps(address)
         }
 
-        ReplyEvent.ReplaceMedia, is ReplyEvent.ReplacementPicked, ReplyEvent.SaveReplacement -> {
+        ReplyEvent.ReplaceMedia, is ReplyEvent.ReplacementPicked, ReplyEvent.SaveReplacement,
+        ReplyEvent.RemoveLinkPreview,
+        -> {
             replacement.onEvent(this)
         }
 

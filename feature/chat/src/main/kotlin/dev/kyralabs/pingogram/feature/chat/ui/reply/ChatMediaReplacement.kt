@@ -35,6 +35,7 @@ internal class ChatMediaReplacement(
             ReplyEvent.ReplaceMedia -> pick()
             is ReplyEvent.ReplacementPicked -> picked(event.uri)
             ReplyEvent.SaveReplacement -> save()
+            ReplyEvent.RemoveLinkPreview -> composer.removeLinkPreview()
             else -> Unit
         }
     }

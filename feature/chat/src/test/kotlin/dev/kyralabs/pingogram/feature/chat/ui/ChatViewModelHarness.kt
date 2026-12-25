@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.LanguageDetection
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.core.domain.repository.LinkPreviewRepository
 import dev.kyralabs.pingogram.core.testing.FakeAppLanguageRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
 import dev.kyralabs.pingogram.core.testing.FakeChatsShownFirstRepository
@@ -97,6 +98,9 @@ abstract class ChatViewModelHarness {
     protected val sharedStorage = FakeSharedStorageRepository()
     protected val clock = FakeWallClock(NOW)
     protected val savedState = SavedStateHandle()
+
+    /** What makes the composer's link previews; none unless a test sets it. */
+    protected var linkPreviews: LinkPreviewRepository? = null
 
     /** What the sheets that pick chats take from the settings ([TargetPreferences]): no chat is locked by default. */
     protected var chatLock = FakeChatLockRepository()
@@ -214,65 +218,63 @@ abstract class ChatViewModelHarness {
         topic: MessageTopic? = null,
         originalQuality: Boolean = false,
         appInfo: AppInfo = AppInfo(versionName = ""),
-    ): ChatViewModel {
-        val viewModel =
-            ChatViewModel(
-                chatId = chatId,
-                savedStateHandle = handle,
-                chatRepository = chats,
-                messages = messages,
-                messageActionRepository = messageActions,
-                sponsoredMessageRepository = sponsored,
-                attachmentRepository = attachments,
-                userRepository = users,
-                groupRepository = groups,
-                chatActionRepository = actions,
-                fileRepository = files,
-                searchRepository = search,
-                sharedStorageRepository = sharedStorage,
-                clock = clock,
-                timePatterns = FakeTimePatterns(),
-                dispatcher = StandardTestDispatcher(testScheduler),
-                locale = { Locale.US },
-                chatPlayback = chatPlayback,
-                voiceRecorder = recorder,
-                voiceNoteRepository = voiceNotes,
-                videoNotes = VideoNoteRecording(camera, videoNotes, composerSettings),
-                confirmsBotCommands = composerSettings.confirmsBotCommands,
-                sendAsRepository = sendAs,
-                secretChatRepository = secretChats,
-                autoDownloadPolicy = autoDownloads,
-                chatJoinRepository = joins,
-                threadRepositories = threadRepositories(),
-                shareInbox = shareInbox,
-                botButtonRepository = botButtons,
-                slashSources =
-                    SlashSources(bots, snippets, DefaultCheckMiniApp(miniAppSettings, webView) { users }),
-                botStartInbox = botStarts,
-                inlineBotRepositories = InlineBotRepositories(inlineBots, deviceLocation, locationConsent, botStarts),
-                translationRepositories = translation,
-                searchRepositories = ChatSearchRepositories(chatSearch, groupMembers),
-                customEmojiRepository = customEmoji,
-                pollRepository = polls,
-                checklistRepository = checklists,
-                scheduledMessageRepository = scheduledMessages,
-                giveawayRepository = giveaways,
-                log = { logged += it },
-                initialMessageId = messageId,
-                recordingClock = { testScheduler.currentTime },
-                topic = topic,
-                sendsPhotosInOriginalQuality = flowOf(originalQuality),
-                sendsTypingStatus = typingStatus.enabled,
-                targetPreferences = TargetPreferences(chatLock, shownFirst, localNames, slowModes),
-                cleanupScope = appScope,
-                appInfo = appInfo,
-                transcriptionRepositories = transcription,
-                places = chatPlaces,
-                textFinder = textFinder,
-                unsent = unsent,
-            )
-        return opened(viewModel)
-    }
+    ): ChatViewModel =
+        ChatViewModel(
+            chatId = chatId,
+            savedStateHandle = handle,
+            chatRepository = chats,
+            messages = messages,
+            messageActionRepository = messageActions,
+            sponsoredMessageRepository = sponsored,
+            attachmentRepository = attachments,
+            userRepository = users,
+            groupRepository = groups,
+            chatActionRepository = actions,
+            fileRepository = files,
+            searchRepository = search,
+            sharedStorageRepository = sharedStorage,
+            clock = clock,
+            timePatterns = FakeTimePatterns(),
+            dispatcher = StandardTestDispatcher(testScheduler),
+            locale = { Locale.US },
+            chatPlayback = chatPlayback,
+            voiceRecorder = recorder,
+            voiceNoteRepository = voiceNotes,
+            videoNotes = VideoNoteRecording(camera, videoNotes, composerSettings),
+            confirmsBotCommands = composerSettings.confirmsBotCommands,
+            sendAsRepository = sendAs,
+            secretChatRepository = secretChats,
+            autoDownloadPolicy = autoDownloads,
+            chatJoinRepository = joins,
+            threadRepositories = threadRepositories(),
+            shareInbox = shareInbox,
+            botButtonRepository = botButtons,
+            slashSources =
+                SlashSources(bots, snippets, DefaultCheckMiniApp(miniAppSettings, webView) { users }),
+            botStartInbox = botStarts,
+            inlineBotRepositories = InlineBotRepositories(inlineBots, deviceLocation, locationConsent, botStarts),
+            translationRepositories = translation,
+            searchRepositories = ChatSearchRepositories(chatSearch, groupMembers),
+            customEmojiRepository = customEmoji,
+            pollRepository = polls,
+            checklistRepository = checklists,
+            scheduledMessageRepository = scheduledMessages,
+            giveawayRepository = giveaways,
+            log = { logged += it },
+            initialMessageId = messageId,
+            recordingClock = { testScheduler.currentTime },
+            topic = topic,
+            sendsPhotosInOriginalQuality = flowOf(originalQuality),
+            sendsTypingStatus = typingStatus.enabled,
+            targetPreferences = TargetPreferences(chatLock, shownFirst, localNames, slowModes),
+            cleanupScope = appScope,
+            appInfo = appInfo,
+            transcriptionRepositories = transcription,
+            places = chatPlaces,
+            textFinder = textFinder,
+            unsent = unsent,
+            linkPreviews = linkPreviews,
+        ).also { opened(it) }
 
     /** [viewModel], kept for [runViewModelTest] and collected as the screen does. */
     private fun TestScope.opened(viewModel: ChatViewModel): ChatViewModel {

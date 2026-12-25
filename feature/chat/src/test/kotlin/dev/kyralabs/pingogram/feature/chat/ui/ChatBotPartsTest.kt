@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.bot.SlashSources
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotButtonPosition
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerLinkPreview
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineBotRepositories
 import kotlinx.collections.immutable.persistentListOf
@@ -63,6 +64,7 @@ class ChatBotPartsTest : ChatViewModelHarness() {
                 messageOf = { null },
                 onEffect = { effects += it },
                 log = { logged += it },
+                previews = ComposerLinkPreview(PRIVATE_CHAT, null, backgroundScope, savedState, flowOf(true)),
             )
         return ChatBotParts(
             parts =
