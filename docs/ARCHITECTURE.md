@@ -1793,7 +1793,7 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   first search, queries 400 ms after the last change, the newest cancelling the older, its GIF results only, paged by
   `next_offset`). A GIF goes out through `ChatViewModel` (`ChatEvent.SendAnimation` → `ChatAttachments` →
   `AttachmentRepository.sendAnimation`, `inputMessageAnimation` of its file by id), with the composer's reply and its
-  text as the caption (`ChatComposer.takeCaption`, given back by `restoreCaption` on a refusal), below the GIF or
+  text as the caption (`CaptionHandoff.takeText`, below), below the GIF or
   above it as the tab's `GifCaptionBar` says (`GifCaptionChoice`, saved with the composer). While
   the tab's search field has the focus (`ComposerPanelState.searching`), the keyboard comes up below the panel, which
   stays above it instead of giving way.
@@ -1877,9 +1877,20 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   videos go as they are. A photo whose metadata cannot be taken out is not sent so: its compressed copy goes instead.
   That takes a while, so what the preview and the poll form send goes on in the application scope once the chat is left
   (`ChatPartContext.sendScope`), and leaving keeps its files. If Telegram refuses it by then, the app shell's snackbar
-  says so (`UnsentAttachments`, `UnsentNotices`), and the caption becomes the chat's draft, with the reply, unless the
-  chat has one.
+  says so (`UnsentAttachments`, `UnsentNotices`), and the caption is the chat's draft, with the reply, unless another
+  is by then (`AfterLeaving`).
   A photo more than 20 times as long as wide (td_api.tl `inputPhoto`'s limit) goes as such a file either way.
+- The composer's text as a caption (`REQUIREMENTS.md` FR-C5): `ChatComposer` holds both the field's text and the attach
+  preview's caption, and `ChatAttachments` moves the text between them through `CaptionHandoff`: `lendText` as a
+  preview opens, `returnText` as it closes without sending, `takeCaption` to send it (`takeText` for a GIF), then
+  `onCaptionSent` or `restoreCaption`. While it is lent, the composer's text is the field's and the caption together,
+  so the draft follows the caption and never fills the field a second time; the caption and whether it is lent are in
+  the saved state. TDLib clears a chat's draft only for text messages, so the composer clears it itself, and only once
+  TDLib took the message (`AfterLeaving` where the chat was left by then): until then the draft is the only copy. The
+  longest caption is TDLib's option `message_caption_length_max` (`AttachmentRepository.captionLengthMax`), counted in
+  code points (`characterCount`). Files shared from another app (`ChatAttachments.addShared`) lend nothing. The text's
+  link preview is away meanwhile (`ComposerLinkPreview.isAway`): it asks for nothing and shows no strip over the empty
+  field, and its options go with the draft and come back with the text, a removed preview also after process death.
 - Picked photos (Edit profile, a new group or channel, a group's or channel's info): `core:domain`'s
   `PickedPhotoRepository` (`AndroidPickedPhotoRepository`, `core:data`) is the one place that prepares them, as picked
   photos are prepared for sending (`AttachmentPreparer`: copied into `uploads/`, decoded and written anew as an

@@ -34,6 +34,7 @@ import dev.kyralabs.pingogram.core.data.mapper.toTdFormattedText
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
+import dev.kyralabs.pingogram.core.domain.model.AttachmentLimits
 import dev.kyralabs.pingogram.core.domain.model.Contact
 import dev.kyralabs.pingogram.core.domain.model.DeviceLocation
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -52,6 +53,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.TdApi
@@ -111,6 +114,11 @@ class TdlibAttachmentRepository internal constructor(
         options: SendOptions,
         replyTo: ReplyTarget?,
     ): Outcome<Unit> = client.sendMessage(chatId, content, options.resolved(), replyTo?.toInputMessageReplyTo())
+
+    override val captionLengthMax: Flow<Int> =
+        client.integerOption(CAPTION_LENGTH_MAX, scope).map { max ->
+            max?.toInt()?.takeIf { it > 0 } ?: AttachmentLimits.CAPTION_LENGTH_MAX_DEFAULT
+        }
 
     private val preparer = AttachmentPreparer(files, content, media)
     private val editFiles = PhotoEditFiles(files)
@@ -345,6 +353,8 @@ class TdlibAttachmentRepository internal constructor(
     private companion object {
         /** td_api.tl `contact.first_name`: 1–64 characters. */
         const val MAX_NAME_LENGTH = 64
+
+        const val CAPTION_LENGTH_MAX = "message_caption_length_max"
     }
 }
 

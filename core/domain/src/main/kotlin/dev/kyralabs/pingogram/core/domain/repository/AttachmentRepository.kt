@@ -4,6 +4,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
+import dev.kyralabs.pingogram.core.domain.model.AttachmentLimits
 import dev.kyralabs.pingogram.core.domain.model.Contact
 import dev.kyralabs.pingogram.core.domain.model.DeviceLocation
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -15,6 +16,8 @@ import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.savedSize
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * What the composer's attach menu sends (`REQUIREMENTS.md` FR-C5): photos, videos and files the user picked, a photo
@@ -31,6 +34,12 @@ import dev.kyralabs.pingogram.core.domain.photoedit.savedSize
  */
 @Suppress("TooManyFunctions")
 interface AttachmentRepository {
+    /**
+     * The longest caption Telegram accepts from the user, in characters (`String.characterCount`), then every change:
+     * TDLib's option `message_caption_length_max`, shorter than a message's text.
+     */
+    val captionLengthMax: Flow<Int> get() = flowOf(AttachmentLimits.CAPTION_LENGTH_MAX_DEFAULT)
+
     /**
      * Copies the file at [uri] (a `content://` URI a picker returned) into the app's cache and prepares it as [kind]
      * says, off the main thread. Fails with `DomainError.FileUnavailable` when it cannot be read; then nothing is left

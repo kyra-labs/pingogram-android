@@ -175,6 +175,9 @@ Options set via `setOption`:
   `updateActiveNotifications` before any other notification update. 25 groups and a summary stay within the 50
   notifications Android shows per app.
 
+Options read (`booleanOption`, `integerOption` in `TdlibOptions.kt`: `getOption`, then `updateOption`) include
+`message_caption_length_max`, the longest caption Telegram takes from the user, by `TdlibAttachmentRepository`.
+
 Other useful options: `ignore_inline_thumbnails` (false), `use_quick_ack`, `prefer_ipv6`, `language_pack_id`.
 
 ### Secret chats

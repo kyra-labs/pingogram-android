@@ -10,27 +10,38 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
 
-/**
- * TDLib's boolean option [name]: read with `getOption` once per collection, then followed through `updateOption`, to
- * which it subscribes first (through the router of [scope]), so no change in between is missed. Unset, unreadable or
- * not a boolean, it is false.
- */
+/** TDLib's boolean option [name], as [option] follows it. Unset, unreadable or not a boolean, it is false. */
 internal fun TdlibClient.booleanOption(
     name: String,
     scope: CoroutineScope,
-): Flow<Boolean> =
+): Flow<Boolean> = option(name, scope).map { it.isTrue() }.distinctUntilChanged()
+
+/** TDLib's integer option [name], as [option] follows it. Unset, unreadable or not an integer, it is null. */
+internal fun TdlibClient.integerOption(
+    name: String,
+    scope: CoroutineScope,
+): Flow<Long?> = option(name, scope).map { (it as? TdApi.OptionValueInteger)?.value }.distinctUntilChanged()
+
+/**
+ * TDLib's option [name]: read with `getOption` once per collection, then followed through `updateOption`, to which it
+ * subscribes first (through the router of [scope]), so no change in between is missed; null when it cannot be read.
+ */
+private fun TdlibClient.option(
+    name: String,
+    scope: CoroutineScope,
+): Flow<TdApi.OptionValue?> =
     channelFlow {
         launch(start = CoroutineStart.UNDISPATCHED) {
             updateRouter(scope).updatesOf<TdApi.UpdateOption>().collect { update ->
-                if (update.name == name) send(update.value.isTrue())
+                if (update.name == name) send(update.value)
             }
         }
-        val read = request(TdApi.GetOption(name))
-        send((read as? Outcome.Success)?.value.isTrue())
-    }.distinctUntilChanged()
+        send((request(TdApi.GetOption(name)) as? Outcome.Success)?.value)
+    }
 
 /** Sets TDLib's boolean option [name] to [value]. */
 internal suspend fun TdlibClient.setBooleanOption(

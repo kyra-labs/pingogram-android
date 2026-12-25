@@ -153,6 +153,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   the strip, the attach menu, the field and all its buttons, with nothing behind it (owner decision 2026-12-24,
   `docs/DESIGN_SYSTEM.md` §6 "Composer" and "Attach menu"). A picked photo can be cropped, turned, flipped and drawn on
   before it is sent or posted to a story (owner decision 2026-12-20, `docs/adr/0054-photo-editor.md`).
+  Text already typed becomes the caption of the photos, videos or files picked, and returns to the field if they are
+  not sent; it is never lost, also after process death (owner decision 2026-12-24, §6 "Attach preview").
   What a text says about its link preview (removed, above the text, its size) is kept with the draft, and when the
   message is edited for as long as its link stays in the text; a secret chat gets a preview only where "Link
   previews in secret chats" allows it.

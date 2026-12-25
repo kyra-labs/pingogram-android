@@ -76,6 +76,12 @@ enum class AttachmentKind {
     Original,
 }
 
+/** What Telegram accepts with an attachment. */
+object AttachmentLimits {
+    /** The longest caption until TDLib reports its option `message_caption_length_max`: TDLib's own default. */
+    const val CAPTION_LENGTH_MAX_DEFAULT = 1024
+}
+
 /**
  * A voice message the user recorded in the composer (`REQUIREMENTS.md` FR-C5), ready to send: the audio at [path] in
  * the app's cache (a file from `VoiceNoteRepository.newVoiceNoteFile`), [duration] in seconds, at least 1, and its
