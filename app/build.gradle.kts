@@ -165,6 +165,14 @@ dependencies {
     kspTest(libs.hilt.compiler)
 }
 
+// BenchmarkOverridesTest reads how the benchmarks start the app.
+tasks.withType<Test>().configureEach {
+    inputs
+        .dir(rootProject.layout.projectDirectory.dir("benchmark/src/main/kotlin"))
+        .withPropertyName("benchmarkSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 // Uploading the gms bundle to Google Play's internal track (docs/PLAY_STORE.md §7): only when release.yml's optional
 // step passes a service account's key, so no build loads the plugin otherwise and no credentials live here.
 providers.gradleProperty("pingogram.play.serviceAccount").orNull?.let { key ->

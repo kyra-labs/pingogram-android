@@ -52,9 +52,9 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
 /**
- * The Chats tab's holiday snow (`REQUIREMENTS.md` FR-X31, owner decision 2026-12-24): what its rules say
- * ([HolidaySnowRules]) and the [fall] in its header while it lasts. The Chats tab's route makes it; the archive and
- * the previews have none ([LocalHolidaySnow]). The pieces are built on [background].
+ * The Chats tab's holiday snow (`REQUIREMENTS.md` FR-X31, owner decisions 2026-12-24 and 2026-12-25): what its rules
+ * say ([HolidaySnowRules]) and the [fall] in its header while it lasts. The Chats tab's route makes it; the archive
+ * and the previews have none ([LocalHolidaySnow]). The pieces are built on [background].
  */
 @Stable
 internal class HolidaySnow(
@@ -66,9 +66,9 @@ internal class HolidaySnow(
     /** The snow falling now; null, with nothing composed for it, before it starts and once it has ended. */
     var fall by mutableStateOf<Snowfall?>(null)
 
-    private val mayStart: Boolean get() = rules?.value?.let { it.isAllowed && !it.fellToday } == true
+    private val mayStart: Boolean get() = rules?.value?.let { it.isAllowed && !it.untilNextOpening } == true
 
-    /** It falls, or would start as soon as the header lets it. The rest of the year and of the day this is false. */
+    /** It falls, or would start as soon as the header lets it: false outside the season and once it has fallen. */
     val isDue by derivedStateOf { fall != null || mayStart }
 
     fun follow(
@@ -80,8 +80,10 @@ internal class HolidaySnow(
     }
 
     /**
-     * Lets the snow fall once, from the first frame its rules and the header allow it ([isCalm]) to its end, or until
-     * either no longer does: then it fades out on [fade], and is gone at once when nobody sees it ([isInSight]).
+     * Lets the snow fall each time its rules and the header allow it ([isCalm]), until either no longer does: then it
+     * fades out on [fade], and is gone at once when nobody sees it ([isInSight]). It stays for the next time rather
+     * than end with the first: nothing composes while the app is away, so nothing would start it again on the way
+     * back from a fall that leaving the app ended.
      */
     suspend fun play(
         fade: AnimationSpec<Float>,
@@ -89,11 +91,23 @@ internal class HolidaySnow(
         isInSight: () -> Boolean,
     ) {
         val pieces = withContext(background) { snowPieces() }
-        do {
-            snapshotFlow { mayStart && isCalm() }.first { it }
-            // The list's rows are in this frame at the latest, so the snow starts after them.
-            withFrameNanos {}
-        } while (!mayStart || !isCalm())
+        while (true) {
+            do {
+                snapshotFlow { mayStart && isCalm() }.first { it }
+                // The list's rows are in this frame at the latest, so the snow starts after them.
+                withFrameNanos {}
+            } while (!mayStart || !isCalm())
+            fallOnce(pieces, fade, isCalm, isInSight)
+        }
+    }
+
+    /** Lets [pieces] fall, to their end or as long as [play] says. */
+    private suspend fun fallOnce(
+        pieces: List<SnowPiece>,
+        fade: AnimationSpec<Float>,
+        isCalm: () -> Boolean,
+        isInSight: () -> Boolean,
+    ) {
         val falling = Snowfall(pieces)
         fall = falling
         onStarted()
@@ -124,11 +138,23 @@ internal class HolidaySnow(
 /** The Chats tab's [HolidaySnow], or null where the header never has one (the archive, previews). */
 internal val LocalHolidaySnow = staticCompositionLocalOf<HolidaySnow?> { null }
 
-/** The Chats tab's [HolidaySnow], which follows its rules once the tab's list shows chats ([isListShown]). */
+/**
+ * Whether the holidays' snow is held back: true where a benchmark starts the app and asks for it, as the snow's frames
+ * would count among those it measures. `:app`'s activity provides it; no setting, and never true in a release.
+ */
+val LocalHolidaySnowHeldBack = staticCompositionLocalOf { false }
+
+/**
+ * The Chats tab's [HolidaySnow], which follows its rules once the tab's list shows chats ([isListShown]), unless a
+ * benchmark holds it back ([LocalHolidaySnowHeldBack]).
+ */
 @Composable
-internal fun rememberHolidaySnow(isListShown: Boolean): HolidaySnow {
+internal fun rememberHolidaySnow(
+    isListShown: Boolean,
+    viewModel: @Composable () -> HolidaySnowViewModel = { hiltViewModel() },
+): HolidaySnow {
     val snow = remember { HolidaySnow() }
-    if (isListShown) HolidaySnowRules(snow)
+    if (isListShown && !LocalHolidaySnowHeldBack.current) HolidaySnowRules(snow, viewModel)
     return snow
 }
 
@@ -139,7 +165,7 @@ internal fun rememberHolidaySnow(isListShown: Boolean): HolidaySnow {
 @Composable
 internal fun HolidaySnowRules(
     snow: HolidaySnow,
-    viewModel: @Composable () -> HolidaySnowViewModel = { hiltViewModel() },
+    viewModel: @Composable () -> HolidaySnowViewModel,
 ) {
     var isListDrawn by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {

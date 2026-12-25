@@ -40,7 +40,7 @@ class OpenChatBenchmark {
             iterations = ITERATIONS,
             setupBlock = {
                 pressHome()
-                startActivityAndWait()
+                startApp()
                 returnToChatList()
             },
         ) {

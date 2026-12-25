@@ -43,7 +43,7 @@ internal class HolidaySnowScaffold : LifecycleOwner {
     fun follow() =
         snow.follow(rules) {
             starts++
-            rules.value = rules.value.copy(fellToday = true)
+            rules.value = rules.value.copy(untilNextOpening = true)
         }
 
     @Composable

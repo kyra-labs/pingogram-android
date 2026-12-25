@@ -39,7 +39,7 @@ class ChatListIdleMemoryBenchmark {
             iterations = ITERATIONS,
             setupBlock = { pressHome() },
         ) {
-            startActivityAndWait()
+            startApp()
             waitForChatList()
             device.waitForIdle()
             SystemClock.sleep(IDLE_MILLIS)

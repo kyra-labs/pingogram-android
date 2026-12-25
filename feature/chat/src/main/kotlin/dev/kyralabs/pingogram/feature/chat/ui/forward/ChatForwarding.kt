@@ -56,7 +56,8 @@ import kotlinx.coroutines.launch
  *   ([WriteAccess.Allowed]), and secret chats only when every message can be copied into one.
  * - **Picking**: [toggle] picks or unpicks a chat; picked chats stay picked while a search hides them. Hiding captions
  *   hides the sender's name too, and showing the sender's name shows the captions, as TDLib copies only without names.
- * - **Sending** ([send]) closes the sheet at once and forwards to each picked chat in turn, with the comment first
+ * - **Sending** ([send]), once no picked chat's slow mode refuses it ([SendGate]: then nothing goes to anyone and
+ *   the sheet stays), closes the sheet at once and forwards to each picked chat in turn, with the comment first
  *   ([MessageActionRepository.forward]). Then [ChatEffect.Forwarded] (naming the one chat, which the snackbar can
  *   open), or [ChatEffect.ForwardFailed] with the first error and how many chats it failed for. A flood wait stops
  *   it: the chats left would fail the same way.
@@ -88,6 +89,7 @@ internal class ChatForwarding(
     private val request = MutableStateFlow<ForwardRequest?>(null)
     private val choice = MutableStateFlow(Choice())
     private val chatTargets = ChatTargets(chats, search, users, groups, scope, preferences = targetPreferences)
+    private val gate = SendGate(targetPreferences.slowMode, scope, comment)
 
     /** The sheet being prepared, which another [open] replaces. */
     private var opening: Job? = null
@@ -137,6 +139,7 @@ internal class ChatForwarding(
                 }
                 comment.setContent(FormattedText.Empty)
                 choice.value = Choice()
+                gate.clear()
                 chatTargets.setQuery("")
                 request.value =
                     ForwardRequest(
@@ -144,6 +147,7 @@ internal class ChatForwarding(
                         canHideSenderName = allowed.all { it.second.canBeCopied },
                         hasCaptions = allowed.any { (message, _) -> message.hasCaption },
                         canCopyToSecretChat = allowed.all { it.second.canBeCopiedToSecretChat },
+                        isOneMessage = allowed.size == 1 || allowed.isOneAlbum(),
                     )
             }
     }
@@ -156,6 +160,7 @@ internal class ChatForwarding(
             is ForwardEvent.SetHideSenderName -> setHideSenderName(event.hide)
             is ForwardEvent.SetHideCaptions -> setHideCaptions(event.hide)
             ForwardEvent.LoadMore -> loadMore()
+            ForwardEvent.CheckSend -> checked { gate.setCleared() }
             ForwardEvent.Send -> send()
             ForwardEvent.Dismiss -> dismiss()
         }
@@ -165,6 +170,7 @@ internal class ChatForwarding(
     fun dismiss() {
         opening?.cancel()
         onSent = {}
+        gate.clear()
         request.value = null
         onClosed()
     }
@@ -176,6 +182,7 @@ internal class ChatForwarding(
 
     /** Picks chat [chatId], or unpicks it if it was picked. */
     fun toggle(chatId: Long) {
+        gate.clear()
         choice.update { choice ->
             val selected = choice.selected
             choice.copy(selected = if (chatId in selected) selected.removing(chatId) else selected.adding(chatId))
@@ -200,8 +207,25 @@ internal class ChatForwarding(
         if (request.value != null) chatTargets.loadMore()
     }
 
-    /** Closes the sheet and forwards to every picked chat, the comment first; nothing while no chat is picked. */
+    /**
+     * Closes the sheet and forwards to every picked chat, the comment first; nothing while no chat is picked, and
+     * nothing while a picked chat's slow mode refuses it ([checked]).
+     */
     fun send() {
+        if (gate.state.value.isCleared) forward() else checked(::forward)
+    }
+
+    /** Runs [onPass] once no picked chat refuses what would go: an album is one message, the comment one more. */
+    private fun checked(onPass: () -> Unit) {
+        val request = request.value ?: return
+        val targets = choice.value.selected.toList()
+        if (targets.isEmpty()) return
+        val messages = (if (request.isOneMessage) 1 else request.messageIds.size) + (if (comment.isBlank) 0 else 1)
+        val shown = sheet.value?.targets.orEmpty()
+        gate.check(targets, messages, { id -> shown.firstOrNull { it.chatId == id }?.title }, onPass)
+    }
+
+    private fun forward() {
         val request = request.value ?: return
         val choice = choice.value
         val targets = choice.selected.toList()
@@ -250,7 +274,7 @@ internal class ChatForwarding(
             chatTargets.targets { chat, access, _ ->
                 access == WriteAccess.Allowed && (chat.type !is ChatType.Secret || request.canCopyToSecretChat)
             }
-        return combine(found, choice) { found, choice ->
+        return combine(found, choice, gate.state) { found, choice, gate ->
             ForwardSheet(
                 messageCount = request.messageIds.size,
                 targets = found.targets,
@@ -262,6 +286,9 @@ internal class ChatForwarding(
                 hasCaptions = request.hasCaptions,
                 hideSenderName = request.canHideSenderName && choice.hideSenderName,
                 hideCaptions = request.canHideSenderName && request.hasCaptions && choice.hideCaptions,
+                refusal = gate.refusal,
+                isCleared = gate.isCleared,
+                sendAnswers = gate.answers,
             )
         }
     }
@@ -272,6 +299,7 @@ internal class ChatForwarding(
         val canHideSenderName: Boolean,
         val hasCaptions: Boolean,
         val canCopyToSecretChat: Boolean,
+        val isOneMessage: Boolean,
     )
 
     /** The user's choices in the open sheet. */
@@ -292,3 +320,9 @@ internal class ChatForwarding(
 /** A message whose caption the copies can leave out: media with a caption; a text's text is no caption. */
 private val Message.hasCaption: Boolean
     get() = content !is MessageContent.Text && textOrCaption.text.isNotEmpty()
+
+/** Every message is of one album, which is forwarded as one. */
+private fun List<Pair<Message, MessageProperties>>.isOneAlbum(): Boolean {
+    val albums = map { it.first.mediaAlbumId }.toSet()
+    return albums.size == 1 && albums.single() != 0L
+}

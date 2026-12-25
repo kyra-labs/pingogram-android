@@ -100,7 +100,7 @@ class PhotoEditorBenchmark {
             setupBlock = {
                 scope = this
                 pressHome()
-                startActivityAndWait()
+                startApp()
                 returnToChatList()
                 droppingPhotoOnFailure {
                     openPhotoPreview()

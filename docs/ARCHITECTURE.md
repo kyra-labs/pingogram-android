@@ -714,11 +714,14 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   picture, unless `ChatListSettings.showHolidayDecorations` is off (`REQUIREMENTS.md` FR-X31).
 - **Holiday snow** (`REQUIREMENTS.md` FR-X31): `HolidaySnowViewModel` (`feature:chats`) says whether the snow may fall
   in the Chats header: in the season, with `ChatListSettings.showHolidayDecorations` on, while `PowerSavingPolicy`
-  turns nothing off, and once a day. The day it last fell is `core:domain`'s `HolidaySnowRepository`
-  (`DataStoreHolidaySnowRepository`, the settings file; left out of backups), saved as it starts. Outside the season
-  the view model reads the date alone. `ChatListRoute` makes the `HolidaySnow` the header reads (`LocalHolidaySnow`,
-  null in the archive and in previews) and composes its rules once the list shows chats, so a start does nothing for
-  it; `ChatListTopBar`'s `HolidaySnowfall` starts and ends it, and draws it in one draw modifier that reads its time.
+  turns nothing off, and once each time the app is opened. `HolidaySnowOpenings`, one for the process, counts the
+  openings by `ProcessLifecycleOwner` and keeps, in memory alone, the last one it fell in: it goes on while the app is
+  away, when nobody collects the view model's state, and is the same for each view model. It counts from the first time
+  the view model asks, in the season; outside it the view model reads the date alone. `ChatListRoute` makes the
+  `HolidaySnow` the header reads (`LocalHolidaySnow`, null in the archive and in previews) and composes its rules once
+  the list shows chats, so a start does nothing for it; `ChatListTopBar`'s `HolidaySnowfall` starts and ends it, and
+  draws it in one draw modifier that reads its time. A benchmark holds it back through `LocalHolidaySnowHeldBack`
+  (`docs/PERFORMANCE.md` §9).
 - **Bookmarks** (the owner's board 34, kept on this phone only): `core:domain`'s `BookmarkRepository`
   (`FileBookmarkRepository`, `core:data`, account-scoped: `bookmarks.txt` in the account's TDLib directory, which
   `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout; the demo's in memory) keeps the
