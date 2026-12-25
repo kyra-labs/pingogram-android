@@ -53,6 +53,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.LoadMoreEffect
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.RefusalLine
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
@@ -85,7 +86,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   button with a press morph. They grow in and out on the motion scheme's default spatial spring, fading on its
  *   effects springs.
  * - Send asks first ([ForwardEvent.CheckSend]); once no picked chat refuses, it confirms with a haptic, hides the
- *   sheet on its spring, then sends ([ForwardEvent.Send]); a refusal shows above the comment ([SendRefusalLine]).
+ *   sheet on its spring, then sends ([ForwardEvent.Send]); a refusal shows above the comment ([RefusalLine]).
  *   Dragging the sheet down, the scrim and the back gesture (Material's predictive back) dismiss it
  *   ([ForwardEvent.Dismiss]).
  */
@@ -185,7 +186,7 @@ internal fun ColumnScope.ForwardContent(
         exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
     ) {
         Column {
-            SendRefusalLine(sheet.refusal)
+            RefusalLine(sheet.refusal)
             ForwardOptions(sheet, comment, onSend, onLink)
         }
     }

@@ -29,7 +29,11 @@ internal data class NewStoryUiState(
     /** How many more items the post takes. */
     val remaining: Int get() = (MAX_STORY_ITEMS - items.size - preparing).coerceAtLeast(0)
 
-    val canGoNext: Boolean get() = items.isNotEmpty() && preparing == 0 && items.none { it.isApplying }
+    /** Whether a photo waits for an edit that could not be applied to it: the story would go without it. */
+    val hasFailedEdit: Boolean get() = items.any { it.editFailed }
+
+    val canGoNext: Boolean
+        get() = items.isNotEmpty() && preparing == 0 && items.none { it.isApplying } && !hasFailedEdit
 
     /** The item the large preview shows: the selected one, else the first. */
     val shown: StoryPick? get() = items.firstOrNull { it.key == selected } ?: items.firstOrNull()
@@ -41,7 +45,8 @@ internal enum class NewStoryStep { Pick, Compose }
 /**
  * One picked item: a photo, or a video of [durationSeconds]. [image] is what shows for it, the photo itself or the
  * video's still (null without one); [key] is the path of the copy it was picked as, unique while it is picked. A photo
- * [isEdited] once an edit made in the photo editor shows on it, and [isApplying] while one is being applied to it.
+ * [isEdited] once an edit made in the photo editor shows on it, [isApplying] while one is being applied to it, and
+ * [editFailed] once one could not be, until it is applied or undone.
  */
 @Immutable
 internal data class StoryPick(
@@ -51,6 +56,7 @@ internal data class StoryPick(
     val durationSeconds: Int = 0,
     val isEdited: Boolean = false,
     val isApplying: Boolean = false,
+    val editFailed: Boolean = false,
 ) {
     /** A photo, none of whose edits is being applied: the editor would open on what is about to change. */
     val canBeEdited: Boolean get() = !isVideo && !isApplying

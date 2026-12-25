@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -35,6 +34,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import dev.kyralabs.pingogram.core.domain.model.Attachment
+import dev.kyralabs.pingogram.core.ui.component.EditFailedMark
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
@@ -129,24 +129,6 @@ internal fun MediaPreviewItem(
 @Composable
 private fun Modifier.editsAgain(onEdit: () -> Unit): Modifier =
     clickable(onClickLabel = stringResource(R.string.attach_edit_again), role = Role.Button, onClick = onEdit)
-
-/** The error icon on an `errorContainer` circle, over a photo whose edit could not be applied. Decorative. */
-@Composable
-private fun EditFailedMark() {
-    Box(
-        modifier =
-            Modifier
-                .size(MaterialTheme.sizes.contentIcon)
-                .background(MaterialTheme.colorScheme.errorContainer, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(UiR.drawable.ic_error),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onErrorContainer,
-        )
-    }
-}
 
 /** A small button over the thumbnail, on a `mediaOverlay` circle: "Edit" and "Remove". */
 @Composable

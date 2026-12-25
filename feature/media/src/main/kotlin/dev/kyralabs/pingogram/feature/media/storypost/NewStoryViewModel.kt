@@ -75,6 +75,8 @@ internal class NewStoryViewModel
                 savedState.started = true
                 effectChannel.trySend(NewStoryEffect.OpenPicker(MAX_STORY_ITEMS))
             }
+            // A story waits for its photos' edits while picking, also once restored or with "Next" tapped meanwhile.
+            viewModelScope.launch { picks.items.collect { if (picks.areHeld) setStep(NewStoryStep.Pick) } }
             if (step.value == NewStoryStep.Compose) composer.start()
         }
 
@@ -154,9 +156,10 @@ internal class NewStoryViewModel
 
         /**
          * Posts the items with the composer's caption, the copies TDLib's from then on; the screen closes once TDLib
-         * took them, and says what went wrong otherwise, the copies the user's again.
+         * took them, and says what went wrong otherwise, the copies the user's again. Never a photo without its edit.
          */
         private fun post() {
+            if (picks.areHeld) return
             handedOver = true
             composer.post(
                 items = picked,

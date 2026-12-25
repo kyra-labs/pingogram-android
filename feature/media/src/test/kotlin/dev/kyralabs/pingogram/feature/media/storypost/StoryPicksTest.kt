@@ -56,8 +56,8 @@ class StoryPicksTest {
         val inFile = SavedPhotoEdit.InFile("a.jpg.edit0")
         picks.update(
             "a.jpg",
-        ) { PickedItem(photo("a2.jpg"), source = photo("a.jpg"), edit = inFile, unapplied = TURNED) }
-        picks.update("c.jpg") { it.copy(unapplied = TURNED) }
+        ) { PickedItem(photo("a2.jpg"), photo("a.jpg"), edit = inFile, unapplied = TURNED, editFailed = true) }
+        picks.update("c.jpg") { it.copy(unapplied = TURNED, editFailed = true) }
 
         val restored = restored()
 
@@ -68,11 +68,16 @@ class StoryPicksTest {
 
     @Test
     fun `a photo whose edit was too long to keep stays as it was edited, its unedited copy deleted`() {
-        picks.add(photo("a.jpg"))
-        picks.update("a.jpg") { PickedItem(photo("a2.jpg"), source = photo("a.jpg"), edit = LONG, unapplied = TURNED) }
+        listOf("a.jpg", "b.jpg").forEach { picks.add(photo(it)) }
+        picks.update("a.jpg") { PickedItem(photo("a2.jpg"), source = photo("a.jpg"), edit = LONG) }
+        picks.update("b.jpg") {
+            PickedItem(photo("b2.jpg"), photo("b.jpg"), edit = LONG, unapplied = TURNED, editFailed = true)
+        }
 
-        assertEquals(listOf(PickedItem(photo("a2.jpg"))), restored().items.value)
-        assertEquals(listOf(photo("a.jpg")), repository.discarded)
+        // The edit not applied to the second is lost with its unedited copy, but not that there was one.
+        val kept = listOf(PickedItem(photo("a2.jpg")), PickedItem(photo("b2.jpg"), editFailed = true))
+        assertEquals(kept, restored().items.value)
+        assertEquals(listOf(photo("a.jpg"), photo("b.jpg")), repository.discarded)
     }
 
     private fun restored() =

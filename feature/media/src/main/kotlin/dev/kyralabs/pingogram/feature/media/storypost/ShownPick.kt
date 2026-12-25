@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,6 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import dev.kyralabs.pingogram.core.ui.component.EditFailedMark
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
 import dev.kyralabs.pingogram.core.ui.theme.effectsExit
@@ -52,7 +57,7 @@ internal fun ShownItem(
         Box(Modifier.fillMaxSize()) {
             when {
                 shown != null -> {
-                    ShownPick(shown, number = state.items.indexOf(shown) + 1, canEdit, onEvent)
+                    ShownPick(shown, TilePosition(state.items.indexOf(shown), state.items.size), canEdit, onEvent)
                 }
 
                 state.preparing > 0 -> {
@@ -65,21 +70,29 @@ internal fun ShownItem(
 
 /**
  * [pick] with its [number], "Edited" once it is or a video's length, "Remove from story" and, for a photo with
- * [canEdit], "Edit": it gives way to a loading indicator while an edit is being applied. An item being removed fades
- * out without its number, which it no longer has (0).
+ * [canEdit], "Edit": it gives way to a loading indicator while an edit is being applied. One whose edit could not be
+ * applied has the error icon in its middle, and a tap on it edits it again. An item being removed fades out without its
+ * number, which it no longer has (0).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BoxScope.ShownPick(
     pick: StoryPick,
-    number: Int,
+    position: TilePosition,
     canEdit: Boolean,
     onEvent: (NewStoryEvent) -> Unit,
 ) {
+    val number = position.index + 1
     val spacing = MaterialTheme.spacing
     val enter = effectsEnter(MaterialTheme.motionScheme)
     val exit = effectsExit(MaterialTheme.motionScheme)
-    ItemImage(pick.image, Modifier.fillMaxSize())
+    val again =
+        if (pick.editFailed && canEdit) {
+            Modifier.editsAgain(tileDescription(pick, position)) { onEvent(NewStoryEvent.Edit(pick.key)) }
+        } else {
+            Modifier
+        }
+    ItemImage(pick.image, Modifier.fillMaxSize().then(again))
     if (number > 0) NumberBadge(number, large = true, Modifier.align(Alignment.TopStart).padding(spacing.medium))
     val label = Modifier.align(Alignment.BottomStart).padding(spacing.medium)
     if (pick.isVideo) DurationLabel(pick.durationSeconds, label)
@@ -88,6 +101,7 @@ private fun BoxScope.ShownPick(
         // In its container, as it is over the photo (Material's rule), whose colors could be the indicator's.
         ContainedLoadingIndicator()
     }
+    AnimatedVisibility(pick.editFailed, Modifier.align(Alignment.Center), enter, exit) { EditFailedMark() }
     Row(
         Modifier.align(Alignment.TopEnd).padding(spacing.small),
         horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall),
@@ -98,6 +112,15 @@ private fun BoxScope.ShownPick(
         ShownPickButton(UiR.drawable.ic_delete, R.string.new_story_remove) { onEvent(NewStoryEvent.Remove(pick.key)) }
     }
 }
+
+/** A tap edits the photo, which screen readers hear as [description], again. */
+@Composable
+private fun Modifier.editsAgain(
+    description: String,
+    onEdit: () -> Unit,
+): Modifier =
+    clickable(onClickLabel = stringResource(R.string.new_story_edit_again), role = Role.Button, onClick = onEdit)
+        .semantics { contentDescription = description }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
