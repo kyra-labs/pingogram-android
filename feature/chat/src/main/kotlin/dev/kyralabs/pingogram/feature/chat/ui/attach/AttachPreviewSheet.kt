@@ -67,6 +67,7 @@ import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -84,6 +85,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.PlayBadge
 import dev.kyralabs.pingogram.feature.chat.ui.content.documentKind
 import dev.kyralabs.pingogram.feature.chat.ui.content.fileSizeText
 import dev.kyralabs.pingogram.feature.chat.ui.content.mediaDurationText
+import dev.kyralabs.pingogram.feature.chat.ui.forward.SendRefusalLine
 import dev.kyralabs.pingogram.feature.chat.ui.preview.AttachPreviewData
 import kotlinx.coroutines.launch
 import java.io.File
@@ -97,9 +99,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Photos and videos** ([AttachmentKind.Media]): a row of square thumbnails, decoded by Coil at their size, in
  *   `medium` corners; a video with its length and a play badge; an item being prepared as a [LoadingIndicator] on a
  *   tonal square. Each has a remove button on a `mediaOverlay` circle; a photo, where [canEdit], an edit button
- *   beside it that opens the photo editor ([ChatEvent.EditPhoto]), and an "Edited" mark once edited. Where they came
- *   from the gallery, a switch row below them, "Send without compression" ([AttachPreview.original]), sends them as
- *   files at their size.
+ *   beside it that opens the photo editor ([ChatEvent.EditPhoto]), and an "Edited" mark once edited. A photo whose
+ *   edit could not be applied is marked, a tap on it opens the editor too, and a line above the caption says so for as
+ *   long as it holds the send button ([AttachPreview.hasFailedEdit]). Where they came from the gallery, a switch row
+ *   below them, "Send without compression" ([AttachPreview.original]), sends them as files at their size.
  * - **Files** ([AttachmentKind.Document]): one row each, its kind's icon, its name (shortened in the middle, so the
  *   extension stays) and size, and a remove button; the list scrolls where the window is short.
  * - **Caption** ([caption], the view model's): the composer's text field, formatting included; Enter on a hardware
@@ -251,6 +254,7 @@ internal fun ColumnScope.AttachPreviewContent(
             }
         }
     }
+    SendRefusalLine(if (preview.hasFailedEdit) UiText.resource(R.string.attach_edit_failed) else null)
     if (preview.isReplacement) {
         ReplaceRow(preview, onReplace, onChooseAnother)
     } else {
@@ -342,14 +346,14 @@ private fun CaptionRow(
 }
 
 /**
- * "3 photos", "2 videos", "4 items" (photos and videos, or not all ready yet), "2 files"; for a replacement "Replace
+ * "3 photos", "2 videos", "4 items" (photos and videos, or some still worked on), "2 files"; for a replacement "Replace
  * with this" or "Replace with this file".
  */
 @Composable
 private fun previewTitle(preview: AttachPreview): String {
     val count = preview.items.size
     val attachments = preview.attachments
-    val allReady = preview.isReady
+    val allReady = preview.items.none { it.isBusy }
     return when {
         preview.isReplacement && preview.kind != AttachmentKind.Media -> {
             stringResource(R.string.attach_replace_title_file)
