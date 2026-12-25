@@ -18,6 +18,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -396,6 +397,22 @@ class TdlibMessageRepositoryWindowTest {
 
             assertTrue(around > first)
             assertEquals(around, repository.snapshot().windowId)
+        }
+
+    // Windows in memory
+
+    @Test
+    fun `a chat loads while three others are on screen`() =
+        runTest {
+            serveChat(1L..200L)
+            val repository = repository()
+            (1L..3L).forEach { other -> backgroundScope.launch { repository.history(CHAT + other).collect {} } }
+            runCurrent()
+
+            val result = repository.loadAround(CHAT, 100)
+
+            assertEquals(Outcome.Success(Unit), result)
+            assertTrue(repository.snapshot().messages.any { it.id == 100L })
         }
 
     // Telling pages apart
