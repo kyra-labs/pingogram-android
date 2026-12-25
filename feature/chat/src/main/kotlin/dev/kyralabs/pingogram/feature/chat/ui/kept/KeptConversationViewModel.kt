@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -47,16 +48,17 @@ class KeptConversationViewModel
         /** Whether Android has this view model's own state, for the case that it destroys the activity. */
         private val background = SavedInBackground(savedState)
 
-        private var activity: Lifecycle? = null
         private var isCleared = false
 
-        /** The activity shows again, also while a page covers the conversation. */
-        private val activityEvents =
-            LifecycleEventObserver { _, event ->
-                when (event) {
-                    Lifecycle.Event.ON_START -> background.onStarted()
-                    Lifecycle.Event.ON_DESTROY -> activity = null
-                    else -> Unit
+        /** For the activity's lifecycle: it shows again, also while a page covers the conversation. */
+        internal val activityEvents =
+            object : LifecycleEventObserver {
+                override fun onStateChanged(
+                    source: LifecycleOwner,
+                    event: Lifecycle.Event,
+                ) {
+                    if (isCleared) source.lifecycle.removeObserver(this)
+                    if (event == Lifecycle.Event.ON_START) background.onStarted()
                 }
             }
 
@@ -65,13 +67,6 @@ class KeptConversationViewModel
                 val onScreen = composed.lastOrNull { it.place == shown }?.let { leftCheck.leaving(it, isAlive = true) }
                 (onScreen ?: left)?.toBundle() ?: Bundle.EMPTY
             }
-        }
-
-        internal fun follow(activity: Lifecycle) {
-            if (activity === this.activity) return
-            this.activity?.removeObserver(activityEvents)
-            this.activity = activity
-            activity.addObserver(activityEvents)
         }
 
         /** The place shows the conversation at [place] from now on, or will once it can (a tab still loading). */
@@ -119,7 +114,6 @@ class KeptConversationViewModel
 
         override fun onCleared() {
             isCleared = true
-            activity?.removeObserver(activityEvents)
             if (!background.isSaved) drop()
         }
 

@@ -242,6 +242,17 @@ class KeptConversationTest : ChatViewModelHarness() {
     }
 
     @Test
+    fun `the poll's photo and the camera's file go the same way`() {
+        show()
+        tell(ChatEvent.OpenPoll, ChatEvent.PickPollPhoto("content://a"), ChatEvent.TakePhoto)
+
+        comeBackAfterDestroyed { open = OTHER_CHAT }
+
+        assertEquals(listOf(photo("a")), attachments.discarded)
+        assertEquals(listOf(CAMERA_FILE), attachments.discardedCameraFiles)
+    }
+
+    @Test
     fun `however many chats were open, one is kept`() {
         show()
         pickPhoto()

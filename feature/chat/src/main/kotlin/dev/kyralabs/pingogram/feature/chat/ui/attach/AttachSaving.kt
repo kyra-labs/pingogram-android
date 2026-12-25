@@ -84,15 +84,17 @@ internal fun SavedStateHandle.restoredPreview(
  * tabs').
  */
 internal fun AttachmentRepository.discardUnsentIn(state: Bundle) {
-    val values = state.read { toMap() }
-    val saved = SavedStateHandle(values)
-    val copies =
-        listOf(KEY_PREVIEW_ITEMS, KEY_PREVIEW_SOURCES)
-            .flatMap { saved.get<ArrayList<String>>(it).orEmpty() }
-            .mapNotNull(::restoredAttachment) + listOfNotNull(saved.restoredPoll().photo)
+    val saved =
+        listOf(KEY_PREVIEW_ITEMS, KEY_PREVIEW_SOURCES).flatMap { state.getStringArrayList(it).orEmpty() } +
+            listOfNotNull(state.getString(KEY_POLL_PHOTO))
+    val copies = saved.mapNotNull(::restoredAttachment)
     if (copies.isNotEmpty()) discard(copies)
-    saved.get<String>(KEY_CAMERA_FILE)?.let(::discardCameraFile)
-    values.values.filterIsInstance<Bundle>().forEach(::discardUnsentIn)
+    state.getString(KEY_CAMERA_FILE)?.let(::discardCameraFile)
+    state
+        .read { toMap() }
+        .values
+        .filterIsInstance<Bundle>()
+        .forEach(::discardUnsentIn)
 }
 
 /** This attachment as one string of its fields; [restoredAttachment] reads it back. */

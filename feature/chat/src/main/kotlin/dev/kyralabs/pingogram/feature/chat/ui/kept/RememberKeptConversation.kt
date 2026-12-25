@@ -35,7 +35,8 @@ internal fun rememberKeptConversation(
     }
     val activity = LocalActivity.current as? LifecycleOwner
     DisposableEffect(kept, activity) {
-        activity?.lifecycle?.let(kept::follow)
+        // It stays while a page covers the conversation; added again, it is there once.
+        activity?.lifecycle?.addObserver(kept.activityEvents)
         onDispose {}
     }
     return kept
