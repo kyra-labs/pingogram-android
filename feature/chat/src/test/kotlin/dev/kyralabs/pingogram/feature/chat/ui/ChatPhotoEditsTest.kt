@@ -383,15 +383,55 @@ class ChatPhotoEditsTest : ChatViewModelHarness() {
             val viewModel = privateChat(handle = handle)
             attachments.editFilesFail = true
             editedA(viewModel, LONG)
-            // An edit of the unedited copy, which goes with it.
+
+            val restored = privateChat(handle = handle)
+
+            assertEquals(PreviewItem.Ready(0, viewModel.previewItems.first().attachment), restored.previewItems.first())
+            assertEquals(listOf(photo("a")), attachments.discarded)
+        }
+
+    @Test
+    fun `an edit that failed after it goes with the unedited copy, but still holds the preview`() =
+        runViewModelTest {
+            val handle = SavedStateHandle()
+            val viewModel = privateChat(handle = handle)
+            attachments.editFilesFail = true
+            editedA(viewModel, LONG)
             attachments.onEdit = { _, _ -> Outcome.Failure(DomainError.PhotoEditFailed) }
             send(viewModel, ChatEvent.EditPhoto(viewModel.previewItems.first().key))
             send(viewModel, ChatEvent.PhotoEdited(KEY_A, TURNED))
 
             val restored = privateChat(handle = handle)
 
-            assertEquals(PreviewItem.Ready(0, viewModel.previewItems.first().attachment), restored.previewItems.first())
+            val shown = viewModel.previewItems.first().attachment
+            assertEquals(PreviewItem.Ready(0, shown, isEditLost = true), restored.previewItems.first())
+            assertFalse(restored.preview!!.isReady)
             assertEquals(listOf(photo("a")), attachments.discarded)
+        }
+
+    @Test
+    fun `an edit neither applied nor kept still holds the preview after a process death, and starts anew`() =
+        runViewModelTest {
+            val handle = SavedStateHandle()
+            attachments.editFilesFail = true
+            attachments.onEdit = { _, _ -> Outcome.Failure(DomainError.PhotoEditFailed) }
+            editedA(privateChat(handle = handle), LONG)
+
+            // Twice, as what is restored is saved again.
+            send(privateChat(handle = handle), ChatEvent.EditPhoto(1))
+            val restored = privateChat(handle = handle)
+
+            val lost = restored.previewItems.first()
+            assertEquals(listOf(photo("a"), photo("b")), restored.preview?.attachments)
+            assertTrue(lost.editFailed)
+            assertNull(lost.lastEdit)
+            send(restored, ChatEvent.SendAttachments())
+            assertTrue(attachments.sent.isEmpty())
+
+            send(restored, ChatEvent.EditPhoto(lost.key), ChatEvent.PhotoEdited(KEY_A, UNEDITED))
+            assertTrue(restored.preview!!.isReady)
+            send(restored, ChatEvent.SendAttachments())
+            assertEquals(listOf(photo("a"), photo("b")), attachments.sent.single().attachments)
         }
 
     @Test

@@ -29,6 +29,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   The tabs in Saved Messages, in a profile's shared media and in a message's reactions are fixed too.
 - Photos, videos and files you picked, or a photo you take with the camera, are no longer lost when Android closes
   Pingogram in the background, in a chat you opened from search, a profile or the archive.
+- A photo whose edits couldn't be applied stays marked and unsent after Android closes Pingogram in the background, also
+  when the edits themselves are lost.
 
 ## [2.9.0] - 2026-12-25
 

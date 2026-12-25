@@ -314,7 +314,7 @@ internal class ChatAttachments(
         when {
             // What the photo shows already.
             edit == (item.edited?.edit ?: UNEDITED) -> {
-                replace(item.key) { it.copy(unapplied = null) }
+                replace(item.key) { it.copy(unapplied = null, isEditLost = false) }
             }
 
             edit == UNEDITED -> {
@@ -324,7 +324,7 @@ internal class ChatAttachments(
 
             else -> {
                 val room = draft.items.editsRoom()
-                replace(item.key) { it.copy(isApplying = true, unapplied = edit) }
+                replace(item.key) { it.copy(isApplying = true, unapplied = edit, isEditLost = false) }
                 track(scope.launch { apply(item.key, source, edit, room) })
             }
         }
