@@ -310,9 +310,9 @@ internal class BubbleMotion(
         track.towards(goal).forEach { (value, end) ->
             // Launched beside the one it replaces, which hands its speed over.
             launch {
-                var last = value.value.roundToInt()
+                var last = value.pixels
                 value.animateTo(end.toFloat(), specs.spatial) {
-                    val now = this.value.roundToInt()
+                    val now = pixels
                     if (value === track.height && now != last) onHeight(now - last)
                     last = now
                 }
@@ -350,10 +350,10 @@ private class FrameTrack(
 
     /** Where the bubble is now, its meta with the label ([isMetaWhole]) or with the bubble's bottom. */
     fun frame(isMetaWhole: Boolean): BubbleFrame {
-        val bottom = height.value.roundToInt()
-        val labelBottom = labelBottom.value.roundToInt()
+        val bottom = height.pixels
+        val labelBottom = labelBottom.pixels
         return BubbleFrame(
-            width = width.value.roundToInt(),
+            width = width.pixels,
             height = bottom,
             previewTop = previewTop.value.roundToInt(),
             metaEnd = metaEnd.value.roundToInt(),
@@ -376,6 +376,12 @@ private class FrameTrack(
 
     fun isAt(goal: BubbleFrame) = towards(goal).all { (value, end) -> value.value == end.toFloat() }
 }
+
+/**
+ * The whole pixels a layout takes, 0 at the least: as a very tall bubble becomes a short one, its spring swings past
+ * the short height, and past 0.
+ */
+private val Animatable<Float, *>.pixels: Int get() = value.roundToInt().coerceAtLeast(0)
 
 /** The motion scheme's springs a change runs on; snaps with reduced motion. */
 internal class BubbleMotionSpecs(
