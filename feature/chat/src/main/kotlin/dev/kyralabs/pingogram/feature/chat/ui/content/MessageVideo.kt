@@ -37,7 +37,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A video message without its caption (`REQUIREMENTS.md` FR-C4): its thumbnail edge to edge in its bubble
- * ([isEdgeToEdge]), sized like a photo ([mediaDisplaySize]) and clipped to [shape], with a [PlayBadge] in the middle
+ * ([isEdgeToEdge]), sized like a photo ([mediaBox]) and clipped to [shape], with a [PlayBadge] in the middle
  * and its length and file size at the top start. Playback comes with the media viewer: tapping it calls [onOpen].
  * Spoilers and self-destructing videos show only the blurred minithumbnail.
  *
@@ -152,7 +152,7 @@ private fun VideoFrame(
     Box(
         modifier =
             modifier
-                .size(displaySize)
+                .mediaBox(still.width, still.height, sizes.mediaMaxHeight, sizes.mediaMinSize, maxWidth)
                 .clipCorners(shape)
                 .clickable(onClickLabel = stringResource(R.string.content_open), onClick = onOpen)
                 .semantics { contentDescription = frame.description },

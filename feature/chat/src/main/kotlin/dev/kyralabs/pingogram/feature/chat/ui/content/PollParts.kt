@@ -68,8 +68,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The poll's photo or video (td_api.tl `messagePoll.media`), as wide as the poll, as tall as its aspect ratio makes it
- * within the media sizes, `medium` corners, dimmed in dark theme as all media in the conversation; a tap opens it in
- * the media viewer ([PollAction.OpenMedia]), which it grows into by [richMediaId] with index 0 of [messageId].
+ * at that width within the media sizes ([mediaBox]), `medium` corners, dimmed in dark theme as all media in the
+ * conversation; a tap opens it in the media viewer ([PollAction.OpenMedia]), which it grows into by [richMediaId]
+ * with index 0 of [messageId].
  */
 @Composable
 internal fun PollPhoto(
@@ -99,7 +100,13 @@ internal fun PollPhoto(
                 photo = media.photo,
                 displaySize = size,
                 hidden = false,
-                modifier = frame.fillMaxWidth().height(size.height),
+                modifier =
+                    frame.mediaBox(
+                        largest?.width ?: 0,
+                        largest?.height ?: 0,
+                        sizes.mediaMaxHeight,
+                        sizes.mediaMinSize,
+                    ),
             )
         }
 
@@ -113,7 +120,7 @@ internal fun PollPhoto(
                     sizes.mediaMaxHeight,
                     sizes.mediaMinSize,
                 )
-            Box(frame.fillMaxWidth().height(size.height)) {
+            Box(frame.mediaBox(still.width, still.height, sizes.mediaMaxHeight, sizes.mediaMinSize)) {
                 VideoThumbnail(still, size, false, Modifier.matchParentSize())
                 PlayBadge(Modifier.align(Alignment.Center))
             }
