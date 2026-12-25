@@ -170,12 +170,13 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   Slow mode: while a group's slow mode makes the user wait, the round button shows the time left in
   a ring (`m:ss`; from ten minutes up whole minutes, rounded up; "1h" from an hour on), and a tap on
   it says how often one may write and how long is left. A written text can still be scheduled from
-  it: a long press, or the screen reader's action, opens "Schedule message". Nothing that sends a message to the chat goes out meanwhile (text,
-  voice and video messages, stickers, GIFs, inline results, a bot's commands and keyboard buttons, attachments,
-  polls, checklists, a failed message sent again), and a recording does not start; the wait also holds while the
-  user's own message is still being sent. Writing, drafts, editing, reactions, deleting and scheduling a message
-  stay as they are. Telegram counts the wait; the app never lets a message through earlier. A bot's
-  prepared message is not sent to such a group either: its sheet stays and says how long to wait.
+  it: a long press, or the screen reader's action, opens "Schedule message". Nothing that sends a
+  message to the chat goes out meanwhile (text, voice and video messages, stickers, GIFs, inline
+  results, a bot's commands and keyboard buttons, attachments, polls, checklists, a failed message
+  sent again), and a recording does not start; the wait also holds while the user's own message is
+  still being sent. Writing, drafts, editing, reactions, deleting and scheduling a message stay as
+  they are. Telegram counts the wait; the app never lets a message through earlier. A bot's prepared
+  message is not sent to such a group either: its sheet stays and says how long to wait.
 - FR-C6 Must: Message actions on long-press, in a menu anchored to the lifted message (a bottom sheet with
   TalkBack or in short windows): reply, copy, forward, edit, pin, delete (for me / for all), select, report,
   save to downloads, react. Forwarding, and sharing into several chats, checks each picked chat's slow mode when
