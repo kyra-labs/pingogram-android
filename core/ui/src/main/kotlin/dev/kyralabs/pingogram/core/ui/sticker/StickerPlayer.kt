@@ -208,10 +208,12 @@ internal class StickerPlayer(
             } else {
                 OwnPace(stickers.timeSource, animation, position)
             }
-        while (true) {
+        // Asked before a turn's end counts: one it stops short of counts once it goes on.
+        while (condition()) {
             val upcoming = pace.next(position, step)
             played += (upcoming / animation.frameCount - position / animation.frameCount).toInt()
-            if (!condition()) return
+            // Its last turn is over; that turn's last frame shows as long as the others.
+            if (!condition()) return pace.awaitShow()
             if (animation.isVideo) noteLateness(late = upcoming > position + step)
             position = upcoming
             if (!showFrame((position % animation.frameCount).toInt(), pace)) return

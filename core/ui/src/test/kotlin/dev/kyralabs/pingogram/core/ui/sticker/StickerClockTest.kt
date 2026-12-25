@@ -1,6 +1,10 @@
 package dev.kyralabs.pingogram.core.ui.sticker
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.WindowInfo
 import dev.kyralabs.pingogram.core.domain.model.FileState
@@ -141,6 +145,70 @@ class StickerClockTest {
             assertEquals(0, playing.animation.drawnIntoShowing)
         }
 
+    @Test
+    fun `an emoji status plays its two turns on the ticks, its last frame as long as the others, then rests`() =
+        runTest {
+            val stickers = stickers()
+            val statuses = List(2) { play(stickers, startsAt = it * 11L, turns = 2, frameCount = 20) }
+
+            advanceTimeBy(5_000)
+
+            statuses.forEach { status ->
+                assertEquals(TURN + 0 + TURN + 0, status.frames)
+                val apart = status.shownAt.zipWithNext { one, next -> next - one }
+                assertTrue("Apart: $apart", apart.all { it in 33L..34L })
+            }
+            assertEquals(1, statuses.flatMap { it.shownAt }.distinct().size - statuses[0].shownAt.size)
+            val draws = statuses.map { it.draws.value }
+            advanceTimeBy(5_000)
+            assertEquals("Draws at rest", draws, statuses.map { it.draws.value })
+            statuses.forEach { it.job.cancel() }
+        }
+
+    @Test
+    fun `turns count by the clock where late frames are skipped`() =
+        runTest {
+            // The end of a turn skipped now and then, and by the slowest whole turns of a third of a second.
+            for (late in listOf(50L, 120L, 400L, 700L)) {
+                val status = play(stickers(slowDispatcher(late)), turns = 2, frameCount = 20)
+                val start = currentTime
+
+                advanceTimeBy(5_000)
+                status.job.cancel()
+
+                val frames = status.frames
+                assertEquals("$late ms late: $frames", 0, frames.last())
+                val ends = frames.zipWithNext().count { (one, next) -> next < one }
+                assertTrue("$late ms late: $frames", if (late < 333) ends == 2 else ends in 1..2)
+                val restsAfter = status.shownAt.last() - start
+                assertTrue("$late ms late: rests after $restsAfter ms", restsAfter in 660..700 + 3 * late)
+            }
+        }
+
+    @Test
+    fun `a turn's end counts once where the focus goes just before it`() =
+        runTest {
+            var isFocused by mutableStateOf(true)
+            val window =
+                object : WindowInfo {
+                    override val isWindowFocused get() = isFocused
+                }
+            var stops = 0
+            val status =
+                play(stickers(), turns = 2, frameCount = 20, window = window) { frame ->
+                    if (frame == TURN.last() && stops++ == 0) isFocused = false
+                }
+            advanceTimeBy(1_000)
+            assertEquals(TURN, status.frames)
+
+            isFocused = true
+            Snapshot.sendApplyNotifications()
+            advanceTimeBy(5_000)
+            status.job.cancel()
+
+            assertEquals(TURN + 0 + TURN + 0, status.frames)
+        }
+
     private fun TestScope.stickers(renderDispatcher: CoroutineDispatcher = Dispatchers.Unconfined) =
         AnimatedStickers(files, { null }, renderDispatcher, timeSource = testTimeSource)
 
@@ -164,13 +232,21 @@ class StickerClockTest {
         startsAt: Long = 0,
         frameRate: Float = 60f,
         drawnAfter: Long = 0,
+        turns: Int? = null,
+        frameCount: Int = 10_000,
+        window: WindowInfo = FocusedWindow,
+        onShow: (frame: Int) -> Unit = {},
     ): Playing {
         val draws = MutableStateFlow(0L)
         val shownAt = mutableListOf<Long>()
-        val animation = Animation(frameRate)
-        val player =
-            StickerPlayer(stickers, animation, 1, 1, draws) { image ->
+        val frames = mutableListOf<Int>()
+        val animation = Animation(frameRate, frameCount)
+        lateinit var player: StickerPlayer
+        player =
+            StickerPlayer(stickers, animation, 1, 1, draws, turns = turns) { image ->
                 shownAt += currentTime
+                frames += player.frame
+                onShow(player.frame)
                 animation.showing = image.asAndroidBitmap()
                 launch {
                     delay(drawnAfter)
@@ -180,9 +256,9 @@ class StickerClockTest {
         val job =
             launch {
                 delay(startsAt)
-                player.playOnScreen(FocusedWindow) { draws.value++ }
+                player.playOnScreen(window) { draws.value++ }
             }
-        return Playing(player, animation, draws, shownAt, job)
+        return Playing(player, animation, draws, shownAt, frames, job)
     }
 
     private class Playing(
@@ -190,6 +266,7 @@ class StickerClockTest {
         val animation: Animation,
         val draws: MutableStateFlow<Long>,
         val shownAt: MutableList<Long>,
+        val frames: List<Int>,
         val job: Job,
     ) {
         /** The same sticker, playing again. */
@@ -199,6 +276,7 @@ class StickerClockTest {
                 animation,
                 draws,
                 shownAt,
+                frames,
                 scope.launch { player.playOnScreen(FocusedWindow) { draws.value++ } },
             )
     }
@@ -207,11 +285,10 @@ class StickerClockTest {
         override val isWindowFocused = true
     }
 
-    /** Longer than any test. */
     private class Animation(
         override val frameRate: Float,
+        override val frameCount: Int,
     ) : StickerAnimation {
-        override val frameCount = 10_000
         override val byteCount = 1
 
         /** The bitmap on screen, and how many frames were drawn into it while it was. */
@@ -223,5 +300,10 @@ class StickerClockTest {
                 if (bitmap === showing) drawnIntoShowing++
                 true
             }
+    }
+
+    private companion object {
+        /** The frames of one turn of 20 at 60 a second, every second one, after the first. */
+        val TURN = (2..18 step 2).toList()
     }
 }
