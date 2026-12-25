@@ -100,15 +100,16 @@ class CompareTest(unittest.TestCase):
         baseline = repository_baseline()
         recorded = baseline["benchmarks"][IDLE]
         self.assertGreater(len(recorded), 2)
+        self.assertIn(AFTER_GC, recorded)
 
         for key in recorded:
             run = {IDLE: dict(recorded, **{key: recorded[key] * 1.11})}
             regressions = compare.check_regressions(run, baseline)[0]
             self.assertEqual(0 if key == FIRST_READ else 1, len(regressions), key)
 
-    def test_mains_java_heap_of_2026_12_23_passes_against_the_repository_baseline(self):
-        baseline = repository_baseline()
-        run = {IDLE: dict(baseline["benchmarks"][IDLE], **{AFTER_GC: 16444.0, FIRST_READ: 30400.0})}
+    def test_mains_java_heap_of_2026_12_23_passes_against_the_v2_8_0_baseline(self):
+        baseline = {"benchmarks": {IDLE: {AFTER_GC: 15924.0, FIRST_READ: 21884.0}}}
+        run = {IDLE: {AFTER_GC: 16444.0, FIRST_READ: 30400.0}}
 
         regressions, compared = compare.check_regressions(run, baseline)
 
