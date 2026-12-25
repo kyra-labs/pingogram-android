@@ -63,7 +63,11 @@ internal fun opensHeaderPage(
         onClick()
     }
 
-/** The header chip's side of [page]'s container transform, while the page opens or shows: the chip's shape. */
+/**
+ * The header chip's side of [page]'s container transform, while the page opens or shows: the chip's shape and, as the
+ * page closes into it, never less than the size it has in the header. It goes on what the chip draws, inside its touch
+ * height (`HeaderButton`): around it, the chip would be drawn as tall as its touches reach while the bounds are shared.
+ */
 @Composable
 internal fun Modifier.headerButtonTransform(page: HeaderPage): Modifier =
     containerTransform(
@@ -71,6 +75,7 @@ internal fun Modifier.headerButtonTransform(page: HeaderPage): Modifier =
         shape = page.chipShape(),
         counterpartShape = FullBleedShape,
         enabled = HeaderPages.isShared(page),
+        keepsRestingSize = true,
     )
 
 /** [page]'s own side: a whole screen, laid out once at its size and revealed as it grows, as search is. */

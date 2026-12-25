@@ -84,8 +84,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   as switches; the comment field is the composer's, formatting included; the send button is a default-size
  *   button with a press morph. They grow in and out on the motion scheme's default spatial spring, fading on its
  *   effects springs.
- * - Sending confirms with a haptic, hides the sheet on its spring, then sends ([ForwardEvent.Send]). Dragging the
- *   sheet down, the scrim and the back gesture (Material's predictive back) dismiss it ([ForwardEvent.Dismiss]).
+ * - Send asks first ([ForwardEvent.CheckSend]); once no picked chat refuses, it confirms with a haptic, hides the
+ *   sheet on its spring, then sends ([ForwardEvent.Send]); a refusal shows above the comment ([SendRefusalLine]).
+ *   Dragging the sheet down, the scrim and the back gesture (Material's predictive back) dismiss it
+ *   ([ForwardEvent.Dismiss]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,19 +98,23 @@ internal fun ForwardBottomSheet(
 ) {
     val sheetState =
         rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val currentOnEvent by rememberUpdatedState(onEvent)
-    val currentSheet by rememberUpdatedState(sheet)
-    val send: () -> Unit =
-        remember(sheetState, scope, haptics) {
-            {
-                if (currentSheet.selectedIds.isNotEmpty()) {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { currentOnEvent(ForwardEvent.Send) }
-                }
+    val send: () -> Unit = remember { { currentOnEvent(ForwardEvent.CheckSend) } }
+    // No picked chat refuses: the sheet hides on its spring, then sends, also when a touch stops the hiding.
+    LaunchedEffect(sheet.sendAnswers) {
+        if (sheet.isCleared) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            try {
+                sheetState.hide()
+            } finally {
+                currentOnEvent(ForwardEvent.Send)
             }
+        } else if (sheet.refusal != null) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            sheetState.show()
         }
+    }
     val query = rememberTextFieldState()
     LaunchedEffect(query) {
         snapshotFlow { query.text.toString() }.collect { currentOnEvent(ForwardEvent.QueryChanged(it)) }
@@ -178,7 +184,10 @@ internal fun ColumnScope.ForwardContent(
         enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
         exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
     ) {
-        ForwardOptions(sheet, comment, onSend, onLink)
+        Column {
+            SendRefusalLine(sheet.refusal)
+            ForwardOptions(sheet, comment, onSend, onLink)
+        }
     }
 }
 

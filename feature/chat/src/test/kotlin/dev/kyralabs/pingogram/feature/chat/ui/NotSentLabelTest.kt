@@ -84,6 +84,30 @@ class NotSentLabelTest {
     }
 
     @Test
+    fun `a message slow mode refused for not coming alone says so and is no button`() {
+        setLabel(canRetry = false, bySlowMode = true)
+
+        composeRule
+            .onNodeWithText("Not sent · Slow mode allows one message at a time")
+            .assertHasNoClickAction()
+            .performClick()
+
+        assertEquals(0, retries)
+    }
+
+    @Test
+    fun `a message slow mode refused that can be sent again still offers the retry`() {
+        setLabel(canRetry = true, bySlowMode = true)
+
+        composeRule
+            .onNodeWithText("Not sent · Tap to retry")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .performClick()
+
+        assertEquals(1, retries)
+    }
+
+    @Test
     fun `while waiting the label shows the time left and is no button`() {
         setWaitingLabel(45.seconds)
 
@@ -174,13 +198,16 @@ class NotSentLabelTest {
         canRetry: Boolean,
         wait: ResendWait? = null,
         autoAdvance: Boolean = true,
+        bySlowMode: Boolean = false,
     ) {
         composeRule.mainClock.autoAdvance = autoAdvance
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 // Room around the label, where its touch target reaches past it.
                 Box(Modifier.padding(MIN_TOUCH_TARGET)) {
-                    Box(Modifier.testTag(LABEL)) { NotSentLabel(canRetry, wait, onRetry = { retries++ }) }
+                    Box(Modifier.testTag(LABEL)) {
+                        NotSentLabel(canRetry, wait, onRetry = { retries++ }, bySlowMode = bySlowMode)
+                    }
                 }
             }
         }

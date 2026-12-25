@@ -206,5 +206,4 @@ internal val LeftOutSettings: Map<String, String> =
         "birthday.declined." to "a one-time prompt per chat",
         "pinned.hidden_up_to." to "a pinned message hidden in one chat until the next one",
         "translation.bar_hidden." to "a translate bar hidden in one chat",
-        "holiday_snow.last_fell" to "the day the snow last fell on this phone",
     )

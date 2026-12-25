@@ -155,6 +155,7 @@ internal fun BubbleStack(
                     NotSentLabel(
                         bubble.canResend,
                         bubble.resendWait,
+                        bySlowMode = bubble.isRefusedBySlowMode,
                         onRetry = { onEvent(ChatEvent.Resend(bubble.id)) },
                     )
                 },

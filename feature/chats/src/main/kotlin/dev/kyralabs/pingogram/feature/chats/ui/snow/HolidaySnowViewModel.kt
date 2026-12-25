@@ -7,11 +7,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.holiday.isHolidaySeason
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettingsRepository
-import dev.kyralabs.pingogram.core.domain.repository.HolidaySnowRepository
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -20,34 +18,34 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.withIndex
 import java.time.Instant
-import java.time.LocalDate
 import javax.inject.Inject
 
 /**
  * Whether the holidays' snow may fall in the Chats header now (`REQUIREMENTS.md` FR-X31). It starts only while it is
- * [isAllowed] and has not [fellToday]; falling, it ends early once it is no longer allowed. What the screen alone
+ * [isAllowed] and not [untilNextOpening]; falling, it ends early once it is no longer allowed. What the screen alone
  * knows (reduced motion, selection mode, a scrolled header) is the header's to ask.
  */
 @Immutable
 data class HolidaySnowUiState(
     /** It is the holidays, their decorations are on, and power saving turns nothing off. */
     val isAllowed: Boolean = false,
-    /** It started falling today, whether it fell to its end or not. */
-    val fellToday: Boolean = false,
+    /** It started falling in this opening of the app, whether it fell to its end or not: it waits for the next one. */
+    val untilNextOpening: Boolean = false,
 )
 
 /** What the Chats header reports of the snow. */
 sealed interface HolidaySnowEvent {
-    /** The snow starts falling: from now on it has fallen today. */
+    /** The snow starts falling: from now on it has fallen in this opening of the app. */
     data object Started : HolidaySnowEvent
 }
 
 /**
  * The rules of the holidays' snow ([HolidaySnowUiState]): from 24 December to 1 January ([isHolidaySeason], by the
- * phone's date), once a day, unless Appearance → "Holiday decorations" is off or power saving is on. The rest of the
- * year it reads nothing but the date.
+ * phone's date), once each time the app is opened ([HolidaySnowOpenings]), unless Appearance → "Holiday decorations" is
+ * off or power saving is on. Midnight starts none, not even the season's first: with the chats on screen then, the snow
+ * waits for the next opening. The rest of the year it reads nothing but the date.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -56,47 +54,45 @@ class HolidaySnowViewModel
     constructor(
         private val settingsRepository: ChatListSettingsRepository,
         private val powerSaving: PowerSavingPolicy,
-        private val snowRepository: HolidaySnowRepository,
+        private val openings: HolidaySnowOpenings,
         private val clock: WallClock,
     ) : ViewModel() {
-        /** The day it last started here, which counts at once and also if it cannot be saved. */
-        private val started = MutableStateFlow<LocalDate?>(null)
-
         val uiState: StateFlow<HolidaySnowUiState> =
             clock.minutes
-                .map(::dateOf)
+                .map(::isSeason)
                 .distinctUntilChanged()
-                .flatMapLatest { today ->
-                    if (isHolidaySeason(today)) snowOn(today) else flowOf(HolidaySnowUiState())
-                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HolidaySnowUiState())
+                .withIndex()
+                .flatMapLatest { (changes, isSeason) ->
+                    // The season began with the chats on screen.
+                    if (isSeason && changes > 0) openings.spend()
+                    if (isSeason) snow() else flowOf(HolidaySnowUiState())
+                }.stateIn(viewModelScope, WhileShown, HolidaySnowUiState())
 
         fun onEvent(event: HolidaySnowEvent) {
             when (event) {
-                HolidaySnowEvent.Started -> {
-                    val today = dateOf(clock.now())
-                    started.value = today
-                    viewModelScope.launch { snowRepository.setLastFell(today) }
-                }
+                HolidaySnowEvent.Started -> openings.spend()
             }
         }
 
-        private fun snowOn(today: LocalDate): Flow<HolidaySnowUiState> =
+        private fun snow(): Flow<HolidaySnowUiState> =
             combine(
                 settingsRepository.settings,
                 powerSaving.inEffect,
-                snowRepository.lastFell,
-                started,
-            ) { settings, saving, lastFell, started ->
+                openings.isSpent,
+            ) { settings, saving, isSpent ->
                 HolidaySnowUiState(
                     isAllowed = settings.showHolidayDecorations && saving.off.isEmpty(),
-                    fellToday = lastFell == today || started == today,
+                    untilNextOpening = isSpent,
                 )
             }
 
-        private fun dateOf(time: Instant): LocalDate = time.atZone(clock.zone()).toLocalDate()
+        private fun isSeason(time: Instant): Boolean = isHolidaySeason(time.atZone(clock.zone()).toLocalDate())
 
         private companion object {
-            /** Keeps the state through a rotation, as every screen's view model does. */
-            const val STOP_TIMEOUT_MILLIS = 5_000L
+            /**
+             * Keeps the state through a rotation, as every screen's view model does, and forgets it once the app has
+             * been away longer: what held then may not hold as it comes back, and the snow would start for a moment.
+             */
+            val WhileShown = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0)
         }
     }

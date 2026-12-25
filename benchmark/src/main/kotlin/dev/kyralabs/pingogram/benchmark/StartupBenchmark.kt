@@ -69,9 +69,9 @@ class StartupBenchmark {
             iterations = 10,
             setupBlock = { pressHome() },
         ) {
-            startActivityAndWait()
+            startApp()
             // Time to full display ends with the frame after reportFullyDrawn, which the trace must still hold: on a
-            // slow phone that frame was still drawing when startActivityAndWait returned and the trace stopped.
+            // slow phone that frame was still drawing when startApp returned and the trace stopped.
             waitForChatList()
             device.waitForIdle()
         }

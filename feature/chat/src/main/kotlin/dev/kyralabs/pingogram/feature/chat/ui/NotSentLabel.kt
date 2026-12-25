@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,11 +31,12 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * "Not sent · Tap to retry" under the bubble of a message that failed to send (`docs/DESIGN_SYSTEM.md` §2.2), with the
- * error icon, in `onErrorContainer` on an `errorContainer` pill; just "Not sent" where TDLib cannot send it again
- * ([canRetry]). With [canRetry] it is a button that sends the message again ([onRetry]), its touch target 48 dp tall
- * without the label taking more room ([touchTarget]). While Telegram refuses that ([wait]) it says "Not sent · Retry
- * in 45 seconds" and is no button; only its text follows the seconds. Inside a bubble's row, screen readers hear
- * "not sent" in the bubble's description and send it again through its custom action instead.
+ * error icon, in `onErrorContainer` on an `errorContainer` label with `shapes.medium` corners, which text on several
+ * lines keeps clear of; just "Not sent" where TDLib cannot send it again ([canRetry]), or why slow mode refused it
+ * ([bySlowMode]). With [canRetry] it is a button that sends the message again ([onRetry]), its touch target 48 dp
+ * tall without the label taking more room ([touchTarget]). While Telegram refuses that ([wait]) it says "Not sent ·
+ * Retry in 45 seconds" and is no button; only its text follows the seconds. Inside a bubble's row, screen readers
+ * hear "not sent" in the bubble's description and send it again through its custom action instead.
  */
 @Composable
 internal fun NotSentLabel(
@@ -44,6 +44,7 @@ internal fun NotSentLabel(
     wait: ResendWait?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    bySlowMode: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
@@ -62,7 +63,7 @@ internal fun NotSentLabel(
         modifier =
             modifier
                 .then(target)
-                .clip(CircleShape)
+                .clip(MaterialTheme.shapes.medium)
                 .then(if (retries) Modifier.indication(interactions, ripple()) else Modifier)
                 .background(scheme.errorContainer)
                 .padding(horizontal = spacing.small, vertical = spacing.extraSmall),
@@ -75,7 +76,7 @@ internal fun NotSentLabel(
             modifier = Modifier.size(MaterialTheme.sizes.inlineIconSmall),
             tint = scheme.onErrorContainer,
         )
-        NotSentText(canRetry, seconds)
+        NotSentText(canRetry, seconds, bySlowMode)
     }
 }
 
@@ -84,11 +85,13 @@ internal fun NotSentLabel(
 private fun NotSentText(
     canRetry: Boolean,
     seconds: LongState,
+    bySlowMode: Boolean,
 ) {
     val left = seconds.longValue
     Text(
         text =
             when {
+                !canRetry && bySlowMode -> stringResource(R.string.chat_not_sent_slow_mode)
                 !canRetry -> stringResource(R.string.chat_not_sent)
                 left > 0 -> stringResource(R.string.chat_not_sent_wait, durationText(left))
                 else -> stringResource(R.string.chat_not_sent_retry)

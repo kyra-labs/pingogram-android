@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.navigation.ShareRoute
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
+import dev.kyralabs.pingogram.feature.chat.ui.forward.SendGate
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentSetOf
@@ -119,6 +120,7 @@ class ShareViewModel internal constructor(
     private val selected = MutableStateFlow<PersistentSet<Long>>(persistentSetOf())
 
     private val chatTargets = ChatTargets(chats, search, users, groups, viewModelScope, preferences = targetPreferences)
+    private val gate = SendGate(targetPreferences.slowMode, viewModelScope, comment)
 
     /** The sheet; null when there is nothing to share. */
     val sheet: StateFlow<ShareSheet?> =
@@ -130,7 +132,7 @@ class ShareViewModel internal constructor(
                 chatTargets.targets { chat, access, _ ->
                     access == WriteAccess.Allowed && !(isStory && chat.type is ChatType.Secret)
                 }
-            combine(targets, selected) { found, selected ->
+            combine(targets, selected, gate.state) { found, selected, gate ->
                 ShareSheet(
                     text = ShareSummary.of(content.text.text),
                     fileCount = content.files.size,
@@ -142,6 +144,9 @@ class ShareViewModel internal constructor(
                     isSearching = found.isSearching,
                     isLoading = found.isLoading,
                     searchError = found.error,
+                    refusal = gate.refusal,
+                    isCleared = gate.isCleared,
+                    sendAnswers = gate.answers,
                 )
             }.flowOn(dispatcher)
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
@@ -151,11 +156,30 @@ class ShareViewModel internal constructor(
     fun onEvent(event: ShareEvent) {
         if (closedState.value != null) return
         when (event) {
-            is ShareEvent.QueryChanged -> chatTargets.setQuery(event.query)
-            is ShareEvent.ToggleTarget -> toggle(event.chatId)
-            ShareEvent.LoadMore -> chatTargets.loadMore()
-            ShareEvent.Send -> send()
-            ShareEvent.Dismiss -> closedState.value = ShareClose.Done
+            is ShareEvent.QueryChanged -> {
+                chatTargets.setQuery(event.query)
+            }
+
+            is ShareEvent.ToggleTarget -> {
+                toggle(event.chatId)
+            }
+
+            ShareEvent.LoadMore -> {
+                chatTargets.loadMore()
+            }
+
+            ShareEvent.CheckSend -> {
+                checked { gate.setCleared() }
+            }
+
+            ShareEvent.Send -> {
+                if (gate.state.value.isCleared) send() else checked(::send)
+            }
+
+            ShareEvent.Dismiss -> {
+                gate.clear()
+                closedState.value = ShareClose.Done
+            }
         }
     }
 
@@ -166,7 +190,22 @@ class ShareViewModel internal constructor(
             send()
             return
         }
+        gate.clear()
         selected.update { if (chatId in it) it.removing(chatId) else it.adding(chatId) }
+    }
+
+    /**
+     * Runs [onPass] once no picked chat's slow mode refuses what would go at once: the comment, then the story, the
+     * text or the files, an album being one message. One chat that only opens is not checked: nothing is sent yet.
+     */
+    private fun checked(onPass: () -> Unit) {
+        val content = content ?: return
+        val chatIds = selected.value.toList()
+        if (chatIds.size == 1 && content.story == null) return onPass()
+        val albums = (content.files.size + SharedContent.MAX_ALBUM - 1) / SharedContent.MAX_ALBUM
+        val messages = albums.coerceAtLeast(1) + (if (comment.isBlank) 0 else 1)
+        val shown = sheet.value?.targets.orEmpty()
+        gate.check(chatIds, messages, { id -> shown.firstOrNull { it.chatId == id }?.title }, onPass)
     }
 
     /**

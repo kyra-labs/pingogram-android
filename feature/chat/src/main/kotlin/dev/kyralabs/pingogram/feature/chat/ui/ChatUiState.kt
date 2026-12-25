@@ -309,6 +309,8 @@ sealed interface ChatItem {
      * @property canResend sending failed and TDLib can send it again (an album: one of its items): its "Not sent" label
      *   offers to retry ([ChatEvent.Resend]).
      * @property resendWait until when Telegram refuses to send it again: the label shows the time left instead.
+     * @property isRefusedBySlowMode sending failed because the group's slow mode takes one message at a time, which
+     *   its "Not sent" label says.
      * @property forwardedFrom "Forwarded from X"; null if it was not forwarded.
      * @property reply the quote of the message it replies to; null if it replies to nothing.
      * @property content what the message shows, for [MessageContentBody].
@@ -398,6 +400,7 @@ sealed interface ChatItem {
         val showsTime: Boolean = true,
         val canResend: Boolean = false,
         val resendWait: ResendWait? = null,
+        val isRefusedBySlowMode: Boolean = false,
         val senderUserId: Long? = null,
         val selfDestructSeconds: Int? = null,
         val thread: ThreadLink? = null,

@@ -321,6 +321,10 @@ private class ViewerVisibility(
  * it; without, it is measured anew at every frame's bounds. A whole screen (New chat, search, a profile) keeps its
  * layout, as measuring its lists, bars and text anew in every frame made the transform stutter; small content (a
  * button, a photo) is measured anew.
+ *
+ * With [keepsRestingSize], this side is never drawn below the size it has at rest ([RestingSize]), as the spring swings
+ * past that size by a small share of its whole way, which is much of a small button: the button stays at its size
+ * there, in the middle of the bounds, and only moves with them. It draws [shape] itself, as Material's buttons do.
  */
 @Composable
 fun Modifier.containerTransform(
@@ -329,6 +333,7 @@ fun Modifier.containerTransform(
     counterpartShape: CornerBasedShape,
     enabled: Boolean = true,
     fixedLayout: Boolean = false,
+    keepsRestingSize: Boolean = false,
 ): Modifier =
     containerTransformOf(
         key,
@@ -338,6 +343,7 @@ fun Modifier.containerTransform(
         fixedLayout,
         screenGrowth = true,
         isScreen = fixedLayout,
+        resting = if (keepsRestingSize) remember { RestingSize() } else null,
     )
 
 /**
@@ -358,6 +364,7 @@ private fun Modifier.containerTransformOf(
     isScreen: Boolean = false,
     viewport: ViewportClipping? = null,
     corners: TransformCorners = TransformCorners.Overlay,
+    resting: RestingSize? = null,
 ): Modifier {
     val transitionScope = LocalSharedTransitionScope.current
     val shares = enabled && !isReducedMotion()
@@ -374,8 +381,8 @@ private fun Modifier.containerTransformOf(
             label = "containerTransformShape",
         ) { if (it == EnterExitState.Visible) 1f else 0f }
     val clip =
-        remember(shape, counterpart, shown, viewport, corners) {
-            corners.overlayClip(counterpart, shape, viewport) { shown.value }
+        remember(shape, counterpart, shown, viewport, corners, resting) {
+            corners.overlayClip(counterpart, shape, viewport, resting) { shown.value }
         }
     val boundsSpec = motionScheme.defaultSpatialSpec<Rect>()
     val growingBounds = if (screenGrowth) motionScheme.slowSpatialSpec<Rect>() else boundsSpec
@@ -399,7 +406,7 @@ private fun Modifier.containerTransformOf(
                 clipInOverlayDuringTransition = clip,
             )
         }
-    val shared = bounds.cornersInside(corners, counterpart, shape) { shown.value }
+    val shared = bounds.cornersInside(corners, counterpart, shape) { shown.value }.neverBelow(resting)
     return when {
         fixedLayout -> shared.measuredAtTarget(target)
         fade == SharedFade.Above -> shared.fadedInDraw(visibilityScope)
@@ -509,11 +516,14 @@ internal data class ViewportClipping(
 /**
  * A rounded rectangle over the shared bounds whose corners go from those of [from] to those of [to] as [fraction] goes
  * from 0 to 1, both read while the bounds move, in the draw phase ([CornerMorph]). A spring's overshoot is kept
- * within the two.
+ * within the two. No clip while content that keeps its [resting] size is at it: it draws its own corners, the ones the
+ * clip has come to, and may reach past the bounds. Compose clips a frame to the path of the frame before, so even a
+ * clip as large as the content would cut off what it moved by.
  */
 internal class MorphingClip(
     private val from: () -> CornerBasedShape,
     private val to: CornerBasedShape,
+    private val resting: RestingSize? = null,
     private val fraction: () -> Float,
 ) : SharedTransitionScope.OverlayClip {
     private val path = Path()
@@ -523,7 +533,8 @@ internal class MorphingClip(
         bounds: Rect,
         layoutDirection: LayoutDirection,
         density: Density,
-    ): Path {
+    ): Path? {
+        if (resting?.isHeld == true) return null
         val t = fraction().coerceIn(0f, 1f)
         // One rounded rectangle, never a path operation. The renderer clips to it directly while its corners share
         // one radius, as those of the screens and buttons this morphs between do; one whose corners differ, it draws

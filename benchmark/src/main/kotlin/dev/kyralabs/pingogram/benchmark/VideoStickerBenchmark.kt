@@ -40,7 +40,7 @@ class VideoStickerBenchmark {
             iterations = ITERATIONS,
             setupBlock = {
                 pressHome()
-                startActivityAndWait()
+                startApp()
                 returnToChatList()
                 openSavedMessages()
                 // Opening the chat is not measured: its stickers start playing once their files are on the device.

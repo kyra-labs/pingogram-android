@@ -62,7 +62,7 @@ class BenchmarkPhotoProvider : ContentProvider() {
 
 /**
  * Shares the photo with the app under test, as any app may: `ACTION_SEND` to its share target. From this APK, not
- * through the shell as `startActivityAndWait` starts activities: only the provider's own app can grant its URI.
+ * through the shell as `startApp` starts it: only the provider's own app can grant its URI.
  */
 internal fun MacrobenchmarkScope.sharePhoto() {
     check(device.executeShellCommand("ls $PHONE_PHOTO").trim() == PHONE_PHOTO) {

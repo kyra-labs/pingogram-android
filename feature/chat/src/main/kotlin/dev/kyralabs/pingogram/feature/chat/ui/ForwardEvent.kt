@@ -27,7 +27,10 @@ sealed interface ForwardEvent : ChatEvent {
     /** The list comes near its end: the next page of the chat list loads. */
     data object LoadMore : ForwardEvent
 
-    /** The send button: the messages go to the picked chats, after the comment. */
+    /** The send button was tapped: the picked chats are checked, and the sheet says whether it may close and send. */
+    data object CheckSend : ForwardEvent
+
+    /** The sheet closed to send: the messages go to the picked chats, after the comment, unless a chat refuses. */
     data object Send : ForwardEvent
 
     /** The sheet was dismissed: nothing is forwarded. */
