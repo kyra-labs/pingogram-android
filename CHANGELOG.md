@@ -36,6 +36,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   Pingogram in the background, in a chat you opened from search, a profile or the archive.
 - A photo whose edits couldn't be applied stays marked and unsent after Android closes Pingogram in the background, also
   when the edits themselves are lost.
+- Sheets, such as New poll or a message's menu, no longer jump up and back down when they open while the keyboard is
+  showing.
 
 ## [2.9.0] - 2026-12-25
 

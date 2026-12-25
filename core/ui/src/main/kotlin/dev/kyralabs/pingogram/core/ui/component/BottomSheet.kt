@@ -3,9 +3,13 @@ package dev.kyralabs.pingogram.core.ui.component
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -14,16 +18,27 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
+import androidx.compose.ui.platform.PlatformTextInputSession
 
 /**
  * Material's [ModalBottomSheet], which never rises behind the status bar: every sheet of the app goes through it.
  *
  * material3 1.5 lays a modal sheet out in an edge-to-edge window of its own and pads only its content by the status
  * bar, so a tall sheet's surface reached the top of the screen, the status bar's icons over it. Here the sheet lays
- * out below the status bar (and a display cutout at the top), so expanded it stops there, as it did before. Everything
- * else is Material's, unchanged.
+ * out below the status bar (and a display cutout at the top), so expanded it stops there, as it did before.
+ *
+ * Material also makes the sheet taller by any keyboard on the screen, so one opened over the message field's keyboard
+ * rose above it and fell back as it closed. Here only the sheet's own keyboard counts ([SheetKeyboard]). Everything else
+ * is Material's, unchanged.
  *
  * The status bar is the screen's ([LocalScreenTopInset]), not that of the window the sheet is called from: a dialog
  * destination's window is only as tall as its content, which is the sheet's own window, so it lies in the middle of
@@ -57,15 +72,47 @@ internal fun PingogramBottomSheet(
     properties: ModalBottomSheetProperties = ModalBottomSheetProperties(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val keyboard = remember { SheetKeyboard() }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         // Outside Material's own modifiers: its anchors count from below the inset, so expanded the sheet stops there
         // and hidden it is still off screen; the content's top inset is consumed here.
         modifier = Modifier.windowInsetsPadding(topInset).then(modifier),
         sheetState = sheetState,
+        contentWindowInsets = { keyboard.contentInsets() },
         properties = properties,
-        content = content,
-    )
+    ) {
+        InterceptPlatformTextInput(keyboard) { content() }
+    }
+}
+
+/**
+ * Whose keyboard is on the screen: the sheet's from the first time one of its text fields takes input, until then that
+ * of the screen below, which closes behind the sheet. It stays the sheet's when the field is done, so the sheet comes
+ * down with its keyboard.
+ */
+private class SheetKeyboard : PlatformTextInputInterceptor {
+    private var isOwn by mutableStateOf(false)
+
+    override suspend fun interceptStartInputMethod(
+        request: PlatformTextInputMethodRequest,
+        nextHandler: PlatformTextInputSession,
+    ): Nothing {
+        isOwn = true
+        nextHandler.startInputMethod(request)
+    }
+
+    /** Material's insets of the sheet's content, without a keyboard that isn't the sheet's. */
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun contentInsets(): WindowInsets =
+        if (isOwn) {
+            BottomSheetDefaults.modalWindowInsets
+        } else {
+            WindowInsets.systemBars
+                .union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Top + WindowInsetsSides.Bottom)
+        }
 }
 
 /**
