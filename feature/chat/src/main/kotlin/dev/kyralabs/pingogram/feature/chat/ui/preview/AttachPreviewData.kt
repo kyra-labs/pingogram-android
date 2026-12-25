@@ -68,6 +68,21 @@ internal object AttachPreviewData {
             offersOriginal = true,
         )
 
+    /** [edited] once the second photo's edit could not be applied, which holds the send button. */
+    val editFailed =
+        edited.copy(
+            items =
+                persistentListOf(
+                    edited.items[0],
+                    PreviewItem.Ready(
+                        1,
+                        Attachment.Photo("/cache/uploads/b/photo2.jpg", 640_000, 1920, 2560),
+                        unapplied = SavedPhotoEdit.Whole(PhotoEdit(flipped = true)),
+                    ),
+                    edited.items[2],
+                ),
+        )
+
     /** A photo and a GIF the keyboard inserted: the GIF goes as a file, shown by its first frame. */
     val gif =
         AttachPreview(

@@ -96,7 +96,10 @@ data class AttachPreview(
     val editing: String? = null,
 ) {
     /** Every item is ready to send. */
-    val isReady: Boolean get() = items.isNotEmpty() && items.none { it.isBusy }
+    val isReady: Boolean get() = items.isNotEmpty() && items.none { it.holdsSending }
+
+    /** A photo's edit could not be applied, which holds the preview until it is, or the user undoes it. */
+    val hasFailedEdit: Boolean get() = items.any { (it as? PreviewItem.Ready)?.editFailed == true }
 
     /** The attachments ready to send, in their order. */
     val attachments: List<Attachment> get() = items.mapNotNull { (it as? PreviewItem.Ready)?.attachment }
@@ -115,7 +118,8 @@ sealed interface PreviewItem {
     /**
      * Ready to send as [attachment]: a photo [edited] in the photo editor is that edit applied to its unedited copy,
      * which is kept so that editing again starts from it. An edit handed back is [unapplied] while it is being applied
-     * ([isApplying]), which holds the preview, and stays so when that failed: editing again starts from it then.
+     * ([isApplying]), and stays so when that failed ([editFailed]): editing again starts from it then. Both hold the
+     * preview, so no photo goes without the edit the user made.
      */
     data class Ready(
         override val key: Long,
@@ -129,12 +133,19 @@ sealed interface PreviewItem {
 
         /** The edit the editor opens with: the last one handed back; null for a photo never edited. */
         val lastEdit: SavedPhotoEdit? get() = unapplied ?: edited?.edit
+
+        /** Whether the last edit handed back could not be applied, so that the photo shows as it was before it. */
+        val editFailed: Boolean get() = unapplied != null && !isApplying
     }
 }
 
-/** Whether this item cannot be sent yet: being prepared, or an edit being applied to it. */
+/** Whether this item is being worked on: being prepared, or an edit being applied to it. */
 internal val PreviewItem.isBusy: Boolean
     get() = this is PreviewItem.Preparing || (this as? PreviewItem.Ready)?.isApplying == true
+
+/** Whether this item cannot be sent yet: [isBusy], or a photo without the edit made to it. */
+internal val PreviewItem.holdsSending: Boolean
+    get() = isBusy || (this as? PreviewItem.Ready)?.editFailed == true
 
 /** A photo of the preview edited in the photo editor: its unedited copy, [source], and the [edit] applied to it. */
 @Immutable

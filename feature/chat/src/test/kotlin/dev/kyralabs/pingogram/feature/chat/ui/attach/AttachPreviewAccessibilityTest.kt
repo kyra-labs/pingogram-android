@@ -6,9 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -88,6 +92,34 @@ class AttachPreviewAccessibilityTest {
         composeRule.onNodeWithContentDescription("Edit Photo 3 of 3").performClick()
         composeRule.assertAccessible()
         assertEquals(listOf<ChatEvent>(ChatEvent.EditPhoto(2)), edits)
+    }
+
+    @Test
+    fun `a photo whose edit failed is heard so, its tap edits it again, and the sheet says why sending waits`() {
+        val events = mutableListOf<ChatEvent>()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                PingogramTheme(dynamicColor = false) {
+                    PreviewImages {
+                        AttachPreviewSheet(
+                            preview = AttachPreviewData.editFailed,
+                            caption = ComposerText(),
+                            onEvent = { events += it },
+                            onSend = {},
+                            canEdit = true,
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Couldn't apply your edits.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Send").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Photo 1 of 3, edited").assertHasNoClickAction()
+        composeRule.onNodeWithContentDescription("Photo 2 of 3, edits not applied").performClick()
+        composeRule.assertAccessible()
+        assertEquals(listOf<ChatEvent>(ChatEvent.EditPhoto(1)), events)
     }
 
     @Test

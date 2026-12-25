@@ -96,6 +96,10 @@ Limits:
   snackbar; the edit is kept, so "Edit" opens it again. A source that cannot be read fails with the existing
   `DomainError.PhotoInvalid`.
 
+  Amended 2026-12-25: a snackbar is behind the attach preview's sheet, and the photo could be sent without its edit.
+  The attach preview says it in the sheet, above the caption, and marks the photo; "Send" stays off until the edit is
+  applied, undone (the editor's "Reset"), or the photo removed. A tap on the photo opens the edit again, as "Edit" does.
+
 ### 3. Where the editor lives, and how its result comes back
 
 - **`feature:media`, package `photoeditor/`**, beside `stickermaker/`. It shares the sticker maker's pinch and pan
@@ -253,7 +257,8 @@ strokes"), and undo, redo, "Clear drawing" (a custom action) and reset; the ADR 
 - **Very wide or tall photos**: past 1 : 20 they already go as files and get no "Edit"; within it, the crop keeps
   them within it (§2).
 - **A photo that fails to decode** in the editor: "Couldn't open this photo" with Close; the item stays as it was.
-- **A failed export**: §2's snackbar; nothing is sent until "Send" is tapped again.
+- **A failed export**: §2's line in the attach preview, which holds "Send", also after a process death; in the story
+  composer §2's snackbar.
 
 ### 9. No new dependency
 

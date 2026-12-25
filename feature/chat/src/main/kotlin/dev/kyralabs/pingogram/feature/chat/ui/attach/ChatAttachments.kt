@@ -59,8 +59,8 @@ import kotlinx.coroutines.launch
  * - **Editing a photo** ([editPhoto], `docs/adr/0054-photo-editor.md`): the photo editor opens on the photo's
  *   unedited copy, from its previous edit; the edit it hands back ([photoEdited]) is applied to that copy as a new
  *   photo, which is what shows and is sent, the copy kept so that editing again starts from it. One that cannot be
- *   applied is a snackbar, the photo as it was, and editing again starts from it. Sent without compression, the
- *   original gets the edit the photo shows.
+ *   applied leaves the photo as it was and holds the preview ([PreviewItem.Ready.editFailed]) until editing again,
+ *   which starts from it, applies or undoes it. Sent without compression, the original gets the edit the photo shows.
  * - **Replacing media** ([pickReplacement], `REQUIREMENTS.md` FR-C6): content picked to replace the media of a message
  *   being edited opens in a preview of its own, one item without a caption (the edit's text is the caption), which
  *   [takeReplacement] hands over once ready, its copy then the taker's.
@@ -276,7 +276,7 @@ internal class ChatAttachments(
     /**
      * The photo editor opened with [requestKey] handed back [edit]: applied to the photo's unedited copy as a new
      * photo, in place of the one shown, whose copy is deleted; an edit that changes nothing takes the photo back to
-     * its copy. One that cannot be applied is a snackbar, the photo as it was and the edit kept for the next opening.
+     * its copy. One that cannot be applied leaves the photo as it was, the edit kept for the next opening.
      * Nothing for an editor this preview did not open, or a photo removed meanwhile.
      */
     fun photoEdited(
@@ -676,9 +676,8 @@ internal class ChatAttachments(
 
     /**
      * [edit] was applied to [source], photo item [key]'s unedited copy, as [result]: the item shows the new photo,
-     * the one it showed deleted, or it shows as it was with a snackbar, [edit] still its [PreviewItem.Ready.unapplied].
-     * A removed item, or a closed preview, deletes the new photo instead, and says nothing of a failure: removing it
-     * deleted the copy being read.
+     * the one it showed deleted, or it shows as it was, [edit] still its [PreviewItem.Ready.unapplied], which the
+     * preview says itself. A removed item, or a closed preview, deletes the new photo instead.
      */
     private fun applied(
         key: Long,
@@ -689,10 +688,7 @@ internal class ChatAttachments(
         val item = mutablePreview.value?.ready(key)
         when (result) {
             is Outcome.Failure -> {
-                if (item != null) {
-                    onEffect(ChatEffect.ShowError(result.error))
-                    replace(key) { it.copy(isApplying = false) }
-                }
+                replace(key) { it.copy(isApplying = false) }
             }
 
             is Outcome.Success -> {
@@ -814,7 +810,7 @@ internal data class PreviewDraft(
     val replacing: Long? = null,
     val editing: String? = null,
 ) {
-    val isReady: Boolean get() = items.isNotEmpty() && items.none { it.isBusy }
+    val isReady: Boolean get() = items.isNotEmpty() && items.none { it.holdsSending }
 
     val attachments: List<Attachment> get() = items.mapNotNull { (it as? PreviewItem.Ready)?.attachment }
 

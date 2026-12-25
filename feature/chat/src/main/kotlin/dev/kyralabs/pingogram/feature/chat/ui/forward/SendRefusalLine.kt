@@ -32,9 +32,9 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * Why Send sent nothing, above a sheet's comment field (`docs/DESIGN_SYSTEM.md` §6 "Forward sheet"): [refusal] with
- * the error icon on `errorContainer`, so it is not told by color alone. It grows in on the motion scheme's spring,
- * keeps its text while it leaves, and screen readers announce it politely.
+ * Why Send sent nothing, or cannot yet, above a sheet's comment or caption field (`docs/DESIGN_SYSTEM.md` §6 "Forward
+ * sheet", "Attach preview"): [refusal] with the error icon on `errorContainer`, so it is not told by color alone. It
+ * grows in on the motion scheme's spring, keeps its text while it leaves, and screen readers announce it politely.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

@@ -50,12 +50,10 @@ class AttachPhotoEditScreenshotTest {
     @Test
     fun highContrast() = capture(ScreenshotVariant.HighContrast)
 
-    /** The sheet is a window of its own, mirrored only where the app says it supports it, as Pingogram's does. */
     @Test
     @Config(qualifiers = "+ldrtl")
     fun rtl() {
-        val info = RuntimeEnvironment.getApplication().applicationInfo
-        info.flags = info.flags or ApplicationInfo.FLAG_SUPPORTS_RTL
+        supportRtl()
         capture(ScreenshotVariant.Rtl)
     }
 
@@ -72,6 +70,45 @@ class AttachPhotoEditScreenshotTest {
 
     @Test
     fun mediaDark() = capture(ScreenshotVariant.Dark, stateName = "previewMedia", preview = AttachPreviewData.media)
+
+    @Test
+    fun failedLight() = captureFailed(ScreenshotVariant.Light)
+
+    @Test
+    fun failedDark() = captureFailed(ScreenshotVariant.Dark)
+
+    @Test
+    fun failedAmoled() = captureFailed(ScreenshotVariant.Amoled)
+
+    @Test
+    fun failedHighContrast() = captureFailed(ScreenshotVariant.HighContrast)
+
+    @Test
+    @Config(qualifiers = "+ldrtl")
+    fun failedRtl() {
+        supportRtl()
+        captureFailed(ScreenshotVariant.Rtl)
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun failedFontScale200() = captureFailed(ScreenshotVariant.Light, "fontScale200")
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun failedLandscape() = captureFailed(ScreenshotVariant.Light, "landscape")
+
+    /** A photo's edit could not be applied: its mark, the line above the caption, and the send button off. */
+    private fun captureFailed(
+        variant: ScreenshotVariant,
+        name: String = variant.goldenName,
+    ) = capture(variant, name, stateName = "previewEditFailed", preview = AttachPreviewData.editFailed)
+
+    /** The sheet is a window of its own, mirrored only where the app says it supports it, as Pingogram's does. */
+    private fun supportRtl() {
+        val info = RuntimeEnvironment.getApplication().applicationInfo
+        info.flags = info.flags or ApplicationInfo.FLAG_SUPPORTS_RTL
+    }
 
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(

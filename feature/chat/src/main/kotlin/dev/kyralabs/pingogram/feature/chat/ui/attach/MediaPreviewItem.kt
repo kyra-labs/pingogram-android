@@ -3,12 +3,14 @@ package dev.kyralabs.pingogram.feature.chat.ui.attach
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -25,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -53,8 +56,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * A photo, video or GIF of the attach preview ([AttachPreviewSheet]), [position] of [count]: its square thumbnail, or
  * a loading indicator while it is prepared or its edit applied, and its remove button at the top end; a photo, with
  * [onEdit], an edit button beside it, which gets the item's key, and an "Edited" mark at the bottom start once edited
- * (`docs/adr/0054-photo-editor.md` §4); what comes and goes fades, and moves nothing. Screen readers hear "Photo 2 of
- * 3", "Photo 2 of 3, edited", "Video 1 of 2, 0:12" or "GIF 3 of 3".
+ * (`docs/adr/0054-photo-editor.md` §4). One whose edit could not be applied has the error icon in its middle, and a
+ * tap on it edits it again. What comes and goes fades, and moves nothing. Screen readers hear "Photo 2 of 3", "Photo
+ * 2 of 3, edited", "Photo 2 of 3, edits not applied", "Video 1 of 2, 0:12" or "GIF 3 of 3".
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -70,7 +74,13 @@ internal fun MediaPreviewItem(
     val ready = item as? PreviewItem.Ready
     val attachment = ready?.attachment
     val shown = mediaItemDescription(attachment, position, count)
-    val description = if (ready?.edited != null) stringResource(R.string.attach_item_edited, shown) else shown
+    val editFailed = ready?.editFailed == true
+    val description =
+        when {
+            editFailed -> stringResource(R.string.attach_item_edit_failed, shown)
+            ready?.edited != null -> stringResource(R.string.attach_item_edited, shown)
+            else -> shown
+        }
     val enter = effectsEnter(MaterialTheme.motionScheme)
     val exit = effectsExit(MaterialTheme.motionScheme)
     Box(modifier.size(size)) {
@@ -80,6 +90,7 @@ internal fun MediaPreviewItem(
                     .matchParentSize()
                     .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .then(if (editFailed && onEdit != null) Modifier.editsAgain { onEdit(item.key) } else Modifier)
                     .semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
         ) {
@@ -88,6 +99,7 @@ internal fun MediaPreviewItem(
                 // In its container, as it is over the photo (Material's rule), whose colors could be the indicator's.
                 ContainedLoadingIndicator()
             }
+            AnimatedVisibility(editFailed, enter = enter, exit = exit) { EditFailedMark() }
         }
         AnimatedVisibility(
             visible = ready?.edited != null,
@@ -110,6 +122,29 @@ internal fun MediaPreviewItem(
             }
             OverlayIconButton(UiR.drawable.ic_close, stringResource(R.string.attach_remove, shown), onRemove)
         }
+    }
+}
+
+/** A tap edits the photo again, which screen readers say. */
+@Composable
+private fun Modifier.editsAgain(onEdit: () -> Unit): Modifier =
+    clickable(onClickLabel = stringResource(R.string.attach_edit_again), role = Role.Button, onClick = onEdit)
+
+/** The error icon on an `errorContainer` circle, over a photo whose edit could not be applied. Decorative. */
+@Composable
+private fun EditFailedMark() {
+    Box(
+        modifier =
+            Modifier
+                .size(MaterialTheme.sizes.contentIcon)
+                .background(MaterialTheme.colorScheme.errorContainer, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(UiR.drawable.ic_error),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onErrorContainer,
+        )
     }
 }
 
@@ -236,6 +271,21 @@ private fun PreviewImage(
                 .build()
         }
     AsyncImage(model = request, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+}
+
+@PingogramPreviews
+@Composable
+private fun MediaPreviewItemEditFailedPreview() {
+    PingogramPreview {
+        MediaPreviewItem(
+            item = AttachPreviewData.editFailed.items[1],
+            position = 2,
+            count = 3,
+            onRemove = {},
+            modifier = Modifier.padding(MaterialTheme.spacing.large),
+            onEdit = {},
+        )
+    }
 }
 
 @PingogramPreviews
