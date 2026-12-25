@@ -44,6 +44,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   is showing.
 - A chat no longer keeps loading forever when you open it or come back to it after a while, from another app or another
   chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
+- Very wide and very tall GIFs are no longer squeezed while they play in a chat: they are cut at the edges like their
+  still picture.
 
 ## [2.9.0] - 2026-12-25
 
