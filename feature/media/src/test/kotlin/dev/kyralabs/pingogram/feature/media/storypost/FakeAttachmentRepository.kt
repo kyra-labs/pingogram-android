@@ -60,12 +60,15 @@ internal class FakeAttachmentRepository : AttachmentRepository {
     /** The edits kept in files, by path. */
     val editFiles = mutableMapOf<String, PhotoEdit>()
 
+    /** Whether no file can be written for a long edit, as with the storage full. */
+    var editFilesFail = false
+
     override suspend fun savedEdit(
         photoPath: String,
         edit: PhotoEdit,
         room: Int,
     ): SavedPhotoEdit {
-        if (edit.savedSize <= room) return SavedPhotoEdit.Whole(edit)
+        if (edit.savedSize <= room || editFilesFail) return SavedPhotoEdit.Whole(edit)
         return SavedPhotoEdit.InFile("$photoPath.edit${editFiles.size}").also { editFiles[it.path] = edit }
     }
 

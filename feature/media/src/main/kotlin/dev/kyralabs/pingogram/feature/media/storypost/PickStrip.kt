@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.media.storypost
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -54,9 +55,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
+import dev.kyralabs.pingogram.core.ui.component.EditFailedMark
 import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
+import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.media.R
@@ -67,10 +71,11 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * "In this story": the picked items in the order they will be posted, a keyed row of tiles (`large` corners, the
  * shown one ringed in `primary`), then those still being added and "Add more" while the post takes more. A tap shows an
- * item; a long press lifts it to drag it into its place, the others sliding aside on the motion scheme's spatial
- * spring, with a `SegmentTick` at each place it passes; dropped, it settles into its place on the default spatial
- * spring. Every tile comes, moves and goes on the theme's item motion. Screen readers hear "Photo 2 of 4", or "Photo 2
- * of 4, edited", and move, remove or, with [canEdit], edit an item through its custom actions.
+ * item, and edits the shown one again when its edit could not be applied; a long press lifts it to drag it into its
+ * place, the others sliding aside on the motion scheme's spatial spring, with a `SegmentTick` at each place it passes;
+ * dropped, it settles into its place on the default spatial spring. Every tile comes, moves and goes on the theme's
+ * item motion. Screen readers hear "Photo 2 of 4", or "Photo 2 of 4, edited", and move, remove or, with [canEdit], edit
+ * an item through its custom actions.
  */
 @Composable
 internal fun PickStrip(
@@ -229,6 +234,8 @@ private fun PickTile(
     val shape = MaterialTheme.shapes.large
     val description = tileDescription(pick, position)
     val actions = tileActions(pick.key, position, canEdit, onEvent)
+    val editsAgain = selected && canEdit && pick.editFailed
+    val clickLabel = if (editsAgain) stringResource(R.string.new_story_edit_again) else null
     val ring = if (selected) Modifier.border(sizes.avatarRing, MaterialTheme.colorScheme.primary, shape) else Modifier
     Box(
         modifier
@@ -236,8 +243,9 @@ private fun PickTile(
             .aspectRatio(TILE_ASPECT_RATIO)
             .clip(shape)
             .then(ring)
-            .clickable { onEvent(NewStoryEvent.Select(pick.key)) }
-            .semantics {
+            .clickable(onClickLabel = clickLabel) {
+                onEvent(if (editsAgain) NewStoryEvent.Edit(pick.key) else NewStoryEvent.Select(pick.key))
+            }.semantics {
                 contentDescription = description
                 role = Role.Tab
                 this.selected = selected
@@ -253,12 +261,20 @@ private fun PickTile(
         if (pick.isVideo && !largeFont()) {
             DurationLabel(pick.durationSeconds, Modifier.align(Alignment.BottomStart).padding(inset))
         }
+        AnimatedVisibility(
+            visible = pick.editFailed,
+            modifier = Modifier.align(Alignment.Center),
+            enter = effectsEnter(MaterialTheme.motionScheme),
+            exit = effectsExit(MaterialTheme.motionScheme),
+        ) {
+            EditFailedMark()
+        }
     }
 }
 
-/** "Photo 2 of 4", "Photo 2 of 4, edited", or "Video 3 of 4, 0:14". */
+/** "Photo 2 of 4", "Photo 2 of 4, edited", "Photo 2 of 4, edits not applied", or "Video 3 of 4, 0:14". */
 @Composable
-private fun tileDescription(
+internal fun tileDescription(
     pick: StoryPick,
     position: TilePosition,
 ): String {
@@ -267,7 +283,11 @@ private fun tileDescription(
         stringResource(R.string.new_story_a11y_video, number, position.count, rememberDuration(pick.durationSeconds))
     } else {
         val photo = stringResource(R.string.new_story_a11y_photo, number, position.count)
-        if (pick.isEdited) stringResource(R.string.new_story_a11y_edited, photo) else photo
+        when {
+            pick.editFailed -> stringResource(R.string.new_story_a11y_edit_failed, photo)
+            pick.isEdited -> stringResource(R.string.new_story_a11y_edited, photo)
+            else -> photo
+        }
     }
 }
 
