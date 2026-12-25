@@ -20,8 +20,8 @@ import org.robolectric.annotation.Config
  * Goldens of bots' buttons under messages (`docs/TESTING.md`, `docs/DESIGN_SYSTEM.md` §6 "Bot buttons"): a chat with a
  * bot whose messages carry connected rows of buttons (a link, an inline query, a destructive, a primary and a disabled
  * one, one waiting for its bot), in every look the audit asks for (§12) and on an expanded window; and what follows a
- * tap: the password question, the login question, the open link question and the chat picker of an inline query.
- * Brand colors.
+ * tap: the password question, the login question, the open link question and the chat picker of an inline query; and
+ * the list of a message's buttons that screen readers get where their actions have no room for all. Brand colors.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -79,11 +79,18 @@ class BotButtonsScreenshotTest {
     @Test
     fun chatPickerDark() = capture("chatPicker", ScreenshotVariant.Dark, chatPicker = true)
 
+    @Test
+    fun allButtonsLight() = capture("allButtons", ScreenshotVariant.Light, allButtons = true)
+
+    @Test
+    fun allButtonsDark() = capture("allButtons", ScreenshotVariant.Dark, allButtons = true)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         name: String,
         variant: ScreenshotVariant,
         chatPicker: Boolean = false,
+        allButtons: Boolean = false,
         dialog: (() -> BotButtonDialog)? = null,
     ) {
         composeRule.setContent {
@@ -91,6 +98,9 @@ class BotButtonsScreenshotTest {
                 ChatScreen(state = BotButtonsPreviewData.conversation, onEvent = {}, onBack = {})
                 dialog?.let { BotButtonDialogHost(it(), remember { TextFieldState("hunter2") }, onEvent = {}) }
                 if (chatPicker) SwitchInlineChatsSheet(BotButtonsPreviewData.chatPicker, onEvent = {})
+                if (allButtons) {
+                    MessageButtonsBottomSheet(BotButtonsPreviewData.manyButtons, onEvent = {}, onDismiss = {})
+                }
             }
         }
         composeRule.waitForIdle()
