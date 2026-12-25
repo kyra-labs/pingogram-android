@@ -101,6 +101,16 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `leaving with the poll's form open deletes its photo`() =
+        runViewModelTest {
+            val viewModel = groupWithPoll()
+
+            clear(viewModel)
+
+            assertEquals(listOf(photo("poll")), attachments.discarded)
+        }
+
+    @Test
     fun `a refusal after the chat is left goes to the app shell, and the caption and reply into the chat's draft`() =
         runViewModelTest {
             val answer = leftWithCaption(draft = null)

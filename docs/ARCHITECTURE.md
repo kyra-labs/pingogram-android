@@ -1880,6 +1880,11 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   says so (`UnsentAttachments`, `UnsentNotices`), and the caption becomes the chat's draft, with the reply, unless the
   chat has one.
   A photo more than 20 times as long as wide (td_api.tl `inputPhoto`'s limit) goes as such a file either way.
+- What the attach menu holds unsent (the preview's copies, the poll's photo, the camera's file) is deleted once the user
+  leaves the chat, not when Android destroys its screen in the background, which clears the view model too: the saved
+  state brings it back (`SavedInBackground`: the state was taken since the screen last started). What comes back without
+  its copy (`AttachmentRepository.missing`) is dropped with a snackbar, and a preview with nothing left closes. A
+  `ChatPane`'s view model has no saved state across that, so its copies go.
 - Picked photos (Edit profile, a new group or channel, a group's or channel's info): `core:domain`'s
   `PickedPhotoRepository` (`AndroidPickedPhotoRepository`, `core:data`) is the one place that prepares them, as picked
   photos are prepared for sending (`AttachmentPreparer`: copied into `uploads/`, decoded and written anew as an

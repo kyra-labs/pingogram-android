@@ -1121,7 +1121,7 @@ class ChatViewModel internal constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChatUiState())
 
     init {
-        // Leaving the screen frees the player, and deletes picked files that were never sent.
+        // Leaving the chat frees the player, and deletes picked files that were never sent.
         addCloseable { playback.release() }
         addCloseable { attachments.release() }
         addCloseable { recorder.release() }
@@ -1245,6 +1245,7 @@ class ChatViewModel internal constructor(
             playback.onStarted()
             views.setOpen(true)
             sponsored.onStarted()
+            attachments.onStarted()
         }
     }
 

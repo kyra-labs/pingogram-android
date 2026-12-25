@@ -35,6 +35,9 @@ class FakeAttachmentRepository : AttachmentRepository {
 
     var onPrepareCameraPhoto: suspend (String) -> Outcome<Attachment> = { Outcome.Success(photo("camera")) }
 
+    /** The paths of the copies that are gone, for [missing]. */
+    val missingPaths = mutableSetOf<String>()
+
     val discarded = mutableListOf<Attachment>()
     val discardedCameraFiles = mutableListOf<String>()
 
@@ -150,6 +153,9 @@ class FakeAttachmentRepository : AttachmentRepository {
     override fun discardCameraFile(path: String) {
         discardedCameraFiles += path
     }
+
+    override suspend fun missing(attachments: List<Attachment>): List<Attachment> =
+        attachments.filter { it.path in missingPaths }
 
     override fun discard(attachments: List<Attachment>) {
         discarded += attachments

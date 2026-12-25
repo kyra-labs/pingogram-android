@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPartContext
+import dev.kyralabs.pingogram.feature.chat.ui.SavedInBackground
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ContentGrant
@@ -68,10 +69,12 @@ import kotlinx.coroutines.launch
  *   ([photoTaken]); not taken, the file is deleted.
  * - **Process death**: the preview's ready attachments with their edits, the caption, the poll form and the camera's
  *   file are kept in [savedState]; items still being prepared are dropped, as their picker's grant does not survive,
- *   and an edit that was being applied is kept as one that could not be.
+ *   and an edit that was being applied is kept as one that could not be. One whose copy is gone by then is dropped with
+ *   a snackbar, as is the poll's photo.
  *
  * Runs in [scope], the view model's, on the main thread like the text fields, keeping the caption and the poll form
- * in [savedState] from [start] on. [release] deletes what was never sent when the conversation is left. What the
+ * in [savedState] from [start] on. [release] deletes what was never sent when the conversation is left, but not when
+ * Android destroyed only its screen, which comes back with [savedState] ([SavedInBackground]). What the
  * preview and the poll form send goes on in [sendScope], which outlives it: preparing a photo again without compression
  * takes a while. If Telegram refuses it by then, [onUnsent] gets the error with the caption and the reply.
  */
@@ -138,6 +141,9 @@ internal class ChatAttachments(
      */
     private val sources = mutableMapOf<Long, String>()
 
+    /** Whether [savedState] brings the conversation back after [release]. */
+    private val background = SavedInBackground(savedState)
+
     /** Whether the conversation was left ([release]): nothing shows what still comes of a send. */
     private var isLeft = false
 
@@ -146,6 +152,7 @@ internal class ChatAttachments(
 
     /** Starts keeping the caption and the poll form in [savedState], once. */
     fun start() {
+        scope.launch { dropMissing() }
         scope.launch {
             snapshotFlow { caption.content }.collect { content ->
                 savedState[KEY_CAPTION] = content.text
@@ -156,6 +163,28 @@ internal class ChatAttachments(
         scope.launch {
             snapshotFlow { checklist.draft }.collect { savedState.saveChecklist(isChecklistOpen.value, it) }
         }
+    }
+
+    /** The conversation shows: [release] then deletes what was never sent, unless it is saved again. */
+    fun onStarted() = background.onStarted()
+
+    /**
+     * Drops what was restored of the preview and the poll form but whose copy is gone, as of a preview left for longer
+     * than copies are kept. An edited photo goes with its unedited copy, which sending without compression and editing
+     * again start from.
+     */
+    private suspend fun dropMissing() {
+        val restored = mutablePreview.value?.files.orEmpty() + listOfNotNull(poll.photo)
+        val missing = repository.missing(restored).toSet()
+        if (missing.isEmpty()) return
+        onEffect(ChatEffect.ShowError(DomainError.FileUnavailable))
+        if (poll.photo?.let { it in missing } == true) poll.photo = null
+        val items =
+            mutablePreview.value
+                ?.items
+                .orEmpty()
+                .filterIsInstance<PreviewItem.Ready>()
+        items.filter { item -> item.files.any { it in missing } }.forEach { remove(it.key) }
     }
 
     /** Photos and videos from the Photo Picker, by their URIs. */
@@ -292,7 +321,7 @@ internal class ChatAttachments(
         when {
             // What the photo shows already.
             edit == (item.edited?.edit ?: UNEDITED) -> {
-                replace(item.key) { it.copy(unapplied = null) }
+                replace(item.key) { it.copy(unapplied = null, isEditLost = false) }
             }
 
             edit == UNEDITED -> {
@@ -302,7 +331,7 @@ internal class ChatAttachments(
 
             else -> {
                 val room = draft.items.editsRoom()
-                replace(item.key) { it.copy(isApplying = true, unapplied = edit) }
+                replace(item.key) { it.copy(isApplying = true, unapplied = edit, isEditLost = false) }
                 track(scope.launch { apply(item.key, source, edit, room) })
             }
         }
@@ -570,16 +599,22 @@ internal class ChatAttachments(
     }
 
     /**
-     * The conversation is left: the copies of a preview never sent, and a camera file never used, are deleted. Those
-     * being sent ([sendScope]) stay, also the photo of a poll, which its closed form still holds.
+     * The conversation's view model is cleared. The user left it: the copies of a preview and a poll never sent, and a
+     * camera file never used, are deleted. Those being sent ([sendScope]) stay, also the photo of a poll, which its
+     * closed form still holds. If Android destroyed only the screen, they all stay for when it comes back; copies
+     * nothing comes back for go with those too old (`UploadCleaner`).
      */
     fun release() =
         TeardownTrace.section("chat.attachments.release") {
             isLeft = true
-            mutablePreview.value?.let { repository.discard(it.files) }
-            savedState.get<String>(KEY_CAMERA_FILE)?.let(repository::discardCameraFile)
-            poll.photo?.takeUnless { isPollOpen.value || isSendingPoll }?.let { repository.discard(listOf(it)) }
+            if (!background.isSaved) discardUnsent()
         }
+
+    private fun discardUnsent() {
+        mutablePreview.value?.let { repository.discard(it.files) }
+        savedState.get<String>(KEY_CAMERA_FILE)?.let(repository::discardCameraFile)
+        poll.photo?.takeUnless { isSendingPoll }?.let { repository.discard(listOf(it)) }
+    }
 
     private fun pick(
         uris: List<String>,

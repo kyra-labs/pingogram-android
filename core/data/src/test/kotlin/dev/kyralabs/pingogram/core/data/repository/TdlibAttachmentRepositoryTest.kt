@@ -746,7 +746,7 @@ class TdlibAttachmentRepositoryTest {
         }
 
     @Test
-    fun `discarding deletes the copies`() =
+    fun `discarding deletes the copies, which are missing then`() =
         runTest {
             val attachments = listOf(photo(), document())
 
@@ -754,6 +754,7 @@ class TdlibAttachmentRepositoryTest {
             runCurrent()
 
             assertTrue(attachments.none { File(it.path).exists() })
+            assertEquals(attachments, repository().missing(attachments + photo()))
         }
 
     private companion object {

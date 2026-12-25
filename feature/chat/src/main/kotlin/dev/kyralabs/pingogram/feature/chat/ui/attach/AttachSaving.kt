@@ -33,6 +33,7 @@ internal fun SavedStateHandle.savePreview(
                 .orEmpty()
         }
     savePhotoEdits(KEY_PREVIEW_EDITS, ready.edits)
+    this[KEY_PREVIEW_UNAPPLIED] = BooleanArray(ready.size) { ready[it].run { unapplied != null || isEditLost } }
 }
 
 /** How many bytes the edits of these items leave for another whole one in the saved state. */
@@ -44,7 +45,8 @@ private val List<PreviewItem.Ready>.edits: List<SavedPhotoEdit?>
 
 /**
  * The preview [savePreview] kept: its kind and ready items, their keys their places in it; null when there was none
- * or nothing is left of it. The unedited copy of a photo whose edit was not kept goes to [discard].
+ * or nothing is left of it. The unedited copy of a photo whose edit was not kept goes to [discard]; an edit that was
+ * neither applied nor kept leaves its mark ([PreviewItem.Ready.isEditLost]).
  */
 internal fun SavedStateHandle.restoredPreview(
     discard: (List<Attachment>) -> Unit = {},
@@ -53,18 +55,21 @@ internal fun SavedStateHandle.restoredPreview(
     val saved = get<ArrayList<String>>(KEY_PREVIEW_ITEMS).orEmpty()
     val sources = get<ArrayList<String>>(KEY_PREVIEW_SOURCES).orEmpty()
     val edits = restoredPhotoEdits(KEY_PREVIEW_EDITS, saved.size * 2)
+    val held = get<BooleanArray>(KEY_PREVIEW_UNAPPLIED)
     val items =
         saved.mapIndexedNotNull { index, string ->
             val attachment = restoredAttachment(string) ?: return@mapIndexedNotNull null
             val source = sources.getOrNull(index)?.let(::restoredAttachment) as? Attachment.Photo
             val edit = edits.getOrNull(index)
             if (source != null && edit == null) discard(listOf(source))
+            // Without the unedited copy it is an edit of, it says nothing.
+            val unapplied = edits.getOrNull(saved.size + index).takeIf { source == null || edit != null }
             PreviewItem.Ready(
                 key = index.toLong(),
                 attachment = attachment,
                 edited = source?.let { edit?.let { EditedPhoto(source, it) } },
-                // Without the unedited copy it is an edit of, it says nothing.
-                unapplied = edits.getOrNull(saved.size + index).takeIf { source == null || edit != null },
+                unapplied = unapplied,
+                isEditLost = unapplied == null && held?.getOrNull(index) == true,
             )
         }
     return if (kind != null && items.isNotEmpty()) kind to items else null
@@ -169,6 +174,9 @@ internal const val KEY_PREVIEW_SOURCES = "chat.attachSources"
 
 /** The edits of the preview's photos ([savePhotoEdits]), for process death. */
 internal const val KEY_PREVIEW_EDITS = "chat.attachEdit"
+
+/** Which of the preview's photos lack their last edit, which may not fit [KEY_PREVIEW_EDITS]; for process death. */
+internal const val KEY_PREVIEW_UNAPPLIED = "chat.attachUnapplied"
 
 /** The file the camera app was asked to write a photo into, while it is open; for process death. */
 internal const val KEY_CAMERA_FILE = "chat.cameraFile"
