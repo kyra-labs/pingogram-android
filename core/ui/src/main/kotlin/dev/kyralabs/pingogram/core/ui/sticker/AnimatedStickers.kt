@@ -38,12 +38,12 @@ import kotlin.time.TimeSource
  *   17 MB for 3 seconds. Playing ones render their frames ahead of time on [renderDispatcher] instead, into two bitmaps
  *   of their own (`AnimatedSticker`).
  * - **At most [maxAnimating] play at once** ([slots]), stickers and custom emoji alike (each custom emoji that plays
- *   counts as one); the others show their first frame until one stops. They play at
- *   most [MAX_FRAMES_PER_SECOND] frames per second, only while on screen and while the window has the focus, and not at
- *   all with animations off (or [animate] false, as in previews and screenshots). While [still] is true (power saving,
- *   `PowerSaving.stillStickers`), none play: each shows its first frame, and plays on once it is false again. While
- *   [loop] is false (Settings → Stickers → "Loop animated stickers" off), each plays once where it shows, then rests on
- *   its first frame.
+ *   counts as one); the others show their first frame until one stops. They play at most [MAX_FRAMES_PER_SECOND] frames
+ *   per second, all at the same moments ([clock]) so the window draws once for all of them, only while on screen and
+ *   while the window has the focus, and not at all with animations off (or [animate] false, as in previews and
+ *   screenshots). While [still] is true (power saving, `PowerSaving.stillStickers`), none play: each shows its first
+ *   frame, and plays on once it is false again. While [loop] is false (Settings → Stickers → "Loop animated stickers"
+ *   off), each plays once where it shows, then rests on its first frame.
  * - **Effects** ([StickerEffect]) play once, at most [MAX_EFFECTS] at a time ([effects]), among those [maxAnimating]:
  *   with all [slots] taken, the sticker or custom emoji that has played longest lends its own ([AnimationPlaces]).
  *
@@ -75,6 +75,9 @@ class AnimatedStickers(
     logProblems: Boolean = false,
     onUiHidden: (trim: () -> Unit) -> Unit = {},
 ) {
+    /** When playing stickers and custom emoji show their frames, all at the same moments. */
+    internal val clock = StickerClock(timeSource)
+
     /** One place per sticker that may play now. */
     internal val slots = AnimationPlaces(maxAnimating)
 

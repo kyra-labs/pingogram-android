@@ -6,14 +6,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.WindowInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
-import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -25,10 +23,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * left the screen (a lazy list keeps items composed but not placed).
  *
  * The frames follow the clock ([AnimatedStickers.timeSource]): one that renders late is skipped rather than shown
- * late, so a sticker keeps its pace on a busy device. Its renderer is built once it first plays, not for a sticker
- * that only ever shows its first frame (the frame cache's, [AnimatedStickers.firstFrame]), and frees what it holds
- * whenever the sticker stops ([StickerFrameRenderer.release]). A video sticker that keeps running late, [LATE_LIMIT] of
- * its last [LATE_WINDOW] frames, plays on at [SLOW_FRAMES_PER_SECOND] frames per second
+ * late, so a sticker keeps its pace on a busy device. Stickers and custom emoji show theirs at the same moments
+ * ([SharedPace]); video stickers and effects by their own time ([OwnPace]). Its renderer is built once it first plays,
+ * not for a sticker that only ever shows its first frame (the frame cache's, [AnimatedStickers.firstFrame]), and frees
+ * what it holds whenever the sticker stops ([StickerFrameRenderer.release]). A video sticker that keeps running late,
+ * [LATE_LIMIT] of its last [LATE_WINDOW] frames, plays on at [SLOW_FRAMES_PER_SECOND] frames per second
  * (`docs/adr/0048-animated-content-plays-in-the-chat.md`).
  */
 internal class StickerPlayer(
@@ -73,7 +72,9 @@ internal class StickerPlayer(
             val place = acquirePlaceOnScreen(requestDraw) ?: continue
             try {
                 do {
-                    playWhile { !place.isLent && mayPlay(windowInfo) && (stickers.loop.value || !played) }
+                    playWhile(shared = !animation.isVideo) {
+                        !place.isLent && mayPlay(windowInfo) && (stickers.loop.value || !played)
+                    }
                     val lent = place.isLent
                     place.awaitReturn()
                 } while (lent && isDrawn(requestDraw))
@@ -107,7 +108,7 @@ internal class StickerPlayer(
         try {
             if (showFrame()) {
                 onStart()
-                playWhile { mayPlay(windowInfo) && !played }
+                playWhile(shared = false) { mayPlay(windowInfo) && !played }
             }
         } finally {
             frames.freeBitmaps()
@@ -129,12 +130,18 @@ internal class StickerPlayer(
         }
     }
 
-    /** Draws [frame] and shows it; whether it reached the screen. One that cannot be drawn leaves what shows. */
-    private suspend fun showFrame(): Boolean {
-        val image = frames.draw(frame)
+    /** Draws frame [next] and shows it, at [pace]; whether it reached the screen. One not drawn leaves what shows. */
+    private suspend fun showFrame(
+        next: Int = frame,
+        pace: StickerPace? = null,
+    ): Boolean {
+        val image = frames.draw(next) { pace?.awaitShow() }
         failed = image == null
         val drawn = draws.value
-        image?.let(show)
+        if (image != null) {
+            frame = next
+            show(image)
+        }
         return image != null && draws.passes(drawn)
     }
 
@@ -179,21 +186,30 @@ internal class StickerPlayer(
         return place
     }
 
-    /** Plays while [condition] holds and every frame is drawn in time, the frames following the clock. */
-    private suspend fun playWhile(condition: () -> Boolean) {
+    /**
+     * Plays while [condition] holds and every frame is drawn in time, the frames following the clock: the one all
+     * stickers share ([shared]) or its own.
+     */
+    private suspend fun playWhile(
+        shared: Boolean,
+        condition: () -> Boolean,
+    ) {
         // From the frame showing; frames counted on, past the last one into the next turns.
-        val origin = stickers.timeSource.markNow() - animation.timeOf(frame.toLong())
         var position = frame.toLong()
+        val pace =
+            if (shared) {
+                SharedPace(stickers.clock, animation.frameRate, position)
+            } else {
+                OwnPace(stickers.timeSource, animation, position)
+            }
         while (true) {
-            val due = origin.elapsedNow().inWholeMicroseconds * animation.frameRate / MICROS_PER_SECOND
-            val upcoming = maxOf(position + step, due.toLong() / step * step)
+            val upcoming = pace.next(position, step)
             if (upcoming / animation.frameCount > position / animation.frameCount) played = true
             if (!condition()) return
             if (animation.isVideo) noteLateness(late = upcoming > position + step)
             position = upcoming
-            frame = (position % animation.frameCount).toInt()
-            if (!showFrame()) return
-            delay(animation.timeOf(position + step) - origin.elapsedNow())
+            if (!showFrame((position % animation.frameCount).toInt(), pace)) return
+            pace.awaitDraw(position, step)
         }
     }
 
@@ -207,9 +223,6 @@ internal class StickerPlayer(
 /** Frames it moves on by at a time to play at most [framesPerSecond]. */
 private fun StickerAnimation.stepAt(framesPerSecond: Int) = ceil(frameRate / framesPerSecond).toInt().coerceAtLeast(1)
 
-/** When frame [position] (counted on past the last frame) is due, from the start of the animation. */
-private fun StickerAnimation.timeOf(position: Long) = (position * MICROS_PER_SECOND / frameRate).toDouble().microseconds
-
 /** Whether these draws go past [count] in time: what shows the frames is on screen. */
 private suspend fun StateFlow<Long>.passes(count: Long): Boolean =
     withTimeoutOrNull(OFF_SCREEN_TIMEOUT) { first { it > count } } != null
@@ -220,8 +233,6 @@ internal fun AnimatedStickers.plays(animation: StickerAnimation): Boolean =
 
 /** Long enough for a frame to be drawn on a busy device; any longer and an off-screen sticker keeps its slot. */
 private val OFF_SCREEN_TIMEOUT = 250.milliseconds
-
-private const val MICROS_PER_SECOND = 1_000_000f
 
 /** The frames over which a video sticker's lateness counts: a second at 30 frames per second. */
 private const val LATE_WINDOW = 30

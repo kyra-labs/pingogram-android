@@ -395,8 +395,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   rendering off the main thread, with a frame cache keyed by (sticker, size) that holds each sticker's first frame
   (8 MB LRU; whole animations would take ~17 MB each) and two bitmaps per playing sticker; max 8 concurrently
   animating items at ≤ 30 fps; pause everything off-screen (a frame not drawn within 250 ms) and when the window
-  loses focus; a new frame invalidates only the sticker's own layer. There is no animated WebP decoder: WebP stickers
-  are still images that Coil decodes with the platform's decoder.
+  loses focus; a new frame invalidates only the sticker's own layer. Stickers and custom emoji show their frames on the
+  same 30 ticks a second (`StickerClock`), so the window draws once for all of them, not once for each: a frame is
+  rendered ahead of its tick, each sticker at its own speed; one that is late shows as soon as it is ready, and the next
+  is the one due by the clock. Video stickers and effects keep a time of their own. There is no animated WebP decoder:
+  WebP stickers are still images that Coil decodes with the platform's decoder.
 - Effects of big emoji (`core:ui`'s `StickerEffect`) play once, among those 8 items and at most 3 at once, each counted
   while it waits for its file, at most 2 seconds. With all 8 places taken, the sticker or custom emoji that has played
   longest lends its own, the tapped emoji only if no other can: it holds its frame, gets that same place back when the

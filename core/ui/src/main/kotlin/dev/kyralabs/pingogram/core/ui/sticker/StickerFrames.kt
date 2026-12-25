@@ -27,8 +27,14 @@ internal class StickerFrames(
     /** How many bitmaps it holds; for tests. */
     val bitmapCount: Int get() = buffers.count { it != null }
 
-    /** Frame [frame], to show until the one after the next is drawn; null where it cannot be drawn. */
-    suspend fun draw(frame: Int): ImageBitmap? {
+    /**
+     * Frame [frame], to show until the one after the next is drawn; null where it cannot be drawn. It is returned after
+     * [awaitShow]: stopped before, what shows stays, and the next frame is not drawn into it.
+     */
+    suspend fun draw(
+        frame: Int,
+        awaitShow: suspend () -> Unit = {},
+    ): ImageBitmap? {
         val index = next
         val drawn =
             withContext(dispatcher) {
@@ -36,6 +42,7 @@ internal class StickerFrames(
                 renderer.render(frame, bitmap)
             }
         if (!drawn) return null
+        awaitShow()
         next = 1 - index
         return images[index] ?: checkNotNull(buffers[index]).asImageBitmap().also { images[index] = it }
     }
