@@ -18,6 +18,12 @@ your data. It applies to every build: the ones on GitHub, Google Play, Samsung G
   them.
 - **What you send**: messages, photos, videos, voice messages, files, stickers, reactions and polls, when you send
   them. Secret chats are end-to-end encrypted on your device.
+- **Links you write**: when a message you are writing has a link in it, the app asks Telegram for that link's preview
+  about half a second after you stop typing, before you send the message. Only the link is sent for this, without
+  its tracking parts if "Remove tracking from links" is on. In a secret chat this happens only if you turned on "Link
+  previews in secret chats", and never in a chat where you may not add link previews.
+- **Drafts**: a message you have not sent yet is saved as the chat's draft a second after you stop typing and when
+  you leave the chat. Telegram stores it, so your other devices show it. Drafts of secret chats stay on your device.
 - **Calls**: one-to-one calls, and group calls you join by a link or that a call turns into, are end-to-end
   encrypted; their audio and video are streamed to the others and never stored. Sharing your screen in a call (Android
   asks you each time) sends it the same way, until you stop. Voice chats and live streams in groups and channels are
