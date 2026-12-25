@@ -83,7 +83,7 @@ internal object CropFrame {
     ): CropRect {
         val x = clamp(dx, -frame.left, 1f - frame.right)
         val y = clamp(dy, -frame.top, 1f - frame.bottom)
-        return CropRect(frame.left + x, frame.top + y, frame.right + x, frame.bottom + y).within()
+        return cropWithin(frame.left + x, frame.top + y, frame.right + x, frame.bottom + y)
     }
 
     /**
@@ -185,7 +185,7 @@ internal object CropFrame {
         val width: Float get() = right - left
         val height: Float get() = bottom - top
 
-        fun toCrop(aspect: Float): CropRect = CropRect(left / aspect, top, right / aspect, bottom).within()
+        fun toCrop(aspect: Float): CropRect = cropWithin(left / aspect, top, right / aspect, bottom)
 
         companion object {
             fun of(
@@ -203,6 +203,13 @@ private fun clamp(
     high: Float,
 ): Float = value.coerceAtLeast(low).coerceAtMost(high)
 
-/** [this] with rounding kept off the photo's edges, which a [CropRect] must stay within. */
-private fun CropRect.within(): CropRect =
-    CropRect(left.coerceAtLeast(0f), top.coerceAtLeast(0f), right.coerceAtMost(1f), bottom.coerceAtMost(1f))
+/**
+ * The crop between these sides, fractions of the photo, each kept on it first: rounding can put one just past an edge,
+ * which a [CropRect] refuses.
+ */
+private fun cropWithin(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+): CropRect = CropRect(left.coerceAtLeast(0f), top.coerceAtLeast(0f), right.coerceAtMost(1f), bottom.coerceAtMost(1f))
