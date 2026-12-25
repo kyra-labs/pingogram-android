@@ -41,7 +41,7 @@ internal class ChatSendWait(
     ): Boolean {
         val wait = current.value?.takeUnless { it.until?.hasPassedNow() == true }
         val refused = event == VoiceEvent.ExplainWait || (wait != null && event.sendsNow(isEditing, sendsText))
-        if (refused && wait != null) onEffect(ChatEffect.SlowModeWait(wait.delaySeconds))
+        if (refused && wait != null) onEffect(ChatEffect.SlowModeWait(wait.delaySeconds, wait.leftSeconds()))
         return refused
     }
 
@@ -56,5 +56,13 @@ internal class ChatSendWait(
             else -> null
         }
 
+    /** The whole seconds still to wait, rounded up and never more than the mode's delay; null without a time. */
+    private fun SendWait.leftSeconds(): Long? =
+        until?.let { (-it.elapsedNow()).inWholeMilliseconds.ceilDiv(MILLIS).coerceIn(1, delaySeconds.toLong()) }
+
+    private fun Long.ceilDiv(divisor: Long) = (this + divisor - 1) / divisor
+
     private fun ChatHistory.isSending() = messages.any { it.isOutgoing && it.sendingState is SendingState.Pending }
 }
+
+private const val MILLIS = 1_000L

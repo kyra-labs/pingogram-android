@@ -21,6 +21,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
@@ -80,7 +83,7 @@ class ChatSendWaitTest {
 
             assertEquals(SendWait(mode.sendAllowedAt, DELAY), states.last())
             assertTrue(refuses())
-            assertEquals(listOf<ChatEffect>(ChatEffect.SlowModeWait(DELAY)), effects)
+            assertEquals(listOf<ChatEffect>(ChatEffect.SlowModeWait(DELAY, 20)), effects)
         }
 
     @Test
@@ -155,7 +158,7 @@ class ChatSendWaitTest {
 
             assertTrue(refuses(VoiceEvent.ExplainWait))
 
-            assertEquals(listOf<ChatEffect>(ChatEffect.SlowModeWait(DELAY)), effects)
+            assertEquals(listOf<ChatEffect>(ChatEffect.SlowModeWait(DELAY, 20)), effects)
         }
 
     @Test
@@ -168,6 +171,69 @@ class ChatSendWaitTest {
 
             assertEquals(emptyList<ChatEffect>(), effects)
         }
+
+    @Test
+    fun `a tap says how long is left of a long wait`() =
+        runTest {
+            collect()
+            shows(quarterOfAnHour(left = 12.minutes + 30.seconds))
+
+            assertTrue(refuses(VoiceEvent.ExplainWait))
+
+            assertEquals(listOf<ChatEffect>(ChatEffect.SlowModeWait(QUARTER, 750)), effects)
+        }
+
+    @Test
+    fun `a started second counts as a whole one`() =
+        runTest {
+            collect()
+            shows(quarterOfAnHour(left = 750.seconds))
+
+            time += 400.milliseconds
+            refuses(VoiceEvent.ExplainWait)
+            time += 749.seconds + 200.milliseconds
+            refuses(VoiceEvent.ExplainWait)
+
+            assertEquals(
+                listOf<ChatEffect>(ChatEffect.SlowModeWait(QUARTER, 750), ChatEffect.SlowModeWait(QUARTER, 1)),
+                effects,
+            )
+        }
+
+    @Test
+    fun `the time left is never more than the mode's delay`() =
+        runTest {
+            collect()
+            shows(quarterOfAnHour(left = 15.minutes + 1.seconds))
+
+            refuses(VoiceEvent.ExplainWait)
+
+            assertEquals(listOf<ChatEffect>(ChatEffect.SlowModeWait(QUARTER, QUARTER.toLong())), effects)
+        }
+
+    @Test
+    fun `while the own message is being sent, the explanation has no time left`() =
+        runTest {
+            collect()
+            shows(SlowMode(QUARTER, sendAllowedAt = null), history(sending()))
+
+            refuses(VoiceEvent.ExplainWait)
+
+            assertEquals(listOf<ChatEffect>(ChatEffect.SlowModeWait(QUARTER, leftSeconds = null)), effects)
+        }
+
+    @Test
+    fun `a refused send says how long is left, as a tap does`() =
+        runTest {
+            collect()
+            shows(quarterOfAnHour(left = 12.minutes + 30.seconds))
+
+            assertTrue(refuses(ChatEvent.Send()))
+
+            assertEquals(listOf<ChatEffect>(ChatEffect.SlowModeWait(QUARTER, 750)), effects)
+        }
+
+    private fun quarterOfAnHour(left: Duration) = SlowMode(QUARTER, time.markNow() + left)
 
     @Test
     fun `nothing is refused while nobody collects the state`() =
@@ -196,5 +262,6 @@ class ChatSendWaitTest {
 
     private companion object {
         const val DELAY = 30
+        const val QUARTER = 900
     }
 }

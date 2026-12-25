@@ -466,7 +466,11 @@ private fun RowScope.ComposerAction(
         val action = DpSize(MaterialTheme.sizes.composerAction, MaterialTheme.sizes.composerAction)
         SendOrRecord(
             showSend = wait != null,
-            send = { shown[0]?.let { SendWaitButton(it, { voice.onEvent(VoiceEvent.ExplainWait) }, action) } },
+            send = {
+                // A written text can still be scheduled, as from the send button's menu.
+                val schedule = onSchedule.takeIf { canSend.value && composer.canSchedule }
+                shown[0]?.let { SendWaitButton(it, { voice.onEvent(VoiceEvent.ExplainWait) }, action, schedule) }
+            },
             hasBackdrop = false,
         ) {
             SendOrRecord(

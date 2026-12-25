@@ -202,9 +202,13 @@ sealed interface ChatEffect {
      */
     data object SendFailed : ChatEffect
 
-    /** Nothing was sent: the group's slow mode takes one message every [delaySeconds], and the user's wait runs. */
+    /**
+     * Nothing was sent: the group's slow mode takes one message every [delaySeconds], and the user's wait runs for
+     * [leftSeconds] more; null while the user's own message is still being sent and Telegram has not started it.
+     */
     data class SlowModeWait(
         val delaySeconds: Int,
+        val leftSeconds: Long? = null,
     ) : ChatEffect
 
     /**

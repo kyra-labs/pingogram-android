@@ -93,7 +93,7 @@ class ChatSlowModeWaitTest : ChatViewModelHarness() {
             viewModel.effects.test {
                 send(viewModel, ChatEvent.Send())
 
-                assertEquals(ChatEffect.SlowModeWait(30), awaitItem())
+                assertEquals(ChatEffect.SlowModeWait(30, 20), awaitItem())
                 expectNoEvents()
             }
             assertTrue(messages.sent.isEmpty())
@@ -195,7 +195,7 @@ class ChatSlowModeWaitTest : ChatViewModelHarness() {
 
             viewModel.effects.test {
                 send(viewModel, BotKeyboardEvent.Press(KEYBOARD, BotButtonPosition(0, 0)))
-                assertEquals(ChatEffect.SlowModeWait(30), awaitItem())
+                assertEquals(ChatEffect.SlowModeWait(30, 20), awaitItem())
                 send(viewModel, BotKeyboardEvent.Press(KEYBOARD, BotButtonPosition(1, 0)))
                 assertEquals(BotKeyboardEffect.ShareLocation, awaitItem())
                 expectNoEvents()

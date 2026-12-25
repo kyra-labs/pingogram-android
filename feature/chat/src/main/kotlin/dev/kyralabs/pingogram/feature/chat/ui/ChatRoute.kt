@@ -562,7 +562,15 @@ internal fun ChatEffects(
 
                     is ChatEffect.SlowModeWait -> {
                         val every = durationText(resources, effect.delaySeconds.toLong())
-                        resources.getString(R.string.composer_slow_mode, every)
+                        effect.leftSeconds
+                            ?.let {
+                                resources.getString(
+                                    R.string.composer_slow_mode_left,
+                                    every,
+                                    durationText(resources, it),
+                                )
+                            }
+                            ?: resources.getString(R.string.composer_slow_mode, every)
                     }
 
                     is ChatEffect.MessageScheduled -> {

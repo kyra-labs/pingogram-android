@@ -23,7 +23,15 @@ class SendWaitTextTest {
 
     @Test
     fun `an hour, and the last started minute before it, is an hour`() {
-        assertEquals(listOf("1h", "1h", "2h"), listOf(3600L, 3541L, 3601L).map(::english))
+        assertEquals(listOf("1h", "1h", "1h"), listOf(3600L, 3541L, 3601L).map(::english))
+    }
+
+    @Test
+    fun `the second TDLib adds above an hour still reads as one hour, in every language`() {
+        val seconds = listOf(3600L, 3541L, 3601L)
+
+        assertEquals(List(seconds.size) { "1h" }, seconds.map(::english))
+        assertEquals(List(seconds.size) { "1 Std." }, seconds.map { sendWaitText(it, Locale.GERMAN) })
     }
 
     @Test

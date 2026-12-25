@@ -8,7 +8,8 @@ import java.util.Locale
 
 /**
  * The time left of a slow mode's wait, short enough for the round button: `m:ss` under ten minutes, above that whole
- * minutes or hours rounded up in the language's narrow form ("15m", "1h"), so it never promises too little.
+ * minutes rounded up in the language's narrow form ("15m"), so it never promises too little, and "1h" from an hour
+ * on: a slow mode is never longer, and TDLib caps the wait a second above it.
  */
 internal fun sendWaitText(
     seconds: Long,
@@ -16,14 +17,9 @@ internal fun sendWaitText(
 ): String {
     if (seconds < LONG_WAIT_SECONDS) return clockText(seconds, locale)
     val minutes = (seconds + MINUTE - 1) / MINUTE
+    val isUnderAnHour = minutes < MINUTE
     val measure =
-        if (minutes <
-            MINUTE
-        ) {
-            Measure(minutes, MeasureUnit.MINUTE)
-        } else {
-            Measure((minutes + MINUTE - 1) / MINUTE, MeasureUnit.HOUR)
-        }
+        if (isUnderAnHour) Measure(minutes, MeasureUnit.MINUTE) else Measure(minutes / MINUTE, MeasureUnit.HOUR)
     return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.NARROW).format(measure)
 }
 
