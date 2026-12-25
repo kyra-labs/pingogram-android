@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.core.ui.trace.PhotoEditorTrace
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
+import dev.kyralabs.pingogram.feature.chat.ui.ChatPartContext
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ContentGrant
@@ -70,20 +71,26 @@ import kotlinx.coroutines.launch
  *   and an edit that was being applied is kept as one that could not be.
  *
  * Runs in [scope], the view model's, on the main thread like the text fields, keeping the caption and the poll form
- * in [savedState] from [start] on. [release] deletes what was never sent when the conversation is left.
+ * in [savedState] from [start] on. [release] deletes what was never sent when the conversation is left. What the
+ * preview and the poll form send goes on in [sendScope], which outlives it: preparing a photo again without compression
+ * takes a while. If Telegram refuses it by then, [onUnsent] gets the error with the caption and the reply.
  */
 @Suppress("TooManyFunctions") // An entry point per thing the attach menu does, as in ChatComposer.
 internal class ChatAttachments(
-    private val chatId: Long,
+    parts: ChatPartContext,
     private val repository: AttachmentRepository,
-    private val savedState: SavedStateHandle,
-    private val scope: CoroutineScope,
     private val replies: ReplyHandoff,
-    private val onEffect: (ChatEffect) -> Unit,
+    private val onUnsent: suspend (DomainError, FormattedText, ReplyTarget?) -> Unit,
     private val originalByDefault: () -> Boolean = { false },
     private val pollLimits: suspend () -> PollLimits = { PollLimits() },
     private val now: () -> Long = { System.currentTimeMillis() / MILLIS_PER_SECOND },
 ) {
+    private val chatId = parts.chatId
+    private val savedState = parts.savedState
+    private val scope = parts.scope
+    private val sendScope = parts.sendScope
+    private val onEffect = parts.onEffect
+
     /** The caption of the preview's photos, videos or files. */
     val caption =
         ComposerText(restoredText(savedState[KEY_CAPTION], savedState[KEY_CAPTION_ENTITIES]) ?: FormattedText.Empty)
@@ -130,6 +137,12 @@ internal class ChatAttachments(
      * sent so; lost with the process, as the picker's grants are.
      */
     private val sources = mutableMapOf<Long, String>()
+
+    /** Whether the conversation was left ([release]): nothing shows what still comes of a send. */
+    private var isLeft = false
+
+    /** Whether the poll of the closed form is being sent, its photo with it. */
+    private var isSendingPoll = false
 
     /** Starts keeping the caption and the poll form in [savedState], once. */
     fun start() {
@@ -295,7 +308,7 @@ internal class ChatAttachments(
         }
     }
 
-    /** Sends the preview's items with its caption as [options] say, once all are ready. */
+    /** Sends the preview's items with its caption as [options] say, once all are ready, also if the chat is left. */
     fun sendPreview(options: SendOptions) {
         val draft = mutablePreview.value?.takeIf { it.isReady && it.replacing == null } ?: return
         val unedited = draft.files - draft.attachments.toSet()
@@ -312,12 +325,12 @@ internal class ChatAttachments(
                 emptyList()
             }
         sources.clear()
-        scope.launch {
+        sendScope.launch {
             val attachments = if (originals.isEmpty()) draft.attachments else withOriginals(draft, originals.toMap())
             // The edited photos go; the copies they were edited from are no longer needed.
             repository.discard(unedited)
             val result = repository.send(chatId, attachments, text, options, replyTo)
-            report(result, options, replyTo)
+            reportSent(result, options, replyTo, text)
         }
     }
 
@@ -499,8 +512,8 @@ internal class ChatAttachments(
     }
 
     /**
-     * Sends the poll as [options] say, anonymous in a channel ([inChannel]), if it is complete: the form closes at
-     * once, and empties once the poll is sent; a refused poll opens again as it was.
+     * Sends the poll as [options] say, anonymous in a channel ([inChannel]), if it is complete, also if the chat is
+     * left: the form closes at once, and empties once the poll is sent; a refused poll opens again as it was.
      */
     fun sendPoll(
         options: SendOptions,
@@ -509,10 +522,16 @@ internal class ChatAttachments(
         val newPoll = poll.poll(forceAnonymous = inChannel, now = now()) ?: return
         setPollOpen(false)
         val replyTo = replies.takeReply()
-        scope.launch {
+        isSendingPoll = true
+        sendScope.launch {
             val result = repository.sendPoll(chatId, newPoll, options, replyTo)
-            if (result is Outcome.Success) poll.clear() else setPollOpen(true)
-            report(result, options, replyTo)
+            isSendingPoll = false
+            when {
+                result is Outcome.Success -> poll.clear()
+                isLeft -> dismissPoll()
+                else -> setPollOpen(true)
+            }
+            reportSent(result, options, replyTo)
         }
     }
 
@@ -550,12 +569,16 @@ internal class ChatAttachments(
         }
     }
 
-    /** The conversation is left: the copies of a preview never sent, and a camera file never used, are deleted. */
+    /**
+     * The conversation is left: the copies of a preview never sent, and a camera file never used, are deleted. Those
+     * being sent ([sendScope]) stay, also the photo of a poll, which its closed form still holds.
+     */
     fun release() =
         TeardownTrace.section("chat.attachments.release") {
+            isLeft = true
             mutablePreview.value?.let { repository.discard(it.files) }
             savedState.get<String>(KEY_CAMERA_FILE)?.let(repository::discardCameraFile)
-            poll.photo?.takeUnless { isPollOpen.value }?.let { repository.discard(listOf(it)) }
+            poll.photo?.takeUnless { isPollOpen.value || isSendingPoll }?.let { repository.discard(listOf(it)) }
         }
 
     private fun pick(
@@ -707,6 +730,20 @@ internal class ChatAttachments(
         preparing.toList().forEach(Job::cancel)
         setPreview(null)
         caption.setContent(FormattedText.Empty)
+    }
+
+    /** [report] of a send in [sendScope] with [caption]; a refusal goes to [onUnsent] once the conversation is left. */
+    private suspend fun reportSent(
+        result: Outcome<Unit>,
+        options: SendOptions,
+        replyTo: ReplyTarget?,
+        caption: FormattedText = FormattedText.Empty,
+    ) {
+        if (isLeft && result is Outcome.Failure) {
+            onUnsent(result.error, caption, replyTo)
+        } else {
+            report(result, options, replyTo)
+        }
     }
 
     /** What came of a send: a scheduled message confirmed, or the error with the reply given back. */

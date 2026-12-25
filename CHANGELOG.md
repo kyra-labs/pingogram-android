@@ -134,6 +134,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   for a moment.
 - Bold text in messages and page titles in Chinese, Japanese and Korean are bold in the phone's own font, on Android 10
   and later; before, many phones showed them like normal text.
+- A photo sent without compression is no longer lost when you leave the chat right after tapping Send. If Telegram
+  refuses what you attached once you have left, a message says so, and your caption becomes the chat's draft unless it
+  already has one.
 
 ## [2.8.0] - 2026-12-19
 

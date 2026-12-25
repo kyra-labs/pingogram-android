@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ChatDraft
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.PollRepository
@@ -24,6 +25,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -62,12 +65,17 @@ internal class ChatComposerParts(
 
     val attachments =
         ChatAttachments(
-            chatId = parts.chatId,
+            parts = parts,
             repository = repositories.attachments,
-            savedState = parts.savedState,
-            scope = parts.scope,
             replies = composer,
-            onEffect = parts.onEffect,
+            onUnsent = { error, caption, replyTo ->
+                conversation.onUnsent(error)
+                // The words typed are kept where the user finds them, unless a draft is there. A topic has none here.
+                val hasRoom = conversation.drafts.map { it == null }.firstOrNull() == true
+                if (hasRoom && caption.text.isNotBlank()) {
+                    repositories.messages.setDraft(parts.chatId, caption, replyTo)
+                }
+            },
             originalByDefault = { originalQualityByDefault.value },
             pollLimits = { sources.polls.limits() },
             now = conversation.now,
@@ -162,7 +170,8 @@ internal class ComposerRecording(
 
 /**
  * What [ChatComposerParts] follow of the conversation: its [drafts], whether its screen shows ([onScreen]), whether
- * photos go without compression by default, the time in seconds ([now]), and what a recording's start pauses.
+ * photos go without compression by default, the time in seconds ([now]), what a recording's start pauses, and where a
+ * refusal goes that comes once the conversation is left ([onUnsent]).
  */
 internal class ComposerConversation(
     val drafts: Flow<ChatDraft?>,
@@ -170,4 +179,5 @@ internal class ComposerConversation(
     val originalByDefault: Flow<Boolean>,
     val now: () -> Long,
     val onRecordStart: () -> Unit,
+    val onUnsent: (DomainError) -> Unit = {},
 )

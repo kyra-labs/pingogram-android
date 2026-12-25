@@ -38,6 +38,7 @@ import dev.kyralabs.pingogram.core.ui.link.rememberPlatformUriHandler
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.feature.chat.navigation.ShareNotices
+import dev.kyralabs.pingogram.feature.chat.navigation.UnsentNotices
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareInbox
 import dev.kyralabs.pingogram.link.LinkDispatcher
 import dev.kyralabs.pingogram.link.LinkEffect
@@ -257,8 +258,9 @@ internal fun noticeText(
  * ([OpenLinkEffect]) and is reported to [onLinkOpened]; what comes of every link ([LinkEffects], search through
  * [onOpenSearch]) opens a screen or shows a snackbar. [shareToOpen], what another app shared, opens the share sheet or
  * a Direct Share target's chat once logged in ([OpenShareEffect], [openShare]), and is reported to [onShareOpened];
- * a `t.me/share` link opens the share sheet too. Snackbars, those of shares sent to several chats included
- * ([ShareNotices]), show at the bottom of the window above the floating navigation bar's place and the keyboard.
+ * a `t.me/share` link opens the share sheet too. Snackbars, those of shares sent to several chats ([ShareNotices]) and
+ * of what a chat left meanwhile could not send ([UnsentNotices]) included, show at the bottom of the window above the
+ * floating navigation bar's place and the keyboard.
  */
 @Suppress("LongParameterList") // What the shell opens (links, shares), when, and what it reports.
 @Composable
@@ -294,6 +296,7 @@ internal fun BoxScope.LinkHandling(
         }
         OpenShareEffect(navController, uiState, shareToOpen, onOpen = openFromOutside, onHandled = onShareOpened)
         ShareNotices(snackbars)
+        UnsentNotices(snackbars)
     }
     // The insets pad the snackbar, not the host: with none showing, the host takes no room (no column of the insets'
     // height down the middle of every page).

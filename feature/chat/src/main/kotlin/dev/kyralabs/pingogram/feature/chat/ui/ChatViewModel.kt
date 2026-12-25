@@ -66,6 +66,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.attach.ChecklistEditor
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollEditor
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PollSheet
 import dev.kyralabs.pingogram.feature.chat.ui.attach.PreviewDraft
+import dev.kyralabs.pingogram.feature.chat.ui.attach.UnsentAttachments
 import dev.kyralabs.pingogram.feature.chat.ui.attach.attachOptions
 import dev.kyralabs.pingogram.feature.chat.ui.attach.isChannel
 import dev.kyralabs.pingogram.feature.chat.ui.bot.BotCommandsSheet
@@ -180,6 +181,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import java.time.Instant
 import java.time.format.TextStyle
 import java.util.Locale
@@ -379,6 +381,7 @@ class ChatViewModel internal constructor(
     transcriptionRepositories: TranscriptionRepositories? = null,
     places: ChatPlaces = ChatPlaces(),
     private val textFinder: DeviceTextFinder? = null,
+    unsent: UnsentAttachments = UnsentAttachments(),
 ) : ViewModel() {
     @AssistedInject
     constructor(
@@ -425,6 +428,7 @@ class ChatViewModel internal constructor(
         transcriptionRepositories: TranscriptionRepositories,
         places: ChatPlaces,
         textFinder: DeviceTextFinder,
+        unsent: UnsentAttachments,
         typingStatus: TypingStatusRepository,
         @ApplicationScope applicationScope: CoroutineScope,
         @Assisted("messageId") messageId: Long? = null,
@@ -480,6 +484,7 @@ class ChatViewModel internal constructor(
         transcriptionRepositories = transcriptionRepositories,
         places = places,
         textFinder = textFinder,
+        unsent = unsent,
     )
 
     /**
@@ -562,6 +567,7 @@ class ChatViewModel internal constructor(
             onEffect = { effectChannel.trySend(it) },
             history = history,
             messageOf = ::loadedMessage,
+            sendScope = cleanupScope?.plus(Dispatchers.Main.immediate) ?: viewModelScope,
         )
 
     /** The chat, or why it is not there (yet), as the conversation shows it ([lookup]). */
@@ -665,6 +671,7 @@ class ChatViewModel internal constructor(
                     originalByDefault = sendsPhotosInOriginalQuality,
                     now = { clock.now().epochSecond },
                     onRecordStart = { playback.pause() },
+                    onUnsent = unsent::add,
                 ),
             dispatcher = dispatcher,
             log = log,
