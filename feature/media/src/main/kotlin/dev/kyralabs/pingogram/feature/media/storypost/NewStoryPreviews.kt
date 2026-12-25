@@ -35,6 +35,13 @@ internal object NewStoryPreviewData {
     /** An edit being applied to the first photo. */
     val applying = picked.copy(items = persistentListOf(photo(1).copy(isApplying = true), photo(2), video, photo(4)))
 
+    /** The second photo shown, whose edit could not be applied: "Next" waits. */
+    val editFailed =
+        picked.copy(
+            items = persistentListOf(photo(1), photo(2).copy(editFailed = true), video, photo(4)),
+            selected = "photo2.jpg",
+        )
+
     /** One photo. */
     val single = NewStoryUiState(persistentListOf(photo(1)))
 
@@ -103,7 +110,7 @@ private fun StoryComposeScreenPreview(
 
 internal class NewStoryPreviewStates : PreviewParameterProvider<NewStoryUiState> {
     override val values: Sequence<NewStoryUiState> =
-        with(NewStoryPreviewData) { sequenceOf(picked, videoShown, edited, applying, single, adding, full) }
+        with(NewStoryPreviewData) { sequenceOf(picked, videoShown, edited, applying, editFailed, single, adding, full) }
 }
 
 @PingogramPreviews

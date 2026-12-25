@@ -19,6 +19,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The attach menu opens inside the message bar, above the field, instead of in a sheet over the chat. Tap or scroll the
   chat, swipe the menu down or go back to close it.
 
+### Fixed
+
+- A photo whose edits couldn't be applied no longer goes into your story without them. New story marks the photo and
+  waits until you try again, undo the edits or remove the photo.
+
 ## [2.9.0] - 2026-12-25
 
 ### Added

@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * A photo or video picked for a new story: [attachment] is what is posted. A photo edited in the photo editor
  * (`docs/adr/0054-photo-editor.md`) is its [edit] applied to [source], its unedited copy, which is kept so that editing
  * again starts from it. An edit handed back is [unapplied] while it is being applied ([isApplying]), and stays so when
- * that failed: editing again starts from it then.
+ * that failed ([editFailed]): editing again starts from it then, unless a process death lost it (`NewStorySaving.kt`).
  */
 internal data class PickedItem(
     val attachment: Attachment,
@@ -21,7 +21,11 @@ internal data class PickedItem(
     val edit: SavedPhotoEdit? = null,
     val unapplied: SavedPhotoEdit? = null,
     val isApplying: Boolean = false,
+    val editFailed: Boolean = false,
 ) {
+    /** Whether the photo does not show the last edit made to it: the story waits. */
+    val isUnapplied: Boolean get() = isApplying || editFailed
+
     /** The path of the copy it was picked as, which editing keeps. */
     val key: String get() = (source ?: attachment).path
 
@@ -44,6 +48,9 @@ internal class StoryPicks(
 
     val items: StateFlow<List<PickedItem>> = mutableItems.asStateFlow()
     val selected: StateFlow<String?> = mutableSelected.asStateFlow()
+
+    /** Whether the story waits for a photo's edit: being applied, or one that could not be. */
+    val areHeld: Boolean get() = mutableItems.value.any { it.isUnapplied }
 
     /** Adds [attachment] at the end and shows it. */
     fun add(attachment: Attachment) = set(mutableItems.value + PickedItem(attachment), attachment.path)
@@ -129,6 +136,7 @@ private fun pickOf(item: PickedItem): StoryPick? =
                 isVideo = false,
                 isEdited = item.edit != null,
                 isApplying = item.isApplying,
+                editFailed = item.editFailed,
             )
         }
 

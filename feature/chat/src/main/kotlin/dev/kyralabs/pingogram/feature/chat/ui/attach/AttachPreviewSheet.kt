@@ -65,6 +65,7 @@ import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.RefusalLine
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -85,7 +86,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.PlayBadge
 import dev.kyralabs.pingogram.feature.chat.ui.content.documentKind
 import dev.kyralabs.pingogram.feature.chat.ui.content.fileSizeText
 import dev.kyralabs.pingogram.feature.chat.ui.content.mediaDurationText
-import dev.kyralabs.pingogram.feature.chat.ui.forward.SendRefusalLine
 import dev.kyralabs.pingogram.feature.chat.ui.preview.AttachPreviewData
 import kotlinx.coroutines.launch
 import java.io.File
@@ -254,7 +254,7 @@ internal fun ColumnScope.AttachPreviewContent(
             }
         }
     }
-    SendRefusalLine(if (preview.hasFailedEdit) UiText.resource(R.string.attach_edit_failed) else null)
+    RefusalLine(if (preview.hasFailedEdit) UiText.resource(R.string.attach_edit_failed) else null)
     if (preview.isReplacement) {
         ReplaceRow(preview, onReplace, onChooseAnother)
     } else {
