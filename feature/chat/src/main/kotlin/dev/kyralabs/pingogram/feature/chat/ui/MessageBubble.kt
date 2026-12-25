@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +25,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -58,8 +58,6 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.theme.trackingOf
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.MessageUpload
-import dev.kyralabs.pingogram.feature.chat.ui.bots.botButtonActions
-import dev.kyralabs.pingogram.feature.chat.ui.checklist.checklistActions
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.content.edgeToEdgeWidth
 import dev.kyralabs.pingogram.feature.chat.ui.content.isBare
@@ -68,8 +66,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.showsNoteBelowMedia
 import dev.kyralabs.pingogram.feature.chat.ui.drop.rememberBubbleDragOut
 import dev.kyralabs.pingogram.feature.chat.ui.effect.effectEmojiOf
 import dev.kyralabs.pingogram.feature.chat.ui.effect.playEffectOnClick
-import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayActions
-import dev.kyralabs.pingogram.feature.chat.ui.poll.pollActions
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
@@ -77,16 +73,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyReveal
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.rememberPrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.reminders.LocalReminderChips
-import dev.kyralabs.pingogram.feature.chat.ui.reminders.reminderActions
 import dev.kyralabs.pingogram.feature.chat.ui.rich.RichMessageBody
-import dev.kyralabs.pingogram.feature.chat.ui.rich.richActions
-import dev.kyralabs.pingogram.feature.chat.ui.suggested.suggestedPostActions
-import dev.kyralabs.pingogram.feature.chat.ui.transcription.transcriptActions
 import dev.kyralabs.pingogram.feature.chat.ui.translation.BubbleTexts
 import dev.kyralabs.pingogram.feature.chat.ui.translation.LocalBubbleChanges
 import dev.kyralabs.pingogram.feature.chat.ui.translation.ShownMeta
 import dev.kyralabs.pingogram.feature.chat.ui.translation.clipChange
-import dev.kyralabs.pingogram.feature.chat.ui.translation.originalTextAction
 import dev.kyralabs.pingogram.feature.chat.ui.translation.rememberShownBubble
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
@@ -126,7 +117,8 @@ import kotlin.math.max
  *   {status}" ([bubbleDescription]), with the reply quote, the content's buttons, replying, copying and sending again
  *   ([messageShortcuts]) and the reaction badges as custom actions, and the actions sheet as its long click and a
  *   custom action. All of it is built in the `semantics` block, only when something reads the semantics tree, not in
- *   every bubble's composition.
+ *   every bubble's composition. With more actions than a node takes, the last of the message's own buttons
+ *   ([ownActions]) is "All buttons", which lists every one of them ([MessageButtonsHost]).
  * - **Long press** anywhere on the row, also on media and links, opens the message's actions
  *   ([ChatEvent.ShowMessageActions]) with a long-press haptic, lifting the message for its floating menu
  *   ([MessageLiftState]) where that suits; whatever was pressed inside does not take it as a tap. Screen readers' long
@@ -182,6 +174,7 @@ internal fun MessageBubbleRow(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reminder = LocalReminderChips.current?.labelFor(bubble.id)
     val wait = rememberResendSeconds(bubble.resendWait, spoken = true)
+    val listsButtons = remember { mutableStateOf(false) }
     Row(
         modifier =
             modifier
@@ -192,22 +185,21 @@ internal fun MessageBubbleRow(
                 .playEffectOnClick(effectEmojiOf(bubble), strings, selecting = selection != null)
                 .clearAndSetSemantics {
                     contentDescription = rowDescription(strings, privacy, bubble, reminder, wait.longValue)
-                    if (selection != null) {
-                        selectionSemantics(strings, isSelected, toggle)
-                    } else {
-                        openActionsSemantics(strings, showActions)
-                        customActions =
-                            privacy.actions(strings) +
-                            bubbleActions(
-                                resources = strings,
-                                bubble = bubble,
-                                fileState = fileState,
-                                isPlaying = playback.isPlaying,
-                                style = resources,
-                                uploads = uploads,
-                                onEvent = onEvent,
-                            ) + reminderActions(strings, bubble, reminder, resources.shortcuts, onEvent)
-                    }
+                    if (selection != null) return@clearAndSetSemantics selectionSemantics(strings, isSelected, toggle)
+                    openActionsSemantics(strings, showActions)
+                    customActions =
+                        rowActions(
+                            resources = strings,
+                            bubble = bubble,
+                            fileState = fileState,
+                            isPlaying = playback.isPlaying,
+                            style = resources,
+                            uploads = uploads,
+                            hiding = privacy,
+                            reminder = reminder,
+                            onListButtons = { listsButtons.value = true },
+                            onEvent = onEvent,
+                        )
                 },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -226,6 +218,7 @@ internal fun MessageBubbleRow(
             privacy = privacy,
         )
     }
+    MessageButtonsHost(listsButtons, bubble, onEvent)
 }
 
 /** The row's swipe to reply, where the user can reply to [bubble] and is not [selecting] messages. */
@@ -308,85 +301,6 @@ internal fun BubbleRowContent(
             named(Modifier)
         }
     }
-}
-
-/**
- * The screen reader's custom actions of [bubble], sending their events: [replyAction], [profileAction],
- * [forwardSourceAction], [threadAction], [shareAction], [contentActions], [messageShortcuts], opening the link preview
- * ([linkPreviewAction]), showing the original of
- * a translated text, voting in a poll ([pollActions]), the buttons a bot attached ([botButtonActions]), a toggle per
- * reaction but the paid one, all reactions where the bubble shows "+N", and the selecting it, then the actions sheet,
- * last. Cancelling the [uploads] comes first, while there are some.
- */
-
-@Suppress("LongParameterList") // The bubble and the states its actions depend on, and where they send events.
-private fun bubbleActions(
-    resources: Resources,
-    bubble: ChatItem.Bubble,
-    fileState: FileState?,
-    isPlaying: Boolean,
-    style: BubbleResources,
-    uploads: ImmutableMap<Long, MessageUpload>,
-    onEvent: (ChatEvent) -> Unit,
-): List<CustomAccessibilityAction> {
-    fun action(
-        label: String,
-        event: ChatEvent,
-    ) = CustomAccessibilityAction(label) {
-        onEvent(event)
-        true
-    }
-    val fixed =
-        listOfNotNull(
-            uploadAction(uploads),
-            replyAction(bubble),
-            profileAction(bubble),
-            forwardSourceAction(bubble),
-            threadAction(bubble),
-            shareAction(bubble, style.share, style.shortcuts),
-        ) +
-            contentActions(bubble, fileState, isPlaying) + suggestedPostActions(bubble.suggestedPost) +
-            messageShortcuts(bubble, style.shortcuts)
-    val preview = listOfNotNull(linkPreviewAction(resources, bubble, style.onLinkClick))
-    val original = listOfNotNull(originalTextAction(resources, bubble)?.let { (label, event) -> action(label, event) })
-    val buttons =
-        bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty().map { (label, event) ->
-            action(label, event)
-        }
-    val poll = pollActions(resources, bubble).map { (label, event) -> action(label, event) }
-    val transcript =
-        transcriptActions(resources, bubble, style.canTranscribe).map { (label, event) ->
-            action(label, event)
-        }
-    val checklist = checklistActions(resources, bubble).map { (label, event) -> action(label, event) }
-    val giveaway = giveawayActions(resources, bubble).map { (label, event) -> action(label, event) }
-    val rich =
-        (bubble.content as? MessageContent.RichMessage)
-            ?.let { content ->
-                richActions(resources, bubble.id, content.message, bubble.rich) { spokenText(resources, bubble, it) }
-            }.orEmpty()
-            .map { (label, event) -> action(label, event) }
-    val select = action(resources.getString(R.string.selection_start), SelectionEvent.Select(bubble.id))
-    val reactions =
-        bubble.reactions.filter { it.label != ReactionLabel.Paid }.map { chip ->
-            val label = reactionToggleLabel(resources, chip.label, chip.isChosen)
-            action(label, ChatEvent.ToggleReaction(bubble.reactionsMessageId, chip.label))
-        }
-    // What "+N" opens: every reaction, where the badges have no room for all.
-    val allReactions =
-        if (bubble.reactions.size > MAX_REACTION_BADGES) {
-            listOf(action(resources.getString(R.string.message_reactions_all), ChatEvent.ShowAllReactions(bubble.id)))
-        } else {
-            emptyList()
-        }
-    return fixed.map {
-        action(
-            resources.getString(it.label),
-            it.event,
-        )
-    } + preview + original + transcript + poll + checklist + giveaway + rich + buttons + reactions + allReactions +
-        select +
-        action(resources.getString(R.string.message_actions), ChatEvent.ShowMessageActions(bubble.id))
 }
 
 @Suppress("LongParameterList") // The bubble, its states and look, and where its content sends events.
