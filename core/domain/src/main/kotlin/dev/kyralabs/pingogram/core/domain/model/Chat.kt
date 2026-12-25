@@ -143,6 +143,8 @@ sealed interface ChatType {
 data class ChatPermissions(
     /** Send text messages (and contacts, locations, venues). */
     val canSendBasicMessages: Boolean,
+    /** A text may carry a link preview. */
+    val canAddLinkPreviews: Boolean = canSendBasicMessages,
 ) {
     companion object {
         /** Everything allowed, as in a private chat with a regular user. */

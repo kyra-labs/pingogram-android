@@ -27,18 +27,20 @@ data class LinkPreviewOptions(
     /**
      * These options of a sent message for its edited text, given the links Telegram would make the message's
      * preview of ([oldLinks]) and all links of the new text ([newLinks]). They are kept as they are while the link
-     * they are about is still there: the named [url], or the message's first link, which also stands for a [url]
-     * Telegram reports in another form than the one written. Once it is gone only [showAboveText] is kept: a link
-     * without a preview is reported as [isDisabled] too, and a size belongs to the link it was chosen for.
+     * they are about is still there: the named [url] anywhere in the text (the message's first link stands for a
+     * [url] Telegram reports in another form than the one written), and without a named one the message's first
+     * link, while it is still the first: the preview belongs to the first link, so a new one in front gets its own.
+     * Once it is gone only [showAboveText] is kept: a link without a preview is reported as [isDisabled] too, and a
+     * size belongs to the link it was chosen for.
      */
     fun forEdit(
         oldLinks: List<String>,
         newLinks: List<String>,
     ): LinkPreviewOptions? {
-        val there = newLinks.mapTo(HashSet(), ::linkKey)
-        val about = listOfNotNull(url.takeIf { it.isNotEmpty() }, oldLinks.firstOrNull())
+        val there = if (url.isEmpty()) newLinks.take(1) else newLinks
+        val about = listOfNotNull(url.takeIf { it.isNotEmpty() }, oldLinks.firstOrNull()).map(::linkKey)
         return when {
-            about.any { linkKey(it) in there } -> this
+            there.any { linkKey(it) in about } -> this
             showAboveText -> LinkPreviewOptions(showAboveText = true)
             else -> null
         }

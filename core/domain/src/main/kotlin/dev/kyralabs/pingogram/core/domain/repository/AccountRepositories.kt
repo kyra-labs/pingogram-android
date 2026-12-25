@@ -168,6 +168,8 @@ interface AccountRepositories {
 
     fun slowModeRepository(): SlowModeRepository
 
+    fun linkPreviewRepository(): LinkPreviewRepository
+
     fun inlineBotRepository(): InlineBotRepository
 
     fun miniAppRepository(): MiniAppRepository

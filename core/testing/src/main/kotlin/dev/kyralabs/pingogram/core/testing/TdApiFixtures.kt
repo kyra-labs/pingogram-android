@@ -489,7 +489,11 @@ object TdApiFixtures {
         canBeDeletedOnlyForSelf: Boolean = true,
         canBeDeletedForAllUsers: Boolean = true,
         canBeReported: Boolean = false,
-        permissions: TdApi.ChatPermissions = TdApi.ChatPermissions().apply { canSendBasicMessages = true },
+        permissions: TdApi.ChatPermissions =
+            TdApi.ChatPermissions().apply {
+                canSendBasicMessages = true
+                canAddLinkPreviews = true
+            },
         messageSenderId: TdApi.MessageSender? = null,
     ) = TdApi.Chat().also {
         it.id = id

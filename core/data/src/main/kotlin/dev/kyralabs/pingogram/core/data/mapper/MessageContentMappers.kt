@@ -157,7 +157,7 @@ private fun TdApi.MessageContent.toMediaContent(): MessageContent? =
         }
     }
 
-private fun TdApi.LinkPreview.toLinkPreview() =
+internal fun TdApi.LinkPreview.toLinkPreview() =
     LinkPreview(
         url = url,
         displayUrl = displayUrl,

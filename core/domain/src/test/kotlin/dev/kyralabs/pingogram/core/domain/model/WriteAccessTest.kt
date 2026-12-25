@@ -185,4 +185,43 @@ class WriteAccessTest {
         assertEquals(WriteAccess.Unknown, chat(basic).access())
         assertEquals(WriteAccess.Unknown, chat(channel).access())
     }
+
+    private val noPreviews = ChatPermissions(canSendBasicMessages = true, canAddLinkPreviews = false)
+
+    @Test
+    fun `the owner and administrators may always add link previews`() {
+        val chat = chat(group, noPreviews)
+
+        assertEquals(true, chat.canAddLinkPreviews(ChatMemberStatus.Creator(isMember = true)))
+        assertEquals(true, chat.canAddLinkPreviews(ChatMemberStatus.Administrator(canPostMessages = false)))
+    }
+
+    @Test
+    fun `a member adds link previews as the chat's permissions allow`() {
+        assertEquals(true, chat(group).canAddLinkPreviews(ChatMemberStatus.Member))
+        assertEquals(false, chat(group, noPreviews).canAddLinkPreviews(ChatMemberStatus.Member))
+    }
+
+    @Test
+    fun `a restriction that forbids link previews holds although the chat allows them`() {
+        val restricted =
+            ChatMemberStatus.Restricted(isMember = true, canSendBasicMessages = true, canAddLinkPreviews = false)
+
+        assertEquals(false, chat(group).canAddLinkPreviews(restricted))
+    }
+
+    @Test
+    fun `a restriction that allows link previews still follows the chat's permissions`() {
+        val restricted =
+            ChatMemberStatus.Restricted(isMember = true, canSendBasicMessages = true, canAddLinkPreviews = true)
+
+        assertEquals(true, chat(group).canAddLinkPreviews(restricted))
+        assertEquals(false, chat(group, noPreviews).canAddLinkPreviews(restricted))
+    }
+
+    @Test
+    fun `without a member status link previews follow the chat's permissions`() {
+        assertEquals(true, chat(private).canAddLinkPreviews(null))
+        assertEquals(false, chat(private, noPreviews).canAddLinkPreviews(null))
+    }
 }
