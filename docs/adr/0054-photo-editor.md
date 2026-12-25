@@ -100,8 +100,8 @@ Limits:
   The attach preview says it in the sheet, above the caption, and marks the photo; "Send" stays off until the edit is
   applied, undone (the editor's "Reset"), or the photo removed. A tap on the photo opens the edit again, as "Edit" does.
   The story composer does the same while picking, its line above "Next", which stays off: the story is neither composed
-  nor posted while an edit is not applied. After a process death it waits too, also for an edit that was still being
-  applied and for one too long to keep that no file could be written for (§3), which starts anew.
+  nor posted while an edit is not applied. After a process death both wait too, also for an edit that was still
+  being applied and for one too long to keep that no file could be written for (§3), which starts anew.
 
 ### 3. Where the editor lives, and how its result comes back
 

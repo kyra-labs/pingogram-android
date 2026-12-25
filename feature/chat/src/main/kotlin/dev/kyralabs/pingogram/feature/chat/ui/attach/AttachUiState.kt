@@ -118,8 +118,9 @@ sealed interface PreviewItem {
     /**
      * Ready to send as [attachment]: a photo [edited] in the photo editor is that edit applied to its unedited copy,
      * which is kept so that editing again starts from it. An edit handed back is [unapplied] while it is being applied
-     * ([isApplying]), and stays so when that failed ([editFailed]): editing again starts from it then. Both hold the
-     * preview, so no photo goes without the edit the user made.
+     * ([isApplying]), and stays so when that failed ([editFailed]): editing again starts from it then, or anew where
+     * the process died and it could not be kept ([isEditLost]). Both hold the preview, so no photo goes without the
+     * edit the user made.
      */
     data class Ready(
         override val key: Long,
@@ -127,6 +128,7 @@ sealed interface PreviewItem {
         val edited: EditedPhoto? = null,
         val isApplying: Boolean = false,
         val unapplied: SavedPhotoEdit? = null,
+        val isEditLost: Boolean = false,
     ) : PreviewItem {
         /** The photo the editor opens on: the unedited copy; null for what is not a photo. */
         val unedited: Attachment.Photo? get() = edited?.source ?: attachment as? Attachment.Photo
@@ -135,7 +137,7 @@ sealed interface PreviewItem {
         val lastEdit: SavedPhotoEdit? get() = unapplied ?: edited?.edit
 
         /** Whether the last edit handed back could not be applied, so that the photo shows as it was before it. */
-        val editFailed: Boolean get() = unapplied != null && !isApplying
+        val editFailed: Boolean get() = (unapplied != null || isEditLost) && !isApplying
     }
 }
 
