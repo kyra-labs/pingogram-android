@@ -361,7 +361,7 @@ private fun OverlayEntry(
             ) {
                 // Carried in by its media's flight, its content is composed beside the flight's frames.
                 if (sliced) {
-                    SlicedContent {
+                    CarriedContent(navigator, entry, visible) {
                         entry.LocalOwnersProvider(
                             saveableStateHolder,
                         ) { destination.content(scope, entry) }

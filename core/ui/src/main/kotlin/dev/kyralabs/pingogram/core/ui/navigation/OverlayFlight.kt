@@ -1,7 +1,11 @@
 package dev.kyralabs.pingogram.core.ui.navigation
 
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -9,6 +13,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavBackStackEntry
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHost
@@ -35,6 +40,48 @@ internal fun OverlayFlight(
         }
     }
     MediaFlightHost(flight)
+}
+
+/**
+ * The [content] of an overlay its media's flight carries in, composed in slices ([SlicedContent]). The content's own
+ * back handler is in the tree only once every slice is composed, so until the content is placed the overlay takes
+ * system back itself, from its first frame: [entry] leaves, its media flying back to its bubble, the screen below
+ * hears nothing of it, and what is left of the content is not composed. From then on back is the content's.
+ */
+@Composable
+internal fun CarriedContent(
+    navigator: OverlayNavigator,
+    entry: NavBackStackEntry,
+    visible: Boolean,
+    content: @Composable () -> Unit,
+) {
+    // Not state: the frame the content is placed in is one of its flight's, which compose nothing.
+    val placed = remember { booleanArrayOf(false) }
+    val back =
+        remember(navigator, entry) {
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    navigator.popBackStack(entry, savedState = false)
+                }
+            }
+        }
+    SideEffect { back.isEnabled = visible && !placed[0] }
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(dispatcher, lifecycleOwner, back) {
+        dispatcher?.addCallback(lifecycleOwner, back)
+        onDispose { back.remove() }
+    }
+    // Left before it was placed, nothing of it was ever shown: the rest is not composed for an overlay on its way out.
+    if (visible || placed[0]) {
+        SlicedContent(
+            onPlaced = {
+                placed[0] = true
+                back.isEnabled = false
+            },
+            content = content,
+        )
+    }
 }
 
 /** [entry] left the composition: nothing is kept of its flight, and Navigation hears of an entry that left early. */
