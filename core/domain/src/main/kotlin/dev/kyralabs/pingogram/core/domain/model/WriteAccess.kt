@@ -93,3 +93,15 @@ private fun channelAccess(status: ChatMemberStatus): WriteAccess =
         is ChatMemberStatus.Administrator -> if (status.canPostMessages) WriteAccess.Allowed else WriteAccess.ReadOnly
         else -> WriteAccess.ReadOnly
     }
+
+/**
+ * Whether a text the user sends to this chat may carry a link preview, given their [status] in its group (null for
+ * other chats): always for the owner and administrators, for a restricted member as the restriction and the chat's
+ * permissions both allow, otherwise as the chat's permissions allow.
+ */
+fun Chat.canAddLinkPreviews(status: ChatMemberStatus?): Boolean =
+    when {
+        status is ChatMemberStatus.Creator || status is ChatMemberStatus.Administrator -> true
+        status is ChatMemberStatus.Restricted && !status.canAddLinkPreviews -> false
+        else -> permissions.canAddLinkPreviews
+    }

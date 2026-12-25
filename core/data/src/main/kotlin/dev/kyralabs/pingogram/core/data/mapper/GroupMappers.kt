@@ -42,7 +42,10 @@ internal fun TdApi.Supergroup.toSupergroup(): Supergroup {
 
 /** Null (td_api.tl requires a value, but the field is a Java reference) allows nothing. */
 internal fun TdApi.ChatPermissions?.toChatPermissions(): ChatPermissions =
-    ChatPermissions(canSendBasicMessages = this?.canSendBasicMessages == true)
+    ChatPermissions(
+        canSendBasicMessages = this?.canSendBasicMessages == true,
+        canAddLinkPreviews = this?.canAddLinkPreviews == true,
+    )
 
 internal fun TdApi.ChatMemberStatus?.toChatMemberStatus(): ChatMemberStatus =
     when (this) {
@@ -59,7 +62,11 @@ internal fun TdApi.ChatMemberStatus?.toChatMemberStatus(): ChatMemberStatus =
         }
 
         is TdApi.ChatMemberStatusRestricted -> {
-            ChatMemberStatus.Restricted(isMember, permissions?.canSendBasicMessages == true)
+            ChatMemberStatus.Restricted(
+                isMember,
+                canSendBasicMessages = permissions?.canSendBasicMessages == true,
+                canAddLinkPreviews = permissions?.canAddLinkPreviews == true,
+            )
         }
 
         is TdApi.ChatMemberStatusBanned -> {

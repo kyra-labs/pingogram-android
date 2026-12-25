@@ -92,7 +92,7 @@ class GroupMappersTest {
                 ChatMemberStatus.Administrator(canPostMessages = false),
                 ChatMemberStatus.Administrator(canPostMessages = true),
                 ChatMemberStatus.Member,
-                ChatMemberStatus.Restricted(isMember = true, canSendBasicMessages = true),
+                ChatMemberStatus.Restricted(isMember = true, canSendBasicMessages = true, canAddLinkPreviews = false),
                 ChatMemberStatus.Restricted(isMember = false, canSendBasicMessages = false),
                 ChatMemberStatus.Left,
                 ChatMemberStatus.Banned,
@@ -105,5 +105,37 @@ class GroupMappersTest {
     @Test
     fun `a basic group that was not upgraded has no supergroup`() {
         assertNull(TdApiFixtures.basicGroup(upgradedToSupergroupId = 0).toBasicGroup().upgradedToSupergroupId)
+    }
+
+    @Test
+    fun `maps whether a chat's permissions allow link previews`() {
+        val allowed = TdApi.ChatPermissions().also { it.canAddLinkPreviews = true }
+        val forbidden = TdApi.ChatPermissions().also { it.canSendBasicMessages = true }
+        val missing: TdApi.ChatPermissions? = null
+
+        assertEquals(
+            listOf(true, false, false),
+            listOf(allowed, forbidden, missing).map { it.toChatPermissions().canAddLinkPreviews },
+        )
+    }
+
+    @Test
+    fun `maps whether a restriction allows link previews`() {
+        val mapped =
+            listOf(true, false).map { allowed ->
+                val permissions =
+                    TdApi.ChatPermissions().also {
+                        it.canSendBasicMessages = true
+                        it.canAddLinkPreviews = allowed
+                    }
+                TdApi.ChatMemberStatusRestricted(true, 0, permissions).toChatMemberStatus()
+            }
+
+        assertEquals(
+            listOf(true, false).map {
+                ChatMemberStatus.Restricted(isMember = true, canSendBasicMessages = true, canAddLinkPreviews = it)
+            },
+            mapped,
+        )
     }
 }

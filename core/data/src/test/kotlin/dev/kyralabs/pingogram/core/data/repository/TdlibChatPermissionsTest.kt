@@ -22,7 +22,10 @@ class TdlibChatPermissionsTest {
     private suspend fun TdlibChatRepository.permissions() = checkNotNull(chat(CHAT_ID).first()).permissions
 
     private fun permissions(canSendBasicMessages: Boolean) =
-        TdApi.ChatPermissions().also { it.canSendBasicMessages = canSendBasicMessages }
+        TdApi.ChatPermissions().also {
+            it.canSendBasicMessages = canSendBasicMessages
+            it.canAddLinkPreviews = canSendBasicMessages
+        }
 
     @Test
     fun `a new chat comes with its permissions`() =

@@ -67,6 +67,7 @@ import dev.kyralabs.pingogram.core.domain.repository.InlineBotRepository
 import dev.kyralabs.pingogram.core.domain.repository.InviteLinkRepository
 import dev.kyralabs.pingogram.core.domain.repository.JoinRequestRepository
 import dev.kyralabs.pingogram.core.domain.repository.KeywordHitRepository
+import dev.kyralabs.pingogram.core.domain.repository.LinkPreviewRepository
 import dev.kyralabs.pingogram.core.domain.repository.LinkRepository
 import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
 import dev.kyralabs.pingogram.core.domain.repository.LoginEmailRepository
@@ -394,6 +395,9 @@ object ActiveAccountModule {
 
     @Provides
     fun slowModeRepository(accounts: Accounts): SlowModeRepository = accounts.active.slowModeRepository()
+
+    @Provides
+    fun linkPreviewRepository(accounts: Accounts): LinkPreviewRepository = accounts.active.linkPreviewRepository()
 
     @Provides
     fun inlineBotRepository(accounts: Accounts): InlineBotRepository = accounts.active.inlineBotRepository()

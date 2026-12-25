@@ -80,6 +80,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibInlineBotRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibInviteLinkRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibJoinRequestRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibKeywordHitRepository
+import dev.kyralabs.pingogram.core.data.repository.TdlibLinkPreviewRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibLinkRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibLoginEmailRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibMentionRepository
@@ -203,6 +204,7 @@ import dev.kyralabs.pingogram.core.domain.repository.InlineBotRepository
 import dev.kyralabs.pingogram.core.domain.repository.InviteLinkRepository
 import dev.kyralabs.pingogram.core.domain.repository.JoinRequestRepository
 import dev.kyralabs.pingogram.core.domain.repository.KeywordHitRepository
+import dev.kyralabs.pingogram.core.domain.repository.LinkPreviewRepository
 import dev.kyralabs.pingogram.core.domain.repository.LinkRepository
 import dev.kyralabs.pingogram.core.domain.repository.LoginEmailRepository
 import dev.kyralabs.pingogram.core.domain.repository.MentionRepository
@@ -517,6 +519,9 @@ interface RepositoryModule {
 
     @Binds
     fun slowModeRepository(repository: TdlibSlowModeRepository): SlowModeRepository
+
+    @Binds
+    fun linkPreviewRepository(repository: TdlibLinkPreviewRepository): LinkPreviewRepository
 
     @Binds
     fun inlineBotRepository(repository: TdlibInlineBotRepository): InlineBotRepository

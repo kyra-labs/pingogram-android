@@ -45,10 +45,27 @@ class LinkPreviewOptionsTest {
     }
 
     @Test
-    fun `a disabled preview stays when its link is still there but no longer first`() {
+    fun `a disabled preview ends when another link stands in front of its own`() {
         val disabled = LinkPreviewOptions(isDisabled = true)
 
-        assertEquals(disabled, disabled.forEdit(listOf(LINK), listOf(OTHER_LINK, LINK)))
+        assertNull(disabled.forEdit(listOf(LINK), listOf(OTHER_LINK, LINK)))
+    }
+
+    @Test
+    fun `options without a named link end when another link stands in front, keeping only above the text`() {
+        val disabled = LinkPreviewOptions(isDisabled = true, showAboveText = true)
+
+        assertEquals(
+            LinkPreviewOptions(showAboveText = true),
+            disabled.forEdit(listOf(LINK), listOf(OTHER_LINK, LINK)),
+        )
+    }
+
+    @Test
+    fun `a named link is kept wherever it stands in the text`() {
+        val named = LinkPreviewOptions(url = LINK, forceLargeMedia = true)
+
+        assertEquals(named, named.forEdit(listOf(LINK), listOf(OTHER_LINK, LINK)))
     }
 
     @Test

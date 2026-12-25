@@ -123,6 +123,8 @@ sealed interface ChatMemberStatus {
     data class Restricted(
         override val isMember: Boolean,
         val canSendBasicMessages: Boolean,
+        /** Whether the restriction still lets their texts carry a link preview. */
+        val canAddLinkPreviews: Boolean = canSendBasicMessages,
     ) : ChatMemberStatus
 
     data object Left : ChatMemberStatus {
