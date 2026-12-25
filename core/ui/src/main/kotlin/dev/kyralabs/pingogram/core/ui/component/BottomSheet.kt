@@ -37,8 +37,9 @@ import androidx.compose.ui.platform.PlatformTextInputSession
  * out below the status bar (and a display cutout at the top), so expanded it stops there, as it did before.
  *
  * Material also makes the sheet taller by any keyboard on the screen, so one opened over the message field's keyboard
- * rose above it and fell back as it closed. Here only the sheet's own keyboard counts ([SheetKeyboard]). Everything else
- * is Material's, unchanged.
+ * rose above it and fell back as it closed. Here only the sheet's own keyboard counts ([SheetKeyboard]).
+ *
+ * Everything else is Material's, unchanged.
  *
  * The status bar is the screen's ([LocalScreenTopInset]), not that of the window the sheet is called from: a dialog
  * destination's window is only as tall as its content, which is the sheet's own window, so it lies in the middle of
