@@ -16,7 +16,6 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
@@ -42,7 +41,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
+import dev.kyralabs.pingogram.core.ui.component.TabButton
 import dev.kyralabs.pingogram.core.ui.component.fadingEdges
+import dev.kyralabs.pingogram.core.ui.component.growWhenPressed
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
@@ -69,7 +70,7 @@ internal val LocalConversationTabs = compositionLocalOf<(@Composable () -> Unit)
 
 /**
  * Saved Messages' tabs (`docs/DESIGN_SYSTEM.md` §6 "Saved Messages tabs"): "All" and the chats the user saved
- * messages from, as the chat list's folder tabs, a connected [ButtonGroup] of [ToggleButton]s in a horizontal scroll
+ * messages from, as the chat list's folder tabs, a connected [ButtonGroup] of [TabButton]s in a horizontal scroll
  * that brings the selected tab into view and fades at its edges, so the group never overflows into its menu. Names of
  * chats are user content; the selected label `labelLargeEmphasized`, unchecked buttons on `surfaceContainerHighest`, a
  * step above the bar. Screen readers hear tabs. [onNearEnd] asks for more topics as the row nears its end. Its first
@@ -110,12 +111,12 @@ internal fun SavedTabs(
             customItem(
                 buttonGroupContent = {
                     val interactionSource = remember { MutableInteractionSource() }
-                    ToggleButton(
+                    TabButton(
                         checked = selected,
                         onCheckedChange = { onSelect(tab.topicId) },
                         modifier =
                             Modifier
-                                .animateWidth(interactionSource)
+                                .growWhenPressed(this@ButtonGroup, interactionSource)
                                 .onPlaced { scroll.buttonBounds[index] = it.boundsInParent() }
                                 .semantics { role = Role.Tab }
                                 .then(if (tab.topicId == null) Modifier.testTag(SAVED_TAB_ALL_TEST_TAG) else Modifier),

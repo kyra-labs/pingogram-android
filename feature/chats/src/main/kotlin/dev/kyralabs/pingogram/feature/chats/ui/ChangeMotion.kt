@@ -45,10 +45,14 @@ internal fun RollingCount(
                             fadeOut(motion.fastEffectsSpec())
                     enter togetherWith exit using SizeTransform(clip = false) { _, _ -> motion.fastSpatialSpec() }
                 },
-            ) { Text(text(it)) }
+            ) { CountText(text(it)) }
         },
-    ) { Text(text(it)) }
+    ) { CountText(text(it)) }
 }
+
+/** A count on one line, whatever room there is for it. */
+@Composable
+private fun CountText(text: String) = Text(text, softWrap = false, maxLines = 1)
 
 /**
  * [content] while [shown]: it pops in and out in place ([popIn], [popOut]) when [shown] changes, or comes and goes as

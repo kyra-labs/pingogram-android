@@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.toShape
@@ -68,7 +67,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.graphics.shapes.RoundedPolygon
 import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.component.TabButton
 import dev.kyralabs.pingogram.core.ui.component.fadingEdges
+import dev.kyralabs.pingogram.core.ui.component.growWhenPressed
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.resolve
@@ -82,7 +83,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The tabs of the shared media: a connected [ButtonGroup] of [ToggleButton]s, as the chat list's folder tabs
+ * The tabs of the shared media: a connected [ButtonGroup] of [TabButton]s, as the chat list's folder tabs
  * (`docs/DESIGN_SYSTEM.md` §6 "Folder tabs"), in a horizontal scroll that brings the selected tab into view and fades
  * at its edges, so the group never overflows into its menu. The tabs switch what the page shows below them, as the
  * folder tabs switch the chat list; six of them fit a connected group (more would be a `PrimaryScrollableTabRow`), and
@@ -123,12 +124,12 @@ internal fun SharedMediaTabRow(
             customItem(
                 buttonGroupContent = {
                     val interactionSource = remember { MutableInteractionSource() }
-                    ToggleButton(
+                    TabButton(
                         checked = isSelected,
                         onCheckedChange = { select(kind, stories, onSelect) },
                         modifier =
                             Modifier
-                                .animateWidth(interactionSource)
+                                .growWhenPressed(this@ButtonGroup, interactionSource)
                                 .onPlaced { scroll.buttonBounds[index] = it.boundsInParent() }
                                 .semantics { role = Role.Tab },
                         shapes = connectedShapes(index, tabs.lastIndex),
