@@ -33,7 +33,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Pressing a folder tab no longer cuts the names of the tabs beside it or breaks their unread counts onto two lines.
   The tabs in Saved Messages, in a profile's shared media and in a message's reactions are fixed too.
 - Photos, videos and files you picked, or a photo you take with the camera, are no longer lost when Android closes
-  Pingogram in the background, in a chat you opened from search, a profile or the archive.
+  Pingogram in the background, and a chat opened from the chat list or a notification is still where you left it.
 - A photo whose edits couldn't be applied stays marked and unsent after Android closes Pingogram in the background, also
   when the edits themselves are lost.
 - Pingogram no longer crashes when a screen reader or another accessibility service is on and a message has dozens of

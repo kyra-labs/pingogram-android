@@ -1,10 +1,14 @@
 package dev.kyralabs.pingogram.feature.chat.navigation
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +33,8 @@ import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chat.ui.ChatRoute
+import dev.kyralabs.pingogram.feature.chat.ui.kept.ConversationPlace
+import dev.kyralabs.pingogram.feature.chat.ui.kept.rememberKeptConversation
 import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
 import dev.kyralabs.pingogram.core.navigation.ChatRoute as ChatDestination
 
@@ -118,9 +124,9 @@ private fun entryResults(): SavedStateHandle? =
  * ([rememberConversationViewModelStoreOwner]), which keeps the view model across rotations and clears it once the pane
  * shows another chat or leaves, closing the chat first: after the frame that disposes of the conversation, never in
  * it; while the photo editor covers the pane it stays, with the photo being edited. In the store of the Chats tab
- * every chat ever shown would keep its view model, and its messages, until logout (`docs/PERFORMANCE.md` §3). The
- * cost: the view model's `SavedStateHandle` (where the unread divider was) survives rotations but not process death,
- * since the tab's saved state holds only the handles of its own store.
+ * every chat ever shown would keep its view model, and its messages, until logout, and its saved state
+ * (`docs/PERFORMANCE.md` §3). So the pane keeps one saved state, of the conversation it shows
+ * ([rememberKeptConversation]), for process death and for what covers it.
  *
  * A forum topic or message thread opened in the pane (`REQUIREMENTS.md` FR-C9: a topic of the forum's topic list, a
  * post's comments) shows in the pane, in place of what opened it, on Material's shared axis X ([PaneThreads]); back,
@@ -154,8 +160,11 @@ fun ChatPane(
     onLeft: (() -> Unit)? = onBack,
     savedMessages: Boolean = false,
 ) {
+    val kept = rememberKeptConversation()
     key(chatId, messageId, topicId) {
         var threads by rememberSaveable(stateSaver = PaneThreads.Saver) { mutableStateOf(PaneThreads()) }
+        val placeOf = { top: PaneThread? -> panePlace(chatId, messageId, topicId, top) }
+        SideEffect { kept.show(placeOf(threads.entries.lastOrNull())) }
         // Back from a topic or thread follows the predictive back gesture, the one below sliding in with its progress
         // (docs/DESIGN_SYSTEM.md §5.1, Q-08).
         val steps =
@@ -168,18 +177,14 @@ fun ChatPane(
         val motionScheme = MaterialTheme.motionScheme
         val distance = with(LocalDensity.current) { SharedAxisDistance.roundToPx() }
         steps.transition.AnimatedContent(
-            transitionSpec = {
-                val forward = targetState.size >= initialState.size
-                sharedAxisXEnter(motionScheme, distance, forward) togetherWith
-                    sharedAxisXExit(motionScheme, distance, forward)
-            },
+            transitionSpec = { threadSteps(motionScheme, distance) },
             contentKey = { it.lastOrNull() },
         ) { shown ->
             val top = shown.lastOrNull()
             CompositionLocalProvider(
                 // Read before the conversation's own store, which is no back-stack entry, takes the owner's place.
                 LocalPhotoEditResults provides entryResults(),
-                LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner(),
+                LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner(kept, placeOf(top)),
             ) {
                 tracedDisposal("chat.route.dispose") {
                     ChatRoute(
@@ -239,11 +244,62 @@ internal fun destinationOf(
     is MessageTopic.DirectMessages -> ChatDestination(chatId, directMessagesTopicId = topic.topicId)
 }
 
+/** Material's shared axis X: forward to a topic or thread opened in the pane, backward from it. */
+private fun AnimatedContentTransitionScope<List<PaneThread>>.threadSteps(
+    motionScheme: MotionScheme,
+    distance: Int,
+): ContentTransform {
+    val forward = targetState.size >= initialState.size
+    return sharedAxisXEnter(motionScheme, distance, forward) togetherWith
+        sharedAxisXExit(motionScheme, distance, forward)
+}
+
+/** The place of what a pane opened at chat [chatId], [messageId] and [topicId] shows: [top], or the chat if null. */
+private fun panePlace(
+    chatId: Long,
+    messageId: Long?,
+    topicId: Int?,
+    top: PaneThread?,
+): ConversationPlace {
+    val spot = listOf(chatId, messageId, topicId) + top?.saved().orEmpty()
+    return ConversationPlace(top?.chatId ?: chatId, spot.joinToString())
+}
+
 /** A forum topic or message thread [topic] of chat [chatId], opened in the detail pane. */
 private data class PaneThread(
     val chatId: Long,
     val topic: MessageTopic,
-)
+) {
+    /** Its chat's id, kind (0 topic, 1 thread, 2 Saved Messages topic, 3 direct messages topic) and id. */
+    fun saved(): List<Long> =
+        when (topic) {
+            is MessageTopic.Forum -> listOf(chatId, KIND_TOPIC, topic.topicId.toLong())
+            is MessageTopic.Thread -> listOf(chatId, KIND_THREAD, topic.threadId)
+            is MessageTopic.SavedMessages -> listOf(chatId, KIND_SAVED, topic.topicId)
+            is MessageTopic.DirectMessages -> listOf(chatId, KIND_DIRECT, topic.topicId)
+        }
+
+    companion object {
+        const val SAVED_FIELDS = 3
+        private const val KIND_TOPIC = 0L
+        private const val KIND_THREAD = 1L
+        private const val KIND_SAVED = 2L
+        private const val KIND_DIRECT = 3L
+
+        /** The one [saved] wrote as [fields]. */
+        fun of(fields: List<Long>): PaneThread {
+            val (chatId, kind, id) = fields
+            val topic =
+                when (kind) {
+                    KIND_TOPIC -> MessageTopic.Forum(id.toInt())
+                    KIND_SAVED -> MessageTopic.SavedMessages(id)
+                    KIND_DIRECT -> MessageTopic.DirectMessages(id)
+                    else -> MessageTopic.Thread(id)
+                }
+            return PaneThread(chatId, topic)
+        }
+    }
+}
 
 /** The forum topics and message threads opened in the detail pane, oldest first: the last one shows. */
 private data class PaneThreads(
@@ -254,43 +310,13 @@ private data class PaneThreads(
     fun popped() = PaneThreads(entries.dropLast(1))
 
     companion object {
-        /**
-         * Saves them as a flat list of chat id, kind (0 topic, 1 thread, 2 Saved Messages topic, 3 direct messages
-         * topic) and id.
-         */
+        /** Saves them one after the other, [PaneThread.SAVED_FIELDS] numbers each. */
         val Saver: Saver<PaneThreads, LongArray> =
             Saver(
-                save = { threads ->
-                    threads.entries
-                        .flatMap { (chatId, topic) ->
-                            when (topic) {
-                                is MessageTopic.Forum -> listOf(chatId, KIND_TOPIC, topic.topicId.toLong())
-                                is MessageTopic.Thread -> listOf(chatId, KIND_THREAD, topic.threadId)
-                                is MessageTopic.SavedMessages -> listOf(chatId, KIND_SAVED, topic.topicId)
-                                is MessageTopic.DirectMessages -> listOf(chatId, KIND_DIRECT, topic.topicId)
-                            }
-                        }.toLongArray()
-                },
+                save = { threads -> threads.entries.flatMap(PaneThread::saved).toLongArray() },
                 restore = { saved ->
-                    PaneThreads(
-                        saved.toList().chunked(SAVED_FIELDS).map { (chatId, kind, id) ->
-                            val topic =
-                                when (kind) {
-                                    KIND_TOPIC -> MessageTopic.Forum(id.toInt())
-                                    KIND_SAVED -> MessageTopic.SavedMessages(id)
-                                    KIND_DIRECT -> MessageTopic.DirectMessages(id)
-                                    else -> MessageTopic.Thread(id)
-                                }
-                            PaneThread(chatId, topic)
-                        },
-                    )
+                    PaneThreads(saved.toList().chunked(PaneThread.SAVED_FIELDS).map(PaneThread::of))
                 },
             )
-
-        private const val KIND_TOPIC = 0L
-        private const val KIND_THREAD = 1L
-        private const val KIND_SAVED = 2L
-        private const val KIND_DIRECT = 3L
-        private const val SAVED_FIELDS = 3
     }
 }

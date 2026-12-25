@@ -1884,7 +1884,12 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   leaves the chat, not when Android destroys its screen in the background, which clears the view model too: the saved
   state brings it back (`SavedInBackground`: the state was taken since the screen last started). What comes back without
   its copy (`AttachmentRepository.missing`) is dropped with a snackbar; a preview with nothing left closes and gives its
-  caption back. A `ChatPane`'s view model has no saved state across that, so its copies go.
+  caption back.
+- One place, one saved state: `ChatPane`, and a conversation's topic tabs, keep the saved state of the one conversation
+  they show (`rememberKeptConversation`, `KeptConversationViewModel`; `docs/PERFORMANCE.md` §3), so it is there again
+  after process death and after the app lock or a page covered it. It is dropped, and the attach menu's files it names
+  deleted, once the place shows another conversation, once the user signed out or switched accounts, and where the chat
+  was locked, left or deleted meanwhile (`LeftConversationCheck`).
 - The composer's text as a caption (`REQUIREMENTS.md` FR-C5): `ChatComposer` holds both the field's text and the attach
   preview's caption, and `ChatAttachments` moves the text between them through `CaptionHandoff`: `lendText` as a
   preview opens, `returnText` as it closes without sending, `takeCaption` to send it (`takeText` for a GIF), then
