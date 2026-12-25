@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
+import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
+import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
@@ -73,11 +75,14 @@ internal fun RecordingBar(
     modifier: Modifier = Modifier,
     onVideoEvent: (VideoNoteEvent) -> Unit = {},
 ) {
-    StateCrossfade(
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
         targetState = recording.isLocked,
         modifier = modifier,
+        // Both are as large as the bar has room for. Animated, the size would lag behind as the send button grows, and
+        // the content slide with it.
+        transitionSpec = { effectsEnter(motion) togetherWith effectsExit(motion) using null },
         contentAlignment = Alignment.CenterStart,
-        clip = true,
         label = "recordingBar",
     ) { locked ->
         Row(

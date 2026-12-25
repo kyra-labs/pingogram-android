@@ -4,8 +4,10 @@ import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -15,8 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -24,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.IntOffset
@@ -32,8 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
+import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
 import dev.kyralabs.pingogram.feature.chat.ui.composer.COMPOSER_BAR_TEST_TAG
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatBottomBar
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
@@ -68,6 +76,7 @@ class HeldRecordingTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var recording by mutableStateOf<VoiceRecordingUiState?>(null)
+    private val events = mutableListOf<VoiceEvent>()
     private var primary = Color.Unspecified
 
     @After
@@ -137,6 +146,49 @@ class HeldRecordingTest {
     }
 
     @Test
+    fun `the trash is in its place and works from the first frame after the recording locks`() {
+        setBar(level = LOUD)
+        val trash = composeRule.onNodeWithContentDescription(string(R.string.voice_delete))
+        trash.assertDoesNotExist()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.runOnUiThread { recording = VoiceRecordingUiState(isLocked = true) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+        trash.assertIsDisplayed().performClick()
+        val place = trash.getBoundsInRoot()
+        repeat(FRAMES) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+            assertEquals("frame $it", place, trash.getBoundsInRoot())
+        }
+
+        assertEquals(listOf(VoiceEvent.Cancel), events)
+    }
+
+    @Test
+    fun `nothing shows through slide to cancel until the finger is halfway there`() {
+        val drag = RecordDrag()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                drag.towardStart = with(LocalDensity.current) { MaterialTheme.sizes.recordingCancelDistance.toPx() / 2 }
+                Box(Modifier.fillMaxSize().background(Color.Red)) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                        HeldRecordingHints(held = true, drag)
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val text = composeRule.onNodeWithText(string(R.string.voice_slide_to_cancel)).captureToImage().toPixelMap()
+
+        val reddest = (0 until text.width).maxOf { x -> (0 until text.height).maxOf { text[x, it].redness() } }
+        assertTrue("$reddest", reddest < NEAR)
+    }
+
+    @Test
     @Config(fontScale = 2f)
     fun `at 200 percent font scale they still fit side by side`() {
         setBar(level = 0f)
@@ -173,6 +225,7 @@ class HeldRecordingTest {
                             onFocusChanged = {},
                             modifier = Modifier.align(Alignment.BottomCenter).testTag(AREA),
                             recording = recording,
+                            onVoiceEvent = { events += it },
                         )
                     }
                 }
@@ -223,6 +276,8 @@ class HeldRecordingTest {
         return abs(pixel.red - primary.red) + abs(pixel.green - primary.green) + abs(pixel.blue - primary.blue) < NEAR
     }
 
+    private fun Color.redness() = red - blue
+
     private fun setAnimations(on: Boolean) =
         reflector(ValueAnimatorDirect::class.java).setDurationScale(if (on) 1f else 0f)
 
@@ -233,6 +288,9 @@ class HeldRecordingTest {
     private companion object {
         const val AREA = "area"
         const val LOUD = 1f
+
+        /** Frames of the change from held to locked, well past its slowest spring. */
+        const val FRAMES = 40
 
         /** How far a color may be off, over its three channels. */
         const val NEAR = 0.05f

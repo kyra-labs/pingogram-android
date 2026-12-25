@@ -37,9 +37,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * Where a finger that [held] the record button can slide (`docs/DESIGN_SYSTEM.md` §6 "Composer"), on two pills in the
- * bar's color above it: "Slide to cancel" over its start, which goes along and fades as the finger slides there, and
- * the lock over the button, which grows as it slides up ([drag]). They lie over the messages and take no room, so
- * nothing moves as a recording starts. Placed in the box around the bar and its margin.
+ * bar's color above it: "Slide to cancel" over its start, which goes along as the finger slides there and fades over
+ * the second half of the way, and the lock over the button, which grows as it slides up ([drag]). They lie over the
+ * messages, solid, so whatever is behind them can't be seen through them, and take no room, so nothing moves as a
+ * recording starts. Placed in the box around the bar and its margin.
  */
 @Composable
 internal fun BoxScope.HeldRecordingHints(
@@ -86,7 +87,8 @@ private fun SlideToCancel(drag: RecordDrag) {
     val layoutDirection = LocalLayoutDirection.current
     HintPill(
         Modifier.graphicsLayer {
-            alpha = 1f - (drag.towardStart / cancelDistance.toPx()).coerceIn(0f, 1f)
+            val left = 1f - (drag.towardStart / cancelDistance.toPx()).coerceIn(0f, 1f)
+            alpha = (left / CANCEL_FADE).coerceAtMost(1f)
             val shift = drag.towardStart / 2
             translationX = if (layoutDirection == LayoutDirection.Ltr) -shift else shift
         },
@@ -164,6 +166,9 @@ private fun Modifier.above(gap: Dp): Modifier =
         val placeable = measurable.measure(unbounded)
         layout(placeable.width, 0) { placeable.place(0, -placeable.height - gap.roundToPx()) }
     }
+
+/** The last part of the way to cancel, over which "Slide to cancel" fades. */
+private const val CANCEL_FADE = 0.5f
 
 /** How much the lock grows as the finger reaches the lock distance. */
 private const val LOCK_GROWTH = 0.4f
