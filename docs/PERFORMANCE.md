@@ -435,6 +435,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   P99 7.5–8.7 ms against 8.7–9.6 ms, within the machine's noise. Syncing on every placement (`onPlaced`, every frame
   of a scroll) had cost 11% at P90; the modifier syncs when the text is measured instead. Robolectric does not draw,
   so the clip and the pictures' draw are measured on a phone only.
+- Emoji statuses play in the same places, twice, then rest on their first frame: at rest they hold none of the 8
+  places, ask for no draw and the window draws no frame, in the chat list as in the conversation's top bar. Those
+  beyond the 8 wait for a place, each asking for a draw every 250 ms until it has one. Their screen's lifecycle
+  starts them (`repeatOnLifecycle`), so a list covered by a conversation plays none
+  (`EmojiStatusPlaysTwiceTest`, `ChatTopBarEmojiStatusTest`).
 - Composition tracing enabled in benchmark builds; compiler metrics (`-P …reportsDestination`)
   reviewed in PRs that touch `feature:chat`; any unstable class in UI state is a build error
   (custom `compose_compiler_config.conf` stability file).

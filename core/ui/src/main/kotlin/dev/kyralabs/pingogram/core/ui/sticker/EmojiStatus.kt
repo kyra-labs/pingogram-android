@@ -13,7 +13,8 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
  * A user's emoji status after their name: the picture of custom emoji [emojiStatusId], an inline icon's size beside a
  * one-line name, the avatar's smallest where [large] (the profile's expanded title); single-color ones in [color], the
  * content color without it. Nothing without a status (0) or a custom emoji renderer ([LocalCustomEmoji]; previews).
- * The profile, the chat list, the conversation's top bar and member lists draw it alike. Decorative: the name says who.
+ * The profile, the chat list, the conversation's top bar and member lists draw it alike: an animated one plays twice
+ * where it comes on screen, then rests on its first frame. Decorative: the name says who.
  */
 @Composable
 fun EmojiStatus(
@@ -31,5 +32,6 @@ fun EmojiStatus(
         customEmojiId = emojiStatusId,
         tint = color ?: contentTint,
         modifier = modifier.size(if (large) MaterialTheme.sizes.avatarExtraSmall else MaterialTheme.sizes.inlineIcon),
+        playsTwice = true,
     )
 }
