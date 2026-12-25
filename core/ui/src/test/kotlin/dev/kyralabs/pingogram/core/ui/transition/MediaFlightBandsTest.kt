@@ -181,4 +181,26 @@ class MediaFlightBandsTest {
         assertEquals(listOf(50f, 300f, 150f, 600f), listOf(into.left, into.top, into.right, into.bottom))
         assertFalse(bands.shared(0, part, MutableRect(50f, 650f, 150f, 900f), into))
     }
+
+    @Test
+    fun `a rectangle turned inside out takes no band, with a viewport or without`() {
+        // A flight far past its bubble: right of left, bottom above top.
+        set(Rect(300f, 500f, 100f, 250f), Rect(0f, 200f, 400f, 600f), 0.4f)
+        assertEquals(0, bands.count)
+
+        set(Rect(300f, 500f, 100f, 250f), null, 0.4f)
+        assertEquals(0, bands.count)
+
+        set(Rect(300f, 250f, 100f, 500f), Rect(0f, 200f, 400f, 600f), 0f)
+        assertEquals(0, bands.count)
+    }
+
+    @Test
+    fun `an empty rectangle takes no band`() {
+        set(Rect(120f, 300f, 120f, 300f), Rect(0f, 200f, 400f, 600f), 0.4f)
+        assertEquals(0, bands.count)
+
+        set(Rect(120f, 300f, 120f, 500f), Rect(0f, 200f, 400f, 600f), 0.4f)
+        assertEquals(0, bands.count)
+    }
 }

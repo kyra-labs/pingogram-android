@@ -185,9 +185,9 @@ class MediaFlight {
     /**
      * Flies back to the bubble, from where the finger holds the photo, and returns [MediaFlightPhase.Idle]. It starts
      * at the speed the flight has, so a close that interrupts an opening turns round without a jolt, plus the
-     * velocity the finger let go at and [initialVelocity] (in progress per second). Without a bubble to land on only
-     * the scrim fades out. A flight that is not open has nothing to close; interrupted by an [open], it leaves the
-     * flight to that opening.
+     * velocity the finger let go at, up to what the spring takes without flying past the bubble ([maxThrow]), and
+     * [initialVelocity] (in progress per second). Without a bubble to land on only the scrim fades out. A flight that
+     * is not open has nothing to close; interrupted by an [open], it leaves the flight to that opening.
      */
     suspend fun close(
         specs: MediaFlightSpecs,
@@ -206,7 +206,8 @@ class MediaFlight {
                     progress.snapTo(0f)
                 } else {
                     val spring = mediaFlightSpec(specs.spatial, mediaFlightTravel(from, to))
-                    val velocity = progress.velocity + initialVelocity + hold.thrownTowards(from, to)
+                    val thrown = hold.thrownTowards(from, to).coerceAtLeast(-maxThrow(spring))
+                    val velocity = progress.velocity + initialVelocity + thrown
                     progress.animateTo(0f, spring, velocity) {
                         if (value <= 0f && !landed) {
                             // From here the bubble's very picture flies, where it has one: the flight's last frames
