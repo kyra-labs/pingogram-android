@@ -167,10 +167,11 @@ internal fun ChatItem.showsMessage(messageId: Long): Boolean =
  * - **Newest**, or the unread divider when the items have none: the start of the reverse layout, requested before the
  *   list measures these items, so they are laid out there in their first frame.
  * - **Unread divider**: near the top, so the unread messages follow it downwards ([AnchorPosition.NearTop]).
+ * - **Start**: the oldest entry at the top ([AnchorPosition.Top]).
  * - **Message**: centred ([AnchorPosition.Centre]), and highlighted if the anchor says so; gliding there on the default
  *   spatial spring when it is on screen already. Where the user left the list: at the bottom ([AnchorPosition.Bottom]).
  *
- * The last two are placed as the list measures ([anchorPlacement]), so it composes and measures the entries around
+ * The last three are placed as the list measures ([anchorPlacement]), so it composes and measures the entries around
  * the anchor only, not the newest ones first and then those; then, the entry measured, it moves by what its height
  * changes. The list hides until then ([hideUntilAnchored]), one frame. Leading entries before the items (the newer
  * pages' indicator) shift every index by [leadingEntries].
@@ -224,20 +225,28 @@ internal fun FollowListAnchor(
 /** The entry index of an anchor already placed, which [FollowListAnchor] no longer looks up. */
 private const val NOT_LOOKED_UP = -1
 
-/** The index of the entry of the content's anchor among its items: -1 for the newest message, or no unread divider. */
+/**
+ * The index of the entry of the content's anchor among its items: -1 for the newest message, no unread divider, or no
+ * items.
+ */
 private fun ChatContent.Content.anchorEntryIndex(): Int =
     when (val target = anchor.target) {
         is AnchorTarget.Message -> items.indexOfMessageOrOlder(target.messageId)
         AnchorTarget.Unread -> items.indexOfFirst { it is ChatItem.UnreadDivider }
+        AnchorTarget.Start -> items.lastIndex
         AnchorTarget.Newest -> -1
     }
 
-/** Where the target's entry goes: a message in the middle or at the bottom, the unread divider near the top. */
+/**
+ * Where the target's entry goes: a message in the middle or at the bottom, the unread divider near the top, the start
+ * at the top.
+ */
 private val AnchorTarget.position: AnchorPosition
     get() =
         when {
             this is AnchorTarget.Message && atBottom -> AnchorPosition.Bottom
             this is AnchorTarget.Message -> AnchorPosition.Centre
+            this == AnchorTarget.Start -> AnchorPosition.Top
             else -> AnchorPosition.NearTop
         }
 
@@ -251,6 +260,9 @@ internal enum class AnchorPosition {
 
     /** Its bottom at the bottom: the newest message the list showed when the user left the conversation. */
     Bottom,
+
+    /** Its top at the top: the oldest entry, which the end of the list keeps there unless it is taller. */
+    Top,
     ;
 
     /**
@@ -266,6 +278,7 @@ internal enum class AnchorPosition {
             NearTop -> (viewport - margin - size).coerceAtLeast(0)
             Centre -> if (size <= viewport) (viewport - size) / 2 else viewport - size
             Bottom -> 0
+            Top -> (viewport - size).coerceAtMost(0)
         }
 }
 
@@ -351,6 +364,7 @@ internal fun Modifier.hideUntilAnchored(
     val waits =
         state.hidesFor(anchor.id) {
             target is AnchorTarget.Message ||
+                target == AnchorTarget.Start ||
                 (target == AnchorTarget.Unread && items.any { it is ChatItem.UnreadDivider })
         }
     return if (waits) graphicsLayer { alpha = if (state.movedToAnchor == anchor.id) 1f else 0f } else this

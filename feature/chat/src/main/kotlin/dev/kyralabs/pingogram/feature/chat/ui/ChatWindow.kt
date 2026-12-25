@@ -25,12 +25,13 @@ import kotlinx.coroutines.launch
  *
  * - **Opening** ([open]): once the chat is known ([chat]), the messages it opens at load: around the message search
  *   found ([initialMessageId]), else around the first unread message (`lastReadInboxMessageId`, when anything is
- *   unread), else where the user left the conversation in this process ([place]), else the newest page
- *   ([MessageRepository.loadAround], [MessageRepository.loadNewest]); nothing loads when the history in memory holds
- *   them. Until then [WindowState.shown] is null, so the conversation never shows the newest messages first and then
- *   jumps. After process death ([KEY_ANCHOR] saved) it opens around the newest message the list last showed
- *   ([KEY_SHOWN_MESSAGE]), without highlight. Where the user left it, that message is at the bottom, as they left it.
- *   The unread divider is fixed first ([KEY_UNREAD_AFTER]), where it stays while the screen lives.
+ *   unread), else where the user left the conversation in this process ([place]), else, in a thread never read
+ *   ([threadId]), its start, else the newest page ([MessageRepository.loadAround], [MessageRepository.loadNewest]);
+ *   nothing loads when the history in memory holds them. Until then [WindowState.shown] is null, so the conversation
+ *   never shows the newest messages first and then jumps. After process death ([KEY_ANCHOR] saved) it opens around the
+ *   newest message the list last showed ([KEY_SHOWN_MESSAGE]), without highlight. Where the user left it, that message
+ *   is at the bottom, as they left it. The unread divider is fixed first ([KEY_UNREAD_AFTER]), where it stays while the
+ *   screen lives; a thread never read has none, as all of it is new.
  * - **Paging**: older pages load for as long as the screen reports that the oldest message is near
  *   ([onNearOldestChanged]), one at a time, until the start; newer ones while the newest loaded message is near
  *   ([onNearNewestChanged]) and the history does not reach the chat's newest message. After a page the next one waits
@@ -58,6 +59,7 @@ internal class ChatWindow(
     private val history: Flow<ChatHistory>,
     private val content: () -> ChatContent,
     private val initialMessageId: Long?,
+    private val threadId: Long?,
     val place: ChatPlaces.Place,
     private val onEffect: (ChatEffect) -> Unit,
 ) {
@@ -90,7 +92,7 @@ internal class ChatWindow(
                     mutableState.value.shown
                         ?.anchor
                         ?.target ?: AnchorTarget.Newest
-                repository.loadFor(chatId, target, savedState[KEY_UNREAD_AFTER] ?: NO_UNREAD_DIVIDER)
+                repository.loadFor(chatId, target, savedState[KEY_UNREAD_AFTER] ?: NO_UNREAD_DIVIDER, threadId)
             },
             showAt = ::showLoaded,
         )
@@ -104,9 +106,12 @@ internal class ChatWindow(
         opening =
             scope.launch {
                 val chat = chat.first()
+                // Told by the last read message: the unread count is whatever the server says with the thread.
+                val neverRead = threadId != null && chat.lastReadInboxMessageId == 0L
                 val unreadAfter =
                     savedState.get<Long>(KEY_UNREAD_AFTER)
-                        ?: chat.unreadAfterId().also { savedState[KEY_UNREAD_AFTER] = it }
+                        ?: (if (neverRead) NO_UNREAD_DIVIDER else chat.unreadAfterId())
+                            .also { savedState[KEY_UNREAD_AFTER] = it }
                 // A jump asked for before the conversation opened (the pinned messages page's, when the conversation's
                 // view model was cleared while the page showed) is where it opens; the opening follows only a failed
                 // one.
@@ -115,8 +120,8 @@ internal class ChatWindow(
                 val restored = savedState.get<Long>(KEY_SHOWN_MESSAGE)?.takeIf { KEY_ANCHOR in savedState }
                 // Left at the newest message, it opens at the newest message, whatever came since.
                 val left = place.left?.takeIf { it < (chat.lastMessage?.id ?: Long.MAX_VALUE) }
-                val target = openTarget(restored, initialMessageId, unreadAfter, left)
-                val result = repository.loadFor(chatId, target, unreadAfter)
+                val target = openTarget(restored, initialMessageId, unreadAfter, left, neverRead)
+                val result = repository.loadFor(chatId, target, unreadAfter, threadId)
                 // A found message that is gone says so; one the list showed before process death does not.
                 val foundMessage = target is AnchorTarget.Message && target.highlight
                 when (result) {
@@ -403,30 +408,37 @@ private fun Chat.unreadAfterId(): Long = if (unreadCount > 0) lastReadInboxMessa
 /**
  * Where the conversation opens: around the newest message the list showed before process death ([restored]), the
  * message search found ([initialMessageId]), the unread divider, the newest message the list showed when the user left
- * the conversation ([left]), or the newest message.
+ * the conversation ([left]), the start of a thread never read ([neverRead]), or the newest message.
  */
 private fun openTarget(
     restored: Long?,
     initialMessageId: Long?,
     unreadAfter: Long,
     left: Long?,
+    neverRead: Boolean,
 ): AnchorTarget =
     when {
         restored != null -> AnchorTarget.Message(restored, highlight = false, atBottom = true)
         initialMessageId != null -> AnchorTarget.Message(initialMessageId)
         unreadAfter != NO_UNREAD_DIVIDER && unreadAfter > 0 -> AnchorTarget.Unread
         left != null -> AnchorTarget.Message(left, highlight = false, atBottom = true)
+        neverRead -> AnchorTarget.Start
         else -> AnchorTarget.Newest
     }
 
-/** Loads the messages [target] shows: around its message, around the last message read, or the newest page. */
+/**
+ * Loads the messages [target] shows: around its message, around the last message read, around the message that starts
+ * thread [threadId], or the newest page.
+ */
 private suspend fun MessageRepository.loadFor(
     chatId: Long,
     target: AnchorTarget,
     unreadAfter: Long,
+    threadId: Long?,
 ): Outcome<Unit> =
     when (target) {
         is AnchorTarget.Message -> loadAround(chatId, target.messageId)
         AnchorTarget.Unread -> loadAround(chatId, unreadAfter)
+        AnchorTarget.Start -> loadAround(chatId, checkNotNull(threadId) { "Only a thread opens at its start" })
         AnchorTarget.Newest -> loadNewest(chatId)
     }

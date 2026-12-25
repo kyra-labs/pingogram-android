@@ -188,7 +188,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   why. Where the slow mode cannot be read in time, it is sent and Telegram's own refusal shows on the message.
 - FR-C7 Must: Reactions picker (quick row + full grid) with Expressive spring animations.
 - FR-C8 Must: Chat header → profile; typing/online status; muted state; call buttons (later).
-- FR-C9 Should: Threads / comments, topics in forums, pinned messages bar with cycling.
+- FR-C9 Should: Threads / comments, topics in forums, pinned messages bar with cycling. A thread never read opens at its
+  start, the post at the top with the first comments below it (issue #1825); one with something unread at the unread
+  divider; one all read where the user left it, else at the newest comment.
 - FR-C10 Should: Media viewer (fullscreen, zoom, swipe between media, share/save).
 - FR-C11 Should: **Bot keyboards** (owner decision 2026-11-29, `docs/DESIGN_SYSTEM.md` §6 "Bot keyboard"). The
   bot's keyboard in effect in a chat (`chat.reply_markup_message_id`, `replyMarkupShowKeyboard`) shows in the system
