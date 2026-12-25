@@ -5,6 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.core.ui.text.durationUiText
+import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.bots.PreparedMessageBottomSheet
 import dev.kyralabs.pingogram.feature.chat.ui.bots.PreparedMessageSheet
 import dev.kyralabs.pingogram.feature.chat.ui.content.rememberSampleMinithumbnail
@@ -18,7 +21,7 @@ import org.robolectric.annotation.Config
 /**
  * Goldens of the sheet of a message a bot prepared for its Mini App (`docs/TESTING.md`, `docs/DESIGN_SYSTEM.md` §6
  * "Mini App"): the bot's result as an article row with a chat picked, a photo and a video cell, the message being read
- * and no chat to send it to, light and dark, and the article at 200% font. Brand colors.
+ * and no chat to send it to, light and dark, the article at 200% font, and Send refused by a slow mode. Brand colors.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -39,6 +42,9 @@ class PreparedMessageScreenshotTest {
     @Config(fontScale = 2f)
     fun articleFontScale200() =
         capture("article.fontScale200", ScreenshotVariant.Light) { PreparedMessagePreviewData.article }
+
+    @Test
+    fun refusalLight() = capture("refusal", ScreenshotVariant.Light) { PreparedMessagePreviewData.refused }
 
     @Test
     fun photoLight() =

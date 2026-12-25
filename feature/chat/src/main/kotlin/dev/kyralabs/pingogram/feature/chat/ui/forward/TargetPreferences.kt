@@ -14,7 +14,8 @@ import javax.inject.Inject
  * What the sheets that pick chats ([ChatTargets]) take from the user's settings: the chats they leave out, locked
  * chats not opened with the passcode (`docs/adr/0029-locked-chats.md`), those they show first, after Saved
  * Messages (Settings → Appearance → Chats → "Chats shown first"), and the chats' names on this phone
- * (`REQUIREMENTS.md` FR-X20); and the slow mode check before they send ([slowMode], none in previews). One
+ * (`REQUIREMENTS.md` FR-X20); and the slow mode check before they send ([slowMode], none in previews), with the
+ * slow modes themselves for the open chat's own wait ([slowModes]). One
  * parameter for the view models that build them.
  */
 class TargetPreferences(
@@ -22,6 +23,7 @@ class TargetPreferences(
     val shownFirst: Flow<List<Long>> = flowOf(emptyList()),
     val localNames: Flow<Map<Long, String>> = flowOf(emptyMap()),
     val slowMode: CheckSlowMode? = null,
+    val slowModes: SlowModeRepository? = null,
 ) {
     @Inject
     constructor(
@@ -34,5 +36,6 @@ class TargetPreferences(
         shownFirst.chatIds,
         localChatNames.names,
         CheckSlowMode(slowModes),
+        slowModes,
     )
 }

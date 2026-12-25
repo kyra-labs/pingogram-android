@@ -137,7 +137,7 @@ private class AnimatedStickerNode(
         show(first.asImageBitmap())
         onFirstFrame()
         if (stickers.plays(animation)) {
-            StickerPlayer(stickers, animation, width, height, draws, owner, ::show)
+            StickerPlayer(stickers, animation, width, height, draws, owner, show = ::show)
                 .playOnScreen(
                     currentValueOf(LocalWindowInfo).focusedUnless(currentValueOf(LocalAnimationsPaused)),
                     ::invalidateDraw,

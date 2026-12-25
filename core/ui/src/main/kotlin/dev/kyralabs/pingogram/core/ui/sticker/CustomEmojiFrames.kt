@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.WindowInfo
+import androidx.lifecycle.Lifecycle
 import dev.kyralabs.pingogram.core.domain.model.CustomEmoji
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -40,7 +41,7 @@ internal class CustomEmojiFrames(
      * with what the caches hold at once ([CustomEmojiRenderer.cachedFrame]), and a job in [scope] loads the rest or
      * plays them; those no longer asked for are dropped. A picture whose emoji or size changed starts again, showing
      * its last frame meanwhile. It asks for no draw itself (the node may be drawing): it says whether a picture
-     * changed.
+     * changed. An emoji status plays twice whenever its screen's [lifecycle] starts ([CustomEmojiRenderer.play]).
      */
     fun sync(
         renderer: CustomEmojiRenderer,
@@ -48,13 +49,14 @@ internal class CustomEmojiFrames(
         emoji: Map<Long, CustomEmoji>,
         scope: CoroutineScope,
         windowInfo: WindowInfo,
+        lifecycle: Lifecycle? = null,
     ): Boolean {
         val dropped = dropStale(sizes, emoji)
         var changed = dropped.isNotEmpty()
         for ((id, size) in sizes) {
             val custom = emoji[id]
             if (custom != null && id !in pictures && size > 0) {
-                changed = start(renderer, id, custom, size, dropped[id], scope, windowInfo) || changed
+                changed = start(renderer, id, custom, size, dropped[id], scope, windowInfo, lifecycle) || changed
             }
         }
         return changed
@@ -91,6 +93,7 @@ internal class CustomEmojiFrames(
         lastFrame: ImageBitmap?,
         scope: CoroutineScope,
         windowInfo: WindowInfo,
+        lifecycle: Lifecycle?,
     ): Boolean {
         val cached = renderer.cachedFrame(custom, size)
         val picture = Picture(custom, size, frame = cached ?: lastFrame)
@@ -98,7 +101,7 @@ internal class CustomEmojiFrames(
         if (cached == null || renderer.mayPlay(custom)) {
             picture.job =
                 scope.launch {
-                    renderer.play(custom, size, this@CustomEmojiFrames, windowInfo) { frame ->
+                    renderer.play(custom, size, this@CustomEmojiFrames, windowInfo, lifecycle) { frame ->
                         if (frame !== picture.frame) {
                             picture.frame = frame
                             requestDraw()

@@ -20,7 +20,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * Renders the frames of [animation] in turn at [width] × [height] pixels, at most
  * [AnimatedStickers.MAX_FRAMES_PER_SECOND] per second, into one of two bitmaps while the other shows, and hands each to
  * [show]: what an animated sticker ([AnimatedSticker]), the custom emoji of a text (`customEmoji`) and an effect
- * ([StickerEffect]) play with. [owner] is what an effect over this sticker names it by ([AnimationPlaces.borrow]).
+ * ([StickerEffect]) play with. [owner] is what an effect over this sticker names it by ([AnimationPlaces.borrow]);
+ * [turns] is how often it plays on screen, whatever [AnimatedStickers.loop] says.
  * [draws] counts the draws of what shows the frames: a frame that is not drawn within [OFF_SCREEN_TIMEOUT] means it
  * left the screen (a lazy list keeps items composed but not placed).
  *
@@ -38,6 +39,7 @@ internal class StickerPlayer(
     height: Int,
     private val draws: StateFlow<Long>,
     private val owner: Any? = null,
+    private val turns: Int? = null,
     private val show: (ImageBitmap) -> Unit,
 ) {
     /** The bitmaps it draws into. */
@@ -53,8 +55,11 @@ internal class StickerPlayer(
     internal var frame = 0
         private set
 
-    /** It went through its last frame since it started showing: with looping off, it stops there. */
-    private var played = false
+    /** How many times it went through its last frame since it started showing. */
+    private var played = 0
+
+    /** It played as often as it may: [turns] times, or once with looping off. */
+    private val isOver: Boolean get() = played >= (turns ?: if (stickers.loop.value) Int.MAX_VALUE else 1)
 
     /** Its renderer could not draw a frame: it never plays again, nor holds a slot. */
     private var failed = false
@@ -73,7 +78,7 @@ internal class StickerPlayer(
             val place = acquirePlaceOnScreen(requestDraw) ?: continue
             try {
                 do {
-                    playWhile { !place.isLent && mayPlay(windowInfo) && (stickers.loop.value || !played) }
+                    playWhile { !place.isLent && mayPlay(windowInfo) && !isOver }
                     val lent = place.isLent
                     place.awaitReturn()
                 } while (lent && isDrawn(requestDraw))
@@ -86,12 +91,7 @@ internal class StickerPlayer(
             }
             // Trying again would fail again, every frame.
             if (failed) awaitCancellation()
-            if (still.value || (played && !stickers.loop.value)) {
-                showFirstFrame()
-                // Played once with looping off: it rests until looping is turned on again, or it is to play once more.
-                if (!still.value) merge(stickers.loop.filter { it }, stickers.replays.filter { it == owner }).first()
-                played = false
-            }
+            if (still.value || isOver) rest()
         }
     }
 
@@ -107,7 +107,7 @@ internal class StickerPlayer(
         try {
             if (showFrame()) {
                 onStart()
-                playWhile { mayPlay(windowInfo) && !played }
+                playWhile { mayPlay(windowInfo) && played == 0 }
             }
         } finally {
             frames.freeBitmaps()
@@ -118,8 +118,11 @@ internal class StickerPlayer(
     /** Whether the window has the focus and stickers need not hold still. */
     fun mayPlay(windowInfo: WindowInfo): Boolean = windowInfo.isWindowFocused && !still.value
 
-    /** Power saving turned on: back to the first frame, which stays until it is off again. */
-    private suspend fun showFirstFrame() {
+    /**
+     * Back to the first frame, which stays while power saving is on; or, having played as often as it may, until
+     * looping is turned on again or it is to play once more, and with [turns] for as long as the caller runs.
+     */
+    private suspend fun rest() {
         frame = 0
         try {
             frames.draw(frame)?.let(show)
@@ -127,6 +130,11 @@ internal class StickerPlayer(
             // It rests on that frame: nothing more to decode for now.
             frames.releaseRenderer()
         }
+        if (turns != null && isOver) awaitCancellation()
+        if (turns == null && !still.value) {
+            merge(stickers.loop.filter { it }, stickers.replays.filter { it == owner }).first()
+        }
+        played = 0
     }
 
     /** Draws [frame] and shows it; whether it reached the screen. One that cannot be drawn leaves what shows. */
@@ -187,7 +195,7 @@ internal class StickerPlayer(
         while (true) {
             val due = origin.elapsedNow().inWholeMicroseconds * animation.frameRate / MICROS_PER_SECOND
             val upcoming = maxOf(position + step, due.toLong() / step * step)
-            if (upcoming / animation.frameCount > position / animation.frameCount) played = true
+            played += (upcoming / animation.frameCount - position / animation.frameCount).toInt()
             if (!condition()) return
             if (animation.isVideo) noteLateness(late = upcoming > position + step)
             position = upcoming

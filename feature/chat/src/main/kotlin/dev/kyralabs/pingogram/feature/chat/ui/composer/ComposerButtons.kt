@@ -137,7 +137,7 @@ internal fun composerActionShapes(): IconButtonShapes =
  * Calls [onLongPress] when a press lasts the platform's long-press time while [enabled]; that press's later changes
  * are then taken in the initial pass, before the button's click sees them, so it does not also click.
  */
-private fun Modifier.longPress(
+internal fun Modifier.longPress(
     enabled: Boolean,
     onLongPress: () -> Unit,
 ): Modifier {

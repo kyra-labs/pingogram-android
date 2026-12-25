@@ -314,6 +314,7 @@ internal class DemoWorld(
                 TdApi.UpdateChatReadOutbox(chat.id, message.id),
             )
         (topic as? TdApi.MessageTopicThread)?.let { updates += replied(chatId, it.messageThreadId, message) }
+        updates += groups.startSlowMode(chatId, content)
         if (chatId == DemoData.CHANNEL_CHAT) updates += forwardToDiscussion(message)
         if (chatId == DemoData.LOGIN_BOT) updates += DemoBots.answer(this, message)
         if (chatId == DemoData.ME) {

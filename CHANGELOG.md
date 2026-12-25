@@ -13,6 +13,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - A preview of the first link you write now shows above the message field while you type. Its close
   button sends the message without the preview.
+- In groups with slow mode, the send button now counts down the time until you can write again, and a tap on it
+  explains the limit. Sharing a bot's prepared message to such a group now tells you how long to wait.
 
 ### Changed
 
@@ -21,6 +23,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Text you've already typed becomes the caption when you add photos, videos or files, and returns to the message field if
   you don't send them or they can't be sent.
 - A caption that's too long now says by how many characters before you send it.
+- Animated emoji statuses beside names play twice, then rest, instead of playing on and on, which saves battery. They
+  play again when they come back on screen, when you open the list or the chat again and when the status changes.
 
 ### Fixed
 
@@ -34,6 +38,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   Pingogram in the background, in a chat you opened from search, a profile or the archive.
 - A photo whose edits couldn't be applied stays marked and unsent after Android closes Pingogram in the background, also
   when the edits themselves are lost.
+- Pingogram no longer crashes when a screen reader or another accessibility service is on and a message has dozens of
+  buttons, as search bots send. If the actions menu has no room for all of them, "All buttons" lists every one.
+- Sheets, such as Send location or a message's menu, no longer jump up and back down when they open while the keyboard
+  is showing.
 
 ## [2.9.0] - 2026-12-25
 
