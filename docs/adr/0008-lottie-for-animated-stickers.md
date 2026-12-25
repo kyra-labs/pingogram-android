@@ -56,7 +56,8 @@ not counted: it is excluded (below).
   would exceed the memory budget. Decoded animations stay in an LRU of 48.
 - **Limits**: at most 8 animate at once (a semaphore; the others show their first frame and queue), at most 30 frames
   per second (every other frame of 60 fps stickers), only while drawn (a frame not drawn within 250 ms gives the slot
-  back: the sticker left the screen) and while the window has the focus, and not at all with animations off.
+  back: the sticker left the screen) and while the window has the focus, and not at all with animations off. All show
+  their frames at the same moments (`StickerClock`), so the window draws once for eight stickers, not once for each.
 - **Effects** (`StickerEffect`): the same player also plays a sticker once, from its first frame to its last, whether or
   not stickers loop, for the effects of big emoji (`REQUIREMENTS.md` FR-X32). At most 3 at once, within the limit of 8:
   a looping sticker lends its place rather than an effect waiting or being left out, as the other person sees it too.
