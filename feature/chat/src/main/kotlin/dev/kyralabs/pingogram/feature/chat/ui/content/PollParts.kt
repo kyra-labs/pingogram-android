@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -80,6 +78,11 @@ internal fun PollPhoto(
 ) {
     val sizes = MaterialTheme.sizes
     val shape = MaterialTheme.shapes.medium
+
+    fun Modifier.box(
+        width: Int,
+        height: Int,
+    ) = mediaBox(width, height, sizes.mediaMaxHeight, sizes.mediaMinSize, sizes.mediaMaxWidth, fillsWidth = true)
     val frame =
         Modifier
             .sharedMediaBounds(richMediaId(messageId, 0), shape)
@@ -100,13 +103,7 @@ internal fun PollPhoto(
                 photo = media.photo,
                 displaySize = size,
                 hidden = false,
-                modifier =
-                    frame.mediaBox(
-                        largest?.width ?: 0,
-                        largest?.height ?: 0,
-                        sizes.mediaMaxHeight,
-                        sizes.mediaMinSize,
-                    ),
+                modifier = frame.box(largest?.width ?: 0, largest?.height ?: 0),
             )
         }
 
@@ -120,7 +117,7 @@ internal fun PollPhoto(
                     sizes.mediaMaxHeight,
                     sizes.mediaMinSize,
                 )
-            Box(frame.mediaBox(still.width, still.height, sizes.mediaMaxHeight, sizes.mediaMinSize)) {
+            Box(frame.box(still.width, still.height)) {
                 VideoThumbnail(still, size, false, Modifier.matchParentSize())
                 PlayBadge(Modifier.align(Alignment.Center))
             }

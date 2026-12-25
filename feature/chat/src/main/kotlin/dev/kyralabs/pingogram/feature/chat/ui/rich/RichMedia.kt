@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
@@ -98,6 +97,8 @@ internal fun RichMedia(
                             largest?.height ?: 0,
                             sizes.mediaMaxHeight,
                             sizes.mediaMinSize,
+                            sizes.mediaMaxWidth,
+                            fillsWidth = true,
                         ),
                     downloads = scope.downloads,
                     onDownload = { scope.onEvent(ChatEvent.DownloadFile(it)) },
@@ -127,7 +128,16 @@ private fun RichVideoStill(
     val sizes = MaterialTheme.sizes
     val size =
         mediaDisplaySize(still.width, still.height, sizes.mediaMaxWidth, sizes.mediaMaxHeight, sizes.mediaMinSize)
-    Box(modifier.mediaBox(still.width, still.height, sizes.mediaMaxHeight, sizes.mediaMinSize)) {
+    Box(
+        modifier.mediaBox(
+            still.width,
+            still.height,
+            sizes.mediaMaxHeight,
+            sizes.mediaMinSize,
+            sizes.mediaMaxWidth,
+            fillsWidth = true,
+        ),
+    ) {
         VideoThumbnail(still, size, hidden, Modifier.matchParentSize())
         if (isGif) GifBadge(Modifier.align(Alignment.Center)) else PlayBadge(Modifier.align(Alignment.Center))
     }
