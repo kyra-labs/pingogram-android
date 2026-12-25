@@ -9,131 +9,44 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-25
+
 ### Added
 
+- Edit a photo before you send it or post it to your story: crop, rotate, flip and draw.
+- Tap a big emoji in a private chat to play its effect for both of you.
+- See people's emoji status after their name in the chat list, in chats and in member lists.
+- Select chats in the chat list and add them all to a folder at once.
 - Pingogram is available in Brazilian Portuguese, translated by odbsalt and Rafael. Thank you!
-- The chat list shows a person's emoji status after their name, as their profile does.
-- A conversation's top bar shows the other person's emoji status after their name, as their profile does.
-- A group's member lists show each person's emoji status after their name, as their profile does.
-- A profile's or channel's header shows the emoji pattern its owner chose beside the photo, in the header's color.
-- While a proxy is on, the Chats header shows a proxy button that opens the proxy settings.
-- Edit a photo before sending it: crop, rotate, flip and draw on it from the attach preview.
-- Edit a photo before posting it to your story.
-- Add the chats you select in the chat list to one of your folders with "Add to folder", with Undo.
-- From 24 December to 1 January, Catch-up shows a winter picture, and snow falls in the Chats header each time you open
-  the app. Appearance → Chat list → "Holiday decorations" turns both off.
-- Tap a big emoji in a private chat to play its effect over the chat, for both of you. When the other person taps one,
-  you see it too.
+- Until 1 January, snow falls in Chats and Catch-up shows a winter picture. Appearance → Chat list → "Holiday
+  decorations" turns both off.
 
 ### Changed
 
-- The message field, emoji, attach and the voice or send button now sit together on one floating bar, in place of a
-  field with a button beside it.
-- The voice message button has a new symbol, and it, the send button and the button that saves an edit are round and
-  in the theme's main color, also when sending photos, polls, checklists and a location.
-- The message you reply to or edit shows in a colored strip inside the message bar, which grows and shrinks with it.
-- A long message fades out at the top of the field while you scroll it, and at the largest font sizes the field stays
-  shorter, so more of the chat stays in view.
-- An empty message field stays one line tall at large font sizes and with a bot's long hint, which ends in "…" where
-  it doesn't fit.
-- Opening a photo, video or GIF from a chat is smoother: it grows out of its message in one motion with the buttons
-  already there, and going back shrinks it into its message while the chat is ready to scroll and tap again.
-- A chat with a wallpaper of a photo or colors now gives its colors to everything that belongs to it: its sheets and
-  dialogs, scheduled messages and export, the person's profile and the contact editor, a group's or channel's info and
-  the pages it opens, story albums, poll statistics, and a forum's list of topics.
-- The button that transcribes a voice message, a bot's Mini App button and a bot command's fill-in arrow use
-  Material's own symbols.
-- A photo, video or GIF opened from a chat shows its place among the chat's media ("2 of 14") and can be swiped to
-  its neighbours at once, from the messages the chat has loaded.
-- In dark theme, settings cards now stand out from the page.
-- Emoji suggestions after ":" also match words in the language your keyboard types in now, first, even when the app
-  is set to another language; a keyboard that does not say its language leaves them in your languages, as before.
-- Scheduled messages: a tapped link that leaves Pingogram asks first with its full address, as in the chat, and a
-  long press on a link shows its own menu.
-- Text in Japanese, Chinese, Korean, Arabic, Tamil, Hindi, Thai, Cyrillic, Greek and other scripts beyond Latin is
-  spaced as Material intends for them, in the app and in your messages and chat list.
-- Icons say what they do: Report in a message's menu shows a flag, the media viewer's back button an arrow, a
-  video's Speed item a speedometer, Restore from file an open file, and the Groups folder a group.
-- Focus profiles' icons are filled everywhere; Save to gallery in menus and the Private folder's icon are outlined,
-  like the icons around them.
-- A profile's header takes the color nearest the profile color its owner chose, also for colors Telegram adds
-  later, rather than one picked by the color's number.
-- The profile page has more room around its header and its music, and round back, call and menu buttons like the
-  other pages.
-- The navigation bar and its New chat button are in place as the app opens, rather than fading in.
-- Opening the app no longer leaves two buffers of the chat list's size in graphics memory: the chats still fade in,
-  without them.
-- Your profile picture in the Chats header is a circle as big as the search button beside it.
-- The Chats header is tidier: search and your profile picture stay at the top, and shortcuts like Mentions, Drafts and
-  Downloads show as labelled chips.
-- Icons have the same line weight everywhere: some, like the microphone, the call arrows and the emoji tabs, were
-  drawn thinner than the rest.
-- In right-to-left languages, skip buttons no longer flip, like other media controls, and the volume and call speaker
-  icons now do.
-- Where you choose chats in Settings, a picked chat's row changes shape and color smoothly, and chats fade in as you
-  scroll and slide as you search.
-- A message changes smoothly to its translation or summary, and back to its own text.
+- A new message bar: the message field, emoji, attach and send buttons sit together, and the message you reply to or
+  edit shows inside it.
+- Photos and videos grow out of their message as you open them and shrink back into it as you close them, and swiping
+  between them is smoother.
+- A chat's wallpaper colors now carry over to everything that belongs to it: the profile, group info, scheduled
+  messages and more.
+- The top of Chats is tidier: search and your picture stay in place, and shortcuts like Mentions, Drafts and Downloads
+  have labels.
+- Icons are clearer and match each other, and settings are easier to read in dark theme.
+- Text in Chinese, Japanese, Korean, Arabic, Hindi, Tamil, Thai, Cyrillic, Greek and other scripts is spaced as it
+  should be, and bold Chinese, Japanese and Korean text looks bold on Android 10 and later.
 
 ### Fixed
 
-- A message a group in slow mode refused because it did not come alone says so ("Not sent · Slow mode allows one
-  message at a time") rather than just "Not sent".
-- Screen readers no longer offer "Send again" on a failed message that can't be sent again.
-- Forwarding or sharing into a group in slow mode no longer ends in "Not sent": before anything is sent, the sheet
-  says which group can't take it and why (one message at a time, or how long to wait), and keeps your picks.
-- A message that failed because Telegram asked to wait shows the time left ("Not sent · Retry in 45 seconds")
-  and offers the retry only once it can work.
-- A comment added while forwarding follows "Remove tracking from links", as every other sent text does.
-- Editing a message no longer brings back a link preview its sender removed, and keeps a preview above the text or
-  at the size chosen for it. A draft keeps these choices too, so a preview removed on another device stays removed.
-- A comment added while forwarding into a secret chat follows "Link previews in secret chats", as sending and sharing
-  already do.
-- The media viewer no longer downloads the videos next to the one you opened on mobile data, while roaming or with
-  Data Saver on: nearby photos and videos follow your automatic download settings.
-- Stories no longer download the next story ahead while roaming or with Data Saver on, nor the next video on mobile
-  data: what loads ahead follows your automatic download settings. The story you are watching loads as before.
-- After Translate, Show original, Summarize, Show full text or a poll's statistics in a message's menu, the conversation
-  takes your next tap again; before, the menu's invisible backdrop stayed over it. In the pinned messages list, a
-  sticker's set opens from the menu.
-- Tapping quickly through the search results in a chat shows the last one sooner: the messages around each result you
-  skipped no longer load first.
-- After a jump to an older message, from a reply, a search result or a pinned message, the chat stays at that message
-  while the ones around it load, and newer messages load as you scroll back down; at times it moved on to much older
-  ones, or stopped short of the newer ones.
-- A group with topics no longer keeps an unread count after you've read all its topics, in the chat list, folder tabs,
-  widgets and notifications. If a group already shows one, open it once and the count goes away.
-- The media viewer no longer stutters shortly after opening, or while you page back through a chat's media, when
-  older photos and videos load.
-- On phones, a chat whose messages take a moment to load slides in smoothly: they appear once it is in, no longer in the
-  middle of the slide.
-- Swiping from a video to the next item in the media viewer no longer hitches as the finger lifts.
-- An archived chat added to a folder, here or on another device, now shows in the folder's tab, and the folder's other
-  chats stay in place; before, the tab could stay empty until you restarted the app.
-- When a Mini App offers you a message to share, it now hears whether you sent it, dismissed it or sending failed,
-  a snackbar says why sending failed, and the Mini App can offer you another one; before, it never heard back and
-  couldn't offer a second.
-- Forwarding, sharing and other places where you choose a chat to send to go on loading until there's a chat you can
-  choose; before, the list could stop early or say there are no chats when you can't write in the next ones.
-- Choosing chats for a chat folder, to lock, to allow in a Focus profile or as a privacy exception shows all of them as
-  you scroll, archived ones too, and the search finds every chat; before, older and archived chats were missing. "Chats
-  shown first" offers your whole chat list too.
-- Locked chats no longer show, while they are locked, where a bot's button asks you to choose a chat or people, nor in
-  "Reply in another chat". Both now also start with your "Chats shown first" and use the names you gave chats on this
-  phone, as forwarding does.
-- Choosing the chat of a Conversation widget shows your whole chat list as you scroll, and the search finds every chat
-  in it; before, only the chats already loaded were offered.
-- Locked chats no longer show in Settings while they are locked: not in the lists of a chat folder, a Focus profile,
-  privacy and notification exceptions, "Chats shown first" and blocked users, nor where you choose chats for them.
-- A photo of yours set as the wallpaper, for one chat or for all of them, shows as soon as it is set; before, only the
-  colors changed until you restarted the app.
-- Scrolling a chat no longer closes the app now and then, when a message on screen changes at that very moment, such as
-  a sticker that starts to move.
-- A file you share to several chats at once, or put in a message in place of another, can be opened, played and
-  shared on; before, that could fail until you left the chat and opened it again.
-- The "Catch up" button in the Chats header keeps its size as Catch-up closes back into it; before, it looked bigger
-  for a moment.
-- Bold text in messages and page titles in Chinese, Japanese and Korean are bold in the phone's own font, on Android 10
-  and later; before, many phones showed them like normal text.
+- Scrolling a chat no longer closes the app now and then.
+- Groups with topics no longer keep an unread count after you've read everything.
+- Your own photo as a wallpaper shows right away.
+- When you jump to an older message, the chat stays there.
+- In groups with slow mode, Pingogram says what the group can't take before anything is sent.
+- Editing a message no longer brings back a link preview you removed.
+- Archived chats you add to a folder show in it, and wherever you choose chats, you can find all of them.
+- Locked chats no longer show in Settings or where you choose chats while they are locked.
+- A file you share to several chats at once opens in each of them.
+- Stories and videos load ahead only as your automatic download settings allow.
 
 ## [2.8.0] - 2026-12-19
 
@@ -2097,7 +2010,8 @@ Pingogram's new look: a bolder Material 3 Expressive design for chats, contacts 
   the emphasized type styles, the increased shape sizes) are internal.
 - Backups and device transfer are disabled for all app data.
 
-[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.8.0...HEAD
+[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.0...HEAD
+[2.9.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.1...v2.7.0
 [2.5.1]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.0...v2.5.1
