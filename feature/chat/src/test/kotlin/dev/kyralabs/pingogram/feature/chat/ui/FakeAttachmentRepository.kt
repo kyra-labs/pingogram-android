@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
+import dev.kyralabs.pingogram.core.domain.model.AttachmentLimits
 import dev.kyralabs.pingogram.core.domain.model.Contact
 import dev.kyralabs.pingogram.core.domain.model.DeviceLocation
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -17,6 +18,7 @@ import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.savedSize
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * The attach menu's repository: it prepares every picked URI as a photo named after it ([onPrepare]), records what is
@@ -84,6 +86,9 @@ class FakeAttachmentRepository : AttachmentRepository {
     /** The message ids of every [cancelUpload] call. */
     val cancelled = mutableListOf<List<Long>>()
     var onCancelUpload: suspend (List<Long>) -> Outcome<Unit> = { Outcome.Success(Unit) }
+
+    /** The longest caption, for [captionLengthMax]. */
+    override val captionLengthMax = MutableStateFlow(AttachmentLimits.CAPTION_LENGTH_MAX_DEFAULT)
 
     override suspend fun prepare(
         uri: String,

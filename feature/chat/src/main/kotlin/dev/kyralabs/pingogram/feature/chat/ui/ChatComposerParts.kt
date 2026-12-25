@@ -9,6 +9,7 @@ import dev.kyralabs.pingogram.core.domain.repository.VideoNoteRepository
 import dev.kyralabs.pingogram.core.domain.repository.VoiceNoteRepository
 import dev.kyralabs.pingogram.core.ui.text.messagePreviewText
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ChatAttachments
+import dev.kyralabs.pingogram.feature.chat.ui.composer.AfterLeaving
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerTargets
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
@@ -25,8 +26,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -54,6 +53,7 @@ internal class ChatComposerParts(
             messageOf = { id -> parts.messageOf(id) ?: targets[id] },
             onEffect = parts.onEffect,
             log = log,
+            captionLengths = repositories.attachments.captionLengthMax,
         )
 
     /** The messages the composer replies to or edits that the history does not hold, fetched for its bar. */
@@ -67,15 +67,9 @@ internal class ChatComposerParts(
         ChatAttachments(
             parts = parts,
             repository = repositories.attachments,
-            replies = composer,
-            onUnsent = { error, caption, replyTo ->
-                conversation.onUnsent(error)
-                // The words typed are kept where the user finds them, unless a draft is there. A topic has none here.
-                val hasRoom = conversation.drafts.map { it == null }.firstOrNull() == true
-                if (hasRoom && caption.text.isNotBlank()) {
-                    repositories.messages.setDraft(parts.chatId, caption, replyTo)
-                }
-            },
+            composer = composer,
+            afterLeaving =
+                AfterLeaving(parts.chatId, conversation.drafts, repositories.messages, conversation.onUnsent),
             originalByDefault = { originalQualityByDefault.value },
             pollLimits = { sources.polls.limits() },
             now = conversation.now,

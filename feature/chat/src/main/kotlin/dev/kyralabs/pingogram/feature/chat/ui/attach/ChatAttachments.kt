@@ -22,13 +22,12 @@ import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPartContext
-import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
-import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
+import dev.kyralabs.pingogram.feature.chat.ui.composer.AfterLeaving
+import dev.kyralabs.pingogram.feature.chat.ui.composer.CaptionHandoff
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ContentGrant
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ReceivedRoute
+import dev.kyralabs.pingogram.feature.chat.ui.composer.SentCaption
 import dev.kyralabs.pingogram.feature.chat.ui.composer.followedBy
-import dev.kyralabs.pingogram.feature.chat.ui.composer.restoredText
-import dev.kyralabs.pingogram.feature.chat.ui.composer.savedEntities
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -47,11 +46,12 @@ import kotlinx.coroutines.launch
  * - **Preview** ([preview]): picked items show at once, each being prepared ([AttachmentRepository.prepare]) one after
  *   the other, then ready; an item that fails is dropped with a snackbar. Items can be removed; closing the preview
  *   ([dismissPreview]) stops what is being prepared and deletes the copies. More picked from the same kind of picker
- *   join the preview; from the other kind, they replace it. [caption] is its caption, with the composer's formatting.
+ *   join the preview; from the other kind, they replace it. The [composer]'s text is its caption ([CaptionHandoff]):
+ *   lent as the preview opens, given back as it is once the preview closes without sending.
  * - **Sending** ([sendPreview], [sendContact], [sendLocation], [sendSticker], [sendPoll]) closes what was open at
- *   once, takes the composer's reply along ([ReplyHandoff]), and sends; a refusal gives the reply back with a snackbar
- *   ([ChatEffect.ShowError]), a scheduled message is confirmed ([ChatEffect.MessageScheduled]). A refused poll opens
- *   again as it was.
+ *   once, takes the composer's reply along ([ReplyHandoff]), and sends; a refusal gives the reply and the caption back
+ *   with a snackbar ([ChatEffect.ShowError]), a scheduled message is confirmed ([ChatEffect.MessageScheduled]). A
+ *   refused poll opens again as it was.
  * - **Without compression** ([setOriginal]; on at first where Data and storage says so, [originalByDefault]): the
  *   gallery's photos and videos are prepared again from their URIs when sent, as files at their size without their
  *   metadata (`AttachmentKind.Original`); one that cannot be keeps its compressed copy.
@@ -66,21 +66,22 @@ import kotlinx.coroutines.launch
  *   [takeReplacement] hands over once ready, its copy then the taker's.
  * - **Camera** ([takePhoto]): a new file for the camera app ([ChatEffect.LaunchCamera]), whose photo joins the preview
  *   ([photoTaken]); not taken, the file is deleted.
- * - **Process death**: the preview's ready attachments with their edits, the caption, the poll form and the camera's
- *   file are kept in [savedState]; items still being prepared are dropped, as their picker's grant does not survive,
- *   and an edit that was being applied is kept as one that could not be.
+ * - **Process death**: the preview's ready attachments with their edits, the poll form and the camera's file are kept
+ *   in [savedState]; items still being prepared are dropped, as their picker's grant does not survive, and an edit that
+ *   was being applied is kept as one that could not be. The composer keeps the caption, and gets it back where no
+ *   preview is left ([start]).
  *
- * Runs in [scope], the view model's, on the main thread like the text fields, keeping the caption and the poll form
- * in [savedState] from [start] on. [release] deletes what was never sent when the conversation is left. What the
- * preview and the poll form send goes on in [sendScope], which outlives it: preparing a photo again without compression
- * takes a while. If Telegram refuses it by then, [onUnsent] gets the error with the caption and the reply.
+ * Runs in [scope], the view model's, on the main thread like the text fields, keeping the poll form in [savedState]
+ * from [start] on. [release] deletes what was never sent when the conversation is left. What the preview and the poll
+ * form send goes on in [sendScope], which outlives it: preparing a photo again without compression takes a while. What
+ * comes of it by then goes to [afterLeaving], with the caption and the reply.
  */
 @Suppress("TooManyFunctions") // An entry point per thing the attach menu does, as in ChatComposer.
 internal class ChatAttachments(
     parts: ChatPartContext,
     private val repository: AttachmentRepository,
-    private val replies: ReplyHandoff,
-    private val onUnsent: suspend (DomainError, FormattedText, ReplyTarget?) -> Unit,
+    private val composer: CaptionHandoff,
+    private val afterLeaving: AfterLeaving,
     private val originalByDefault: () -> Boolean = { false },
     private val pollLimits: suspend () -> PollLimits = { PollLimits() },
     private val now: () -> Long = { System.currentTimeMillis() / MILLIS_PER_SECOND },
@@ -90,10 +91,6 @@ internal class ChatAttachments(
     private val scope = parts.scope
     private val sendScope = parts.sendScope
     private val onEffect = parts.onEffect
-
-    /** The caption of the preview's photos, videos or files. */
-    val caption =
-        ComposerText(restoredText(savedState[KEY_CAPTION], savedState[KEY_CAPTION_ENTITIES]) ?: FormattedText.Empty)
 
     /** The form of a new poll. */
     val poll = PollEditor(savedState.restoredPoll())
@@ -144,14 +141,10 @@ internal class ChatAttachments(
     /** Whether the poll of the closed form is being sent, its photo with it. */
     private var isSendingPoll = false
 
-    /** Starts keeping the caption and the poll form in [savedState], once. */
+    /** Starts keeping the forms in [savedState], once, after the composer started. */
     fun start() {
-        scope.launch {
-            snapshotFlow { caption.content }.collect { content ->
-                savedState[KEY_CAPTION] = content.text
-                savedState[KEY_CAPTION_ENTITIES] = content.savedEntities()
-            }
-        }
+        // The process died while everything picked was still being prepared.
+        if (mutablePreview.value == null) composer.returnText()
         scope.launch { snapshotFlow { poll.draft }.collect { savedState.savePoll(isPollOpen.value, it) } }
         scope.launch {
             snapshotFlow { checklist.draft }.collect { savedState.saveChecklist(isChecklistOpen.value, it) }
@@ -167,16 +160,17 @@ internal class ChatAttachments(
     /**
      * Files shared into the chat (`REQUIREMENTS.md` FR-N2, direct share), by their URIs, read with the grant they came
      * with: they join the preview as [kind] says, as picked ones do, [text] becoming its caption after what it holds.
+     * What the composer holds stays there.
      */
     fun addShared(
         uris: List<String>,
         kind: AttachmentKind,
         text: FormattedText,
     ) {
-        pick(uris, kind)
+        pick(uris, kind, isShared = true)
         if (text.text.isBlank() || mutablePreview.value == null) return
-        val current = caption.content
-        caption.setContent(if (current.text.isBlank()) text else current.followedBy(text))
+        val current = composer.caption.content
+        composer.caption.setContent(if (current.text.isBlank()) text else current.followedBy(text))
     }
 
     /** Asks the camera app for a photo, into a new file of the app's cache. */
@@ -312,10 +306,9 @@ internal class ChatAttachments(
     fun sendPreview(options: SendOptions) {
         val draft = mutablePreview.value?.takeIf { it.isReady && it.replacing == null } ?: return
         val unedited = draft.files - draft.attachments.toSet()
-        val text = caption.content
         setPreview(null)
-        caption.setContent(FormattedText.Empty)
-        val replyTo = replies.takeReply()
+        val caption = composer.takeCaption()
+        val replyTo = composer.takeReply()
         val originals =
             if (draft.original) {
                 draft.items.mapNotNull { item ->
@@ -329,8 +322,8 @@ internal class ChatAttachments(
             val attachments = if (originals.isEmpty()) draft.attachments else withOriginals(draft, originals.toMap())
             // The edited photos go; the copies they were edited from are no longer needed.
             repository.discard(unedited)
-            val result = repository.send(chatId, attachments, text, options, replyTo)
-            reportSent(result, options, replyTo, text)
+            val result = repository.send(chatId, attachments, caption.content, options, replyTo)
+            reportSent(result, options, replyTo, caption)
         }
     }
 
@@ -365,7 +358,7 @@ internal class ChatAttachments(
         scope.launch {
             when (val contact = repository.readContact(uri)) {
                 is Outcome.Success -> {
-                    val replyTo = replies.takeReply()
+                    val replyTo = composer.takeReply()
                     val sent = repository.sendContact(chatId, contact.value, replyTo = replyTo)
                     report(sent, SendOptions(), replyTo)
                 }
@@ -382,13 +375,13 @@ internal class ChatAttachments(
         location: DeviceLocation,
         options: SendOptions,
     ) {
-        val replyTo = replies.takeReply()
+        val replyTo = composer.takeReply()
         scope.launch { report(repository.sendLocation(chatId, location, options, replyTo), options, replyTo) }
     }
 
     /** Sends [sticker], tapped in the composer's sticker panel, at once, with the composer's reply. */
     fun sendSticker(sticker: Sticker) {
-        val replyTo = replies.takeReply()
+        val replyTo = composer.takeReply()
         val options = SendOptions()
         scope.launch { report(repository.sendSticker(chatId, sticker, options, replyTo), options, replyTo) }
     }
@@ -410,7 +403,7 @@ internal class ChatAttachments(
             var handedOn = false
             try {
                 if (repository.isStickerImage(uri)) {
-                    val replyTo = replies.takeReply()
+                    val replyTo = composer.takeReply()
                     val options = SendOptions()
                     report(repository.sendStickerImage(chatId, uri, options, replyTo), options, replyTo)
                 } else {
@@ -430,29 +423,25 @@ internal class ChatAttachments(
         scope.launch { report(repository.sendGreetingSticker(chatId, replyTo, options), options, replyTo) }
     }
 
-    /** Sends the GIF of [event], with [composer]'s text as its caption, given back to it on a refusal. */
-    fun sendAnimation(
-        event: ChatEvent.SendAnimation,
-        composer: ChatComposer,
-    ) = sendAnimation(event.animation, composer.takeCaption(), event.captionAbove, composer::restoreCaption)
-
     /**
-     * Sends GIF [animation], tapped in the composer's GIF tab, at once, with the composer's reply and [caption] (the
-     * composer's text, null without one) below it, or above it with [captionAbove]. A failure gives the caption back
-     * through [onFailed].
+     * Sends the GIF of [event], tapped in the composer's GIF tab, at once, with the composer's reply and its text as
+     * the caption, below the GIF or above it.
      */
-    fun sendAnimation(
-        animation: Animation,
-        caption: FormattedText? = null,
-        captionAbove: Boolean = false,
-        onFailed: (FormattedText) -> Unit = {},
-    ) {
-        val replyTo = replies.takeReply()
+    fun sendAnimation(event: ChatEvent.SendAnimation) {
+        val caption = composer.takeText()
+        val replyTo = composer.takeReply()
         val options = SendOptions()
         scope.launch {
-            val result = repository.sendAnimation(chatId, animation, options, replyTo, caption, captionAbove)
-            if (result is Outcome.Failure) caption?.let(onFailed)
-            report(result, options, replyTo)
+            val result =
+                repository.sendAnimation(
+                    chatId,
+                    event.animation,
+                    options,
+                    replyTo,
+                    caption?.content,
+                    event.captionAbove,
+                )
+            report(result, options, replyTo, caption)
         }
     }
 
@@ -521,7 +510,7 @@ internal class ChatAttachments(
     ) {
         val newPoll = poll.poll(forceAnonymous = inChannel, now = now()) ?: return
         setPollOpen(false)
-        val replyTo = replies.takeReply()
+        val replyTo = composer.takeReply()
         isSendingPoll = true
         sendScope.launch {
             val result = repository.sendPoll(chatId, newPoll, options, replyTo)
@@ -553,7 +542,7 @@ internal class ChatAttachments(
     fun sendChecklist(options: SendOptions) {
         val newChecklist = checklist.checklist() ?: return
         setChecklistOpen(false)
-        val replyTo = replies.takeReply()
+        val replyTo = composer.takeReply()
         scope.launch {
             val result = repository.sendChecklist(chatId, newChecklist, options, replyTo)
             if (result is Outcome.Success) checklist.clear() else setChecklistOpen(true)
@@ -585,9 +574,10 @@ internal class ChatAttachments(
         uris: List<String>,
         kind: AttachmentKind,
         grant: ContentGrant? = null,
+        isShared: Boolean = false,
     ) {
         if (uris.isEmpty()) return
-        val keys = startItems(kind, uris.size)
+        val keys = startItems(kind, uris.size, isShared)
         // A keyboard's files cannot be read again once its grant is released, so they go as they were prepared.
         if (kind == AttachmentKind.Media && grant == null) {
             sources += keys.zip(uris)
@@ -606,15 +596,20 @@ internal class ChatAttachments(
     }
 
     /**
-     * Adds [count] items being prepared to the preview, opening it if needed, and returns their keys. A preview of
-     * the other [kind] is replaced, its copies deleted.
+     * Adds [count] items being prepared to the preview, opening it if needed, with the composer's text as its caption
+     * unless they are shared from another app ([isShared]), and returns their keys. A preview of the other [kind] is
+     * replaced, its copies deleted.
      */
     private fun startItems(
         kind: AttachmentKind,
         count: Int,
+        isShared: Boolean = false,
     ): List<Long> {
         val current = mutablePreview.value?.takeIf { it.kind == kind && it.replacing == null }
-        if (current == null) dismissPreview()
+        if (current == null) {
+            dismissPreview()
+            if (!isShared) composer.lendText()
+        }
         val keys = List(count) { nextKey++ }
         val items = (current?.items ?: persistentListOf()).addingAll(keys.map { PreviewItem.Preparing(it) })
         val original = current?.original ?: (kind == AttachmentKind.Media && originalByDefault())
@@ -725,36 +720,42 @@ internal class ChatAttachments(
         sources.clear()
         preparing.toList().forEach(Job::cancel)
         setPreview(null)
-        caption.setContent(FormattedText.Empty)
+        composer.returnText()
     }
 
-    /** [report] of a send in [sendScope] with [caption]; a refusal goes to [onUnsent] once the conversation is left. */
+    /** [report] of a send in [sendScope] with [caption]; it goes to [afterLeaving] once the conversation is left. */
     private suspend fun reportSent(
         result: Outcome<Unit>,
         options: SendOptions,
         replyTo: ReplyTarget?,
-        caption: FormattedText = FormattedText.Empty,
+        caption: SentCaption? = null,
     ) {
-        if (isLeft && result is Outcome.Failure) {
-            onUnsent(result.error, caption, replyTo)
-        } else {
-            report(result, options, replyTo)
+        when {
+            !isLeft -> report(result, options, replyTo, caption)
+            result is Outcome.Failure -> afterLeaving.onRefused(result.error, caption, replyTo)
+            else -> caption?.let { afterLeaving.onSent(it) }
         }
     }
 
-    /** What came of a send: a scheduled message confirmed, or the error with the reply given back. */
+    /**
+     * What came of a send with [caption]: a scheduled message confirmed, or the error with the caption and the reply
+     * given back.
+     */
     private fun report(
         result: Outcome<Unit>,
         options: SendOptions,
         replyTo: ReplyTarget?,
+        caption: SentCaption? = null,
     ) {
         when (result) {
             is Outcome.Success -> {
+                caption?.let(composer::onCaptionSent)
                 options.scheduledAt?.let { onEffect(ChatEffect.MessageScheduled(it)) }
             }
 
             is Outcome.Failure -> {
-                replyTo?.let(replies::restoreReply)
+                caption?.let(composer::restoreCaption)
+                replyTo?.let(composer::restoreReply)
                 onEffect(ChatEffect.ShowError(result.error))
             }
         }
@@ -779,10 +780,6 @@ internal class ChatAttachments(
 
     private companion object {
         const val MILLIS_PER_SECOND = 1_000L
-
-        /** The caption's text and formatting ([savedEntities]), for process death. */
-        const val KEY_CAPTION = "chat.attachCaption"
-        const val KEY_CAPTION_ENTITIES = "chat.attachCaptionEntities"
 
         /** The message whose media the preview replaces, for process death. */
         const val KEY_REPLACING = "chat.attachReplacing"

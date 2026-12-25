@@ -1,7 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ChatAttachments
-import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatForwarding
 import dev.kyralabs.pingogram.feature.chat.ui.poll.ChatPolls
 import dev.kyralabs.pingogram.feature.chat.ui.translation.ChatSummaries
@@ -55,7 +54,6 @@ internal class ChatMessageEvents(
  */
 internal class ChatAttachEvents(
     private val attachments: ChatAttachments,
-    private val composer: ChatComposer,
     private val isChannelPoll: () -> Boolean,
 ) {
     /** Hands [event] to the attachments; the other events are not theirs. */
@@ -79,7 +77,7 @@ internal class ChatAttachEvents(
 
             is ChatEvent.Wave -> attachments.wave(event.messageId)
 
-            is ChatEvent.SendAnimation -> attachments.sendAnimation(event, composer)
+            is ChatEvent.SendAnimation -> attachments.sendAnimation(event)
 
             is ChatEvent.RemoveAttachment -> attachments.remove(event.key)
 

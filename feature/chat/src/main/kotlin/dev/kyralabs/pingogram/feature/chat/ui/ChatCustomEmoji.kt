@@ -29,12 +29,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The custom emoji of a conversation (`docs/ARCHITECTURE.md`, Custom emoji), for [ChatViewModel]: the ids of those in
- * the texts, captions and reactions of the messages on screen ([setVisible]), in the composer's text ([start]: a draft,
- * a message being edited) and the top bar's emoji status go to the [CustomEmojiRepository], which loads those it does
- * not have; never the whole history's. While the list scrolls, the ids then on screen go at most every [BATCH_WINDOW],
- * so a fling makes a few requests, not one per message. A failed request leaves the fallback emoji; the ids are asked
- * for again when they show again. The screen draws what [customEmoji] holds, kept out of `ChatUiState`, so a newly
- * loaded emoji recomposes no bubble.
+ * the texts, captions and reactions of the messages on screen ([setVisible]), in the composer's text and the attach
+ * preview's caption ([start]) and the top bar's emoji status go to the [CustomEmojiRepository], which loads those it
+ * does not have; never the whole history's. While the list scrolls, the ids then on screen go at most every
+ * [BATCH_WINDOW], so a fling makes a few requests, not one per message. A failed request leaves the fallback emoji;
+ * the ids are asked for again when they show again. The screen draws what [customEmoji] holds, kept out of
+ * `ChatUiState`, so a newly loaded emoji recomposes no bubble.
  */
 internal class ChatCustomEmoji(
     private val repository: CustomEmojiRepository,
@@ -47,15 +47,15 @@ internal class ChatCustomEmoji(
     val customEmoji: StateFlow<ImmutableMap<Long, CustomEmoji>> = repository.customEmoji
 
     /**
-     * Starts loading what shows, following the composer's [text] and the top bar's [emojiStatus] (0 for none), until
+     * Starts loading what shows, following the composer's [texts] and the top bar's [emojiStatus] (0 for none), until
      * the scope ends.
      */
     fun start(
-        text: ComposerText,
+        texts: List<ComposerText>,
         emojiStatus: Flow<Long>,
     ) {
         scope.launch {
-            snapshotFlow { text.content.customEmojiIds() }.collect { composing.value = it }
+            snapshotFlow { texts.flatMapTo(HashSet()) { it.content.customEmojiIds() } }.collect { composing.value = it }
         }
         scope.launch {
             combine(visible, composing, emojiStatus) { onScreen, composer, status ->

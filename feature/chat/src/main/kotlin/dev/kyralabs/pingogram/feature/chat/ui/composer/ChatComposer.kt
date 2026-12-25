@@ -5,21 +5,21 @@ import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.onFailure
+import dev.kyralabs.pingogram.core.domain.model.AttachmentLimits
 import dev.kyralabs.pingogram.core.domain.model.ChatDraft
-import dev.kyralabs.pingogram.core.domain.model.DraftContent
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.domain.model.TextQuote
+import dev.kyralabs.pingogram.core.domain.model.characterCount
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.ui.trace.SendMessageTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatLog
 import dev.kyralabs.pingogram.feature.chat.ui.MessageDrafts
-import dev.kyralabs.pingogram.feature.chat.ui.attach.ReplyHandoff
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 /**
@@ -50,6 +51,11 @@ import kotlinx.coroutines.launch
  *   of the chat, the part of its text the user quoted (a quote reply), or a message of another chat ([replyElsewhere],
  *   "Reply in another chat"). A message sent from the attach menu takes the reply along ([takeReply]) and gives it
  *   back if it is refused ([restoreReply]).
+ * - **Captions** ([CaptionHandoff]): while the attach preview is open, the text is lent to it ([lendText]) as its
+ *   [caption], unless it is too long for one ([captionLengths]): it then stays in the field. The composer's text is
+ *   what the two hold together ([composed]), which is what the draft follows and what comes back ([returnText]). A
+ *   caption being sent stays the draft until Telegram took the message ([takeCaption], [onCaptionSent]); TDLib clears
+ *   the draft only for a text message.
  * - **Editing** ([edit]) saves the draft as it is, keeps the composer's text and reply aside ([ComposerStash]), and
  *   fills the field with the message's text or caption. Drafts are left alone meanwhile. [send] then leaves the edit
  *   at once, giving the composer back what it held, and sends the edit ([MessageActionRepository.editText] or
@@ -79,10 +85,31 @@ internal class ChatComposer(
     private val messageOf: (Long) -> Message?,
     private val onEffect: (ChatEffect) -> Unit,
     private val log: ChatLog,
-) : ReplyHandoff,
+    private val captionLengths: Flow<Int> = flowOf(AttachmentLimits.CAPTION_LENGTH_MAX_DEFAULT),
+) : CaptionHandoff,
     MessageDrafts {
     /** The text the composer edits. */
     val text = ComposerText(restoredText(savedState[KEY_TEXT], savedState[KEY_ENTITIES]) ?: FormattedText.Empty)
+
+    override val caption =
+        ComposerText(restoredText(savedState[KEY_CAPTION], savedState[KEY_CAPTION_ENTITIES]) ?: FormattedText.Empty)
+
+    /** Whether the text is lent to the attach preview, whose [caption] is part of it then ([composed]). */
+    private var isLent: Boolean
+        get() = savedState[KEY_LENT] ?: false
+        set(value) {
+            savedState[KEY_LENT] = value
+        }
+
+    /** The composer's text, wherever it is: what the field holds, then the [caption] while it is lent. */
+    private val composed: FormattedText
+        get() = if (isLent) text.content.joinedBy(caption.content) else text.content
+
+    /** The last caption taken to be sent, until Telegram took or refused it: the chat's draft meanwhile. */
+    private var sending: SentCaption? = null
+
+    /** The longest caption Telegram takes, in characters. */
+    private var captionLengthMax = AttachmentLimits.CAPTION_LENGTH_MAX_DEFAULT
 
     private val mutableMode = MutableStateFlow(savedState.restoredMode())
 
@@ -103,7 +130,7 @@ internal class ChatComposer(
     /** Completed once TDLib reported the chat's draft, which fills an empty field first ([addShared]). */
     private val draftReported = CompletableDeferred<Unit>()
 
-    /** Starts following the text (for [savedState] and the draft) and the chat's drafts, once. */
+    /** Starts following the text and the caption (for [savedState] and the draft) and the chat's drafts, once. */
     fun start() {
         scope.launch {
             snapshotFlow { text.content }.collect { content ->
@@ -112,7 +139,15 @@ internal class ChatComposer(
                 scheduleSave()
             }
         }
+        scope.launch {
+            snapshotFlow { caption.content }.collect { content ->
+                savedState[KEY_CAPTION] = content.text
+                savedState[KEY_CAPTION_ENTITIES] = content.savedEntities()
+                if (isLent) scheduleSave()
+            }
+        }
         scope.launch { drafts.collect(::onChatDraft) }
+        scope.launch { captionLengths.collect { captionLengthMax = it } }
     }
 
     /** The field gained or lost the focus. */
@@ -215,23 +250,64 @@ internal class ChatComposer(
         }
     }
 
-    /**
-     * The field's text, for a GIF tapped in the panel to take as its caption: emptied with the draft, as sending does;
-     * null while editing or when it holds only white space. [restoreCaption] gives it back when Telegram refuses it.
-     */
-    fun takeCaption(): FormattedText? {
+    override fun lendText() {
+        if (mode.value is ComposerMode.Editing) return
+        flush()
+        isLent = true
         val content = text.content
-        if (mode.value is ComposerMode.Editing || content.text.isBlank()) return null
-        pendingSave?.cancel()
-        if (chatDraft?.isEmpty == false) remember(ComposerDraft.Empty)
-        chatDraft = ComposerDraft.Empty
+        if (content.text.trim().characterCount() > captionLengthMax) return
+        caption.setContent(content)
         text.setContent(FormattedText.Empty)
-        return content
     }
 
-    /** Gives back a caption [takeCaption] took, unless the field holds something new by then. */
-    fun restoreCaption(caption: FormattedText) {
-        if (text.isEmpty) text.setContent(caption)
+    override fun returnText() {
+        val returned = composed
+        isLent = false
+        caption.setContent(FormattedText.Empty)
+        if (returned != text.content) text.setContent(returned)
+    }
+
+    override fun takeCaption(): SentCaption {
+        val sent = onItsWay(caption.content, text.content)
+        isLent = false
+        caption.setContent(FormattedText.Empty)
+        return sent
+    }
+
+    override fun takeText(): SentCaption? {
+        val content = text.content
+        if (mode.value is ComposerMode.Editing || content.text.isBlank()) return null
+        val sent = onItsWay(content, FormattedText.Empty)
+        text.setContent(FormattedText.Empty)
+        return sent
+    }
+
+    /** [content] on its way as a caption, [beside] left in the field: both are saved as the draft first. */
+    private fun onItsWay(
+        content: FormattedText,
+        beside: FormattedText,
+    ): SentCaption {
+        flush()
+        val draft = ComposerDraft(composed, mode.value.replyTo, linkPreviewFor(composed.text))
+        return SentCaption(content, beside, draft).also { sending = it }
+    }
+
+    override fun onCaptionSent(sent: SentCaption) {
+        if (sending === sent) sending = null
+        val editing = mode.value as? ComposerMode.Editing
+        when {
+            editing == null -> flush()
+
+            // The edit gives back what the composer held, or else the chat's draft, which must not be the caption.
+            chatDraft?.echoKey == sent.draft.echoKey -> scope.launch { saveDraft(editing.stash) }
+        }
+    }
+
+    override fun restoreCaption(sent: SentCaption) {
+        if (sending === sent) sending = null
+        if (mode.value is ComposerMode.Editing || text.content != sent.beside) return
+        chatDraft = chatDraft?.copy(linkPreview = sent.draft.linkPreview)
+        text.setContent(sent.text)
     }
 
     /**
@@ -249,7 +325,7 @@ internal class ChatComposer(
     ) {
         val content = text.content
         if (content.text.isBlank()) return
-        val preview = chatDraft?.linkPreview?.forText(content.text)
+        val preview = linkPreviewFor(content.text)
         // A scheduled message shows no bubble in the conversation.
         if (options.scheduledAt == null) SendMessageTrace.begin()
         pendingSave?.cancel()
@@ -376,11 +452,19 @@ internal class ChatComposer(
 
     private suspend fun saveDraft() {
         val current = mode.value
-        // An edit is not a draft: the draft stays as it was before the edit. Before TDLib reported the chat's draft,
-        // saving could overwrite one not shown yet.
-        val known = chatDraft?.takeIf { current !is ComposerMode.Editing } ?: return
-        val content = text.content
-        val draft = ComposerDraft(content, current.replyTo, known.linkPreview?.forText(content.text))
+        val content = composed
+        // An edit is not a draft: the draft stays as it was before the edit. A caption on its way stays the draft too,
+        // until something new is written.
+        val isLeftAlone =
+            current is ComposerMode.Editing ||
+                (sending != null && content.text.isEmpty() && current.replyTo == null)
+        if (!isLeftAlone) saveDraft(ComposerStash(content, current.replyTo))
+    }
+
+    private suspend fun saveDraft(held: ComposerStash) {
+        // Before TDLib reported the chat's draft, saving could overwrite one not shown yet.
+        val known = chatDraft ?: return
+        val draft = ComposerDraft(held.text, held.replyTo, linkPreviewFor(held.text.text))
         if (draft == known) return
         chatDraft = draft
         remember(draft)
@@ -389,9 +473,12 @@ internal class ChatComposer(
         }
     }
 
+    /** What the draft says about the link preview of [text], unless the draft is another text, still on its way. */
+    private fun linkPreviewFor(text: String): LinkPreviewOptions? =
+        chatDraft?.linkPreview?.takeIf { sending == null }?.forText(text)
+
     private fun onChatDraft(draft: ChatDraft?) {
-        val content = draft?.content as? DraftContent.Text
-        val reported = ComposerDraft(content?.text ?: FormattedText.Empty, draft?.replyTo, content?.linkPreviewOptions)
+        val reported = draft.toComposerDraft()
         val echo = echoes.indexOf(reported.echoKey)
         if (echo >= 0) {
             // TDLib reports the drafts in the order they were saved, and may skip one that changed nothing. Until the
@@ -401,7 +488,10 @@ internal class ChatComposer(
             return
         }
         chatDraft = reported
-        val fills = !isFocused && text.isEmpty && mode.value == ComposerMode.Writing && !reported.isEmpty
+        // Not a second time while it is the preview's caption, or on its way.
+        val isCaption = isLent || reported.echoKey == sending?.draft?.echoKey
+        val fills =
+            !isFocused && !isCaption && text.isEmpty && mode.value == ComposerMode.Writing && !reported.isEmpty
         if (fills) {
             reported.replyTo?.let { setMode(ComposerMode.Replying(it)) }
             text.setContent(reported.text)
@@ -429,32 +519,6 @@ internal class ChatComposer(
         if (echoes.size > MAX_ECHOES) echoes.removeFirst()
     }
 
-    /** A draft as the composer compares it: the text with its formatting, its reply and its link preview's options. */
-    private data class ComposerDraft(
-        val text: FormattedText,
-        val replyTo: ReplyTarget?,
-        val linkPreview: LinkPreviewOptions? = null,
-    ) {
-        val isEmpty: Boolean get() = text.text.isEmpty() && replyTo == null
-
-        /**
-         * How its echo is recognized: the trimmed text (TDLib may trim a draft) and the replied message, not the
-         * quote, which TDLib may give back in another form.
-         */
-        val echoKey: EchoKey get() = EchoKey(text.text.trim(), replyTo?.messageId, replyTo?.chatId)
-
-        companion object {
-            val Empty = ComposerDraft(FormattedText.Empty, replyTo = null)
-        }
-    }
-
-    /** What recognizes a draft's echo ([ComposerDraft.echoKey]). */
-    private data class EchoKey(
-        val text: String,
-        val replyToMessageId: Long?,
-        val replyChatId: Long?,
-    )
-
     /** What [restore] gave the composer back. */
     private class Restored(
         val mode: ComposerMode,
@@ -470,6 +534,13 @@ internal class ChatComposer(
 
         /** The composer's formatting ([savedEntities]), for process death. */
         const val KEY_ENTITIES = "chat.composerEntities"
+
+        /** The attach preview's caption and its formatting ([savedEntities]), for process death. */
+        const val KEY_CAPTION = "chat.attachCaption"
+        const val KEY_CAPTION_ENTITIES = "chat.attachCaptionEntities"
+
+        /** Whether the text is lent to the attach preview, for process death. */
+        const val KEY_LENT = "chat.composerTextLent"
 
         /** Saved drafts waiting for their echo, at most; older ones are forgotten (TDLib skipped them). */
         private const val MAX_ECHOES = 8

@@ -1,0 +1,125 @@
+package dev.kyralabs.pingogram.feature.chat.ui.composer
+
+import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.domain.model.ChatDraft
+import dev.kyralabs.pingogram.core.domain.model.DraftContent
+import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
+import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
+import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
+import dev.kyralabs.pingogram.feature.chat.ui.attach.ReplyHandoff
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
+
+/**
+ * How the composer's text goes along with what the attach menu sends, as its caption (`REQUIREMENTS.md` FR-C5):
+ * [ChatComposer]. It stays the chat's draft until Telegram took the message ([onCaptionSent]), so it is never lost.
+ */
+internal interface CaptionHandoff : ReplyHandoff {
+    /** The attach preview's caption. */
+    val caption: ComposerText
+
+    /** The attach preview opened from the composer: its text becomes the [caption], unless it is too long for one. */
+    fun lendText()
+
+    /**
+     * The attach preview closed without sending: the [caption], as it is by then, is the composer's text again. One
+     * that the composer lent nothing to (files shared from another app) goes with the preview.
+     */
+    fun returnText()
+
+    /** Takes the [caption] to send it with the preview, before the reply is taken. */
+    fun takeCaption(): SentCaption
+
+    /** Takes the field's text to send it as a GIF's caption; null while editing or when it is only white space. */
+    fun takeText(): SentCaption?
+
+    /** Telegram took the message with [sent], which is the chat's draft no longer. */
+    fun onCaptionSent(sent: SentCaption)
+
+    /** Telegram refused the message with [sent], which returns to the field unless that holds something new. */
+    fun restoreCaption(sent: SentCaption)
+}
+
+/**
+ * A caption on its way: its text ([content]), what the field held [beside] it, and the draft that keeps both
+ * until Telegram took the message ([draft]).
+ */
+internal class SentCaption(
+    val content: FormattedText,
+    val beside: FormattedText,
+    val draft: ComposerDraft,
+) {
+    /** The composer's text as it was before the caption was taken. */
+    val text: FormattedText get() = beside.joinedBy(content)
+}
+
+/**
+ * What comes of a message sent from the attach menu once its conversation was left, its composer gone with it: only
+ * the chat's draft in [drafts] is there for its caption. A topic has none. [onError] says what Telegram refused.
+ */
+internal class AfterLeaving(
+    private val chatId: Long,
+    private val drafts: Flow<ChatDraft?>,
+    private val messages: MessageRepository,
+    private val onError: (DomainError) -> Unit,
+) {
+    /** Telegram took the message with [sent]: its draft goes, but for what the field held beside the caption. */
+    suspend fun onSent(sent: SentCaption) {
+        val draft = drafts.firstOrNull().toComposerDraft()
+        if (draft.isEmpty || draft.echoKey != sent.draft.echoKey) return
+        messages.setDraft(chatId, sent.beside, replyTo = null, draft.linkPreview?.forText(sent.beside.text))
+    }
+
+    /** Telegram refused the message, which replied to [replyTo]: [sent] is in the chat's draft, unless another is. */
+    suspend fun onRefused(
+        error: DomainError,
+        sent: SentCaption?,
+        replyTo: ReplyTarget?,
+    ) {
+        onError(error)
+        val hasRoom = drafts.map { it == null }.firstOrNull() == true
+        if (hasRoom && sent != null && sent.content.text.isNotBlank()) messages.setDraft(chatId, sent.text, replyTo)
+    }
+}
+
+/** This text and [next] after it, on a line of its own; the other one alone where one is empty. */
+internal fun FormattedText.joinedBy(next: FormattedText): FormattedText =
+    when {
+        text.isEmpty() -> next
+        next.text.isEmpty() -> this
+        else -> followedBy(next)
+    }
+
+/** A draft as the composer compares it: the text with its formatting, its reply and its link preview's options. */
+internal data class ComposerDraft(
+    val text: FormattedText,
+    val replyTo: ReplyTarget?,
+    val linkPreview: LinkPreviewOptions? = null,
+) {
+    val isEmpty: Boolean get() = text.text.isEmpty() && replyTo == null
+
+    /**
+     * How its echo is recognized: the trimmed text (TDLib may trim a draft) and the replied message, not the
+     * quote, which TDLib may give back in another form.
+     */
+    val echoKey: EchoKey get() = EchoKey(text.text.trim(), replyTo?.messageId, replyTo?.chatId)
+
+    companion object {
+        val Empty = ComposerDraft(FormattedText.Empty, replyTo = null)
+    }
+}
+
+/** The chat's draft as the composer compares it; empty for none, or for a recording another app left there. */
+internal fun ChatDraft?.toComposerDraft(): ComposerDraft {
+    val content = this?.content as? DraftContent.Text
+    return ComposerDraft(content?.text ?: FormattedText.Empty, this?.replyTo, content?.linkPreviewOptions)
+}
+
+/** What recognizes a draft's echo ([ComposerDraft.echoKey]). */
+internal data class EchoKey(
+    val text: String,
+    val replyToMessageId: Long?,
+    val replyChatId: Long?,
+)
