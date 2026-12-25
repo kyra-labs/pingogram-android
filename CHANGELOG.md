@@ -40,6 +40,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   buttons, as search bots send. If the actions menu has no room for all of them, "All buttons" lists every one.
 - Sheets, such as Send location or a message's menu, no longer jump up and back down when they open while the keyboard
   is showing.
+- A chat no longer keeps loading forever when you open it or come back to it after a while, from another app or another
+  chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
 
 ## [2.9.0] - 2026-12-25
 

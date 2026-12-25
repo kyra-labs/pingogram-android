@@ -614,6 +614,7 @@ private fun MessageList(
             }
         }
     }
+    KeepPlaceInNewItems(content.items, leadingEntries, listState)
     FollowListAnchor(content, listState, jumpState, leadingEntries)
     FollowNewestMessage(
         newestKey = content.items.firstOrNull()?.key,

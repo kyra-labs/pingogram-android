@@ -3,10 +3,13 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
@@ -16,6 +19,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -84,6 +88,22 @@ class ChatPagesOnScreenTest : ChatViewModelHarness() {
         assertLoadedBeyond(FAR_BACK)
     }
 
+    @Test
+    fun `messages that went from memory load again without moving, also from deep in a long history`() {
+        open(at = FAR_BACK)
+        // The user paged through a long history: the message on screen is far from both ends of it.
+        composeRule.runOnIdle { put(FAR_BACK - 25..FAR_BACK + MOST_LOADED - 26, loaded.windowId) }
+        settle()
+        scrollBy(SCROLLED)
+        val before = boundsOf(FAR_BACK)
+
+        composeRule.runOnIdle { messages.setHistory(PRIVATE_CHAT, history(reachedStart = false)) }
+        settle()
+
+        assertEquals(before, boundsOf(FAR_BACK))
+        assertTrue("Loaded: $loadedIds", FAR_BACK in loadedIds && loadedIds.last < FAR_BACK + MOST_LOADED - 26)
+    }
+
     /** Opens the chat at message [at], or at its newest one. */
     private fun open(at: Long? = null): ChatViewModel {
         chats.setChats(chat())
@@ -99,7 +119,7 @@ class ChatPagesOnScreenTest : ChatViewModelHarness() {
             val last = if (emptyPages-- > 0) ids.last else ids.last + PAGE
             put(maxOf(ids.first, last - MOST_LOADED + 1)..last, loaded.windowId)
         }
-        val viewModel = with(testScope) { viewModel(messageId = at) }
+        val viewModel = with(testScope) { viewModel(messageId = at).also { send(it, ChatEvent.Started) } }
         composeRule.setContent {
             val state by viewModel.uiState.collectAsState()
             PingogramTheme(dynamicColor = false) {
@@ -141,9 +161,18 @@ class ChatPagesOnScreenTest : ChatViewModelHarness() {
         } while (loadId != before)
     }
 
+    /** Scrolls the list by [pixels] towards the older messages, so no entry starts at the edge of the screen. */
+    private fun scrollBy(pixels: Float) {
+        val list = composeRule.onNodeWithTag(MESSAGE_LIST_TEST_TAG)
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -pixels) }
+        settle()
+    }
+
+    private fun boundsOf(id: Long) = composeRule.onNodeWithText("Message $id", useUnmergedTree = true).getBoundsInRoot()
+
     /** The list shows message [id] about where a jump puts it: the middle of the screen. */
     private fun assertCentred(id: Long) {
-        val bounds = composeRule.onNodeWithText("Message $id", useUnmergedTree = true).getBoundsInRoot()
+        val bounds = boundsOf(id)
         val middle = composeRule.onRoot().getBoundsInRoot().let { (it.top + it.bottom) / 2 }
         assertTrue("Message $id is at $bounds", bounds.top > middle / 2 && bounds.bottom < middle * 1.5f)
     }
@@ -159,5 +188,6 @@ class ChatPagesOnScreenTest : ChatViewModelHarness() {
         const val PAGE = 50
         const val MOST_LOADED = 300
         const val EMPTY_PAGES = 6
+        const val SCROLLED = 37f
     }
 }

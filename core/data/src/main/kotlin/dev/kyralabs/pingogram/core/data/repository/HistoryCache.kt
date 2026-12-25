@@ -21,7 +21,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
 import org.drinkless.tdlib.TdApi
 
-/** Windows kept at most, unless more chats are observed (`docs/PERFORMANCE.md` §3: an LRU of 3 chats). */
+/** Windows kept at most, unless more are observed or loading (`docs/PERFORMANCE.md` §3: an LRU of 3 chats). */
 private const val MAX_WINDOWS = 3
 
 /**
@@ -32,12 +32,12 @@ internal const val MAX_WINDOW_MESSAGES = 300
 
 /**
  * The state of [TdlibMessageRepository]: a [HistoryWindow] per history ([HistoryKey]: a chat, or one of its forum
- * topics or message threads), for the histories being observed, which are never evicted, and for the most recently
- * used others, up to [MAX_WINDOWS] windows in all; [clock] counts the uses. Updates of chats without a window are
- * ignored: their history is loaded when someone looks at it again. An update of a chat applies to each of its windows;
- * a new message joins only those of the topic it is in ([HistoryKey.holds]). `updatePoll` names no chat: the poll it
- * carries replaces the poll of every message that shows it, in every window, as a poll can be in several messages
- * (forwarded, in other chats).
+ * topics or message threads), for the histories being observed or loaded, which are never evicted, and for the most
+ * recently used others, up to [MAX_WINDOWS] windows in all; [clock] counts the uses. Updates of chats without a window
+ * are ignored: their history is loaded when someone looks at it again. An update of a chat applies to each of its
+ * windows; a new message joins only those of the topic it is in ([HistoryKey.holds]). `updatePoll` names no chat: the
+ * poll it carries replaces the poll of every message that shows it, in every window, as a poll can be in several
+ * messages (forwarded, in other chats).
  */
 internal data class HistoryCache(
     val windows: PersistentMap<HistoryKey, HistoryWindow> = persistentMapOf(),
@@ -77,7 +77,7 @@ internal data class HistoryCache(
 
     /**
      * Load [loadId] of [key] ends with [page], null if it failed. Ignored if the window is not the one the load
-     * started for: evicted, or TDLib closed, in between.
+     * started for: TDLib closed in between.
      */
     fun finishingLoad(
         key: HistoryKey,
@@ -85,8 +85,8 @@ internal data class HistoryCache(
         page: HistoryPage?,
     ) = changing(key) { window -> if (window.loadId == loadId) window.finishingLoad(page) else window }
 
-    /** Only the windows someone observes. */
-    fun trimmed() = copy(windows = windows.filterValues { it.collectors > 0 }.toPersistentMap())
+    /** Only the windows someone observes, or waits for ([HistoryWindow.isInUse]). */
+    fun trimmed() = copy(windows = windows.filterValues { it.isInUse }.toPersistentMap())
 
     /**
      * Keeps [message], fetched as the message a message of [chatId] replies to, with that chat's windows, if it has
@@ -124,13 +124,13 @@ internal data class HistoryCache(
         return if (changed === window) this else copy(windows = windows.putting(key, changed))
     }
 
-    /** Drops the least recently used windows nobody observes while there are more than [MAX_WINDOWS]. */
+    /** Drops the least recently used windows that are not in use while there are more than [MAX_WINDOWS]. */
     private fun evicting(): HistoryCache {
         val excess = windows.size - MAX_WINDOWS
         if (excess <= 0) return this
         val evicted =
             windows.entries
-                .filter { it.value.collectors == 0 }
+                .filterNot { it.value.isInUse }
                 .sortedBy { it.value.lastUsed }
                 .take(excess)
         return copy(windows = evicted.fold(windows) { remaining, (key) -> remaining.removing(key) })
@@ -197,6 +197,9 @@ internal data class HistoryWindow(
     val lastLoadId: Long = 0,
 ) {
     val history get() = ChatHistory(messages, reachedStart, reachedEnd, windowId, lastLoadId)
+
+    /** Someone observes the window, or waits for its load, whose page it must still be there for. */
+    val isInUse get() = collectors > 0 || loadId != null
 
     /** Applies [change], from one of the chat's updates, for this window ([HistoryChange.within]). */
     fun applying(change: HistoryChange): HistoryWindow {

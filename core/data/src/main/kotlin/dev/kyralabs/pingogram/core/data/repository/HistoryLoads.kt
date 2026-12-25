@@ -43,9 +43,10 @@ internal class HistoryLoads(
 
     /**
      * Runs load [key] once for every caller that asks while it runs or waits, after the other loads of its history,
-     * merging the page [fetch] answers for the window: null when there is nothing to load. Nothing if the window is
-     * evicted at once (while three other chats are observed). A caller that leaves as the last one stops the load while
-     * it waits; a [cancellable] one also while it runs, if no other caller has joined it.
+     * merging the page [fetch] answers for the window: null when there is nothing to load. The window stays in memory
+     * until the load ends, whatever else is observed, so a success means that it has the page; nobody observing it, it
+     * can go after that. A caller that leaves as the last one stops the load while it waits; a [cancellable] one also
+     * while it runs, if no other caller has joined it.
      */
     suspend fun load(
         key: LoadKey,
@@ -121,6 +122,7 @@ internal class HistoryLoads(
     ): Outcome<Unit> {
         val loadId = loadIds.incrementAndGet()
         store.update { cache -> cache.startingLoad(history, loadId) }
+        // Gone only if TDLib closed in between.
         val window =
             store.state.value.windows[history]
                 ?.takeIf { it.loadId == loadId }

@@ -320,6 +320,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Never keep more than the visible chat's messages in memory; evict other chats' message
   caches with an LRU of 3 chats; `onTrimMemory` (`PingogramApplication`, from `TRIM_MEMORY_UI_HIDDEN` on: the running
   levels are deprecated since Android 14 and no longer sent) drops the history of every chat no screen observes.
+  A history that loads stays until its load ends. TDLib also unloads the messages of a chat 60 s after it was closed
+  (`message_unload_delay`), all but the newest ones. A conversation that comes back on screen without the messages its
+  list was at loads a page around them first, as when it opens there, and shows the old ones until it has it
+  (`ShownMessages`).
   From the same level the in-memory picture caches shrink (`core:ui`'s `trimWhenUiHidden`, which each cache made on
   demand registers as it is made, so none is made only to be trimmed): Coil's memory cache and the animated stickers'
   decoded animations and first frames keep their most recently used quarter, so the screen last shown comes back at

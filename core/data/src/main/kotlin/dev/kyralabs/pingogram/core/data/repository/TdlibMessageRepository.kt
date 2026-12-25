@@ -43,8 +43,8 @@ import kotlin.reflect.KClass
 /**
  * [MessageRepository] on TDLib's chat history. Each history someone observes, or loaded recently (a chat's, or one of
  * its forum topics' or message threads', [HistoryKey]), has a window of loaded messages ([HistoryCache]) that TDLib's
- * updates keep current; [history] counts its collectors, so observed windows are
- * never evicted, and [trimMemory] drops the others.
+ * updates keep current; [history] counts its collectors, so observed windows are never evicted, nor are those that
+ * load, and [trimMemory] drops the others.
  *
  * Loads ask TDLib for a page ([HistoryPages]) as `docs/PERFORMANCE.md` §3 says: first only what TDLib has locally,
  * then, when that is not enough, from the server. [loadOlder] asks for the page before the oldest loaded message,
