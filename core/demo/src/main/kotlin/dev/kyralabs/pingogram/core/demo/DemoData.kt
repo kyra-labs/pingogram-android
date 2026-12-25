@@ -62,6 +62,7 @@ internal class DemoData(
         supergroup(PHOTO_WALKS).apply {
             status = TdApi.ChatMemberStatusLeft()
             memberCount = PHOTO_WALKS_MEMBERS.size
+            isSlowModeEnabled = true
         }
 
     /** The forum's topics: General, and two that people made. */
@@ -360,6 +361,7 @@ internal class DemoData(
             canGetMembers = true
             isAllHistoryAvailable = true
             linkedChatId = if (supergroupId == DISCUSSION) CHANNEL_CHAT else 0
+            slowModeDelay = if (supergroupId == PHOTO_WALKS) PHOTO_WALKS_SLOW_MODE else 0
             botCommands = emptyArray()
         }
 
@@ -814,6 +816,9 @@ internal class DemoData(
         const val NEWS = 300_004L
         const val PHOTO_WALKS = 300_005L
         val PHOTO_WALKS_MEMBERS = listOf(CHLOE, ADA, DEV)
+
+        /** The seconds between two messages of a member there: the demo's group with slow mode. */
+        const val PHOTO_WALKS_SLOW_MODE = 30
         const val NEWS_USERNAME = "sample_news"
         const val NEWS_SUBSCRIBERS = 2_400
 

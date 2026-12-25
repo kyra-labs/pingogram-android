@@ -31,7 +31,7 @@ internal class DemoGroups : DemoArea {
             }
 
             is TdApi.GetSupergroupFullInfo -> {
-                groups.supergroupFullInfo[function.supergroupId]?.let(::ok) ?: notFound()
+                groups.fullInfo(function.supergroupId)?.let(::ok) ?: notFound()
             }
 
             is TdApi.GetSupergroupMembers -> {
