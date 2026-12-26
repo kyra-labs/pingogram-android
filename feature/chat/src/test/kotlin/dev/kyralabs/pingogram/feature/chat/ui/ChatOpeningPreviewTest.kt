@@ -91,12 +91,13 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
     }
 
     private fun tdMessage(id: Long) =
-        TdApiFixtures.message(
-            id = id,
-            chatId = PRIVATE_CHAT,
-            content = TdApiFixtures.messageText("Message $id"),
-            containsUnreadMention = id == NEWEST - 1,
-        ).apply { if (id == NEWEST - 2) unreadReactions = arrayOf(TdApi.UnreadReaction()) }
+        TdApiFixtures
+            .message(
+                id = id,
+                chatId = PRIVATE_CHAT,
+                content = TdApiFixtures.messageText("Message $id"),
+                containsUnreadMention = id == NEWEST - 1,
+            ).apply { if (id == NEWEST - 2) unreadReactions = arrayOf(TdApi.UnreadReaction()) }
 
     private fun open(
         at: Long? = null,

@@ -255,7 +255,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   missing is older. They do not count as read, as reading the newest message reads all before it. The answer takes an
   untouched list to its place in one step. Once the user touched it (a tap, a scroll, the keyboard, text, TalkBack's
   focus in the list), it stays, the page around the place is dropped, and older pages lead there. After a failure they
-  stay, with "Try again" above them. A thread has nothing on the device, so its loading sign stays.
+  stay, with "Try again" above them. A thread has nothing on the device, and a topic whose last message as the app
+  knows it is newer than those shows none either, so their loading sign stays.
 - When TDLib missed more messages of a group or channel than it catches up on, it says that the chat has no last message
   (`updateChatLastMessage` without one) and then sends only the newest one. The loaded histories of the chat, its topics
   and its threads then no longer reach the end (`HistoryChange.LastMessage`), so that message does not join old ones as

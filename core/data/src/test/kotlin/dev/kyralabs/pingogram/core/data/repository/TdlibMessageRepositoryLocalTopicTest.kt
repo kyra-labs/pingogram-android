@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.message
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messages
 import dev.kyralabs.pingogram.core.testing.inTopic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -314,6 +315,22 @@ class TdlibMessageRepositoryLocalTopicTest {
             val history = repository.snapshot()
             assertTrue(496L in history.ids && history.ids.first() > 500)
             history.assertWithoutGaps()
+        }
+
+    @Test
+    fun `while the server takes long, the newest messages show unless the device is behind`() =
+        runTest {
+            for ((knownLast, shows) in listOf(500L to true, 600L to false)) {
+                serve(newest = 600, local = 300L..500L, caughtUpTo = 500)
+                client.on(TdApi.GetForumTopicHistory::class) { awaitCancellation() }
+                val repository = repositoryKnowing(last = knownLast)
+                backgroundScope.launch { repository.loadAround(FORUM, 100, FORUM_TOPIC) }
+                runCurrent()
+
+                assertEquals(shows, repository.previewNewest(FORUM, FORUM_TOPIC), "Known: $knownLast")
+
+                assertEquals(if (shows) 500L else null, repository.snapshot().ids.firstOrNull())
+            }
         }
 
     private companion object {

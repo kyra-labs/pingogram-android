@@ -44,8 +44,8 @@ internal class LocalTopicPages(
     }
 
     /**
-     * The newest messages of topic or chat [key], however few; none if the device is behind, and for a history without a
-     * local answer.
+     * The newest messages of topic or chat [key], however few; none if the device is behind, or TDLib has no local
+     * answer for the history.
      */
     suspend fun newestOnDevice(key: HistoryKey): List<Message> {
         val topic = key.topic as? MessageTopic.Forum
