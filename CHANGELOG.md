@@ -61,6 +61,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   again", which asks for the messages anew. Topics and comments do too.
 - A topic opened from a link or a notification no longer says "Chat not found" when no answer came in time. It says that
   there is no connection and offers "Try again".
+- A chat opened further back no longer skips messages when you reach the bottom before the next ones have loaded.
 
 ## [2.9.0] - 2026-12-25
 

@@ -23,12 +23,15 @@ import kotlinx.coroutines.flow.map
  * Reports whether [listState] shows its oldest entry, or one within [LOAD_MORE_THRESHOLD] of it
  * ([ChatEvent.NearOldestChanged]), and the same for its newest one ([ChatEvent.NearNewestChanged]): on every change,
  * read from the layout with the load that layout shows ([MessageJumpState.laidOutLoad]), so also after a page that
- * leaves the list as it was, and false for both once the list leaves the screen.
+ * leaves the list as it was, and false for both once the list leaves the screen. The newest one is reported anew as the
+ * history comes to reach the chat's end or no longer does ([reachedEnd]): a list that was there already then loads the
+ * messages that were missed after it.
  */
 @Composable
 internal fun ReportNearEnds(
     listState: LazyListState,
     jumpState: MessageJumpState,
+    reachedEnd: Boolean,
     onEvent: (ChatEvent) -> Unit,
 ) {
     val currentOnEvent by rememberUpdatedState(onEvent)
@@ -47,7 +50,7 @@ internal fun ReportNearEnds(
             currentOnEvent(ChatEvent.NearOldestChanged(false, jumpState.laidOutLoad))
         }
     }
-    LaunchedEffect(listState, jumpState) {
+    LaunchedEffect(listState, jumpState, reachedEnd) {
         try {
             snapshotFlow {
                 val layout = listState.layoutInfo
