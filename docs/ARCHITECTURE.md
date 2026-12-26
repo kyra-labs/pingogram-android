@@ -1883,8 +1883,12 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
 - What the attach menu holds unsent (the preview's copies, the poll's photo, the camera's file) is deleted once the user
   leaves the chat, not when Android destroys its screen in the background, which clears the view model too: the saved
   state brings it back (`SavedInBackground`: the state was taken since the screen last started). What comes back without
-  its copy (`AttachmentRepository.missing`) is dropped with a snackbar, and a preview with nothing left closes. A
-  `ChatPane`'s view model has no saved state across that, so its copies go.
+  its copy (`AttachmentRepository.missing`) is dropped with a snackbar, and a preview with nothing left closes.
+- One place, one saved state: `ChatPane`, and a conversation's topic tabs, keep the saved state of the one conversation
+  they show (`rememberKeptConversation`, `KeptConversationViewModel`; `docs/PERFORMANCE.md` §3), so it is there again
+  after process death and after the app lock or a page covered it. It is dropped, and the attach menu's files it names
+  deleted, once the place shows another conversation, once the user signed out or switched accounts, and where the chat
+  was locked, left or deleted meanwhile (`LeftConversationCheck`).
 - Picked photos (Edit profile, a new group or channel, a group's or channel's info): `core:domain`'s
   `PickedPhotoRepository` (`AndroidPickedPhotoRepository`, `core:data`) is the one place that prepares them, as picked
   photos are prepared for sending (`AttachmentPreparer`: copied into `uploads/`, decoded and written anew as an
