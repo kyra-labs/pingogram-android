@@ -27,6 +27,23 @@ internal fun mediaDisplaySize(
 }
 
 /**
+ * How tall, in pixels, a photo or video of [width] × [height] (any unit) is shown in a box [boxWidth] pixels wide: as
+ * its aspect ratio makes it, within [minSize] (or [maxHeight] if smaller) and [maxHeight]; as tall as wide, within
+ * [maxHeight], without a known size. [mediaDisplaySize] in pixels, for the width a layout really gives.
+ */
+internal fun mediaDisplayHeight(
+    width: Int,
+    height: Int,
+    boxWidth: Int,
+    maxHeight: Int,
+    minSize: Int,
+): Int {
+    if (width <= 0 || height <= 0) return minOf(boxWidth, maxHeight)
+    val fullHeight = (boxWidth.toLong() * height + width / 2) / width
+    return fullHeight.coerceIn(minOf(minSize, maxHeight).toLong(), maxHeight.toLong()).toInt()
+}
+
+/**
  * [width] × [height] (any unit) scaled to fit a square of [side], keeping the aspect ratio; the whole square without a
  * known size. Stickers keep their shape this way.
  */

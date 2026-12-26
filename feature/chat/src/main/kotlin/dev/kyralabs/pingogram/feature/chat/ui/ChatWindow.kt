@@ -29,8 +29,9 @@ import kotlinx.coroutines.launch
  *   ([MessageRepository.loadAround], [MessageRepository.loadNewest]); nothing loads when the history in memory holds
  *   them. Until then [WindowState.shown] is null, so the conversation never shows the newest messages first and then
  *   jumps. After process death ([KEY_ANCHOR] saved) it opens around the newest message the list last showed
- *   ([KEY_SHOWN_MESSAGE]), without highlight. Where the user left it, that message is at the bottom, as they left it.
- *   The unread divider is fixed first ([KEY_UNREAD_AFTER]), where it stays while the screen lives.
+ *   ([KEY_SHOWN_MESSAGE]), without highlight. Where the user left it, that message is at the bottom, scrolled as far as
+ *   they left it ([ListPlace]). The unread divider is fixed first ([KEY_UNREAD_AFTER]), where it stays while the screen
+ *   lives.
  * - **Paging**: older pages load for as long as the screen reports that the oldest message is near
  *   ([onNearOldestChanged]), one at a time, until the start; newer ones while the newest loaded message is near
  *   ([onNearNewestChanged]) and the history does not reach the chat's newest message. After a page the next one waits
@@ -112,9 +113,9 @@ internal class ChatWindow(
                 // one.
                 jump?.join()
                 if (mutableState.value.shown != null) return@launch
-                val restored = savedState.get<Long>(KEY_SHOWN_MESSAGE)?.takeIf { KEY_ANCHOR in savedState }
-                // Left at the newest message, it opens at the newest message, whatever came since.
-                val left = place.left?.takeIf { it < (chat.lastMessage?.id ?: Long.MAX_VALUE) }
+                val restored = place.restored?.takeIf { KEY_ANCHOR in savedState }
+                // Left at the very bottom, it opens at the newest message, whatever came since.
+                val left = place.left?.takeIf { it.isAbove(chat.lastMessage?.id ?: Long.MAX_VALUE) }
                 val target = openTarget(restored, initialMessageId, unreadAfter, left)
                 val result = repository.loadFor(chatId, target, unreadAfter)
                 // A found message that is gone says so; one the list showed before process death does not.
@@ -308,6 +309,9 @@ internal class ChatWindow(
 
         /** The newest message the list showed, which the conversation opens around after process death. */
         const val KEY_SHOWN_MESSAGE = "chat.shownMessage"
+
+        /** How far that message was scrolled, and its height ([EntryScroll]). */
+        const val KEY_SHOWN_SCROLL = "chat.shownScroll"
     }
 }
 
@@ -400,22 +404,30 @@ internal class ShownWindow(
 /** The last message read when the chat is first shown, if anything is unread; else [NO_UNREAD_DIVIDER]. */
 private fun Chat.unreadAfterId(): Long = if (unreadCount > 0) lastReadInboxMessageId else NO_UNREAD_DIVIDER
 
+/** The place is above the bottom of a chat whose newest message is [newestId]. */
+private fun ListPlace.isAbove(newestId: Long): Boolean =
+    !atEnd && (messageId < newestId || (messageId == newestId && scroll.below != 0))
+
+/** The place as the target of an anchor. */
+private val ListPlace.target: AnchorTarget
+    get() = AnchorTarget.Message(messageId, highlight = false, atBottom = true, scroll = scroll)
+
 /**
  * Where the conversation opens: around the newest message the list showed before process death ([restored]), the
  * message search found ([initialMessageId]), the unread divider, the newest message the list showed when the user left
  * the conversation ([left]), or the newest message.
  */
 private fun openTarget(
-    restored: Long?,
+    restored: ListPlace?,
     initialMessageId: Long?,
     unreadAfter: Long,
-    left: Long?,
+    left: ListPlace?,
 ): AnchorTarget =
     when {
-        restored != null -> AnchorTarget.Message(restored, highlight = false, atBottom = true)
+        restored != null -> restored.target
         initialMessageId != null -> AnchorTarget.Message(initialMessageId)
         unreadAfter != NO_UNREAD_DIVIDER && unreadAfter > 0 -> AnchorTarget.Unread
-        left != null -> AnchorTarget.Message(left, highlight = false, atBottom = true)
+        left != null -> left.target
         else -> AnchorTarget.Newest
     }
 

@@ -57,12 +57,47 @@ class MediaSizeTest {
     }
 
     @Test
+    fun `the height follows the width the box really has`() {
+        assertEquals(806, height(500, 500, boxWidth = 806))
+        assertEquals(453, height(1280, 720, boxWidth = 806))
+        assertEquals(522, height(1280, 720, boxWidth = 928))
+        assertEquals(540, height(1280, 720, boxWidth = 960))
+    }
+
+    @Test
+    fun `the height in a narrower box keeps the minimum and the maximum`() {
+        assertEquals(1080, height(720, 1280, boxWidth = 806))
+        assertEquals(1080, height(400, 4000, boxWidth = 806))
+        assertEquals(360, height(4000, 400, boxWidth = 806))
+        assertEquals(300, mediaDisplayHeight(4000, 400, boxWidth = 806, maxHeight = 300, minSize = 360))
+    }
+
+    @Test
+    fun `without a known size the box is as tall as wide, within the maximum`() {
+        assertEquals(806, height(0, 0, boxWidth = 806))
+        assertEquals(806, height(1280, 0, boxWidth = 806))
+        assertEquals(1080, height(0, 0, boxWidth = 1200))
+    }
+
+    @Test
+    fun `sizes too large for an int do not overflow`() {
+        assertEquals(1080, height(1, Int.MAX_VALUE, boxWidth = 806))
+        assertEquals(360, height(Int.MAX_VALUE, 1, boxWidth = 806))
+    }
+
+    @Test
     fun `stickers fit in their square keeping their shape`() {
         assertEquals(DpSize(160.dp, 160.dp), fitInSquare(512, 512, 160.dp))
         assertEquals(DpSize(160.dp, 80.dp), fitInSquare(512, 256, 160.dp))
         assertEquals(DpSize(80.dp, 160.dp), fitInSquare(256, 512, 160.dp))
         assertEquals(DpSize(160.dp, 160.dp), fitInSquare(0, 0, 160.dp))
     }
+
+    private fun height(
+        width: Int,
+        height: Int,
+        boxWidth: Int,
+    ) = mediaDisplayHeight(width, height, boxWidth, maxHeight = 1080, minSize = 360)
 
     private fun size(
         type: String,
