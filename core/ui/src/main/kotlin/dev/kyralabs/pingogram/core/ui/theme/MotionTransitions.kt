@@ -5,13 +5,11 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MotionScheme
@@ -47,22 +45,6 @@ fun shrinkOutVertically(
         if (fast) motionScheme.fastSpatialSpec() else motionScheme.defaultSpatialSpec(),
         shrinkTowards = shrinkTowards,
     ) + fadeOut(motionScheme.fastEffectsSpec())
-
-/** [growInVertically] across: the width grows from [expandFrom] on the default spatial spring, with a fade in. */
-fun growInHorizontally(
-    motionScheme: MotionScheme,
-    expandFrom: Alignment.Horizontal = Alignment.Start,
-): EnterTransition =
-    expandHorizontally(motionScheme.defaultSpatialSpec(), expandFrom = expandFrom) +
-        fadeIn(motionScheme.defaultEffectsSpec())
-
-/** [growInHorizontally]'s way out: the width shrinks on the default spatial spring, with a fast fade out. */
-fun shrinkOutHorizontally(
-    motionScheme: MotionScheme,
-    shrinkTowards: Alignment.Horizontal = Alignment.Start,
-): ExitTransition =
-    shrinkHorizontally(motionScheme.defaultSpatialSpec(), shrinkTowards = shrinkTowards) +
-        fadeOut(motionScheme.fastEffectsSpec())
 
 /**
  * A small element that appears in place (a check, a dot, a badge): it scales up from [initialScale] on the
