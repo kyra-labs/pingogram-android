@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import dev.kyralabs.pingogram.core.domain.model.FileState
@@ -174,6 +175,26 @@ class PinnedPageListTest {
             events.filterIsInstance<PinnedPageEvent.Menu>(),
         )
         assertTrue(events.none { it is PinnedPageEvent.Jump })
+    }
+
+    @Test
+    fun `a long press tells the menu which part of the page shows the pins, below its top bar`() {
+        val lift = MessageLiftState()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(state = PinnedPagePreviewData.content, onEvent = {}, onBack = {}, lift = lift)
+            }
+        }
+
+        composeRule
+            .onNodeWithText("Release notes", substring = true, useUnmergedTree = true)
+            .performTouchInput { longClick() }
+
+        val viewport = checkNotNull(lift.anchor?.viewport)
+        val back = composeRule.onNodeWithContentDescription("Back to chat").fetchSemanticsNode().boundsInWindow
+        val page = composeRule.onRoot().fetchSemanticsNode().boundsInWindow
+        assertTrue("$viewport below $back", viewport.top >= back.bottom)
+        assertEquals("$viewport down to the end of $page", page.bottom, viewport.bottom, 1f)
     }
 
     @Test

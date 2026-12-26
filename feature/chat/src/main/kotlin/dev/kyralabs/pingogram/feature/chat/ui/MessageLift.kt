@@ -25,13 +25,18 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 
-/** Where the row of long-pressed message [messageId] was in the window ([bounds]) when its actions were asked for. */
+/**
+ * Where the row of long-pressed message [messageId] was in the window ([bounds]) when its actions were asked for, how
+ * far down it was pressed ([pressedAt], null for a key), and where its list shows messages ([viewport]).
+ */
 @Immutable
 internal data class LiftAnchor(
     val messageId: Long,
     val bounds: Rect,
     /** Whether the privacy screen hides the message now, read as its row's changes; nothing hidden by default. */
     val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
+    val pressedAt: Float? = null,
+    val viewport: Rect? = null,
 )
 
 /**
@@ -74,22 +79,28 @@ internal class MessageLiftState(
     var takesFocus: Boolean = false
         private set
 
+    /** Where the list shows its messages, for the menu of one taller than that ([liftViewport]); null for nowhere. */
+    var viewport: (() -> Rect?)? = null
+
     /** Gives the focus back to the message whose key opened the menu, once the menu is gone ([clear]). */
     private var returnFocus: (() -> Unit)? = null
 
     /**
-     * Lifts message [messageId] from [bounds], its row in the window, where the floating menu suits the window. A key
-     * or a mouse asked for it if [takesFocus]; [returnFocus], where a key did, gives the focus back to the message. Its
+     * Lifts message [messageId] from its [row] in the window, where the floating menu suits the window. A key or a
+     * mouse asked for it if [takesFocus]; [returnFocus], where a key did, gives the focus back to the message. Its
      * copy stays hidden while its row's [privacy] says so (`REQUIREMENTS.md` FR-X25).
      */
     fun lift(
         messageId: Long,
-        bounds: Rect?,
+        row: PressedRow?,
         takesFocus: Boolean = false,
         returnFocus: (() -> Unit)? = null,
         privacy: () -> PrivacyHiding = { PrivacyHiding.None },
     ) {
-        val lifted = bounds?.takeIf { canLift() }?.let { LiftAnchor(messageId, it, privacy) }
+        val lifted =
+            row?.takeIf { canLift() }?.let {
+                LiftAnchor(messageId, it.bounds, privacy, pressedAt = it.at, viewport = viewport?.invoke())
+            }
         anchor = lifted
         this.takesFocus = lifted != null && takesFocus
         this.returnFocus = returnFocus.takeIf { lifted != null }

@@ -31,12 +31,12 @@ import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 
 /**
  * Calls [onLongPress] once the pointer has stayed down, without moving beyond the touch slop, for the long-press
- * timeout, with where this element is in the window (unclipped, so a row half under the top bar keeps its full
- * height), and then consumes the rest of the gesture. It watches the pointer before the content does (the initial
- * pass), so it works over buttons, media and links, which then see the release consumed and take no tap; a scroll or a
- * swipe that starts first cancels it. A press that stops the list's fling only stops it, as in Telegram's apps: the
- * list's scrolling consumes such a press before its items see it, and it starts nothing here. A mouse's secondary
- * button (a right click) calls [onSecondaryClick] at once, the same way, and the content sees none of it
+ * timeout, with where this element is in the window (unclipped, so a row half under the top bar keeps its full height)
+ * and where it was pressed, and then consumes the rest of the gesture. It watches the pointer before the content does
+ * (the initial pass), so it works over buttons, media and links, which then see the release consumed and take no tap; a
+ * scroll or a swipe that starts first cancels it. A press that stops the list's fling only stops it, as in Telegram's
+ * apps: the list's scrolling consumes such a press before its items see it, and it starts nothing here. A mouse's
+ * secondary button (a right click) calls [onSecondaryClick] at once, the same way, and the content sees none of it
  * (`docs/DESIGN_SYSTEM.md` §9 "Keyboard & mouse"). A [Modifier.Node], so the element's place is read only when a long
  * press or a right click needs it, never while the list scrolls.
  *
@@ -46,15 +46,15 @@ import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
  * text, a bot's button) goes to it instead, with nothing dragged out.
  */
 internal fun Modifier.onLongPress(
-    onLongPress: (Rect) -> Unit,
-    onSecondaryClick: (Rect) -> Unit = onLongPress,
+    onLongPress: (PressedRow) -> Unit,
+    onSecondaryClick: (PressedRow) -> Unit = onLongPress,
     onDragOut: (() -> Boolean)? = null,
     onPressedPart: ((PressedPart) -> Unit)? = null,
 ): Modifier = this then LongPressElement(onLongPress, onSecondaryClick, onDragOut, onPressedPart)
 
 private class LongPressElement(
-    private val onLongPress: (Rect) -> Unit,
-    private val onSecondaryClick: (Rect) -> Unit,
+    private val onLongPress: (PressedRow) -> Unit,
+    private val onSecondaryClick: (PressedRow) -> Unit,
     private val onDragOut: (() -> Boolean)?,
     private val onPressedPart: ((PressedPart) -> Unit)?,
 ) : ModifierNodeElement<LongPressNode>() {
@@ -80,8 +80,8 @@ private class LongPressElement(
 }
 
 private class LongPressNode(
-    var onLongPress: (Rect) -> Unit,
-    var onSecondaryClick: (Rect) -> Unit,
+    var onLongPress: (PressedRow) -> Unit,
+    var onSecondaryClick: (PressedRow) -> Unit,
     var onDragOut: (() -> Boolean)?,
     var onPressedPart: ((PressedPart) -> Unit)?,
 ) : DelegatingNode() {
@@ -94,13 +94,13 @@ private class LongPressNode(
                     if (down.isConsumed) return@awaitEachGesture
                     if (currentEvent.buttons.isSecondaryPressed) {
                         down.consume()
-                        if (!pressedPart(down.position)) onSecondaryClick(windowBounds())
+                        if (!pressedPart(down.position)) onSecondaryClick(pressedRow(down.position))
                         consumeUntilUp()
                     } else if (awaitLongPress(down)) {
                         if (pressedPart(down.position)) {
                             consumeUntilUp()
                         } else {
-                            onLongPress(windowBounds())
+                            onLongPress(pressedRow(down.position))
                             consumeUntilUp(dragFrom = down.position, onDrag = onDragOut)
                         }
                     }
@@ -116,9 +116,10 @@ private class LongPressNode(
         return part != null
     }
 
-    private fun windowBounds(): Rect {
+    private fun pressedRow(position: Offset): PressedRow {
         val coordinates = requireLayoutCoordinates()
-        return Rect(coordinates.positionInWindow(), coordinates.size.toSize())
+        val bounds = Rect(coordinates.positionInWindow(), coordinates.size.toSize())
+        return PressedRow(bounds, at = coordinates.localToWindow(position).y)
     }
 }
 
@@ -165,7 +166,7 @@ internal class ActionsOpener(
     private val haptics: HapticFeedback,
     private val lift: MessageLiftState,
     private val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
-) : (Rect?) -> Unit {
+) : (PressedRow?) -> Unit {
     /**
      * A part with actions of its own the long press or the right click landed on: a link's menu opens at the link, and
      * a part without actions (a bot's button that opens no link) takes the press and does nothing. Null where [lift]
@@ -183,18 +184,18 @@ internal class ActionsOpener(
     }
 
     /** A right click: lifted as by a long press, the menu taking the focus. */
-    val onSecondaryClick: (Rect) -> Unit = { bounds -> open(bounds, takesFocus = true) }
+    val onSecondaryClick: (PressedRow) -> Unit = { row -> open(row, takesFocus = true) }
 
-    override fun invoke(bounds: Rect?) = open(bounds, takesFocus = false)
+    override fun invoke(row: PressedRow?) = open(row, takesFocus = false)
 
-    /** Opens the actions from [bounds]; the menu takes the focus if [takesFocus] and gives it back by [returnFocus]. */
+    /** Opens the actions from [row]; the menu takes the focus if [takesFocus] and gives it back by [returnFocus]. */
     fun open(
-        bounds: Rect?,
+        row: PressedRow?,
         takesFocus: Boolean,
         returnFocus: (() -> Unit)? = null,
     ) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        lift.lift(messageId, bounds, takesFocus, returnFocus, privacy)
+        lift.lift(messageId, row, takesFocus, returnFocus, privacy)
         onEvent(ChatEvent.ShowMessageActions(messageId))
     }
 }
