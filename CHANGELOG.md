@@ -50,6 +50,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   close a post's comments: the channel is where it was.
 - Very wide and very tall GIFs are no longer squeezed while they play in a chat: they are cut at the edges like their
   still picture.
+- Photos in long channel posts are sharp on tablets and in landscape; they were loaded too small for the wide
+  bubble there.
 
 ## [2.9.0] - 2026-12-25
 

@@ -607,6 +607,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   slider. Offline, the last network's rules stay. Stickers, avatars and thumbnails always download (a few KB each).
 - Image sizes: request the smallest TDLib `PhotoSize` ≥ the target view size; full size only in
   the viewer.
+  A photo whose box follows the bubble's width (a rich message's) is asked for at 320 dp where the box is no wider,
+  as a bubble's own media, and at the box's measured size where it is: once, after the first layout, never by
+  subcomposition, and in the first frame where the window is too narrow for a wider box (`filledMediaRequestSize`,
+  `EmbeddedMediaRequestTest`).
 - Prefetch only the next page of history and visible-row avatars; nothing speculative on mobile.
 - The media viewer downloads the shown item in full on any network: the user opened it. The item before and the
   one after download ahead only where the automatic download rules in effect allow their kind and size (a photo
