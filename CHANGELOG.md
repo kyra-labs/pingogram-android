@@ -9,6 +9,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
+  back. Before, the chat jumped to other lines or even other messages.
+
 ## [2.9.1] - 2026-12-26
 
 ### Added

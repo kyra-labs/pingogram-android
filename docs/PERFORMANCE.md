@@ -525,7 +525,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - A lazy list that opens away from its start (the conversation at the unread divider or at a found
   message) takes its position in its first measure (`requestScrollToItem` with a negative offset, from a
   layout modifier that knows the viewport, `anchorPlacement` in `feature:chat`), then corrects by the
-  entry's measured height: it never composes and measures the newest items first and then scrolls away.
+  entry's measured height: it never composes and measures the newest items first and then scrolls away. At a new
+  width (a rotation) it corrects the same way, before that frame is drawn (`keepPlaceAtNewWidth`).
 
 ## 5. Rendering
 
