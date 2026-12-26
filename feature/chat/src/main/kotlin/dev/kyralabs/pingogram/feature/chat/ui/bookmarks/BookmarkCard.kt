@@ -35,6 +35,8 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.heldPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyHeld
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -42,8 +44,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * avatar (`avatarSmall`, in its kind's shape) and name in `titleSmall`, when it was saved in `labelSmall`,
  * and "Remove bookmark" (`IconButtonDefaults.shapes()`); who sent the message in `labelLarge` `primary` over three
  * lines of it in `bodyMedium`; the note in `bodySmall` `onSurfaceVariant`; the tags as small pills with a dot of their
- * hue. A tap opens the message in its chat, a long press its bookmark's sheet ("Edit tags", [onEdit]); screen readers
- * hear the card as one item ("Open in chat" as its click) with "Edit tags" and "Remove bookmark" as its custom actions.
+ * hue. The privacy screen holds back the message's words and the note. A tap opens the message in its chat, a long
+ * press its bookmark's sheet ("Edit tags", [onEdit]); screen readers hear the card as one item ("Open in chat" as its
+ * click) with "Edit tags" and "Remove bookmark" as its custom actions.
  */
 @Composable
 internal fun BookmarkCard(
@@ -74,29 +77,38 @@ internal fun BookmarkCard(
                     style = MaterialTheme.typography.labelLarge.userContent,
                 )
             }
+            val textStyle = MaterialTheme.typography.bodyMedium.userContent
             Text(
                 text = item.text,
+                modifier = Modifier.privacyHeld(heldPrivacyCover(textStyle)),
                 maxLines = TEXT_LINES,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium.userContent,
+                style = textStyle,
             )
-            if (item.note.isNotEmpty()) {
-                Text(
-                    text = item.note,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
-                            .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = NOTE_LINES,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall.userContent,
-                )
-            }
+            if (item.note.isNotEmpty()) CardNote(item.note)
             if (item.tags.isNotEmpty()) TagPills(item)
         }
     }
+}
+
+/** The bookmark's note in `bodySmall` on `surfaceContainerHigh`; the privacy screen holds its words back. */
+@Composable
+private fun CardNote(note: String) {
+    val style = MaterialTheme.typography.bodySmall.userContent
+    Text(
+        text = note,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium)
+                .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small)
+                // Inside the padding: the note's own box stays.
+                .privacyHeld(heldPrivacyCover(style)),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = NOTE_LINES,
+        overflow = TextOverflow.Ellipsis,
+        style = style,
+    )
 }
 
 /** A tap opens, a long press edits; screen readers hear "Open in chat" with "Edit tags" and "Remove bookmark". */
