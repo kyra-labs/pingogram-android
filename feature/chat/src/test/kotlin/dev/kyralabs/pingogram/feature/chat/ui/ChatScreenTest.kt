@@ -263,7 +263,6 @@ class ChatScreenTest {
         state = longChat(unread = 0, extra = 5, reachedEnd = false)
         composeRule.waitForIdle()
 
-        // Above the jump button's room, where the page's first message may peek in; the list itself does not move.
         assertEquals(before, composeRule.onNodeWithContentDescription(NEWEST).getBoundsInRoot())
     }
 

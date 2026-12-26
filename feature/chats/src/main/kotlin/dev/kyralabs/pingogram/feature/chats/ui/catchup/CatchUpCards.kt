@@ -65,7 +65,8 @@ internal class CatchUpSources
 /**
  * Turns a chat and its history into a [CatchUpCard]: the newest [SHOWN_MESSAGES] unread incoming messages (up to
  * [EXPANDED_MESSAGES] once the earlier ones show), oldest first, each in one line with its sender in groups and its
- * time as the chat list words times; with nothing unread loaded, the last message.
+ * time as the chat list words times; with nothing unread loaded, the last message. The chat's last message is one of
+ * them also while the history does not reach it, as after messages of a group were missed.
  */
 internal class CatchUpCardMapper(
     private val clock: WallClock,
@@ -84,7 +85,7 @@ internal class CatchUpCardMapper(
         showsEarlier: Boolean,
     ): CatchUpCard {
         val time = formatter()
-        val incoming = history.messages.filter { !it.isOutgoing }
+        val incoming = newestMessages(chat, history).filter { !it.isOutgoing }
         val unread = incoming.filter { it.id > chat.lastReadInboxMessageId }.ifEmpty { incoming.take(1) }
         val shown = unread.take(if (showsEarlier) EXPANDED_MESSAGES else SHOWN_MESSAGES)
         val loading = history.messages.isEmpty() && !history.reachedStart
@@ -202,3 +203,12 @@ internal data class CatchUpGroups(
     val basicGroups: Map<Long, BasicGroup> = emptyMap(),
     val supergroups: Map<Long, Supergroup> = emptyMap(),
 )
+
+/** The loaded messages of [chat], newest first, after its last one while [history] does not reach it. */
+private fun newestMessages(
+    chat: Chat,
+    history: ChatHistory,
+): List<Message> {
+    val last = chat.lastMessage?.takeUnless { history.reachedEnd || history.messages.isEmpty() }
+    return if (last == null) history.messages else (listOf(last) + history.messages).distinctBy { it.id }
+}

@@ -180,9 +180,13 @@ internal data class HistoryKey(
  * the chat's updates keep them current like the [messages]. They go with the window.
  *
  * A window loaded around an older message ([HistoryPage.Kind.Replacing]) does not reach the newest message until newer
- * pages do: new messages stay out of it meanwhile, as messages between could be missing. [windowId] is the load that
- * last replaced loaded messages, 0 before any did ([ChatHistory.windowId]); [lastLoadId] the last load that ended with
- * a page ([ChatHistory.loadId]).
+ * pages do: new messages stay out of it meanwhile, as messages between could be missing. So does one that reached it
+ * once TDLib says that the chat has no last message ([HistoryChange.LastMessage]). [lostEnd] is true from then on,
+ * until the chat has one again: a window emptied meanwhile is that of a cleared chat, not of one whose newer messages
+ * are missing.
+ *
+ * [windowId] is the load that last replaced loaded messages, 0 before any did ([ChatHistory.windowId]); [lastLoadId]
+ * the last load that ended with a page ([ChatHistory.loadId]).
  */
 internal data class HistoryWindow(
     val messages: PersistentList<Message> = persistentListOf(),
@@ -195,6 +199,7 @@ internal data class HistoryWindow(
     val replied: PersistentMap<Long, Message> = persistentMapOf(),
     val windowId: Long = 0,
     val lastLoadId: Long = 0,
+    val lostEnd: Boolean = false,
 ) {
     val history get() = ChatHistory(messages, reachedStart, reachedEnd, windowId, lastLoadId)
 
@@ -221,11 +226,35 @@ internal data class HistoryWindow(
 
     private fun applyingNow(change: HistoryChange): HistoryWindow =
         when (change) {
-            is HistoryChange.Put -> putting(change.message, change.replacedId)
-            is HistoryChange.Edit -> editing(change.messageId, change.edit)
-            is HistoryChange.Remove -> removing(change.messageIds)
-            is HistoryChange.Unload -> unloading(change.messageIds)
-            is HistoryChange.ReplacePoll -> replacingPoll(change.poll)
+            is HistoryChange.Put -> {
+                putting(change.message, change.replacedId)
+            }
+
+            is HistoryChange.Edit -> {
+                editing(change.messageId, change.edit)
+            }
+
+            is HistoryChange.Remove -> {
+                removing(change.messageIds)
+            }
+
+            is HistoryChange.Unload -> {
+                unloading(change.messageIds)
+            }
+
+            is HistoryChange.ReplacePoll -> {
+                replacingPoll(change.poll)
+            }
+
+            // Newer messages than the loaded ones can be missing, which newer pages bring; with none loaded, the chat
+            // can no longer be said to have none.
+            is HistoryChange.LastMessage -> {
+                when {
+                    change.exists -> copy(lostEnd = false)
+                    messages.isEmpty() -> copy(reachedStart = false)
+                    else -> copy(reachedEnd = false, lostEnd = lostEnd || reachedEnd)
+                }
+            }
         }.applyingToReplied(change)
 
     /**
@@ -254,6 +283,10 @@ internal data class HistoryWindow(
 
                 is HistoryChange.ReplacePoll -> {
                     replied.replacingPoll(change.poll)
+                }
+
+                is HistoryChange.LastMessage -> {
+                    replied
                 }
             }
         return if (changed == replied) this else copy(replied = changed)
@@ -294,11 +327,17 @@ internal data class HistoryWindow(
         return if (replaced === messages) this else copy(messages = replaced)
     }
 
-    private fun removing(messageIds: Set<Long>): HistoryWindow =
-        when {
-            messages.none { it.id in messageIds } -> this
-            else -> copy(messages = messages.removingAll { it.id in messageIds })
+    private fun removing(messageIds: Set<Long>): HistoryWindow {
+        val left = messages.removingAll { it.id in messageIds }
+        return when {
+            left.size == messages.size -> this
+
+            left.isNotEmpty() -> copy(messages = left)
+
+            // A cleared chat is empty at once. With newer messages missing it is not: nothing is loaded of it any more.
+            else -> copy(messages = left, reachedStart = reachedStart && (reachedEnd || lostEnd), reachedEnd = true)
         }
+    }
 
     /**
      * TDLib unloaded [messageIds] from its memory (`updateDeleteMessages.from_cache`, sent for chats that are not
@@ -411,6 +450,16 @@ internal sealed interface HistoryChange {
         val messageIds: Set<Long>,
     ) : HistoryChange
 
+    /**
+     * The chat has a last message, or none ([exists], `updateChatLastMessage`). None says that newer messages can be
+     * missing: TDLib does not know the one before those it deletes next, or missed more messages of a group or channel
+     * than it catches up on (`updates.channelDifferenceTooLong`) and sends only the newest of them. That concerns the
+     * history of each of its topics and threads too, whose messages can be among them.
+     */
+    class LastMessage(
+        val exists: Boolean,
+    ) : HistoryChange
+
     /** [poll] changed (`updatePoll`): the messages that show it take it, whatever chat they are in. */
     class ReplacePoll(
         val poll: Poll,
@@ -431,6 +480,7 @@ private fun TdApi.Update.historyChatId(): Long? =
         is TdApi.UpdateMessageContentOpened -> chatId
         is TdApi.UpdateMessageMentionRead -> chatId
         is TdApi.UpdateDeleteMessages -> chatId
+        is TdApi.UpdateChatLastMessage -> chatId
         else -> null
     }
 
@@ -500,6 +550,10 @@ private fun TdApi.Update.toHistoryChange(): HistoryChange? =
         is TdApi.UpdateDeleteMessages -> {
             val ids = messageIds.toSet()
             if (fromCache) HistoryChange.Unload(ids) else HistoryChange.Remove(ids)
+        }
+
+        is TdApi.UpdateChatLastMessage -> {
+            HistoryChange.LastMessage(exists = lastMessage != null)
         }
 
         else -> {
