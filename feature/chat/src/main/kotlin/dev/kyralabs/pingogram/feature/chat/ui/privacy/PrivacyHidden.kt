@@ -39,58 +39,80 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.transcription.BubbleTranscript
 import kotlin.math.max
 
 /**
  * Whether the bubble around holds back its text and photos for the privacy screen (`REQUIREMENTS.md` FR-X25): its row
- * provides it; its text, link preview, media, rich blocks, poll and checklist read it. Not hidden by default, as in
- * previews and tests.
+ * provides it; its text, link preview, media and every kind of content with something to hide read it. Not hidden by
+ * default, as in previews and tests.
  */
 internal val LocalPrivacyHidden: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
 
-/** Whether the bubble shows what the privacy screen hides: text, a link preview, an album, or [isPrivate] content. */
+/**
+ * Whether the bubble shows what the privacy screen hides: text, a link preview, an album, or content that is
+ * somebody's words or names a person, a place or a file ([isPrivate]).
+ */
 internal val ChatItem.Bubble.hasPrivateContent: Boolean
-    get() = text.text.isNotEmpty() || linkPreview != null || album != null || content.isPrivate
+    get() = text.text.isNotEmpty() || linkPreview != null || album != null || content.isPrivate(transcript)
+
+/** Whether the first tap that shows the bubble sits on its covered parts, not on all of it: [playsByItself]. */
+internal val ChatItem.Bubble.revealsOnParts: Boolean
+    get() = content.playsByItself
 
 /**
- * Whether this content is words or pictures the privacy screen holds back by itself, without a caption. Every kind
- * says which it is, with no `else`: a new kind does not compile until it has decided.
+ * Whether this content is played with controls that must answer the first tap while it is hidden, so that it can be
+ * paused at once: a voice message and a song.
  */
-private val MessageContent.isPrivate: Boolean
-    get() =
-        when (this) {
-            is MessageContent.Photo,
-            is MessageContent.Video,
-            is MessageContent.Animation,
-            is MessageContent.PaidMedia,
-            is MessageContent.RichMessage,
-            is MessageContent.Poll,
-            is MessageContent.Checklist,
-            -> true
+private val MessageContent.playsByItself: Boolean
+    get() = this is MessageContent.VoiceNote || this is MessageContent.Audio
 
-            // Its words are the bubble's text.
-            is MessageContent.Text,
-            // Not held back.
-            is MessageContent.Sticker,
-            is MessageContent.VoiceNote,
-            is MessageContent.VideoNote,
-            is MessageContent.Audio,
-            is MessageContent.Document,
-            is MessageContent.Location,
-            is MessageContent.Venue,
-            is MessageContent.Contact,
-            is MessageContent.Dice,
-            is MessageContent.AnimatedEmoji,
-            is MessageContent.Game,
-            is MessageContent.Invoice,
-            is MessageContent.Story,
-            is MessageContent.Expired,
-            is MessageContent.Service,
-            is MessageContent.Giveaway,
-            is MessageContent.GiveawayWinners,
-            MessageContent.Unsupported,
-            -> false
-        }
+/**
+ * Whether this content, with its [transcript], is held back by the privacy screen by itself, without a caption. Every
+ * kind says which it is, with no `else`: a new kind does not compile until it has decided.
+ */
+private fun MessageContent.isPrivate(transcript: BubbleTranscript?): Boolean =
+    when (this) {
+        is MessageContent.Photo,
+        is MessageContent.Video,
+        is MessageContent.Animation,
+        is MessageContent.PaidMedia,
+        is MessageContent.RichMessage,
+        is MessageContent.Poll,
+        is MessageContent.Checklist,
+        // A person, a place, a file, a song and a picture.
+        is MessageContent.Contact,
+        is MessageContent.Venue,
+        is MessageContent.Location,
+        is MessageContent.Document,
+        is MessageContent.Audio,
+        is MessageContent.VideoNote,
+        // Channels' and winners' names.
+        is MessageContent.Giveaway,
+        is MessageContent.GiveawayWinners,
+        -> true
+
+        // Nothing to hide but the words heard in it.
+        is MessageContent.VoiceNote -> transcript is BubbleTranscript.Shown && transcript.text.isNotEmpty()
+
+        // Their title, unless there is none and the app's word for the kind stands in.
+        is MessageContent.Game -> title.isNotBlank()
+
+        is MessageContent.Invoice -> title.isNotBlank()
+
+        // Its words are the bubble's text.
+        is MessageContent.Text,
+        // No words, and nothing that names anybody.
+        is MessageContent.Sticker,
+        is MessageContent.Dice,
+        is MessageContent.AnimatedEmoji,
+        // The app's own words.
+        is MessageContent.Story,
+        is MessageContent.Expired,
+        is MessageContent.Service,
+        MessageContent.Unsupported,
+        -> false
+    }
 
 /**
  * Whether a bubble's row hides it now ([hidden]): while the privacy screen is on (`REQUIREMENTS.md` FR-X25), until
@@ -101,6 +123,7 @@ private val MessageContent.isPrivate: Boolean
 internal class PrivacyHiding(
     val hidden: Boolean,
     val tappable: Boolean,
+    val onParts: Boolean = false,
     val show: () -> Unit,
 ) {
     /** What screen readers hear of a hidden [bubble]: its sender, never its text; null where it is not hidden. */
@@ -132,7 +155,7 @@ internal class PrivacyHiding(
 
 /**
  * Whether [bubble]'s row hides it: shown once tapped, until the row scrolls away and leaves the composition, which
- * forgets it; never a bubble without text or photos.
+ * forgets it; never a bubble with nothing to hide ([hasPrivateContent]).
  */
 @Composable
 internal fun rememberPrivacyHiding(
@@ -141,12 +164,24 @@ internal fun rememberPrivacyHiding(
 ): PrivacyHiding {
     var revealed by remember(bubble.id) { mutableStateOf(false) }
     val hidden = LocalPrivacyScreen.current && !revealed && bubble.hasPrivateContent
-    return remember(hidden, selecting) { PrivacyHiding(hidden, tappable = !selecting) { revealed = true } }
+    val onParts = bubble.revealsOnParts
+    return remember(hidden, selecting, onParts) {
+        PrivacyHiding(hidden, tappable = !selecting, onParts = onParts) { revealed = true }
+    }
 }
 
 /** The bubble's tap that shows it ([PrivacyHiding.show]), before anything inside takes it; none where not tappable. */
 internal fun Modifier.privacyReveal(privacy: PrivacyHiding): Modifier =
-    if (privacy.hidden && privacy.tappable) revealOnTap(privacy.show) else this
+    if (privacy.hidden && privacy.tappable && !privacy.onParts) revealOnTap(privacy.show) else this
+
+/**
+ * The tap that shows a bubble whose covered parts take it ([PrivacyHiding.onParts]), which each cover reads
+ * ([currentPrivacyCover]); null for every other bubble, whose row takes the tap ([privacyReveal]).
+ */
+internal val LocalPrivacyPartReveal: ProvidableCompositionLocal<(() -> Unit)?> = compositionLocalOf { null }
+
+/** [PrivacyHiding.show] for the covered parts of a hidden, tappable bubble that reveals on its parts; else null. */
+internal fun PrivacyHiding.partReveal(): (() -> Unit)? = show.takeIf { hidden && tappable && onParts }
 
 /**
  * How the privacy screen covers a bubble's text: blurred by [radius] (API 31+), else filled with [color], cut to
@@ -158,6 +193,7 @@ internal class PrivacyCover(
     val color: Color,
     val shape: Shape,
     val lineShape: Shape = shape,
+    val onReveal: (() -> Unit)? = null,
 ) {
     /** The shape for a cover of [size]: [lineShape] where [shape]'s corners would take most of its height. */
     fun shapeFor(
@@ -197,6 +233,7 @@ internal fun currentPrivacyCover(
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             shape = shape ?: MaterialTheme.shapes.small,
             lineShape = shape ?: MaterialTheme.shapes.extraSmall,
+            onReveal = LocalPrivacyPartReveal.current,
         )
     } else {
         null
@@ -221,15 +258,19 @@ internal fun privacyBlurRadius(
 /**
  * What the bubble's text, link preview and quoted words draw under [cover]: blurred on API 31+ (a `RenderEffect`, in
  * the draw phase), a `surfaceContainerHighest` fill below, which draws nothing of them; both cut to the cover's shape,
- * so no straight edge shows inside a round bubble. Media hide as spoilers do
+ * so no straight edge shows inside a round bubble; a tap on it shows the bubble where its parts take that tap
+ * ([LocalPrivacyPartReveal]). Media hide as spoilers do
  * instead, behind their blurred minithumbnail: no blur on media (`docs/PERFORMANCE.md`). Nothing while [cover] is null.
  */
-internal fun Modifier.privacyCover(cover: PrivacyCover?): Modifier =
-    when {
-        cover == null -> {
-            this
-        }
+internal fun Modifier.privacyCover(cover: PrivacyCover?): Modifier {
+    if (cover == null) return this
+    // Where the bubble's parts take the tap that shows it, this one does.
+    val tapped = cover.onReveal?.let { revealOnTap(it) } ?: this
+    return tapped.covered(cover)
+}
 
+private fun Modifier.covered(cover: PrivacyCover): Modifier =
+    when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             graphicsLayer {
                 renderEffect = BlurEffect(cover.radius.toPx(), cover.radius.toPx(), TileMode.Decal)

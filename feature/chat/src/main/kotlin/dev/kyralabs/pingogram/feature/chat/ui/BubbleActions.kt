@@ -105,8 +105,9 @@ internal fun ownActions(
                 ChatEvent.ToggleReaction(bubble.reactionsMessageId, chip.label)
         }
     val keyboard = bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty()
-    // A poll's, a checklist's and a rich message's are named by its words, and act on what is not shown.
-    if (hidden) return giveawayActions(resources, bubble) + keyboard + reactions
+    // A poll's, a checklist's, a giveaway's and a rich message's are named by its words and names, and act on what is
+    // not shown.
+    if (hidden) return keyboard + reactions
     val rich =
         (bubble.content as? MessageContent.RichMessage)
             ?.let { content ->

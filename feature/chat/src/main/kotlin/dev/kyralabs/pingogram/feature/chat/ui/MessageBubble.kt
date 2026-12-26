@@ -67,8 +67,10 @@ import dev.kyralabs.pingogram.feature.chat.ui.drop.rememberBubbleDragOut
 import dev.kyralabs.pingogram.feature.chat.ui.effect.effectEmojiOf
 import dev.kyralabs.pingogram.feature.chat.ui.effect.playEffectOnClick
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyPartReveal
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.partReveal
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyReveal
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.rememberPrivacyHiding
@@ -256,7 +258,10 @@ internal fun BubbleRowContent(
     focus: MutableInteractionSource? = null,
     showsShare: Boolean = false,
     privacy: PrivacyHiding = PrivacyHiding.None,
-) = CompositionLocalProvider(LocalPrivacyHidden provides privacy.hidden) {
+) = CompositionLocalProvider(
+    LocalPrivacyHidden provides privacy.hidden,
+    LocalPrivacyPartReveal provides privacy.partReveal(),
+) {
     WithAvatarColumn(
         isOutgoing = bubble.isOutgoing,
         modifier = modifier.privacyReveal(privacy),

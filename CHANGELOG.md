@@ -79,6 +79,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   can't be voted in, ticked or opened, and screen readers don't read it.
 - The privacy screen blurs text much more strongly, and large text more still. Before, words could still be read
   through it.
+- The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
+  giveaway names. Voice messages and songs can still be played and paused while their words are hidden.
 
 ## [2.9.0] - 2026-12-25
 
