@@ -60,9 +60,10 @@ import androidx.compose.ui.unit.dp
  * @property nextChatPullDistance how far a read channel is pulled up past its newest post to open the next unread
  *   channel: released past it, that channel opens.
  * @property messageMenuBlur the blur radius of the conversation behind a message lifted for its actions (API 31+).
- * @property privacyScreenBlur the blur radius of a message's text while the privacy screen hides it (API 31+): too
- *   strong for the words to be read, light enough that the lines still show where the text is. For `bodyLarge` at its
- *   default size; larger text, also by the font scale or the app's text size, is blurred by more in proportion.
+ * @property privacyScreenBlur the blur radius of a message's text while the privacy screen hides it (API 31+), for
+ *   `bodyLarge` at its default size; larger text, also by the font scale or the app's text size, is blurred by more in
+ *   proportion. Its strength is there so that nobody beside the user reads the words: readers who did not know them
+ *   read most through 6 and 9 dp and some through 12 dp, none through 16 dp. Never set it lower.
  * @property messageMenuMinWindowHeight the shortest window that lifts a long-pressed message with its menu beside it;
  *   shorter ones (phones in landscape) show its actions in a bottom sheet. Material's lower bound of medium heights.
  * @property mediaMaxWidth the widest a photo, a video or an album gets in a message, and the width of a poll: on a
@@ -171,7 +172,7 @@ data class PingogramSizes(
     val swipeReplyDistance: Dp = 64.dp,
     val nextChatPullDistance: Dp = 96.dp,
     val messageMenuBlur: Dp = 16.dp,
-    val privacyScreenBlur: Dp = 6.dp,
+    val privacyScreenBlur: Dp = 16.dp,
     val messageMenuMinWindowHeight: Dp = 480.dp,
     val mediaMaxWidth: Dp = 320.dp,
     val mediaMaxHeight: Dp = 360.dp,

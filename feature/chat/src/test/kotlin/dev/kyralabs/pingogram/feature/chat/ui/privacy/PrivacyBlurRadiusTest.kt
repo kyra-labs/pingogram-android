@@ -44,6 +44,14 @@ class PrivacyBlurRadiusTest {
         assertDp(measured.base, measured.at100)
     }
 
+    /** Readers who did not know the words read them through 6, 9 and 12 dp, and none through 16 dp. */
+    @Test
+    fun `the theme's radius is strong enough that the words are not read`() {
+        val measured = measure { MaterialTheme.chatStyle.messageText }
+
+        assertTrue("privacyScreenBlur is ${measured.base}", measured.base >= LEAST_UNREADABLE)
+    }
+
     @Test
     fun `grows the blur of ordinary message text as it is drawn at 200 percent`() {
         val measured = measure { MaterialTheme.chatStyle.messageText }
@@ -166,6 +174,7 @@ class PrivacyBlurRadiusTest {
         const val LARGE_TEXT = 1.5f
         const val LEAST_GROWTH_AT_200 = 1.5f
         val BASE = 6.dp
+        val LEAST_UNREADABLE = 16.dp
         val REFERENCE = 16.sp
     }
 }

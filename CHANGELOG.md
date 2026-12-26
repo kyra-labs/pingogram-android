@@ -63,8 +63,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   there is no connection and offers "Try again".
 - The privacy screen now also hides polls, checklists and long channel posts with headings. Until you tap one, it
   can't be voted in, ticked or opened, and screen readers don't read it.
-- The privacy screen blurs large text more strongly, so headings and text at a large font size can't be read through
-  it.
+- The privacy screen blurs text much more strongly, and large text more still. Before, words could still be read
+  through it.
 
 ## [2.9.0] - 2026-12-25
 
