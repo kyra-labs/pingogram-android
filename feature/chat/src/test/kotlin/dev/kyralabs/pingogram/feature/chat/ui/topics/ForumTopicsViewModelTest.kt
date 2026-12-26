@@ -9,9 +9,11 @@ import dev.kyralabs.pingogram.core.domain.model.MemberPermissions
 import dev.kyralabs.pingogram.core.domain.model.MemberRole
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.MutedWordSettings
 import dev.kyralabs.pingogram.core.domain.model.ServiceAction
 import dev.kyralabs.pingogram.core.domain.model.TopicColor
+import dev.kyralabs.pingogram.core.domain.usecase.PrefetchChatHistory
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.feature.chat.R
@@ -54,6 +56,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.Locale
+import kotlin.time.Duration
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -67,6 +70,26 @@ class ForumTopicsViewModelTest {
     private val topics = FakeForumTopicRepository()
     private val users = FakeUserRepository().apply { myUserId.value = ME }
     private val groups = FakeGroupInfoRepository()
+
+    /** The topics whose messages were asked for ahead of their conversation. */
+    private val readAhead = mutableListOf<Pair<Long, MessageTopic.Forum>>()
+
+    private val prefetch =
+        object : PrefetchChatHistory {
+            override suspend fun prefetch(
+                chatId: Long,
+                timeout: Duration,
+            ) = error("Only a tap on a chat waits")
+
+            override fun start(
+                chatId: Long,
+                topic: MessageTopic.Forum,
+            ) {
+                readAhead += chatId to topic
+            }
+
+            override fun cancel() = Unit
+        }
 
     @BeforeEach
     fun setUp() {
@@ -95,6 +118,7 @@ class ForumTopicsViewModelTest {
                 dispatcher = StandardTestDispatcher(testScheduler),
                 locale = { Locale.US },
                 mutedWordSettings = flowOf(mutedWords),
+                prefetch = prefetch,
             )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         runCurrent()
@@ -104,6 +128,22 @@ class ForumTopicsViewModelTest {
     private val ForumTopicsViewModel.content get() = uiState.value.content
 
     private val ForumTopicsViewModel.rows get() = (content as TopicsContent.Content).topics
+
+    @Test
+    fun `only the topic the user taps loads its messages ahead`() =
+        runTest {
+            chats.setChats(forumChat)
+            topics.onLoadMore = {
+                topics.setTopics(FORUM_CHAT, forumTopic(7, "Help"), forumTopic(8, "News"))
+                Outcome.Success(Unit)
+            }
+            val viewModel = viewModel()
+            assertEquals(emptyList<Pair<Long, MessageTopic.Forum>>(), readAhead)
+
+            viewModel.onEvent(ForumTopicsEvent.TopicTapped(8))
+
+            assertEquals(listOf(FORUM_CHAT to MessageTopic.Forum(8)), readAhead)
+        }
 
     @Test
     fun `a topic's last message with a muted word says so in its row`() =

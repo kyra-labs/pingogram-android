@@ -246,9 +246,10 @@ sealed interface ChatContent {
 
 /**
  * Where the message list goes, once, when the conversation asks for it: when it opens (at the unread divider, a found
- * message, where the user left it or the newest message), at a jump to a message (a tapped quote), and at the jump to
- * the newest message. The list moves to [target] the first time it shows an anchor with a new [id]; it keeps the last
- * id it took across rotations and process death, as the view model keeps its anchor, so neither moves the list again.
+ * message, where the user left it, a thread's start or the newest message), at a jump to a message (a tapped quote),
+ * and at the jump to the newest message. The list moves to [target] the first time it shows an anchor with a new [id];
+ * it keeps the last id it took across rotations and process death, as the view model keeps its anchor, so neither moves
+ * the list again.
  */
 @Immutable
 data class ListAnchor(
@@ -265,15 +266,19 @@ sealed interface AnchorTarget {
     /** The newest message, at the bottom. */
     data object Newest : AnchorTarget
 
+    /** The start of the conversation at the top: a thread's post, with the first comments below it. */
+    data object Start : AnchorTarget
+
     /**
      * Message [messageId] in the middle, highlighted for a while if [highlight]; where it would be (the next older
      * message) when it is not among the items. At the bottom instead if [atBottom]: the newest message the list showed
-     * when the user left, so it opens as they left it.
+     * when the user left, scrolled as far below it as it was ([scroll]), so it opens as they left it.
      */
     data class Message(
         val messageId: Long,
         val highlight: Boolean = true,
         val atBottom: Boolean = false,
+        val scroll: EntryScroll = EntryScroll(),
     ) : AnchorTarget
 }
 

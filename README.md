@@ -190,7 +190,7 @@ all your chats: what changes is the app around them. No analytics, no ads, no tr
     <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/search-dark.png">
-        <img src="docs/screenshots/search-light.png" alt="Search with the people you write to most, filter chips with counts and results" width="300">
+        <img src="docs/screenshots/search-light.png" alt="Search with tabs for chats, channels, apps and contacts, and what it found in chats, contacts and messages" width="300">
       </picture>
       <br><sub>Search across chats and messages</sub>
     </td>
@@ -222,7 +222,7 @@ all your chats: what changes is the app around them. No analytics, no ads, no tr
     <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/wallpaper-dark.png">
-        <img src="docs/screenshots/wallpaper-light.png" alt="The wallpaper page: a large preview of the conversation, light and dark theme, and the wallpapers" width="300">
+        <img src="docs/screenshots/wallpaper-light.png" alt="The wallpaper page: a large preview of the conversation, in light or dark theme" width="300">
       </picture>
       <br><sub>Wallpapers with a live preview</sub>
     </td>

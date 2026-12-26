@@ -27,7 +27,7 @@ internal fun SavedStateHandle.savePoll(
         )
     this[KEY_CORRECT] = draft.correctOptionIndexes.toIntArray()
     this[KEY_REQUIRED_QUIZ] = draft.requiredQuiz
-    this[KEY_PHOTO] = draft.photo?.saved()
+    this[KEY_POLL_PHOTO] = draft.photo?.saved()
     this[KEY_CLOSING] = draft.closing.name
     this[KEY_CLOSE_DATE] = draft.customCloseDate
     this[KEY_VOTERS] = draft.voters.name
@@ -56,7 +56,7 @@ internal fun SavedStateHandle.restoredPoll(): PollDraft {
         allowsAddingOptions = flags[6],
         correctOptionIndexes = get<IntArray>(KEY_CORRECT)?.toList().orEmpty(),
         requiredQuiz = get<Boolean>(KEY_REQUIRED_QUIZ),
-        photo = get<String>(KEY_PHOTO)?.let(::restoredAttachment) as? Attachment.Photo,
+        photo = get<String>(KEY_POLL_PHOTO)?.let(::restoredAttachment) as? Attachment.Photo,
         closing = PollClosing.entries.firstOrNull { it.name == get<String>(KEY_CLOSING) } ?: PollClosing.Never,
         customCloseDate = get<Long>(KEY_CLOSE_DATE),
         voters = PollVoters.entries.firstOrNull { it.name == get<String>(KEY_VOTERS) } ?: PollVoters.Everyone,
@@ -76,8 +76,10 @@ private const val KEY_LINKS = "chat.pollLinks"
 private const val KEY_FLAGS = "chat.pollFlags"
 private const val KEY_CORRECT = "chat.pollCorrect"
 private const val KEY_REQUIRED_QUIZ = "chat.pollRequiredQuiz"
-private const val KEY_PHOTO = "chat.pollPhoto"
 private const val KEY_CLOSING = "chat.pollClosing"
 private const val KEY_CLOSE_DATE = "chat.pollCloseDate"
 private const val KEY_VOTERS = "chat.pollVoters"
 private const val KEY_COUNTRIES = "chat.pollCountries"
+
+/** The poll's photo, as [saved] wrote it. */
+internal const val KEY_POLL_PHOTO = "chat.pollPhoto"

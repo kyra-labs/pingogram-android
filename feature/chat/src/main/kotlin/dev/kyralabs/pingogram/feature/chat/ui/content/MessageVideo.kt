@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.domain.model.Animation
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
@@ -116,7 +117,7 @@ internal fun MessageAnimation(
         maxWidth = maxWidth,
         player =
             if (gifs != null && inline != null) {
-                { inlineGifSurface(gifs, inline, animation.file.id) }
+                { inlineGifSurface(gifs, inline, animation.file.id, IntSize(animation.width, animation.height)) }
             } else {
                 null
             },

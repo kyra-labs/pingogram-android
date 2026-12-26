@@ -927,6 +927,7 @@ class ChatViewModel internal constructor(
             history = history,
             content = { uiState.value.content },
             initialMessageId = initialMessageId,
+            threadId = (topic as? MessageTopic.Thread)?.threadId,
             place = places.place(chatId, topic, savedStateHandle),
             onEffect = { effectChannel.trySend(it) },
         )
@@ -1191,8 +1192,7 @@ class ChatViewModel internal constructor(
         when (event) {
             ChatEvent.Started -> setOpen(true)
             ChatEvent.Stopped -> setOpen(false)
-            is ChatEvent.NearOldestChanged -> window.onNearOldestChanged(event.isNearOldest, event.loadId)
-            is ChatEvent.NearNewestChanged -> window.onNearNewestChanged(event.isNearNewest, event.loadId)
+            is ListEvent -> event.dispatch(window)
             ChatEvent.ShowNewest -> window.showNewest()
             ChatEvent.JumpToMention -> headerActions.jumpToMention()
             is ChatEvent.SetMuted -> headerActions.setMuted(event.isMuted)

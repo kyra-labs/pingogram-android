@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -43,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -100,6 +98,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.panel.GifCaption
 import dev.kyralabs.pingogram.feature.chat.ui.panel.PanelSuggestionsInput
 import dev.kyralabs.pingogram.feature.chat.ui.panel.rememberGifCaptionChoice
 import dev.kyralabs.pingogram.feature.chat.ui.sendas.SendAsButton
+import dev.kyralabs.pingogram.feature.chat.ui.voice.HeldRecordingHints
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordButton
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordDrag
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordModeUiState
@@ -206,7 +205,7 @@ internal fun ChatBottomBar(
         } else {
             // The composer floats over the messages (docs/DESIGN_SYSTEM.md §6): nothing behind it in any state, what
             // shows above the bar on a card of its own, an open panel on the surface.
-            Surface(color = Color.Transparent) {
+            UnclippedArea {
                 when (shown) {
                     is ComposerUiState.Unavailable -> {
                         UnavailableLabel(shown.reason)
@@ -281,10 +280,10 @@ internal fun ChatBottomBar(
                                     botKeyboard = botKeyboard,
                                     onPasteFiles = onPasteFiles,
                                     onKeyboardFiles = onKeyboardFiles,
-                                    top = {
+                                    top = { barShape ->
                                         BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
                                         LinkStripArea(shown.linkPreview, onRemoveLinkPreview)
-                                        AttachMenuArea(attachMenu, shown.attachOptions, onAttachPick)
+                                        AttachMenuArea(attachMenu, shown.attachOptions, onAttachPick, barShape)
                                     },
                                 )
                             }
@@ -349,7 +348,8 @@ private fun UnavailableLabel(reason: UiText) {
  * the other; while editing, a check ([SaveEditButton]) in its place, also for an emptied caption, and no attach button.
  * Formatting comes from the selection menu ([formattingItems]) and Ctrl shortcuts, a link from [LinkDialog], a time
  * from [ScheduleDialog]. Sending and saving confirm with a haptic (`HapticFeedbackType.Confirm`). [focus] moves the
- * focus to the text field. While it records, [RecordingBar] takes the place of all but the round button. The bot button
+ * focus to the text field. While it records, [RecordingBar] takes the place of all but the round button, and while a
+ * finger holds that, where it can slide shows above the bar ([HeldRecordingHints]). The bot button
  * opens the bots' commands or menu ([bots]); [onFieldKey] sees the field's keys first, for the command suggestions.
  */
 @Suppress("LongParameterList") // Its state and text, where sends and the focus go, the attach menu and the top.
@@ -371,7 +371,7 @@ private fun Composer(
     botKeyboard: BotKeyboardInput? = null,
     onPasteFiles: (uris: List<String>, isMedia: Boolean) -> Unit = { _, _ -> },
     onKeyboardFiles: (ChatEvent.KeyboardFiles) -> Unit = {},
-    top: @Composable ColumnScope.() -> Unit = {},
+    top: @Composable ColumnScope.(BarShape) -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     val edit = composer.bar as? ComposerBar.Edit
@@ -386,7 +386,10 @@ private fun Composer(
     var scheduling by rememberSaveable { mutableStateOf(false) }
     // Read by the pill and the button only, so the first letter typed recomposes them and not this row.
     val canSend = remember(text) { derivedStateOf { !text.isBlank } }
-    ComposerBarWithTop(top) {
+    ComposerBarWithTop(
+        top,
+        above = { HeldRecordingHints(held = voice.recording?.isLocked == false, voice.drag) },
+    ) {
         // The field with its buttons and the recording crossfade in place as one starts and ends.
         StateCrossfade(
             targetState = voice.recording,
@@ -396,7 +399,7 @@ private fun Composer(
             label = "composerPill",
         ) { recording ->
             if (recording != null) {
-                RecordingBar(recording, voice.drag, voice.onEvent, Modifier.fillMaxWidth(), voice.onVideoEvent)
+                RecordingBar(recording, voice.onEvent, Modifier.fillMaxWidth(), voice.onVideoEvent)
             } else {
                 ComposerPillRow(composer, onSendAs) {
                     ComposerPill(

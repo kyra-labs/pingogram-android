@@ -1048,8 +1048,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
 - **Forum topics** (FR-C9): a message's `topic` (`MessageTopic`, `core:domain`: a forum topic or a message thread) comes
   from td_api.tl `message.topic_id`; `SendOptions.topic` sends into one (`sendMessage.topic_id`, every kind of message).
   `MessageRepository` keeps a history per `HistoryKey` (a chat, or one of its topics): a topic's pages come from
-  `getForumTopicHistory` (a thread's from `getMessageThreadHistory`), its newest message from `getForumTopic`, and a new
-  message joins the windows of the topics it is in (`HistoryKey.holds`; General also takes messages without a topic).
+  `getForumTopicHistory` (a thread's from `getMessageThreadHistory`), its newest message from the topic as
+  `ForumTopicRepository` holds it, else from `getForumTopic`, and a new message joins the windows of the topics it is in
+  (`HistoryKey.holds`; General also takes messages without a topic).
   `ForumTopicRepository` (`TdlibForumTopicRepository`, `core:data`: an `UpdateStore` of the forums someone observes,
   dropped with their last observer, so no `TdlibUpdateCache`) pages `getForumTopics`, follows `updateForumTopicInfo`,
   `updateForumTopic` and new messages, and fetches a topic again (`getForumTopic`) where no update says all (its unread
@@ -1131,8 +1132,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   from `getMessageThreadHistory`, with the head as their oldest messages once the history reaches the start (without
   its link), everything sent into the thread (`sendMessage.topic_id`), the chat's name over "12 comments" in the top
   bar, the thread's unread count and read state as they were when it opened, and a composer for anyone where the group
-  does not ask to join first (`supergroup.join_to_send_messages`). A thread that cannot be fetched shows its error, and
-  "Try again" asks again.
+  does not ask to join first (`supergroup.join_to_send_messages`). A thread never read (`last_read_inbox_message_id` 0,
+  whatever its unread count) opens at its start (`AnchorTarget.Start`), with the first replies loaded around its id. A
+  thread that cannot be fetched shows its error, and "Try again" asks again.
 - **Bot buttons** (inline keyboards): a message's `replyMarkup` (`core:domain`'s `ReplyMarkup`: an inline keyboard, a
   bot's reply keyboard, removing it, forcing a reply, every kind of button of td_api.tl modelled) is mapped with the
   message (`ReplyMarkupMappers`, `core:data`) and replaced by every `updateMessageEdited`, which carries the bot's new
@@ -1884,7 +1886,12 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   leaves the chat, not when Android destroys its screen in the background, which clears the view model too: the saved
   state brings it back (`SavedInBackground`: the state was taken since the screen last started). What comes back without
   its copy (`AttachmentRepository.missing`) is dropped with a snackbar; a preview with nothing left closes and gives its
-  caption back. A `ChatPane`'s view model has no saved state across that, so its copies go.
+  caption back.
+- One place, one saved state: `ChatPane`, and a conversation's topic tabs, keep the saved state of the one conversation
+  they show (`rememberKeptConversation`, `KeptConversationViewModel`; `docs/PERFORMANCE.md` §3), so it is there again
+  after process death and after the app lock or a page covered it. It is dropped, and the attach menu's files it names
+  deleted, once the place shows another conversation, once the user signed out or switched accounts, and where the chat
+  was locked, left or deleted meanwhile (`LeftConversationCheck`).
 - The composer's text as a caption (`REQUIREMENTS.md` FR-C5): `ChatComposer` holds both the field's text and the attach
   preview's caption, and `ChatAttachments` moves the text between them through `CaptionHandoff`: `lendText` as a
   preview opens, `returnText` as it closes without sending, `takeCaption` to send it (`takeText` for a GIF), then

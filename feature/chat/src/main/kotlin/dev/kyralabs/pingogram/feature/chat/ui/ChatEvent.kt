@@ -26,7 +26,7 @@ sealed interface ChatEvent {
     data class NearOldestChanged(
         val isNearOldest: Boolean,
         val loadId: Long = 0,
-    ) : ChatEvent
+    ) : ListEvent
 
     /**
      * Whether the list shows its newest loaded message or is within about a page of it, reported as
@@ -36,7 +36,7 @@ sealed interface ChatEvent {
     data class NearNewestChanged(
         val isNearNewest: Boolean,
         val loadId: Long = 0,
-    ) : ChatEvent
+    ) : ListEvent
 
     /**
      * Show the chat's newest message: the jump button, or a message sent while the list shows older messages that do
@@ -62,6 +62,11 @@ sealed interface ChatEvent {
     data class MessagesVisible(
         val messageIds: Set<Long>,
     ) : ChatEvent
+
+    /** The list came to rest at [place], or leaves the screen there: where the conversation opens again. */
+    data class Rested(
+        val place: ListPlace,
+    ) : ListEvent
 
     /**
      * The reply quote of a bubble was tapped: show the replied message [messageId] of this chat, loading the messages

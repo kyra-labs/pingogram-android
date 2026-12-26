@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.gif
 
 import android.graphics.SurfaceTexture
 import android.view.Surface
+import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -10,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -244,6 +246,57 @@ class InlineGifsTest {
             assertEquals(listOf("broken", "next"), players.started)
         }
 
+    @Test
+    fun `a slot has no display size until its player reports one, then holds it`() =
+        runTest {
+            val gifs = gifs(cap = 2)
+            val slot = gifs.shownSlot("gif")
+            val other = gifs.shownSlot("other")
+            runCurrent()
+            assertNull(slot.displaySize)
+
+            players.report("gif", IntSize(1280, 720))
+
+            assertEquals(IntSize(1280, 720), slot.displaySize)
+            assertNull(other.displaySize)
+        }
+
+    @Test
+    fun `another file in the same slot does not keep the first one's display size`() =
+        runTest {
+            val gifs = gifs(cap = 2)
+            val slot = gifs.shownSlot("gif")
+            runCurrent()
+            players.report("gif", IntSize(1280, 720))
+
+            slot.path = "other"
+            runCurrent()
+
+            assertNull(slot.displaySize)
+        }
+
+    @Test
+    fun `a slot keeps its display size while it has no turn, and takes the next report after`() =
+        runTest {
+            val gifs = gifs(cap = 2)
+            val slot = gifs.shownSlot("gif")
+            runCurrent()
+            players.report("gif", IntSize(1280, 720))
+
+            slot.visible = false
+            runCurrent()
+            assertFalse(slot.hasTurn)
+            assertEquals(IntSize(1280, 720), slot.displaySize)
+
+            slot.visible = true
+            runCurrent()
+            assertTrue(slot.hasTurn)
+            assertEquals(IntSize(1280, 720), slot.displaySize)
+
+            players.report("gif", IntSize(720, 1280))
+            assertEquals(IntSize(720, 1280), slot.displaySize)
+        }
+
     private fun TestScope.gifs(cap: Int) = InlineGifs(cap, players, backgroundScope)
 
     /** A bubble on screen showing the GIF at [path], with its surface up whenever it has a turn. */
@@ -262,12 +315,21 @@ private class FakeGifPlayers : GifPlayers {
     val playing = mutableSetOf<String>()
     val started = mutableListOf<String>()
     val unplayable = mutableSetOf<String>()
+    private val listeners = mutableMapOf<String, (IntSize) -> Unit>()
+
+    /** The file at [path], playing, says it is shown at [size]. */
+    fun report(
+        path: String,
+        size: IntSize,
+    ) = checkNotNull(listeners[path]) { "Never played" }(size)
 
     override suspend fun play(
         path: String,
         surface: Surface,
+        onDisplaySize: (IntSize) -> Unit,
     ) {
         started += path
+        listeners[path] = onDisplaySize
         if (path in unplayable) return
         playing += path
         try {
