@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.ui.transition
 import androidx.compose.ui.geometry.MutableRect
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.util.lerp
+import kotlin.math.min
 
 /**
  * Where a flying media is in one frame. One instance lives as long as its follower and is rewritten each frame
@@ -26,7 +27,9 @@ internal class MediaFlightFrame {
 
     /**
      * The frame at [progress] of the way from [bubble] (0) to [viewer] (1). The rectangles follow a spring's overshoot
-     * past either end; the corners stop at the ends' own.
+     * past either end; the corners stop at the ends' own. Relative corners ([MediaFlightEnd.relativeCorners], which a
+     * bubble's end says for both) overshoot with the rectangles, between a square and a circle, and take their radius
+     * from the size that shows in this frame.
      */
     fun set(
         bubble: MediaFlightEnd,
@@ -37,11 +40,16 @@ internal class MediaFlightFrame {
         visible.setLerp(bubble.visible, viewer.visible, progress)
         origin.set(bubble.visible.left, bubble.visible.top, bubble.visible.right, bubble.visible.bottom)
         dim = bubble.dim
-        val within = progress.coerceIn(0f, 1f)
+        val within = if (bubble.relativeCorners) progress else progress.coerceIn(0f, 1f)
         corners[TOP_LEFT] = lerp(bubble.corners.topLeft, viewer.corners.topLeft, within)
         corners[TOP_RIGHT] = lerp(bubble.corners.topRight, viewer.corners.topRight, within)
         corners[BOTTOM_RIGHT] = lerp(bubble.corners.bottomRight, viewer.corners.bottomRight, within)
         corners[BOTTOM_LEFT] = lerp(bubble.corners.bottomLeft, viewer.corners.bottomLeft, within)
+        if (bubble.relativeCorners) {
+            // A spring far past the bubble can turn the rectangle inside out: nothing of it shows.
+            val most = (min(visible.width, visible.height) / 2f).coerceAtLeast(0f)
+            for (corner in corners.indices) corners[corner] = corners[corner].coerceIn(0f, 1f) * most
+        }
     }
 
     private fun MutableRect.setLerp(

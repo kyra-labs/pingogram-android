@@ -250,7 +250,7 @@ private fun Modifier.zoomedBy(
         this
     } else {
         graphicsLayer {
-            if (flight?.away?.messageId == messageId && flight.hold.moves) return@graphicsLayer
+            if (flight?.away?.mediaId == messageId && flight.hold.moves) return@graphicsLayer
             val current = zoom.zoom
             scaleX = current.scale
             scaleY = current.scale

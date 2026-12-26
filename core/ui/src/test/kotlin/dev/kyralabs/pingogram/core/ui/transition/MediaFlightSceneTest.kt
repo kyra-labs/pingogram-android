@@ -75,6 +75,9 @@ abstract class MediaFlightSceneTest {
     /** How much of its brightness the bubble takes from its picture; 0 as in light theme. */
     protected var bubbleDim = 0f
 
+    /** The bubble's corners. */
+    protected var bubbleShape = RoundedCornerShape(0)
+
     /** The message the page is for. */
     protected var pageId by mutableStateOf(MESSAGE)
 
@@ -174,7 +177,7 @@ abstract class MediaFlightSceneTest {
             Modifier
                 .offset { IntOffset(BUBBLE.left.toInt(), BUBBLE.top.toInt()) }
                 .size(BUBBLE.width.toInt().dp(), BUBBLE.height.toInt().dp())
-                .mediaOrigin(MESSAGE, RoundedCornerShape(0))
+                .mediaOrigin(MESSAGE, bubbleShape)
                 .background(BUBBLE_OWN),
         ) {
             Box(

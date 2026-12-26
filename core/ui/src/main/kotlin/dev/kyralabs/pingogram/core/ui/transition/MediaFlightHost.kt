@@ -28,7 +28,12 @@ internal fun MediaFlightHost(
     val scheme = MaterialTheme.motionScheme
     val specs =
         remember(scheme) {
-            MediaFlightSpecs(scheme.defaultSpatialSpec(), scheme.defaultEffectsSpec(), scheme.fastEffectsSpec())
+            MediaFlightSpecs(
+                spatial = scheme.defaultSpatialSpec(),
+                scrimIn = scheme.defaultEffectsSpec(),
+                scrimOut = scheme.fastEffectsSpec(),
+                profile = scheme.profilePictureSpec(),
+            )
         }
     val reducedMotion = isReducedMotion()
     SideEffect {

@@ -414,6 +414,11 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     `fastSpatialSpec()`, `slowSpatialSpec()`.
   - **Effects** springs (color, alpha, blur; no overshoot): `defaultEffectsSpec()`,
     `fastEffectsSpec()`, `slowEffectsSpec()`.
+  - The one exception (owner decision 2026-12-26): **profile pictures** move on `profilePictureSpec()` (`core:ui`),
+    `defaultSpatialSpec`'s stiffness, read from the scheme, with a damping of 0.7, so they bounce more. It is for
+    pulling a profile's page down, and for a profile picture as it opens, is let go, closes and lands; nothing else
+    uses it. Their press stays on `fastSpatialSpec`, their fades on the effects springs, and media opened from a chat
+    on `defaultSpatialSpec`.
 - Mapping, by size as Material has it: screen transitions, sheet open/close, bars, panes, list reordering, shape
   morphs → spatial default; press feedback, FAB menu, chips, small pops → spatial fast; a whole screen growing out
   of a button or a thumbnail → spatial slow on the way in, spatial default on the way back; color/alpha

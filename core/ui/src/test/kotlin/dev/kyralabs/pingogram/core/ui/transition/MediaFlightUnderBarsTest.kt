@@ -186,6 +186,17 @@ class MediaFlightUnderBarsTest : MediaFlightSceneTest() {
     }
 
     @Test
+    fun `a profile picture passes under no message area, though a conversation shows beside its page`() {
+        show(bars = true)
+
+        flight.away = KEY
+        assertNotNull(flight.viewport)
+
+        flight.away = KEY.copy(place = MediaFlightPlace.ProfileHeader)
+        assertNull(flight.viewport)
+    }
+
+    @Test
     fun `while the flight rests open the page is drawn whole over the bars`() {
         pageShown = true
         show(bars = true)

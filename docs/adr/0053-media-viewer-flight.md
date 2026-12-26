@@ -281,8 +281,26 @@ damping, unchanged). The half pixel is a named token in `core:ui`, added in PR 2
 for decision 5's smallest corner; it is not a literal in the flight. No literal duration or easing anywhere; the
 predictive back figures are sizes, tokens in `core:ui` too.
 
+Profile pictures are the exception (owner decision 2026-12-26, decision 12): they fly on `profilePictureSpec()`.
+
 For a 1,500 px move the default spring (380, 0.8) reaches half a pixel in about 0.55 s and is within 1% after about
 0.3 s. Nothing in this design waits for the rest.
+
+### 12. Profile pictures
+
+A profile picture flies from a profile's or info page to the viewer and back as a message's media does, with these
+differences:
+
+- **Its key has a place.** The header and the carousel can show the same photo at once, and only the tapped one may
+  leave. The key is the user or chat, the photo's id, never its index, and the place (`MediaFlightPlace`). The viewer
+  has one page for all of a photo's places.
+- **Its corners are relative.** An end's corners are a share of the largest radius its size has room for: 1 is a
+  circle, 0 a square. They follow the flight's progress, past its ends too, and each frame takes its radius from the
+  size it shows at. Radii in pixels, which bubbles keep, would flatten a growing circle in the first quarter of the way.
+- **Its spring bounces more.** `profilePictureSpec()` is the default spatial spring with a damping of 0.7. The scrim
+  and what fades with it stay on the effects springs.
+- **It passes under no message area** (decision 6). Its page can be open beside a conversation, whose message area would
+  hide the picture as it leaves and lands.
 
 ## Alternatives considered
 

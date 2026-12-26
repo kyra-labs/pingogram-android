@@ -8,6 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -31,15 +32,19 @@ enum class MediaFlightPhase {
 }
 
 /**
- * The motion scheme's springs a flight runs on (`docs/DESIGN_SYSTEM.md` §5.1): [spatial] for the photo both ways,
- * [scrimIn] and [scrimOut] for the scrim and what fades with it.
+ * The springs a flight runs on (`docs/DESIGN_SYSTEM.md` §5.1): [spatial] for the photo both ways, [profile] in its
+ * place for a profile picture ([profilePictureSpec]), [scrimIn] and [scrimOut] for the scrim and what fades with it.
  */
 @Immutable
 data class MediaFlightSpecs(
     val spatial: FiniteAnimationSpec<Float>,
     val scrimIn: FiniteAnimationSpec<Float>,
     val scrimOut: FiniteAnimationSpec<Float>,
-)
+    val profile: FiniteAnimationSpec<Float> = spatial,
+) {
+    /** These springs for a flight from and to [place]. */
+    internal fun at(place: MediaFlightPlace): MediaFlightSpecs = if (place.isProfile) copy(spatial = profile) else this
+}
 
 /**
  * One media's way between its bubble and the viewer (`docs/adr/0053-media-viewer-flight.md`): a progress from the
@@ -61,6 +66,9 @@ class MediaFlight {
 
     /** The message areas of the conversations on screen: what is outside the last one, a flight passes under. */
     internal val viewports = SharedMediaViewports()
+
+    /** The message area this flight passes under the edges of; null for a profile picture, which is in none. */
+    internal val viewport: Rect? get() = if (away?.place?.isProfile == true) null else viewports.window
 
     /** What starts and ends this flight's runs, while a host shows it. */
     internal var driver: MediaFlightDriver? = null

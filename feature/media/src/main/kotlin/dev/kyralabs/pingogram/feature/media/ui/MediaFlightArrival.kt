@@ -37,7 +37,7 @@ internal fun FlightFollowsPage(messageId: Long?) {
         SideEffect {
             val away = flight.away
             // The same chat: the viewer pages within the conversation it was opened from.
-            if (away != null && away.messageId != messageId) flight.away = away.copy(messageId = messageId)
+            if (away != null && away.mediaId != messageId) flight.away = away.copy(mediaId = messageId)
         }
     }
 }
