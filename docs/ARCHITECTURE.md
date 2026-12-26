@@ -89,7 +89,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   slot). Each account also keeps whether TDLib last reported it signed in (`SignInHint`, a file per slot in
   `noBackupFilesDir`, `sign_in`, `sign_in_1`…; in no backup), written when that changes and deleted with the slot, for
   the next start's first frame (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`). Switching saves the shown slot; `MainActivity` then opens the app again in a new task
-  (`AccountRestart`), so no screen keeps the other account's repositories. `core:domain`'s
+  (`AccountRestart`), so no screen keeps the other account's repositories. What Android saved of the screens is kept
+  per account too (`LockableApp`), so an activity restored after a switch starts over. `core:domain`'s
   `DeviceAccountsRepository` (`DefaultDeviceAccountsRepository`) lists the signed-in accounts with their unread chats
   and adds, switches and leaves an account's sign-in, offered on screen as the background parts follow every account
   (`isAvailable`). The passcode lock is the app's (`DefaultAppLockRepository`, `@Singleton`):

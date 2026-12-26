@@ -56,6 +56,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   waiting for the old request.
 - A chat you scrolled up a little opens again exactly where you left it, not at the newest message. The same when you
   close a post's comments: the channel is where it was.
+- When the account on screen changes while Android has Pingogram closed in the background, for example because you logged
+  it out from another device, the app opens at the other account's chat list, no longer at a chat of the one before.
 - Very wide and very tall GIFs are no longer squeezed while they play in a chat: they are cut at the edges like their
   still picture.
 - Photos in long channel posts are sharp on tablets and in landscape; they were loaded too small for the wide
