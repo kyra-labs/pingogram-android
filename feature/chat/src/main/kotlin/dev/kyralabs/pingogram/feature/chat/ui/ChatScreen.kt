@@ -664,7 +664,7 @@ private fun LazyListScope.pagesState(
     }
 }
 
-private const val OLDER_KEY = "older"
+internal const val OLDER_KEY = "older"
 
 /** The entry below the newest loaded message with the state of newer pages. */
 internal const val NEWER_KEY = "newer"

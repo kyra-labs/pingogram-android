@@ -36,9 +36,6 @@ internal class OpeningPreview(
     private val state: MutableStateFlow<WindowState>,
     private val show: suspend () -> Unit,
 ) {
-    /** Whether the load of the messages the conversation opens at still runs. */
-    private var isLoading = false
-
     /** Runs [load] for the messages at [target], with the newest ones on screen while it takes long. */
     suspend fun during(
         target: AnchorTarget,
@@ -51,19 +48,23 @@ internal class OpeningPreview(
                     delay(SHOWN_AFTER)
                     if (repository.previewNewest(chatId)) show()
                 }
-            isLoading = true
             try {
                 load()
             } finally {
-                isLoading = false
                 showing.cancel()
             }
         }
 
-    /** The user reads the messages on screen, or writes: the answer no longer moves the list, unless it just did. */
+    /**
+     * The user reads the messages on screen, or writes: the answer no longer moves the list, unless it has just come.
+     * After a failure there is none to come.
+     */
     fun onTouched() {
-        if (state.value.preview != Preview.Untouched) return
-        if (!isLoading || repository.keepPreview(chatId)) state.update { it.copy(preview = Preview.Kept) }
+        val now = state.value
+        if (now.preview != Preview.Untouched) return
+        if (now.openError != null || repository.keepPreview(chatId)) {
+            state.update { it.copy(preview = Preview.Kept) }
+        }
     }
 
     /** Follows the user's writing in [text], which counts as a touch, in [scope]. */
@@ -119,4 +120,7 @@ private val AnchorTarget.isPlace: Boolean
 internal fun WindowState.reachesUnread(
     unreadAfterId: Long,
     history: ChatHistory,
-): Boolean = preview == Preview.None || history.reachedStart || history.messages.last().id <= unreadAfterId
+): Boolean {
+    val oldestId = history.messages.lastOrNull()?.id ?: Long.MIN_VALUE
+    return preview == Preview.None || history.reachedStart || oldestId <= unreadAfterId
+}

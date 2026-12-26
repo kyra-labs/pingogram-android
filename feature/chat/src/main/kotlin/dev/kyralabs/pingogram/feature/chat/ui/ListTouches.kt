@@ -36,9 +36,10 @@ import android.graphics.Rect as ScreenRect
 
 /**
  * What tells that the user reads the messages in [listState]'s list, or is about to write: a finger or the mouse on
- * the list ([reportTouches]), its scrolling by any means, the keyboard coming up, and TalkBack's focus inside it. Each
- * is reported ([ChatEvent.ListTouched]). Null unless [isPreview]: only then does it matter
- * ([ChatContent.Content.isPreview]), so nothing listens in any other conversation.
+ * the list ([reportTouches]), its scrolling by any means, the keyboard coming up, and TalkBack's focus inside it; not
+ * "Try again" above the messages, which asks for the place again. Each is reported ([ChatEvent.ListTouched]). Null
+ * unless [isPreview]: only then does it matter ([ChatContent.Content.isPreview]), so nothing listens in any other
+ * conversation.
  */
 @Composable
 internal fun rememberListTouches(
@@ -75,19 +76,24 @@ internal class ListTouches(
 ) {
     var list: LayoutCoordinates? = null
 
-    /**
-     * Whether the middle of [bounds], on the screen, is where the list shows messages: it goes on under the bars, whose
-     * room is its padding.
-     */
+    /** Whether the middle of [bounds], on the screen, is where the list shows messages. */
     fun hold(bounds: ScreenRect): Boolean {
         val list = list?.takeIf { it.isAttached } ?: return false
+        val middle = Offset(bounds.exactCenterX(), bounds.exactCenterY()) - list.positionOnScreen()
+        return Rect(Offset.Zero, list.size.toSize()).contains(middle) && areMessagesAt(middle.y)
+    }
+
+    /**
+     * Whether the list shows messages at [y] from its top: not the bars it goes on under, whose room is its padding,
+     * nor the state of the older pages.
+     */
+    fun areMessagesAt(y: Float): Boolean {
         val layout = listState.layoutInfo
-        val area = Rect(list.positionOnScreen(), list.size.toSize())
-        // From the bottom up: before the first entry is the message bar's room.
-        val top = area.top + layout.afterContentPadding
-        val bottom = area.bottom - layout.beforeContentPadding
-        return Rect(area.left, top, area.right, bottom)
-            .contains(Offset(bounds.exactCenterX(), bounds.exactCenterY()))
+        // The list lays its entries out from the bottom, above the message bar.
+        val start = layout.viewportSize.height - layout.beforeContentPadding
+        val olderState = layout.visibleItemsInfo.lastOrNull()?.takeIf { it.key == OLDER_KEY }
+        val end = if (olderState == null) layout.afterContentPadding else start - olderState.offset
+        return y > end && y <= start
     }
 }
 
@@ -100,8 +106,9 @@ internal fun Modifier.reportTouches(touches: ListTouches?): Modifier =
             .pointerInput(touches) {
                 awaitPointerEventScope {
                     while (true) {
-                        val type = awaitPointerEvent(PointerEventPass.Initial).type
-                        if (type == PointerEventType.Press || type == PointerEventType.Scroll) touches.onTouched()
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val isTouch = event.type == PointerEventType.Press || event.type == PointerEventType.Scroll
+                        if (isTouch && event.changes.any { touches.areMessagesAt(it.position.y) }) touches.onTouched()
                     }
                 }
             }

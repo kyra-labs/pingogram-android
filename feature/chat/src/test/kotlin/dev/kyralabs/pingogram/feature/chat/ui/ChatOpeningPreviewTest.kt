@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -31,6 +32,7 @@ import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import kotlinx.coroutines.CompletableDeferred
@@ -79,6 +81,8 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
     /** The messages on the device, the newest ones of the chat. */
     private var onDevice = NEWEST - 11..NEWEST
 
+    private var onServer = 1..NEWEST
+
     private fun page(
         ids: LongRange,
         request: TdApi.GetChatHistory,
@@ -111,7 +115,7 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
         client.on(TdApi.GetChatHistory::class) { request ->
             if (request.onlyLocal) return@on page(onDevice, request)
             val error = if (isFast) null else CompletableDeferred<TdError?>().also { asked += it }.await()
-            if (error == null) page(1..NEWEST, request) else TdResult.Failure(error)
+            if (error == null) page(onServer, request) else TdResult.Failure(error)
         }
         val repository =
             TdlibMessageRepository(
@@ -320,7 +324,7 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
         assertAtNewest()
         assertTrue(viewModel.content.olderError != null)
 
-        composeRule.runOnIdle { viewModel.onEvent(ChatEvent.Retry) }
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.chat_retry)).performClick()
         settle()
         assertTrue(viewModel.content.isLoadingOlder)
         assertEquals(1, asked.size)
@@ -328,6 +332,21 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
         answer()
 
         assertAtDivider()
+    }
+
+    @Test
+    fun `a chat cleared meanwhile says that it is empty`() {
+        val viewModel = open()
+        wait(3.seconds)
+
+        val all = onDevice.toList().toLongArray()
+        onDevice = LongRange.EMPTY
+        onServer = LongRange.EMPTY
+        testScope.launch { client.emit(TdApi.UpdateDeleteMessages(PRIVATE_CHAT, all, true, false)) }
+        settle()
+        answer()
+
+        assertEquals(ChatContent.Empty, viewModel.state.content)
     }
 
     @Test
