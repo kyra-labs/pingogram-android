@@ -9,6 +9,30 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-26
+
+### Changed
+
+- Topics in groups open faster: their messages come in one step instead of two.
+- A chat that is still loading after about ten seconds says so and offers "Try again".
+- The privacy screen also hides polls, checklists and long channel posts, and it blurs text much more strongly.
+
+### Fixed
+
+- A chat no longer keeps loading forever when you open it or come back to it after a while.
+- GIFs, photos and videos keep their shape in a chat; on most phones they looked stretched or cut off.
+- Pingogram no longer closes when a message has dozens of buttons, as search bots send, while a screen reader or
+  another accessibility service is on.
+- The comments of a post you haven't read yet open at the start, and closing them takes you back to where you were in
+  the channel. A chat you scrolled up a little opens again where you left it.
+- After you miss many messages in a group or channel, none of them are skipped.
+- Sheets, such as the attach menu, no longer jump when they open while the keyboard is showing.
+- Photos, videos and files you picked are no longer lost when Android closes Pingogram in the background.
+- Pressing a folder tab no longer cuts the names and unread counts of the tabs beside it.
+- A photo whose edits couldn't be applied no longer goes into your story without them.
+- Photos in long channel posts are sharp on tablets and in landscape.
+- When the account on screen changes while Pingogram is closed, the app opens at the new account's chat list.
+
 ## [2.9.0] - 2026-12-25
 
 ### Added
@@ -2011,7 +2035,8 @@ Pingogram's new look: a bolder Material 3 Expressive design for chats, contacts 
   the emphasized type styles, the increased shape sizes) are internal.
 - Backups and device transfer are disabled for all app data.
 
-[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.0...HEAD
+[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.1...HEAD
+[2.9.1]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.1...v2.7.0

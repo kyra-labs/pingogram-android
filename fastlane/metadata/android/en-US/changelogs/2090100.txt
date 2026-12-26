@@ -1,0 +1,1 @@
+Fixes: chats no longer keep loading forever, GIFs, photos and videos keep their shape, messages with many buttons no longer crash the app, comments open at the start, groups no longer skip messages, sheets no longer jump over the keyboard, and photos you picked stay when Android closes the app. Also: topics open faster, and the privacy screen hides polls and long posts.
