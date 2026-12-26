@@ -1,7 +1,12 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupScope
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
@@ -51,15 +57,14 @@ import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
 import dev.kyralabs.pingogram.core.ui.component.BadgedTabIcon
 import dev.kyralabs.pingogram.core.ui.component.TabButton
+import dev.kyralabs.pingogram.core.ui.component.TabScroll
 import dev.kyralabs.pingogram.core.ui.component.folderIconDrawable
 import dev.kyralabs.pingogram.core.ui.component.growWhenPressed
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
-import dev.kyralabs.pingogram.core.ui.theme.growInHorizontally
 import dev.kyralabs.pingogram.core.ui.theme.popIn
 import dev.kyralabs.pingogram.core.ui.theme.popOut
-import dev.kyralabs.pingogram.core.ui.theme.shrinkOutHorizontally
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
@@ -210,11 +215,7 @@ private fun FolderButtonGroup(
                         shapes = chipShapes(),
                         colors = colors,
                         interactionSource = interactionSource,
-                        modifier =
-                            Modifier
-                                .growWhenPressed(this@ButtonGroup, interactionSource)
-                                .onPlaced { scroll.buttonBounds[index] = it.boundsInParent() }
-                                .tabMenu(tabMenu, tab, index),
+                        modifier = rememberInGroup(tab, index, interactionSource, scroll, tabMenu),
                     )
                 },
                 menuContent = { menu ->
@@ -231,6 +232,26 @@ private fun FolderButtonGroup(
         }
     }
 }
+
+/**
+ * What tab [index] is in the group: its press physics, its place for the [scroll] and its menu. One instance while the
+ * [tab] is the same, so the tab skips when another one's count changes: Material's `animateWidth` alone never equals
+ * the one before.
+ */
+@Composable
+private fun ButtonGroupScope.rememberInGroup(
+    tab: FolderTab,
+    index: Int,
+    interactionSource: InteractionSource,
+    scroll: TabScroll,
+    tabMenu: TabMenu,
+): Modifier =
+    remember(tab, index, interactionSource, scroll, tabMenu, MaterialTheme.motionScheme) {
+        Modifier
+            .growWhenPressed(this, interactionSource)
+            .onPlaced { scroll.buttonBounds[index] = it.boundsInParent() }
+            .tabMenu(tabMenu, tab, index)
+    }
 
 /** One tab of [FolderButtonGroup]: its [FolderToggleButton], one tab for screen readers. */
 @Suppress("LongParameterList") // The tab, its texts and state, and the group's shapes, colors and interactions.
@@ -363,9 +384,9 @@ private fun tabBadgeColors(
 private const val ALL_CHATS_ICON = "All"
 
 /**
- * A tab's unread count, [inline] after its name or on its icon (audit MM-07): it pops in and out ([popIn], [popOut]),
- * beside the name with the tab's width growing and shrinking with it, and the count rolls ([RollingCount]). At rest
- * it is the badge alone, or nothing at 0 ([AnimatedOnChange]).
+ * A tab's unread count, [inline] after its name or on its icon (audit MM-07): it pops in and out ([popIn], [popOut])
+ * with the tab's width growing and shrinking with it on the default spatial spring ([partOfWidth]), and the count rolls
+ * ([RollingCount]). At rest it is the badge alone, or nothing at 0 ([AnimatedOnChange]).
  */
 @Composable
 private fun TabBadge(
@@ -374,9 +395,9 @@ private fun TabBadge(
     contentColor: Color,
     inline: Boolean,
 ) {
-    val badge: @Composable (Int) -> Unit = { shown ->
+    val badge: @Composable (Int, Modifier) -> Unit = { shown, modifier ->
         Badge(
-            modifier = if (inline) Modifier.padding(start = MaterialTheme.spacing.small) else Modifier,
+            modifier = if (inline) modifier.padding(start = MaterialTheme.spacing.small) else modifier,
             containerColor = containerColor,
             contentColor = contentColor,
         ) { RollingCount(shown) { stringResource(R.string.chat_list_unread_count, it) } }
@@ -388,12 +409,20 @@ private fun TabBadge(
             val motion = MaterialTheme.motionScheme
             transition.AnimatedVisibility(
                 visible = { it > 0 },
-                // Beside the name the button's width follows the badge; on the icon it pops in place.
-                enter = if (inline) growInHorizontally(motion) + popIn(motion) else popIn(motion),
-                exit = if (inline) shrinkOutHorizontally(motion) + popOut(motion) else popOut(motion),
-            ) { badge(if (transition.targetState > 0) transition.targetState else transition.currentState) }
+                enter = EnterTransition.None,
+                exit = ExitTransition.None,
+            ) {
+                val part =
+                    this.transition.animateFloat({ motion.defaultSpatialSpec() }, label = "badgeWidth") {
+                        if (it == EnterExitState.Visible) 1f else 0f
+                    }
+                badge(
+                    if (transition.targetState > 0) transition.targetState else transition.currentState,
+                    Modifier.partOfWidth(part).animateEnterExit(popIn(motion), popOut(motion)),
+                )
+            }
         },
-    ) { if (it > 0) badge(it) }
+    ) { if (it > 0) badge(it, Modifier) }
 }
 
 @Composable
