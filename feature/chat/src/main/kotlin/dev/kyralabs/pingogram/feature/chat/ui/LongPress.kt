@@ -24,6 +24,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.feature.chat.R
@@ -195,6 +196,17 @@ internal class ActionsOpener(
         returnFocus: (() -> Unit)? = null,
     ) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        show(row, takesFocus, returnFocus)
+    }
+
+    /** A screen reader's click: opens the actions as a long press does, without its haptic. */
+    fun tap(row: PressedRow?) = show(row, takesFocus = false, returnFocus = null)
+
+    private fun show(
+        row: PressedRow?,
+        takesFocus: Boolean,
+        returnFocus: (() -> Unit)?,
+    ) {
         lift.lift(messageId, row, takesFocus, returnFocus, privacy)
         onEvent(ChatEvent.ShowMessageActions(messageId))
     }
@@ -216,13 +228,30 @@ internal fun rememberActionsOpener(
     }
 }
 
-/** What screen readers hear and do with a long click outside selection mode: it opens the message's actions. */
+/**
+ * What screen readers hear and do with a click and a long click outside selection mode: both open the message's
+ * actions; a click on a message the privacy screen hides ([hiding]) shows it instead, as a tap does.
+ */
 internal fun SemanticsPropertyReceiver.openActionsSemantics(
     resources: Resources,
     showActions: ActionsOpener,
-) = onLongClick(label = resources.getString(R.string.message_actions)) {
-    showActions(null)
-    true
+    hiding: PrivacyHiding = PrivacyHiding.None,
+) {
+    if (hiding.hidden) {
+        onClick(label = resources.getString(R.string.chat_privacy_show)) {
+            hiding.show()
+            true
+        }
+    } else {
+        onClick(label = resources.getString(R.string.message_actions_open)) {
+            showActions.tap(null)
+            true
+        }
+    }
+    onLongClick(label = resources.getString(R.string.message_actions)) {
+        showActions(null)
+        true
+    }
 }
 
 /**

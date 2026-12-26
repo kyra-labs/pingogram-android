@@ -123,8 +123,8 @@ import kotlin.math.max
  *   ([ownActions]) is "All buttons", which lists every one of them ([MessageButtonsHost]).
  * - **Long press** anywhere on the row, also on media and links, opens the message's actions
  *   ([ChatEvent.ShowMessageActions]) with a long-press haptic, lifting the message for its floating menu
- *   ([MessageLiftState]) where that suits; whatever was pressed inside does not take it as a tap. Screen readers' long
- *   click opens the actions sheet.
+ *   ([MessageLiftState]) where that suits; whatever was pressed inside does not take it as a tap. Screen readers'
+ *   click and long click open the actions sheet.
  * - **Keyboard and mouse** ([bubbleKeys], `docs/DESIGN_SYSTEM.md` §9): the row takes the keyboard's focus, and the
  *   bubble shows the theme's focus ring in its shape ([bubbleFocusRing]); Enter, the Menu key and Shift+F10 open the
  *   actions as a long press does, and so does a mouse's secondary button ([onLongPress]); the floating menu then takes
@@ -188,7 +188,7 @@ internal fun MessageBubbleRow(
                 .clearAndSetSemantics {
                     contentDescription = rowDescription(strings, privacy, bubble, reminder, wait.longValue)
                     if (selection != null) return@clearAndSetSemantics selectionSemantics(strings, isSelected, toggle)
-                    openActionsSemantics(strings, showActions)
+                    openActionsSemantics(strings, showActions, privacy)
                     customActions =
                         rowActions(
                             resources = strings,
