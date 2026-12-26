@@ -5,6 +5,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -42,6 +43,10 @@ internal class ShownMessages(
     /** The newest message of what the conversation shows ([following]). */
     @Volatile
     private var newestId: Long? = null
+
+    /** Loading the messages on screen again. */
+    @Volatile
+    private var reloading: Job? = null
 
     /** The list shows messages [ids]. */
     fun onVisible(ids: Set<Long>) {
@@ -92,19 +97,30 @@ internal class ShownMessages(
     /** Loads the messages on screen again, unless they load already. */
     fun reload() {
         val before = state.getAndUpdate { it.copy(isReloading = true, reloadError = null) }
-        if (before.isReloading) return
-        scope.launch {
-            val result = loadVisible()
-            val at = visible?.last
-            // At the newest message the list stays at the end, whatever is there now.
-            if (result is Outcome.Success && at != null && at != newestId) {
-                val loaded = repository.history(chatId).first().messages
-                // One still there keeps the list's place by itself: its entries have the same keys.
-                val isDeleted = loaded.isNotEmpty() && loaded.findById(at) == null
-                if (isDeleted) showAt(AnchorTarget.Message(at, highlight = false, atBottom = true))
+        if (!before.isReloading) startReload()
+    }
+
+    /** Loads the messages on screen again, in place of a load of them that still waits. */
+    fun retry() {
+        state.update { it.copy(isReloading = true, reloadError = null) }
+        startReload()
+    }
+
+    private fun startReload() {
+        reloading?.cancel()
+        reloading =
+            scope.launch {
+                val result = loadVisible()
+                val at = visible?.last
+                // At the newest message the list stays at the end, whatever is there now.
+                if (result is Outcome.Success && at != null && at != newestId) {
+                    val loaded = repository.history(chatId).first().messages
+                    // One still there keeps the list's place by itself: its entries have the same keys.
+                    val isDeleted = loaded.isNotEmpty() && loaded.findById(at) == null
+                    if (isDeleted) showAt(AnchorTarget.Message(at, highlight = false, atBottom = true))
+                }
+                state.update { it.copy(isReloading = false, reloadError = (result as? Outcome.Failure)?.error) }
             }
-            state.update { it.copy(isReloading = false, reloadError = (result as? Outcome.Failure)?.error) }
-        }
     }
 
     /**

@@ -264,6 +264,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   the conversation joins, history only (no `openChat`, no `viewMessages`), its local reads continued until about a
   screenful (20 messages) since TDLib's first local answer often holds one. Only it stops half-way when its caller
   leaves; any other load runs to its end once its turn has come, and not at all if every caller left before that.
+  A load that TDLib has not answered for 8 s (`HistoryLoads`' `LATE_AFTER`) is given up once another is asked for or
+  waits behind it and nobody but a prefetch waits for it any more: "Try again" and a chat opened anew, which left it,
+  send a new request. While someone waits for it, a page, a jump and the widget wait for their turn, so everyone gets the messages
+  they asked for.
   With one pane the tap pushes the conversation once that page is ready, or after `CHAT_PREFETCH_TIMEOUT` (150 ms),
   so its messages compose before the slide; beside the list it opens at once. A conversation whose messages were not
   in memory as it opened (the timeout, a notification, a link) shows them once its enter has settled, over the list its
@@ -607,6 +611,10 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   slider. Offline, the last network's rules stay. Stickers, avatars and thumbnails always download (a few KB each).
 - Image sizes: request the smallest TDLib `PhotoSize` ≥ the target view size; full size only in
   the viewer.
+  A photo whose box follows the bubble's width (a rich message's) is asked for at 320 dp where the box is no wider,
+  as a bubble's own media, and at the box's measured size where it is: once, after the first layout, never by
+  subcomposition, and in the first frame where the window is too narrow for a wider box (`filledMediaRequestSize`,
+  `EmbeddedMediaRequestTest`).
 - Prefetch only the next page of history and visible-row avatars; nothing speculative on mobile.
 - The media viewer downloads the shown item in full on any network: the user opened it. The item before and the
   one after download ahead only where the automatic download rules in effect allow their kind and size (a photo

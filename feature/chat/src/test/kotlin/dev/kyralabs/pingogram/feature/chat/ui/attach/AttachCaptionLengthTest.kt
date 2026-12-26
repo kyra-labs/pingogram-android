@@ -5,7 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -140,6 +142,25 @@ class AttachCaptionLengthTest {
         composeRule.onNodeWithContentDescription("The caption is too long to send.").assertExists()
         composeRule.assertAccessible()
     }
+
+    @Test
+    fun `screen readers are offered no other way to send while it is too long`() {
+        setSheet()
+        write("The lake at night")
+        assertEquals(emptyList<String>(), waysToSend())
+
+        write("The lake")
+        assertEquals(listOf("Send without sound"), waysToSend().take(1))
+    }
+
+    /** The send button's custom actions. */
+    private fun waysToSend(): List<String> =
+        send
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsActions.CustomActions)
+            .orEmpty()
+            .map { it.label }
 
     @Test
     fun `an edit that could not be applied is said first`() {
