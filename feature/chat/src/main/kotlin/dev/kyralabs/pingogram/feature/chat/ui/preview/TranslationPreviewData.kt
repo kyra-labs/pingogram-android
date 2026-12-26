@@ -122,6 +122,7 @@ internal object TranslationPreviewData {
                     MessageAction.Report,
                     MessageAction.Delete,
                 ),
+            canCopyText = true,
         )
 
     private fun shown(text: String) = BubbleTranslation.Shown(FormattedText(text, persistentListOf()), "es")

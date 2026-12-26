@@ -81,9 +81,9 @@ import kotlinx.collections.immutable.ImmutableList
  *   not fit around the message's place in the safe area, they move into view on the motion scheme's default spatial
  *   spring; a menu too tall scrolls. A message too tall to leave room for them stays in place and scrolls there: only
  *   the edges of its copy move ([LiftedWindow]), from the part the list shows to the room around the pressed line.
- * - **Text**: a second long press on the lifted message selects its text ([SelectionContainer]), which the platform's
- *   text toolbar copies; where the user may reply to it, the toolbar's "Quote" replies quoting the selection
- *   ([LiftedText]).
+ * - **Text**: a second long press on the lifted message selects its text where it may be copied
+ *   ([SelectionContainer]), which the platform's text toolbar copies; where the user may reply to it, the toolbar's
+ *   "Quote" replies quoting the selection ([LiftedText]).
  * - **Motion**: the scrim and the blur fade in on the default effects spring as the reactions and the menu grow from
  *   the bubble on the fast spatial spring. A reaction or an action, a tap on the scrim and back fade them out (the
  *   message returning to its place), then send their event; the back gesture is predictive, shrinking them to 90%
@@ -160,12 +160,31 @@ internal fun MessageActionsMenu(
 }
 
 /**
- * The lifted message in a [SelectionContainer], shown through its window by [modifier]. Where [sheet] offers
- * replying, its text selection's menu (the platform's text toolbar) offers "Quote" after its own items, which goes to
- * [onQuote] as [ReplyEvent.Quote] with what is selected, read as the menu opens.
+ * The lifted message, shown through its window by [modifier]: its text can be selected ([SelectableText]) only where
+ * [sheet] lets it be copied.
  */
 @Composable
 private fun LiftedText(
+    sheet: MessageActionsSheet,
+    onQuote: (ReplyEvent) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val lifted = modifier.testTag(LIFTED_MESSAGE_TAG)
+    if (sheet.canCopyText) {
+        SelectableText(sheet, onQuote, lifted, content)
+    } else {
+        Box(lifted, propagateMinConstraints = true) { content() }
+    }
+}
+
+/**
+ * [content] in a [SelectionContainer]. Where [sheet] offers replying, its text selection's menu (the platform's text
+ * toolbar) offers "Quote" after its own items, which goes to [onQuote] as [ReplyEvent.Quote] with what is selected,
+ * read as the menu opens.
+ */
+@Composable
+private fun SelectableText(
     sheet: MessageActionsSheet,
     onQuote: (ReplyEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -192,7 +211,7 @@ private fun LiftedText(
         }
     SelectionContainer(
         state = selection,
-        modifier = modifier.testTag(LIFTED_MESSAGE_TAG).then(quote),
+        modifier = modifier.then(quote),
         content = content,
     )
 }

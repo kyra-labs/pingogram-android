@@ -27,6 +27,8 @@ import kotlinx.collections.immutable.persistentMapOf
  *   emoji without one shows a placeholder.
  * @property findings the date or time and the address the device found in the message's text, which
  *   [MessageAction.AddToCalendar] and [MessageAction.OpenInMaps] act on.
+ * @property canCopyText the message's text may be copied, as TDLib allows it: the lifted message lets it be selected,
+ *   which offers copying and quoting it.
  */
 @Immutable
 data class MessageActionsSheet(
@@ -38,6 +40,7 @@ data class MessageActionsSheet(
     val showsPicker: Boolean = false,
     val customEmojiPictures: ImmutableMap<Long, Int> = persistentMapOf(),
     val findings: TextFindings = TextFindings.None,
+    val canCopyText: Boolean = false,
 ) {
     /** Leaves the reactions and what was found in the text out, as the logs must. */
     override fun toString() = "MessageActionsSheet(messageId=$messageId, actions=$actions, showsPicker=$showsPicker, …)"

@@ -156,6 +156,7 @@ internal class ChatMessageActions(
                                 picker = picker,
                                 showsPicker = showsPicker && picker != null,
                                 findings = TextFindings.None,
+                                canCopyText = properties.value.canBeSaved,
                             )
                         mutableSheet.value = sheet
                         launch { loadCustomEmojiPictures(sheet) }

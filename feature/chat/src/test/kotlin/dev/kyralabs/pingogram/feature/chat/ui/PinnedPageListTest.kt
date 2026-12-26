@@ -227,6 +227,7 @@ class PinnedPageListTest {
             reactionsMessageId = messageId,
             reactions = persistentListOf(),
             actions = persistentListOf(MessageAction.Copy, MessageAction.Unpin),
+            canCopyText = true,
         )
 
     private companion object {
