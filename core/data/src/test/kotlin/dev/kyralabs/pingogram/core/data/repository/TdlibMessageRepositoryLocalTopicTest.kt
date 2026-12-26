@@ -12,7 +12,11 @@ import dev.kyralabs.pingogram.core.testing.TdApiFixtures.messages
 import dev.kyralabs.pingogram.core.testing.inTopic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -30,13 +34,15 @@ class TdlibMessageRepositoryLocalTopicTest {
 
     /**
      * The forum's messages 1 to [newest], of which the device has those in [local]; topic [TOPIC]'s where [ofTopic].
-     * The first answer of the device holds [first] messages at most.
+     * The first answer of the device holds [first] messages at most. TDLib knows of the forum's messages up to
+     * [caughtUpTo].
      */
     private fun serve(
         newest: Long,
         local: LongRange,
         first: Int = Int.MAX_VALUE,
         createdAt: Long? = null,
+        caughtUpTo: Long = newest,
         ofTopic: (Long) -> Boolean = { it % 2 == 0L },
     ) {
         fun forumMessage(id: Long) =
@@ -44,7 +50,7 @@ class TdlibMessageRepositoryLocalTopicTest {
                 .inTopic(TdApi.MessageTopicForum(if (ofTopic(id)) TOPIC else OTHER))
                 .also { if (id == createdAt) it.content = TdApi.MessageForumTopicCreated().apply { name = "Trips" } }
         client.on(TdApi.GetChat::class) {
-            TdResult.Success(chat(id = FORUM).also { it.lastMessage = forumMessage(newest) })
+            TdResult.Success(chat(id = FORUM).also { it.lastMessage = forumMessage(caughtUpTo) })
         }
         client.on(TdApi.GetChatHistory::class) { request ->
             check(request.onlyLocal) { "The whole forum's history is only read on the device" }
@@ -78,12 +84,39 @@ class TdlibMessageRepositoryLocalTopicTest {
         return (newest downTo ids.first).take(limit)
     }
 
-    private fun TestScope.repository() =
+    private fun TestScope.repository(topics: TdlibForumTopicRepository? = null) =
         TdlibMessageRepository(
             client,
             backgroundScope,
             SecretChatLinkPreviews(client, FakeLinkPreviewSettingsRepository()),
+            forumTopics = topics,
         )
+
+    /** As [repository], once the forum's topics came from the server, with message [last] as the topic's last. */
+    private suspend fun TestScope.repositoryKnowing(last: Long): TdlibMessageRepository {
+        val topic =
+            TdApi.ForumTopic().apply {
+                info =
+                    TdApi.ForumTopicInfo().apply {
+                        chatId = FORUM
+                        forumTopicId = TOPIC
+                        name = "Trips"
+                        icon = TdApi.ForumTopicIcon(0, 0)
+                        creatorId = TdApi.MessageSenderUser(1)
+                        // Else the hidden one every forum has is asked for.
+                        isGeneral = true
+                    }
+                lastMessage = message(id = last, chatId = FORUM).inTopic(TdApi.MessageTopicForum(TOPIC))
+                notificationSettings = TdApi.ChatNotificationSettings()
+            }
+        client.on(TdApi.GetForumTopics::class, TdResult.Success(TdApi.ForumTopics(1, arrayOf(topic), 0, 0, 0)))
+        val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
+        val topics = TdlibForumTopicRepository(client, backgroundScope, ForumReads(client, chats, backgroundScope))
+        backgroundScope.launch { topics.recentTopics(FORUM, flowOf(0)).collect {} }
+        topics.loadMore(FORUM)
+        runCurrent()
+        return repository(topics)
+    }
 
     private suspend fun TdlibMessageRepository.snapshot(): ChatHistory = history(FORUM, FORUM_TOPIC).first()
 
@@ -234,6 +267,53 @@ class TdlibMessageRepositoryLocalTopicTest {
             assertTrue(serverRequests > 0)
             assertTrue(repository.snapshot().ids.last() < 200)
             repository.snapshot().assertWithoutGaps()
+        }
+
+    @Test
+    fun `newest messages the app knows of but TDLib has not caught up with come from the server`() =
+        runTest {
+            serve(newest = 600, local = 300L..500L, caughtUpTo = 500)
+            val repository = repositoryKnowing(last = 600)
+
+            repository.loadNewest(FORUM, FORUM_TOPIC)
+
+            assertEquals(1, serverRequests)
+            val history = repository.snapshot()
+            assertEquals(600L, history.ids.first())
+            assertTrue(history.reachedEnd)
+            history.assertWithoutGaps()
+        }
+
+    @Test
+    fun `a screenful after a place shows from a device that is behind, without claiming the end`() =
+        runTest {
+            serve(newest = 600, local = 200L..500L, caughtUpTo = 500)
+            val repository = repositoryKnowing(last = 600)
+
+            repository.loadAround(FORUM, 440, FORUM_TOPIC)
+
+            assertEquals(0, serverRequests)
+            assertEquals(500L, repository.snapshot().ids.first(), "All the device has")
+            assertFalse(repository.snapshot().reachedEnd)
+
+            repository.loadNewer(FORUM, FORUM_TOPIC)
+            assertEquals(1, serverRequests)
+            assertTrue(repository.snapshot().ids.first() > 500)
+            repository.snapshot().assertWithoutGaps()
+        }
+
+    @Test
+    fun `a place near the end of a device that is behind comes from the server`() =
+        runTest {
+            serve(newest = 600, local = 200L..500L, caughtUpTo = 500)
+            val repository = repositoryKnowing(last = 600)
+
+            repository.loadAround(FORUM, 496, FORUM_TOPIC)
+
+            assertEquals(1, serverRequests)
+            val history = repository.snapshot()
+            assertTrue(496L in history.ids && history.ids.first() > 500)
+            history.assertWithoutGaps()
         }
 
     private companion object {

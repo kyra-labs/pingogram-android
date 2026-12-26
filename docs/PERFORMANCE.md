@@ -259,8 +259,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   holds the messages TDLib knows to follow each other and stops where it does not. `LocalTopicPages` reads the forum's
   messages around the place asked for, keeps the topic's, and takes them when they reach that place and fill about a
   screen (20 messages), or are all there is to that side; else the server is asked. It looks through 500 messages at
-  most, and stops earlier in a topic few write in. Its offsets count messages of the whole forum. As for a chat, TDLib
-  may ask the server for older or newer messages of the forum after such an answer, for which nobody waits.
+  most, and stops earlier in a topic few write in. Its offsets count messages of the whole forum. The device can be
+  behind what the app knows of a topic, whose last message comes with the topics from the server while TDLib still
+  catches up with the forum: a page ends the topic only if it reaches that one too, and the newest messages show from
+  the device only then. As for a chat, TDLib may ask the server for older or newer messages of the forum after such an
+  answer, for which nobody waits.
 - TDLib has no local answer for the messages of a thread (`getMessageThreadHistory`), and `getForumTopic` and
   `getMessageThread` go to the server each time as well: each request there is a round trip. So no page waits for
   another request to learn where the history ends (`HistoryPages`): a topic's last message as the app knows it

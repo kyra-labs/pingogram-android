@@ -23,20 +23,27 @@ import org.drinkless.tdlib.TdApi
  * for, or not all that is left of it there: the server's page then shows. A busy forum can hold many other messages
  * between two of a topic, so the reading stops as soon as it is not on its way to a screenful within [MOST_READ]
  * messages.
+ *
+ * The device can be behind what the app knows of a topic: after a night without the app, the topics come from the
+ * server while TDLib still catches up with the forum's messages. A page therefore ends the topic only if it also
+ * reaches the last message the app knows of it ([knownLastMessageId]; null if it knows none).
  */
 internal class LocalTopicPages(
     private val client: TdlibClient,
+    private val knownLastMessageId: (HistoryKey) -> Long?,
 ) {
-    /** The topic's newest messages. */
+    /** The topic's newest messages; null if the device is behind. */
     suspend fun newest(
         chatId: Long,
         topic: MessageTopic.Forum,
     ): HistoryPage? {
         val run = ForumRun(chatId, topic)
         run.start(fromMessageId = 0, offset = 0)
+        if (!run.reachedEnd) return null
         run.readOlder { run.topic.size >= SCREENFUL }
-        if (!run.fills(run.topic)) return null
-        return HistoryPage(run.topic, Kind.Replacing, reachedStart = run.reachedTopicStart, reachedEnd = true)
+        return run.topic
+            .takeIf(run::fills)
+            ?.let { HistoryPage(it, Kind.Replacing, reachedStart = run.reachedTopicStart, reachedEnd = true) }
     }
 
     /** The topic's messages before [fromMessageId]. */
@@ -107,7 +114,7 @@ internal class LocalTopicPages(
         private var reads = 0
         private var size = 0
 
-        /** The run reaches the forum's newest message, so the topic's too. */
+        /** The run reaches the forum's newest message, and the last one the app knows of the topic. */
         val reachedEnd get() = newestId >= lastMessageId
 
         /** The run holds the topic's first message, which says that it was created; General has none. */
@@ -119,11 +126,13 @@ internal class LocalTopicPages(
             offset: Int,
         ) {
             // From TDLib's memory. Before the messages: one that comes meanwhile joins the history by itself.
-            lastMessageId = client
-                .request(TdApi.GetChat(chatId))
-                .getOrNull()
-                ?.lastMessage
-                ?.id ?: Long.MAX_VALUE
+            val lastOfForum =
+                client
+                    .request(TdApi.GetChat(chatId))
+                    .getOrNull()
+                    ?.lastMessage
+                    ?.id ?: Long.MAX_VALUE
+            lastMessageId = maxOf(lastOfForum, knownLastMessageId(HistoryKey(chatId, ofTopic)) ?: 0)
             add(read(fromMessageId, offset))
         }
 
