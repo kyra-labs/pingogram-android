@@ -6,7 +6,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupScope
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
@@ -39,8 +37,6 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -57,7 +53,6 @@ import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
 import dev.kyralabs.pingogram.core.ui.component.BadgedTabIcon
 import dev.kyralabs.pingogram.core.ui.component.TabButton
-import dev.kyralabs.pingogram.core.ui.component.TabScroll
 import dev.kyralabs.pingogram.core.ui.component.folderIconDrawable
 import dev.kyralabs.pingogram.core.ui.component.growWhenPressed
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
@@ -232,26 +227,6 @@ private fun FolderButtonGroup(
         }
     }
 }
-
-/**
- * What tab [index] is in the group: its press physics, its place for the [scroll] and its menu. One instance while the
- * [tab] is the same, so the tab skips when another one's count changes: Material's `animateWidth` alone never equals
- * the one before.
- */
-@Composable
-private fun ButtonGroupScope.rememberInGroup(
-    tab: FolderTab,
-    index: Int,
-    interactionSource: InteractionSource,
-    scroll: TabScroll,
-    tabMenu: TabMenu,
-): Modifier =
-    remember(tab, index, interactionSource, scroll, tabMenu, MaterialTheme.motionScheme) {
-        Modifier
-            .growWhenPressed(this, interactionSource)
-            .onPlaced { scroll.buttonBounds[index] = it.boundsInParent() }
-            .tabMenu(tabMenu, tab, index)
-    }
 
 /** One tab of [FolderButtonGroup]: its [FolderToggleButton], one tab for screen readers. */
 @Suppress("LongParameterList") // The tab, its texts and state, and the group's shapes, colors and interactions.
