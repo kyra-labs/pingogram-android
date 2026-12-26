@@ -421,8 +421,7 @@ private fun ChatScreenBottomBar(
     val inline = rememberInlineInput(inlineResults, composerState, onEvent, onSent)
     // Remembered, so a new state (its first, say) does not compose the composer again for an equal function.
     val voice = remember(onEvent, onSent) { voiceEvents(onEvent, onSent = { onSent(SendOptions()) }) }
-    val writing = state.selection == null && search == null && recording == null
-    AttachMenuEffects(attachMenu, composer, enabled = writing)
+    AttachMenuEffects(attachMenu, composer, enabled = state.selection == null && search == null && recording == null)
     LeaveComposerWhileSelecting(selecting = state.selection != null)
     // Not while selecting: selection mode shows over search, and back leaves it first.
     val searchBack = rememberSearchBack(open = search != null, selecting = state.selection != null, onEvent)
@@ -431,8 +430,9 @@ private fun ChatScreenBottomBar(
         backProgress = selectionBack,
         onAction = { onEvent(SelectionEvent.Act(it)) },
     ) {
-        SearchBottomBarSlot(search, onEvent, { searchBack.value }) {
-            val editing = (composerState as? ComposerUiState.Available)?.bar is ComposerBar.Edit
+        val available = composerState as? ComposerUiState.Available
+        SearchBottomBarSlot(search, onEvent, { searchBack.value }, composerFocus.takeIf { available != null }) {
+            val editing = available?.bar is ComposerBar.Edit
             ChatBottomBar(
                 composer = composer,
                 text = composerText,
