@@ -591,6 +591,7 @@ private fun MessageList(
                 modifier
                     .tracedMeasure(OpenChatTrace.MESSAGES_MEASURE)
                     .fillMaxSize()
+                    .reportTouches(rememberListTouches(content.isPreview, listState, onEvent))
                     .then(if (changes != null) Modifier.holdPlace(changes, entryIndex) else Modifier)
                     .keepPlaceAtNewWidth(listState, entryIndex)
                     .anchorPlacement(jumpState, listState, listPadding, spacing.extraExtraLarge, content.loadId)
@@ -610,8 +611,7 @@ private fun MessageList(
                     ChatItemRow(item, transfers, playback, bubbleResources, onEvent, checks = checks)
                 }
             }
-            val secretTitle = parts.secretTitle
-            if (secretTitle != null && content.reachedStart) secretIntro(secretTitle)
+            if (content.reachedStart) parts.secretTitle?.let { secretIntro(it) }
             if (content.isLoadingOlder || content.olderError != null) {
                 pagesState(OLDER_KEY, content.isLoadingOlder, content.olderError, R.string.chat_older_error, onEvent)
             }
@@ -626,7 +626,7 @@ private fun MessageList(
         listState = listState,
     )
     KeepPlaceOnReactions(content.items, listState)
-    ReportVisibleMessages(content.items, listState, onEvent)
+    ReportVisibleMessages(content.items, listState, jumpState, onEvent)
     ReportListPlace(content, listState, jumpState, leadingEntries, onEvent)
     ReportListDrags(listState, onEvent)
     ReportSponsoredViews(content.items, listState, onEvent)
@@ -664,7 +664,7 @@ private fun LazyListScope.pagesState(
     }
 }
 
-private const val OLDER_KEY = "older"
+internal const val OLDER_KEY = "older"
 
 /** The entry below the newest loaded message with the state of newer pages. */
 internal const val NEWER_KEY = "newer"

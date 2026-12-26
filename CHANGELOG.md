@@ -9,6 +9,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+
+- When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
+  meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
+  read before that.
+
 ### Fixed
 
 - The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and

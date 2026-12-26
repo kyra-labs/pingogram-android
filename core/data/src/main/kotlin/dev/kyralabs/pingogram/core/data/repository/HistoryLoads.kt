@@ -244,7 +244,8 @@ internal class HistoryPages(
     private val client: TdlibClient,
     private val knownLastMessageId: (HistoryKey) -> Long? = { null },
 ) {
-    private val localTopics = LocalTopicPages(client, knownLastMessageId)
+    /** What TDLib has on the device of a topic. */
+    val localTopics = LocalTopicPages(client, knownLastMessageId)
 
     /**
      * The newest messages, replacing the window: those TDLib has locally, else the server's, where none means that the

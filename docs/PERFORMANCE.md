@@ -244,11 +244,19 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   fill; prefetch the next page when the user is 20 items from the end, in both directions. A chat with unread
   messages opens around the first unread one (`from_message_id = last_read_inbox_message_id`,
   `offset = -30`), a jump to a message far back loads the page around it, never every page up to
-  it; the conversation shows nothing until that page is there, so it never jumps. A history holds at most 300
-  messages (six pages, `HistoryCache`'s `MAX_WINDOW_MESSAGES`): a page loaded past that drops as many from the other
-  end, which loads again as pages when the list comes back to it. The page after a page loads once the list has laid
-  the first one out (`ChatHistory.loadId`, `WindowEnd`): pages answered faster than the list draws would otherwise
-  drop the messages on screen.
+  it; the conversation shows nothing until that page is there, so it never jumps, but see the next point. A history
+  holds at most 300 messages (six pages, `HistoryCache`'s `MAX_WINDOW_MESSAGES`): a page loaded past that drops as
+  many from the other end, which loads again as pages when the list comes back to it. The page after a page loads once
+  the list has laid the first one out (`ChatHistory.loadId`, `WindowEnd`): pages answered faster than the list draws
+  would otherwise drop the messages on screen.
+- A conversation that opens at the unread divider or where the user left it, and has waited 2 s for the server, shows
+  the newest messages on the device meanwhile (`OpeningPreview`, `MessageRepository.previewNewest`), with the older
+  pages' indicator above them. TDLib's local answer has no gaps and always ends with the newest message, so what is
+  missing is older. They do not count as read, as reading the newest message reads all before it. The answer takes an
+  untouched list to its place in one step. Once the user touched it (a tap, a scroll, the keyboard, text, TalkBack's
+  focus in the list), it stays, the page around the place is dropped, and older pages lead there. After a failure they
+  stay, with "Try again" above them. A thread has nothing on the device, and a topic whose last message as the app
+  knows it is newer than those shows none either, so their loading sign stays.
 - When TDLib missed more messages of a group or channel than it catches up on, it says that the chat has no last message
   (`updateChatLastMessage` without one) and then sends only the newest one. The loaded histories of the chat, its topics
   and its threads then no longer reach the end (`HistoryChange.LastMessage`), so that message does not join old ones as

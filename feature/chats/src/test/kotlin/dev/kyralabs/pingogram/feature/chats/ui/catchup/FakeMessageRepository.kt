@@ -57,6 +57,16 @@ class FakeMessageRepository : MessageRepository {
         return Outcome.Success(Unit)
     }
 
+    override suspend fun previewNewest(
+        chatId: Long,
+        topic: MessageTopic?,
+    ): Boolean = false
+
+    override fun keepPreview(
+        chatId: Long,
+        topic: MessageTopic?,
+    ): Boolean = false
+
     override suspend fun prefetchOpening(
         chatId: Long,
         topic: MessageTopic.Forum?,
