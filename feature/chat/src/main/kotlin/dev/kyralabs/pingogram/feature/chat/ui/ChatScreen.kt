@@ -122,10 +122,10 @@ import kotlinx.collections.immutable.toImmutableList
  * - **List**: a reverse-layout `LazyColumn` with a key and a content type per entry, each animating to its place on
  *   the motion scheme's springs, so a new message comes in from the bottom. It reports whether the oldest or the
  *   newest loaded message is within [LOAD_MORE_THRESHOLD] entries ([ChatEvent.NearOldestChanged],
- *   [ChatEvent.NearNewestChanged]) and which messages it shows ([ChatEvent.MessagesVisible]), with the state of older
- *   pages above the oldest message and of newer ones below the newest. It goes where the content's [ListAnchor] says,
- *   once per anchor ([FollowListAnchor]): the unread divider near the top, a message in the middle, or the newest
- *   message; a rotation or process death keeps the position.
+ *   [ChatEvent.NearNewestChanged]), which messages it shows ([ChatEvent.MessagesVisible]) and where it rests
+ *   ([ChatEvent.Rested]), with the state of older pages above the oldest message and of newer ones below the newest.
+ *   It goes where the content's [ListAnchor] says, once per anchor ([FollowListAnchor]): the unread divider near the
+ *   top, a message in the middle, or the newest message; a rotation or process death keeps the position.
  * - **Date pill**: while the list scrolls, the date of the topmost message floats at the top, fading in and out on the
  *   motion scheme's effects springs, read in the draw phase.
  * - **Jump to bottom**: a small FAB, with the unread count as badge, springs in once the newest message is out of
@@ -616,6 +616,7 @@ private fun MessageList(
     )
     KeepPlaceOnReactions(content.items, listState)
     ReportVisibleMessages(content.items, listState, onEvent)
+    ReportListPlace(content, listState, jumpState, leadingEntries, onEvent)
     ReportListDrags(listState, onEvent)
     ReportSponsoredViews(content.items, listState, onEvent)
     ReportNearEnds(listState, jumpState, onEvent)
