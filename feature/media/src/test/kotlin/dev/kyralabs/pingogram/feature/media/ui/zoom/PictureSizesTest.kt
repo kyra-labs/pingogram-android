@@ -7,6 +7,7 @@ import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -18,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 
@@ -100,18 +102,92 @@ class PictureSizesTest {
                     reads++
                     IntSize(30, 400)
                 }
-            assertNull(sizes.known(PATH))
+            assertNull(sizes.known(FILE, PATH))
 
-            val first = async { sizes.of(PATH) }
+            val first = async { sizes.of(FILE, PATH) }
             runCurrent()
             assertEquals("read on the caller", 0, reads)
             reading.runAll()
 
             assertEquals(IntSize(30, 400), first.await())
-            assertEquals(IntSize(30, 400), sizes.known(PATH))
-            assertEquals(IntSize(30, 400), sizes.of(PATH))
+            assertEquals(IntSize(30, 400), sizes.known(FILE, PATH))
+            assertEquals(IntSize(30, 400), sizes.of(FILE, PATH))
             assertEquals(1, reads)
         }
+
+    @Test
+    fun `two that ask for a file at the same time read it once`() =
+        runTest {
+            val reading = QueuedDispatcher()
+            var reads = 0
+            val sizes =
+                PictureSizes(reading) {
+                    reads++
+                    IntSize(30, 400)
+                }
+
+            val first = async { sizes.of(FILE, PATH) }
+            val second = async { sizes.of(FILE, PATH) }
+            runCurrent()
+            reading.runAll()
+
+            assertEquals(IntSize(30, 400), first.await())
+            assertEquals(IntSize(30, 400), second.await())
+            assertEquals(1, reads)
+        }
+
+    @Test
+    fun `another file under the same path is read again`() =
+        runTest {
+            var real = IntSize(30, 400)
+            val sizes = PictureSizes(StandardTestDispatcher(testScheduler)) { real }
+            assertEquals(IntSize(30, 400), sizes.of(FILE, PATH))
+
+            real = IntSize(400, 30)
+
+            assertNull(sizes.known(FILE + 1, PATH))
+            assertEquals(IntSize(400, 30), sizes.of(FILE + 1, PATH))
+            assertEquals(IntSize(400, 30), sizes.known(FILE + 1, PATH))
+        }
+
+    @Test
+    fun `a failed read is not kept, so the file is read again`() =
+        runTest {
+            var real = IntSize.Zero
+            var reads = 0
+            val sizes =
+                PictureSizes(StandardTestDispatcher(testScheduler)) {
+                    reads++
+                    real
+                }
+            assertEquals(IntSize.Zero, sizes.of(FILE, PATH))
+            assertNull(sizes.known(FILE, PATH))
+
+            real = IntSize(30, 400)
+
+            assertEquals(IntSize(30, 400), sizes.of(FILE, PATH))
+            assertEquals(IntSize(30, 400), sizes.known(FILE, PATH))
+            assertEquals(2, reads)
+        }
+
+    @Test
+    fun `a file whose orientation can't be read keeps the size its header gives`() {
+        val path = picture(400, 300, Bitmap.CompressFormat.JPEG).path
+        val failures = listOf(IllegalArgumentException(), RuntimeException(), IOException())
+
+        failures.forEach { failure ->
+            val size = readPictureSize(path) { throw failure }
+
+            assertEquals(failure.javaClass.simpleName, IntSize(400, 300), size)
+        }
+    }
+
+    @Test
+    fun `the size is turned as the orientation reader says`() {
+        val path = picture(400, 300, Bitmap.CompressFormat.PNG).path
+
+        assertEquals(IntSize(300, 400), readPictureSize(path) { ExifInterface.ORIENTATION_ROTATE_90 })
+    }
 
     /** Holds what it is given until [runAll], so a test sees what waits for it. */
     private class QueuedDispatcher : CoroutineDispatcher() {
@@ -131,5 +207,6 @@ class PictureSizesTest {
 
     private companion object {
         const val PATH = "picture"
+        const val FILE = 9
     }
 }

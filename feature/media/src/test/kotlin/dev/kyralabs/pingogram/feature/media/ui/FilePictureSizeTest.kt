@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.feature.media.ui.zoom.LocalPictureSizes
+import dev.kyralabs.pingogram.feature.media.ui.zoom.MAX_SCALE
 import dev.kyralabs.pingogram.feature.media.ui.zoom.PictureSizes
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomBounds
 import dev.kyralabs.pingogram.feature.media.ui.zoom.fittedSize
@@ -68,8 +69,9 @@ class FilePictureSizeTest {
         // The shape the viewer makes of the thumbnail's, in whole pixels.
         val shape = filePicture()
         assertEquals(fittedSize(shape.width, shape.height, PAGE), bounds.content)
-        // Filling the width of the thumbnail's shape takes a little over five times.
-        assertEquals(PAGE.width / bounds.content.width, bounds.maxScale, DELTA)
+        // Filling the width of the thumbnail's shape takes a little over five times, but its real size is not known.
+        assertEquals(MAX_SCALE, bounds.doubleTapScale)
+        assertEquals(MAX_SCALE, bounds.maxScale)
     }
 
     @Test
@@ -94,6 +96,7 @@ class FilePictureSizeTest {
 
         assertFalse(awaits)
         assertEquals(fittedSize(REAL.width, REAL.height, PAGE), bounds.content)
+        assertEquals(5.13f, bounds.doubleTapScale, DELTA)
         assertEquals(10.26f, bounds.maxScale, DELTA)
     }
 
@@ -104,8 +107,10 @@ class FilePictureSizeTest {
         downloaded(FILE)
 
         finishReading()
+        // A failed read is not kept: what waits for the picture reads for itself, after what shapes the page.
+        finishReading()
 
-        assertTrue("never read", reads > 0)
+        assertEquals(2, reads)
         assertFalse(awaits)
         assertThumbnailShape()
     }

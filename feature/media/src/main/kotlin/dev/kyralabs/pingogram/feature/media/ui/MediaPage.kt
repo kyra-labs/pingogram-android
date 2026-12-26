@@ -325,8 +325,10 @@ private fun BoxScope.PhotoLayers(
         )
     }
     // A file's picture shows once its page has the file's shape: read from its header, a moment after the download.
-    // One that shows already (a copy in memory, or decoded before the download was reported) stays.
-    if (awaitsPictureSize(media, files) && !fullCached && !fullShown) return
+    // One that shows already, or has begun to fade in (a copy in memory, or decoded before the download was
+    // reported), stays.
+    val fullBegun by remember(full) { derivedStateOf { full.value > 0f } }
+    if (awaitsPictureSize(media, files) && !fullCached && !fullBegun) return
     val window = LocalWindowInfo.current.containerSize
     if (LocalLowRamDevice.current) {
         LowRamFullSize(media, window, full, zoomed)

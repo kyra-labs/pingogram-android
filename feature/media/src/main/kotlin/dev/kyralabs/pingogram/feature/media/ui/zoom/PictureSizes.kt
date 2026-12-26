@@ -19,22 +19,31 @@ import java.io.IOException
 /**
  * The real size of picture files on the device, as they show: read from the file's header only, turned as its EXIF
  * orientation says, off the main thread ([of]), and kept so a page that comes back has it at once ([known]).
- * [IntSize.Zero] for a file that can't be read as a picture.
+ * [IntSize.Zero] for a file that can't be read as a picture, which is not kept: the next page reads it again. Kept
+ * by the file and its path together: after the storage was cleared, another file can be saved under the same path.
  */
 internal class PictureSizes(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val read: (path: String) -> IntSize = ::readPictureSize,
 ) {
-    private val sizes = LruCache<String, IntSize>(KEPT_SIZES)
+    private val sizes = LruCache<Pair<Int, String>, IntSize>(KEPT_SIZES)
     private val reading = Mutex()
 
-    /** The size of the file at [path] if it was read before. */
-    fun known(path: String): IntSize? = sizes.get(path)
+    /** The size of file [fileId] at [path] if it was read before. */
+    fun known(
+        fileId: Int,
+        path: String,
+    ): IntSize? = sizes.get(fileId to path)
 
-    /** The size of the file at [path], read once, also when two ask at the same time. */
-    suspend fun of(path: String): IntSize =
-        known(path) ?: reading.withLock {
-            known(path) ?: withContext(dispatcher) { read(path) }.also { sizes.put(path, it) }
+    /** The size of file [fileId] at [path], read once, also when two ask at the same time. */
+    suspend fun of(
+        fileId: Int,
+        path: String,
+    ): IntSize =
+        known(fileId, path) ?: reading.withLock {
+            known(fileId, path) ?: withContext(dispatcher) { read(path) }.also {
+                if (it != IntSize.Zero) sizes.put(fileId to path, it)
+            }
         }
 
     private companion object {
@@ -46,19 +55,33 @@ internal class PictureSizes(
 /** The viewer's [PictureSizes]. */
 internal val LocalPictureSizes = staticCompositionLocalOf { PictureSizes() }
 
-/** The size of the picture file at [path] as it shows; [IntSize.Zero] if Android can't read it. Blocking. */
-internal fun readPictureSize(path: String): IntSize {
+/**
+ * The size of the picture file at [path] as it shows; [IntSize.Zero] if Android can't read it. Blocking. A file
+ * whose EXIF [orientation] can't be read keeps the size its header gives: the file comes from other people, and
+ * the platform's reader throws on a damaged HEIF.
+ */
+@Suppress("TooGenericExceptionCaught") // The platform's reader throws IllegalArgumentException and RuntimeException.
+internal fun readPictureSize(
+    path: String,
+    orientation: (path: String) -> Int = ::readExifOrientation,
+): IntSize {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(path, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return IntSize.Zero
-    val orientation =
+    val turned =
         try {
-            ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            orientation(path)
         } catch (_: IOException) {
             ExifInterface.ORIENTATION_NORMAL
+        } catch (_: RuntimeException) {
+            ExifInterface.ORIENTATION_NORMAL
         }
-    return orientedSize(bounds.outWidth, bounds.outHeight, orientation)
+    return orientedSize(bounds.outWidth, bounds.outHeight, turned)
 }
+
+/** The EXIF orientation of the file at [path]; throws where the platform's reader does. Blocking. */
+internal fun readExifOrientation(path: String): Int =
+    ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
 
 /** [width] × [height] as stored, turned as EXIF [orientation] says: the sides swap for a quarter turn. */
 internal fun orientedSize(

@@ -11,12 +11,42 @@ import kotlin.math.min
 // (ContentScale.Fit), centered; zooming scales it around its center by `scale` and moves it by `pan` (in pixels, from
 // the centered position). Points are relative to the page's center.
 
-/** The page ([container]) and the photo fitted in it at scale 1 ([content]), in pixels; how far it zooms. */
+/**
+ * The page ([container]) and the photo fitted in it at scale 1 ([content]), in pixels, and the picture's real size
+ * ([pixels]; zero while only its shape is known), which says how far it zooms ([maxScale], [doubleTapScale]).
+ */
 internal data class ZoomBounds(
     val container: Size,
     val content: Size,
-    val maxScale: Float = MAX_SCALE,
-)
+    val pixels: IntSize = IntSize.Zero,
+) {
+    /** The scale at which one of the picture's own pixels is one of the page's wide; 0 while its size is unknown. */
+    private val ownScale: Float
+        get() {
+            val known = pixels.width > 0 && pixels.height > 0 && content.width > 0f && content.height > 0f
+            return if (known) max(pixels.width / content.width, pixels.height / content.height) else 0f
+        }
+
+    /**
+     * Whether filling the page counts for this picture: only where its own pixels are then at most
+     * [FILL_PIXEL_SCALE] of the page's wide, so a tall screenshot fills the width and a low strip is not blown up.
+     */
+    private val fills: Boolean get() = ownScale > 0f && fillScale(this) <= ownScale * FILL_PIXEL_SCALE
+
+    /**
+     * How far the picture zooms: [MAX_SCALE] at least, as far as showing its own pixels [PIXEL_SCALE] wide takes, and
+     * as far as filling the page where that counts; [FARTHEST_SCALE] at most.
+     */
+    val maxScale: Float
+        get() {
+            val fill = if (fills) fillScale(this) else 0f
+            return max(MAX_SCALE, max(ownScale * PIXEL_SCALE, fill)).coerceAtMost(FARTHEST_SCALE)
+        }
+
+    /** How far a double tap zooms in: [DOUBLE_TAP_SCALE] at least, or to fill the page. */
+    val doubleTapScale: Float
+        get() = max(DOUBLE_TAP_SCALE, fillScale(this).coerceAtMost(if (fills) maxScale else MAX_SCALE))
+}
 
 /** A zoom: the photo scaled by [scale] (1 fits it in the page) and moved by [pan] from the center. */
 internal data class Zoom(
@@ -37,23 +67,11 @@ internal const val MAX_SCALE = 5f
 /** How wide the farthest zoom shows one of the picture's own pixels, in the page's pixels: readable, not a mosaic. */
 private const val PIXEL_SCALE = 2f
 
+/** How wide the picture's own pixels may be, in the page's, for filling the page to count. */
+private const val FILL_PIXEL_SCALE = 3f
+
 /** No picture zooms further, whatever its shape: a strip a few pixels wide would otherwise never end. */
 internal const val FARTHEST_SCALE = 40f
-
-/**
- * How far a picture of [pixels] (its real size; zero while unknown) zooms in [bounds]: [MAX_SCALE] at least, and as
- * far as filling the page and showing its own pixels [PIXEL_SCALE] wide take, so a tall screenshot fills the width
- * and can be read; [FARTHEST_SCALE] at most.
- */
-internal fun maxScaleFor(
-    bounds: ZoomBounds,
-    pixels: IntSize,
-): Float {
-    val content = bounds.content
-    val known = pixels.width > 0 && pixels.height > 0 && content.width > 0f && content.height > 0f
-    val ownPixels = if (known) max(pixels.width / content.width, pixels.height / content.height) * PIXEL_SCALE else 0f
-    return max(MAX_SCALE, max(fillScale(bounds), ownPixels)).coerceAtMost(FARTHEST_SCALE)
-}
 
 /** How far a double tap zooms in at least; further if that does not yet fill the page. */
 internal const val DOUBLE_TAP_SCALE = 2.5f
@@ -115,8 +133,7 @@ internal fun fillScale(bounds: ZoomBounds): Float {
 
 /**
  * Where a double tap at [tap] (relative to the page's center) leads from [zoom]: back to fitted when zoomed in; else
- * in to [DOUBLE_TAP_SCALE], or as far as filling the page needs (a tall picture's width), around the tapped point,
- * within bounds and [ZoomBounds.maxScale].
+ * in to [ZoomBounds.doubleTapScale] around the tapped point, within bounds.
  */
 internal fun doubleTapTarget(
     bounds: ZoomBounds,
@@ -124,7 +141,7 @@ internal fun doubleTapTarget(
     tap: Offset,
 ): Zoom {
     if (zoom.scale > MIN_SCALE) return Zoom.Fit
-    val scale = max(DOUBLE_TAP_SCALE, fillScale(bounds)).coerceAtMost(bounds.maxScale)
+    val scale = bounds.doubleTapScale
     return Zoom(scale, clampPan(panAround(zoom.pan, tap, zoom.scale, scale), bounds, scale))
 }
 

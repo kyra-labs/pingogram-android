@@ -10,7 +10,6 @@ import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.feature.media.ui.zoom.LocalPictureSizes
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomBounds
 import dev.kyralabs.pingogram.feature.media.ui.zoom.fittedSize
-import dev.kyralabs.pingogram.feature.media.ui.zoom.maxScaleFor
 import kotlinx.collections.immutable.ImmutableMap
 
 /**
@@ -26,20 +25,25 @@ internal fun rememberPictureSize(
     when {
         media !is ViewerMedia.Image -> null
         !media.isFilePicture -> IntSize(media.width, media.height)
-        else -> rememberFileSize((files[media.fileId] as? FileState.Downloaded)?.path)
+        else -> rememberFileSize(media.fileId, (files[media.fileId] as? FileState.Downloaded)?.path)
     }
 
-/** The size of the picture file at [path], read off the main thread; null without one or until it was read. */
+/** The size of file [fileId]'s picture at [path], read off the main thread; null without one or until it was read. */
 @Composable
-private fun rememberFileSize(path: String?): IntSize? {
+private fun rememberFileSize(
+    fileId: Int,
+    path: String?,
+): IntSize? {
     val sizes = LocalPictureSizes.current
-    val size by produceState(path?.let(sizes::known), sizes, path) { value = path?.let { sizes.of(it) } }
+    val size by produceState(path?.let { sizes.known(fileId, it) }, sizes, fileId, path) {
+        value = path?.let { sizes.of(fileId, it) }
+    }
     return size
 }
 
 /**
  * The page's [ZoomBounds] for [media] in [container]: fitted in its real shape where [rememberPictureSize] knows it,
- * else in the shape Telegram or its thumbnail gives, and zooming as far as its real size takes ([maxScaleFor]).
+ * else in the shape Telegram or its thumbnail gives, and zooming as far as its real size takes.
  */
 @Composable
 internal fun rememberPageBounds(
@@ -50,8 +54,7 @@ internal fun rememberPageBounds(
     val pixels = rememberPictureSize(media, files) ?: IntSize.Zero
     return remember(media.width, media.height, container, pixels) {
         val shape = pixels.takeIf { it != IntSize.Zero } ?: IntSize(media.width, media.height)
-        val fitted = ZoomBounds(container, fittedSize(shape.width, shape.height, container))
-        fitted.copy(maxScale = maxScaleFor(fitted, pixels))
+        ZoomBounds(container, fittedSize(shape.width, shape.height, container), pixels)
     }
 }
 
