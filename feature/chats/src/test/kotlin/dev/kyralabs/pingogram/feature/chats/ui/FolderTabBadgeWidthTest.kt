@@ -81,6 +81,22 @@ class FolderTabBadgeWidthTest {
     fun `with icons alone, with a third digit`() = assertWidthMoves(from = 99, to = 100, FolderTabStyle.Icon)
 
     @Test
+    fun `it goes on from where it is as the next counts come while the last one still rolls`() {
+        unread = 9
+        setTabs()
+        val widths = mutableListOf(width(WORK))
+        val atRest = listOf(1_000, 9).map { widthsAfter(it).last() }
+
+        listOf(10, 100, 9, 1_000, 10, 9).forEach { widths += widthsAfter(it, FRAMES_TO_NEXT) }
+        widths += widthsAfter(1_000)
+
+        val steps = widths.zipWithNext { a, b -> abs(b - a) }
+        assertEquals("$widths", atRest.first(), widths.last())
+        assertTrue("$widths", widths.distinct().size > FRAMES_TO_NEXT)
+        assertTrue("$widths", steps.max() <= (atRest.first() - atRest.last()) / 2)
+    }
+
+    @Test
     fun `with reduced motion it has its new width at once`() {
         motion.scaleFactor = 0f
         setTabs()
@@ -155,20 +171,22 @@ class FolderTabBadgeWidthTest {
         assertTrue("From $before: $widths", steps.maxOf(::abs) <= abs(change) / 2)
     }
 
-    /** The changed tab's width in each frame after its count became [count], until it is at rest. */
+    /** The changed tab's width in each of [frames] after its count became [count], by default until it is at rest. */
     private fun widthsAfter(
         count: Int,
+        frames: Int = FRAMES,
         onFrame: () -> Unit = {},
     ): List<Int> {
         composeRule.mainClock.autoAdvance = false
         unread = count
         Snapshot.sendApplyNotifications()
         val widths =
-            List(FRAMES) {
+            List(frames) {
                 composeRule.mainClock.advanceTimeByFrame()
                 onFrame()
                 width(WORK)
             }
+        if (frames < FRAMES) return widths
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
         assertEquals("At rest", widths.last(), width(WORK))
@@ -218,6 +236,9 @@ class FolderTabBadgeWidthTest {
 
         /** Enough for the springs to settle. */
         const val FRAMES = 60
+
+        /** Few enough for a count to come while the last one is on its way. */
+        const val FRAMES_TO_NEXT = 6
 
         /** The frame that composes the change, and the one that ends its animations at once. */
         const val FRAMES_TO_COMPOSE = 2
