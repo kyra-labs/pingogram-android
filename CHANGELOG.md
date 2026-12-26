@@ -42,6 +42,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Turning the phone or resizing the window, when that puts the chat beside the chat list or back over it, no longer loses
   what you were doing in the chat: the photos you picked, a poll you were writing, an open topic. A voice or video
   message you were recording waits for you to send or delete it.
+- A back swipe that starts on the record button no longer switches it between voice and video messages, asks for the
+  camera or sends what it recorded.
 - A photo whose edits couldn't be applied stays marked and unsent after Android closes Pingogram in the background, also
   when the edits themselves are lost.
 - Pingogram no longer crashes when a screen reader or another accessibility service is on and a message has dozens of

@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
+import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
@@ -38,6 +39,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatBottomBar
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -68,6 +70,7 @@ class RecordingMovedTest : ChatViewModelHarness() {
 
     private val testScope = TestScope()
     private lateinit var chat: ChatViewModel
+    private val effects = mutableListOf<ChatEffect>()
     private var place by mutableIntStateOf(0)
 
     @Test
@@ -136,21 +139,55 @@ class RecordingMovedTest : ChatViewModelHarness() {
         assertVoiceWaits()
     }
 
-    /** Holds the button of a conversation in the first place until it has recorded for longer than the shortest. */
-    private fun record(video: Boolean) {
+    @Test
+    fun `a video message held for too short to send, the finger still down, is thrown away`() {
+        record(video = true, millis = SHORT_MILLIS)
+
+        place++
+        settle()
+
+        assertThrownAway(videoNotes.discardedVideoNotes)
+    }
+
+    @Test
+    fun `a voice message held for too short to send, the finger still down, is thrown away`() {
+        record(video = false, millis = SHORT_MILLIS)
+
+        place++
+        settle()
+
+        assertThrownAway(voiceNotes.discardedVoiceNotes)
+    }
+
+    @Test
+    fun `a voice message held for too short to send, its touch taken away, is thrown away`() {
+        record(video = false, millis = SHORT_MILLIS)
+
+        button(R.string.voice_record).performTouchInput { cancel() }
+        settle()
+
+        assertThrownAway(voiceNotes.discardedVoiceNotes)
+    }
+
+    /** Holds the button of a conversation in the first place until it has recorded for [millis]. */
+    private fun record(
+        video: Boolean,
+        millis: Long = RECORDED_MILLIS,
+    ) {
         shadowOf(RuntimeEnvironment.getApplication() as Application)
             .grantPermissions(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
         composerSettings.video.value = video
         chats.setChats(chat())
         messages.setHistory(PRIVATE_CHAT, history(message(1)))
         chat = with(testScope) { viewModel() }
+        testScope.backgroundScope.launch { chat.effects.collect { effects += it } }
         composeRule.setContent { PingogramTheme(dynamicColor = false) { Places() } }
         settle()
 
         button(if (video) R.string.video_note_record else R.string.voice_record).performTouchInput { down(center) }
         composeRule.mainClock.advanceTimeBy(HOLD_TO_RECORD_MILLIS * 2)
         settle()
-        testScope.advanceTimeBy(RECORDED_MILLIS)
+        testScope.advanceTimeBy(millis)
         settle()
         val recording = checkNotNull(chat.voiceRecording.value) { "Nothing records" }
         assertEquals("Held", false, recording.isLocked)
@@ -183,6 +220,14 @@ class RecordingMovedTest : ChatViewModelHarness() {
         assertEquals(emptyList<Any>(), voiceNotes.sentVoiceNotes)
         assertEquals(emptyList<Any>(), voiceNotes.discardedVoiceNotes)
         button(R.string.voice_send).assertExists()
+    }
+
+    /** Nothing records any more, its one file is [discarded], and nothing tells the user to hold the button. */
+    private fun assertThrownAway(discarded: List<String>) {
+        assertEquals(null, chat.voiceRecording.value)
+        assertEquals(1, discarded.size)
+        assertEquals(emptyList<Any>(), voiceNotes.sentVoiceNotes + videoNotes.sentVideoNotes)
+        assertEquals(emptyList<ChatEffect>(), effects)
     }
 
     /** The conversation in one of two places, each with a lifecycle of its own, moved as [place] says. */
@@ -238,6 +283,7 @@ class RecordingMovedTest : ChatViewModelHarness() {
 
     private companion object {
         const val RECORDED_MILLIS = 2_000L
+        const val SHORT_MILLIS = 500L
         const val ROUNDS = 3
     }
 }

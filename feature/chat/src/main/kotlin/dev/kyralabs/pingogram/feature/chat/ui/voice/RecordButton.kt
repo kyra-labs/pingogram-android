@@ -93,9 +93,11 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   [VideoNoteEvent.PermissionNeeded]). The button follows the finger toward the start ([drag]); past
  *   `recordingCancelDistance` the recording is cancelled ([VoiceEvent.Cancel]), past `recordingLockDistance` up it
  *   locks ([VoiceEvent.Lock]), both with the threshold haptic; releasing sends ([VoiceEvent.Send]) with a confirming
- *   haptic, or a rejecting one when it is too short to send. A touch that ends without the finger lifting, as when
- *   the phone turns, locks too. The gesture takes every touch of the press, so the button's own click never fires for
- *   it.
+ *   haptic, or a rejecting one when it is too short to send. The gesture takes every touch of the press, so the
+ *   button's own click never fires for it.
+ * - **Touch taken away**: the button sits where the back swipe starts, and the phone may turn under the finger. A touch
+ *   that ends without the finger lifting is no tap. A hold locks where the recording is long enough to send
+ *   ([ChatRecorder.MIN_DURATION_MILLIS]); a shorter one is cancelled, with no hint, as nobody may have asked for it.
  * - **Without touch** (a screen reader, a keyboard), activating it records locked at once: holding is a touch gesture.
  *   Screen readers hear "Record voice message" or "Record video message", and switch through a custom action.
  * - **Locked**: the pill is the send button.
@@ -232,6 +234,10 @@ private class RecordActions(
     val isRecording: Boolean get() = recording.value != null
     val isLocked: Boolean get() = recording.value?.isLocked == true
 
+    /** Whether the recording is long enough to be sent. */
+    private val isLongEnough: Boolean
+        get() = (recording.value?.meter?.elapsedMillis ?: 0L) >= ChatRecorder.MIN_DURATION_MILLIS
+
     /** Whether a tap switches between voice and video: the device has a camera, and nothing records. */
     val canSwitch: Boolean get() = mode.value.canSwitch && !isRecording
 
@@ -275,15 +281,17 @@ private class RecordActions(
 
     fun release() {
         // A video message that reached its limit was sent already: nothing to confirm.
-        recording.value?.let { current ->
-            val longEnough = current.meter.elapsedMillis >= ChatRecorder.MIN_DURATION_MILLIS
-            haptics.performHapticFeedback(if (longEnough) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+        if (isRecording) {
+            haptics.performHapticFeedback(if (isLongEnough) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
         }
         onEvent.value(VoiceEvent.Send)
     }
 
-    /** The finger is gone without having been lifted: the recording goes on without it, for the user to end. */
-    fun lockUnheld() = onEvent.value(VoiceEvent.Lock)
+    /**
+     * The finger is gone without having been lifted: a recording long enough to send goes on without it, for the user
+     * to end. A shorter one ends: it may be a back swipe's, which nobody meant to record.
+     */
+    fun loseHold() = onEvent.value(if (isLongEnough) VoiceEvent.Lock else VoiceEvent.Cancel)
 
     /** The button's click: sends a locked recording; nothing otherwise (holding records). */
     fun sendLocked() {
@@ -390,19 +398,24 @@ private fun Modifier.recordGesture(
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (actions.isLocked) return@awaitEachGesture
             down.consume()
-            if (actions.canSwitch && releasedWithin(down.id, HOLD_TO_RECORD_MILLIS)) {
-                actions.switch()
-                return@awaitEachGesture
+            when (if (actions.canSwitch) endWithin(down.id, HOLD_TO_RECORD_MILLIS) else null) {
+                PressEnd.Lifted -> {
+                    actions.switch()
+                }
+
+                PressEnd.Taken -> {}
+
+                null -> {
+                    followHold(down, input, drag, actions)
+                }
             }
-            followHold(down, input, drag, actions)
         }
     }
 
 /**
  * Records from the press [down] until the finger lifts (send), slides `cancelDistance` toward the start (cancel) or
- * `lockDistance` up (lock); after a cancel or a lock the rest of the press does nothing. A press that ends any other
- * way locks: the system took the touch, or the button moved to another place on screen, both as the phone turns. Only
- * a lifted finger sends.
+ * `lockDistance` up (lock); after a cancel or a lock the rest of the press does nothing. Only a lifted finger sends:
+ * where the system took the touch, or the button left its place under the finger, [RecordActions.loseHold] decides.
  */
 private suspend fun AwaitPointerEventScope.followHold(
     down: PointerInputChange,
@@ -414,12 +427,11 @@ private suspend fun AwaitPointerEventScope.followHold(
     try {
         do {
             val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-            // A touch that was taken comes as a release somebody consumed already.
-            val lifted = change != null && !change.pressed && !change.isConsumed
+            val end = PressEnd.of(change)
             change?.consume()
-            val held = change?.takeIf { it.pressed }
+            val held = change?.takeIf { end == null }
             val threshold = held?.takeIf { active }?.let { slide(it.position - down.position, input, drag) }
-            if (active && lifted) {
+            if (active && end == PressEnd.Lifted) {
                 active = false
                 actions.release()
             } else if (threshold != null) {
@@ -427,10 +439,10 @@ private suspend fun AwaitPointerEventScope.followHold(
                 drag.reset()
                 actions.threshold(threshold)
             }
-        } while (held != null)
+        } while (end == null)
     } finally {
         drag.reset()
-        if (active) actions.lockUnheld()
+        if (active) actions.loseHold()
     }
 }
 

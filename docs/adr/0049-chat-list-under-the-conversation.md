@@ -81,7 +81,8 @@ What exists today:
      `twoPanes` then read the same breakpoint. The conversation moves with all it holds, as movable content
      (`rememberPaneConversation`): its view models, the topics opened in it, what was picked, and the camera or picker
      it waits for. It leaves one place and takes the other in one recomposition, or Compose drops it. A recording ends
-     up locked, as when the screen stops: never sent, lost or left running with nothing to stop it.
+     up locked, as when the screen stops: never sent, lost or left running with nothing to stop it. One held for too
+     short to send is thrown away.
    - Each opening of the pane has a number, saved with the open chat (`ChatOverList.opening`): moved content is keyed
      from its own root, so nothing else keeps the saved state of a closed conversation from the next one's.
 
