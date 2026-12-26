@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
@@ -577,7 +579,7 @@ private fun MessageList(
     val changes = LocalBubbleChanges.current
     val motionScheme = MaterialTheme.motionScheme
     val spacing = MaterialTheme.spacing
-    val showsNewerState = content.isLoadingNewer || content.newerError != null
+    val showsNewerState = !content.reachedEnd || content.isLoadingNewer || content.newerError != null
     val leadingEntries = if (showsNewerState) 1 else 0
     val entryIndex = rememberEntryIndex(content.items, leadingEntries)
     // Read in layout, not here: the floating pinned bar's height is part of the top (FloatingTopPadding).
@@ -627,7 +629,7 @@ private fun MessageList(
     ReportListPlace(content, listState, jumpState, leadingEntries, onEvent)
     ReportListDrags(listState, onEvent)
     ReportSponsoredViews(content.items, listState, onEvent)
-    ReportNearEnds(listState, jumpState, onEvent)
+    ReportNearEnds(listState, jumpState, content.reachedEnd, onEvent)
 }
 
 /** What a secret chat with [name] says at its start. */
@@ -638,7 +640,9 @@ private fun LazyListScope.secretIntro(name: UiText) =
 
 /**
  * The entry [key] with the state of older or newer pages ([PagesState]): loading, or [errorText] with a retry after
- * [error].
+ * [error]. That of newer pages stays while newer messages are missing, with room below it for the centred jump button,
+ * which then shows even at the list's end: as the list's padding, that room would move the messages as it comes and
+ * goes.
  */
 private fun LazyListScope.pagesState(
     key: String,
@@ -647,17 +651,22 @@ private fun LazyListScope.pagesState(
     @StringRes errorText: Int,
     onEvent: (ChatEvent) -> Unit,
 ) = item(key = key, contentType = PAGES_STATE) {
-    PagesState(
-        isLoading = isLoading,
-        error = error,
-        errorText = errorText,
-        onRetry = { onEvent(ChatEvent.Retry) },
-        modifier = Modifier.entry(this, MaterialTheme.motionScheme, MaterialTheme.spacing.small),
-    )
+    val showsState = isLoading || error != null
+    // The button's height and the room Scaffold leaves between it and the composer below.
+    val jumpRoom = ButtonDefaults.MediumContainerHeight + MaterialTheme.spacing.large
+    Box(
+        Modifier
+            .entry(this, MaterialTheme.motionScheme, top = if (showsState) MaterialTheme.spacing.small else 0.dp)
+            .then(if (key == NEWER_KEY) Modifier.padding(bottom = jumpRoom) else Modifier),
+    ) {
+        if (showsState) PagesState(isLoading, error, errorText, onRetry = { onEvent(ChatEvent.Retry) })
+    }
 }
 
 private const val OLDER_KEY = "older"
-private const val NEWER_KEY = "newer"
+
+/** The entry below the newest loaded message with the state of newer pages. */
+internal const val NEWER_KEY = "newer"
 private const val PAGES_STATE = "pages"
 private const val SECRET_INTRO_KEY = "secretIntro"
 private const val SECRET_INTRO = "secretIntro"

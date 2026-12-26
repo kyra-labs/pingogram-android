@@ -353,6 +353,7 @@ internal fun SendOptions.toTdOptions(): TdApi.MessageSendOptions =
 /** The updates its store's reducer handles. */
 private val HISTORY_UPDATES: Set<KClass<out TdApi.Update>> =
     setOf(
+        TdApi.UpdateChatLastMessage::class,
         TdApi.UpdateDeleteMessages::class,
         TdApi.UpdateMessageContent::class,
         TdApi.UpdateMessageContentOpened::class,
