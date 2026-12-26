@@ -50,6 +50,8 @@ import dev.kyralabs.pingogram.core.ui.theme.trackingOf
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.TranscriptionEvent
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -180,6 +182,9 @@ private fun TranscriptText(
     val cut = overflows && !transcript.isExpanded
     val fade = colors.container
     val fadeHeight = MaterialTheme.spacing.extraLarge
+    val style = MaterialTheme.chatStyle.messageTextFor(tracking).userContent
+    // The transcript is the message's words: the privacy screen holds it back.
+    val cover = currentPrivacyCover(style)
     Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
         if (transcript.text.isEmpty()) {
             Text(
@@ -191,7 +196,7 @@ private fun TranscriptText(
             Text(
                 text = transcript.text,
                 modifier =
-                    Modifier.drawWithCache {
+                    Modifier.privacyCover(cover).drawWithCache {
                         val height = fadeHeight.toPx()
                         val brush =
                             Brush.verticalGradient(
@@ -208,7 +213,7 @@ private fun TranscriptText(
                 maxLines = if (transcript.isExpanded) Int.MAX_VALUE else lines,
                 overflow = TextOverflow.Clip,
                 onTextLayout = { if (!transcript.isExpanded) overflows = it.hasVisualOverflow },
-                style = MaterialTheme.chatStyle.messageTextFor(tracking).userContent,
+                style = style,
             )
         }
         TranscriptActions(messageId, transcript, showsMore = cut, colors, onEvent)

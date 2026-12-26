@@ -87,7 +87,7 @@ class ChatSearchBarCornersTest {
     fun `the picked sender's chip keeps inside, highlighted and pressed`() =
         assertPressesKeepInside(ChatSearchPreviewData.withSender, pressable = 3)
 
-    /** The buttons for the date and the sender, and "Try again", which wraps and makes the bar taller. */
+    /** The buttons for the date and the sender, and "Try again" on the line above. */
     @Test
     fun `the button after a failure keeps inside, highlighted and pressed`() =
         assertPressesKeepInside(ChatSearchPreviewData.failed, pressable = 3)

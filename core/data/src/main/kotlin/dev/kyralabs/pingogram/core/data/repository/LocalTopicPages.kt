@@ -37,13 +37,31 @@ internal class LocalTopicPages(
         chatId: Long,
         topic: MessageTopic.Forum,
     ): HistoryPage? {
+        val run = newestRun(chatId, topic) ?: return null
+        return run.topic
+            .takeIf(run::fills)
+            ?.let { HistoryPage(it, Kind.Replacing, reachedStart = run.reachedTopicStart, reachedEnd = true) }
+    }
+
+    /**
+     * The newest messages of topic or chat [key], however few; none if the device is behind, or TDLib has no local
+     * answer for the history.
+     */
+    suspend fun newestOnDevice(key: HistoryKey): List<Message> {
+        val topic = key.topic as? MessageTopic.Forum
+        return if (key.topic == topic) newestRun(key.chatId, topic)?.topic.orEmpty() else emptyList()
+    }
+
+    /** The run that ends with the newest message, up to a screenful; null if the device is behind. */
+    private suspend fun newestRun(
+        chatId: Long,
+        topic: MessageTopic.Forum?,
+    ): ForumRun? {
         val run = ForumRun(chatId, topic)
         run.start(fromMessageId = 0, offset = 0)
         if (!run.reachedEnd) return null
         run.readOlder { run.topic.size >= SCREENFUL }
-        return run.topic
-            .takeIf(run::fills)
-            ?.let { HistoryPage(it, Kind.Replacing, reachedStart = run.reachedTopicStart, reachedEnd = true) }
+        return run
     }
 
     /** The topic's messages before [fromMessageId]. */
@@ -97,10 +115,10 @@ internal class LocalTopicPages(
             ?.let { HistoryPage(it, Kind.Replacing, run.reachedTopicStart, run.reachedEnd) }
     }
 
-    /** A part of forum [chatId]'s history without gaps, read bit by bit, and what it holds of [ofTopic]. */
+    /** A part of forum [chatId]'s history without gaps, read bit by bit, and what it holds of [ofTopic], or all. */
     private inner class ForumRun(
         private val chatId: Long,
-        private val ofTopic: MessageTopic.Forum,
+        private val ofTopic: MessageTopic.Forum?,
     ) {
         /** The topic's messages in the run, newest first. */
         var topic: List<Message> = emptyList()
@@ -173,7 +191,10 @@ internal class LocalTopicPages(
             newestId = maxOf(newestId, messages.first().id)
             oldestId = if (oldestId == 0L) messages.last().id else minOf(oldestId, messages.last().id)
             // Those the topic's history holds (HistoryKey.holds), before mapping: a busy forum has many others.
-            val found = messages.filter { (it.forumTopicId() ?: MessageTopic.GENERAL_TOPIC_ID) == ofTopic.topicId }
+            val found =
+                messages.filter {
+                    ofTopic == null || (it.forumTopicId() ?: MessageTopic.GENERAL_TOPIC_ID) == ofTopic.topicId
+                }
             topic = (topic + found.map { it.toMessage() }).sortedByDescending { it.id }
         }
 

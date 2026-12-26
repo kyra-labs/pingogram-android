@@ -230,6 +230,8 @@ sealed interface ChatContent {
      * @property anchor where the list shows these items: it moves there once per anchor ([ListAnchor.id]).
      * @property loadId the last load whose messages these are (`ChatHistory.loadId`), which the list reports with its
      *   ends once it laid them out ([ChatEvent.NearOldestChanged]).
+     * @property isPreview the newest messages on the device, until the server has those the conversation opens at: the
+     *   list goes there by itself unless the user has touched it ([ChatEvent.ListTouched]).
      */
     data class Content(
         val items: ImmutableList<ChatItem>,
@@ -241,6 +243,7 @@ sealed interface ChatContent {
         val newerError: DomainError? = null,
         val anchor: ListAnchor = ListAnchor(),
         val loadId: Long = 0,
+        val isPreview: Boolean = false,
     ) : ChatContent
 }
 

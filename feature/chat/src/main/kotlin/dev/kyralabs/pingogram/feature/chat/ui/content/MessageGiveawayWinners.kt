@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +55,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayDateText
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayNumber
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.toPluralCount
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.winnersWonText
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -168,6 +172,9 @@ private fun WinnerTile(
 ) {
     val name = winner.name.resolve()
     val label = stringResource(R.string.giveaway_open_winner, name)
+    // Behind the privacy screen the name and the picture are held back, and the picture is not asked for.
+    val private = LocalPrivacyHidden.current
+    val nameStyle = MaterialTheme.typography.labelLarge.userContent
     Column(
         modifier =
             modifier
@@ -177,19 +184,22 @@ private fun WinnerTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
     ) {
-        Avatar(
-            photo = winner.photo,
-            name = name,
-            id = winner.id,
-            size = MaterialTheme.sizes.avatarRow,
-            placeholderIcon = winner.placeholderIcon,
-        )
+        Box(Modifier.privacyCover(currentPrivacyCover(nameStyle, CircleShape))) {
+            Avatar(
+                photo = winner.photo.takeUnless { private },
+                name = name,
+                id = winner.id,
+                size = MaterialTheme.sizes.avatarRow,
+                placeholderIcon = winner.placeholderIcon,
+            )
+        }
         Text(
             text = name,
+            modifier = Modifier.privacyCover(currentPrivacyCover(nameStyle)),
             color = colors.blockContent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelLarge.userContent,
+            style = nameStyle,
         )
     }
 }

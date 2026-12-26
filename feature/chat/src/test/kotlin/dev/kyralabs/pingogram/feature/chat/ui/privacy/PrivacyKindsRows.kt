@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
@@ -25,6 +26,8 @@ internal const val PRIVACY_ROW_TAG = "privacyRow"
 internal fun PrivacyKindsRows(
     bubbles: List<ChatItem.Bubble>,
     onEvent: (ChatEvent) -> Unit = {},
+    playback: Playback = Playback.Stopped,
+    fileState: FileState? = null,
 ) {
     val jump = remember { MessageJumpState() }
     val resources = rememberBubbleResources(jump, MessageShortcuts())
@@ -33,8 +36,8 @@ internal fun PrivacyKindsRows(
             bubbles.forEach { bubble ->
                 MessageBubbleRow(
                     bubble,
-                    fileState = null,
-                    Playback.Stopped,
+                    fileState,
+                    playback,
                     resources,
                     onEvent,
                     modifier = Modifier.testTag(PRIVACY_ROW_TAG),

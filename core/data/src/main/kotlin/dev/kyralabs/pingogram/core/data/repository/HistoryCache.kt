@@ -115,7 +115,7 @@ internal data class HistoryCache(
     }
 
     /** Replaces the window of [key] with [transform] of it; the same instance if there is none, or no change. */
-    private inline fun changing(
+    inline fun changing(
         key: HistoryKey,
         transform: (HistoryWindow) -> HistoryWindow,
     ): HistoryCache {
@@ -185,6 +185,9 @@ internal data class HistoryKey(
  * until the chat has one again: a window emptied meanwhile is that of a cleared chat, not of one whose newer messages
  * are missing.
  *
+ * While a load waits for the server, an empty window can show the newest messages on the device ([previewing]). The
+ * page then replaces them like any others, unless [keepsMessages]: the user reads them, so it is dropped.
+ *
  * [windowId] is the load that last replaced loaded messages, 0 before any did ([ChatHistory.windowId]); [lastLoadId]
  * the last load that ended with a page ([ChatHistory.loadId]).
  */
@@ -200,6 +203,7 @@ internal data class HistoryWindow(
     val windowId: Long = 0,
     val lastLoadId: Long = 0,
     val lostEnd: Boolean = false,
+    val keepsMessages: Boolean = false,
 ) {
     val history get() = ChatHistory(messages, reachedStart, reachedEnd, windowId, lastLoadId)
 
@@ -215,11 +219,12 @@ internal data class HistoryWindow(
 
     /** Ends the load with [page], null if it failed, which leaves the messages as they are. */
     fun finishingLoad(page: HistoryPage?): HistoryWindow {
-        val done = copy(loadId = null, changesWhileLoading = persistentListOf())
+        val done = copy(loadId = null, changesWhileLoading = persistentListOf(), keepsMessages = false)
         if (page == null) return done
-        val merged = done.merging(page).copy(lastLoadId = loadId ?: lastLoadId)
+        val isDropped = keepsMessages && page.kind == HistoryPage.Kind.Replacing
+        val merged = (if (isDropped) done else done.merging(page)).copy(lastLoadId = loadId ?: lastLoadId)
         // Filling an empty window replaces no run of messages.
-        val replacing = page.kind == HistoryPage.Kind.Replacing && messages.isNotEmpty()
+        val replacing = page.kind == HistoryPage.Kind.Replacing && !isDropped && messages.isNotEmpty()
         val replaced = if (replacing) merged.copy(windowId = loadId ?: windowId) else merged
         return changesWhileLoading.fold(replaced) { window, change -> window.applyingNow(change) }
     }

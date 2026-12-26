@@ -69,29 +69,32 @@ internal fun ReportNearEnds(
  * Reports the messages of the entries [listState] shows, wholly or in part ([ChatEvent.MessagesVisible]): on every
  * change of them, as the list scrolls or messages come and go, and none once the list leaves the screen. Read from the
  * layout, outside the items (`docs/PERFORMANCE.md` §4). A frame of a scroll only compares the keys of the entries at
- * both ends of the screen; the ids are gathered, by key, when those or the items change.
+ * both ends of the screen; the ids are gathered, by key, when those or the items change. With them goes the load that
+ * layout shows ([MessageJumpState.laidOutLoad]).
  */
 @Composable
 internal fun ReportVisibleMessages(
     items: ImmutableList<ChatItem>,
     listState: LazyListState,
+    jumpState: MessageJumpState,
     onEvent: (ChatEvent) -> Unit,
 ) {
     val currentItems by rememberUpdatedState(items)
     val currentOnEvent by rememberUpdatedState(onEvent)
-    LaunchedEffect(listState) {
+    LaunchedEffect(listState, jumpState) {
         try {
             val ends =
                 snapshotFlow {
                     val visible = listState.layoutInfo.visibleItemsInfo
-                    visible.firstOrNull()?.key to visible.lastOrNull()?.key
+                    Triple(visible.firstOrNull()?.key, visible.lastOrNull()?.key, jumpState.laidOutLoad)
                 }
             // By key, as the layout can be a frame behind the items: a new message shifts every index.
             val itemsByKey = snapshotFlow { currentItems }.map { items -> items.associateBy { it.key } }
-            combine(ends, itemsByKey) { _, byKey ->
-                listState.layoutInfo.visibleItemsInfo.flatMapTo(HashSet()) { byKey[it.key]?.messageIds.orEmpty() }
+            combine(ends, itemsByKey) { (_, _, loadId), byKey ->
+                val visible = listState.layoutInfo.visibleItemsInfo
+                ChatEvent.MessagesVisible(visible.flatMapTo(HashSet()) { byKey[it.key]?.messageIds.orEmpty() }, loadId)
             }.distinctUntilChanged()
-                .collect { currentOnEvent(ChatEvent.MessagesVisible(it)) }
+                .collect { currentOnEvent(it) }
         } finally {
             currentOnEvent(ChatEvent.MessagesVisible(emptySet()))
         }

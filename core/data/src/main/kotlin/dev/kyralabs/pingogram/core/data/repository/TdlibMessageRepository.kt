@@ -154,6 +154,28 @@ class TdlibMessageRepository
             topic: MessageTopic?,
         ): Outcome<Unit> = newest(HistoryKey(chatId, topic), prefetch = false)
 
+        /** Beside the load that waits, which has the history's turn ([HistoryLoads]). */
+        override suspend fun previewNewest(
+            chatId: Long,
+            topic: MessageTopic?,
+        ): Boolean {
+            val key = HistoryKey(chatId, topic)
+            val newest = pages.localTopics.newestOnDevice(key)
+            store.update { cache -> cache.changing(key) { it.previewing(newest) } }
+            return store.state.value.windows[key]
+                ?.isPreview == true
+        }
+
+        override fun keepPreview(
+            chatId: Long,
+            topic: MessageTopic?,
+        ): Boolean {
+            val key = HistoryKey(chatId, topic)
+            store.update { cache -> cache.changing(key) { it.keepingPreview() } }
+            return store.state.value.windows[key]
+                ?.keepsMessages == true
+        }
+
         /**
          * The page the conversation opens at from the chat list or a forum's topics, as `ChatWindow` chooses it there:
          * around the last read message while anything is unread, else the newest. `getChat` is answered from TDLib's

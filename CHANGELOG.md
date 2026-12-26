@@ -9,10 +9,20 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+
+- When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
+  meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
+  read before that.
+
 ### Fixed
 
+- The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
+  giveaway names. Voice messages and songs can still be played and paused while their words are hidden.
 - Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
   back. Before, the chat jumped to other lines or even other messages.
+- With large text, the search in a chat shows all of "Searching…", "No results" and "Try again", and more of the name of
+  the person whose messages you search, on a line of their own above the buttons.
 - The menu of a folder tab you hold opens right below the tab's place, instead of a little to the side.
 
 ## [2.9.1] - 2026-12-26
