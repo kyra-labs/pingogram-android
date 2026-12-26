@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.data.repository
 
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.result.map
@@ -8,16 +9,20 @@ import dev.kyralabs.pingogram.core.data.repository.HistoryPage.Kind
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Runs the loads of [TdlibMessageRepository] on the windows of [store]: one load of a history at a time ([chatLocks]),
@@ -28,6 +33,11 @@ import java.util.concurrent.atomic.AtomicLong
  * tapped, not each in between. One that runs still ends up in the window, as TDLib could not cancel the request anyway;
  * only a prefetch's ([load] with `cancellable`) stops then, unless another caller had joined it: the window then stays
  * as it was.
+ *
+ * A load that hangs, as on a proxy that swallows an answer, is given up after [LATE_AFTER] once another one is asked
+ * for or waits behind it and nobody but a prefetch waits for it any more: "Try again" and a conversation opened anew,
+ * which left it, ask TDLib anew, whatever it answers the old load later. While someone waits for it, the others wait
+ * for their turn, so nobody gets the end of a load that was not theirs.
  */
 internal class HistoryLoads(
     private val store: UpdateStore<HistoryCache>,
@@ -54,16 +64,35 @@ internal class HistoryLoads(
         cancellable: Boolean = false,
         fetch: suspend (HistoryWindow) -> Outcome<HistoryPage?>,
     ): Outcome<Unit> {
+        loads.keys.filter { it.history == key.history }.forEach(::giveUpLate)
         val running = join(key, cancellable, fetch)
         running.load.start()
         return try {
             running.load.await()
+        } catch (_: GivenUp) {
+            // Only a prefetch waited for it: as if its request had timed out.
+            Outcome.Failure(DomainError.Network)
         } finally {
-            leave(key, running)
+            leave(key, running, cancellable)
         }
     }
 
-    /** Load [key] running or waiting, or a new one, with one caller more; never one that [leave] stops. */
+    /** Stops load [key] if it hangs and nobody but a prefetch waits for it. */
+    private fun giveUpLate(key: LoadKey) {
+        var givenUp: Running? = null
+        loads.computeIfPresent(key) { _, running ->
+            givenUp = running.takeIf { it.isLate && it.waiting == 0 }
+            running.takeIf { givenUp == null }
+        }
+        // Out of the map by now, as in [leave].
+        givenUp?.load?.cancel(GivenUp())
+    }
+
+    /** Whether someone waits for another load of the history of [key], which waits for this one to end. */
+    private fun holdsUpOthers(key: LoadKey): Boolean =
+        loads.any { (other, running) -> other != key && other.history == key.history && running.waiting > 0 }
+
+    /** Load [key] running or waiting, or a new one, with one more caller; never one that [leave] stops. */
     private fun join(
         key: LoadKey,
         cancellable: Boolean,
@@ -73,7 +102,10 @@ internal class HistoryLoads(
             loads.compute(key) { _, current ->
                 (current ?: newLoad(key, fetch)).also { running ->
                     running.callers++
-                    if (!cancellable) running.joined = true
+                    if (!cancellable) {
+                        running.waiting++
+                        running.joined = true
+                    }
                 }
             },
         ) { "compute never maps a load to null here" }
@@ -82,18 +114,24 @@ internal class HistoryLoads(
     private fun leave(
         key: LoadKey,
         running: Running,
+        cancellable: Boolean,
     ) {
         var stops = false
         // Nothing to do for a load that has ended, which has left the map by itself.
         loads.computeIfPresent(key) { _, entry ->
             if (entry === running) {
                 running.callers--
+                if (!cancellable) running.waiting--
                 stops = running.callers == 0 && !(running.started && running.joined)
             }
             entry.takeUnless { stops }
         }
         // Out of the map by now, so nobody joins it, and out of its lock, which the load takes as it ends.
-        if (stops) running.load.cancel()
+        if (stops) {
+            running.load.cancel()
+        } else if (running.isLate && holdsUpOthers(key)) {
+            giveUpLate(key)
+        }
     }
 
     /** Load [key], lazy so it cannot finish, and remove itself, before it is in [loads]. */
@@ -107,7 +145,13 @@ internal class HistoryLoads(
                 try {
                     chatLocks.computeIfAbsent(key.history) { Mutex() }.withLock {
                         running.started = true
-                        loadPage(key.history, fetch)
+                        val timer =
+                            launch {
+                                delay(LATE_AFTER)
+                                running.isLate = true
+                                if (holdsUpOthers(key)) giveUpLate(key)
+                            }
+                        loadPage(key.history, fetch).also { timer.cancel() }
                     }
                 } finally {
                     // Unless a newer load took its place after this one was stopped.
@@ -137,12 +181,16 @@ internal class HistoryLoads(
         return page.map {}
     }
 
-    /** A load running or waiting; [callers] and [joined] change only under its key's lock in [loads]. */
+    /** A load running or waiting; [callers], [waiting] and [joined] change only under its key's lock in [loads]. */
     private class Running {
         lateinit var load: Deferred<Outcome<Unit>>
 
         /** The callers waiting for it. */
         var callers = 0
+
+        /** Those of them that are no prefetch: a conversation, the home screen widget. */
+        @Volatile
+        var waiting = 0
 
         /** Whether a caller other than a prefetch has waited for it. */
         var joined = false
@@ -150,6 +198,21 @@ internal class HistoryLoads(
         /** Whether its turn has come: until then it has sent nothing. */
         @Volatile
         var started = false
+
+        /** Whether TDLib has not answered it for [LATE_AFTER]. */
+        @Volatile
+        var isLate = false
+    }
+
+    /** Stops a late load nobody but a prefetch waits for. */
+    private class GivenUp : CancellationException("A new load took its turn")
+
+    private companion object {
+        /**
+         * How long a load that nobody waits for any more keeps its turn: a little less than the ten seconds or so after
+         * which someone gives up on a conversation that loads, and opens it again.
+         */
+        val LATE_AFTER = 8.seconds
     }
 }
 
