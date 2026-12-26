@@ -60,10 +60,8 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.feature.media.R
-import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomBounds
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
 import dev.kyralabs.pingogram.feature.media.ui.zoom.detectZoomGestures
-import dev.kyralabs.pingogram.feature.media.ui.zoom.fittedSize
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -130,9 +128,11 @@ internal fun MediaPage(
             .pageGestures(zoomState, onTap, onSideTap, onHold, onDragOut),
     ) {
         val container = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val fitted = fittedSize(media.width, media.height, container)
+        // A picture sent as a file takes its own shape once its file was read, in place of its thumbnail's.
+        val bounds = rememberPageBounds(media, files, container)
+        val fitted = bounds.content
         val fittedDp = with(LocalDensity.current) { DpSize(fitted.width.toDp(), fitted.height.toDp()) }
-        if (zoomState != null) SideEffect { zoomState.bounds = ZoomBounds(container, fitted) }
+        if (zoomState != null) SideEffect { zoomState.bounds = bounds }
         val zoomed by remember(zoomState) { derivedStateOf { zoomState?.isZoomed == true } }
         Box(
             Modifier
@@ -324,6 +324,9 @@ private fun BoxScope.PhotoLayers(
             onShown = { previewShown.value = true },
         )
     }
+    // A file's picture shows once its page has the file's shape: read from its header, a moment after the download.
+    // One that shows already (a copy in memory, or decoded before the download was reported) stays.
+    if (awaitsPictureSize(media, files) && !fullCached && !fullShown) return
     val window = LocalWindowInfo.current.containerSize
     if (LocalLowRamDevice.current) {
         LowRamFullSize(media, window, full, zoomed)

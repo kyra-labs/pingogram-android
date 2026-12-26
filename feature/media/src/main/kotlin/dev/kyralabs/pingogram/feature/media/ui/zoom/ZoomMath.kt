@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.media.ui.zoom
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntSize
 import kotlin.math.max
 import kotlin.math.min
 
@@ -10,10 +11,11 @@ import kotlin.math.min
 // (ContentScale.Fit), centered; zooming scales it around its center by `scale` and moves it by `pan` (in pixels, from
 // the centered position). Points are relative to the page's center.
 
-/** The page ([container]) and the photo fitted in it at scale 1 ([content]), in pixels. */
+/** The page ([container]) and the photo fitted in it at scale 1 ([content]), in pixels; how far it zooms. */
 internal data class ZoomBounds(
     val container: Size,
     val content: Size,
+    val maxScale: Float = MAX_SCALE,
 )
 
 /** A zoom: the photo scaled by [scale] (1 fits it in the page) and moved by [pan] from the center. */
@@ -31,6 +33,27 @@ internal const val MIN_SCALE = 1f
 
 /** Five times the fitted size: Telegram's largest photos (2560 px) show their pixels on a phone well before that. */
 internal const val MAX_SCALE = 5f
+
+/** How wide the farthest zoom shows one of the picture's own pixels, in the page's pixels: readable, not a mosaic. */
+private const val PIXEL_SCALE = 2f
+
+/** No picture zooms further, whatever its shape: a strip a few pixels wide would otherwise never end. */
+internal const val FARTHEST_SCALE = 40f
+
+/**
+ * How far a picture of [pixels] (its real size; zero while unknown) zooms in [bounds]: [MAX_SCALE] at least, and as
+ * far as filling the page and showing its own pixels [PIXEL_SCALE] wide take, so a tall screenshot fills the width
+ * and can be read; [FARTHEST_SCALE] at most.
+ */
+internal fun maxScaleFor(
+    bounds: ZoomBounds,
+    pixels: IntSize,
+): Float {
+    val content = bounds.content
+    val known = pixels.width > 0 && pixels.height > 0 && content.width > 0f && content.height > 0f
+    val ownPixels = if (known) max(pixels.width / content.width, pixels.height / content.height) * PIXEL_SCALE else 0f
+    return max(MAX_SCALE, max(fillScale(bounds), ownPixels)).coerceAtMost(FARTHEST_SCALE)
+}
 
 /** How far a double tap zooms in at least; further if that does not yet fill the page. */
 internal const val DOUBLE_TAP_SCALE = 2.5f
@@ -92,7 +115,8 @@ internal fun fillScale(bounds: ZoomBounds): Float {
 
 /**
  * Where a double tap at [tap] (relative to the page's center) leads from [zoom]: back to fitted when zoomed in; else
- * in to [DOUBLE_TAP_SCALE], or as far as filling the page needs, around the tapped point, within bounds.
+ * in to [DOUBLE_TAP_SCALE], or as far as filling the page needs (a tall picture's width), around the tapped point,
+ * within bounds and [ZoomBounds.maxScale].
  */
 internal fun doubleTapTarget(
     bounds: ZoomBounds,
@@ -100,13 +124,13 @@ internal fun doubleTapTarget(
     tap: Offset,
 ): Zoom {
     if (zoom.scale > MIN_SCALE) return Zoom.Fit
-    val scale = max(DOUBLE_TAP_SCALE, fillScale(bounds)).coerceAtMost(MAX_SCALE)
+    val scale = max(DOUBLE_TAP_SCALE, fillScale(bounds)).coerceAtMost(bounds.maxScale)
     return Zoom(scale, clampPan(panAround(zoom.pan, tap, zoom.scale, scale), bounds, scale))
 }
 
 /**
  * One step of a pinch or a drag: [zoom] scaled by [scaleChange] around [centroid] (relative to the page's center),
- * within [MIN_SCALE] and [MAX_SCALE], then moved by [panChange], within bounds.
+ * within [MIN_SCALE] and [ZoomBounds.maxScale], then moved by [panChange], within bounds.
  */
 internal fun transformed(
     zoom: Zoom,
@@ -115,7 +139,7 @@ internal fun transformed(
     scaleChange: Float,
     panChange: Offset,
 ): Zoom {
-    val scale = (zoom.scale * scaleChange).coerceIn(MIN_SCALE, MAX_SCALE)
+    val scale = (zoom.scale * scaleChange).coerceIn(MIN_SCALE, bounds.maxScale)
     val pan = panAround(zoom.pan, centroid, zoom.scale, scale) + panChange
     return Zoom(scale, clampPan(pan, bounds, scale))
 }
