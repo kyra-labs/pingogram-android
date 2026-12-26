@@ -5,12 +5,18 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Birthdate
 import dev.kyralabs.pingogram.core.domain.model.UserFullInfo
+import dev.kyralabs.pingogram.core.domain.model.UserProfilePhotosPage
 import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.formattedText
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.photoSize
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
@@ -206,10 +212,17 @@ class TdlibUserProfileRepositoryTest {
         }
 
     @Test
-    fun `a photo set for a contact is the profile's and not among their photos`() =
+    fun `without photos, or with the user's own alone, no photo is missing from the list`() =
         runTest {
-            assertEquals(PERSONAL, unlistedPhotoOf(personal = PERSONAL, own = OWN, public = PUBLIC))
+            assertNull(unlistedPhotoOf())
+            assertNull(unlistedPhotoOf(own = OWN))
+        }
+
+    @Test
+    fun `a photo set for a contact is the profile's, with or without others`() =
+        runTest {
             assertEquals(PERSONAL, unlistedPhotoOf(personal = PERSONAL))
+            assertEquals(PERSONAL, unlistedPhotoOf(personal = PERSONAL, own = OWN, public = PUBLIC))
         }
 
     @Test
@@ -220,10 +233,18 @@ class TdlibUserProfileRepositoryTest {
         }
 
     @Test
-    fun `a profile whose photo is among the user's photos, or that has none, has no unlisted one`() =
+    fun `a photo set for a contact that is deleted meanwhile gives way to the next one`() =
         runTest {
-            assertNull(unlistedPhotoOf(own = OWN))
-            assertNull(unlistedPhotoOf())
+            client.on(TdApi.GetUserFullInfo::class, TdResult.Success(photosInfo(personal = PERSONAL, public = PUBLIC)))
+
+            repository().fullInfo(42).test {
+                assertEquals(PERSONAL, awaitItem().unlistedPhotoId())
+                client.emit(TdApi.UpdateUserFullInfo(42, photosInfo(public = PUBLIC)))
+                assertEquals(PUBLIC, awaitItem().unlistedPhotoId())
+                client.emit(TdApi.UpdateUserFullInfo(42, photosInfo()))
+                assertNull(awaitItem().unlistedPhotoId())
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     /** The id of the unlisted photo of a user with these photos, by their ids. */
@@ -232,15 +253,21 @@ class TdlibUserProfileRepositoryTest {
         own: Long? = null,
         public: Long? = null,
     ): Long? {
-        val info =
-            fullInfo().also {
-                it.personalPhoto = personal?.let(::chatPhoto)
-                it.photo = own?.let(::chatPhoto)
-                it.publicPhoto = public?.let(::chatPhoto)
-            }
-        client.on(TdApi.GetUserFullInfo::class, TdResult.Success(info))
-        return (repository().fullInfo(42).first() as Outcome.Success).value.unlistedPhoto?.id
+        client.on(TdApi.GetUserFullInfo::class, TdResult.Success(photosInfo(personal, own, public)))
+        return repository().fullInfo(42).first().unlistedPhotoId()
     }
+
+    private fun photosInfo(
+        personal: Long? = null,
+        own: Long? = null,
+        public: Long? = null,
+    ) = fullInfo().also {
+        it.personalPhoto = personal?.let(::chatPhoto)
+        it.photo = own?.let(::chatPhoto)
+        it.publicPhoto = public?.let(::chatPhoto)
+    }
+
+    private fun Outcome<UserFullInfo>.unlistedPhotoId() = (this as Outcome.Success).value.unlistedPhoto?.id
 
     private fun chatPhoto(id: Long) =
         TdApi.ChatPhoto(id, 1_700_000_000, null, arrayOf(photoSize("a", 160, 160)), null, null, null)
@@ -268,6 +295,59 @@ class TdlibUserProfileRepositoryTest {
             assertEquals(20, request.offset)
             assertEquals(10, request.limit)
         }
+
+    @Test
+    fun `a photo deleted between two pages shows in the count, and the others keep their ids`() =
+        runTest {
+            val held = mutableListOf(9L, 8L, 7L, 6L)
+            client.on(TdApi.GetUserProfilePhotos::class) { asked ->
+                val page = held.drop(asked.offset).take(asked.limit).map(::chatPhoto)
+                TdResult.Success(TdApi.ChatPhotos(held.size, page.toTypedArray()))
+            }
+
+            val before = photosPage(offset = 0)
+            held -= 8L
+            val after = photosPage(offset = 0)
+
+            assertEquals(listOf(9L, 8L) to 4, before.photos.map { it.id } to before.totalCount)
+            assertEquals(listOf(9L, 7L) to 3, after.photos.map { it.id } to after.totalCount)
+            // The rest moved up: 7 is no longer after the first two.
+            assertEquals(listOf(6L), photosPage(offset = 2).photos.map { it.id })
+        }
+
+    @Test
+    fun `a user without profile photos has an empty page`() =
+        runTest {
+            client.on(TdApi.GetUserProfilePhotos::class, TdResult.Success(TdApi.ChatPhotos(0, emptyArray())))
+
+            assertEquals(UserProfilePhotosPage(persistentListOf(), 0), photosPage(offset = 0))
+        }
+
+    @Test
+    fun `a failed request for photos is its error`() =
+        runTest {
+            client.on(TdApi.GetUserProfilePhotos::class, TdResult.Failure(TdError(400, "USER_ID_INVALID")))
+
+            assertTrue(repository().profilePhotos(42) is Outcome.Failure)
+        }
+
+    @Test
+    fun `a cancelled request for photos ends without an answer, not as a failure`() =
+        runTest {
+            client.on(TdApi.GetUserProfilePhotos::class) { awaitCancellation() }
+            var answer: Outcome<UserProfilePhotosPage>? = null
+
+            val request =
+                launch(start = CoroutineStart.UNDISPATCHED) { answer = repository().profilePhotos(42) }
+            request.cancelAndJoin()
+
+            assertEquals(1, client.sentOf<TdApi.GetUserProfilePhotos>().size)
+            assertTrue(request.isCancelled)
+            assertNull(answer)
+        }
+
+    private suspend fun TestScope.photosPage(offset: Int): UserProfilePhotosPage =
+        (repository().profilePhotos(42, offset, limit = 2) as Outcome.Success).value
 
     private companion object {
         const val PERSONAL = 1L

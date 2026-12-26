@@ -21,7 +21,8 @@ import kotlinx.collections.immutable.ImmutableList
  *   they see it, and it stays with their contacts on all their devices; empty without one.
  * @property unlistedPhoto the photo the user's profile shows ([User.profilePhoto]) when their profile photos
  *   (`UserProfileRepository.profilePhotos`) leave it out: the one the current user set for this contact, or the public
- *   one that stands in for a photo hidden from the current user. Null when the profile's photo is listed.
+ *   one that stands in for a photo hidden from the current user. Null when the profile's photo is listed, and while
+ *   TDLib does not know which photo it is.
  */
 data class UserFullInfo(
     val bio: FormattedText,
