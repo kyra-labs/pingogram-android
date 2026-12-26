@@ -1,10 +1,13 @@
 package dev.kyralabs.pingogram.feature.chat.ui.attach
 
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
+import androidx.savedstate.read
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
 import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
+import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.ui.photoedit.photoEditsRoom
 import dev.kyralabs.pingogram.core.ui.photoedit.restoredPhotoEdits
 import dev.kyralabs.pingogram.core.ui.photoedit.savePhotoEdits
@@ -73,6 +76,25 @@ internal fun SavedStateHandle.restoredPreview(
             )
         }
     return if (kind != null && items.isNotEmpty()) kind to items else null
+}
+
+/**
+ * Deletes the files of the attach menu that [state] names, the saved state of a conversation that will not come back:
+ * the preview's copies, the poll's photo and the camera's file, also in the states inside it (its view models', its
+ * tabs').
+ */
+internal fun AttachmentRepository.discardUnsentIn(state: Bundle) {
+    val saved =
+        listOf(KEY_PREVIEW_ITEMS, KEY_PREVIEW_SOURCES).flatMap { state.getStringArrayList(it).orEmpty() } +
+            listOfNotNull(state.getString(KEY_POLL_PHOTO))
+    val copies = saved.mapNotNull(::restoredAttachment)
+    if (copies.isNotEmpty()) discard(copies)
+    state.getString(KEY_CAMERA_FILE)?.let(::discardCameraFile)
+    state
+        .read { toMap() }
+        .values
+        .filterIsInstance<Bundle>()
+        .forEach(::discardUnsentIn)
 }
 
 /** This attachment as one string of its fields; [restoredAttachment] reads it back. */
