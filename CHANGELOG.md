@@ -21,6 +21,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   giveaway names. Voice messages and songs can still be played and paused while their words are hidden.
 - The privacy screen also hides a message's words in the pinned message bar, above the message field while you reply
   or edit, and in the bookmark, reminder and "Reply in another chat" sheets.
+- The privacy screen also hides the message and your note on bookmark cards, and the messages listed under a tag in
+  Saved Messages. A tap still opens the message.
 - Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
   back. Before, the chat jumped to other lines or even other messages.
 - Holding a message taller than the screen keeps the lines you were reading in place, and its menu is no longer cut off.

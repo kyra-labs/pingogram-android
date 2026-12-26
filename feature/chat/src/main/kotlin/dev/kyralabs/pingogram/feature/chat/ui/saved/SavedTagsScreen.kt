@@ -76,6 +76,8 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.heldPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyHeld
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -268,9 +270,12 @@ private fun TaggedRow(
         supportingContent = { Text(date, style = MaterialTheme.typography.bodyMedium.userContent) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
+        val previewStyle = MaterialTheme.typography.bodyLarge.userContent
         Text(
             item.preview.resolve(),
-            style = MaterialTheme.typography.bodyLarge.userContent,
+            // The message's words: the privacy screen holds them back, and the date stays.
+            modifier = Modifier.privacyHeld(heldPrivacyCover(previewStyle)),
+            style = previewStyle,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
