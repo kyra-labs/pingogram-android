@@ -173,6 +173,42 @@ class TdlibMessageRepositoryLateLoadTest {
             assertEquals(listOf(20L, 19L), repository.ids())
         }
 
+    @Test
+    fun `a load that waits behind it gets its turn once the last one waiting for it leaves`() =
+        runTest {
+            val repository = repository()
+            val late = async { repository.loadAround(CHAT, messageId = 5) }
+            val newest = async { repository.loadNewest(CHAT) }
+            after(10.seconds)
+            assertEquals(1, asked)
+
+            late.cancel()
+            runCurrent()
+            assertEquals(2, asked)
+            answer(request = 1, 20, 19)
+
+            assertEquals(Outcome.Success(Unit), newest.await())
+            assertEquals(listOf(20L, 19L), repository.ids())
+        }
+
+    @Test
+    fun `left at once, it gives way to the load behind it as soon as it hangs`() =
+        runTest {
+            val repository = repository()
+            val left = async { repository.loadAround(CHAT, messageId = 5) }
+            after(3.seconds)
+            left.cancel()
+            val newest = async { repository.loadNewest(CHAT) }
+            after(4.seconds)
+            assertEquals(1, asked)
+
+            after(1.seconds)
+            assertEquals(2, asked)
+            answer(request = 1, 20, 19)
+
+            assertEquals(Outcome.Success(Unit), newest.await())
+        }
+
     // Someone waits for it
 
     @Test

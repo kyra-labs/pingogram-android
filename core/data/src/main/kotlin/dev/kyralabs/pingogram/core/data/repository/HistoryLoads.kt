@@ -34,10 +34,10 @@ import kotlin.time.Duration.Companion.seconds
  * only a prefetch's ([load] with `cancellable`) stops then, unless another caller had joined it: the window then stays
  * as it was.
  *
- * A load that hangs, as on a proxy that swallows an answer, is given up once a caller asks for one after [LATE_AFTER]
- * and nobody but a prefetch waits for it any more: "Try again" and a conversation opened anew, which left it, ask TDLib
- * anew, whatever it answers the old load later. While someone waits for it, the others wait for their turn, so nobody
- * gets the end of a load that was not theirs.
+ * A load that hangs, as on a proxy that swallows an answer, is given up after [LATE_AFTER] once another one is asked
+ * for or waits behind it and nobody but a prefetch waits for it any more: "Try again" and a conversation opened anew,
+ * which left it, ask TDLib anew, whatever it answers the old load later. While someone waits for it, the others wait
+ * for their turn, so nobody gets the end of a load that was not theirs.
  */
 internal class HistoryLoads(
     private val store: UpdateStore<HistoryCache>,
@@ -64,7 +64,7 @@ internal class HistoryLoads(
         cancellable: Boolean = false,
         fetch: suspend (HistoryWindow) -> Outcome<HistoryPage?>,
     ): Outcome<Unit> {
-        giveUpLate(key.history)
+        loads.keys.filter { it.history == key.history }.forEach(::giveUpLate)
         val running = join(key, cancellable, fetch)
         running.load.start()
         return try {
@@ -77,18 +77,20 @@ internal class HistoryLoads(
         }
     }
 
-    /** Stops the load of [history] that hangs, if nobody but a prefetch waits for it. */
-    private fun giveUpLate(history: HistoryKey) {
-        loads.keys.filter { it.history == history }.forEach { key ->
-            var givenUp: Running? = null
-            loads.computeIfPresent(key) { _, running ->
-                givenUp = running.takeIf { it.isLate && it.waiting == 0 }
-                running.takeIf { givenUp == null }
-            }
-            // Out of the map by now, as in [leave].
-            givenUp?.load?.cancel(GivenUp())
+    /** Stops load [key] if it hangs and nobody but a prefetch waits for it. */
+    private fun giveUpLate(key: LoadKey) {
+        var givenUp: Running? = null
+        loads.computeIfPresent(key) { _, running ->
+            givenUp = running.takeIf { it.isLate && it.waiting == 0 }
+            running.takeIf { givenUp == null }
         }
+        // Out of the map by now, as in [leave].
+        givenUp?.load?.cancel(GivenUp())
     }
+
+    /** Whether someone waits for another load of the history of [key], which waits for this one to end. */
+    private fun holdsUpOthers(key: LoadKey): Boolean =
+        loads.any { (other, running) -> other != key && other.history == key.history && running.waiting > 0 }
 
     /** Load [key] running or waiting, or a new one, with one more caller; never one that [leave] stops. */
     private fun join(
@@ -125,7 +127,11 @@ internal class HistoryLoads(
             entry.takeUnless { stops }
         }
         // Out of the map by now, so nobody joins it, and out of its lock, which the load takes as it ends.
-        if (stops) running.load.cancel()
+        if (stops) {
+            running.load.cancel()
+        } else if (running.isLate && holdsUpOthers(key)) {
+            giveUpLate(key)
+        }
     }
 
     /** Load [key], lazy so it cannot finish, and remove itself, before it is in [loads]. */
@@ -143,6 +149,7 @@ internal class HistoryLoads(
                             launch {
                                 delay(LATE_AFTER)
                                 running.isLate = true
+                                if (holdsUpOthers(key)) giveUpLate(key)
                             }
                         loadPage(key.history, fetch).also { timer.cancel() }
                     }
@@ -182,6 +189,7 @@ internal class HistoryLoads(
         var callers = 0
 
         /** Those of them that are no prefetch: a conversation, the home screen widget. */
+        @Volatile
         var waiting = 0
 
         /** Whether a caller other than a prefetch has waited for it. */
