@@ -1,8 +1,10 @@
 package dev.kyralabs.pingogram.core.ui.transition
 
 import androidx.compose.ui.geometry.MutableRect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.util.lerp
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -30,14 +32,24 @@ internal class MediaFlightFrame {
      * past either end; the corners stop at the ends' own. Relative corners ([MediaFlightEnd.relativeCorners], which a
      * bubble's end says for both) overshoot with the rectangles, between a square and a circle, and take their radius
      * from the size that shows in this frame.
+     *
+     * The size stops changing below [leastSize] of the way, though the place goes on, and [bow] moves it all.
      */
     fun set(
         bubble: MediaFlightEnd,
         viewer: MediaFlightEnd,
         progress: Float,
+        leastSize: Float = Float.NEGATIVE_INFINITY,
+        bow: Offset = Offset.Zero,
     ) {
-        picture.setLerp(bubble.picture, viewer.picture, progress)
-        visible.setLerp(bubble.visible, viewer.visible, progress)
+        val sized = max(progress, leastSize)
+        picture.setLerp(bubble.picture, viewer.picture, sized)
+        visible.setLerp(bubble.visible, viewer.visible, sized)
+        if (sized != progress || bow != Offset.Zero) {
+            val past = (viewer.visible.center - bubble.visible.center) * (progress - sized)
+            picture.translate(past + bow)
+            visible.translate(past + bow)
+        }
         origin.set(bubble.visible.left, bubble.visible.top, bubble.visible.right, bubble.visible.bottom)
         dim = bubble.dim
         val within = if (bubble.relativeCorners) progress else progress.coerceIn(0f, 1f)
