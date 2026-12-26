@@ -29,6 +29,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - While you hold the button to record a voice or video message, it grows and moves with your voice, and the message bar
   shows the live waveform. "Slide to cancel" and the lock are now above the bar.
 - Topics in groups open faster: their messages start loading as you tap the topic, and come in one step instead of two.
+  Messages that are already on your phone show at once, without waiting for the connection.
 
 ### Fixed
 
