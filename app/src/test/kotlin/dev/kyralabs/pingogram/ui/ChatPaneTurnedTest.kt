@@ -1,11 +1,12 @@
 package dev.kyralabs.pingogram.ui
 
+import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.performSemanticsAction
@@ -14,12 +15,17 @@ import androidx.compose.ui.test.swipeDown
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
+import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.notifications.NotificationIntents
+import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
 import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +33,10 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
 import dev.kyralabs.pingogram.feature.media.R as MediaR
 
@@ -39,6 +48,9 @@ import dev.kyralabs.pingogram.feature.media.R as MediaR
 @HiltAndroidTest
 @UninstallModules(TdlibModule::class)
 class ChatPaneTurnedTest : ChatPaneHarness() {
+    @Inject
+    lateinit var messages: MessageRepository
+
     @BindValue
     @JvmField
     val tdlibClient: TdlibClient = tdlib
@@ -221,6 +233,146 @@ class ChatPaneTurnedTest : ChatPaneHarness() {
         }
     }
 
+    @Test
+    fun `turned while the server has not answered, a chat still goes to its unread divider and reads nothing before`() {
+        val server = CompletableDeferred<Unit>()
+        answerHistory(notes, server)
+        start()
+        await(rowOf(ADA_TITLE))
+        setNewest(notes, unread = UNREAD)
+        tap(ADA_TITLE)
+        awaitNewest()
+
+        listOf(ON_ITS_SIDE, UPRIGHT, ON_ITS_SIDE).forEach { window ->
+            turn(window)
+
+            await(note(0))
+            assertFalse(shows(divider))
+            assertEquals("In $window", emptyList<Long>(), read())
+        }
+        server.complete(Unit)
+
+        await(divider)
+        composeRule.waitForIdle()
+        composeRule.onNode(note(UNREAD - 1)).assertIsDisplayed()
+        awaitRead(notes[UNREAD - 1].id)
+        assertTrue("Read: ${read()}", read().max() < notes[ON_DEVICE - 1].id)
+    }
+
+    /** Ada's chat ends with the newest of [history], and the newest [unread] of it are unread. */
+    private fun setNewest(
+        history: List<TdApi.Message>,
+        unread: Int = 0,
+    ) {
+        val order = arrayOf(TdApiFixtures.chatPosition(order = 3))
+        val chat =
+            TdApiFixtures.chat(
+                id = ChatsScript.ADA,
+                type = TdApi.ChatTypePrivate(ChatsScript.ADA),
+                title = ADA_TITLE,
+                lastMessage = history.first(),
+                positions = order,
+                unreadCount = unread,
+                lastReadInboxMessageId = history[unread].id,
+            )
+        tdlib.on(TdApi.GetChat::class) {
+            if (it.chatId == chat.id) TdResult.Success(chat) else TdResult.Failure(TdError(404, "Not Found"))
+        }
+        runBlocking {
+            tdlib.emit(TdApi.UpdateChatLastMessage(chat.id, chat.lastMessage, order))
+            tdlib.emit(TdApi.UpdateChatReadInbox(chat.id, chat.lastReadInboxMessageId, unread))
+        }
+    }
+
+    /** Answers with [history], newest first: what is on the device at once, the rest once the [server] is there. */
+    private fun answerHistory(
+        history: List<TdApi.Message>,
+        server: Job,
+    ) = tdlib.on(TdApi.GetChatHistory::class) {
+        if (!it.onlyLocal) server.join()
+        // The device has the newest messages, and nothing for a place before them, as TDLib says.
+        val known = if (it.onlyLocal) history.take(ON_DEVICE) else history
+        val hasIt = it.fromMessageId == 0L || it.fromMessageId >= known.last().id
+        val page = with(ChatsScript) { known.page(it.fromMessageId, it.offset, it.limit) }
+        TdResult.Success(TdApiFixtures.messages(*page.filter { hasIt }.toTypedArray()))
+    }
+
+    /** The newest messages stand in once the server takes its time, which passes a little at a time until they do. */
+    private fun awaitNewest() =
+        composeRule.waitUntil("the newest messages stand in", TIMEOUT_MILLIS) {
+            shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
+            shows(note(0))
+        }
+
+    @Test
+    fun `a tall post left halfway is at the same lines, the phone turned while the chat's place still loads`() {
+        val words = (1..WORDS).joinToString(" ") { "word$it" }
+        val text = TdApiFixtures.messageText("$TALL_NOTE $words")
+        val tall = TdApiFixtures.message(notes[TALL].id, ChatsScript.ADA, content = text)
+        val history = notes.map { if (it.id == tall.id) tall else it }
+        answerHistory(history, server = CompletableDeferred(Unit))
+        start()
+        await(rowOf(ADA_TITLE))
+        setNewest(history)
+        open(ADA_TITLE)
+        await(note(0))
+        val scroll = composeRule.onNode(messageList)
+        while (!shows(tallNote) || partOfTallBelow() < 0.3f) {
+            scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, SCROLLED_UP / 10) }
+            composeRule.waitForIdle()
+        }
+        val before = partOfTallBelow()
+        assertTrue("Below the bottom: $before", before in 0.3f..0.7f)
+        back()
+        await(rowOf(ADA_TITLE))
+        // Android asks for memory back, so the chat's messages have to load again.
+        messages.trimMemory()
+
+        val server = CompletableDeferred<Unit>()
+        answerHistory(history, server)
+        val read = read()
+        tap(ADA_TITLE)
+        awaitNewest()
+        turn(ON_ITS_SIDE)
+        await(note(0))
+        assertEquals(read, read())
+        server.complete(Unit)
+
+        await(tallNote)
+        composeRule.waitForIdle()
+        assertEquals("On its side", before, partOfTallBelow(), 0.02f)
+        awaitRead(tall.id)
+        assertEquals("Only what it shows is read", listOf(tall.id), read().drop(read.size))
+        turn(UPRIGHT)
+        assertEquals("Upright again", before, partOfTallBelow(), 0.02f)
+    }
+
+    /** The part of the tall post that is below the message list's bottom, whose newest message on screen it is. */
+    private fun partOfTallBelow(): Float {
+        val list = composeRule.onNode(messageList).fetchSemanticsNode()
+        val post = composeRule.onNode(tallNote).fetchSemanticsNode()
+        return (post.positionInRoot.y + post.size.height - list.boundsInRoot.bottom) / post.size.height
+    }
+
+    private val tallNote get() = hasContentDescription(TALL_NOTE, substring = true) and hasAnyAncestor(messageList)
+
+    /** The messages the app told TDLib were seen. */
+    private fun read(): List<Long> =
+        tdlib.sent.filterIsInstance<TdApi.ViewMessages>().flatMap { it.messageIds.toList() }
+
+    /** The app reports what was seen a little later, on the main thread. */
+    private fun awaitRead(id: Long) =
+        composeRule.waitUntil("message $id is read", TIMEOUT_MILLIS) {
+            shadowOf(Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
+            id in read()
+        }
+
+    /** The bubble of the note that is [index] notes before the newest. */
+    private fun note(index: Int) =
+        hasContentDescription("$NOTE ${NOTES - index}", substring = true) and hasAnyAncestor(messageList)
+
+    private val divider = hasText("unread messages", substring = true)
+
     /** The part of the newest message, taller than the screen, that is below the bottom. */
     private fun partBelow(): Float {
         val list = composeRule.onNode(messageList).fetchSemanticsNode()
@@ -269,10 +421,7 @@ class ChatPaneTurnedTest : ChatPaneHarness() {
         return range.value() to top.config[SemanticsProperties.ContentDescription].joinToString()
     }
 
-    private val messageList =
-        SemanticsMatcher("the message list") {
-            it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
-        } and hasAnyDescendant(hasContentDescription(NOTE, substring = true))
+    private val messageList = hasTestTag("message_list")
 
     /** A history longer than either window, newest first. */
     private val notes =
@@ -290,6 +439,12 @@ class ChatPaneTurnedTest : ChatPaneHarness() {
         const val OPTION = "Relay 70"
         const val NOTE = "Note"
         const val NOTES = 60
+        const val UNREAD = 45
+        const val ON_DEVICE = 20
+
+        /** Of the notes, the one that is taller than the screen, and how it begins: a list of notes all the same. */
+        const val TALL = 35
+        const val TALL_NOTE = "Note, a long one"
         const val WORDS = 900
         const val SCROLLED_UP = 2_000f
 
