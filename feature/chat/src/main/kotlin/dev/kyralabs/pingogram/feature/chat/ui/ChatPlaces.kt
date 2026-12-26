@@ -68,7 +68,7 @@ class ChatPlaces internal constructor(
      * [ChatWindow.KEY_SHOWN_SCROLL]) and among the [places] for when it opens again in this process.
      */
     internal inner class Place(
-        private val key: Key,
+        val key: Key,
         private val savedState: SavedStateHandle,
     ) {
         /** Where the list was when the user last left the conversation; null if never shown. */
