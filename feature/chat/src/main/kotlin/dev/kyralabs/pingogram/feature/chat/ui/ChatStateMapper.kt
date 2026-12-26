@@ -5,6 +5,8 @@ import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatType
+import dev.kyralabs.pingogram.core.domain.model.Message
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachPreview
@@ -141,6 +143,9 @@ internal class ChatStateMapper(
             composer = (composer as? ComposerUiState.Available)?.withBar(null, options, premium) ?: composer,
         )
     }
+
+    /** When [message] was sent, for its actions. */
+    fun sentAt(message: Message): UiText = timeFormatter().sentAt(message.date, clock.now())
 
     /** The formatter for the current time zone, language and clock setting, which can change while the app runs. */
     fun timeFormatter(): ChatTimeFormatter {

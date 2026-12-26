@@ -47,6 +47,8 @@ import dev.kyralabs.pingogram.core.domain.model.FoundEvent
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
@@ -58,7 +60,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * The actions of a long-pressed message (`REQUIREMENTS.md` FR-C6, FR-C7; `docs/DESIGN_SYSTEM.md` §6 "Message actions",
  * "Reactions picker"): a [PingogramBottomSheet] with the quick reactions on top as a row of [ToggleButton]s, which
  * scrolls sideways when they do not fit, with a button at its end that opens the reactions picker where it shows more;
- * then the actions as list items, reporting and deleting in `error`.
+ * then when the message was sent, and the actions as list items, reporting and deleting in `error`.
  *
  * - **Reactions picker** ([ReactionPickerContent]), while [MessageActionsSheet.showsPicker]: it takes the place of the
  *   quick reactions and the actions, the sheet's content crossfading on the motion scheme's default effects springs
@@ -140,10 +142,23 @@ private fun ActionsContent(
                 .padding(bottom = MaterialTheme.spacing.large),
     ) {
         if (sheet.reactions.isNotEmpty() || sheet.picker != null) QuickReactions(sheet, choose, onExpand)
+        sheet.sentAt?.let { SentAt(it) }
         sheet.actions.forEach { action ->
             ActionItem(action, action.label, onClick = { choose(action.eventFor(sheet)) })
         }
     }
+}
+
+/** When the message was sent, above its actions, as the floating menu's label has it. */
+@Composable
+private fun SentAt(sentAt: UiText) {
+    val spacing = MaterialTheme.spacing
+    Text(
+        text = sentAt.resolve(),
+        modifier = Modifier.padding(horizontal = spacing.large, vertical = spacing.small),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelLarge,
+    )
 }
 
 /**

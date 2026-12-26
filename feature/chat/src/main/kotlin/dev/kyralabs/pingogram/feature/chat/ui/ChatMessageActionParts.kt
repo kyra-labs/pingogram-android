@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatForwarding
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
@@ -46,6 +47,7 @@ internal class ChatMessageActionParts(
             onRetractVote = features.onRetractVote,
             onStopPoll = features.onStopPoll,
             findInText = features.findInText,
+            sentAt = features.sentAt,
         )
 
     val selection =
@@ -116,12 +118,13 @@ internal class MessageActionConversation(
     val onReplyElsewhere: (messageId: Long) -> Unit,
 )
 
-/** What the message features add to a message's actions: translation or summary, found text, and poll actions. */
+/** What the message features add to a message's actions: translation or summary, found text, poll actions, its time. */
 internal class MessageActionFeatures(
     val translationAction: suspend (Message) -> List<MessageAction>,
     val findInText: suspend (Message) -> TextFindings,
     val onRetractVote: (messageId: Long) -> Unit,
     val onStopPoll: (messageId: Long) -> Unit,
+    val sentAt: (Message) -> UiText,
 )
 
 /**

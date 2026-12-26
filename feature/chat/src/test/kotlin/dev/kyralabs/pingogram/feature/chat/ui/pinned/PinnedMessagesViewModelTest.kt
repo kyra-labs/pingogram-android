@@ -588,6 +588,7 @@ class PinnedMessagesViewModelTest {
             send(viewModel, PinnedPageEvent.Menu(ChatEvent.Copy(3)))
 
             assertEquals(3L, sheet.messageId)
+            assertNotNull(sheet.sentAt)
             assertTrue(MessageAction.Unpin in sheet.actions)
             assertTrue(MessageAction.Pin !in sheet.actions)
             assertNull(viewModel.messageActions.value)

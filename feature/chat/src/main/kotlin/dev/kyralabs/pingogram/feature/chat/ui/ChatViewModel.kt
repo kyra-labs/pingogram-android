@@ -833,6 +833,7 @@ class ChatViewModel internal constructor(
                     },
                     onRetractVote = { polls.retract(it) },
                     onStopPoll = { polls.askStop(it) },
+                    sentAt = stateMapper::sentAt,
                 ),
             dispatcher = dispatcher,
         )

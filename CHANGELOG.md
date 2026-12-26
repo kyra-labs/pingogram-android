@@ -14,6 +14,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
+- The menu of a message now says when the message was sent, with the day and the time.
 
 ### Changed
 

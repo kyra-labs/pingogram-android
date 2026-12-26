@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.pinned
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.TextQuote
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ActionContext
 import dev.kyralabs.pingogram.feature.chat.ui.BookmarkEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
@@ -25,7 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The conversation's message menu on the pinned messages page (`docs/DESIGN_SYSTEM.md` §13.5 "Pinned messages page"):
- * its own [ChatMessageActions], acting on the pins ([current]) as in the conversation, checking what TDLib allows.
+ * its own [ChatMessageActions], acting on the pins ([Pins]) as in the conversation, checking what TDLib allows.
  *
  * - **On the page**: the menu itself ([sheet]) and its reactions, who saw or reacted ([ChatEffect.OpenInteractions]),
  *   copying the text or the link, a pressed link opened or copied, unpinning, deleting ([deleteDialog]), and taking a
@@ -41,7 +42,7 @@ internal class PinnedMenu(
     actions: MessageActionRepository,
     polls: ChatPolls,
     scope: CoroutineScope,
-    current: suspend () -> ActionContext?,
+    pins: Pins,
     output: Output,
 ) {
     private val handOver = output.handOver
@@ -52,7 +53,8 @@ internal class PinnedMenu(
             repository = actions,
             composer = HandedOverDrafts(handOver),
             scope = scope,
-            current = current,
+            current = pins.current,
+            sentAt = pins.sentAt,
             onEffect = output.onEffect,
             onForward = { album -> handOver(album.first().id, ChatEvent.Forward(album.first().id)) },
             onSelect = { ids -> handOver(ids.first(), SelectionEvent.Select(ids.first())) },
@@ -125,6 +127,12 @@ internal class PinnedMenu(
         menu.dismiss()
         handOver(messageId, event)
     }
+
+    /** The pins as the menu acts on them ([current]), and when each was sent, for its label ([sentAt]). */
+    class Pins(
+        val current: suspend () -> ActionContext?,
+        val sentAt: (Message) -> UiText,
+    )
 
     /** Where the menu's snackbars and other effects go ([onEffect]), and what it hands on ([handOver]). */
     class Output(
