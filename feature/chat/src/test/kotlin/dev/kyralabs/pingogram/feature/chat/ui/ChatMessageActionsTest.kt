@@ -217,6 +217,19 @@ class ChatMessageActionsTest : ChatViewModelHarness() {
             }
 
         @Test
+        fun `the lifted message's text can be selected only where TDLib lets the message be saved`() =
+            runViewModelTest {
+                val viewModel = privateChat()
+                send(viewModel, ChatEvent.ShowMessageActions(2))
+                assertEquals(true, viewModel.sheet?.canCopyText)
+
+                allowing(saved = false)
+                send(viewModel, ChatEvent.ShowMessageActions(2))
+
+                assertEquals(false, viewModel.sheet?.canCopyText)
+            }
+
+        @Test
         fun `a text whose chat protects its content cannot be copied`() =
             runViewModelTest {
                 allowing(saved = false)

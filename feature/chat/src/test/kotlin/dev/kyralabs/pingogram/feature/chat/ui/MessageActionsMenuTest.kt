@@ -75,6 +75,9 @@ class MessageActionsMenuTest {
 
     private var newContextMenu = false
 
+    /** What the menu offers for the message held. */
+    private var sheet = ChatPreviewData.ownMessageActions
+
     @Before
     fun useTextToolbar() {
         // The text toolbar, which the test can see, rather than the new context menu.
@@ -108,7 +111,7 @@ class MessageActionsMenuTest {
                 is ChatEvent.ShowMessageActions -> {
                     state.copy(
                         messageActions =
-                            ChatPreviewData.ownMessageActions.copy(
+                            sheet.copy(
                                 messageId = event.messageId,
                                 reactionsMessageId = event.messageId,
                             ),
@@ -209,6 +212,23 @@ class MessageActionsMenuTest {
 
         assertEquals(TextToolbarStatus.Shown, toolbar.status)
         assertTrue("Copy offered", toolbar.canCopy)
+    }
+
+    @Test
+    @Config(shadows = [NoMagnifier::class])
+    fun `where its text may not be copied, a second long press selects nothing`() {
+        sheet = sheet.copy(canCopyText = false)
+        setScreen()
+        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.waitForIdle()
+
+        composeRule
+            .onNode(hasText("See you there!") and hasAnyAncestor(hasTestTag(LIFTED_MESSAGE_TAG)))
+            .performTouchInput { longClick() }
+        composeRule.waitForIdle()
+
+        assertEquals(TextToolbarStatus.Hidden, toolbar.status)
+        composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertExists()
     }
 
     @Test

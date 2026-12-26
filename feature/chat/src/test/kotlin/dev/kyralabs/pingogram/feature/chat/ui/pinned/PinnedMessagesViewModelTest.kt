@@ -595,6 +595,20 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
+    fun `a pin whose text may not be copied opens its menu without selecting or copying`() =
+        runTest {
+            pinThree()
+            actions.onProperties = { Outcome.Success(FakeMessageActionRepository.ALL_ALLOWED.copy(canBeSaved = false)) }
+            val viewModel = viewModel()
+
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ShowMessageActions(3)))
+
+            val sheet = checkNotNull(viewModel.messageActions.value)
+            assertEquals(false, sheet.canCopyText)
+            assertTrue(MessageAction.Copy !in sheet.actions)
+        }
+
+    @Test
     fun `every action closes the pin's menu`() =
         runTest {
             pinThree()

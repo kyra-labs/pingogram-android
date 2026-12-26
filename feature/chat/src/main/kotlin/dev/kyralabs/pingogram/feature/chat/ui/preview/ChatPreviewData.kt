@@ -538,6 +538,7 @@ internal object ChatPreviewData {
                     MessageAction.Delete,
                 ),
             picker = ReactionPreviewData.reactionPicker(onMessage = persistentListOf(), chosen = null),
+            canCopyText = true,
         )
 
     /**
@@ -569,6 +570,7 @@ internal object ChatPreviewData {
                         ),
                     chosen = "🔥",
                 ),
+            canCopyText = true,
         )
 
     /** Deleting message 6 of [privateChat], for Ada too if the user checks it. */
