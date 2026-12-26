@@ -37,6 +37,8 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -161,6 +163,9 @@ internal const val FOLDER_TABS_SURFACE_TEST_TAG = "folder_tabs_surface"
  * has a menu entry, should the group overflow after all. With animations off (reduced motion) the press and the
  * shapes change at once.
  *
+ * A tab keeps its modifier while it is the same, so it skips when another one's count changes: what Material's
+ * `animateWidth` gives never equals the one before.
+ *
  * The selected tab is always in view ([rememberTabScroll]), and the chips fade into the bar ([barColor]) at an edge
  * they can scroll past ([fadeIntoBar]), so a tab is never cut by the bar's edge without a hint that more follow.
  */
@@ -172,7 +177,6 @@ private fun FolderButtonGroup(
     tabMenu: TabMenu,
     barColor: Color,
 ) {
-    val enabled = tabMenu.enabled
     val colors = folderButtonColors()
     val labels = tabs.map { it.label() }
     val swipes = LocalChatSwipes.current
@@ -206,11 +210,17 @@ private fun FolderButtonGroup(
                         description = descriptions[index],
                         selected = selected,
                         onSelect = onSelect,
-                        enabled = enabled,
+                        enabled = tabMenu.enabled,
                         shapes = chipShapes(),
                         colors = colors,
                         interactionSource = interactionSource,
-                        modifier = rememberInGroup(tab, index, interactionSource, scroll, tabMenu),
+                        modifier =
+                            remember(interactionSource, scroll, tabMenu, tab, index, MaterialTheme.motionScheme) {
+                                Modifier
+                                    .growWhenPressed(this@ButtonGroup, interactionSource)
+                                    .onPlaced { scroll.buttonBounds[index] = it.boundsInParent() }
+                                    .tabMenu(tabMenu, tab, index)
+                            },
                     )
                 },
                 menuContent = { menu ->
@@ -220,7 +230,7 @@ private fun FolderButtonGroup(
                             onSelect(tab.folderId)
                             menu.dismiss()
                         },
-                        enabled = enabled,
+                        enabled = tabMenu.enabled,
                     )
                 },
             )
