@@ -1,3 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="keep_connected_channel">连接</string>
+    <string name="keep_connected_channel_description">在 Pingogram 保持连接时在后台显示</string>
+    <string name="keep_connected_notification_title">已连接新邮件</string>
+    <string name="keep_connected_notification_text">Pingogram 在后台保持连接，因此消息会同时到达</string>
+    <string name="keep_connected_turn_off">关闭</string>
+    <string name="unified_push_lost_title">推送通知已停止</string>
+    <string name="unified_push_lost_text">你的推送应用终止了 Pingogram 的注册。在“设置→通知”中重新开启推送，或使用“保持连接”。</string>
+    <string name="unified_push_checking">检查新消息</string>
 </resources>
