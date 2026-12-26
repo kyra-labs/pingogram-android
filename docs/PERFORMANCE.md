@@ -723,7 +723,7 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `ConversationScrollBenchmark`, `OpenChatBenchmark`, `CloseChatBenchmark`, `SendMessageBenchmark`,
   `OpenMediaBenchmark`, `CatchUpBenchmark`, `BookmarksScrollBenchmark`, `CallsAndStoriesBenchmark`,
   `ChatListIdleMemoryBenchmark`, `VideoStickerBenchmark` (frame timing with two video stickers playing, no budget;
-  needs two video stickers as the latest messages in Saved Messages);
+  needs two video stickers as the latest messages in Saved Messages), `MessageMenuScrollBenchmark` (below, no budget);
   generates Baseline Profiles.
   It drives `:app`'s `foss` flavor in two build types the Baseline Profile plugin adds:
   `benchmarkRelease` (R8 like `release`) for benchmarks and `nonMinifiedRelease` for profile
@@ -807,6 +807,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 
   Send back the `*-benchmarkData.json` file under that folder and what `compare.py` printed. The budget is
   `sendMessageSumMs.median` ≤ 50 ms (`benchmark/budgets.json`).
+- `MessageMenuScrollBenchmark` measures the frames of a long message flung under its open menu, up to its start and back
+  down: the conversation scrolls with it (`docs/DESIGN_SYSTEM.md` §6 "Message actions"), so the blur behind the menu is
+  drawn anew in each of those frames. It sends one text of 91 lines to Saved Messages per compilation mode and deletes
+  it at the end. Read it against `ConversationScrollBenchmark`, the same list with no blur; no budget yet. Run it as
+  `SendMessageBenchmark` above, with
+  `-Pandroid.testInstrumentationRunnerArguments.class=dev.kyralabs.pingogram.benchmark.MessageMenuScrollBenchmark`.
 - The photo editor (`docs/adr/0054-photo-editor.md` §6) is measured on a 50-megapixel photo of our own, which
   `tools/benchmark/photo_editor.py` draws (8160 × 6120, about 12 MB), puts on the phone and removes again, also when a
   run fails or is stopped with Ctrl+C. In PowerShell, from the repository, with the phone unlocked:
