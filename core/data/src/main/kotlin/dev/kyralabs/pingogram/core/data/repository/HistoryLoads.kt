@@ -233,7 +233,8 @@ internal class HistoryPages(
     /**
      * A page around [messageId], [AROUND_NEWER] of it newer, replacing the window: TDLib's local messages when they
      * hold it or lie on both sides of it, else the server's. It reaches the newest message when it includes the chat's
-     * last one; the start only when the server has no messages there at all (an empty chat).
+     * last one; the start when the server has no messages there at all (an empty chat), and around the message that
+     * starts a thread, before which the thread has none.
      */
     suspend fun around(
         key: HistoryKey,
@@ -247,9 +248,10 @@ internal class HistoryPages(
             localFirst(key, messageId, offset = -AROUND_NEWER, accept = spans, fill = fill)
                 .map { (messages, local) ->
                     val empty = !local && messages.isEmpty()
+                    val atStart = key.topic is MessageTopic.Thread && messageId <= key.topic.threadId
                     val hasRoom = messages.count { it.id > messageId } < AROUND_NEWER
                     val reachedEnd = empty || end.isIn(messages, hasRoom)
-                    HistoryPage(messages, Kind.Replacing, reachedStart = empty, reachedEnd = reachedEnd)
+                    HistoryPage(messages, Kind.Replacing, reachedStart = empty || atStart, reachedEnd = reachedEnd)
                 }
         }
     }
