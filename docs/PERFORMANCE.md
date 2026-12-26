@@ -559,11 +559,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - No path clips on scrolling content: the GPU clips rects and round rects analytically but turns a path into a mask
   on every draw. A group's, channel's, Saved Messages' or community's avatar photo is cut to its polygon once, off the
   main thread, and kept in Coil's memory cache as a hardware bitmap (`AvatarMask`), then drawn unclipped; circles and
-  forums' rounded squares keep their clip. Custom emoji are cut out of their text with one rect clip per glyph. A
-  media bubble is not clipped: its container is painted in its shape, and its photos, videos, GIFs and album cells,
-  whose corners differ (grouped bubbles, a square side under a header or above a caption), clip to the intersection of
-  up to three round rects with one radius each (`core:ui`'s `clipCorners`; `MediaBubbleClipTest` checks every
-  clip on screen).
+  forums' rounded squares keep their clip. The one picture in a profile's or info page's header is not cut in advance:
+  its shape morphs as the bar collapses, so it is clipped once, to that shape (`ProfileHeaderPicture`). Custom emoji
+  are cut out of their text with one rect clip per glyph. A media bubble is not clipped: its container is painted in
+  its shape, and its photos, videos, GIFs and album cells, whose corners differ (grouped bubbles, a square side under
+  a header or above a caption), clip to the intersection of up to three round rects with one radius each (`core:ui`'s
+  `clipCorners`; `MediaBubbleClipTest` checks every clip on screen).
 - Shared elements only where something moves: a media bubble sets up its side of the container transform to the media
   viewer (`sharedMediaBounds`) only once its media is asked to open (`SharedMediaShapes.opening`, before the viewer
   composes) and while a viewer's page shows it; the others only publish their corners. Its way between them clips to
@@ -633,7 +634,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 
 - Auto-download defaults: Wi-Fi — photos, videos ≤ 10 MB, files ≤ 3 MB, voice and video messages; mobile — photos
   only; roaming — nothing. User-configurable per network in Settings → Data and storage, sizes with the M3 Expressive
-  slider. Offline, the last network's rules stay. Stickers, avatars and thumbnails always download (a few KB each).
+  slider. Offline, the last network's rules stay. Stickers, avatars and thumbnails always download (a few KB each),
+  and so does the big size (640 px) of the one photo in a profile's or info page's header.
 - Image sizes: request the smallest TDLib `PhotoSize` ≥ the target view size; full size only in
   the viewer.
   A photo whose box follows the bubble's width (a rich message's) is asked for at 320 dp where the box is no wider,

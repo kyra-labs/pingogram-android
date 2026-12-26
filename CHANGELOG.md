@@ -29,6 +29,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The menu of a folder tab you hold opens right below the tab's place, instead of a little to the side.
 - A folder tab grows and shrinks smoothly as its unread count comes, goes or gets another digit. Before, the tabs after
   it jumped.
+- The picture at the top of a profile, group or channel page is sharp. Before, it was a small one scaled up.
 
 ## [2.9.1] - 2026-12-26
 
