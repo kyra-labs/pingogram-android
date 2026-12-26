@@ -48,6 +48,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A chat no longer keeps loading forever when you open it or come back to it after a while, from another app or another
   chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
 - The comments of a post you haven't read yet open at the start: the post at the top, the first comments below it.
+- When a chat's messages don't load because the connection is stuck, opening the chat again asks for them anew instead of
+  waiting for the old request.
 - A chat you scrolled up a little opens again exactly where you left it, not at the newest message. The same when you
   close a post's comments: the channel is where it was.
 - Very wide and very tall GIFs are no longer squeezed while they play in a chat: they are cut at the edges like their
