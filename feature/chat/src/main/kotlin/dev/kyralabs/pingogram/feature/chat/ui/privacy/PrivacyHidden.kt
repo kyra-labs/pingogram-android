@@ -211,16 +211,17 @@ internal class PrivacyCover(
 }
 
 /**
- * The bubble's [PrivacyCover] while [LocalPrivacyHidden], from the theme, for text as large as [largest], the largest
- * style under it ([privacyBlurRadius]), cut to [shape], the covered thing's own; without one, to the theme's small
- * shape, as text gets, and to its extra small shape where the text is one line; null while it shows.
+ * The bubble's [PrivacyCover] while [hidden] ([LocalPrivacyHidden]), from the theme, for text as large as [largest],
+ * the largest style under it ([privacyBlurRadius]), cut to [shape], the covered thing's own; without one, to the
+ * theme's small shape, as text gets, and to its extra small shape where the text is one line; null while it shows.
  */
 @Composable
 internal fun currentPrivacyCover(
     largest: TextStyle,
     shape: Shape? = null,
+    hidden: Boolean = LocalPrivacyHidden.current,
 ): PrivacyCover? =
-    if (LocalPrivacyHidden.current) {
+    if (hidden) {
         val radius =
             privacyBlurRadius(
                 base = MaterialTheme.sizes.privacyScreenBlur,

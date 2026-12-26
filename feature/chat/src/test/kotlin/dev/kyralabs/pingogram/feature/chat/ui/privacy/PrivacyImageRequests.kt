@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.privacy
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -17,7 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlin.coroutines.EmptyCoroutineContext
 
 /** Stands in for Coil's loader and records the TDLib file of every picture asked for, loading a blank one. */
-internal class PrivacyImageRequests {
+internal class PrivacyImageRequests(
+    private val color: Int = Color.TRANSPARENT,
+) {
     private val requested = mutableListOf<Int>()
 
     /** The files asked for so far, each once, in the order asked. */
@@ -26,6 +29,7 @@ internal class PrivacyImageRequests {
     @OptIn(DelicateCoilApi::class)
     fun install(context: Context) {
         val picture = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888)
+        picture.eraseColor(color)
         val fetcher = Fetcher { ImageFetchResult(picture.asImage(), isSampled = false, DataSource.DISK) }
         SingletonImageLoader.setUnsafe(
             ImageLoader

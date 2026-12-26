@@ -432,7 +432,12 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   round video's picture, a giveaway's channels and winners, and a game's or an invoice's title. The app's own labels,
   icons, sizes, lengths and buttons stay, and so do stickers, emoji, dice and service messages. A tap shows a message
   until it is scrolled away, and opens nothing; a voice message or a song plays, pauses and seeks at the first tap
-  while its words stay hidden. The widgets show chat names without message text. It stays on until turned off. The setting goes into backups.
+  while its words stay hidden. Inside a conversation and in what opens from it, a message's words stay hidden
+  wherever they show before the user has shown that message: the pinned messages bar (its preview and its picture),
+  the strip above the message field while replying or editing, and the bookmark, reminder and "Reply in another chat"
+  sheets. Nothing shows them there; labels, names and buttons stay, and their taps work. Screen readers do not hear
+  hidden words. The widgets show chat names without message text. It stays on until turned off. The setting goes
+  into backups.
 - FR-X26 Should: **Listen to posts** (owner decisions 2026-11-25). Settings → Chats → "Listen to messages", on by
   default, adds "Listen" to the message menu and, in a channel with unread posts, "Listen to unread posts". Android's
   text-to-speech reads them aloud in the device's language, with a voice that needs no network connection (each
