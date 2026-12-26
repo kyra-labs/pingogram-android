@@ -70,6 +70,9 @@ class ForumTabsViewModel
             }.distinctUntilChanged()
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), SavedTabsUiState())
 
+        /** The topic selected, also before the tabs have loaded, while "All" shows; null for "All". */
+        internal val selection: StateFlow<Long?> = savedStateHandle.getStateFlow(KEY_SELECTED, null)
+
         /** Shows topic [topicId]; null for "All". */
         fun select(topicId: Long?) {
             savedStateHandle[KEY_SELECTED] = topicId

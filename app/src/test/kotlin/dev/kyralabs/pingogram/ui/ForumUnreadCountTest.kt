@@ -154,9 +154,11 @@ class ForumUnreadCountTest {
 /**
  * One forum with two topics, General, read, and [TOPIC_NAME] with [UNREAD] unread messages. Its counts change as in
  * TDLib's `MessagesManager::view_messages`: from a topic's history the topic's alone, with `force_read` the chat's.
+ * It shows its topics as a list, or as tabs of its conversation where it [showsTabs].
  */
-private class ForumScript(
+internal class ForumScript(
     private val tdlib: FakeTdlibClient,
+    showsTabs: Boolean = false,
 ) {
     @Volatile
     private var readInTopic = FIRST - 1
@@ -180,7 +182,8 @@ private class ForumScript(
         tdlib.on(TdApi.LoadChats::class) {
             if (announced.compareAndSet(false, true)) {
                 tdlib.emit(TdApiFixtures.updateUser(TdApiFixtures.user(id = 42)))
-                tdlib.emit(TdApiFixtures.updateSupergroup(TdApiFixtures.supergroup(id = GROUP, isForum = true)))
+                val group = TdApiFixtures.supergroup(id = GROUP, isForum = true).also { it.hasForumTabs = showsTabs }
+                tdlib.emit(TdApiFixtures.updateSupergroup(group))
                 tdlib.emit(TdApiFixtures.updateNewChat(chat()))
                 TdResult.Success(TdApi.Ok())
             } else {

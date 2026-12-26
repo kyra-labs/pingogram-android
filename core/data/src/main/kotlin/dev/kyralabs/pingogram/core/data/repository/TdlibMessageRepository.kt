@@ -15,6 +15,7 @@ import dev.kyralabs.pingogram.core.data.mapper.toTdMessageTopic
 import dev.kyralabs.pingogram.core.data.repository.HistoryPage.Kind
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.ForumTopic
 import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
@@ -75,13 +76,15 @@ class TdlibMessageRepository
         private val outgoingLinks: OutgoingLinkCleaner? = null,
         // Null where options go as given; the app always has one.
         private val sendDefaults: SendDefaults? = null,
+        // Null where TDLib is asked for each topic; the app always has one.
+        private val forumTopics: TdlibForumTopicRepository? = null,
     ) : MessageRepository,
         TdlibUpdateCache {
         private val store = UpdateStore(client, scope, HISTORY_UPDATES, HistoryCache(), HistoryCache::reduce)
 
         private val loads = HistoryLoads(store, scope)
 
-        private val pages = HistoryPages(client)
+        private val pages = HistoryPages(client) { key -> key.knownTopic()?.lastSentMessageId() }
 
         override fun history(
             chatId: Long,
@@ -152,21 +155,37 @@ class TdlibMessageRepository
         ): Outcome<Unit> = newest(HistoryKey(chatId, topic), prefetch = false)
 
         /**
-         * The page the conversation opens at from the chat list, as `ChatWindow` chooses it there: around the last read
-         * message while anything is unread, else the newest. `getChat` is answered from TDLib's memory and changes no
-         * read state; the loads are the conversation's own ([around], [newest]), so it joins them.
+         * The page the conversation opens at from the chat list or a forum's topics, as `ChatWindow` chooses it there:
+         * around the last read message while anything is unread, else the newest. `getChat` is answered from TDLib's
+         * memory and changes no read state; the loads are the conversation's own ([around], [newest]), so it joins
+         * them.
          */
-        override suspend fun prefetchOpening(chatId: Long): Outcome<Unit> {
-            val key = HistoryKey(chatId, topic = null)
-            val lastRead =
-                client
-                    .request(TdApi.GetChat(chatId))
-                    .getOrNull()
-                    ?.takeIf { it.unreadCount > 0 }
-                    ?.lastReadInboxMessageId
-                    ?.takeIf { it > 0 }
-            return if (lastRead != null) around(key, lastRead, prefetch = true) else newest(key, prefetch = true)
+        override suspend fun prefetchOpening(
+            chatId: Long,
+            topic: MessageTopic.Forum?,
+        ): Outcome<Unit> {
+            val key = HistoryKey(chatId, topic)
+            val (unread, lastRead) =
+                if (topic == null) {
+                    val chat = client.request(TdApi.GetChat(chatId)).getOrNull()
+                    (chat?.unreadCount ?: 0) to (chat?.lastReadInboxMessageId ?: 0)
+                } else {
+                    val known = key.knownTopic() ?: return Outcome.Success(Unit)
+                    known.unreadCount to known.lastReadInboxMessageId
+                }
+            return if (unread > 0 && lastRead > 0) {
+                around(key, lastRead, prefetch = true)
+            } else {
+                newest(key, prefetch = true)
+            }
         }
+
+        /** The topic's last message; null where that is still being sent, as no page holds it. */
+        private fun ForumTopic.lastSentMessageId(): Long? = lastMessage?.takeIf { it.sendingState == null }?.id
+
+        /** The forum topic this history is of, as the app knows it. */
+        private fun HistoryKey.knownTopic(): ForumTopic? =
+            (topic as? MessageTopic.Forum)?.let { forumTopics?.known(chatId, it.topicId) }
 
         override fun holdsHistory(
             chatId: Long,

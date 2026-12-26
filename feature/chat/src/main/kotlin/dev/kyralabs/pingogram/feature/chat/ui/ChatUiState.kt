@@ -272,12 +272,13 @@ sealed interface AnchorTarget {
     /**
      * Message [messageId] in the middle, highlighted for a while if [highlight]; where it would be (the next older
      * message) when it is not among the items. At the bottom instead if [atBottom]: the newest message the list showed
-     * when the user left, so it opens as they left it.
+     * when the user left, scrolled as far below it as it was ([scroll]), so it opens as they left it.
      */
     data class Message(
         val messageId: Long,
         val highlight: Boolean = true,
         val atBottom: Boolean = false,
+        val scroll: EntryScroll = EntryScroll(),
     ) : AnchorTarget
 }
 
