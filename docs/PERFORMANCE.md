@@ -249,6 +249,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   end, which loads again as pages when the list comes back to it. The page after a page loads once the list has laid
   the first one out (`ChatHistory.loadId`, `WindowEnd`): pages answered faster than the list draws would otherwise
   drop the messages on screen.
+- When TDLib missed more messages of a group or channel than it catches up on, it says that the chat has no last message
+  (`updateChatLastMessage` without one) and then sends only the newest one. The loaded histories of the chat, its topics
+  and its threads then no longer reach the end (`HistoryChange.LastMessage`), so that message does not join old ones as
+  if nothing was missing between them: they load as newer pages, at once if the list is at the newest message. TDLib
+  says the same as the last message is deleted and it does not have the one before, which costs one empty page.
 - TDLib has no local answer for the messages of a forum topic (`getForumTopicHistory`) or a thread
   (`getMessageThreadHistory`), and `getForumTopic` and `getMessageThread` go to the server each time as well: each
   request there is a round trip. So no page waits for another request to learn where the history ends (`HistoryPages`):

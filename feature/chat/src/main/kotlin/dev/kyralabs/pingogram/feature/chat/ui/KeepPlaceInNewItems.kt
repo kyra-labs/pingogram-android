@@ -7,10 +7,15 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.abs
 
 /**
- * Keeps the entry at the start of the screen where it is when its place among the entries changes by far, as when the
- * messages of a long history are loaded again as one page around it ([ShownMessages]): a lazy list looks for that
- * entry's key only near where it was, and would show whatever is at its old place. Asked for before the list measures
- * the new entries, as [FollowNewestMessage] is. While entries come and go near it, the list does this by itself.
+ * Keeps the messages on screen where they are as others come and go below them. A lazy list does so by itself,
+ * following the key of its first visible entry, but not
+ *
+ * - when that entry is now far from where it was, as when the messages of a long history load again as one page around
+ *   it ([ShownMessages]);
+ * - when that entry is the state of newer pages ([NEWER_KEY]): the page comes in above it, and the list would skip to
+ *   the page's end. The message above it is followed instead.
+ *
+ * Asked for before the list measures the new entries, as [FollowNewestMessage] is.
  */
 @Composable
 internal fun KeepPlaceInNewItems(
@@ -20,15 +25,14 @@ internal fun KeepPlaceInNewItems(
 ) {
     SideEffect {
         val first = listState.firstVisibleItemIndex
-        val key =
+        val entry =
             listState.layoutInfo.visibleItemsInfo
-                .firstOrNull { it.index == first }
-                ?.key
+                .firstOrNull { it.index >= first && it.key != NEWER_KEY }
         // An entry still in its place, as after most changes, is not looked for.
-        if (key == null || items.getOrNull(first - leadingEntries)?.key == key) return@SideEffect
-        val index = items.indexOfFirst { it.key == key } + leadingEntries
-        val isFar = index >= leadingEntries && abs(index - first) > NEARBY_ENTRIES
-        if (isFar) listState.requestScrollToItem(index, listState.firstVisibleItemScrollOffset)
+        if (entry == null || items.getOrNull(entry.index - leadingEntries)?.key == entry.key) return@SideEffect
+        val index = items.indexOfFirst { it.key == entry.key } + leadingEntries
+        val isFollowed = entry.index == first && abs(index - first) <= NEARBY_ENTRIES
+        if (index >= leadingEntries && !isFollowed) listState.requestScrollToItem(index, -entry.offset)
     }
 }
 
