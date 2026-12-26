@@ -63,7 +63,8 @@ class TdlibMessageRepositoryTopicTest {
             )
             val request = client.sentOf<TdApi.GetForumTopicHistory>().single()
             assertEquals(listOf(FORUM, TOPIC.toLong()), listOf(request.chatId, request.forumTopicId.toLong()))
-            assertTrue(client.sentOf<TdApi.GetChatHistory>().isEmpty())
+            // The forum's is only looked through on the device (TdlibMessageRepositoryLocalTopicTest).
+            assertTrue(client.sentOf<TdApi.GetChatHistory>().all { it.onlyLocal })
             assertTrue(
                 repository
                     .history(FORUM)
