@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.data.repository
 
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.tdlib.TdResult
@@ -18,15 +19,16 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * [TdlibMessageRepository] when the server does not answer a load: whoever asks again after about ten seconds (Try
- * again, the conversation opened anew, a jump) sends a new request instead of waiting for the one that hangs, whose
- * late answer changes nothing any more. One that has only just started is still shared.
+ * [TdlibMessageRepository] when the server does not answer a load: once nobody waits for it any more, whoever asks
+ * after about ten seconds (Try again, the conversation opened anew) sends a new request instead of waiting for the one
+ * that hangs, whose late answer changes nothing any more. While someone waits for it, it keeps its turn, so everyone
+ * gets the messages they asked for; one that has only just started is shared.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TdlibMessageRepositoryLateLoadTest {
@@ -67,22 +69,28 @@ class TdlibMessageRepositoryLateLoadTest {
         runCurrent()
     }
 
+    /** A load that hung for ten seconds, and that its caller gave up on. */
+    private fun TestScope.leftHanging(load: suspend () -> Outcome<Unit>) {
+        val left = async { load() }
+        after(10.seconds)
+        left.cancel()
+        runCurrent()
+        assertEquals(1, asked)
+    }
+
+    // Nobody waits for it
+
     @Test
-    fun `the same load asked for again sends a new request, which answers both`() =
+    fun `the same load asked for again sends a new request`() =
         runTest {
             val repository = repository()
-            val stuck = async { repository.loadNewest(CHAT) }
-            after(10.seconds)
+            leftHanging { repository.loadNewest(CHAT) }
 
             val again = async { repository.loadNewest(CHAT) }
             runCurrent()
-            assertEquals(2, asked)
             answer(request = 1, 20, 19)
-            runCurrent()
 
-            assertTrue(again.isCompleted && stuck.isCompleted)
             assertEquals(Outcome.Success(Unit), again.await())
-            assertEquals(Outcome.Success(Unit), stuck.await())
             assertEquals(listOf(20L, 19L), repository.ids())
         }
 
@@ -90,8 +98,7 @@ class TdlibMessageRepositoryLateLoadTest {
     fun `the late answer of the load that hung changes nothing`() =
         runTest {
             val repository = repository()
-            async { repository.loadNewest(CHAT) }
-            after(10.seconds)
+            leftHanging { repository.loadNewest(CHAT) }
             val again = async { repository.loadNewest(CHAT) }
             runCurrent()
 
@@ -105,39 +112,17 @@ class TdlibMessageRepositoryLateLoadTest {
         }
 
     @Test
-    fun `another kind of load does not wait behind it`() =
+    fun `another load does not wait behind it either`() =
         runTest {
             val repository = repository()
-            val stuck = async { repository.loadNewest(CHAT) }
-            after(10.seconds)
+            leftHanging { repository.loadNewest(CHAT) }
 
             val around = async { repository.loadAround(CHAT, messageId = 5) }
             runCurrent()
             answer(request = 1, 6, 5, 4)
-            runCurrent()
 
-            assertTrue(around.isCompleted)
-            // As if the first load had ended before the second one: what was asked for last stays.
-            assertEquals(Outcome.Success(Unit), stuck.await())
+            assertEquals(Outcome.Success(Unit), around.await())
             assertEquals(listOf(6L, 5L, 4L), repository.ids())
-            assertEquals(2, asked)
-        }
-
-    @Test
-    fun `the one who asked for the new load leaving, it still ends the wait of the others`() =
-        runTest {
-            val repository = repository()
-            val stuck = async { repository.loadNewest(CHAT) }
-            after(10.seconds)
-            val again = async { repository.prefetchOpening(CHAT) }
-            runCurrent()
-
-            again.cancel()
-            runCurrent()
-            answer(request = 1, 20, 19)
-
-            assertEquals(Outcome.Success(Unit), stuck.await())
-            assertEquals(listOf(20L, 19L), repository.ids())
         }
 
     @Test
@@ -145,8 +130,7 @@ class TdlibMessageRepositoryLateLoadTest {
         runTest {
             val topic = MessageTopic.Forum(TOPIC)
             val repository = repository()
-            async { repository.loadNewest(CHAT, topic) }
-            after(10.seconds)
+            leftHanging { repository.loadNewest(CHAT, topic) }
 
             val again = async { repository.loadNewest(CHAT, topic) }
             runCurrent()
@@ -161,8 +145,9 @@ class TdlibMessageRepositoryLateLoadTest {
         runTest {
             val repository = repository()
             repeat(2) {
-                async { repository.loadNewest(CHAT) }
+                val left = async { repository.loadNewest(CHAT) }
                 after(10.seconds)
+                left.cancel()
             }
 
             val third = async { repository.loadNewest(CHAT) }
@@ -173,18 +158,93 @@ class TdlibMessageRepositoryLateLoadTest {
         }
 
     @Test
-    fun `a load that has only just started is shared`() =
+    fun `a prefetch that hangs holds up nobody, and ends as if its request had timed out`() =
         runTest {
             val repository = repository()
-            val first = async { repository.loadNewest(CHAT) }
+            val prefetch = async { repository.prefetchOpening(CHAT) }
+            after(10.seconds)
+
+            val opening = async { repository.loadNewest(CHAT) }
+            runCurrent()
+            answer(request = 1, 20, 19)
+
+            assertEquals(Outcome.Success(Unit), opening.await())
+            assertEquals(Outcome.Failure(DomainError.Network), prefetch.await())
+            assertEquals(listOf(20L, 19L), repository.ids())
+        }
+
+    // Someone waits for it
+
+    @Test
+    fun `another load waits for its turn, and each brings its own messages`() =
+        runTest {
+            val repository = repository()
+            val late = async { repository.loadAround(CHAT, messageId = 5) }
+            after(10.seconds)
+
+            val newest = async { repository.loadNewest(CHAT) }
+            runCurrent()
+            assertEquals(1, asked)
+            answer(request = 0, 6, 5, 4)
+            runCurrent()
+            assertEquals(Outcome.Success(Unit), late.await())
+            assertFalse(newest.isCompleted)
+            assertEquals(listOf(6L, 5L, 4L), repository.ids())
+
+            answer(request = 1, 20, 19)
+            assertEquals(Outcome.Success(Unit), newest.await())
+            assertEquals(listOf(20L, 19L), repository.ids())
+        }
+
+    @Test
+    fun `the same load asked for by someone else, as the widget does, waits for the same answer`() =
+        runTest {
+            val repository = repository()
+            val late = async { repository.loadNewest(CHAT) }
+            after(10.seconds)
+
+            val widget = async { repository.loadNewest(CHAT) }
+            runCurrent()
+            assertEquals(1, asked)
+            answer(request = 0, 20, 19)
+
+            assertEquals(Outcome.Success(Unit), late.await())
+            assertEquals(Outcome.Success(Unit), widget.await())
+        }
+
+    @Test
+    fun `a prefetch does not take its turn`() =
+        runTest {
+            val repository = repository()
+            val late = async { repository.loadAround(CHAT, messageId = 5) }
+            after(10.seconds)
+
+            async { repository.prefetchOpening(CHAT) }
+            runCurrent()
+            assertEquals(1, asked)
+            answer(request = 0, 6, 5, 4)
+            runCurrent()
+
+            assertEquals(Outcome.Success(Unit), late.await())
+            answer(request = 1, 20, 19)
+        }
+
+    // Not late, or nobody asks again
+
+    @Test
+    fun `a load that has only just started is shared, also once its caller left`() =
+        runTest {
+            val repository = repository()
+            val left = async { repository.loadNewest(CHAT) }
             after(5.seconds)
+            left.cancel()
+            runCurrent()
 
             val second = async { repository.loadNewest(CHAT) }
             runCurrent()
             assertEquals(1, asked)
             answer(request = 0, 20, 19)
 
-            assertEquals(Outcome.Success(Unit), first.await())
             assertEquals(Outcome.Success(Unit), second.await())
         }
 
@@ -192,30 +252,14 @@ class TdlibMessageRepositoryLateLoadTest {
     fun `nobody asking again, a slow answer still counts`() =
         runTest {
             val repository = repository()
-            val slow = async { repository.loadNewest(CHAT) }
-            after(20.seconds)
+            leftHanging { repository.loadNewest(CHAT) }
+            after(10.seconds)
 
             answer(request = 0, 20, 19)
+            runCurrent()
 
-            assertEquals(Outcome.Success(Unit), slow.await())
             assertEquals(listOf(20L, 19L), repository.ids())
             assertEquals(1, asked)
-        }
-
-    @Test
-    fun `leaving the one who waits for the load that hung cancels only that caller`() =
-        runTest {
-            val repository = repository()
-            val left = async { repository.loadNewest(CHAT) }
-            after(10.seconds)
-            left.cancel()
-
-            val again = async { repository.loadNewest(CHAT) }
-            runCurrent()
-            answer(request = 1, 20, 19)
-
-            assertEquals(Outcome.Success(Unit), again.await())
-            assertTrue(left.isCancelled)
         }
 
     private companion object {
