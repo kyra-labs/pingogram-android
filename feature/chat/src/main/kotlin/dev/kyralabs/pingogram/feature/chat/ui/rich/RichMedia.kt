@@ -14,13 +14,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import dev.kyralabs.pingogram.core.domain.model.InlineKeyboardButtonType
 import dev.kyralabs.pingogram.core.domain.model.RichBlock
 import dev.kyralabs.pingogram.core.domain.model.RichCaption
@@ -37,6 +40,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.PhotoImage
 import dev.kyralabs.pingogram.feature.chat.ui.content.PlayBadge
 import dev.kyralabs.pingogram.feature.chat.ui.content.VideoStill
 import dev.kyralabs.pingogram.feature.chat.ui.content.VideoThumbnail
+import dev.kyralabs.pingogram.feature.chat.ui.content.filledMediaRequestSize
 import dev.kyralabs.pingogram.feature.chat.ui.content.largestPhotoSize
 import dev.kyralabs.pingogram.feature.chat.ui.content.mediaBox
 import dev.kyralabs.pingogram.feature.chat.ui.content.mediaDisplaySize
@@ -60,7 +64,6 @@ internal fun RichMedia(
     block: RichBlock.Media,
     scope: RichScope,
 ) {
-    val sizes = MaterialTheme.sizes
     val shape = MaterialTheme.shapes.medium
     val uriHandler = rememberAppUriHandler()
     val id = richMediaId(scope.messageId, block.index)
@@ -78,32 +81,7 @@ internal fun RichMedia(
     Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
         when (block) {
             is RichBlock.Photo -> {
-                val largest = largestPhotoSize(block.photo.sizes)
-                val size =
-                    mediaDisplaySize(
-                        largest?.width ?: 0,
-                        largest?.height ?: 0,
-                        sizes.mediaMaxWidth,
-                        sizes.mediaMaxHeight,
-                        sizes.mediaMinSize,
-                    )
-                PhotoImage(
-                    photo = block.photo,
-                    displaySize = size,
-                    hidden = block.hasSpoiler,
-                    modifier =
-                        frame.mediaBox(
-                            largest?.width ?: 0,
-                            largest?.height ?: 0,
-                            sizes.mediaMaxHeight,
-                            sizes.mediaMinSize,
-                            sizes.mediaMaxWidth,
-                            fillsWidth = true,
-                        ),
-                    downloads = scope.downloads,
-                    onDownload = { scope.onEvent(ChatEvent.DownloadFile(it)) },
-                    onCancelDownload = { scope.onEvent(ChatEvent.CancelDownload(it)) },
-                )
+                RichPhoto(block, scope, frame)
             }
 
             is RichBlock.Video -> {
@@ -116,6 +94,42 @@ internal fun RichMedia(
         }
         RichCaptionText(block.caption, scope)
     }
+}
+
+/**
+ * A rich message's photo in its box, asked for at the size the box really has where that is wider than a bubble's
+ * media ([filledMediaRequestSize]); until that is known, its minithumbnail only.
+ */
+@Composable
+private fun RichPhoto(
+    block: RichBlock.Photo,
+    scope: RichScope,
+    modifier: Modifier,
+) {
+    val sizes = MaterialTheme.sizes
+    val largest = largestPhotoSize(block.photo.sizes)
+    val width = largest?.width ?: 0
+    val height = largest?.height ?: 0
+    val boxWidth = remember { mutableIntStateOf(0) }
+    val size = filledMediaRequestSize(width, height, boxWidth)
+    PhotoImage(
+        photo = block.photo,
+        displaySize = size ?: DpSize.Zero,
+        hidden = block.hasSpoiler || size == null,
+        modifier =
+            modifier
+                .mediaBox(
+                    width,
+                    height,
+                    sizes.mediaMaxHeight,
+                    sizes.mediaMinSize,
+                    sizes.mediaMaxWidth,
+                    fillsWidth = true,
+                ).onSizeChanged { boxWidth.intValue = it.width },
+        downloads = scope.downloads,
+        onDownload = { scope.onEvent(ChatEvent.DownloadFile(it)) },
+        onCancelDownload = { scope.onEvent(ChatEvent.CancelDownload(it)) },
+    )
 }
 
 @Composable
