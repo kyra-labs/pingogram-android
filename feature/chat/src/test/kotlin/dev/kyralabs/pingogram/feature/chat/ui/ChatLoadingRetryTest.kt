@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibMessageRepository
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.MessageThread
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
+import dev.kyralabs.pingogram.core.tdlib.TdError
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
@@ -21,7 +22,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.drinkless.tdlib.TdApi
@@ -72,6 +75,7 @@ class ChatLoadingRetryTest : ChatViewModelHarness() {
     private fun TestScope.opened(
         topic: MessageTopic? = null,
         knownTopic: Boolean = false,
+        topicError: TdError? = null,
     ): ChatViewModel {
         var isTopicFound = knownTopic
         client.on(TdApi.GetChat::class) {
@@ -91,6 +95,7 @@ class ChatLoadingRetryTest : ChatViewModelHarness() {
             page(TdApi.MessageTopicThread(it.messageId))
         }
         client.on(TdApi.GetForumTopic::class) {
+            if (topicError != null) return@on TdResult.Failure(topicError)
             // Once found, it only tells where the history ends, which is no part of these tests.
             if (!isTopicFound) ask("topic")
             isTopicFound = true
@@ -155,6 +160,23 @@ class ChatLoadingRetryTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a jump that waits behind the opening gets its turn`() =
+        runViewModelTest {
+            chats.setChats(chat(id = FORUM_CHAT, type = ChatType.Supergroup(SUPERGROUP_ID, isChannel = false)))
+            val viewModel = opened()
+            // From the pinned messages' bar, which shows while the messages load.
+            send(viewModel, ChatEvent.OpenReply(NEWEST - 1))
+            assertEquals(listOf("history"), names)
+
+            retryAfterTheWait(viewModel)
+            assertEquals(listOf("history", "history"), names)
+
+            answerLast()
+            assertShows(viewModel)
+            assertEquals(AnchorTarget.Message(NEWEST - 1), viewModel.anchor.target)
+        }
+
+    @Test
     fun `the old answer coming late changes nothing`() =
         runViewModelTest {
             chats.setChats(chat(id = FORUM_CHAT, type = ChatType.Supergroup(SUPERGROUP_ID, isChannel = false)))
@@ -196,6 +218,80 @@ class ChatLoadingRetryTest : ChatViewModelHarness() {
             assertEquals("history", names.last())
             answerLast()
             assertShows(viewModel)
+        }
+
+    @Test
+    fun `a topic the app does not know that gets no answer is no missing chat, and can be tried again`() =
+        runViewModelTest {
+            chats.setChats(forumChat)
+            val viewModel = opened(MessageTopic.Forum(TOPIC))
+            advanceTimeBy(31.seconds)
+            runCurrent()
+            assertEquals(ChatContent.Error(DomainError.Network), viewModel.state.content)
+
+            send(viewModel, ChatEvent.Retry)
+            assertEquals(ChatContent.Loading, viewModel.state.content)
+            assertEquals(listOf("topic", "topic"), names)
+
+            answerLast()
+            answerLast()
+            assertShows(viewModel)
+        }
+
+    @Test
+    fun `a topic that is gone is still not found`() =
+        runViewModelTest {
+            chats.setChats(forumChat)
+            val viewModel = opened(MessageTopic.Forum(TOPIC), topicError = TdError(BAD_REQUEST, "TOPIC_ID_INVALID"))
+
+            assertEquals(ChatContent.NotFound, viewModel.state.content)
+
+            // Back on screen the topic is asked for again, which shows nothing: this page has no "Try again".
+            leaveScreen(viewModel)
+            val contents = mutableListOf<ChatContent>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { contents += it.content }
+            }
+            returnToScreen(viewModel)
+            assertEquals(listOf(ChatContent.NotFound), contents.distinct())
+        }
+
+    @Test
+    fun `Try again after the comments' thread could not be fetched shows them loading`() =
+        runViewModelTest {
+            chats.setChats(forumChat)
+            threads.failure = DomainError.Network
+            val viewModel = opened(MessageTopic.Thread(THREAD))
+            assertEquals(ChatContent.Error(DomainError.Network), viewModel.state.content)
+            threads.threads[FORUM_CHAT to THREAD] = thread()
+            threads.beforeAnswer = { ask("thread") }
+
+            send(viewModel, ChatEvent.Retry)
+            assertEquals(ChatContent.Loading, viewModel.state.content)
+
+            answerLast()
+            answerLast()
+            assertShows(viewModel)
+        }
+
+    @Test
+    fun `back on screen after Try again found the topic, the conversation stays as it is`() =
+        runViewModelTest {
+            chats.setChats(forumChat)
+            val viewModel = opened(MessageTopic.Forum(TOPIC))
+            retryAfterTheWait(viewModel)
+            answerLast()
+            answerLast()
+            val shown = viewModel.state.content
+            val contents = mutableListOf<ChatContent>()
+
+            leaveScreen(viewModel)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { contents += it.content }
+            }
+            returnToScreen(viewModel)
+
+            assertEquals(listOf(shown), contents.distinct())
         }
 
     @Test
@@ -259,5 +355,6 @@ class ChatLoadingRetryTest : ChatViewModelHarness() {
         const val NEWEST = 400L
         const val TOPIC = 6
         const val THREAD = 100L
+        const val BAD_REQUEST = 400
     }
 }

@@ -35,14 +35,17 @@ import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedFollowUp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 
@@ -65,11 +68,11 @@ import kotlinx.coroutines.launch
  *   not ask to join takes comments from anyone; in Saved Messages only the user's notes take new messages, as what the
  *   user sends there goes into them (`SendOptions.topic` of Saved Messages is not passed to TDLib).
  *
- * [state] follows the topic (`ForumTopicRepository.topic`) while the conversation collects it, in [scope]:
- * [ThreadState.Missing] when it cannot be found. A thread is asked for once (`MessageThreadRepository.thread`): its
- * replies then come and go with the history. Each of [attempts] (the conversation's "Try again") asks for the topic or
- * thread again, without waiting for a request before it. [open] finds the thread of a message of this conversation and
- * hands it to [onEffect] to open.
+ * [state] follows the topic (`ForumTopicRepository.topicOrError`) while the conversation collects it, in [scope]:
+ * [ThreadState.Missing] when it cannot be found, [ThreadState.Failed] when it could be the next time. A thread is asked
+ * for once (`MessageThreadRepository.thread`): its replies then come and go with the history. Each of [attempts] (the
+ * conversation's "Try again") asks for the topic or thread again, without waiting for a request before it. [open]
+ * finds the thread of a message of this conversation and hands it to [onEffect] to open.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatThread(
@@ -80,20 +83,29 @@ internal class ChatThread(
     private val scope: CoroutineScope,
     private val onEffect: (ChatEffect) -> Unit,
 ) {
-    val state: Flow<ThreadState> =
+    val state: SharedFlow<ThreadState> =
         when (topic) {
             null -> {
                 flowOf(ThreadState.WholeChat)
             }
 
             is MessageTopic.Forum -> {
-                attempts
-                    .flatMapLatest { repositories.forumTopics.topic(chatId, topic.topicId) }
-                    .map { found -> found?.let(ThreadState::Topic) ?: ThreadState.Missing }
+                attempts.flatMapLatest {
+                    repositories.forumTopics
+                        .topicOrError(chatId, topic.topicId)
+                        .map { it.toThreadState() }
+                        .onStart { findAgain() }
+                }
             }
 
             is MessageTopic.Thread -> {
-                attempts.mapLatest { replies(topic.threadId) }
+                attempts.flatMapLatest {
+                    flow {
+                        emit(
+                            repositories.replies(chatId, topic.threadId),
+                        )
+                    }.onStart { findAgain() }
+                }
             }
 
             is MessageTopic.SavedMessages -> {
@@ -107,6 +119,15 @@ internal class ChatThread(
             }
         }.shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
 
+    /**
+     * [ThreadState.Finding] in place of the error page that the last attempt ended in; nothing at first, once it was
+     * found, or where there is nothing to find any more.
+     */
+    private suspend fun FlowCollector<ThreadState>.findAgain() {
+        val failure = (state.replayCache.firstOrNull() as? ThreadState.Failed)?.error
+        if (failure != null && failure != DomainError.NotFound) emit(ThreadState.Finding)
+    }
+
     /** The messages that start a message thread, without their link to it; none elsewhere. */
     private val head: Flow<List<Message>> =
         state.map { state ->
@@ -115,12 +136,6 @@ internal class ChatThread(
                 ?.head
                 .orEmpty()
                 .map(Message::withoutThread)
-        }
-
-    private suspend fun replies(threadId: Long): ThreadState =
-        when (val found = repositories.threads.thread(chatId, threadId)) {
-            is Outcome.Success -> ThreadState.Replies(found.value)
-            is Outcome.Failure -> ThreadState.Failed(found.error)
         }
 
     /**
@@ -173,6 +188,16 @@ internal class ChatThread(
     }
 }
 
+/** The thread [threadId] of [chatId], or why it could not be fetched. */
+private suspend fun ThreadRepositories.replies(
+    chatId: Long,
+    threadId: Long,
+): ThreadState =
+    when (val found = threads.thread(chatId, threadId)) {
+        is Outcome.Success -> ThreadState.Replies(found.value)
+        is Outcome.Failure -> ThreadState.Failed(found.error)
+    }
+
 /** A channel's direct messages topic with its sender's name, which TDLib announces before the topic. */
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun ThreadRepositories.directTopicState(
@@ -212,10 +237,13 @@ internal sealed interface ThreadState {
         val thread: MessageThread,
     ) : ThreadState
 
-    /** The topic cannot be found: deleted, no access, or offline before it was ever loaded. */
+    /** The topic cannot be found: deleted, or no access. */
     data object Missing : ThreadState
 
-    /** The thread could not be fetched: it has none (any more), or as every request can fail. */
+    /** The topic or thread is asked for again, after it could not be fetched. */
+    data object Finding : ThreadState
+
+    /** The topic got no answer, or the thread could not be fetched: it has none (any more), or as any request fails. */
     data class Failed(
         val error: DomainError,
     ) : ThreadState
@@ -234,6 +262,21 @@ internal sealed interface ThreadState {
         val senderName: UiText?,
     ) : ThreadState
 }
+
+/**
+ * The topic, or why it is not there: only without an answer, or where Telegram asks to wait, can asking again find it.
+ */
+private fun Outcome<ForumTopic>.toThreadState(): ThreadState =
+    when (this) {
+        is Outcome.Success -> {
+            ThreadState.Topic(value)
+        }
+
+        is Outcome.Failure -> {
+            val canComeLater = error == DomainError.Network || error is DomainError.FloodWait
+            if (canComeLater) ThreadState.Failed(error) else ThreadState.Missing
+        }
+    }
 
 /** The message without its link to its thread, as the thread's head shows it. */
 private fun Message.withoutThread(): Message = copy(interactionInfo = interactionInfo?.copy(replyCount = null))
@@ -283,7 +326,7 @@ internal fun ThreadState.inThread(chat: Chat): Chat =
             } ?: chat.copy(draft = null)
         }
 
-        ThreadState.WholeChat, ThreadState.Missing, is ThreadState.Failed -> {
+        ThreadState.WholeChat, ThreadState.Missing, ThreadState.Finding, is ThreadState.Failed -> {
             chat
         }
     }
@@ -319,7 +362,9 @@ internal fun ThreadState.header(
         }
 
         // The tabs above say which topic shows: the top bar stays Saved Messages'.
-        ThreadState.WholeChat, ThreadState.Missing, is ThreadState.Failed, is ThreadState.SavedTopic -> {
+        ThreadState.WholeChat, ThreadState.Missing, ThreadState.Finding, is ThreadState.Failed,
+        is ThreadState.SavedTopic,
+        -> {
             header
         }
     }

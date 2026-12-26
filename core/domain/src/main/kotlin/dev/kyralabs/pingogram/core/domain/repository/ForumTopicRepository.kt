@@ -1,10 +1,12 @@
 package dev.kyralabs.pingogram.core.domain.repository
 
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ForumTopic
 import dev.kyralabs.pingogram.core.domain.model.ForumTopicList
 import dev.kyralabs.pingogram.core.domain.model.TopicColor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * The topics of forum supergroups (`REQUIREMENTS.md` FR-C9), for the forum's topic list and the conversation of a
@@ -57,6 +59,18 @@ interface ForumTopicRepository {
         chatId: Long,
         topicId: Int,
     ): Flow<ForumTopic?>
+
+    /**
+     * As [topic], with why it could not be fetched: `DomainError.NotFound` for one that is gone, `DomainError.Network`
+     * where no answer came. Nothing while it is on its way.
+     */
+    fun topicOrError(
+        chatId: Long,
+        topicId: Int,
+    ): Flow<Outcome<ForumTopic>> =
+        topic(chatId, topicId).map { topic ->
+            if (topic == null) Outcome.Failure(DomainError.NotFound) else Outcome.Success(topic)
+        }
 
     /**
      * Creates a topic named [name] (trimmed; blank fails with `DomainError.TitleInvalid` before TDLib is asked) with an
