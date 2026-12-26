@@ -146,7 +146,7 @@ private fun RichList(
                     Checkbox(
                         checked = item.isChecked,
                         onCheckedChange = null,
-                        modifier = Modifier.privacyCover(currentPrivacyCover()),
+                        modifier = Modifier.privacyCover(currentPrivacyCover(MaterialTheme.chatStyle.messageText)),
                         colors =
                             CheckboxDefaults.colors(
                                 checkedColor = scope.colors.accent,

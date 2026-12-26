@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
+import dev.kyralabs.pingogram.feature.chat.ui.FONT_SCALE_200
 import dev.kyralabs.pingogram.feature.chat.ui.ScreenshotTheme
 import dev.kyralabs.pingogram.feature.chat.ui.ScreenshotVariant
 import dev.kyralabs.pingogram.feature.chat.ui.content.rememberSampleMinithumbnail
@@ -53,6 +54,10 @@ class PrivacyScreenKindsScreenshotTest {
     @Config(sdk = [30], qualifiers = TALL)
     fun tonalCover() = capture(ScreenshotVariant.Light, "tonalCover") { listOf(rich(), poll(), Fixtures.checklist()) }
 
+    @Test
+    @Config(fontScale = FONT_SCALE_200, qualifiers = TALL)
+    fun largeText() = capture(ScreenshotVariant.Light, "largeText") { listOf(Fixtures.plainText(), rich()) }
+
     @Composable
     private fun rich() = Fixtures.rich(Fixtures.richPhoto(rememberSampleMinithumbnail()))
 
@@ -75,7 +80,7 @@ class PrivacyScreenKindsScreenshotTest {
     }
 
     private companion object {
-        /** A compact phone tall enough for all three rows. */
+        /** A compact phone tall enough for every row of a capture. */
         const val TALL = "w411dp-h1600dp-xxhdpi"
     }
 }

@@ -61,7 +61,8 @@ import androidx.compose.ui.unit.dp
  *   channel: released past it, that channel opens.
  * @property messageMenuBlur the blur radius of the conversation behind a message lifted for its actions (API 31+).
  * @property privacyScreenBlur the blur radius of a message's text while the privacy screen hides it (API 31+): too
- *   strong for the words to be read, light enough that the lines still show where the text is.
+ *   strong for the words to be read, light enough that the lines still show where the text is. For `bodyLarge` at its
+ *   default size; larger text, also by the font scale or the app's text size, is blurred by more in proportion.
  * @property messageMenuMinWindowHeight the shortest window that lifts a long-pressed message with its menu beside it;
  *   shorter ones (phones in landscape) show its actions in a bottom sheet. Material's lower bound of medium heights.
  * @property mediaMaxWidth the widest a photo, a video or an album gets in a message, and the width of a poll: on a

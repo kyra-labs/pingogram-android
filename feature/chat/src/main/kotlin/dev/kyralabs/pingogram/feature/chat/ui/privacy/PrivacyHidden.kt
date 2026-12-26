@@ -23,14 +23,19 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import kotlin.math.max
 
 /**
  * Whether the bubble around holds back its text and photos for the privacy screen (`REQUIREMENTS.md` FR-X25): its row
@@ -146,14 +151,40 @@ internal class PrivacyCover(
     val color: Color,
 )
 
-/** The bubble's [PrivacyCover] while [LocalPrivacyHidden], from the theme; null while it shows. */
+/**
+ * The bubble's [PrivacyCover] while [LocalPrivacyHidden], from the theme, for text as large as [largest], the largest
+ * style under it ([privacyBlurRadius]); null while it shows.
+ */
 @Composable
-internal fun currentPrivacyCover(): PrivacyCover? =
+internal fun currentPrivacyCover(largest: TextStyle): PrivacyCover? =
     if (LocalPrivacyHidden.current) {
-        PrivacyCover(MaterialTheme.sizes.privacyScreenBlur, MaterialTheme.colorScheme.surfaceContainerHighest)
+        val radius =
+            privacyBlurRadius(
+                base = MaterialTheme.sizes.privacyScreenBlur,
+                text = largest.fontSize,
+                reference = MaterialTheme.typography.bodyLarge.fontSize,
+                density = LocalDensity.current,
+            )
+        PrivacyCover(radius, MaterialTheme.colorScheme.surfaceContainerHighest)
     } else {
         null
     }
+
+/**
+ * The blur that makes [text] unreadable: [base] for `bodyLarge` at its default size ([reference], at font scale 1),
+ * growing in proportion with the size [text] is drawn at, after the system's font scale and the app's text size;
+ * never less than [base].
+ */
+internal fun privacyBlurRadius(
+    base: Dp,
+    text: TextUnit,
+    reference: TextUnit,
+    density: Density,
+): Dp {
+    if (!text.isSp || !reference.isSp) return base
+    val drawn = with(density) { text.toDp() }
+    return base * max(1f, drawn.value / reference.value)
+}
 
 /**
  * What the bubble's text, link preview and quoted words draw under [cover]: blurred on API 31+ (a `RenderEffect`, in

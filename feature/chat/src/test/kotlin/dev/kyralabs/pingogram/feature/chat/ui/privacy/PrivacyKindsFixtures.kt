@@ -39,6 +39,8 @@ internal object PrivacyKindsFixtures {
     const val LAST_TASK = "Water the ficus"
     val checklistWords = listOf(CHECKLIST_TITLE, FIRST_TASK, LAST_TASK)
 
+    const val PLAIN_TEXT = "Bring the zeppelin harmonica\nbeside the turquoise lighthouse"
+
     const val RICH_PHOTO_FILE = 70
     const val RICH_VIDEO_STILL = 80
     const val POLL_PHOTO_FILE = 90
@@ -54,6 +56,17 @@ internal object PrivacyKindsFixtures {
         value: String,
         vararg entities: TextEntity,
     ) = FormattedText(value, entities.toList().toImmutableList())
+
+    /** Two lines of ordinary text, without media. */
+    fun plainText(): ChatItem.Bubble =
+        ChatPreviewData.bubble(
+            id = TEXT_ID,
+            text = PLAIN_TEXT,
+            time = "8:45 PM",
+            sender = UiText.Plain(SENDER),
+            senderId = SENDER_ID,
+            groupChat = true,
+        )
 
     fun richPhoto(minithumbnail: Minithumbnail? = null) =
         RichBlock.Photo(
@@ -152,4 +165,5 @@ internal object PrivacyKindsFixtures {
     private const val RICH_ID = 61L
     private const val POLL_ID = 62L
     private const val CHECKLIST_ID = 63L
+    private const val TEXT_ID = 64L
 }

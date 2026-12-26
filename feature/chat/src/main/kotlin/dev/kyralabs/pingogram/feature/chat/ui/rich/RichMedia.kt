@@ -201,7 +201,7 @@ internal fun RichButtonRow(block: RichBlock.ButtonRow) {
     val iconSize = MaterialTheme.sizes.inlineIcon
     val uriHandler = rememberAppUriHandler()
     Row(
-        modifier = Modifier.fillMaxWidth().privacyCover(currentPrivacyCover()),
+        modifier = Modifier.fillMaxWidth().privacyCover(currentPrivacyCover(MaterialTheme.typography.labelLarge)),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
     ) {
         block.buttons.forEach { button ->

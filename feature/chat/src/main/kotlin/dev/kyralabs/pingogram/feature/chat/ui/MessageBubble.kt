@@ -620,7 +620,7 @@ private fun BubbleText(
             // Behind the text the blocks, then the custom emoji over it, in a layer of their own.
             modifier =
                 modifier
-                    .privacyCover(currentPrivacyCover())
+                    .privacyCover(currentPrivacyCover(messageText))
                     .then(blocksModifier)
                     .customEmoji(customEmoji, blocks, tint)
                     .linkTarget(textLayout),
@@ -631,7 +631,7 @@ private fun BubbleText(
     } else {
         Text(
             text = text,
-            modifier = modifier.privacyCover(currentPrivacyCover()).linkTarget(textLayout),
+            modifier = modifier.privacyCover(currentPrivacyCover(messageText)).linkTarget(textLayout),
             color = style.colors.content,
             style = messageText,
             onTextLayout = { textLayout.result = it },

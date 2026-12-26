@@ -94,7 +94,10 @@ internal fun MessageChecklist(
 ) {
     val list = content.list
     Column(
-        modifier = modifier.width(MaterialTheme.sizes.mediaMaxWidth).privacyCover(currentPrivacyCover()),
+        modifier =
+            modifier
+                .width(MaterialTheme.sizes.mediaMaxWidth)
+                .privacyCover(currentPrivacyCover(MaterialTheme.typography.titleMedium)),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
     ) {
         ChecklistKicker(colors)

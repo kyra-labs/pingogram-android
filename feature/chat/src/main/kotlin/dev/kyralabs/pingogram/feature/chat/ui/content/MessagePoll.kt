@@ -104,7 +104,7 @@ internal fun MessagePoll(
         content.media?.let { PollPhoto(it, ui.messageId, onAction) }
         // All but the photo, which hides behind its own minithumbnail: no blur on media.
         Column(
-            modifier = Modifier.privacyCover(currentPrivacyCover()),
+            modifier = Modifier.privacyCover(currentPrivacyCover(MaterialTheme.typography.titleMedium)),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
         ) {
             PollHeader(poll, content.description, colors)
