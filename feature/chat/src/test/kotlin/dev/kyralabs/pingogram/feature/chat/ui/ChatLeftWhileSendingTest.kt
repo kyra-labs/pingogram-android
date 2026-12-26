@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
@@ -24,6 +26,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -155,6 +158,50 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a caption refused while the chat is open again goes below the text in its field, with the reply`() =
+        runViewModelTest {
+            val answer = leftWithCaption(draft = ChatDraft(DraftContent.Text(text("See you")), 0))
+            val reopened = reopened()
+            assertEquals("See you", reopened.composerText.content.text)
+            write(reopened, text("See you there"))
+
+            answer.complete(Unit)
+            advanceTimeBy(SAVED_BY_THEN)
+
+            unsent.errors.test { assertEquals(DomainError.SendingNotAllowed, awaitItem()) }
+            assertEquals("See you there\nFrom the lake", reopened.composerText.content.text)
+            assertEquals(listOf(ADA to text("See you there\nFrom the lake")), messages.drafts)
+            assertEquals(listOf<ReplyTarget?>(ReplyTarget(1)), messages.draftReplyTargets)
+        }
+
+    @Test
+    fun `a caption that came into the open chat's field with the draft doesn't come a second time`() =
+        runViewModelTest {
+            val answer = leftWithCaption(draft = ChatDraft(DraftContent.Text(CAPTION), 0))
+            val reopened = reopened()
+            assertEquals(CAPTION, reopened.composerText.content)
+            write(reopened, text("From the lake, at night"))
+
+            answer.complete(Unit)
+            advanceTimeBy(SAVED_BY_THEN)
+
+            assertEquals("From the lake, at night", reopened.composerText.content.text)
+            assertEquals(listOf(ADA to text("From the lake, at night")), messages.drafts)
+        }
+
+    @Test
+    fun `a chat opened again and left again gets the caption into its draft`() =
+        runViewModelTest {
+            val answer = leftWithCaption(draft = null)
+            clear(reopened())
+
+            answer.complete(Unit)
+            runCurrent()
+
+            assertEquals(listOf(ADA to CAPTION), messages.drafts)
+        }
+
+    @Test
     fun `a recording another app left as the draft by then stays`() =
         runViewModelTest {
             val answer = leftWithCaption(draft = ChatDraft(DraftContent.VoiceNote, 0))
@@ -213,7 +260,21 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
         return answer
     }
 
+    private fun TestScope.write(
+        viewModel: ChatViewModel,
+        text: FormattedText,
+    ) {
+        viewModel.composerText.setContent(text)
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+    }
+
+    /** The chat with Ada, opened again. */
+    private fun TestScope.reopened(): ChatViewModel = viewModel(handle = SavedStateHandle()).also { runCurrent() }
+
     private companion object {
+        /** Past the time after which the composer saves its text as the draft. */
+        const val SAVED_BY_THEN = 2_000L
         val TURNED = PhotoEdit(quarterTurns = 1)
         val CAPTION = FormattedText("From the lake", persistentListOf())
     }

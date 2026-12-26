@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.domain.repository.VoiceNoteRepository
 import dev.kyralabs.pingogram.core.ui.text.messagePreviewText
 import dev.kyralabs.pingogram.feature.chat.ui.attach.ChatAttachments
 import dev.kyralabs.pingogram.feature.chat.ui.composer.AfterLeaving
+import dev.kyralabs.pingogram.feature.chat.ui.composer.CaptionHandoff
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatComposer
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerLinkPreview
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerTargets
@@ -87,6 +88,7 @@ internal class ChatComposerParts(
                     conversation.drafts,
                     repositories.messages,
                     linkPreview.firstLink,
+                    conversation.openComposer,
                     conversation.onUnsent,
                 ),
             originalByDefault = { originalQualityByDefault.value },
@@ -184,7 +186,8 @@ internal class ComposerRecording(
 /**
  * What [ChatComposerParts] follow of the conversation: its [drafts], whether its screen shows ([onScreen]), whether
  * photos go without compression by default, the time in seconds ([now]), what a recording's start pauses, and where a
- * refusal goes that comes once the conversation is left ([onUnsent]).
+ * refusal ([onUnsent]) and its caption ([openComposer], null while the chat is not open again) go once the
+ * conversation is left.
  */
 internal class ComposerConversation(
     val drafts: Flow<ChatDraft?>,
@@ -193,5 +196,6 @@ internal class ComposerConversation(
     val now: () -> Long,
     val onRecordStart: () -> Unit,
     val onUnsent: (DomainError) -> Unit = {},
+    val openComposer: () -> CaptionHandoff? = { null },
     val canAddLinkPreviews: Flow<Boolean> = flowOf(true),
 )
