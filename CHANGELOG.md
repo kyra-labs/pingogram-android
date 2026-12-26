@@ -25,6 +25,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - While you hold the button to record a voice or video message, it grows and moves with your voice, and the message bar
   shows the live waveform.
 - The bar you search a chat with floats where the message bar is.
+- The folder bar in the chat list is as wide as the list, with "Edit folders" at its end, by marcosktsz.
+  Thank you!
 - Emoji statuses beside names play twice, then rest, which saves battery.
 - Topics in groups open faster, and messages that are already on your phone show at once.
 - A chat that is still loading after about ten seconds says so and offers "Try again".
