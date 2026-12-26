@@ -28,11 +28,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The bar you search a chat with now floats like the message bar and takes its exact place.
 - While you hold the button to record a voice or video message, it grows and moves with your voice, and the message bar
   shows the live waveform. "Slide to cancel" and the lock are now above the bar.
+- The folder bar in the chat list is now as wide as the list, with "Edit folders" at its end, also with few folders.
 - Topics in groups open faster: their messages start loading as you tap the topic, and come in one step instead of two.
 
 ### Fixed
 
-- The Chats folder bar now fills the available width on phones and wider windows instead of shrinking to its tab contents.
 - Photos, videos and GIFs in a chat keep their shape. On most phones they were shown too tall: GIFs looked stretched,
   and photos and videos lost their sides. Media in polls and in channel posts with headings are fixed too.
 - A photo whose edits couldn't be applied no longer goes into your story without them. New story marks the photo and

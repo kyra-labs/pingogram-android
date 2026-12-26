@@ -29,6 +29,7 @@ import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -68,9 +69,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The folder tabs (`REQUIREMENTS.md` FR-L3, `docs/DESIGN_SYSTEM.md` §6, §13.3; owner decision 2026-11-13): one floating
  * bar over the top of the chat list's sheet, a full pill on `surfaceContainerHigh` with the floating navigation bar's
- * elevation, as wide as the available sheet and never wider than it. Inside it "All chats" and the user's folders, each
- * with the number of its unread unmuted chats: [TabButton] chips in a [ButtonGroup] that scrolls sideways, whatever
- * their number, fading at the bar's edges, `spacing.extraSmall` around them.
+ * elevation, as wide as the rows allow with few folders too (owner decision 2026-12-26). Inside it, from its start,
+ * "All chats" and the user's folders, each with the number of its unread unmuted chats: [TabButton] chips in a
+ * [ButtonGroup] that scrolls sideways, whatever their number, fading at the bar's edges, `spacing.extraSmall` around
+ * them.
  *
  * A long press on a tab (or a right click) opens its menu below it ([FolderTabMenuAnchor]): "Edit folder" ("Edit
  * folders" on "All chats") where [onEditFolder] is given, and "Mark all as read" ([onMarkAllAsRead]) while any of
@@ -129,10 +131,14 @@ internal fun FolderTabs(
                 Modifier.padding(horizontal = MaterialTheme.spacing.small, vertical = MaterialTheme.spacing.extraSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // As wide as its chips, or the room left beside "Edit folders", then scrolling.
-            Box(Modifier.weight(1f, fill = false).folderTabMenuContainer(menu)) {
+            // All the room "Edit folders" leaves, so the button ends the bar: the chips start it, then scroll.
+            Box(Modifier.weight(1f).folderTabMenuContainer(menu)) {
                 FolderButtonGroup(tabs, selectedFolderId, onSelect, tabMenu, barColor = barColor)
-                if (enabled) FolderTabMenuAnchor(menu, tabs, canEditFolders, onAction)
+                if (enabled) {
+                    // From the left in every layout direction, as the tabs' places are measured.
+                    val anchor = Modifier.align(AbsoluteAlignment.TopLeft)
+                    FolderTabMenuAnchor(menu, tabs, canEditFolders, onAction, anchor)
+                }
             }
             if (onEditFolder != null && LocalChatSwipes.current.editFoldersButton) {
                 EditFoldersButton(onClick = { onEditFolder(null) }, enabled = enabled)
