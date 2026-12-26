@@ -292,7 +292,7 @@ class ChatsListDetailTest {
 
         // Without crossing a size threshold of the app's resources, a resize keeps the activity.
         windowSize = COMPACT_SIZE
-        // The conversation over the list is a new one, its messages loaded again.
+        // The conversation moves over the list, its messages with it.
         awaitMessage(ADA)
         assertNoRows()
         assertNoNavigation()

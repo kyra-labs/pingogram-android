@@ -52,6 +52,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   close a post's comments: the channel is where it was.
 - Very wide and very tall GIFs are no longer squeezed while they play in a chat: they are cut at the edges like their
   still picture.
+- Turning the phone or resizing the window, when that puts the chat beside the chat list or back over it, no longer loses
+  what you were doing in the chat: the photos you picked, a poll you were writing, an open topic. A voice or video
+  message you were recording waits for you to send or delete it.
 
 ## [2.9.0] - 2026-12-25
 

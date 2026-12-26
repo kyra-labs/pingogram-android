@@ -274,9 +274,9 @@ internal class ForumScript(
         const val TITLE = "Kyra Labs"
         const val TOPIC_NAME = "Releases"
         const val UNREAD = 5
+        const val FORUM = -1_000_000_000_006L
 
         private const val GROUP = 6L
-        private const val FORUM = -1_000_000_000_006L
         private const val GENERAL = 1
         private const val TOPIC = 7
         private const val FIRST = 701L

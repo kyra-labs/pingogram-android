@@ -32,9 +32,9 @@ import java.util.UUID
 
 /**
  * A [ViewModelStoreOwner] for the conversation at [place], kept across configuration changes, as
- * `rememberViewModelStoreOwner`, its view models' saved state kept by [kept],
- * whose view models are cleared once it leaves the composition for good, but not in the frame that disposes of it:
- * in a main-thread message of their own after that frame, once no Compose frame is due, [CLEAR_DEADLINE_MILLIS]
+ * `rememberViewModelStoreOwner`, and while the conversation moves to another place on screen. Its view models' saved
+ * state is kept by [kept]. They are cleared once it leaves the composition for good, but not in the frame that disposes
+ * of it: in a main-thread message of their own after that frame, once no Compose frame is due, [CLEAR_DEADLINE_MILLIS]
  * after it at the latest (`docs/adr/0049-chat-list-under-the-conversation.md`, step 8b). Leaving it because the photo
  * editor covers its screen is not for good: [keepConversationsWhileCovered].
  */

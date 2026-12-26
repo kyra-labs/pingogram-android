@@ -1,54 +1,33 @@
 package dev.kyralabs.pingogram.ui
 
-import android.Manifest
-import android.app.Activity
-import android.content.ClipData
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.MediaStore
-import androidx.annotation.StringRes
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.performTouchInput
-import androidx.core.content.IntentCompat
+import androidx.compose.ui.test.swipeDown
 import dagger.hilt.android.testing.BindValue
-import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
-import dev.kyralabs.pingogram.MainActivity
 import dev.kyralabs.pingogram.core.notifications.NotificationIntents
-import dev.kyralabs.pingogram.core.tdlib.AuthState
-import dev.kyralabs.pingogram.core.tdlib.ConnectionState
+import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
-import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
+import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
-import org.junit.After
+import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
-import org.junit.Before
-import org.junit.Rule
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import java.io.File
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
+import dev.kyralabs.pingogram.feature.media.R as MediaR
 
 /**
  * A phone whose window is wide enough for two panes on its side, turned while a chat opened from the chat list is
@@ -57,43 +36,10 @@ import dev.kyralabs.pingogram.feature.chat.R as ChatR
  */
 @HiltAndroidTest
 @UninstallModules(TdlibModule::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(application = HiltTestApplication::class, qualifiers = UPRIGHT)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ChatPaneTurnedTest {
-    @get:Rule(order = 0)
-    val hiltRule = HiltAndroidRule(this)
-
-    @get:Rule(order = 1)
-    val providerPaths = ProviderPathsForgotten()
-
-    /** Runs the frames of the activity the test starts itself. */
-    @get:Rule(order = 2)
-    val composeRule = createEmptyComposeRule()
-
-    private val tdlib =
-        FakeTdlibClient(authState = AuthState.Ready, connectionState = ConnectionState.Ready)
-            .also(ChatsScript::install)
-
+class ChatPaneTurnedTest : ChatPaneHarness() {
     @BindValue
     @JvmField
     val tdlibClient: TdlibClient = tdlib
-
-    private lateinit var activity: ActivityController<MainActivity>
-
-    @Before
-    fun allowTheCamera() {
-        val application = shadowOf(RuntimeEnvironment.getApplication())
-        application.grantPermissions(Manifest.permission.CAMERA, Manifest.permission.POST_NOTIFICATIONS)
-        shadowOf(RuntimeEnvironment.getApplication().packageManager)
-            .setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, true)
-        hiltRule.inject()
-    }
-
-    @After
-    fun closeTheApp() {
-        activity.pause().stop().destroy()
-    }
 
     @Test
     fun `two picked photos and their caption stay each way, and the copies go once the user leaves the chat`() {
@@ -211,143 +157,99 @@ class ChatPaneTurnedTest {
         composeRule.onNode(photo(1, of = 2)).assertDoesNotExist()
     }
 
-    private fun start() {
-        activity = Robolectric.buildActivity(MainActivity::class.java).setup()
-        Robolectric.setupContentProvider(GalleryProvider::class.java, GalleryProvider.AUTHORITY)
-    }
+    @Test
+    fun `turned on its side with the photo editor open, the edit reaches its photo and no copy is deleted`() =
+        editReachesItsPhoto(turnedTo = ON_ITS_SIDE)
 
-    /** Turns the phone to the [window], which the activity takes as a change of its configuration. */
-    private fun turn(
-        window: String,
-        waits: Boolean = true,
-    ) {
-        val before = activity.get()
-        RuntimeEnvironment.setQualifiers(window)
-        composeRule.runOnUiThread {
-            activity.configurationChange(RuntimeEnvironment.getApplication().resources.configuration)
+    @Test
+    @Config(qualifiers = ON_ITS_SIDE)
+    fun `turned upright with the photo editor open, the edit reaches its photo and no copy is deleted`() =
+        editReachesItsPhoto(turnedTo = UPRIGHT)
+
+    @Test
+    fun `turned on its side and back, the messages still scroll and the list knows where it is`() {
+        tdlib.on(TdApi.GetChatHistory::class) {
+            val page = with(ChatsScript) { notes.page(it.fromMessageId, it.offset, it.limit) }
+            TdResult.Success(TdApiFixtures.messages(*page.toTypedArray()))
         }
-        if (waits) composeRule.waitForIdle()
-        assertSame("The activity stays", before, activity.get())
-    }
+        start()
+        open(ADA_TITLE)
+        await(hasContentDescription(NOTE, substring = true))
 
-    private fun open(chat: String) {
-        val row = rowOf(chat)
-        await(row)
-        // On its title: a forum's topics below it open on their own.
-        composeRule.onNode(row).performTouchInput { click(Offset(centerX, height * TITLE_LINE)) }
-    }
+        listOf(ON_ITS_SIDE, UPRIGHT).forEach { window ->
+            turn(window)
+            await(messageList)
+            val (position, first) = firstShown()
 
-    /** Picks two photos from the gallery through the composer's attach menu. */
-    private fun pickPhotos() {
-        click(hasContentDescription(string(ChatR.string.attach)))
-        click(hasContentDescription(string(ChatR.string.attach_gallery)))
-        val picker = awaitLaunch { it.action != MediaStore.ACTION_IMAGE_CAPTURE }
-        val picked = ClipData.newRawUri(null, GalleryProvider.PHOTO)
-        picked.addItem(ClipData.Item(Uri.parse("content://${GalleryProvider.AUTHORITY}/2")))
-        answer(picker, Intent().also { it.clipData = picked })
-        await(photo(1, of = 2))
-    }
-
-    private fun openTheCamera() {
-        click(hasContentDescription(string(ChatR.string.attach)))
-        click(hasContentDescription(string(ChatR.string.attach_camera)))
-        camera = awaitLaunch { it.action == MediaStore.ACTION_IMAGE_CAPTURE }
-    }
-
-    /** The camera app writes its photo to where it was asked to, and answers. */
-    private fun takePhoto() {
-        val target = checkNotNull(IntentCompat.getParcelableExtra(camera, MediaStore.EXTRA_OUTPUT, Uri::class.java))
-        val resolver = RuntimeEnvironment.getApplication().contentResolver
-        checkNotNull(resolver.openOutputStream(target)).use { output ->
-            checkNotNull(resolver.openInputStream(GalleryProvider.PHOTO)).use { it.copyTo(output) }
-        }
-        answer(camera, null)
-    }
-
-    private lateinit var camera: Intent
-
-    private fun awaitLaunch(matches: (Intent) -> Boolean): Intent {
-        var launched: Intent? = null
-        composeRule.waitUntil("another app opens", TIMEOUT_MILLIS) {
+            composeRule.onNode(messageList).performTouchInput { swipeDown() }
             composeRule.waitForIdle()
-            launched = launched ?: shadowOf(activity.get()).nextStartedActivityForResult?.intent?.takeIf(matches)
-            launched != null
+
+            val (newPosition, newFirst) = firstShown()
+            assertNotEquals("In $window, the list's own position", position, newPosition)
+            assertNotEquals("In $window, the first message on screen", first, newFirst)
         }
-        return checkNotNull(launched)
     }
 
-    private fun answer(
-        launched: Intent,
-        data: Intent?,
-    ) = composeRule.runOnUiThread { shadowOf(activity.get()).receiveResult(launched, Activity.RESULT_OK, data) }
+    /** Edits the second of two photos, the phone [turnedTo] the other way meanwhile. */
+    private fun editReachesItsPhoto(turnedTo: String) {
+        start()
+        open(ADA_TITLE)
+        pickPhotos()
+        val copies = copies()
+        click(photo(2, of = 2))
+        await(hasContentDescription(string(MediaR.string.photo_editor_rotate)))
+        awaitNone(photo(1, of = 2))
 
-    /** Closes the preview, then the chat. */
-    private fun leaveTheChat() = repeat(2) { back() }
+        turn(turnedTo)
+        assertEquals(copies, copies())
+        click(hasContentDescription(string(MediaR.string.photo_editor_rotate)))
+        click(hasText(string(MediaR.string.photo_editor_done)) and isEnabled())
 
-    private fun back() {
-        composeRule.runOnUiThread { activity.get().onBackPressedDispatcher.onBackPressed() }
-        composeRule.waitForIdle()
+        await(edited(2, of = 2))
+        assertFalse(shows(edited(1, of = 2)))
+        assertTrue("Copies: ${copies()}, before: $copies", copies().containsAll(copies))
+        leaveTheChat()
+        awaitNoCopies()
     }
 
-    private fun awaitNoCopies() =
-        composeRule.waitUntil("the copies are deleted, not ${copies()}", TIMEOUT_MILLIS) {
-            composeRule.waitForIdle()
-            copies().isEmpty()
-        }
-
-    /** The app's own copies of what was picked, and the camera's files. */
-    private fun copies(): Set<String> =
-        listOf("uploads", "camera")
-            .flatMap { File(RuntimeEnvironment.getApplication().cacheDir, it).list().orEmpty().toList() }
-            .toSet()
-
-    private fun type(
-        field: String,
-        text: String,
-    ) {
-        val matcher = hasSetTextAction() and (hasText(field) or hasContentDescription(field))
-        await(matcher)
-        composeRule.onNode(matcher).performTextInput(text)
-    }
-
-    private fun click(matcher: SemanticsMatcher) {
-        await(matcher)
-        composeRule.onNode(matcher).performClick()
-    }
-
-    /** Waits for [matcher]: the screens get their state, and the photo its picture, from background dispatchers. */
-    private fun await(matcher: SemanticsMatcher) =
-        composeRule.waitUntil("${matcher.description} shows", TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
-        }
-
-    /** The row of the chat or topic [name]. */
-    private fun rowOf(name: String) = hasContentDescription(name, substring = true) and hasClickAction()
-
-    /** A photo of the attach preview, by its "Edit" button. */
-    private fun photo(
+    private fun edited(
         number: Int,
         of: Int,
-    ) = hasContentDescription(string(ChatR.string.attach_edit, "Photo $number of $of"))
+    ) = hasContentDescription(string(ChatR.string.attach_item_edited, "Photo $number of $of"))
 
-    private fun string(
-        @StringRes id: Int,
-        vararg arguments: Any,
-    ): String = RuntimeEnvironment.getApplication().getString(id, *arguments)
+    /** Where the message list says it is, and the note at its top. */
+    private fun firstShown(): Pair<Float, String> {
+        val list = composeRule.onNode(messageList).fetchSemanticsNode()
+        val top =
+            composeRule
+                .onAllNodes(hasContentDescription(NOTE, substring = true))
+                .fetchSemanticsNodes()
+                .filter { it.boundsInRoot.bottom > list.boundsInRoot.top }
+                .minBy { it.boundsInRoot.top }
+        val range = list.config[SemanticsProperties.VerticalScrollAxisRange]
+        return range.value() to top.config[SemanticsProperties.ContentDescription].joinToString()
+    }
+
+    private val messageList =
+        SemanticsMatcher("the message list") {
+            it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+        } and hasAnyDescendant(hasContentDescription(NOTE, substring = true))
+
+    /** A history longer than either window, newest first. */
+    private val notes =
+        List(NOTES) { index ->
+            TdApiFixtures.message(
+                id = ChatsScript.olderMessageOf(ChatsScript.ADA).id + NOTES - index,
+                chatId = ChatsScript.ADA,
+                content = TdApiFixtures.messageText("$NOTE ${NOTES - index}"),
+            )
+        }
 
     private companion object {
         const val CAPTION = "Both from the moth"
         const val QUESTION = "Which relay?"
         const val OPTION = "Relay 70"
-
-        /** Where a row's title is, as a share of its height. */
-        const val TITLE_LINE = 0.2f
-
-        const val TIMEOUT_MILLIS = 10_000L
+        const val NOTE = "Note"
+        const val NOTES = 60
     }
 }
-
-private const val UPRIGHT = "w411dp-h914dp-port-xxhdpi"
-
-/** Two panes' width, 840 dp and more, though a phone's height. */
-private const val ON_ITS_SIDE = "w914dp-h411dp-land-xxhdpi"
