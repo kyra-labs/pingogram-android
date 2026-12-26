@@ -19,11 +19,15 @@ import dev.kyralabs.pingogram.core.ui.theme.effectsExit
  * stays meanwhile ([rememberSaveableStateHolder]), as across a rotation: the back stack, scroll positions and open
  * dialogs come back on unlocking, and the view models, which the activity keeps, were never gone.
  *
+ * That state is kept per [account], its slot: an activity Android destroyed and restores after another account was
+ * shown never gets the screens of the one before.
+ *
  * Locking shows the lock screen at once (the app is usually out of sight then); unlocking composes [content] below it
  * and fades the lock screen out on the default effects spring.
  */
 @Composable
 internal fun LockableApp(
+    account: Int,
     locked: Boolean,
     lockScreen: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -31,7 +35,7 @@ internal fun LockableApp(
 ) {
     val savedState = rememberSaveableStateHolder()
     Box(modifier.fillMaxSize()) {
-        if (!locked) savedState.SaveableStateProvider(APP_CONTENT_KEY, content)
+        if (!locked) savedState.SaveableStateProvider(account, content)
         AnimatedVisibility(
             visible = locked,
             enter = EnterTransition.None,
@@ -41,5 +45,3 @@ internal fun LockableApp(
         }
     }
 }
-
-private const val APP_CONTENT_KEY = "app"
