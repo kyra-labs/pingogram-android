@@ -25,6 +25,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   Saved Messages. A tap still opens the message.
 - Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
   back. Before, the chat jumped to other lines or even other messages.
+- While a message's menu is open, new messages no longer move the chat or count as read.
 - Holding a message taller than the screen keeps the lines you were reading in place, and its menu is no longer cut off.
 - Jumping to a message far back, or down to the newest one, goes straight there. Before, other messages could show for a
   moment and count as read.

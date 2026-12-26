@@ -57,10 +57,19 @@ internal class TallMessageRobot(
         composeRule.waitForIdle()
     }
 
+    /** Changes what the screen shows, as the view model would. */
+    fun update(change: (ChatUiState) -> ChatUiState) {
+        state = change(state)
+        composeRule.waitForIdle()
+    }
+
     private fun onEvent(event: ChatEvent) {
         events += event
-        val shown = event as? ChatEvent.ShowMessageActions
-        state = state.copy(messageActions = shown?.let { sheet.copy(messageId = it.messageId) })
+        if (event is ChatEvent.ShowMessageActions) {
+            state = state.copy(messageActions = sheet.copy(messageId = event.messageId))
+        } else if (event is ChatEvent.DismissMessageActions || event is ReplyEvent.Quote) {
+            state = state.copy(messageActions = null)
+        }
     }
 
     /** Scrolls the list back until the message's top is at [y] in the window. */

@@ -82,6 +82,10 @@ internal class MessageLiftState(
     /** Where the list shows its messages, for the menu of one taller than that ([liftViewport]); null for nowhere. */
     var viewport: (() -> Rect?)? = null
 
+    /** Whether the floating menu shows, from its first frame until it is gone: what the list then holds back. */
+    var showsMenu by mutableStateOf(false)
+        private set
+
     /** Gives the focus back to the message whose key opened the menu, once the menu is gone ([clear]). */
     private var returnFocus: (() -> Unit)? = null
 
@@ -133,8 +137,14 @@ internal class MessageLiftState(
         link = null
     }
 
+    /** The floating menu shows now, until [clear]. */
+    fun opened() {
+        showsMenu = true
+    }
+
     /** The menu is gone: nothing lifted, nothing blurred, and the focus back where a key had it. */
     fun clear() {
+        showsMenu = false
         anchor = null
         visibility = 0f
         takesFocus = false
