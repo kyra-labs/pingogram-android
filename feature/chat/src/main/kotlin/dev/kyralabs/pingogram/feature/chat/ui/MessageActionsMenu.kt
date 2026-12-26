@@ -108,7 +108,8 @@ internal fun MessageActionsMenu(
     val scope = rememberCoroutineScope()
     val motionScheme = MaterialTheme.motionScheme
     val motion = remember(lift, scope) { MenuMotion(lift, scope, motionScheme) }
-    val window = remember(motion, anchor) { LiftedWindow(anchor.row) { motion.move.value } }
+    val overscroll = rememberOverscrollEffect()
+    val window = remember(motion, anchor) { LiftedWindow(anchor.row, overscroll) { motion.move.value } }
     LaunchedEffect(motion) { motion.open() }
     ShowsMenu(lift)
     val close: (ChatEvent) -> Unit = remember(motion) { { event -> motion.close(window) { currentOnEvent(event) } } }
@@ -117,9 +118,8 @@ internal fun MessageActionsMenu(
     val endIsRight = LocalLayoutDirection.current == LayoutDirection.Ltr
     val originX = if (alignEnd == endIsRight) 1f else 0f
     val focus = rememberMenuFocus(lift)
-    val overscroll = rememberOverscrollEffect()
     // Beside a tall message too: the conversation scrolls with it.
-    val scrolling = Modifier.scrollsWindow(window, overscroll, enabled = window.isTall && !motion.closing)
+    val scrolling = Modifier.scrollsWindow(window, enabled = window.isTall && !motion.closing)
     Box(modifier.fillMaxSize().menuFocus(focus) { close(ChatEvent.DismissMessageActions) }) {
         Scrim(
             contentDescription = stringResource(R.string.message_actions_close),
@@ -150,7 +150,7 @@ internal fun MessageActionsMenu(
             LiftedText(
                 sheet = sheet,
                 onQuote = { close(it) },
-                modifier = Modifier.liftedWindow(window, overscroll, scrolling) { motion.alphaOf(window) },
+                modifier = Modifier.liftedWindow(window, scrolling, menuSoftEdge()) { motion.alphaOf(window) },
                 content = message,
             )
             MenuGroups(
@@ -321,7 +321,7 @@ private fun MenuGroups(
         modifier =
             modifier
                 .width(IntrinsicSize.Max)
-                .softEdges(scroll, MaterialTheme.spacing.extraLarge, MenuDefaults.groupStandardContainerColor)
+                .softEdges(scroll, menuSoftEdge())
                 .verticalScroll(scroll)
                 .testTag(MESSAGE_ACTIONS_TAG)
                 .padding(bottom = MaterialTheme.spacing.small),
