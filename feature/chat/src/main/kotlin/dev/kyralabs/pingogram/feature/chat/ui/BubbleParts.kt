@@ -124,7 +124,9 @@ internal fun BubbleLinkPreview(
 ) {
     val url = preview.url
     val onOpen = remember(url, onLinkClick) { url.takeIf { it.isNotBlank() }?.let { { onLinkClick.open(it) } } }
-    Box(Modifier.privacyCover(currentPrivacyCover(MaterialTheme.typography.titleSmall))) {
+    // The card's own shape.
+    val cover = currentPrivacyCover(MaterialTheme.typography.titleSmall, MaterialTheme.shapes.medium)
+    Box(Modifier.privacyCover(cover)) {
         LinkPreviewBlock(preview, colors, onOpen)
     }
 }
