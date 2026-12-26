@@ -19,6 +19,9 @@ import kotlinx.collections.immutable.ImmutableList
  * @property personalChatId the channel the user shows on their profile (td_api.tl `personal_chat_id`); 0 for none.
  * @property note what the current user wrote about this contact for themselves (td_api.tl `userFullInfo.note`): only
  *   they see it, and it stays with their contacts on all their devices; empty without one.
+ * @property unlistedPhoto the photo the user's profile shows ([User.profilePhoto]) when their profile photos
+ *   (`UserProfileRepository.profilePhotos`) leave it out: the one the current user set for this contact, or the public
+ *   one that stands in for a photo hidden from the current user. Null when the profile's photo is listed.
  */
 data class UserFullInfo(
     val bio: FormattedText,
@@ -30,6 +33,7 @@ data class UserFullInfo(
     val supportsVideoCalls: Boolean = false,
     val personalChatId: Long = 0,
     val note: FormattedText = FormattedText.Empty,
+    val unlistedPhoto: UserProfilePhoto? = null,
 ) {
     override fun toString() = "UserFullInfo(isBlocked=$isBlocked, groupsInCommon=$groupsInCommon, …)"
 }

@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.formattedText
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures.photoSize
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
@@ -205,11 +206,49 @@ class TdlibUserProfileRepositoryTest {
         }
 
     @Test
+    fun `a photo set for a contact is the profile's and not among their photos`() =
+        runTest {
+            assertEquals(PERSONAL, unlistedPhotoOf(personal = PERSONAL, own = OWN, public = PUBLIC))
+            assertEquals(PERSONAL, unlistedPhotoOf(personal = PERSONAL))
+        }
+
+    @Test
+    fun `a public photo is the profile's only in place of a hidden one`() =
+        runTest {
+            assertEquals(PUBLIC, unlistedPhotoOf(public = PUBLIC))
+            assertNull(unlistedPhotoOf(own = OWN, public = PUBLIC))
+        }
+
+    @Test
+    fun `a profile whose photo is among the user's photos, or that has none, has no unlisted one`() =
+        runTest {
+            assertNull(unlistedPhotoOf(own = OWN))
+            assertNull(unlistedPhotoOf())
+        }
+
+    /** The id of the unlisted photo of a user with these photos, by their ids. */
+    private suspend fun TestScope.unlistedPhotoOf(
+        personal: Long? = null,
+        own: Long? = null,
+        public: Long? = null,
+    ): Long? {
+        val info =
+            fullInfo().also {
+                it.personalPhoto = personal?.let(::chatPhoto)
+                it.photo = own?.let(::chatPhoto)
+                it.publicPhoto = public?.let(::chatPhoto)
+            }
+        client.on(TdApi.GetUserFullInfo::class, TdResult.Success(info))
+        return (repository().fullInfo(42).first() as Outcome.Success).value.unlistedPhoto?.id
+    }
+
+    private fun chatPhoto(id: Long) =
+        TdApi.ChatPhoto(id, 1_700_000_000, null, arrayOf(photoSize("a", 160, 160)), null, null, null)
+
+    @Test
     fun `profile photos come a page at a time, newest first, with the total count`() =
         runTest {
-            val photo =
-                TdApi.ChatPhoto(5, 1_700_000_000, null, arrayOf(photoSize("a", 160, 160)), null, null, null)
-            client.on(TdApi.GetUserProfilePhotos::class, TdResult.Success(TdApi.ChatPhotos(12, arrayOf(photo))))
+            client.on(TdApi.GetUserProfilePhotos::class, TdResult.Success(TdApi.ChatPhotos(12, arrayOf(chatPhoto(5)))))
 
             val page = (repository().profilePhotos(42, offset = 20, limit = 10) as Outcome.Success).value
 
@@ -229,4 +268,10 @@ class TdlibUserProfileRepositoryTest {
             assertEquals(20, request.offset)
             assertEquals(10, request.limit)
         }
+
+    private companion object {
+        const val PERSONAL = 1L
+        const val OWN = 2L
+        const val PUBLIC = 3L
+    }
 }
