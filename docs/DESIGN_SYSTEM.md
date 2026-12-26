@@ -461,7 +461,10 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   content usually comes from TDLib's local database at once shows its indicator only after **200 ms** (Material's
   threshold: nothing under 200 ms, a loading indicator up to 5 s, progress beyond), fading in on
   `defaultEffectsSpec` (`DelayedLoadingIndicator`, `core:ui`), so it never flashes. Every such screen uses it:
-  chat list, conversation, settings pages, Appearance, the auth progress step.
+  chat list, conversation, settings pages, Appearance, the auth progress step. A conversation that still loads after
+  **10 s** says so below the indicator, which goes on: "This is taking longer than usual" (`bodyLarge`,
+  `onSurfaceVariant`, announced once, politely) over "Try again" (a `FilledTonalButton`), growing in on the motion
+  scheme's springs; a tap takes them away for 10 s more (`ChatLoading`).
 - Micro-interactions with haptics (`LocalHapticFeedback`):
   - `LongPress`: selection, the message menu, starting a voice recording
   - `TextHandleMove`: swipe threshold (chat rows, swipe to reply, a voice recording's slide to cancel or lock)

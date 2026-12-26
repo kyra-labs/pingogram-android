@@ -52,6 +52,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   close a post's comments: the channel is where it was.
 - Very wide and very tall GIFs are no longer squeezed while they play in a chat: they are cut at the edges like their
   still picture.
+- A chat that is still loading after about ten seconds now says that it's taking longer than usual and offers "Try
+  again", which asks for the messages anew. Topics and comments do too.
 
 ## [2.9.0] - 2026-12-25
 

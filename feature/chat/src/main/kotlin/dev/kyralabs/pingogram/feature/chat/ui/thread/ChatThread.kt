@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 
@@ -65,10 +66,12 @@ import kotlinx.coroutines.launch
  *   user sends there goes into them (`SendOptions.topic` of Saved Messages is not passed to TDLib).
  *
  * [state] follows the topic (`ForumTopicRepository.topic`) while the conversation collects it, in [scope]:
- * [ThreadState.Missing] when it cannot be found. A thread is asked for once (`MessageThreadRepository.thread`), again
- * with each of [attempts] (the conversation's "Try again"): its replies then come and go with the history. [open]
- * finds the thread of a message of this conversation and hands it to [onEffect] to open.
+ * [ThreadState.Missing] when it cannot be found. A thread is asked for once (`MessageThreadRepository.thread`): its
+ * replies then come and go with the history. Each of [attempts] (the conversation's "Try again") asks for the topic or
+ * thread again, without waiting for a request before it. [open] finds the thread of a message of this conversation and
+ * hands it to [onEffect] to open.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatThread(
     private val chatId: Long,
     val topic: MessageTopic?,
@@ -84,13 +87,13 @@ internal class ChatThread(
             }
 
             is MessageTopic.Forum -> {
-                repositories.forumTopics
-                    .topic(chatId, topic.topicId)
+                attempts
+                    .flatMapLatest { repositories.forumTopics.topic(chatId, topic.topicId) }
                     .map { found -> found?.let(ThreadState::Topic) ?: ThreadState.Missing }
             }
 
             is MessageTopic.Thread -> {
-                attempts.map { replies(topic.threadId) }
+                attempts.mapLatest { replies(topic.threadId) }
             }
 
             is MessageTopic.SavedMessages -> {

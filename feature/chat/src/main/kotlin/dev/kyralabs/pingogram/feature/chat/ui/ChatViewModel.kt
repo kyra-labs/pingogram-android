@@ -577,7 +577,7 @@ class ChatViewModel internal constructor(
         )
 
     /** The chat, or why it is not there (yet), as the conversation shows it ([lookup]). */
-    private val chat: Flow<ChatLookup> =
+    private val chat: SharedFlow<ChatLookup> =
         chatRepository
             .lookup(chatId, chatAttempts, thread.state)
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), replay = 1)
@@ -1303,9 +1303,12 @@ class ChatViewModel internal constructor(
         customEmojis.setVisible(shown)
     }
 
-    /** Finds the chat again if that failed, and opens again or loads the pages that failed ([ChatWindow.retry]). */
+    /**
+     * Finds the chat, and the thread or topic, again if that failed or still waits for an answer; else loads its
+     * messages again ([ChatWindow.retry]).
+     */
     private fun retry() {
-        if (!window.retry() && uiState.value.content is ChatContent.Error) chatAttempts.update { it + 1 }
+        if (chat.replayCache.firstOrNull() is ChatLookup.Found) window.retry() else chatAttempts.update { it + 1 }
     }
 
     /**
