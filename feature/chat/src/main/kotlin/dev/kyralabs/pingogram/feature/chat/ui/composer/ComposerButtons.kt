@@ -48,7 +48,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * press (with its haptic) opens the menu of other ways to send below it (without sound, or with sound while messages
  * go silently by default, [onSendSound]; at a time, where [canSchedule]; as a post suggested to a channel, where
  * [onSuggestPost] is given), which screen readers reach as the button's custom actions. Its shape morphs while pressed.
- * Not [enabled], it is disabled, e.g. while picked files are being prepared.
+ * Not [enabled], it is disabled and offers screen readers nothing, e.g. while picked files are being prepared.
  */
 @Composable
 internal fun SendButton(
@@ -79,7 +79,7 @@ internal fun SendButton(
                     .size(size)
                     .testTag(SEND_BUTTON_TEST_TAG)
                     .longPress(enabled, openMenu)
-                    .semantics { customActions = actions },
+                    .semantics { if (enabled) customActions = actions },
             enabled = enabled,
             shapes = composerActionShapes(),
             colors = composerActionColors(),

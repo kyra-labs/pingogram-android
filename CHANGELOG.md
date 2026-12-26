@@ -39,6 +39,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   The tabs in Saved Messages, in a profile's shared media and in a message's reactions are fixed too.
 - Photos, videos and files you picked, or a photo you take with the camera, are no longer lost when Android closes
   Pingogram in the background, and a chat opened from the chat list or a notification is still where you left it.
+- Turning the phone or resizing the window, when that puts the chat beside the chat list or back over it, no longer loses
+  what you were doing in the chat: the photos you picked, a poll you were writing, an open topic. A voice or video
+  message you were recording waits for you to send or delete it.
 - A photo whose edits couldn't be applied stays marked and unsent after Android closes Pingogram in the background, also
   when the edits themselves are lost.
 - Pingogram no longer crashes when a screen reader or another accessibility service is on and a message has dozens of
@@ -47,6 +50,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   is showing.
 - A chat no longer keeps loading forever when you open it or come back to it after a while, from another app or another
   chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
+- TalkBack no longer offers "Send without sound" and the other ways to send while the send button is off.
 - The comments of a post you haven't read yet open at the start: the post at the top, the first comments below it.
 - When a chat's messages don't load because the connection is stuck, opening the chat again asks for them anew instead of
   waiting for the old request.
@@ -56,9 +60,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   still picture.
 - Photos in long channel posts are sharp on tablets and in landscape; they were loaded too small for the wide
   bubble there.
-- Turning the phone or resizing the window, when that puts the chat beside the chat list or back over it, no longer loses
-  what you were doing in the chat: the photos you picked, a poll you were writing, an open topic. A voice or video
-  message you were recording waits for you to send or delete it.
+- A chat that is still loading after about ten seconds now says that it's taking longer than usual and offers "Try
+  again", which asks for the messages anew. Topics and comments do too.
+- A topic opened from a link or a notification no longer says "Chat not found" when no answer came in time. It says that
+  there is no connection and offers "Try again".
 
 ## [2.9.0] - 2026-12-25
 
