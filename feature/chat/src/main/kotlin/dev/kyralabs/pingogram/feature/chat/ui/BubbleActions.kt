@@ -42,7 +42,7 @@ internal fun rowActions(
     customActionsWithinLimit(
         before =
             hiding.actions(resources) + firstActions(resources, bubble, fileState, isPlaying, style, uploads, onEvent),
-        own = ownActions(resources, bubble).map { (label, event) -> action(label, event, onEvent) },
+        own = ownActions(resources, bubble, hiding.hidden).map { (label, event) -> action(label, event, onEvent) },
         after =
             lastActions(resources, bubble, onEvent) +
                 reminderActions(resources, bubble, reminder, style.shortcuts, onEvent),
@@ -92,24 +92,28 @@ private fun firstActions(
  * The buttons [bubble]'s message brings itself, any number of them, as labels and events: voting in a poll
  * ([pollActions]), its checklist's tasks ([checklistActions]), a giveaway's chats and people ([giveawayActions]), a
  * rich message's sections and media ([richActions]), the buttons a bot attached ([botButtonActions]) and a toggle per
- * reaction but the paid one.
+ * reaction but the paid one. While the privacy screen hides it ([hidden]), none of its poll, checklist or rich message.
  */
 internal fun ownActions(
     resources: Resources,
     bubble: ChatItem.Bubble,
+    hidden: Boolean = false,
 ): List<Pair<String, ChatEvent>> {
-    val rich =
-        (bubble.content as? MessageContent.RichMessage)
-            ?.let { content ->
-                richActions(resources, bubble.id, content.message, bubble.rich) { spokenText(resources, bubble, it) }
-            }.orEmpty()
     val reactions =
         bubble.reactions.filter { it.label != ReactionLabel.Paid }.map { chip ->
             reactionToggleLabel(resources, chip.label, chip.isChosen) to
                 ChatEvent.ToggleReaction(bubble.reactionsMessageId, chip.label)
         }
+    val keyboard = bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty()
+    // A poll's, a checklist's and a rich message's are named by its words, and act on what is not shown.
+    if (hidden) return giveawayActions(resources, bubble) + keyboard + reactions
+    val rich =
+        (bubble.content as? MessageContent.RichMessage)
+            ?.let { content ->
+                richActions(resources, bubble.id, content.message, bubble.rich) { spokenText(resources, bubble, it) }
+            }.orEmpty()
     return pollActions(resources, bubble) + checklistActions(resources, bubble) + giveawayActions(resources, bubble) +
-        rich + bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty() + reactions
+        rich + keyboard + reactions
 }
 
 /** The last custom actions of [bubble]: every reaction, as its "+N" opens, selecting it, and the actions sheet. */

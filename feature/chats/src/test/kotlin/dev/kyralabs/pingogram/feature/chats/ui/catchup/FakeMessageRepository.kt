@@ -35,8 +35,10 @@ class FakeMessageRepository : MessageRepository {
     fun setHistory(
         chatId: Long,
         vararg newestFirst: Message,
+        reachedEnd: Boolean = true,
     ) {
-        histories.value += chatId to ChatHistory(newestFirst.toList().toImmutableList(), reachedStart = true)
+        val messages = newestFirst.toList().toImmutableList()
+        histories.value += chatId to ChatHistory(messages, reachedStart = true, reachedEnd = reachedEnd)
     }
 
     override fun history(

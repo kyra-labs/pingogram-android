@@ -23,31 +23,70 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import kotlin.math.max
 
 /**
  * Whether the bubble around holds back its text and photos for the privacy screen (`REQUIREMENTS.md` FR-X25): its row
- * provides it, its text, link preview and media read it. Not hidden by default, as in previews and tests.
+ * provides it; its text, link preview, media, rich blocks, poll and checklist read it. Not hidden by default, as in
+ * previews and tests.
  */
 internal val LocalPrivacyHidden: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
 
-/** Whether the bubble shows what the privacy screen hides: text, a link preview, a photo, a video, a GIF, an album. */
+/** Whether the bubble shows what the privacy screen hides: text, a link preview, an album, or [isPrivate] content. */
 internal val ChatItem.Bubble.hasPrivateContent: Boolean
+    get() = text.text.isNotEmpty() || linkPreview != null || album != null || content.isPrivate
+
+/**
+ * Whether this content is words or pictures the privacy screen holds back by itself, without a caption. Every kind
+ * says which it is, with no `else`: a new kind does not compile until it has decided.
+ */
+private val MessageContent.isPrivate: Boolean
     get() =
-        text.text.isNotEmpty() ||
-            linkPreview != null ||
-            album != null ||
-            content is MessageContent.Photo ||
-            content is MessageContent.Video ||
-            content is MessageContent.Animation ||
-            content is MessageContent.PaidMedia
+        when (this) {
+            is MessageContent.Photo,
+            is MessageContent.Video,
+            is MessageContent.Animation,
+            is MessageContent.PaidMedia,
+            is MessageContent.RichMessage,
+            is MessageContent.Poll,
+            is MessageContent.Checklist,
+            -> true
+
+            // Its words are the bubble's text.
+            is MessageContent.Text,
+            // Not held back.
+            is MessageContent.Sticker,
+            is MessageContent.VoiceNote,
+            is MessageContent.VideoNote,
+            is MessageContent.Audio,
+            is MessageContent.Document,
+            is MessageContent.Location,
+            is MessageContent.Venue,
+            is MessageContent.Contact,
+            is MessageContent.Dice,
+            is MessageContent.AnimatedEmoji,
+            is MessageContent.Game,
+            is MessageContent.Invoice,
+            is MessageContent.Story,
+            is MessageContent.Expired,
+            is MessageContent.Service,
+            is MessageContent.Giveaway,
+            is MessageContent.GiveawayWinners,
+            MessageContent.Unsupported,
+            -> false
+        }
 
 /**
  * Whether a bubble's row hides it now ([hidden]): while the privacy screen is on (`REQUIREMENTS.md` FR-X25), until
@@ -112,14 +151,40 @@ internal class PrivacyCover(
     val color: Color,
 )
 
-/** The bubble's [PrivacyCover] while [LocalPrivacyHidden], from the theme; null while it shows. */
+/**
+ * The bubble's [PrivacyCover] while [LocalPrivacyHidden], from the theme, for text as large as [largest], the largest
+ * style under it ([privacyBlurRadius]); null while it shows.
+ */
 @Composable
-internal fun currentPrivacyCover(): PrivacyCover? =
+internal fun currentPrivacyCover(largest: TextStyle): PrivacyCover? =
     if (LocalPrivacyHidden.current) {
-        PrivacyCover(MaterialTheme.sizes.privacyScreenBlur, MaterialTheme.colorScheme.surfaceContainerHighest)
+        val radius =
+            privacyBlurRadius(
+                base = MaterialTheme.sizes.privacyScreenBlur,
+                text = largest.fontSize,
+                reference = MaterialTheme.typography.bodyLarge.fontSize,
+                density = LocalDensity.current,
+            )
+        PrivacyCover(radius, MaterialTheme.colorScheme.surfaceContainerHighest)
     } else {
         null
     }
+
+/**
+ * The blur that makes [text] unreadable: [base] for `bodyLarge` at its default size ([reference], at font scale 1),
+ * growing in proportion with the size [text] is drawn at, after the system's font scale and the app's text size;
+ * never less than [base].
+ */
+internal fun privacyBlurRadius(
+    base: Dp,
+    text: TextUnit,
+    reference: TextUnit,
+    density: Density,
+): Dp {
+    if (!text.isSp || !reference.isSp) return base
+    val drawn = with(density) { text.toDp() }
+    return base * max(1f, drawn.value / reference.value)
+}
 
 /**
  * What the bubble's text, link preview and quoted words draw under [cover]: blurred on API 31+ (a `RenderEffect`, in

@@ -69,6 +69,7 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatSearchEvent
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerBarSurface
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatSearchPreviewData
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -143,8 +144,9 @@ internal fun ChatSearchTopBar(
 }
 
 /**
- * The bar in the composer's place while search is open (`docs/DESIGN_SYSTEM.md` §6, "In-chat search"), on the
- * composer's `surface`, as tall and as wide as the composer at one line: "Jump to date" (a calendar,
+ * The bar in the composer's place while search is open (`docs/DESIGN_SYSTEM.md` §6, "In-chat search"): the composer's
+ * floating bar ([ComposerBarSurface]) with nothing behind it, as tall as at one line, as wide and where the composer
+ * has it, so the bottom of the screen doesn't move as search opens and closes. In it "Jump to date" (a calendar,
  * [SearchDateDialog]) and, in groups, "Search by sender" (the members' sheet), the counter in the middle
  * ([SearchCounter]), or the picked sender as an [InputChip] that removes them, with the counter after it; the older and
  * newer results' buttons at the end, disabled where there are none. Icon buttons have tooltips, as in toolbars.
@@ -159,20 +161,17 @@ internal fun ChatSearchBottomBar(
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     val results = state.results
     val found = results as? SearchResults.Found
-    Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+    ComposerBarSurface(
+        modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            // As wide as the composer: a bubble's width at most, centred on wide windows.
+            .wrapContentWidth()
+            .widthIn(max = MaterialTheme.sizes.bubbleMaxWidth)
+            .padding(MaterialTheme.spacing.small),
+    ) {
         Row(
-            modifier =
-                Modifier
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                    )
-                    // As wide as the composer: a bubble's width at most, centred on wide windows.
-                    .fillMaxWidth()
-                    .wrapContentWidth()
-                    .widthIn(max = MaterialTheme.sizes.bubbleMaxWidth)
-                    .fillMaxWidth()
-                    .heightIn(min = MaterialTheme.sizes.composerField)
-                    .padding(horizontal = MaterialTheme.spacing.small, vertical = MaterialTheme.spacing.small),
+            modifier = Modifier.fillMaxWidth().padding(MaterialTheme.spacing.small),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
         ) {

@@ -33,16 +33,20 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
-/** The list of [bubble]'s buttons ([MessageButtonsBottomSheet]) while [isOpen], which its "All buttons" action sets. */
+/**
+ * The list of [bubble]'s buttons ([MessageButtonsBottomSheet]) while [isOpen], which its "All buttons" action sets;
+ * without those of its content while the privacy screen hides it ([hidden]).
+ */
 @Composable
 internal fun MessageButtonsHost(
     isOpen: MutableState<Boolean>,
     bubble: ChatItem.Bubble,
+    hidden: Boolean,
     onEvent: (ChatEvent) -> Unit,
 ) {
     if (!isOpen.value) return
     val resources = LocalResources.current
-    val buttons = remember(resources, bubble) { ownActions(resources, bubble).toImmutableList() }
+    val buttons = remember(resources, bubble, hidden) { ownActions(resources, bubble, hidden).toImmutableList() }
     MessageButtonsBottomSheet(buttons, onEvent, onDismiss = { isOpen.value = false })
 }
 
