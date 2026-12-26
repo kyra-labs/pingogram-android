@@ -13,6 +13,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
   back. Before, the chat jumped to other lines or even other messages.
+- The menu of a folder tab you hold opens right below the tab's place, instead of a little to the side.
 
 ## [2.9.1] - 2026-12-26
 
