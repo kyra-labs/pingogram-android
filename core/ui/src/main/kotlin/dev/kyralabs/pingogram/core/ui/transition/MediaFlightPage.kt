@@ -86,11 +86,11 @@ internal class MediaFlightPageNode(
         this.coordinates = coordinates
         flight = currentValueOf(LocalMediaFlight)
         val chatId = currentValueOf(LocalMediaFlightChat)
-        if (chatId != key.chatId) key = MediaFlightKey(chatId, key.messageId)
+        if (chatId != key.chatId) key = MediaFlightKey(chatId, key.mediaId)
     }
 
     fun show(messageId: Long) {
-        if (messageId != key.messageId) key = MediaFlightKey(key.chatId, messageId)
+        if (messageId != key.mediaId) key = MediaFlightKey(key.chatId, messageId)
     }
 
     override fun onDetach() {
@@ -125,7 +125,8 @@ internal class MediaFlightPageNode(
         positionInWindow() - Offset((currentValueOf(LocalMediaPageShift)?.px ?: 0).toFloat(), 0f)
 
     override fun ContentDrawScope.draw() {
-        val flight = flight?.takeIf { it.away == key && it.phase != MediaFlightPhase.Idle }
+        val flight =
+            flight?.takeIf { it.away?.isSameMedia(key) == true && it.phase != MediaFlightPhase.Idle }
         if (flight == null) {
             drawContent()
         } else {

@@ -36,7 +36,7 @@ internal class MediaFlightDriver(
      */
     fun depart(key: MediaFlightKey): Boolean {
         val origin = flight.origins[key]?.takeUnless { reducedMotion }
-        val specs = specs
+        val specs = specs?.at(key.place)
         val leaves = origin != null && specs != null && origin.end() != null
         if (origin != null && specs != null && leaves) {
             // The same media sent off again on its way back turns round where it is; any other leaves its bubble.
@@ -72,7 +72,7 @@ internal class MediaFlightDriver(
      */
     fun land(onLanded: () -> Unit): Boolean {
         val origin = awayOrigin()?.takeUnless { reducedMotion }
-        val specs = specs
+        val specs = origin?.let { specs?.at(it.key.place) }
         val lands = origin != null && specs != null && origin.end() != null
         if (origin != null && specs != null && lands) {
             run?.cancel()

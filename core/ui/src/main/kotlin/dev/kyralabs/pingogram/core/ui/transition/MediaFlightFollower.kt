@@ -40,7 +40,7 @@ internal class MediaFlightFollower {
         if (!flight.frame(frame)) return
         val visible = frame.visible
         parts.set(visible, frame.corners)
-        bands.set(visible, flight.viewports.window, flight.scrim)
+        bands.set(visible, flight.viewport, flight.scrim)
         translate(-origin.x, -origin.y) {
             for (part in 0 until parts.count) {
                 val radius = parts.radii[part]
