@@ -44,6 +44,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   is showing.
 - A chat no longer keeps loading forever when you open it or come back to it after a while, from another app or another
   chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
+- A chat you scrolled up a little opens again exactly where you left it, not at the newest message. The same when you
+  close a post's comments: the channel is where it was.
 
 ## [2.9.0] - 2026-12-25
 
