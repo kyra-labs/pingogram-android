@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 
 /**
  * [LockableApp]: the app leaves the composition while locked, so nothing of it shows or runs, and comes back with its
- * saved state, the back stack included, when unlocked.
+ * saved state, the back stack included, when unlocked. That state is one account's.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
@@ -39,11 +39,12 @@ class LockableAppTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var locked by mutableStateOf(false)
+    private var account by mutableIntStateOf(0)
 
     private fun setApp(content: @Composable () -> Unit) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                LockableApp(locked = locked, lockScreen = { Text(LOCK_SCREEN) }, content = content)
+                LockableApp(account, locked = locked, lockScreen = { Text(LOCK_SCREEN) }, content = content)
             }
         }
     }
@@ -81,6 +82,23 @@ class LockableAppTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Taps: 2").assertExists()
+    }
+
+    @Test
+    fun `another account never gets the app's saved state`() {
+        setApp {
+            var taps by rememberSaveable { mutableIntStateOf(0) }
+            Button(onClick = { taps++ }) { Text("Taps: $taps") }
+        }
+        composeRule.onNodeWithText("Taps: 0").performClick()
+
+        account = 1
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Taps: 0").assertExists()
+
+        account = 0
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Taps: 1").assertExists()
     }
 
     @Test
