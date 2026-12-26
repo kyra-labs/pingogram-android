@@ -92,6 +92,9 @@ private const val DOCUMENT_IMAGE_SIDE = 8192
 /** Not one of Telegram's size letters: the document's own file. */
 private const val DOCUMENT_SIZE_TYPE = "d"
 
+/** Whether this is a picture sent as a file, whose [ViewerMedia.Image.full] size is only its thumbnail's shape. */
+internal val ViewerMedia.Image.isFilePicture: Boolean get() = full.type == DOCUMENT_SIZE_TYPE
+
 /**
  * The files the viewer follows for this media: its full file, and a photo's other sizes, the largest of which on the
  * device shows while the full one loads, and a live photo's motion.

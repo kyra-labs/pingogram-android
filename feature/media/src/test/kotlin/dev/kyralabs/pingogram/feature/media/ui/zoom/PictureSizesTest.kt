@@ -1,0 +1,212 @@
+package dev.kyralabs.pingogram.feature.media.ui.zoom
+
+import android.graphics.Bitmap
+import android.media.ExifInterface
+import androidx.compose.ui.unit.IntSize
+import androidx.core.graphics.createBitmap
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.IOException
+import kotlin.coroutines.CoroutineContext
+import kotlin.random.Random
+
+/** [PictureSizes] on real decoders (Robolectric's native graphics), on pictures made here. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalCoroutinesApi::class)
+class PictureSizesTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private fun picture(
+        width: Int,
+        height: Int,
+        format: Bitmap.CompressFormat,
+    ): File {
+        val bitmap = createBitmap(width, height)
+        return folder.newFile().apply { outputStream().use { bitmap.compress(format, 100, it) } }
+    }
+
+    private fun turnedJpeg(orientation: Int): File {
+        val file = picture(400, 300, Bitmap.CompressFormat.JPEG)
+        val exif = ExifInterface(file.path)
+        exif.setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
+        exif.saveAttributes()
+        return file
+    }
+
+    @Test
+    fun `only a quarter turn swaps the sides, whichever way it is mirrored`() {
+        val asStored = IntSize(400, 300)
+        val turned = IntSize(300, 400)
+        val expected =
+            mapOf(
+                ExifInterface.ORIENTATION_NORMAL to asStored,
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL to asStored,
+                ExifInterface.ORIENTATION_ROTATE_180 to asStored,
+                ExifInterface.ORIENTATION_FLIP_VERTICAL to asStored,
+                ExifInterface.ORIENTATION_TRANSPOSE to turned,
+                ExifInterface.ORIENTATION_ROTATE_90 to turned,
+                ExifInterface.ORIENTATION_TRANSVERSE to turned,
+                ExifInterface.ORIENTATION_ROTATE_270 to turned,
+            )
+        assertEquals((1..8).toList(), expected.keys.sorted())
+        expected.forEach { (orientation, size) ->
+            assertEquals("orientation $orientation", size, orientedSize(400, 300, orientation))
+        }
+    }
+
+    @Test
+    fun `a picture's size is read from its file`() {
+        assertEquals(IntSize(30, 400), readPictureSize(picture(30, 400, Bitmap.CompressFormat.PNG).path))
+        assertEquals(IntSize(400, 300), readPictureSize(picture(400, 300, Bitmap.CompressFormat.JPEG).path))
+    }
+
+    @Test
+    fun `a JPEG's size is turned as its EXIF orientation says`() {
+        val quarter = turnedJpeg(ExifInterface.ORIENTATION_ROTATE_90)
+        val half = turnedJpeg(ExifInterface.ORIENTATION_ROTATE_180)
+
+        assertEquals(IntSize(300, 400), readPictureSize(quarter.path))
+        assertEquals(IntSize(400, 300), readPictureSize(half.path))
+    }
+
+    @Test
+    fun `a damaged or missing file has no size`() {
+        val damaged = folder.newFile().apply { writeBytes(Random(1).nextBytes(4_096)) }
+
+        assertEquals(IntSize.Zero, readPictureSize(damaged.path))
+        assertEquals(IntSize.Zero, readPictureSize(File(folder.root, "missing.png").path))
+    }
+
+    @Test
+    fun `a file is read once, off the caller's thread, and then known`() =
+        runTest {
+            val reading = QueuedDispatcher()
+            var reads = 0
+            val sizes =
+                PictureSizes(reading) {
+                    reads++
+                    IntSize(30, 400)
+                }
+            assertNull(sizes.known(FILE, PATH))
+
+            val first = async { sizes.of(FILE, PATH) }
+            runCurrent()
+            assertEquals("read on the caller", 0, reads)
+            reading.runAll()
+
+            assertEquals(IntSize(30, 400), first.await())
+            assertEquals(IntSize(30, 400), sizes.known(FILE, PATH))
+            assertEquals(IntSize(30, 400), sizes.of(FILE, PATH))
+            assertEquals(1, reads)
+        }
+
+    @Test
+    fun `two that ask for a file at the same time read it once`() =
+        runTest {
+            val reading = QueuedDispatcher()
+            var reads = 0
+            val sizes =
+                PictureSizes(reading) {
+                    reads++
+                    IntSize(30, 400)
+                }
+
+            val first = async { sizes.of(FILE, PATH) }
+            val second = async { sizes.of(FILE, PATH) }
+            runCurrent()
+            reading.runAll()
+
+            assertEquals(IntSize(30, 400), first.await())
+            assertEquals(IntSize(30, 400), second.await())
+            assertEquals(1, reads)
+        }
+
+    @Test
+    fun `another file under the same path is read again`() =
+        runTest {
+            var real = IntSize(30, 400)
+            val sizes = PictureSizes(StandardTestDispatcher(testScheduler)) { real }
+            assertEquals(IntSize(30, 400), sizes.of(FILE, PATH))
+
+            real = IntSize(400, 30)
+
+            assertNull(sizes.known(FILE + 1, PATH))
+            assertEquals(IntSize(400, 30), sizes.of(FILE + 1, PATH))
+            assertEquals(IntSize(400, 30), sizes.known(FILE + 1, PATH))
+        }
+
+    @Test
+    fun `a failed read is not kept, so the file is read again`() =
+        runTest {
+            var real = IntSize.Zero
+            var reads = 0
+            val sizes =
+                PictureSizes(StandardTestDispatcher(testScheduler)) {
+                    reads++
+                    real
+                }
+            assertEquals(IntSize.Zero, sizes.of(FILE, PATH))
+            assertNull(sizes.known(FILE, PATH))
+
+            real = IntSize(30, 400)
+
+            assertEquals(IntSize(30, 400), sizes.of(FILE, PATH))
+            assertEquals(IntSize(30, 400), sizes.known(FILE, PATH))
+            assertEquals(2, reads)
+        }
+
+    @Test
+    fun `a file whose orientation can't be read keeps the size its header gives`() {
+        val path = picture(400, 300, Bitmap.CompressFormat.JPEG).path
+        val failures = listOf(IllegalArgumentException(), RuntimeException(), IOException())
+
+        failures.forEach { failure ->
+            val size = readPictureSize(path) { throw failure }
+
+            assertEquals(failure.javaClass.simpleName, IntSize(400, 300), size)
+        }
+    }
+
+    @Test
+    fun `the size is turned as the orientation reader says`() {
+        val path = picture(400, 300, Bitmap.CompressFormat.PNG).path
+
+        assertEquals(IntSize(300, 400), readPictureSize(path) { ExifInterface.ORIENTATION_ROTATE_90 })
+    }
+
+    /** Holds what it is given until [runAll], so a test sees what waits for it. */
+    private class QueuedDispatcher : CoroutineDispatcher() {
+        private val queued = ArrayDeque<Runnable>()
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            queued.addLast(block)
+        }
+
+        fun runAll() {
+            while (queued.isNotEmpty()) queued.removeFirst().run()
+        }
+    }
+
+    private companion object {
+        const val PATH = "picture"
+        const val FILE = 9
+    }
+}
