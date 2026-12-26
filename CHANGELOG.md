@@ -67,6 +67,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - After you miss many messages in a group or channel, the newest one no longer shows right under old ones, as if nothing
   were missing. The messages between load as you scroll down, in topics and comments too.
 - A chat opened further back no longer skips messages when you reach the bottom before the next ones have loaded.
+- The privacy screen now also hides polls, checklists and long channel posts with headings. Until you tap one, it
+  can't be voted in, ticked or opened, and screen readers don't read it.
+- The privacy screen blurs text much more strongly, and large text more still. Before, words could still be read
+  through it.
 
 ## [2.9.0] - 2026-12-25
 
