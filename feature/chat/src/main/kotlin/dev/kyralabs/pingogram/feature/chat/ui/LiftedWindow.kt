@@ -1,15 +1,16 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.overscroll
-import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +59,9 @@ internal class LiftedWindow(
 
     /** The message where it is taller than its room; null where all of it shows. */
     var tall by mutableStateOf<TallMessage?>(null)
+
+    /** Whether the message is taller than its room, for the composition, which [tall] would run in every frame. */
+    val isTall: Boolean by derivedStateOf { tall != null }
 
     /** Whether the menu's opening moves the message or its edges ([MenuLayout]); set as it is placed, not observed. */
     var moved = false
@@ -116,28 +120,37 @@ internal class LiftedWindow(
     }
 }
 
+/** Drags, flings and the mouse wheel scroll [window] while [enabled], its message stretched by [overscroll]. */
+@Composable
+internal fun Modifier.scrollsWindow(
+    window: LiftedWindow,
+    overscroll: OverscrollEffect?,
+    enabled: Boolean,
+): Modifier =
+    scrollable(
+        state = window,
+        orientation = Orientation.Vertical,
+        overscrollEffect = overscroll,
+        enabled = enabled,
+        reverseDirection =
+            ScrollableDefaults.reverseDirection(LocalLayoutDirection.current, Orientation.Vertical, false),
+    )
+
 /**
  * Shows the content through [window], at [alpha], which is read in the draw phase: clipped at the window's edges
- * above and below, scrolling where it is taller than its room while [enabled].
+ * above and below, stretched by [overscroll], with [scrolling] on what shows ([scrollsWindow]).
  */
-@Composable
 internal fun Modifier.liftedWindow(
     window: LiftedWindow,
-    enabled: Boolean,
+    overscroll: OverscrollEffect?,
+    scrolling: Modifier,
     alpha: () -> Float,
-): Modifier {
-    val overscroll = rememberOverscrollEffect()
-    val direction = LocalLayoutDirection.current
-    return clipToWindow(window)
+): Modifier =
+    clipToWindow(window)
         .fadeInWindow(window, alpha)
         .overscroll(overscroll)
-        .scrollable(
-            state = window,
-            orientation = Orientation.Vertical,
-            overscrollEffect = overscroll,
-            enabled = enabled,
-            reverseDirection = ScrollableDefaults.reverseDirection(direction, Orientation.Vertical, false),
-        ).semantics {
+        .then(scrolling)
+        .semantics {
             isTraversalGroup = true
             verticalScrollAxisRange = window.range
         }.layout { measurable, constraints ->
@@ -147,7 +160,6 @@ internal fun Modifier.liftedWindow(
                 message.placeWithLayer(0, window.top())
             }
         }
-}
 
 /** Cuts the content, and what takes its touches, at [window]'s edges; to the sides its shadows still show. */
 private fun Modifier.clipToWindow(window: LiftedWindow): Modifier =
