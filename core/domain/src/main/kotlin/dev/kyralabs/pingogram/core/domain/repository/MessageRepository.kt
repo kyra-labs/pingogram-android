@@ -101,9 +101,13 @@ interface MessageRepository {
      * message, else the newest ones, as [loadAround] and [loadNewest] would. What TDLib has on the device is read on
      * until about a screenful, or until it has no more. It reads history only: it does not open the chat or mark
      * anything as read. A [loadAround] or [loadNewest] of the same messages meanwhile shares it; cancelling this call
-     * stops it unless such a call waits for it too, and leaves the window as it was.
+     * stops it unless such a call waits for it too, and leaves the window as it was. The same for forum topic [topic]
+     * if not null, as long as its forum's topics are loaded; its messages come from the server.
      */
-    suspend fun prefetchOpening(chatId: Long): Outcome<Unit>
+    suspend fun prefetchOpening(
+        chatId: Long,
+        topic: MessageTopic.Forum? = null,
+    ): Outcome<Unit>
 
     /**
      * Whether the history in memory holds messages of chat [chatId] (or [topic]), or knows it has none, now: a

@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.data.usecase
 
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.usecase.CHAT_PREFETCH_TIMEOUT
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -19,13 +20,15 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultPrefetchChatHistoryTest {
     private val reads = mutableListOf<Long>()
+    private val topics = mutableListOf<MessageTopic.Forum?>()
     private val cancelled = mutableListOf<Long>()
     private val finished = mutableListOf<Long>()
     private val answers = mutableMapOf<Long, CompletableDeferred<Unit>>()
 
     private fun TestScope.prefetch() =
         DefaultPrefetchChatHistory(
-            read = { chatId ->
+            read = { chatId, topic ->
+                topics += topic
                 reads += chatId
                 try {
                     answers.getOrPut(chatId) { CompletableDeferred() }.await()
@@ -107,6 +110,24 @@ class DefaultPrefetchChatHistoryTest {
             runCurrent()
 
             assertFalse(tap.await())
+            assertEquals(listOf(CHAT), cancelled)
+        }
+
+    @Test
+    fun `a tapped topic is read without a wait, once, until another one is tapped`() =
+        runTest {
+            val prefetch = prefetch()
+            val topic = MessageTopic.Forum(7)
+            val other = MessageTopic.Forum(8)
+
+            prefetch.start(CHAT, topic)
+            prefetch.start(CHAT, topic)
+            runCurrent()
+            assertEquals(listOf<MessageTopic.Forum?>(topic), topics)
+
+            prefetch.start(CHAT, other)
+            runCurrent()
+            assertEquals(listOf<MessageTopic.Forum?>(topic, other), topics)
             assertEquals(listOf(CHAT), cancelled)
         }
 
