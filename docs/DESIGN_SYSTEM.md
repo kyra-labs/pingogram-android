@@ -356,6 +356,9 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   both, the last `extraSmall` at the top and `extraLarge` at the bottom; the far side stays
   `extraLarge`, and a message alone is `extraLarge` all round. The eight shapes are built once per
   theme (`MessageBubbleShapes`, `core:ui`).
+- A GIF playing in its bubble (`docs/adr/0048-animated-content-plays-in-the-chat.md`) covers its box at the shape
+  its file says it is shown at (its rotation and its pixels' shape counted), cropped like the still under it where
+  the box is not that shape, never stretched (`gifCropTransform`).
 - Media in bubbles: photos, videos and albums clip to the same shape, square only where a header or a caption joins
   them. The media viewer's container transform morphs from and back to exactly that clip shape. A photo or video takes
   the bubble's full media width (`sizes.mediaMaxWidth`, or what the bubble gets where that is less, as on most
