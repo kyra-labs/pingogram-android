@@ -249,6 +249,17 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   end, which loads again as pages when the list comes back to it. The page after a page loads once the list has laid
   the first one out (`ChatHistory.loadId`, `WindowEnd`): pages answered faster than the list draws would otherwise
   drop the messages on screen.
+- TDLib has no local answer for the messages of a forum topic (`getForumTopicHistory`) or a thread
+  (`getMessageThreadHistory`), and `getForumTopic` and `getMessageThread` go to the server each time as well: each
+  request there is a round trip. So no page waits for another request to learn where the history ends (`HistoryPages`):
+  a topic's last message as the app knows it (`TdlibForumTopicRepository.known`) tells whether the page reaches the end,
+  and the topic is only asked for where that is not known, at the same time as the page, or where the page shows it is
+  old. A thread's page and `getMessageThread` go out at the same time. Round trips before the first message: one for a
+  topic opened from a list that shows it (two before), two for a topic opened from a link or a notification and for a
+  post's comments (three before), as the conversation needs the topic or thread to know where it opens.
+- A tap on a topic, in its forum's list or in a chat list row, starts its opening page at once
+  (`PrefetchChatHistory.start`), and its conversation, which opens without waiting, joins it. Topics nobody tapped load
+  nothing: Telegram limits how often a client may ask.
 - A tap on a chat in the chat list reads its opening page ahead of the conversation (`prefetchOpening`): the same load
   the conversation joins, history only (no `openChat`, no `viewMessages`), its local reads continued until about a
   screenful (20 messages) since TDLib's first local answer often holds one. Only it stops half-way when its caller
