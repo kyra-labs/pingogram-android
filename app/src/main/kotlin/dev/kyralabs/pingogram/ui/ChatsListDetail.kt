@@ -32,6 +32,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,7 +62,9 @@ import dev.kyralabs.pingogram.core.ui.component.rememberExtraPaneWidth
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
 import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
+import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.FullBleedShape
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
@@ -202,26 +205,32 @@ internal fun ChatsListDetail(
     }
     val paneExpansionState = rememberPaneExpansionState(keyProvider = value, anchors = ListPaneExpansionAnchors)
     val extraWidth = rememberExtraPaneWidth()
-    // The window's color between the panes; one pane covers it all, and paints what shows itself.
-    ChatOverListLayout(
-        overList = overList,
-        chat = { chatId ->
+    val conversation =
+        rememberMovableConversation(overList.conversation) { at ->
             ChatPane(
-                chatId = chatId,
-                messageId = opener.place.messageIn(chatId),
-                topicId = opener.place.topicIn(chatId),
+                chatId = at.chatId,
+                messageId = opener.place.messageIn(at.chatId),
+                topicId = opener.place.topicIn(at.chatId),
                 onOpenMedia = onOpenMedia,
+                // The chat messages were forwarded to replaces this one, or is pushed with one pane.
                 onOpenChat = opener::openChat,
                 onOpenMessage = opener::openMessage,
                 onOpenProfile = opener::openProfile,
                 onOpenChatInfo = opener::openChatInfo,
-                onBack = overList::close,
+                onBack = at.onBack,
+                modifier = at.modifier,
+                focusComposer = at.focusComposer,
                 onOpenScheduledMessages = onOpenScheduledMessages,
                 onOpenWallpaper = onOpenWallpaper,
                 onOpenMiniApp = onOpenMiniApp,
-                savedMessages = chatId == savedMessagesChat,
+                onLeft = at.onLeft,
+                savedMessages = at.chatId == savedMessagesChat,
             )
-        },
+        }
+    // The window's color between the panes; one pane covers it all, and paints what shows itself.
+    ChatOverListLayout(
+        overList = overList,
+        chat = { chatId -> conversation(ConversationAt(chatId, onBack = overList::close, onLeft = overList::close)) },
         modifier = if (twoPanes) modifier.background(MaterialTheme.colorScheme.surfaceContainer) else modifier,
     ) {
         NavigableListDetailPaneScaffold(
@@ -282,27 +291,18 @@ internal fun ChatsListDetail(
                 SchemeAnimatedPane(
                     modifier = Modifier.paneContainer(twoPanes, last = !extraVisible),
                 ) {
-                    val chatId = shownChatId ?: lastChatId.takeUnless { detailVisible }
+                    // Not the one that moved over the list: it shows there.
+                    val chatId = shownChatId ?: lastChatId.takeUnless { detailVisible || overList.shownChatId != null }
                     if (chatId != null) {
-                        ChatPane(
-                            chatId = chatId,
-                            messageId = opener.place.messageIn(chatId),
-                            topicId = opener.place.topicIn(chatId),
-                            onOpenMedia = onOpenMedia,
-                            // The chat messages were forwarded to replaces this one, or is pushed with one pane.
-                            onOpenChat = opener::openChat,
-                            onOpenMessage = opener::openMessage,
-                            onOpenProfile = opener::openProfile,
-                            onOpenChatInfo = opener::openChatInfo,
-                            onBack = backUnless(listVisible && shownChatId != null, opener::closeChat),
-                            modifier = Modifier.escapeToList(keyboard, enabled = listVisible, rowFocus, chatId),
-                            focusComposer = keyboard.focusesComposerOf(chatId),
-                            onOpenScheduledMessages = onOpenScheduledMessages,
-                            onOpenWallpaper = onOpenWallpaper,
-                            onOpenMiniApp = onOpenMiniApp,
-                            // Beside the list too, where it has no back button: a chat left or deleted closes.
-                            onLeft = opener::closeChat,
-                            savedMessages = chatId == savedMessagesChat,
+                        conversation(
+                            ConversationAt(
+                                chatId = chatId,
+                                onBack = backUnless(listVisible && shownChatId != null, opener::closeChat),
+                                // Beside the list too, where it has no back button: a chat left or deleted closes.
+                                onLeft = opener::closeChat,
+                                modifier = Modifier.escapeToList(keyboard, enabled = listVisible, rowFocus, chatId),
+                                focusComposer = keyboard.focusesComposerOf(chatId),
+                            ),
                         )
                     } else {
                         NoChatSelected()
@@ -382,6 +382,29 @@ private fun ShowChatEffect(
         opener.open(chatToShow.chatId, chatToShow.messageId, overList = true)
         currentOnChatShown()
     }
+}
+
+/** The conversation of chat [chatId] where it shows, over the list or beside it, and what differs between the two. */
+private class ConversationAt(
+    val chatId: Long,
+    val onBack: (() -> Unit)?,
+    val onLeft: () -> Unit,
+    val modifier: Modifier = Modifier,
+    val focusComposer: Boolean = false,
+)
+
+/**
+ * [content] as one conversation that moves between its places with all it holds, another one with another [key]: call
+ * it in one place at a time. Its disposal is traced here, not in the place, as Compose disposes of it after the place
+ * it leaves.
+ */
+@Composable
+private fun rememberMovableConversation(
+    key: Int,
+    content: @Composable (ConversationAt) -> Unit,
+): @Composable (ConversationAt) -> Unit {
+    val current by rememberUpdatedState(content)
+    return remember(key) { movableContentOf { at -> tracedDisposal(CloseChatTrace.TEARDOWN) { current(at) } } }
 }
 
 /**

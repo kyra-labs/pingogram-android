@@ -105,10 +105,20 @@ class ChatPaneDestroyedByAndroidTest {
         keepsPhoto(chat = ForumScript.TITLE, tab = ForumScript.TOPIC_NAME)
     }
 
-    /** Picks a photo in [chat], in its [tab] if not null, and finds it again after Android destroyed the activity. */
+    @Test
+    fun `turned on its side meanwhile, the phone shows it beside the list`() {
+        show(savedState = null)
+        keepsPhoto(comesBackIn = "w914dp-h411dp-land-xxhdpi")
+    }
+
+    /**
+     * Picks a photo in [chat], in its [tab] if not null, and finds it again after Android destroyed the activity, in
+     * a window of the qualifiers [comesBackIn] if not null.
+     */
     private fun keepsPhoto(
         chat: String = ADA_TITLE,
         tab: String? = null,
+        comesBackIn: String? = null,
     ) {
         open(chat)
         if (tab != null) click(hasText(tab) and hasClickAction())
@@ -117,7 +127,7 @@ class ChatPaneDestroyedByAndroidTest {
         val copies = copies()
         assertEquals("Copies: $copies", 1, copies.size)
 
-        destroyAndComeBack()
+        destroyAndComeBack(comesBackIn)
 
         await(photo)
         assertEquals(copies, copies())
@@ -147,13 +157,14 @@ class ChatPaneDestroyedByAndroidTest {
     }
 
     /** Android destroys the activity in the background, not finishing it, and the user opens the app again. */
-    private fun destroyAndComeBack() {
+    private fun destroyAndComeBack(window: String?) {
         val live = Bundle()
         activity.pause().stop().saveInstanceState(live)
         val savedState = live.parcelled()
         assertFalse(activity.get().isFinishing)
         activity.destroy()
         composeRule.waitForIdle()
+        window?.let(RuntimeEnvironment::setQualifiers)
         show(savedState)
     }
 

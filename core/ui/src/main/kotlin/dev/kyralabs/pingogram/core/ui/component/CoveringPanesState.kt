@@ -92,6 +92,9 @@ class CoveringPanesState(
      */
     internal val hasLeft: Boolean by derivedStateOf { teardownPending && !isCovering && progress.value == 0f }
 
+    /** Whether no cover shows, one waiting for its teardown included: the next [cover] brings in a new one. */
+    val isUncovered: Boolean get() = !isCovering && progress.value == 0f
+
     /** Brings the cover in over the layer below on [spec]. */
     suspend fun cover(spec: AnimationSpec<Float>) {
         // One that has left is disposed of, never shown again: it stopped as it left, and a new one starts afresh.

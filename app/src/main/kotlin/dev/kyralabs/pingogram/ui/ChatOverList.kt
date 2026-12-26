@@ -12,6 +12,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,7 +26,6 @@ import dev.kyralabs.pingogram.core.ui.component.CoveringPanes
 import dev.kyralabs.pingogram.core.ui.component.CoveringPanesState
 import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
 import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
-import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -65,8 +65,13 @@ internal class ChatOverList(
     var shownChatId by mutableStateOf(saved.value)
         private set
 
+    /** Changes as a chat opens after the last one was closed: that one's conversation is never shown again. */
+    var conversation by mutableIntStateOf(0)
+        private set
+
     /** Opens chat [chatId] over the list, in place of the one open; at once while the list waits, as none shows. */
     fun open(chatId: Long) {
+        if (panes.isUncovered) conversation++
         saved.value = chatId
         shownChatId = chatId
         val spec = if (listWaits) springs.value.instant else springs.value.enter
@@ -219,7 +224,7 @@ internal fun ChatOverListLayout(
         state = overList.panes,
         // Read here, so the list's arrival composes only this.
         below = { if (!overList.listWaits) Box(modifier, content = content) },
-        // Its disposal comes after the way back's last frame (CoveringPanes), traced to show which frame it lands in.
-        cover = { tracedDisposal(CloseChatTrace.TEARDOWN) { overList.shownChatId?.let { chat(it) } } },
+        // Its disposal comes after the way back's last frame (CoveringPanes).
+        cover = { overList.shownChatId?.let { chat(it) } },
     )
 }

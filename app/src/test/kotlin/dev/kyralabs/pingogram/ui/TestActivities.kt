@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.core.content.FileProvider
 import dagger.hilt.android.AndroidEntryPoint
 import org.junit.rules.ExternalResource
 import org.robolectric.RuntimeEnvironment
@@ -41,5 +42,16 @@ class ActivityRegistration(
 class NotificationsAllowed : ExternalResource() {
     override fun before() {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
+
+/**
+ * Lets `FileProvider` read its paths anew: it keeps those of each authority in a static cache, which outlives the
+ * test's application, and its own directories, in Robolectric's class loader.
+ */
+class ProviderPathsForgotten : ExternalResource() {
+    override fun before() {
+        val cache = FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }
+        (cache.get(null) as MutableMap<*, *>).clear()
     }
 }
