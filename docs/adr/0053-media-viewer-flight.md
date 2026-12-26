@@ -299,6 +299,14 @@ differences:
   size it shows at. Radii in pixels, which bubbles keep, would flatten a growing circle in the first quarter of the way.
 - **Its spring bounces more.** `profilePictureSpec()` is the default spatial spring with a damping of 0.7. The scrim
   and what fades with it stay on the effects springs.
+- **It takes a throw in every direction.** The finger's velocity splits: its part along the way home starts the
+  progress, as a message's does (decision 11), and the rest starts a second spring, an offset from 0 back to 0 on the
+  same spec, so the picture swings out in a bow.
+- **It never lands much smaller than its home.** The spring passes its end by a share of the way, and on a large window
+  the picture shrinks by many times a small home's size on that way. A throw is therefore limited by the ratio of the
+  two sizes, and the size stops at two thirds of the home's, while the place goes on with the spring.
+- **Its place stays empty until the flight rests.** A bubble draws its media again as soon as the flight reaches it; a
+  round picture that floats free would show double while it bounces.
 - **It passes under no message area** (decision 6). Its page can be open beside a conversation, whose message area would
   hide the picture as it leaves and lands.
 
