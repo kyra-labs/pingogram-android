@@ -153,7 +153,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   Picker, camera, file, location, contact, poll, checklist), voice record (hold), emoji & sticker panel,
   send-as (channels), silent send, schedule send, reply/edit strip, draft sync. One floating bar over the messages holds
   the strip, the attach menu, the field and all its buttons, with nothing behind it (owner decision 2026-12-24,
-  `docs/DESIGN_SYSTEM.md` §6 "Composer" and "Attach menu"). A picked photo can be cropped, turned, flipped and drawn on
+  `docs/DESIGN_SYSTEM.md` §6 "Composer" and "Attach menu"). While a finger holds the button to record, the button grows
+  and follows the voice, the bar shows the length and the live waveform, and "Slide to cancel" and the lock show above
+  the bar (owner decision 2026-12-24). A picked photo can be cropped, turned, flipped and drawn on
   before it is sent or posted to a story (owner decision 2026-12-20, `docs/adr/0054-photo-editor.md`).
   Text already typed becomes the caption of the photos, videos or files picked, and returns to the field if they are
   not sent; it is never lost, also after process death (owner decision 2026-12-24, §6 "Attach preview"). A caption
