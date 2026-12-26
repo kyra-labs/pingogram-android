@@ -32,7 +32,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -43,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
+import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
+import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
@@ -56,13 +57,13 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * (`REQUIREMENTS.md` FR-C5, `docs/DESIGN_SYSTEM.md` §6 Composer), as tall as they are: a dot in `error` that swells
  * with the voice and the length (`bodyLarge`, tabular figures).
  *
- * - **Held**: "Slide to cancel" toward the start, fading as the finger slides there ([drag]), and a lock that grows as
- *   it slides up.
- * - **Locked**: Delete (in `error`) at the start, the live waveform of the last seconds in `primary`, its newest bar
- *   at the end, and Pause or Resume at the end; paused, the dot and the waveform turn `onSurfaceVariant` and stand
- *   still. A round video message ([VoiceRecordingUiState.video]) adds "Flip camera" before Pause where the device has
- *   two cameras ([VideoNoteEvent.FlipCamera]); once it ended as the screen stopped, "Recording stopped" takes the
- *   waveform's place and nothing but Delete and the send button remain.
+ * - **Held**: the live waveform of the last seconds in `primary`, its newest bar at the end; where the finger can slide
+ *   shows above the bar ([HeldRecordingHints]).
+ * - **Locked**: Delete (in `error`) at the start, the same waveform, and Pause or Resume at the end; paused, the dot
+ *   and the waveform turn `onSurfaceVariant` and stand still. A round video message ([VoiceRecordingUiState.video])
+ *   adds "Flip camera" before Pause where the device has two cameras ([VideoNoteEvent.FlipCamera]); once it ended as
+ *   the screen stopped, "Recording stopped" takes the waveform's place and nothing but Delete and the send button
+ *   remain.
  *
  * Both crossfade on the motion scheme's effects springs. The level and the waveform are read in the draw phase, the
  * length once a second.
@@ -70,16 +71,18 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 @Composable
 internal fun RecordingBar(
     recording: VoiceRecordingUiState,
-    drag: RecordDrag,
     onEvent: (VoiceEvent) -> Unit,
     modifier: Modifier = Modifier,
     onVideoEvent: (VideoNoteEvent) -> Unit = {},
 ) {
-    StateCrossfade(
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
         targetState = recording.isLocked,
         modifier = modifier,
+        // Both are as large as the bar has room for. Animated, the size would lag behind as the send button grows, and
+        // the content slide with it.
+        transitionSpec = { effectsEnter(motion) togetherWith effectsExit(motion) using null },
         contentAlignment = Alignment.CenterStart,
-        clip = true,
         label = "recordingBar",
     ) { locked ->
         Row(
@@ -94,60 +97,21 @@ internal fun RecordingBar(
             if (locked) {
                 LockedContent(recording, onEvent, onVideoEvent)
             } else {
-                HeldContent(recording, drag)
+                HeldContent(recording)
             }
         }
     }
 }
 
-/** While held: the dot, the length, "Slide to cancel" and the lock. */
+/**
+ * While held: the dot, the length and the live waveform, which ends before the cookie the button grew into
+ * ([HeldCookie]). Where the finger can slide shows above the bar ([HeldRecordingHints]).
+ */
 @Composable
-private fun RowScope.HeldContent(
-    recording: VoiceRecordingUiState,
-    drag: RecordDrag,
-) {
-    val sizes = MaterialTheme.sizes
-    val layoutDirection = LocalLayoutDirection.current
+private fun RowScope.HeldContent(recording: VoiceRecordingUiState) {
     RecordingDot(recording)
     RecordingLength(recording.meter)
-    Row(
-        modifier =
-            Modifier
-                .weight(1f)
-                .graphicsLayer {
-                    val progress = (drag.towardStart / sizes.recordingCancelDistance.toPx()).coerceIn(0f, 1f)
-                    alpha = 1f - progress
-                    val shift = drag.towardStart / 2
-                    translationX = if (layoutDirection == LayoutDirection.Ltr) -shift else shift
-                },
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(UiR.drawable.ic_chevron_left),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(R.string.voice_slide_to_cancel),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-    Icon(
-        painter = painterResource(UiR.drawable.ic_lock_open),
-        contentDescription = stringResource(R.string.voice_slide_to_lock),
-        modifier =
-            Modifier.graphicsLayer {
-                val progress = (drag.up / sizes.recordingLockDistance.toPx()).coerceIn(0f, 1f)
-                val scale = 1f + progress * LOCK_GROWTH
-                scaleX = scale
-                scaleY = scale
-            },
-        tint = MaterialTheme.colorScheme.primary,
-    )
+    LiveWaveform(recording, Modifier.weight(1f).padding(end = MaterialTheme.spacing.small))
 }
 
 /**
@@ -319,6 +283,3 @@ private const val TABULAR_FIGURES = "tnum"
 /** The dot's scale in silence, and how much the loudest voice adds. */
 private const val DOT_REST = 0.7f
 private const val DOT_GROWTH = 0.6f
-
-/** How much the lock grows as the finger reaches the lock distance. */
-private const val LOCK_GROWTH = 0.4f

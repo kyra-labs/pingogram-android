@@ -7,24 +7,19 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
@@ -34,8 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -67,10 +62,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.kyralabs.pingogram.core.ui.theme.sizes
-import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
@@ -82,10 +75,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The composer's microphone in the send button's place while the field is empty (`docs/DESIGN_SYSTEM.md` §6
  * Composer): the bar's round button (`sizes.composerAction`, 48 dp) in `primary`, Pingogram's own waveform symbol on
- * it, which morphs into a wide pill while it records, its icon giving way to a [LinearWavyProgressIndicator] whose
- * waves rise and fall with the voice ([RecordingMeter.level]); locked, the pill sends. Switched to round video messages
- * ([RecordModeUiState.video], `docs/adr/0032-round-video-messages.md`), it shows a camera instead of the microphone and
- * records video with the same gestures.
+ * it, which grows into a cookie that swells with the voice while a finger holds it ([HeldCookie]); locked, it is a wide
+ * pill that sends. Switched to round video messages ([RecordModeUiState.video],
+ * `docs/adr/0032-round-video-messages.md`), it shows a camera instead of the microphone and records video with the same
+ * gestures.
  *
  * - **Tap to switch**: where the device has a camera ([RecordModeUiState.canSwitch]), a tap switches the button between
  *   voice and video ([VideoNoteEvent.SwitchMode], a segment tick), as Telegram's apps do, and its tooltip says what it
@@ -94,7 +87,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   press records at once.
  * - **Hold to record**: holding it starts recording ([VoiceEvent.Start]) with a long-press haptic, if the permissions
  *   are granted (the microphone, and the camera for video); else it asks for them ([VoiceEvent.PermissionNeeded],
- *   [VideoNoteEvent.PermissionNeeded]). The pill follows the finger toward the start ([drag]); past
+ *   [VideoNoteEvent.PermissionNeeded]). The button follows the finger toward the start ([drag]); past
  *   `recordingCancelDistance` the recording is cancelled ([VoiceEvent.Cancel]), past `recordingLockDistance` up it
  *   locks ([VoiceEvent.Lock]), both with the threshold haptic; releasing sends ([VoiceEvent.Send]) with a confirming
  *   haptic, or a rejecting one when it is too short to send. The gesture takes every touch of the press, so the
@@ -118,9 +111,11 @@ internal fun RecordButton(
     val actions = rememberRecordActions(recording, mode, onEvent, onVideoEvent) { scope.launch { tooltip.show() } }
     val diameter = MaterialTheme.sizes.composerAction
     val wide = IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)
+    val locked = recording?.isLocked == true
+    val held = recording != null && !locked
     val width =
         animateDpAsState(
-            targetValue = if (recording != null) wide.width else diameter,
+            targetValue = if (locked) wide.width else diameter,
             animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
             label = "recordButtonWidth",
         )
@@ -128,7 +123,8 @@ internal fun RecordButton(
     val video = recording?.let { it.video != null } ?: mode.video
     val input = recordInputOf(video, canSwitch = mode.canSwitch && recording == null)
     val idle = if (video) ButtonFace.Camera else ButtonFace.Mic
-    val face = recording?.let { if (it.isLocked) ButtonFace.Send else ButtonFace.Level } ?: idle
+    val cookie = rememberHeldCookie(held, recording?.meter)
+    val color = MaterialTheme.colorScheme.primary
     // Shown after a switch only: touch would show it on the long press that records.
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -143,17 +139,18 @@ internal fun RecordButton(
                 Modifier
                     .minimumInteractiveComponentSize()
                     .animatedWidth(width, diameter)
-                    .recordInput(input, drag, actions, isLocked = face == ButtonFace.Send),
-            // A pill while it records, the press morph only while it is the microphone or camera, or sends.
-            shapes = if (face == ButtonFace.Level) IconButtonShapes(shapes.shape, shapes.shape) else shapes,
+                    .recordInput(input, drag, actions, isLocked = locked)
+                    .drawBehind { cookie.draw(this, color) },
+            // Held, it keeps the round shape its cookie grew from.
+            shapes = if (held) IconButtonShapes(shapes.shape, shapes.shape) else shapes,
             colors = composerActionColors(),
         ) {
             Crossfade(
-                targetState = face,
+                targetState = if (locked) ButtonFace.Send else idle,
                 animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                 label = "recordButtonFace",
             ) {
-                RecordButtonFace(it, recording?.meter, video)
+                RecordButtonFace(it, video)
             }
         }
     }
@@ -178,19 +175,17 @@ private fun recordInputOf(
     )
 }
 
-/** What the record button shows: the microphone or the camera, the voice's level while held, or send while locked. */
+/** What the record button shows: the microphone or the camera, also while held, or send while locked. */
 private enum class ButtonFace {
     Mic,
     Camera,
-    Level,
     Send,
 }
 
-/** The voice symbol or the camera, the wavy level of the voice in [meter], or a [video] message's send. */
+/** The voice symbol or the camera, or a [video] message's send. */
 @Composable
 private fun RecordButtonFace(
     face: ButtonFace,
-    meter: RecordingMeter?,
     video: Boolean,
 ) {
     when (face) {
@@ -198,33 +193,10 @@ private fun RecordButtonFace(
             Icon(
                 painter =
                     painterResource(
-                        if (face ==
-                            ButtonFace.Camera
-                        ) {
-                            UiR.drawable.ic_videocam_filled
-                        } else {
-                            UiR.drawable.ic_waveform
-                        },
+                        if (face == ButtonFace.Camera) UiR.drawable.ic_videocam_filled else UiR.drawable.ic_waveform,
                     ),
                 contentDescription = null,
                 modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
-            )
-        }
-
-        ButtonFace.Level -> {
-            LinearWavyProgressIndicator(
-                progress = { 1f },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(MaterialTheme.sizes.waveformHeight)
-                        .padding(horizontal = MaterialTheme.spacing.small),
-                color = LocalContentColor.current,
-                trackColor = Color.Transparent,
-                stopSize = 0.dp,
-                amplitude = { meter?.level ?: 0f },
-                wavelength = WavyProgressIndicatorDefaults.LinearIndeterminateWavelength,
-                waveSpeed = WavyProgressIndicatorDefaults.LinearIndeterminateWavelength,
             )
         }
 

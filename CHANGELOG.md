@@ -25,6 +25,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A caption that's too long now says by how many characters before you send it.
 - Animated emoji statuses beside names play twice, then rest, instead of playing on and on, which saves battery. They
   play again when they come back on screen, when you open the list or the chat again and when the status changes.
+- While you hold the button to record a voice or video message, it grows and moves with your voice, and the message bar
+  shows the live waveform. "Slide to cancel" and the lock are now above the bar.
 - Topics in groups open faster: their messages start loading as you tap the topic, and come in one step instead of two.
 
 ### Fixed
