@@ -88,11 +88,11 @@ class ChatPaneTurnedRecordingTest : ChatPaneHarness() {
         composeRule.onNode(microphone).performTouchInput { down(center) }
         composeRule.mainClock.advanceTimeBy(HOLD_MILLIS)
         await(hasText(string(ChatR.string.voice_slide_to_cancel)))
-        composeRule.waitUntil("its file is there", TIMEOUT_MILLIS) {
-            composeRule.waitForIdle()
-            copies().size == 1
+        // Its time counts from when the recorder has started, off the main thread.
+        composeRule.waitUntil("it is $SECONDS seconds long", TIMEOUT_MILLIS) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(STEP_MILLIS))
+            shows(hasText("0:0$SECONDS"))
         }
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(SECONDS.toLong()))
     }
 
     private fun assertWaits() {
@@ -111,5 +111,6 @@ class ChatPaneTurnedRecordingTest : ChatPaneHarness() {
         /** Longer than a tap, which switches the button to video messages. */
         const val HOLD_MILLIS = 300L
         const val SECONDS = 2
+        const val STEP_MILLIS = 100L
     }
 }
