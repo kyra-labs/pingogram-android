@@ -32,6 +32,8 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.MessageUpload
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import java.util.Locale
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -90,13 +92,7 @@ internal fun MessageDocument(
             modifier = Modifier.weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
         ) {
-            Text(
-                text = document.fileName.ifBlank { stringResource(UiR.string.preview_file) },
-                color = colors.content,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-                style = MaterialTheme.typography.titleSmall.userContent,
-            )
+            DocumentName(document.fileName, colors)
             Text(
                 text =
                     if (state is FileState.Downloading) {
@@ -255,3 +251,20 @@ private val ArchiveExtensions = setOf("zip", "rar", "7z", "tar", "gz", "tgz", "b
 private val ImageExtensions = setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "svg", "tif", "tiff")
 private val AudioExtensions = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav")
 private val VideoExtensions = setOf("mp4", "m4v", "mkv", "mov", "webm", "avi", "3gp")
+
+/** The file's name, cut in its middle, behind the privacy screen's cover; without one the app's word, shown. */
+@Composable
+private fun DocumentName(
+    fileName: String,
+    colors: BubbleColors,
+) {
+    val style = MaterialTheme.typography.titleSmall.userContent
+    Text(
+        text = fileName.ifBlank { stringResource(UiR.string.preview_file) },
+        modifier = if (fileName.isBlank()) Modifier else Modifier.privacyCover(currentPrivacyCover(style)),
+        color = colors.content,
+        maxLines = 1,
+        overflow = TextOverflow.MiddleEllipsis,
+        style = style,
+    )
+}

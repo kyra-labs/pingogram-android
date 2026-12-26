@@ -11,6 +11,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
+  giveaway names. Voice messages and songs can still be played and paused while their words are hidden.
 - Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
   back. Before, the chat jumped to other lines or even other messages.
 - With large text, the search in a chat shows all of "Searching…", "No results" and "Try again", and more of the name of

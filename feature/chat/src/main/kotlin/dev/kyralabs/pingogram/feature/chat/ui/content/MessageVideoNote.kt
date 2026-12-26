@@ -45,6 +45,7 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.MessageTranscription
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.TranscribeButton
 
@@ -103,6 +104,8 @@ internal fun MessageVideoNote(
     val grown by remember(growth) { derivedStateOf { growth.value > 0f } }
     val fromRight = growsFromEnd != (LocalLayoutDirection.current == LayoutDirection.Rtl)
     val colors = MaterialTheme.colorScheme
+    // Behind the privacy screen neither the still nor the player's picture shows; it plays on, heard only.
+    val private = LocalPrivacyHidden.current
     Box(
         modifier.growingCircle(side, MaterialTheme.sizes.bubbleMaxWidth, playback.inPlayer || grown, growth, fromRight),
     ) {
@@ -122,10 +125,10 @@ internal fun MessageVideoNote(
             VideoThumbnail(
                 still = videoNote.still(),
                 displaySize = DpSize(side, side),
-                hidden = content.isSecret,
+                hidden = content.isSecret || private,
                 modifier = Modifier.matchParentSize(),
             )
-            if (playback.inPlayer) VideoNoteSurface(Modifier.matchParentSize())
+            if (playback.inPlayer && !private) VideoNoteSurface(Modifier.matchParentSize())
             VideoNoteOverlay(playback, duration, isViewed = content.isViewed, onChangeSpeed)
         }
         // The Transcribe button on the circle's top end, clear of the time at its bottom end (board 28c).
