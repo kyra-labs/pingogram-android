@@ -44,6 +44,10 @@ internal class ShownMessages(
     @Volatile
     private var newestId: Long? = null
 
+    /** The window ([ChatHistory.windowId]) those are from; null before there are any. */
+    @Volatile
+    private var windowId: Long? = null
+
     /** Loading the messages on screen again. */
     @Volatile
     private var reloading: Job? = null
@@ -64,6 +68,9 @@ internal class ShownMessages(
      * shows are gone from it, nothing until they are loaded again ([reload]), so they stay there. They load once the
      * screen is in sight ([onScreen]): before, TDLib would only unload them again. If that fails, "Try again", an end
      * coming near or the screen coming back tries again.
+     *
+     * The messages an opening or a jump loads reach the repository's history before the load returns, which is when
+     * their anchor is known: until both show in one state, the conversation keeps what it shows ([isAheadOfAnchor]).
      */
     fun following(
         histories: Flow<ChatHistory>,
@@ -76,10 +83,12 @@ internal class ShownMessages(
             combine(histories, state, onScreen) { live, _, isOnScreen -> live to isOnScreen }
                 .collect { (live, isOnScreen) ->
                     if (!isOnScreen || !live.isLoaded) follows = false
+                    if (isAheadOfAnchor(live)) return@collect
                     follows = follows || state.value.shown == null || live.holds(visible)
                     when {
                         follows -> {
                             newestId = live.messages.firstOrNull()?.id
+                            windowId = live.windowId
                             emit(live)
                         }
 
@@ -93,6 +102,17 @@ internal class ShownMessages(
                     }
                 }
         }.distinctUntilChanged { old, new -> old === new }
+
+    /**
+     * Whether [live] has other messages than the conversation shows while an opening or a jump loads some: likely
+     * those, without their anchor. From the state as it is now, which a combined one can be behind. Without such a load
+     * the conversation follows: the messages on screen loaded again, or another part of the app loaded the newest.
+     */
+    private fun isAheadOfAnchor(live: ChatHistory): Boolean {
+        val now = state.value
+        val followed = windowId ?: return false
+        return now.replacing.isNotEmpty() && live.windowId > maxOf(followed, now.shown?.snapshot?.windowId ?: 0)
+    }
 
     /** Loads the messages on screen again, unless they load already. */
     fun reload() {
