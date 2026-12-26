@@ -23,7 +23,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The files of a header's [photo] for tests, on the device or on their way ([small], [big]): Coil gets each as [draw]
- * paints it, at the side it asks for and never larger than the file (160 px and 640 px, as TDLib's).
+ * paints it, at the side it asks for ([asked]) and never larger than the file (160 px and 640 px, as TDLib's).
  */
 class HeaderPictures(
     private val draw: (fileId: Int, side: Int) -> Bitmap,
@@ -36,6 +36,9 @@ class HeaderPictures(
     /** The big file, as [small]. */
     val big = CompletableDeferred<Unit>()
 
+    /** The sides Coil asked for, in pixels, by file id. */
+    val asked = mutableMapOf<Int, Int?>()
+
     @OptIn(DelicateCoilApi::class)
     override fun before() =
         SingletonImageLoader.setUnsafe(
@@ -46,6 +49,7 @@ class HeaderPictures(
                     add(
                         Fetcher.Factory<TdlibFileImage> { data, options, _ ->
                             val side = (options.size.width as? Dimension.Pixels)?.px
+                            asked[data.fileId] = side
                             Fetcher { fetch(data.fileId, side) }
                         },
                     )

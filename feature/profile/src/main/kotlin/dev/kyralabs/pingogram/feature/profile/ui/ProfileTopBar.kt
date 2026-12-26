@@ -39,7 +39,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.component.HiddenTitle
 import dev.kyralabs.pingogram.core.ui.component.RoundBackButton
@@ -230,8 +229,8 @@ private fun ProfileTitle(
 }
 
 /**
- * The avatar at [MaterialTheme.sizes]' `avatarProfile`, clipped to the shape that morphs while [collapsing], with the
- * header's background emoji as a pattern beside it, where there is one ([rememberPatternInk]).
+ * The header's picture ([ProfileHeaderPicture]), cut to the shape that morphs while [collapsing], with the header's
+ * background emoji as a pattern beside it, where there is one ([rememberPatternInk]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -251,16 +250,7 @@ private fun ProfileAvatar(
         } else {
             Modifier
         }
-    Avatar(
-        photo = header.photo,
-        name = name,
-        id = header.userId,
-        size = size,
-        shape = header.avatarShape,
-        modifier = pattern.clip(shape),
-        placeholderIcon = header.placeholderIcon,
-        contentDescription = stringResource(R.string.profile_photo_description, name),
-    )
+    ProfileHeaderPicture(header, name, shape, pattern)
 }
 
 /**

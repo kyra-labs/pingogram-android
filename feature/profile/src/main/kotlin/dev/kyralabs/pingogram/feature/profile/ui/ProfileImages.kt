@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.profile.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,35 +46,57 @@ internal fun ProfileImage(
     Box(modifier.background(placeholderColor)) {
         if (fileId != null) {
             val alpha = remember(fileId) { Animatable(0f) }
-            val context = LocalPlatformContext.current
-            val request =
-                remember(context, fileId, sizePx) {
-                    ImageRequest
-                        .Builder(context)
-                        .data(TdlibFileImage(fileId))
-                        .size(sizePx.coerceAtLeast(1))
-                        .build()
-                }
-            val scope = rememberCoroutineScope()
-            val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-            AsyncImage(
-                model = request,
-                contentDescription = null,
+            FadingImage(
+                fileId = fileId,
+                sizePx = sizePx,
+                fade = alpha,
                 modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value },
-                contentScale = ContentScale.Crop,
                 colorFilter = colorFilter,
-                onSuccess = { state ->
-                    // Coil's own crossfade is a tween (DESIGN_SYSTEM.md §5), so the fade is ours.
-                    val loaded = state.result.dataSource
-                    if (loaded == DataSource.DISK || loaded == DataSource.NETWORK) {
-                        scope.launch { alpha.animateTo(1f, fadeIn) }
-                    } else {
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) { alpha.snapTo(1f) }
-                    }
-                },
             )
         }
     }
+}
+
+/**
+ * TDLib file [fileId] decoded by Coil at [sizePx] × [sizePx], cropped to a square. [fade], from 0, goes to 1 as it can
+ * show: on the motion scheme's default effects spring once it is loaded from disk, at once when Coil's memory cache
+ * has it. [modifier] draws the image that far in.
+ */
+@Composable
+internal fun FadingImage(
+    fileId: Int,
+    sizePx: Int,
+    fade: Animatable<Float, AnimationVector1D>,
+    modifier: Modifier = Modifier,
+    colorFilter: ColorFilter? = null,
+) {
+    val context = LocalPlatformContext.current
+    val request =
+        remember(context, fileId, sizePx) {
+            ImageRequest
+                .Builder(context)
+                .data(TdlibFileImage(fileId))
+                .size(sizePx.coerceAtLeast(1))
+                .build()
+        }
+    val scope = rememberCoroutineScope()
+    val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Crop,
+        colorFilter = colorFilter,
+        onSuccess = { state ->
+            // Coil's own crossfade is a tween (DESIGN_SYSTEM.md §5), so the fade is ours.
+            val loaded = state.result.dataSource
+            if (loaded == DataSource.DISK || loaded == DataSource.NETWORK) {
+                scope.launch { fade.animateTo(1f, fadeIn) }
+            } else {
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { fade.snapTo(1f) }
+            }
+        },
+    )
 }
 
 /**

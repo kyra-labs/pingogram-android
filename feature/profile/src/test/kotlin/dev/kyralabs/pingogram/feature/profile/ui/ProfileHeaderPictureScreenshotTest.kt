@@ -23,8 +23,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The header of a profile, a group's and a channel's page with a picture, cut to the chat's shape, in light and dark.
- * The picture is drawn here at the size each of its files has, so the photo's small one shows blurred.
+ * The header of a profile, a group's and a channel's page with a picture, in light and dark: the photo's big size,
+ * sharp and cut to the chat's shape. The picture is drawn here at the size each file has, so a small one shows blurred.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
