@@ -77,6 +77,7 @@ internal object SummaryPreviewData {
                     MessageAction.Forward,
                     MessageAction.Report,
                 ),
+            canCopyText = true,
         )
 
     private const val CHANNEL = -1_001_000_000_300L

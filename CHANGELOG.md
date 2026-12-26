@@ -26,6 +26,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
   back. Before, the chat jumped to other lines or even other messages.
 - Holding a message taller than the screen keeps the lines you were reading in place, and its menu is no longer cut off.
+- Text can no longer be selected and copied in chats, groups and channels that don't allow saving content.
 - With large text, the search in a chat shows all of "Searching…", "No results" and "Try again", and more of the name of
   the person whose messages you search, on a line of their own above the buttons.
 - The menu of a folder tab you hold opens right below the tab's place, instead of a little to the side.
