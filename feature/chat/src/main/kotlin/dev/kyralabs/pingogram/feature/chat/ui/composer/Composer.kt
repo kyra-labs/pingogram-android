@@ -281,10 +281,10 @@ internal fun ChatBottomBar(
                                     botKeyboard = botKeyboard,
                                     onPasteFiles = onPasteFiles,
                                     onKeyboardFiles = onKeyboardFiles,
-                                    top = {
+                                    top = { barShape ->
                                         BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
                                         LinkStripArea(shown.linkPreview, onRemoveLinkPreview)
-                                        AttachMenuArea(attachMenu, shown.attachOptions, onAttachPick)
+                                        AttachMenuArea(attachMenu, shown.attachOptions, onAttachPick, barShape)
                                     },
                                 )
                             }
@@ -372,7 +372,7 @@ private fun Composer(
     botKeyboard: BotKeyboardInput? = null,
     onPasteFiles: (uris: List<String>, isMedia: Boolean) -> Unit = { _, _ -> },
     onKeyboardFiles: (ChatEvent.KeyboardFiles) -> Unit = {},
-    top: @Composable ColumnScope.() -> Unit = {},
+    top: @Composable ColumnScope.(BarShape) -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     val edit = composer.bar as? ComposerBar.Edit

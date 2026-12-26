@@ -69,9 +69,9 @@ internal const val COMPOSER_BAR_TEST_TAG = "composer_bar"
 @Composable
 internal fun ComposerBarSurface(
     modifier: Modifier = Modifier,
+    shape: BarShape = rememberBarShape(),
     content: @Composable () -> Unit,
 ) {
-    val shape = rememberBarShape()
     val color = composerBarColor()
     Box(
         modifier =
@@ -108,19 +108,21 @@ internal fun UnclippedArea(content: @Composable () -> Unit) {
 /**
  * The composer's bar ([ComposerBarSurface]), 8 dp from the window's sides: at its [top] the strip of the message it
  * replies to or edits and the attach menu, over the row of its field and buttons ([content]), aligned to its bottom,
- * 8 dp apart and from the bar's edges. [above] lies over the messages above it.
+ * 8 dp apart and from the bar's edges. [above] lies over the messages above it. [top] gets the bar's shape, for what
+ * draws up to its edges ([clipToBarTop]).
  */
 @Composable
 internal fun ComposerBarWithTop(
-    top: @Composable ColumnScope.() -> Unit,
+    top: @Composable ColumnScope.(BarShape) -> Unit,
     above: @Composable BoxScope.() -> Unit,
     content: @Composable RowScope.() -> Unit,
 ) {
     val gap = MaterialTheme.spacing.small
+    val shape = rememberBarShape()
     Box {
-        ComposerBarSurface(Modifier.padding(gap)) {
+        ComposerBarSurface(Modifier.padding(gap), shape) {
             Column {
-                top()
+                top(shape)
                 Row(Modifier.fillMaxWidth().padding(gap), Arrangement.spacedBy(gap), Alignment.Bottom, content)
             }
         }
@@ -205,14 +207,18 @@ internal class BarShape(
         if (progress == null) progress = Animatable(if (isTaller) 1f else 0f)
     }
 
+    /** The corners' radius in pixels, as the progress is, for a bar of [size] or a part of it as wide. */
+    fun radius(
+        size: Size,
+        density: Density,
+    ): Float = lerp(oneLine.topStart.toPx(size, density), taller.topStart.toPx(size, density), progress?.value ?: 0f)
+
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        val start = oneLine.topStart.toPx(size, density)
-        val end = taller.topStart.toPx(size, density)
-        val radius = lerp(start, end, progress?.value ?: 0f).coerceIn(0f, size.minDimension / 2)
+        val radius = radius(size, density).coerceIn(0f, size.minDimension / 2)
         return Outline.Rounded(RoundRect(size.toRect(), CornerRadius(radius)))
     }
 }

@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
@@ -33,7 +34,8 @@ import org.robolectric.annotation.Config
  * 360 dp wide, with all seven options: alone, and where the bar is fullest, under the strip of a reply in a group with
  * a bot, sending as a channel. Each in light, dark, AMOLED, high contrast, right to left, at 200% font, where the
  * options scroll, and over a wallpaper that colors the chat, light and dark; alone also in landscape and in half a
- * split screen, under the top bar.
+ * split screen, under the top bar, and in landscape at 200% font scrolled to the end, where the fade at the top edge
+ * keeps to the bar's round corners.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = SMALL_PHONE)
@@ -85,11 +87,26 @@ class AttachMenuScreenshotTest(
         capture(ScreenshotVariant.Light, "splitScreen")
     }
 
+    @Test
+    @Config(qualifiers = LANDSCAPE, fontScale = FONT_SCALE_200)
+    fun landscapeScrolled() {
+        assumeTrue(bar == ALONE)
+        capture(ScreenshotVariant.Light, "landscapeScrolled", WARM_FILL, scrollTo = "Checklist")
+    }
+
+    @Test
+    @Config(qualifiers = LANDSCAPE, fontScale = FONT_SCALE_200)
+    fun landscapeScrolledDark() {
+        assumeTrue(bar == ALONE)
+        capture(ScreenshotVariant.Dark, "landscapeScrolledDark", WARM_FILL, scrollTo = "Checklist")
+    }
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         variant: ScreenshotVariant,
         name: String = variant.goldenName,
         wallpaper: Wallpaper? = null,
+        scrollTo: String? = null,
     ) {
         composeRule.setContent {
             ScreenshotTheme(variant) {
@@ -98,6 +115,8 @@ class AttachMenuScreenshotTest(
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Attach").performClick()
+        composeRule.waitForIdle()
+        scrollTo?.let { composeRule.onNodeWithContentDescription(it).performScrollTo() }
         composeRule.waitForIdle()
         captureScreenRoboImage(goldenPath(javaClass, "$bar.$name"))
     }
