@@ -611,8 +611,7 @@ private fun MessageList(
                     ChatItemRow(item, transfers, playback, bubbleResources, onEvent, checks = checks)
                 }
             }
-            val secretTitle = parts.secretTitle
-            if (secretTitle != null && content.reachedStart) secretIntro(secretTitle)
+            if (content.reachedStart) parts.secretTitle?.let { secretIntro(it) }
             if (content.isLoadingOlder || content.olderError != null) {
                 pagesState(OLDER_KEY, content.isLoadingOlder, content.olderError, R.string.chat_older_error, onEvent)
             }
