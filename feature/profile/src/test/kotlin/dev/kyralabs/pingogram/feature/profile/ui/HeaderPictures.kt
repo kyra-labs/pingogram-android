@@ -1,0 +1,81 @@
+package dev.kyralabs.pingogram.feature.profile.ui
+
+import android.graphics.Bitmap
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.asImage
+import coil3.decode.DataSource
+import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.request.allowHardware
+import coil3.serviceLoaderEnabled
+import coil3.size.Dimension
+import dev.kyralabs.pingogram.core.domain.model.FileRef
+import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
+import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
+import dev.kyralabs.pingogram.core.ui.image.TdlibFileImageKeyer
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import org.junit.rules.ExternalResource
+import org.robolectric.RuntimeEnvironment
+import kotlin.coroutines.EmptyCoroutineContext
+
+/**
+ * The files of a header's [photo] for tests, on the device or on their way ([small], [big]): Coil gets each as [draw]
+ * paints it, at the side it asks for and never larger than the file (160 px and 640 px, as TDLib's).
+ */
+class HeaderPictures(
+    private val draw: (fileId: Int, side: Int) -> Bitmap,
+) : ExternalResource() {
+    val photo = ProfilePhoto(small = FileRef(SMALL, 0), big = FileRef(BIG, 0), minithumbnail = null)
+
+    /** The small file: here once completed, refused if it completes with an error. */
+    val small = CompletableDeferred<Unit>()
+
+    /** The big file, as [small]. */
+    val big = CompletableDeferred<Unit>()
+
+    @OptIn(DelicateCoilApi::class)
+    override fun before() =
+        SingletonImageLoader.setUnsafe(
+            ImageLoader
+                .Builder(RuntimeEnvironment.getApplication())
+                .components {
+                    add(TdlibFileImageKeyer())
+                    add(
+                        Fetcher.Factory<TdlibFileImage> { data, options, _ ->
+                            val side = (options.size.width as? Dimension.Pixels)?.px
+                            Fetcher { fetch(data.fileId, side) }
+                        },
+                    )
+                }.allowHardware(false)
+                // Loads run where the caller is, on the main looper the compose rule idles.
+                .coroutineContext(Dispatchers.Main.immediate)
+                .interceptorCoroutineContext(EmptyCoroutineContext)
+                .fetcherCoroutineContext(EmptyCoroutineContext)
+                .decoderCoroutineContext(EmptyCoroutineContext)
+                .serviceLoaderEnabled(false)
+                .build(),
+        )
+
+    @OptIn(DelicateCoilApi::class)
+    override fun after() = SingletonImageLoader.reset()
+
+    private suspend fun fetch(
+        fileId: Int,
+        side: Int?,
+    ): ImageFetchResult {
+        val (file, own) = if (fileId == BIG) big to BIG_SIDE else small to SMALL_SIDE
+        file.await()
+        val picture = draw(fileId, minOf(own, side ?: own))
+        return ImageFetchResult(picture.asImage(), isSampled = picture.width < own, DataSource.DISK)
+    }
+
+    companion object {
+        const val SMALL = 1
+        const val BIG = 2
+        private const val SMALL_SIDE = 160
+        private const val BIG_SIDE = 640
+    }
+}
