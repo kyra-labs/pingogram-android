@@ -89,7 +89,7 @@ internal fun ReplyQuoteBlock(
         }
         // The quoted words are the message's: the privacy screen hides them with it (REQUIREMENTS.md FR-X25).
         Row(
-            modifier = Modifier.privacyCover(currentPrivacyCover()),
+            modifier = Modifier.privacyCover(currentPrivacyCover(MaterialTheme.typography.bodyMedium)),
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -124,7 +124,9 @@ internal fun BubbleLinkPreview(
 ) {
     val url = preview.url
     val onOpen = remember(url, onLinkClick) { url.takeIf { it.isNotBlank() }?.let { { onLinkClick.open(it) } } }
-    Box(Modifier.privacyCover(currentPrivacyCover())) { LinkPreviewBlock(preview, colors, onOpen) }
+    Box(Modifier.privacyCover(currentPrivacyCover(MaterialTheme.typography.titleSmall))) {
+        LinkPreviewBlock(preview, colors, onOpen)
+    }
 }
 
 /**

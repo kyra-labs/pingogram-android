@@ -45,6 +45,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.largestPhotoSize
 import dev.kyralabs.pingogram.feature.chat.ui.content.mediaBox
 import dev.kyralabs.pingogram.feature.chat.ui.content.mediaDisplaySize
 import dev.kyralabs.pingogram.feature.chat.ui.content.still
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import kotlinx.collections.immutable.ImmutableList
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -53,7 +56,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * that width (within `mediaMinSize` and `mediaMaxHeight`, [mediaBox]), cropped to fill it where those limit it,
  * with `medium` corners; its caption below it. Photos load the smallest size that covers the box, dimmed in dark
  * theme as all media in the conversation (`docs/DESIGN_SYSTEM.md` §10), and follow the automatic download rules;
- * videos and GIFs show their still with the play or GIF badge. Spoilers show only the blurred minithumbnail.
+ * videos and GIFs show their still with the play or GIF badge. Spoilers show only the blurred minithumbnail, and so
+ * does all of it behind the privacy screen ([LocalPrivacyHidden]).
  *
  * A tap opens the media viewer at it ([ChatEvent.OpenMedia] with its [richMediaId]), which pages through the message's
  * media; it grows into the viewer and shrinks back ([sharedMediaBounds], by that id). A photo that links somewhere
@@ -69,6 +73,7 @@ internal fun RichMedia(
     val id = richMediaId(scope.messageId, block.index)
     val url = (block as? RichBlock.Photo)?.url?.takeIf { it.isNotBlank() }
     val onEvent = scope.onEvent
+    val private = LocalPrivacyHidden.current
     val open =
         remember(id, url, onEvent, uriHandler) {
             { if (url != null) uriHandler.openUri(url) else onEvent(ChatEvent.OpenMedia(id)) }
@@ -85,11 +90,11 @@ internal fun RichMedia(
             }
 
             is RichBlock.Video -> {
-                RichVideoStill(block.video.still(), block.hasSpoiler, isGif = false, frame)
+                RichVideoStill(block.video.still(), block.hasSpoiler || private, isGif = false, frame)
             }
 
             is RichBlock.Animation -> {
-                RichVideoStill(block.animation.still(), block.hasSpoiler, isGif = true, frame)
+                RichVideoStill(block.animation.still(), block.hasSpoiler || private, isGif = true, frame)
             }
         }
         RichCaptionText(block.caption, scope)
@@ -115,7 +120,7 @@ private fun RichPhoto(
     PhotoImage(
         photo = block.photo,
         displaySize = size ?: DpSize.Zero,
-        hidden = block.hasSpoiler || size == null,
+        hidden = block.hasSpoiler || size == null || LocalPrivacyHidden.current,
         modifier =
             modifier
                 .mediaBox(
@@ -196,7 +201,7 @@ internal fun RichButtonRow(block: RichBlock.ButtonRow) {
     val iconSize = MaterialTheme.sizes.inlineIcon
     val uriHandler = rememberAppUriHandler()
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().privacyCover(currentPrivacyCover(MaterialTheme.typography.labelLarge)),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
     ) {
         block.buttons.forEach { button ->

@@ -21,6 +21,8 @@ import dev.kyralabs.pingogram.core.ui.text.textBlocks
 import dev.kyralabs.pingogram.core.ui.text.toAnnotatedString
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import java.util.IdentityHashMap
 
 /**
@@ -111,8 +113,8 @@ internal fun RichText(
 ) {
     val annotated = scope.texts.of(text)
     // As wide as the block, so a one-line text aligns as a wrapped one does.
-    val filled = modifier.fillMaxWidth()
     val textStyle = style.userContent.let { if (textAlign != null) it.copy(textAlign = textAlign) else it }
+    val filled = modifier.fillMaxWidth().privacyCover(currentPrivacyCover(textStyle))
     if (annotated.hasTextBlocks()) {
         val blocks = remember { TextBlocksLayout() }
         Text(
