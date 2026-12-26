@@ -34,8 +34,8 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 /**
  * The folder tabs as a floating bar over the top of the chat list's sheet, or its bottom while [atBottom]
  * (`docs/DESIGN_SYSTEM.md` §13.3; owner decision 2026-11-13): [FolderTabs], inset `spacing.small` from the sheet's
- * sides and that edge, start-aligned in the rows' width ([MaterialTheme.sizes]' `contentMaxWidth`, centred like them
- * on wide windows). It stays where it is while the lists scroll and slide under it.
+ * sides and that edge, as wide as the rows allow ([MaterialTheme.sizes]' `contentMaxWidth`, centred like them on wide
+ * windows; owner decision 2026-12-26). It stays where it is while the lists scroll and slide under it.
  *
  * It must come before the lists in its parent: measured first, it tells [space] how much room the lists leave at that
  * edge (its inset and its height), which they read in the same layout pass ([FolderBarSpace.padding]); drawn above

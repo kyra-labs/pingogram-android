@@ -91,7 +91,7 @@ class ChatListMenusTest {
     }
 
     @Test
-    fun `with the Edit folders button turned off the row ends at the tabs, and their menus keep Edit folders`() {
+    fun `with the Edit folders button turned off the tabs have the whole bar, and their menus keep Edit folders`() {
         setScreen(ChatListPreviewData.contentWithFolders, canEditFolders = true, editFoldersButton = false)
 
         composeRule.onNodeWithContentDescription(string(R.string.chat_list_edit_folders)).assertDoesNotExist()
