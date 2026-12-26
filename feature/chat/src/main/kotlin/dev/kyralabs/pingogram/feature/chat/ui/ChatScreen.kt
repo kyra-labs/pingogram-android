@@ -592,6 +592,7 @@ private fun MessageList(
                     .tracedMeasure(OpenChatTrace.MESSAGES_MEASURE)
                     .fillMaxSize()
                     .then(if (changes != null) Modifier.holdPlace(changes, entryIndex) else Modifier)
+                    .keepPlaceAtNewWidth(listState, entryIndex)
                     .anchorPlacement(jumpState, listState, listPadding, spacing.extraExtraLarge, content.loadId)
                     .hideUntilAnchored(content.anchor, content.items, jumpState)
                     .testTag(MESSAGE_LIST_TEST_TAG),

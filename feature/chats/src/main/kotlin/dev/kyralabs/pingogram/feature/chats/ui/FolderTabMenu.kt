@@ -131,8 +131,8 @@ internal fun Modifier.folderTabMenuContainer(state: FolderTabMenuState): Modifie
 
 /**
  * The open menu of [tabs] in [state], if any: an expressive [DropdownMenuPopup] below its tab, one group of the tab's
- * [FolderTabAction]s with their icons. Choosing one closes the menu and calls [onAction] with the tab. Placed in the
- * tabs' container over the open tab ([FolderTabMenuState.anchors]).
+ * [FolderTabAction]s with their icons. Choosing one closes the menu and calls [onAction] with the tab. Placed over the
+ * open tab ([FolderTabMenuState.anchors]) from the top left of the tabs' container, where [modifier] must align it.
  */
 @Composable
 internal fun FolderTabMenuAnchor(
@@ -140,11 +140,12 @@ internal fun FolderTabMenuAnchor(
     tabs: ImmutableList<FolderTab>,
     canEditFolders: Boolean,
     onAction: (FolderTab, FolderTabAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val index = state.openIndex ?: return
     val tab = tabs.getOrNull(index) ?: return
     val actions = tab.actions(canEditFolders)
-    Box(Modifier.overTab(state, index)) {
+    Box(modifier.overTab(state, index)) {
         DropdownMenuPopup(expanded = actions.isNotEmpty(), onDismissRequest = { state.openIndex = null }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 1)) {
                 actions.forEachIndexed { position, action ->
