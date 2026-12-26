@@ -591,6 +591,7 @@ private fun MessageList(
                 modifier
                     .tracedMeasure(OpenChatTrace.MESSAGES_MEASURE)
                     .fillMaxSize()
+                    .reportTouches(rememberListTouches(content.isPreview, listState, onEvent))
                     .then(if (changes != null) Modifier.holdPlace(changes, entryIndex) else Modifier)
                     .anchorPlacement(jumpState, listState, listPadding, spacing.extraExtraLarge, content.loadId)
                     .hideUntilAnchored(content.anchor, content.items, jumpState)
@@ -625,7 +626,7 @@ private fun MessageList(
         listState = listState,
     )
     KeepPlaceOnReactions(content.items, listState)
-    ReportVisibleMessages(content.items, listState, onEvent)
+    ReportVisibleMessages(content.items, listState, jumpState, onEvent)
     ReportListPlace(content, listState, jumpState, leadingEntries, onEvent)
     ReportListDrags(listState, onEvent)
     ReportSponsoredViews(content.items, listState, onEvent)

@@ -57,11 +57,19 @@ sealed interface ChatEvent {
 
     /**
      * The messages the list shows now, wholly or in part, by id (every item of an album); reported whenever that
-     * changes, and empty when the list leaves the screen. They go to TDLib as viewed, which reads them.
+     * changes, and empty when the list leaves the screen. They go to TDLib as viewed, which reads them. [loadId] is
+     * the last load in what the list laid out, as for [NearOldestChanged].
      */
     data class MessagesVisible(
         val messageIds: Set<Long>,
+        val loadId: Long = 0,
     ) : ChatEvent
+
+    /**
+     * The user touched the list, selected a message, opened the keyboard or moved TalkBack's focus into the list while
+     * its messages only stand in for those the conversation opens at ([ChatContent.Content.isPreview]): it stays there.
+     */
+    data object ListTouched : ListEvent
 
     /** The list came to rest at [place], or leaves the screen there: where the conversation opens again. */
     data class Rested(

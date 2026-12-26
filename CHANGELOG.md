@@ -30,6 +30,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   shows the live waveform. "Slide to cancel" and the lock are now above the bar.
 - Topics in groups open faster: their messages start loading as you tap the topic, and come in one step instead of two.
   Messages that are already on your phone show at once, without waiting for the connection.
+- When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
+  meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
+  read before that.
 
 ### Fixed
 

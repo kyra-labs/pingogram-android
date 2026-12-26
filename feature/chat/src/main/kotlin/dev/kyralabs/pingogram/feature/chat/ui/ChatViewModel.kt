@@ -1182,6 +1182,7 @@ class ChatViewModel internal constructor(
                 translation.start()
                 summaries.start()
                 giveaways.restore()
+                window.preview.followWriting(composer.text, viewModelScope)
                 window.open()
                 sponsored.start(foundChat, userRepository.users)
             }
@@ -1202,7 +1203,7 @@ class ChatViewModel internal constructor(
             ChatEvent.ShowNewest -> window.showNewest()
             ChatEvent.JumpToMention -> headerActions.jumpToMention()
             is ChatEvent.SetMuted -> headerActions.setMuted(event.isMuted)
-            is ChatEvent.MessagesVisible -> onMessagesVisible(event.messageIds)
+            is ChatEvent.MessagesVisible -> onMessagesVisible(event.messageIds, event.loadId)
             is ChatEvent.OpenReply -> window.showMessage(event.messageId)
             is ChatEvent.KeywordMatchShown -> keywordShown.value = event.match
             is ChatEvent.OpenThread -> thread.open(event.messageId)
@@ -1224,7 +1225,7 @@ class ChatViewModel internal constructor(
             is ChatEvent.PlayPause -> playback.playPause(event.messageId)
             is ChatEvent.Seek -> playback.seek(event.messageId, event.fraction)
             is ChatEvent.Send -> composer.send(event.options)
-            is ChatEvent.ComposerFocusChanged -> composer.setFocused(event.isFocused)
+            is ChatEvent.ComposerFocusChanged -> onComposerFocusChanged(event.isFocused)
             ChatEvent.CancelReply -> composer.cancelReply()
             ChatEvent.CancelEdit -> composer.cancelEdit()
             is SponsoredEvent -> sponsored.onEvent(event)
@@ -1283,6 +1284,11 @@ class ChatViewModel internal constructor(
         }
     }
 
+    private fun onComposerFocusChanged(isFocused: Boolean) {
+        composer.setFocused(isFocused)
+        if (isFocused) window.preview.onTouched()
+    }
+
     /**
      * The messages the list shows go to TDLib as viewed, move the pinned messages bar (`ChatPinnedMessages`), are
      * translated while the chat's translation is on (`ChatTranslation`) and have their custom emoji loaded
@@ -1290,14 +1296,17 @@ class ChatViewModel internal constructor(
      * newest of them is where the conversation opens again, after process death or later in this process
      * ([ChatPlaces.Place.shown]), and what stays on screen if the history goes from memory ([ShownMessages]).
      */
-    private fun onMessagesVisible(messageIds: Set<Long>) {
+    private fun onMessagesVisible(
+        messageIds: Set<Long>,
+        loadId: Long,
+    ) {
         shownMessages.value = messageIds
-        views.setVisible(messageIds)
+        if (window.state.value.countsAsRead(loadId)) views.setVisible(messageIds)
         pinned.setVisible(messageIds)
         translation.setVisible(messageIds)
         transcripts?.onVisible(messageIds)
         window.messages.onVisible(messageIds)
-        messageIds.maxOrNull()?.let(window.place::shown)
+        messageIds.maxOrNull()?.takeIf { window.state.value.isPlaceOfUser(loadId) }?.let(window.place::shown)
         val messages =
             history.replayCache
                 .firstOrNull()
@@ -1371,7 +1380,7 @@ internal fun ChatItemMapper.content(
                         chat = chat,
                         messages = messages.state,
                         people = people,
-                        unreadAfterId = unreadAfterId,
+                        unreadAfterId = unreadAfterId.takeIf { load.reachesUnread(it, history) } ?: NO_UNREAD_DIVIDER,
                         today = now.atZone(formatter.zone).toLocalDate(),
                         timeFormatter = formatter,
                         now = now,
@@ -1380,13 +1389,14 @@ internal fun ChatItemMapper.content(
             ChatContent.Content(
                 items = items,
                 reachedStart = history.reachedStart,
-                isLoadingOlder = load.isLoading || load.isFindingMessage,
+                isLoadingOlder = load.isLoadingOlder,
                 olderError = error,
                 reachedEnd = history.reachedEnd,
                 isLoadingNewer = load.isLoadingNewer || load.isFindingNewest,
                 newerError = load.newerError,
                 anchor = shown.anchor,
                 loadId = history.loadId,
+                isPreview = load.preview == Preview.Untouched,
             )
         }
 
