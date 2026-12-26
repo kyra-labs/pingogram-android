@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -42,6 +43,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +60,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
@@ -92,6 +95,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   locks ([VoiceEvent.Lock]), both with the threshold haptic; releasing sends ([VoiceEvent.Send]) with a confirming
  *   haptic, or a rejecting one when it is too short to send. The gesture takes every touch of the press, so the
  *   button's own click never fires for it.
+ * - **Touch taken away**: the button sits where the back swipe starts, and the phone may turn under the finger. A touch
+ *   that ends without the finger lifting is no tap. A hold locks where the recording is long enough to send
+ *   ([ChatRecorder.MIN_DURATION_MILLIS]); a shorter one is cancelled, with no hint, as nobody may have asked for it.
  * - **Without touch** (a screen reader, a keyboard), activating it records locked at once: holding is a touch gesture.
  *   Screen readers hear "Record voice message" or "Record video message", and switch through a custom action.
  * - **Locked**: the pill is the send button.
@@ -228,6 +234,10 @@ private class RecordActions(
     val isRecording: Boolean get() = recording.value != null
     val isLocked: Boolean get() = recording.value?.isLocked == true
 
+    /** Whether the recording is long enough to be sent. */
+    private val isLongEnough: Boolean
+        get() = (recording.value?.meter?.elapsedMillis ?: 0L) >= ChatRecorder.MIN_DURATION_MILLIS
+
     /** Whether a tap switches between voice and video: the device has a camera, and nothing records. */
     val canSwitch: Boolean get() = mode.value.canSwitch && !isRecording
 
@@ -271,12 +281,17 @@ private class RecordActions(
 
     fun release() {
         // A video message that reached its limit was sent already: nothing to confirm.
-        recording.value?.let { current ->
-            val longEnough = current.meter.elapsedMillis >= ChatRecorder.MIN_DURATION_MILLIS
-            haptics.performHapticFeedback(if (longEnough) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+        if (isRecording) {
+            haptics.performHapticFeedback(if (isLongEnough) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
         }
         onEvent.value(VoiceEvent.Send)
     }
+
+    /**
+     * The finger is gone without having been lifted: a recording long enough to send goes on without it, for the user
+     * to end. A shorter one ends: it may be a back swipe's, which nobody meant to record.
+     */
+    fun loseHold() = onEvent.value(if (isLongEnough) VoiceEvent.Lock else VoiceEvent.Cancel)
 
     /** The button's click: sends a locked recording; nothing otherwise (holding records). */
     fun sendLocked() {
@@ -368,11 +383,10 @@ private fun Modifier.recordInput(
 }
 
 /**
- * The hold gesture: a press that [RecordActions.press] accepts records until it is released (send), slides
- * `cancelDistance` toward the start (cancel) or `lockDistance` up (lock); after a cancel or a lock the rest of the
- * press does nothing. Where a tap switches between voice and video ([RecordActions.canSwitch]), a press released
- * within [HOLD_TO_RECORD_MILLIS] is that tap, and only a longer one records. It takes every change of the press in
- * the initial pass, before the button's click sees it. While locked, presses go to the button.
+ * The hold gesture: a press that [RecordActions.press] accepts records while it is held ([followHold]). Where a tap
+ * switches between voice and video ([RecordActions.canSwitch]), a press released within [HOLD_TO_RECORD_MILLIS] is
+ * that tap, and only a longer one records. It takes every change of the press in the initial pass, before the
+ * button's click sees it. While locked, presses go to the button.
  */
 private fun Modifier.recordGesture(
     input: RecordInput,
@@ -380,43 +394,72 @@ private fun Modifier.recordGesture(
     actions: RecordActions,
 ): Modifier =
     pointerInput(input.layoutDirection, input.cancelDistance, input.lockDistance) {
-        val cancelPx = input.cancelDistance.toPx()
-        val lockPx = input.lockDistance.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (actions.isLocked) return@awaitEachGesture
             down.consume()
-            if (actions.canSwitch && releasedWithin(down.id, HOLD_TO_RECORD_MILLIS)) {
-                actions.switch()
-                return@awaitEachGesture
-            }
-            var active = actions.press()
-            do {
-                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-                change?.consume()
-                val pressed = change?.pressed == true
-                if (active && !pressed) {
-                    actions.release()
-                } else if (active && change != null) {
-                    val dx = change.position.x - down.position.x
-                    drag.towardStart = (if (input.layoutDirection == LayoutDirection.Ltr) -dx else dx).coerceAtLeast(0f)
-                    drag.up = (down.position.y - change.position.y).coerceAtLeast(0f)
-                    val threshold =
-                        when {
-                            drag.towardStart > cancelPx -> VoiceEvent.Cancel
-                            drag.up > lockPx -> VoiceEvent.Lock
-                            else -> null
-                        }
-                    if (threshold != null) {
-                        active = false
-                        drag.reset()
-                        actions.threshold(threshold)
-                    }
+            when (if (actions.canSwitch) endWithin(down.id, HOLD_TO_RECORD_MILLIS) else null) {
+                PressEnd.Lifted -> {
+                    actions.switch()
                 }
-            } while (pressed)
-            drag.reset()
+
+                PressEnd.Taken -> {}
+
+                null -> {
+                    followHold(down, input, drag, actions)
+                }
+            }
         }
     }
+
+/**
+ * Records from the press [down] until the finger lifts (send), slides `cancelDistance` toward the start (cancel) or
+ * `lockDistance` up (lock); after a cancel or a lock the rest of the press does nothing. Only a lifted finger sends:
+ * where the system took the touch, or the button left its place under the finger, [RecordActions.loseHold] decides.
+ */
+private suspend fun AwaitPointerEventScope.followHold(
+    down: PointerInputChange,
+    input: RecordInput,
+    drag: RecordDrag,
+    actions: RecordActions,
+) {
+    var active = actions.press()
+    try {
+        do {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+            val end = PressEnd.of(change)
+            change?.consume()
+            val held = change?.takeIf { end == null }
+            val threshold = held?.takeIf { active }?.let { slide(it.position - down.position, input, drag) }
+            if (active && end == PressEnd.Lifted) {
+                active = false
+                actions.release()
+            } else if (threshold != null) {
+                active = false
+                drag.reset()
+                actions.threshold(threshold)
+            }
+        } while (end == null)
+    } finally {
+        drag.reset()
+        if (active) actions.loseHold()
+    }
+}
+
+/** Has [drag] follow a finger that is [by] from where it went down, and says what it slid far enough for, if so. */
+private fun Density.slide(
+    by: Offset,
+    input: RecordInput,
+    drag: RecordDrag,
+): VoiceEvent? {
+    drag.towardStart = (if (input.layoutDirection == LayoutDirection.Ltr) -by.x else by.x).coerceAtLeast(0f)
+    drag.up = (-by.y).coerceAtLeast(0f)
+    return when {
+        drag.towardStart > input.cancelDistance.toPx() -> VoiceEvent.Cancel
+        drag.up > input.lockDistance.toPx() -> VoiceEvent.Lock
+        else -> null
+    }
+}
 
 /** [width] (animated) by [height], read in the layout phase so the animation only lays the button out again. */
 private fun Modifier.animatedWidth(

@@ -65,7 +65,6 @@ import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.transition.FullBleedShape
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
-import dev.kyralabs.pingogram.feature.chat.navigation.ChatPane
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListPane
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatRowFocus
@@ -101,7 +100,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   opens what it links to in the pane itself (another profile, the members), a chat in the detail pane, media in the
  *   viewer, and the contact editor ([onEditContact]) above the layout.
  * - **Resizing** keeps the open chat ([HandOverOnResize]): narrower, the conversation the detail pane showed covers
- *   the list ([ChatOverList]); wider, the conversation over the list moves to the detail pane. A page in the extra
+ *   the list ([ChatOverList]); wider, the conversation over the list moves to the detail pane. It is the same one, with
+ *   all it holds ([rememberPaneConversation]): what was picked or recorded, a topic opened in it. A page in the extra
  *   pane stays in the navigator: narrower, the most recent panes show, as pushed, the floating navigation bar steps
  *   aside and the top bars' back buttons return. The history and the chat over the list are saved, so both survive
  *   rotation, process death and switching tabs.
@@ -188,38 +188,47 @@ internal fun ChatsListDetail(
         rememberPaneOpener(navigator, scope, twoPanes, threePanes = partitions > 2) {
             PaneCallbacks(onOpenChat, onOpenProfile, onOpenChatInfo, onOpenTopic, overList::open)
         }
-    HandOverOnResize(twoPanes, overList, opener)
+    // What was last shown keeps its pane while the pane leaves, so it does not turn empty as it slides out.
+    var lastChatId by remember { mutableStateOf<Long?>(null) }
+    var lastExtra by remember { mutableStateOf<ChatsPaneContent?>(null) }
+    HandOverOnResize(twoPanes, overList, opener, onCovered = { lastChatId = null })
     ShowChatEffect(chatToShow, opener, onChatShown)
     val tapChat = rememberChatTap(prefetch, scope, twoPanes, opener)
     // The chat a row last said is the user's own Saved Messages: its conversation need not find out what it is.
     var savedMessagesChat by remember { mutableStateOf<Long?>(null) }
-    // What was last shown keeps its pane while the pane leaves, so it does not turn empty as it slides out.
-    var lastChatId by remember { mutableStateOf<Long?>(null) }
-    var lastExtra by remember { mutableStateOf<ChatsPaneContent?>(null) }
     SideEffect {
         if (shownChatId != null) lastChatId = shownChatId
         if (shownExtra != null) lastExtra = shownExtra
     }
     val paneExpansionState = rememberPaneExpansionState(keyProvider = value, anchors = ListPaneExpansionAnchors)
     val extraWidth = rememberExtraPaneWidth()
+    val conversation = rememberPaneConversation()
+    val links =
+        PaneConversationArgs.Links(
+            onOpenMedia = onOpenMedia,
+            onOpenChat = opener::openChat,
+            onOpenMessage = opener::openMessage,
+            onOpenProfile = opener::openProfile,
+            onOpenChatInfo = opener::openChatInfo,
+            onOpenScheduledMessages = onOpenScheduledMessages,
+            onOpenWallpaper = onOpenWallpaper,
+            onOpenMiniApp = onOpenMiniApp,
+        )
     // The window's color between the panes; one pane covers it all, and paints what shows itself.
     ChatOverListLayout(
         overList = overList,
         chat = { chatId ->
-            ChatPane(
-                chatId = chatId,
-                messageId = opener.place.messageIn(chatId),
-                topicId = opener.place.topicIn(chatId),
-                onOpenMedia = onOpenMedia,
-                onOpenChat = opener::openChat,
-                onOpenMessage = opener::openMessage,
-                onOpenProfile = opener::openProfile,
-                onOpenChatInfo = opener::openChatInfo,
-                onBack = overList::close,
-                onOpenScheduledMessages = onOpenScheduledMessages,
-                onOpenWallpaper = onOpenWallpaper,
-                onOpenMiniApp = onOpenMiniApp,
-                savedMessages = chatId == savedMessagesChat,
+            conversation(
+                PaneConversationArgs(
+                    opening = overList.shownOpening,
+                    chatId = chatId,
+                    messageId = opener.place.messageIn(chatId),
+                    topicId = opener.place.topicIn(chatId),
+                    savedMessages = chatId == savedMessagesChat,
+                    onBack = overList::close,
+                    onLeft = overList::close,
+                    links = links,
+                ),
             )
         },
         modifier = if (twoPanes) modifier.background(MaterialTheme.colorScheme.surfaceContainer) else modifier,
@@ -284,25 +293,24 @@ internal fun ChatsListDetail(
                 ) {
                     val chatId = shownChatId ?: lastChatId.takeUnless { detailVisible }
                     if (chatId != null) {
-                        ChatPane(
-                            chatId = chatId,
-                            messageId = opener.place.messageIn(chatId),
-                            topicId = opener.place.topicIn(chatId),
-                            onOpenMedia = onOpenMedia,
-                            // The chat messages were forwarded to replaces this one, or is pushed with one pane.
-                            onOpenChat = opener::openChat,
-                            onOpenMessage = opener::openMessage,
-                            onOpenProfile = opener::openProfile,
-                            onOpenChatInfo = opener::openChatInfo,
-                            onBack = backUnless(listVisible && shownChatId != null, opener::closeChat),
-                            modifier = Modifier.escapeToList(keyboard, enabled = listVisible, rowFocus, chatId),
-                            focusComposer = keyboard.focusesComposerOf(chatId),
-                            onOpenScheduledMessages = onOpenScheduledMessages,
-                            onOpenWallpaper = onOpenWallpaper,
-                            onOpenMiniApp = onOpenMiniApp,
-                            // Beside the list too, where it has no back button: a chat left or deleted closes.
-                            onLeft = opener::closeChat,
-                            savedMessages = chatId == savedMessagesChat,
+                        val escapes =
+                            remember(keyboard, listVisible, rowFocus, chatId) {
+                                Modifier.escapeToList(keyboard, enabled = listVisible, rowFocus, chatId)
+                            }
+                        conversation(
+                            PaneConversationArgs(
+                                opening = overList.opening,
+                                chatId = chatId,
+                                messageId = opener.place.messageIn(chatId),
+                                topicId = opener.place.topicIn(chatId),
+                                savedMessages = chatId == savedMessagesChat,
+                                onBack = backUnless(listVisible && shownChatId != null, opener::closeChat),
+                                // Beside the list too, where it has no back button: a chat left or deleted closes.
+                                onLeft = opener::closeChat,
+                                links = links,
+                                focusComposer = keyboard.focusesComposerOf(chatId),
+                                modifier = escapes,
+                            ),
                         )
                     } else {
                         NoChatSelected()
@@ -387,18 +395,23 @@ private fun ShowChatEffect(
 /**
  * Keeps the open chat as the window changes its panes, without a navigation of the app: with two panes, the chat open
  * over the list moves to the detail pane, beside the list; with one, the chat the detail pane showed (with no page
- * beside it) covers the list at once, the navigator going back to the list under it.
+ * beside it) covers the list at once, the navigator going back to the list under it. It leaves the one place and takes
+ * the other before the next recomposition, which then moves its conversation ([rememberPaneConversation]);
+ * [onCovered] has the detail pane, still on its way out, let go of it.
  */
 @Composable
 private fun HandOverOnResize(
     twoPanes: Boolean,
     overList: ChatOverList,
     opener: PaneOpener,
+    onCovered: () -> Unit,
 ) {
+    val currentOnCovered by rememberUpdatedState(onCovered)
     LaunchedEffect(twoPanes, overList, opener) {
         if (!twoPanes) {
             val chatId = opener.detailChatId() ?: return@LaunchedEffect
             overList.takeOver(chatId)
+            currentOnCovered()
             opener.closeChat()
             return@LaunchedEffect
         }

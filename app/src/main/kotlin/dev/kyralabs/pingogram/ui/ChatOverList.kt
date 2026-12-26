@@ -12,10 +12,12 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -25,7 +27,6 @@ import dev.kyralabs.pingogram.core.ui.component.CoveringPanes
 import dev.kyralabs.pingogram.core.ui.component.CoveringPanesState
 import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
 import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
-import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -41,7 +42,7 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 @Stable
 internal class ChatOverList(
-    private val saved: MutableState<Long?>,
+    private val saved: Saved,
     private val scope: CoroutineScope,
     private val springs: State<Springs>,
     private val onUncovered: State<(chatId: Long) -> Unit>,
@@ -49,7 +50,7 @@ internal class ChatOverList(
     private val chatComing: () -> Boolean,
 ) {
     /** The covering layers, covering from the start when a chat was open (restored). */
-    val panes = CoveringPanesState(covering = saved.value != null)
+    val panes = CoveringPanesState(covering = saved.chatId != null)
 
     /**
      * Whether the list is not composed yet: at a cold start that shows a chat over it (restored, or one another app
@@ -59,16 +60,25 @@ internal class ChatOverList(
         private set
 
     /** The chat open over the list; null while the list shows, and from the moment Back closes it. */
-    val chatId: Long? get() = saved.value
+    val chatId: Long? get() = saved.chatId
 
     /** The chat the cover shows: [chatId], or the one it leaves with. */
-    var shownChatId by mutableStateOf(saved.value)
+    var shownChatId by mutableStateOf(saved.chatId)
+        private set
+
+    /**
+     * Which opening of the pane the open conversation is, over the list or beside it, or the next one opened will be:
+     * another one from the moment Back closes a chat, so that chat's conversation is never shown again.
+     */
+    val opening: Int get() = saved.opening
+
+    /** The [opening] of the conversation the cover shows, which it keeps while it leaves. */
+    var shownOpening by mutableIntStateOf(saved.opening)
         private set
 
     /** Opens chat [chatId] over the list, in place of the one open; at once while the list waits, as none shows. */
     fun open(chatId: Long) {
-        saved.value = chatId
-        shownChatId = chatId
+        show(chatId)
         val spec = if (listWaits) springs.value.instant else springs.value.enter
         scope.launch(start = CoroutineStart.UNDISPATCHED) { panes.cover(spec) }
     }
@@ -91,10 +101,11 @@ internal class ChatOverList(
      * and then the list takes the focus ([onUncovered]) unless another chat covers it by then.
      */
     fun close(gesture: Boolean = false) {
-        val chatId = saved.value ?: return
+        val chatId = saved.chatId ?: return
         returning?.cancel()
         CloseChatTrace.begin()
-        saved.value = null
+        saved.chatId = null
+        saved.opening++
         listWaits = false
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             panes.uncover(if (gesture) springs.value.gestureExit else springs.value.enter)
@@ -103,24 +114,33 @@ internal class ChatOverList(
             withFrameNanos { }
             withFrameNanos { }
             CloseChatTrace.end()
-            if (saved.value == null) onUncovered.value(chatId)
+            if (saved.chatId == null) onUncovered.value(chatId)
         }
     }
 
     /** The window lost its second pane: chat [chatId], which the detail pane showed, covers the list at once. */
     fun takeOver(chatId: Long) {
-        saved.value = chatId
-        shownChatId = chatId
+        show(chatId)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { panes.cover(springs.value.instant) }
     }
 
-    /** The window took two panes: the chat leaves the cover at once, for the detail pane to show it. */
+    /**
+     * The window took two panes: the chat leaves the cover at once, for the detail pane to show it, which is composed
+     * with the list, so no longer after the conversation.
+     */
     fun handOver(): Long? {
-        val chatId = saved.value ?: return null
-        saved.value = null
+        val chatId = saved.chatId ?: return null
+        saved.chatId = null
         shownChatId = null
+        listWaits = false
         scope.launch(start = CoroutineStart.UNDISPATCHED) { panes.uncover(springs.value.instant) }
         return chatId
+    }
+
+    private fun show(chatId: Long) {
+        saved.chatId = chatId
+        shownChatId = chatId
+        shownOpening = saved.opening
     }
 
     /** A cancelled back gesture's way back to full size, which a new gesture or Back takes over from where it is. */
@@ -138,6 +158,24 @@ internal class ChatOverList(
      */
     fun cancelBack() {
         returning = scope.launch { panes.cancelBack(springs.value.enter) }
+    }
+
+    /** What is saved with the Chats destination: the chat open over the list, and which [opening] of the pane it is. */
+    class Saved(
+        chatId: Long? = null,
+        opening: Int = 0,
+    ) {
+        var chatId by mutableStateOf(chatId)
+        var opening by mutableIntStateOf(opening)
+
+        companion object {
+            /** As [opening, chat id], without the chat where none is open. */
+            val Saver: Saver<Saved, LongArray> =
+                Saver(
+                    save = { longArrayOf(it.opening.toLong()) + listOfNotNull(it.chatId) },
+                    restore = { Saved(chatId = it.getOrNull(1), opening = it.first().toInt()) },
+                )
+        }
     }
 
     /** The motion scheme's springs it moves on: shared axis X's, and the gesture's fade as it leaves. */
@@ -160,7 +198,7 @@ internal fun rememberChatOverList(
     chatComing: () -> Boolean = { false },
     onUncovered: (chatId: Long) -> Unit = {},
 ): ChatOverList {
-    val saved = rememberSaveable { mutableStateOf<Long?>(null) }
+    val saved = rememberSaveable(saver = ChatOverList.Saved.Saver) { ChatOverList.Saved() }
     val scope = rememberCoroutineScope()
     val motionScheme = MaterialTheme.motionScheme
     val specs =
@@ -177,7 +215,7 @@ internal fun rememberChatOverList(
     val asked = rememberUpdatedState(chatAsked)
     val currentChatComing = rememberUpdatedState(chatComing)
     return remember(saved, scope) {
-        val listWaits = !twoPanes && (saved.value != null || chatAsked || chatComing())
+        val listWaits = !twoPanes && (saved.chatId != null || chatAsked || chatComing())
         ChatOverList(saved, scope, currentSprings, currentOnUncovered, listWaits) {
             asked.value || currentChatComing.value()
         }
@@ -219,7 +257,7 @@ internal fun ChatOverListLayout(
         state = overList.panes,
         // Read here, so the list's arrival composes only this.
         below = { if (!overList.listWaits) Box(modifier, content = content) },
-        // Its disposal comes after the way back's last frame (CoveringPanes), traced to show which frame it lands in.
-        cover = { tracedDisposal(CloseChatTrace.TEARDOWN) { overList.shownChatId?.let { chat(it) } } },
+        // Its disposal comes after the way back's last frame (CoveringPanes).
+        cover = { overList.shownChatId?.let { chat(it) } },
     )
 }

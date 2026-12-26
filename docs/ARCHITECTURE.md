@@ -1310,6 +1310,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   navigating would take the list off the screen; it survives process death, and every way of opening a chat over the
   list sets it (`ChatOverList.open`). A width change keeps the open chat without a navigation (`HandOverOnResize`):
   narrower, the chat the detail pane showed covers the list; wider, the chat over the list moves to the detail pane.
+  Its conversation is movable content (`rememberPaneConversation`), so its view models, the topics opened in it and the
+  camera or picker it waits for move with it; both places measure with lookahead, as the app shell's
+  `SharedTransitionLayout` wraps them, which the message list needs to follow its scroll after the move.
   A notification, a conversation shortcut, a chat widget, and a share or a link
   from another app open the chat in the pane too, through the Chats entry's request (`navigateToChat` with `inPane`):
   over the list on one pane, beside it on two. When a notification's, a shortcut's, a widget's or a Direct Share's chat,
