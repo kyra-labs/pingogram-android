@@ -87,6 +87,26 @@ interface MessageRepository {
     ): Outcome<Unit>
 
     /**
+     * Puts the newest messages TDLib has on the device into [history] while a load waits for the server and nothing is
+     * loaded: its page then replaces them, unless [keepPreview]. They reach the newest message and have no gaps, but do
+     * not reach what the load is for. True if [history] now ends with the newest message meanwhile; false if TDLib has
+     * none on the device, as always for a message thread, or the load has ended.
+     */
+    suspend fun previewNewest(
+        chatId: Long,
+        topic: MessageTopic? = null,
+    ): Boolean
+
+    /**
+     * Keeps the messages of [previewNewest], as the user is reading them: the page the running load brings no longer
+     * replaces them. False if it has replaced them already, or the load failed.
+     */
+    fun keepPreview(
+        chatId: Long,
+        topic: MessageTopic? = null,
+    ): Boolean
+
+    /**
      * Makes [history] reach the chat's newest message: nothing to load when it does already ([ChatHistory.reachedEnd],
      * with messages, or none at all at the start); otherwise the newest page replaces the loaded messages. For a chat
      * opened without unread messages, and for the jump to the newest message.
