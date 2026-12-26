@@ -4,6 +4,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -196,6 +197,18 @@ internal fun Modifier.blurBehindMenu(
             clip = false
         }
     }
+
+/**
+ * Tells [lift] that the floating menu this is in shows, until it leaves: however it does (its own close, or the
+ * actions closing elsewhere), nothing stays lifted or blurred.
+ */
+@Composable
+internal fun ShowsMenu(lift: MessageLiftState) {
+    DisposableEffect(lift) {
+        lift.opened()
+        onDispose { lift.clear() }
+    }
+}
 
 /**
  * [content] with its endless animations held still while the floating menu shows over it ([LocalAnimationsPaused]):

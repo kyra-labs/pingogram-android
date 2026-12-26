@@ -82,6 +82,14 @@ internal class TallMessageRobot(
         check(abs(rowTop() - y) <= 1f) { "Scrolled to ${rowTop()}, not $y" }
     }
 
+    /** Scrolls the list back as far as it goes. */
+    fun scrollToStart() {
+        composeRule
+            .onNode(hasTestTag(MESSAGE_LIST_TEST_TAG))
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, FAR) }
+        composeRule.waitForIdle()
+    }
+
     /** The message's row in the list, unclipped, in the window. */
     fun rowBounds(): Rect = node(ROW).layoutInfo.coordinates.run { Rect(positionInWindow(), size.toSize()) }
 
@@ -197,6 +205,7 @@ internal class TallMessageRobot(
         /** Where this node's top is in the window. */
         fun SemanticsNode.top() = layoutInfo.coordinates.positionInWindow().y
 
+        private const val FAR = 10_000f
         private const val MOST_FRAMES = 90
         private const val AT_REST = 8
         private const val BYTE = 0xff
