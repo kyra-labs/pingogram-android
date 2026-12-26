@@ -34,20 +34,54 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 
 /**
  * Whether the bubble around holds back its text and photos for the privacy screen (`REQUIREMENTS.md` FR-X25): its row
- * provides it, its text, link preview and media read it. Not hidden by default, as in previews and tests.
+ * provides it; its text, link preview, media, rich blocks, poll and checklist read it. Not hidden by default, as in
+ * previews and tests.
  */
 internal val LocalPrivacyHidden: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
 
-/** Whether the bubble shows what the privacy screen hides: text, a link preview, a photo, a video, a GIF, an album. */
+/** Whether the bubble shows what the privacy screen hides: text, a link preview, an album, or [isPrivate] content. */
 internal val ChatItem.Bubble.hasPrivateContent: Boolean
+    get() = text.text.isNotEmpty() || linkPreview != null || album != null || content.isPrivate
+
+/**
+ * Whether this content is words or pictures the privacy screen holds back by itself, without a caption. Every kind
+ * says which it is, with no `else`: a new kind does not compile until it has decided.
+ */
+private val MessageContent.isPrivate: Boolean
     get() =
-        text.text.isNotEmpty() ||
-            linkPreview != null ||
-            album != null ||
-            content is MessageContent.Photo ||
-            content is MessageContent.Video ||
-            content is MessageContent.Animation ||
-            content is MessageContent.PaidMedia
+        when (this) {
+            is MessageContent.Photo,
+            is MessageContent.Video,
+            is MessageContent.Animation,
+            is MessageContent.PaidMedia,
+            is MessageContent.RichMessage,
+            is MessageContent.Poll,
+            is MessageContent.Checklist,
+            -> true
+
+            // Its words are the bubble's text.
+            is MessageContent.Text,
+            // Not held back.
+            is MessageContent.Sticker,
+            is MessageContent.VoiceNote,
+            is MessageContent.VideoNote,
+            is MessageContent.Audio,
+            is MessageContent.Document,
+            is MessageContent.Location,
+            is MessageContent.Venue,
+            is MessageContent.Contact,
+            is MessageContent.Dice,
+            is MessageContent.AnimatedEmoji,
+            is MessageContent.Game,
+            is MessageContent.Invoice,
+            is MessageContent.Story,
+            is MessageContent.Expired,
+            is MessageContent.Service,
+            is MessageContent.Giveaway,
+            is MessageContent.GiveawayWinners,
+            MessageContent.Unsupported,
+            -> false
+        }
 
 /**
  * Whether a bubble's row hides it now ([hidden]): while the privacy screen is on (`REQUIREMENTS.md` FR-X25), until

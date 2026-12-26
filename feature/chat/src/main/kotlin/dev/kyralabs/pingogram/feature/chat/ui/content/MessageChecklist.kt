@@ -60,6 +60,8 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.SenderAvatar
 import dev.kyralabs.pingogram.feature.chat.ui.checklist.ChecklistUi
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -92,7 +94,7 @@ internal fun MessageChecklist(
 ) {
     val list = content.list
     Column(
-        modifier = modifier.width(MaterialTheme.sizes.mediaMaxWidth),
+        modifier = modifier.width(MaterialTheme.sizes.mediaMaxWidth).privacyCover(currentPrivacyCover()),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
     ) {
         ChecklistKicker(colors)

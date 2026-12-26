@@ -29,6 +29,8 @@ import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -144,6 +146,7 @@ private fun RichList(
                     Checkbox(
                         checked = item.isChecked,
                         onCheckedChange = null,
+                        modifier = Modifier.privacyCover(currentPrivacyCover()),
                         colors =
                             CheckboxDefaults.colors(
                                 checkedColor = scope.colors.accent,

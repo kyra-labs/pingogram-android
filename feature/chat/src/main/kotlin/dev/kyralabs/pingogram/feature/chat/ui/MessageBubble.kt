@@ -218,7 +218,7 @@ internal fun MessageBubbleRow(
             privacy = privacy,
         )
     }
-    MessageButtonsHost(listsButtons, bubble, onEvent)
+    MessageButtonsHost(listsButtons, bubble, privacy.hidden, onEvent)
 }
 
 /** The row's swipe to reply, where the user can reply to [bubble] and is not [selecting] messages. */
