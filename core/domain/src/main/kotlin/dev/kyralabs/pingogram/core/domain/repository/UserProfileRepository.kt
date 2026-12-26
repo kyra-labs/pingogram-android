@@ -43,7 +43,11 @@ interface UserProfileRepository {
         birthdate: Birthdate,
     ): Outcome<Unit>
 
-    /** Up to [limit] (at most 100) of user [userId]'s profile photos, after the first [offset] of them. */
+    /**
+     * Up to [limit] (at most 100) of user [userId]'s profile photos, after the first [offset] of them as they are now:
+     * one deleted since the last page moves the rest up, so the next page misses one, and the total count is lower.
+     * The photo the profile shows can be missing here (`UserFullInfo.unlistedPhoto`).
+     */
     suspend fun profilePhotos(
         userId: Long,
         offset: Int = 0,

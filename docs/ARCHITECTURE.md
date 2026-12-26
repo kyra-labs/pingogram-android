@@ -1471,7 +1471,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   shared media search. Blocking goes through `BlockListRepository`, secret chats through
   `SecretChatRepository.createSecretChat` (`createNewSecretChat`, Secret chats above), profile photos through
   `UserProfileRepository.profilePhotos` (`getUserProfilePhotos`, paged), and a mention's `@username` through
-  `SearchRepository.publicChat` (`searchPublicChat`), which the conversation uses too.
+  `SearchRepository.publicChat` (`searchPublicChat`), which the conversation uses too. `getUserProfilePhotos` returns
+  neither the photo the user set for a contact nor the public one that stands in for a hidden one; when the profile
+  shows one of these, it is `UserFullInfo.unlistedPhoto`.
 - Contact notes (`docs/DESIGN_SYSTEM.md` §6 "Contact note"): the note the user keeps about a contact, which only they
   see and Telegram keeps with their contacts, is `UserFullInfo.note` (td_api.tl `userFullInfo.note`), set with
   `UserProfileRepository.setNote` (`setUserNote`, plain text of at most `ProfileLimits.NOTE_LENGTH_MAX`, 140,
