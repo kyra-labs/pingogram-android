@@ -138,7 +138,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 ### 5.3 Conversation screen [M2–M3]
 
 - FR-C1 Must: Paginated message list (`getChatHistory`), reverse layout, jump-to-bottom FAB,
-  unread divider, date headers (sticky), scroll-to-message from search/reply.
+  unread divider, date headers (sticky), scroll-to-message from search/reply. Opened again in the same process,
+  or after process death, a conversation shows what it showed when the user left it, scrolled as far (issue #1825);
+  left at the very bottom, its newest message; with something new unread, the unread divider.
 - FR-C2 Must: Message bubbles with M3 colors (`primaryContainer` outgoing, `surfaceContainerHigh`
   incoming), grouped consecutive messages with Expressive rounded shapes (no tails, `docs/DESIGN_SYSTEM.md` §4), read receipts, edited label,
   forward header, reply quote, link previews, reactions row.

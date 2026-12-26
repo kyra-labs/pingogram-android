@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.window.core.layout.WindowSizeClass
 import dev.kyralabs.pingogram.R
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.usecase.PrefetchChatHistory
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
@@ -260,6 +261,7 @@ internal fun ChatsListDetail(
                                     }
                                 },
                                 onOpenTopic = { chatId, topicId ->
+                                    prefetch?.start(chatId, MessageTopic.Forum(topicId))
                                     keyboard.opening(chatId, twoPanes) {
                                         opener.open(chatId, topicId = topicId, overList = true)
                                     }

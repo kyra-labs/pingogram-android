@@ -11,9 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
-import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
+import dev.kyralabs.pingogram.feature.chat.ui.kept.KeptTab
+import dev.kyralabs.pingogram.feature.chat.ui.kept.rememberKeptTab
 import dev.kyralabs.pingogram.feature.chat.ui.saved.LocalConversationTabs
 import dev.kyralabs.pingogram.feature.chat.ui.saved.SavedTabs
 
@@ -21,8 +21,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.saved.SavedTabs
  * A forum that shows its topics as tabs (`docs/DESIGN_SYSTEM.md` §6 "Forum topic tabs"): the [conversation] of the
  * tab selected, "All" (the whole chat, at [messageId] if not null) or one topic, with the tabs in its top bar
  * ([LocalConversationTabs]), as Saved Messages shows its own ([SavedTabs]). A tab fades through to the next on the
- * effects springs; each tab's conversation has a view model store of its own, cleared once another tab shows. It opens
- * at [initialTopicId]'s tab where the forum was opened at a message of a topic.
+ * effects springs; each tab's conversation has a view model store of its own, cleared once another tab shows, and the
+ * state of the one selected is kept ([rememberKeptTab]). It opens at [initialTopicId]'s tab where the forum was opened
+ * at a message of a topic.
  */
 @Composable
 internal fun ForumTabsConversation(
@@ -36,6 +37,7 @@ internal fun ForumTabsConversation(
         },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val kept = rememberKeptTab(chatId, viewModel.selection)
     val tabs: (@Composable () -> Unit)? =
         remember(state, viewModel) {
             if (state.tabs.size < 2) null else ({ SavedTabs(state, viewModel::select, viewModel::loadMore) })
@@ -49,7 +51,7 @@ internal fun ForumTabsConversation(
             },
             label = "forumTabs",
         ) { selected ->
-            CompositionLocalProvider(LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner()) {
+            KeptTab(kept, chatId, selected) {
                 val topic = selected?.let { MessageTopic.Forum(it.toInt()) }
                 // The message the forum opened at shows in its topic's tab, or in "All".
                 conversation(topic, messageId.takeIf { selected == null || selected == initialTopicId?.toLong() })
