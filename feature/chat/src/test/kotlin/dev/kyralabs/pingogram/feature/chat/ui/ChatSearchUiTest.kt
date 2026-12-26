@@ -30,6 +30,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.COMPOSER_BAR_TEST_TAG
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatSearchPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.search.ChatSearchUiState
+import dev.kyralabs.pingogram.feature.chat.ui.voice.VoiceRecordingUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -64,6 +65,7 @@ class ChatSearchUiTest {
         initial: ChatSearchUiState? = null,
         opened: ChatSearchUiState = ChatSearchPreviewData.found,
         chat: ChatUiState = ChatSearchPreviewData.groupChat,
+        recording: VoiceRecordingUiState? = null,
     ) {
         search = initial
         composeRule.setContent {
@@ -79,6 +81,7 @@ class ChatSearchUiTest {
                         }
                     },
                     onBack = {},
+                    recording = recording,
                     search = search,
                     searchQuery = query,
                 )
@@ -142,6 +145,23 @@ class ChatSearchUiTest {
             composeRule.onAllNodesWithContentDescription(string(R.string.search_older)).assertCountEquals(shown)
             assertEquals(1, bars().size)
         }
+    }
+
+    @Test
+    fun `a locked recording is there again after the search, which neither sends nor deletes it`() {
+        setScreen(recording = VoiceRecordingUiState(isLocked = true))
+        val delete = composeRule.onNodeWithContentDescription(string(R.string.voice_delete))
+        delete.assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.search_open)).performClick()
+        composeRule.waitForIdle()
+        delete.assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.search_close)).performClick()
+        composeRule.waitForIdle()
+
+        delete.assertIsDisplayed()
+        assertEquals(emptyList<ChatEvent>(), events.filterIsInstance<VoiceEvent>())
     }
 
     @Test
