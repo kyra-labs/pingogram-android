@@ -27,7 +27,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 
 /**
  * Where the row of long-pressed message [messageId] was in the window ([bounds]) when its actions were asked for, how
- * far down it was pressed ([pressedAt], null for a key), and where its list shows messages ([viewport]).
+ * far down it was pressed ([pressedAt], null for a key), and the row in its list ([row], null without one).
  */
 @Immutable
 internal data class LiftAnchor(
@@ -36,7 +36,7 @@ internal data class LiftAnchor(
     /** Whether the privacy screen hides the message now, read as its row's changes; nothing hidden by default. */
     val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
     val pressedAt: Float? = null,
-    val viewport: Rect? = null,
+    val row: LiftedRow? = null,
 )
 
 /**
@@ -79,8 +79,8 @@ internal class MessageLiftState(
     var takesFocus: Boolean = false
         private set
 
-    /** Where the list shows its messages, for the menu of one taller than that ([liftViewport]); null for nowhere. */
-    var viewport: (() -> Rect?)? = null
+    /** Finds the row at some bounds in the window in its list ([liftViewport]); null without a list. */
+    var rowAt: ((Rect) -> LiftedRow?)? = null
 
     /** Whether the floating menu shows, from its first frame until it is gone: what the list then holds back. */
     var showsMenu by mutableStateOf(false)
@@ -103,7 +103,7 @@ internal class MessageLiftState(
     ) {
         val lifted =
             row?.takeIf { canLift() }?.let {
-                LiftAnchor(messageId, it.bounds, privacy, pressedAt = it.at, viewport = viewport?.invoke())
+                LiftAnchor(messageId, it.bounds, privacy, pressedAt = it.at, row = rowAt?.invoke(it.bounds))
             }
         anchor = lifted
         this.takesFocus = lifted != null && takesFocus

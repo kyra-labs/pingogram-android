@@ -107,7 +107,7 @@ internal fun MessageActionsMenu(
     val scope = rememberCoroutineScope()
     val motionScheme = MaterialTheme.motionScheme
     val motion = remember(lift, scope) { MenuMotion(lift, scope, motionScheme) }
-    val window = remember(motion) { LiftedWindow { motion.move.value } }
+    val window = remember(motion, anchor) { LiftedWindow(anchor.row) { motion.move.value } }
     LaunchedEffect(motion) { motion.open() }
     // However the menu leaves (its own close, or the actions closing elsewhere), nothing stays lifted or blurred.
     DisposableEffect(lift) {
