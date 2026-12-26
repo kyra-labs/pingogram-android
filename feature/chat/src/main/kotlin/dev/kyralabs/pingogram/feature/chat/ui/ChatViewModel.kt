@@ -927,6 +927,7 @@ class ChatViewModel internal constructor(
             history = history,
             content = { uiState.value.content },
             initialMessageId = initialMessageId,
+            threadId = (topic as? MessageTopic.Thread)?.threadId,
             place = places.place(chatId, topic, savedStateHandle),
             onEffect = { effectChannel.trySend(it) },
         )

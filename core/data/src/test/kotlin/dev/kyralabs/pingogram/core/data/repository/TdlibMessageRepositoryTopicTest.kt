@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -163,6 +164,33 @@ class TdlibMessageRepositoryTopicTest {
             )
             val request = client.sentOf<TdApi.GetMessageThreadHistory>().single()
             assertEquals(listOf(GROUP, THREAD), listOf(request.chatId, request.messageId))
+        }
+
+    @Test
+    fun `the page around a thread's first message reaches its start, without asking for older replies`() =
+        runTest {
+            client.on(TdApi.GetMessageThreadHistory::class, TdResult.Success(messages(reply(31), reply(30))))
+            client.on(TdApi.GetMessageThread::class, TdResult.Success(TdApi.MessageThreadInfo()))
+            val repository = repository()
+
+            repository.loadAround(GROUP, THREAD, GROUP_THREAD)
+
+            val history = repository.history(GROUP, GROUP_THREAD).first()
+            assertEquals(listOf(31L, 30L), history.messages.map { it.id })
+            assertTrue(history.reachedStart)
+            assertEquals(THREAD, client.sentOf<TdApi.GetMessageThreadHistory>().single().fromMessageId)
+        }
+
+    @Test
+    fun `the page around a later reply does not reach the thread's start`() =
+        runTest {
+            client.on(TdApi.GetMessageThreadHistory::class, TdResult.Success(messages(reply(31), reply(30))))
+            client.on(TdApi.GetMessageThread::class, TdResult.Success(TdApi.MessageThreadInfo()))
+            val repository = repository()
+
+            repository.loadAround(GROUP, 31, GROUP_THREAD)
+
+            assertFalse(repository.history(GROUP, GROUP_THREAD).first().reachedStart)
         }
 
     @Test
