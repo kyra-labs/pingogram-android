@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -47,7 +46,7 @@ class LinkTargetTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val parts = mutableListOf<PressedPart>()
-    private val rowPresses = mutableListOf<Rect>()
+    private val rowPresses = mutableListOf<PressedRow>()
     private val linkButton = MutableInteractionSource()
     private val otherButton = MutableInteractionSource()
 
@@ -82,7 +81,7 @@ class LinkTargetTest {
         assertEquals(URL, link.url)
         // Where the address is drawn: after "Read ", on its line.
         assertTrue(link.bounds.left > 0f && link.bounds.width > 0f && link.bounds.height > 0f)
-        assertEquals(listOf<Rect>(), rowPresses)
+        assertEquals(listOf<PressedRow>(), rowPresses)
     }
 
     @Test
@@ -104,7 +103,7 @@ class LinkTargetTest {
         composeRule.waitForIdle()
 
         assertEquals(URL, (parts.single() as PressedPart.Link).url)
-        assertEquals(listOf<Rect>(), rowPresses)
+        assertEquals(listOf<PressedRow>(), rowPresses)
     }
 
     @Test
@@ -154,9 +153,9 @@ class LinkTargetTest {
         val link = parts.first() as PressedPart.Link
         assertEquals(URL, link.url)
         assertSame(linkButton, link.pressed)
-        assertEquals(listOf<Rect>(), link.highlight)
+        assertEquals(listOf<PressedRow>(), link.highlight)
         assertEquals(PressedPart.Inert, parts.last())
-        assertEquals(listOf<Rect>(), rowPresses)
+        assertEquals(listOf<PressedRow>(), rowPresses)
     }
 
     private companion object {

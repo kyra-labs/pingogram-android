@@ -1,0 +1,174 @@
+package dev.kyralabs.pingogram.feature.chat.ui
+
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.overscroll
+import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.withSaveLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.verticalScrollAxisRange
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import kotlin.math.abs
+
+/**
+ * What shows of the lifted message: all of it where it fits its room, else the window of a [tall] one that
+ * [MenuLayout] places at the menu's [progress] and the user scrolls. Scrolling and the opening menu move it in the
+ * layout and draw phases only.
+ */
+@Stable
+internal class LiftedWindow(
+    val progress: () -> Float,
+) : ScrollableState {
+    private val scrolling = ScrollableState(::scrollBy)
+    private var offset by mutableFloatStateOf(0f)
+
+    /** The message's own height, however much of it shows. */
+    var messageHeight by mutableIntStateOf(0)
+
+    /** The message where it is taller than its room; null where all of it shows. */
+    var tall by mutableStateOf<TallMessage?>(null)
+
+    /** Whether the menu's opening moves the message or its edges ([MenuLayout]); set as it is placed, not observed. */
+    var moved = false
+
+    /** How far the user scrolled the message from where it was lifted, in pixels toward its end. */
+    val scrolled: Float get() = tall?.let { offset.coerceIn(it.scrollStart, it.scrollEnd) } ?: 0f
+
+    /** Whether the message is no longer where it was lifted. */
+    val isScrolled: Boolean get() = abs(scrolled) >= 1f
+
+    val range: ScrollAxisRange =
+        ScrollAxisRange(
+            value = { scrolled - (tall?.scrollStart ?: 0f) },
+            maxValue = { tall?.run { scrollEnd - scrollStart } ?: 0f },
+        )
+
+    override val isScrollInProgress: Boolean get() = scrolling.isScrollInProgress
+    override val canScrollForward: Boolean get() = tall?.let { scrolled < it.scrollEnd } == true
+    override val canScrollBackward: Boolean get() = tall?.let { scrolled > it.scrollStart } == true
+
+    override suspend fun scroll(
+        scrollPriority: MutatePriority,
+        block: suspend ScrollScope.() -> Unit,
+    ) = scrolling.scroll(scrollPriority, block)
+
+    override fun dispatchRawDelta(delta: Float): Float = scrolling.dispatchRawDelta(delta)
+
+    /** The message's top in its room. */
+    fun top(): Int = tall?.run { top(progress(), scrolled) - room.top } ?: 0
+
+    /** What shows of it now, from its room's top; of a message that fits, its [height]. */
+    fun clip(height: Float): ClosedFloatingPointRange<Float> {
+        val tall = tall ?: return 0f..height
+        val window = tall.window(progress(), scrolled)
+        return (window.top - tall.room.top).toFloat()..(window.bottom - tall.room.top).toFloat()
+    }
+
+    private fun scrollBy(delta: Float): Float {
+        val message = tall ?: return 0f
+        val before = scrolled
+        offset = (before + delta).coerceIn(message.scrollStart, message.scrollEnd)
+        return offset - before
+    }
+}
+
+/**
+ * Shows the content through [window], at [alpha], which is read in the draw phase: clipped at the window's edges
+ * above and below, scrolling where it is taller than its room while [enabled].
+ */
+@Composable
+internal fun Modifier.liftedWindow(
+    window: LiftedWindow,
+    enabled: Boolean,
+    alpha: () -> Float,
+): Modifier {
+    val overscroll = rememberOverscrollEffect()
+    val direction = LocalLayoutDirection.current
+    return clipToWindow(window)
+        .fadeInWindow(window, alpha)
+        .overscroll(overscroll)
+        .scrollable(
+            state = window,
+            orientation = Orientation.Vertical,
+            overscrollEffect = overscroll,
+            enabled = enabled,
+            reverseDirection = ScrollableDefaults.reverseDirection(direction, Orientation.Vertical, false),
+        ).semantics {
+            isTraversalGroup = true
+            verticalScrollAxisRange = window.range
+        }.layout { measurable, constraints ->
+            val message = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
+            window.messageHeight = message.height
+            layout(message.width, constraints.constrainHeight(message.height)) {
+                message.placeWithLayer(0, window.top())
+            }
+        }
+}
+
+/** Cuts the content, and what takes its touches, at [window]'s edges; to the sides its shadows still show. */
+private fun Modifier.clipToWindow(window: LiftedWindow): Modifier =
+    graphicsLayer {
+        val shown = window.clip(size.height)
+        val edges = Rect(-size.width, shown.start, 2 * size.width, shown.endInclusive)
+        shape = WindowEdges(edges)
+        clip = true
+    }
+
+/** Draws the content at [alpha] in a layer of its own, as large as [window], which is not always this node's size. */
+private fun Modifier.fadeInWindow(
+    window: LiftedWindow,
+    alpha: () -> Float,
+): Modifier =
+    drawWithCache {
+        val paint = Paint()
+        onDrawWithContent {
+            val opacity = alpha()
+            if (opacity >= 1f) return@onDrawWithContent drawContent()
+            if (opacity <= 0f) return@onDrawWithContent
+            val shown = window.clip(size.height)
+            paint.alpha = opacity
+            drawIntoCanvas { canvas ->
+                canvas.withSaveLayer(Rect(-size.width, shown.start, 2 * size.width, shown.endInclusive), paint) {
+                    drawContent()
+                }
+            }
+        }
+    }
+
+/** What a lifted message's window cuts out of it: [edges], which may reach beyond the element it clips. */
+private data class WindowEdges(
+    private val edges: Rect,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline = Outline.Rectangle(edges)
+}

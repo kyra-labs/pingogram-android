@@ -13,11 +13,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * The menu's motion: [open] fades the scrim and the blur in ([MessageLiftState.visibility], default effects spring),
- * grows the reactions and the menu ([pop], fast spatial spring) and moves the block into view ([move], default spatial
- * spring); [close] fades it all out on the fast effects spring, the message returning to its place on the fast spatial
- * spring, then runs what closed it, once: after the message is back where it was if it had been [moved] to fit, which
- * takes longer than the fade (`docs/DESIGN_SYSTEM.md` §5.1, Q-16), else as soon as the fade ends.
+ * The message menu's motion ([MessageActionsMenu]): [open] fades the scrim and the blur in
+ * ([MessageLiftState.visibility], default effects spring), grows the reactions and the menu ([pop], fast spatial
+ * spring) and moves the message into its room ([move], default spatial spring); [close] fades it all out on the fast
+ * effects spring, the message returning to its place on the fast spatial spring, then runs what closed it, once: after
+ * the message is back where it was if it had [moved], which takes longer than the fade (`docs/DESIGN_SYSTEM.md` §5.1,
+ * Q-16), else as soon as the fade ends.
  */
 @Stable
 internal class MenuMotion(
@@ -30,9 +31,10 @@ internal class MenuMotion(
     var closing by mutableStateOf(false)
         private set
 
-    /** Whether the block was moved to fit around the message ([MenuLayout]); set as it is placed, not observed. */
-    var moved = false
     private var fade: Job? = null
+
+    /** Whether the message leaves by fading out where it is ([close]). */
+    private var fadesInPlace by mutableStateOf(false)
 
     fun open() {
         fade = scope.launch { fadeTo(1f, motionScheme.defaultEffectsSpec()) }
@@ -40,24 +42,49 @@ internal class MenuMotion(
         scope.launch { move.animateTo(1f, motionScheme.defaultSpatialSpec()) }
     }
 
-    fun close(then: () -> Unit) {
+    /**
+     * Closes the menu around the message in [window], then does [then]. A tall message ends exactly over its original,
+     * without the spring's bounce, or fades out in place where the user scrolled it: its text would fly back.
+     */
+    fun close(
+        window: LiftedWindow,
+        then: () -> Unit,
+    ) {
         if (closing) return
         closing = true
+        fadesInPlace = window.isScrolled
         fade?.cancel()
-        val returning = scope.launch { move.animateTo(0f, motionScheme.fastSpatialSpec()) }
+        if (window.tall != null) move.updateBounds(lowerBound = 0f)
+        val returning =
+            if (fadesInPlace) null else scope.launch { move.animateTo(0f, motionScheme.fastSpatialSpec()) }
         scope.launch {
             fadeTo(0f, motionScheme.fastEffectsSpec())
             // Removed before it is back, a moved message would snap the rest of the way into its place.
-            if (moved) returning.join()
+            if (window.moved) returning?.join()
             then()
         }
+    }
+
+    /**
+     * How opaque the copy in [window] is. A tall message's fades in and out over its original, at the very start of the
+     * way, as the two are the same there but for what floats over the list, such as its jump button.
+     */
+    fun alphaOf(window: LiftedWindow): Float {
+        if (window.tall == null) return 1f
+        val over = (move.value / CROSS_FADE).coerceIn(0f, 1f)
+        return if (fadesInPlace) over * lift.visibility.coerceIn(0f, 1f) else over
     }
 
     private suspend fun fadeTo(
         target: Float,
         spec: AnimationSpec<Float>,
     ) = animate(lift.visibility, target, animationSpec = spec) { value, _ -> lift.visibility = value }
-}
 
-/** How small the reactions and the menu start, of their size. */
-private const val POP_FROM = 0.8f
+    private companion object {
+        /** How small the reactions and the menu start, of their size. */
+        const val POP_FROM = 0.8f
+
+        /** The part of the way over which a tall message's copy fades in. */
+        const val CROSS_FADE = 0.1f
+    }
+}

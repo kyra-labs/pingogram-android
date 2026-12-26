@@ -5,12 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.text.contextmenu.data.TextContextMenuData
-import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
-import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
 import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
-import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
-import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
 import androidx.compose.foundation.text.selection.LocalTextClassifierCoroutineContext
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,7 +34,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.preview.ForwardPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ReplyPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.reply.ReplyChatsBottomSheet
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.junit.After
@@ -142,8 +136,7 @@ class RepliesScreenTest {
             .onNode(hasText("See you there!") and hasAnyAncestor(hasTestTag(LIFTED_MESSAGE_TAG)))
             .performTouchInput { longClick() }
         composeRule.waitForIdle()
-        val quote = toolbar.item(string(R.string.quote_action))
-        composeRule.runOnUiThread { quote.onClick(NoSession) }
+        composeRule.runOnUiThread { toolbar.click(string(R.string.quote_action)) }
         composeRule.waitForIdle()
 
         val event = events.filterIsInstance<ReplyEvent.Quote>().single()
@@ -317,27 +310,6 @@ class RepliesScreenTest {
         }
 
         composeRule.assertAccessible()
-    }
-
-    /** A toolbar that keeps what the selection's menu offers, and stays shown until closed. */
-    private class RecordingMenuProvider : TextContextMenuProvider {
-        private var data: TextContextMenuData? = null
-
-        override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
-            data = dataProvider.data()
-            awaitCancellation()
-        }
-
-        fun item(label: String): TextContextMenuItem =
-            data
-                ?.components
-                .orEmpty()
-                .filterIsInstance<TextContextMenuItem>()
-                .single { it.label == label }
-    }
-
-    private object NoSession : TextContextMenuSession {
-        override fun close() = Unit
     }
 
     private companion object {

@@ -28,6 +28,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.collect
 import dev.kyralabs.pingogram.feature.chat.ui.contentType
 import dev.kyralabs.pingogram.feature.chat.ui.entry
 import dev.kyralabs.pingogram.feature.chat.ui.inset
+import dev.kyralabs.pingogram.feature.chat.ui.liftViewport
 import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
 import dev.kyralabs.pingogram.feature.chat.ui.rememberJumpButtonStyle
 import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageJumpState
@@ -64,7 +65,7 @@ internal fun PinnedPageList(
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
     if (!state.reachedOldest && items.isNotEmpty()) LoadOlderNearTop(listState, onEvent)
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().liftViewport(resources.lift, contentPadding),
         state = listState,
         contentPadding = listPadding,
         // From the bottom up: the first item, the newest pin, sits at the bottom, where the list opens.

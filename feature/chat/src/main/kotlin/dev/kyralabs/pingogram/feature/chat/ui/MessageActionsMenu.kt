@@ -79,7 +79,8 @@ import kotlinx.collections.immutable.ImmutableList
  *   its menu move as one and the predictive back gesture reaches them.
  * - **Fitting**: the reactions, the message and the menu stay together, aligned with the bubble's side. Where they do
  *   not fit around the message's place in the safe area, they move into view on the motion scheme's default spatial
- *   spring; a menu too tall scrolls, and a message too tall to leave room for it scrolls in its place.
+ *   spring; a menu too tall scrolls. A message too tall to leave room for them stays in place and scrolls there: only
+ *   the edges of its copy move ([LiftedWindow]), from the part the list shows to the room around the pressed line.
  * - **Text**: a second long press on the lifted message selects its text ([SelectionContainer]), which the platform's
  *   text toolbar copies; where the user may reply to it, the toolbar's "Quote" replies quoting the selection
  *   ([LiftedText]).
@@ -106,10 +107,11 @@ internal fun MessageActionsMenu(
     val scope = rememberCoroutineScope()
     val motionScheme = MaterialTheme.motionScheme
     val motion = remember(lift, scope) { MenuMotion(lift, scope, motionScheme) }
+    val window = remember(motion) { LiftedWindow { motion.move.value } }
     LaunchedEffect(motion) { motion.open() }
     // However the menu leaves (its own close, or the actions closing elsewhere), nothing stays lifted or blurred.
     DisposableEffect(lift) { onDispose { lift.clear() } }
-    val close: (ChatEvent) -> Unit = remember(motion) { { event -> motion.close { currentOnEvent(event) } } }
+    val close: (ChatEvent) -> Unit = remember(motion) { { event -> motion.close(window) { currentOnEvent(event) } } }
     val back = rememberSelectionBack(enabled = !motion.closing) { close(ChatEvent.DismissMessageActions) }
     val alignEnd = isOutgoing
     val endIsRight = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -124,8 +126,7 @@ internal fun MessageActionsMenu(
         MenuLayout(
             anchor = anchor,
             alignRight = alignEnd == endIsRight,
-            move = { motion.move.value },
-            onFit = { motion.moved = it != 0 },
+            window = window,
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -142,7 +143,12 @@ internal fun MessageActionsMenu(
                     )
                 }
             }
-            LiftedText(sheet, onQuote = { close(it) }, content = message)
+            LiftedText(
+                sheet = sheet,
+                onQuote = { close(it) },
+                modifier = Modifier.liftedWindow(window, enabled = !motion.closing) { motion.alphaOf(window) },
+                content = message,
+            )
             MenuGroups(
                 actions = sheet.actions,
                 onAction = { close(it.eventFor(sheet)) },
@@ -154,7 +160,7 @@ internal fun MessageActionsMenu(
 }
 
 /**
- * The lifted message in a [SelectionContainer], scrolling where it is taller than its room. Where [sheet] offers
+ * The lifted message in a [SelectionContainer], shown through its window by [modifier]. Where [sheet] offers
  * replying, its text selection's menu (the platform's text toolbar) offers "Quote" after its own items, which goes to
  * [onQuote] as [ReplyEvent.Quote] with what is selected, read as the menu opens.
  */
@@ -162,6 +168,7 @@ internal fun MessageActionsMenu(
 private fun LiftedText(
     sheet: MessageActionsSheet,
     onQuote: (ReplyEvent) -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val selection = rememberSelectionState()
@@ -185,7 +192,7 @@ private fun LiftedText(
         }
     SelectionContainer(
         state = selection,
-        modifier = Modifier.verticalScroll(rememberScrollState()).testTag(LIFTED_MESSAGE_TAG).then(quote),
+        modifier = modifier.testTag(LIFTED_MESSAGE_TAG).then(quote),
         content = content,
     )
 }
@@ -276,7 +283,7 @@ private fun ReactionsBar(
 
 /**
  * The actions as expressive menu groups: the everyday ones, then reporting and deleting in `error`; scrolls where the
- * window has no room for all of them.
+ * window has no room for all of them, with a soft edge where it goes on.
  */
 @Composable
 private fun MenuGroups(
@@ -285,12 +292,14 @@ private fun MenuGroups(
     modifier: Modifier = Modifier,
 ) {
     val groups = remember(actions) { actionGroups(actions) }
+    val scroll = rememberScrollState()
     Column(
         // Room below the last group for its shadow, which the scroll would clip.
         modifier =
             modifier
                 .width(IntrinsicSize.Max)
-                .verticalScroll(rememberScrollState())
+                .softEdges(scroll, MaterialTheme.spacing.extraLarge, MenuDefaults.groupStandardContainerColor)
+                .verticalScroll(scroll)
                 .testTag(MESSAGE_ACTIONS_TAG)
                 .padding(bottom = MaterialTheme.spacing.small),
         verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing),
