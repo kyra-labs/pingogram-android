@@ -152,6 +152,20 @@ class VoiceRecordingTest {
     }
 
     @Test
+    fun `a touch the system takes away, as when the phone turns, locks the recording and sends nothing`() {
+        setComposer()
+
+        microphone().performTouchInput {
+            down(center)
+            advanceEventTime(HOLD_MILLIS)
+            moveBy(Offset(-CANCEL_PX / 2, 0f))
+            cancel()
+        }
+
+        assertEquals(listOf(VoiceEvent.Start(locked = false), VoiceEvent.Lock), events)
+    }
+
+    @Test
     fun `delete throws a locked recording away`() {
         setComposer()
         microphone().performSemanticsAction(SemanticsActions.OnClick)
