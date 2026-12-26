@@ -231,7 +231,7 @@ class ChatSearchBarCornersTest {
         assertEquals("$at: pixels of the bars' content outside them", 0, past)
     }
 
-    /** The bar's outline and a pixel around it: its ends are half circles at one line, a little less round if taller. */
+    /** The bar's outline and a pixel around it: half circles at its ends at one line, a little less round if taller. */
     private fun SemanticsNode.outline(): RoundRect =
         with(composeRule.density) {
             val radius = if (size.height == 64.dp.roundToPx()) 32.dp else 28.dp
