@@ -1,23 +1,8 @@
 package dev.kyralabs.pingogram.feature.chat.ui.search
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,28 +13,15 @@ import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -57,60 +29,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.component.Avatar
-import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
-import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
-import dev.kyralabs.pingogram.core.ui.theme.sizes
-import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
-import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
-import dev.kyralabs.pingogram.feature.chat.ui.ChatSearchEvent
-import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatSearchPreviewData
 import dev.kyralabs.pingogram.core.ui.R as UiR
-
-/**
- * The middle of the search's bar: in groups "Search by sender" (the members' sheet) and the counter, centred in what
- * is left ([SearchCounter]); or the picked sender's chip ([SenderChip]), taking what the counter leaves, with the
- * counter after it, beside the arrows.
- */
-@Composable
-internal fun RowScope.SenderAndCounter(
-    state: ChatSearchUiState,
-    onEvent: (ChatEvent) -> Unit,
-) {
-    val sender = state.sender
-    val results = state.results
-    val onRetry = { onEvent(ChatSearchEvent.Retry) }
-    if (sender != null) {
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SenderChip(sender, onRemove = { onEvent(ChatSearchEvent.ClearSender) }, Modifier.weight(1f, fill = false))
-            SearchCounter(results, onRetry, Modifier.padding(horizontal = MaterialTheme.spacing.small))
-        }
-    } else {
-        if (state.canPickSender) {
-            BarButton(R.drawable.ic_person_search, stringResource(R.string.search_by_sender)) {
-                onEvent(ChatSearchEvent.OpenSenders)
-            }
-        }
-        SearchCounter(results, onRetry, Modifier.weight(1f))
-    }
-}
 
 /**
  * "3 of 17" in `labelLarge` with tabular figures, "Searching…", "No results", or after a failure "Try again"
  * ([onRetry]); nothing before anything is searched. A polite live region, so screen readers hear it change.
  */
 @Composable
-private fun SearchCounter(
+internal fun SearchCounter(
     results: SearchResults,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -148,14 +81,19 @@ private fun SearchCounter(
         textAlign = TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        // Its own language's direction, as for user content: "1 of 50+" in English keeps its order in a right-to-left
-        // layout, where the app has no translation.
-        style =
-            MaterialTheme.typography.labelLarge
-                .copy(fontFeatureSettings = TABULAR_FIGURES)
-                .userContent,
+        style = searchCounterStyle(),
     )
 }
+
+/**
+ * The counter's style. In its own language's direction, as user content is: "1 of 50+" in English keeps its order in a
+ * right-to-left layout, where the app has no translation.
+ */
+@Composable
+internal fun searchCounterStyle(): TextStyle =
+    MaterialTheme.typography.labelLarge
+        .copy(fontFeatureSettings = TABULAR_FIGURES)
+        .userContent
 
 @Composable
 private fun counterText(found: SearchResults.Found): String =
@@ -170,7 +108,7 @@ private fun counterText(found: SearchResults.Found): String =
  * picked; a tap removes them, and screen readers hear "Messages from Ada" with that action.
  */
 @Composable
-private fun SenderChip(
+internal fun SenderChip(
     sender: SearchSender,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
