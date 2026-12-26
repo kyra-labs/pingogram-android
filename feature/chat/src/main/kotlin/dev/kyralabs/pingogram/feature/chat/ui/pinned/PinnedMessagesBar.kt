@@ -240,7 +240,13 @@ private fun PinnedLines(
         val previewStyle = MaterialTheme.typography.bodyMedium.userContent
         Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
             sender?.let {
-                Text(text = it, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, style = previewStyle)
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = previewStyle,
+                )
             }
             Text(
                 text = preview,
