@@ -108,11 +108,13 @@ private fun LiftAnchor.tallMessage(
 ): TallMessage {
     val top = (bounds.top - origin.y).roundToInt()
     val whole = Span(top, top + window.messageHeight)
+    // Where the list shows it now: it scrolls along, and its bars may change under the menu.
     val viewport = row?.viewport()
     val shownTop = viewport?.let { (it.top - origin.y).roundToInt() } ?: room.top
     val shownBottom = viewport?.let { (it.bottom - origin.y).roundToInt() } ?: room.bottom
-    val shown = Span(maxOf(whole.top, shownTop), minOf(whole.bottom, shownBottom))
-    val pressed = pressedAt?.let { (it - origin.y).roundToInt() }
+    val moved = window.rowMoved
+    val shown = Span(maxOf(whole.top + moved, shownTop), minOf(whole.bottom + moved, shownBottom))
+    val pressed = (pressedAt ?: row?.middle)?.let { (it - origin.y).roundToInt() }
     return TallMessage(whole, shown, room).keeping(pressed, line, kept)
 }
 

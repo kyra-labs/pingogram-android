@@ -189,10 +189,12 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   downloads, react. The message's text can be copied, selected and quoted from a selection only where TDLib lets the
   message be saved (`can_be_saved`; owner decision 2026-12-27). While the menu is open, new messages neither move
   the conversation nor count as read, nor does a sponsored message count as viewed (owner decision 2026-12-27).
-  Forwarding, and sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group
-  would refuse what goes (the user's wait still runs, or more than one message would go, a comment counting as one
-  and an album as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot
-  be read in time, it is sent and Telegram's own refusal shows on the message.
+  While the menu of a message taller than the screen is open, the conversation scrolls with the message, and closing
+  the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and sharing into several
+  chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse what goes (the user's
+  wait still runs, or more than one message would go, a comment counting as one and an album as one), nothing is
+  sent to anyone and the sheet says which chat and why. Where the slow mode cannot be read in time, it is sent and
+  Telegram's own refusal shows on the message.
 - FR-C7 Must: Reactions picker (quick row + full grid) with Expressive spring animations.
 - FR-C8 Must: Chat header → profile; typing/online status; muted state; call buttons (later).
 - FR-C9 Should: Threads / comments, topics in forums, pinned messages bar with cycling. A thread never read opens at its

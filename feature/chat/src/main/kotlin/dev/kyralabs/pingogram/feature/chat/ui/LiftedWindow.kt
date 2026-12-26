@@ -36,10 +36,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * What shows of the lifted message: all of it where it fits its room, else the window of a [tall] one that
- * [MenuLayout] places at the menu's [progress] and the user scrolls. Scrolling and the opening menu move it in the
+ * [MenuLayout] places at the menu's [progress] and the user scrolls. The list scrolls along, so that the message stays
+ * over its [row] there; where the list ends, the message goes on alone. Scrolling and the opening menu move it in the
  * layout and draw phases only.
  */
 @Stable
@@ -49,6 +51,7 @@ internal class LiftedWindow(
 ) : ScrollableState {
     private val scrolling = ScrollableState(::scrollBy)
     private var offset by mutableFloatStateOf(0f)
+    private var isSettled = false
 
     /** The message's own height, however much of it shows. */
     var messageHeight by mutableIntStateOf(0)
@@ -62,11 +65,8 @@ internal class LiftedWindow(
     /** How far the user scrolled the message from where it was lifted, in pixels toward its end. */
     val scrolled: Float get() = tall?.let { offset.coerceIn(it.scrollStart, it.scrollEnd) } ?: 0f
 
-    /** How far down the message's [row] in the list is from where it was lifted. */
+    /** How far down the list moved the message's row since it was lifted. */
     val rowMoved: Int get() = row?.moved() ?: 0
-
-    /** Whether the message is no longer where it was lifted. */
-    val isScrolled: Boolean get() = abs(scrolled) >= 1f
 
     val range: ScrollAxisRange =
         ScrollAxisRange(
@@ -81,12 +81,15 @@ internal class LiftedWindow(
     override suspend fun scroll(
         scrollPriority: MutatePriority,
         block: suspend ScrollScope.() -> Unit,
-    ) = scrolling.scroll(scrollPriority, block)
+    ) {
+        val scroll: suspend () -> Unit = { scrolling.scroll(scrollPriority, block) }
+        if (row == null) scroll() else row.scrolling(scrollPriority, scroll)
+    }
 
     override fun dispatchRawDelta(delta: Float): Float = scrolling.dispatchRawDelta(delta)
 
     /** The message's top in its room. */
-    fun top(): Int = tall?.run { top(progress(), scrolled) - room.top } ?: 0
+    fun top(): Int = tall?.run { top(progress(), scrolled, rowMoved) - room.top } ?: 0
 
     /** What shows of it now, from its room's top; of a message that fits, its [height]. */
     fun clip(height: Float): ClosedFloatingPointRange<Float> {
@@ -95,10 +98,20 @@ internal class LiftedWindow(
         return (window.top - tall.room.top).toFloat()..(window.bottom - tall.room.top).toFloat()
     }
 
+    /** Leaves the message where the user scrolled it as the menu closes: the list goes under it as far as it can. */
+    fun settle() {
+        isSettled = true
+        if (offset != 0f) tall?.let { row?.scrollBy(it.behind(scrolled, rowMoved)) }
+    }
+
     private fun scrollBy(delta: Float): Float {
-        val message = tall ?: return 0f
+        val message = tall?.takeUnless { isSettled } ?: return 0f
         val before = scrolled
         offset = (before + delta).coerceIn(message.scrollStart, message.scrollEnd)
+        val pixels = offset.roundToInt() - before.roundToInt()
+        // The list goes as far, and catches up at the same pace where the pressed line's way into the room left it.
+        val behind = message.behind(offset, rowMoved) - pixels
+        row?.scrollBy(pixels + behind.coerceIn(-abs(pixels), abs(pixels)))
         return offset - before
     }
 }
