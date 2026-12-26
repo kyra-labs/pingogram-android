@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui.attach
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.feature.chat.ui.ChatPlaces
 import dev.kyralabs.pingogram.feature.chat.ui.composer.CaptionHandoff
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -11,7 +12,7 @@ import javax.inject.Singleton
 /**
  * Why Telegram refused what the attach menu sent from a conversation left by then ([ChatAttachments]), for the app
  * shell's snackbar ([UnsentAttachmentNotices]). Each is kept until a shell shows it, as nothing else says so. A
- * refused caption goes to the chat's composer where it is open again by then ([composerOf]).
+ * refused caption goes to the chat's composer where the same account has it open again by then ([composerOf]).
  */
 @Singleton
 class UnsentAttachments
@@ -27,18 +28,22 @@ class UnsentAttachments
             channel.trySend(error)
         }
 
-        private val open = mutableListOf<Pair<Long, CaptionHandoff>>()
+        private val open = mutableListOf<Pair<ChatPlaces.Key, CaptionHandoff>>()
 
-        /** [composer] writes in chat [chatId] until the result is closed; on the main thread. */
+        /** [composer] writes in [conversation] until the result is closed; on the main thread. */
         internal fun follow(
-            chatId: Long,
+            conversation: ChatPlaces.Key,
             composer: CaptionHandoff,
         ): AutoCloseable {
-            val entry = chatId to composer
+            val entry = conversation to composer
             open += entry
             return AutoCloseable { open -= entry }
         }
 
-        /** The composer of chat [chatId], the one opened last; null while it is not open. On the main thread. */
-        internal fun composerOf(chatId: Long): CaptionHandoff? = open.lastOrNull { it.first == chatId }?.second
+        /**
+         * The composer of [conversation], the one opened last; null while its account does not have it open. Another
+         * account's chat can have the same id. On the main thread.
+         */
+        internal fun composerOf(conversation: ChatPlaces.Key): CaptionHandoff? =
+            open.lastOrNull { it.first == conversation }?.second
     }

@@ -506,6 +506,9 @@ class ChatViewModel internal constructor(
         ): ChatViewModel
     }
 
+    /** Where the user left the conversation in the account it opens in, which a later switch does not change. */
+    private val place = places.place(chatId, topic, savedStateHandle)
+
     /** Each retry of finding the chat starts it again. */
     private val chatAttempts = MutableStateFlow(0)
 
@@ -679,7 +682,7 @@ class ChatViewModel internal constructor(
                     now = { clock.now().epochSecond },
                     onRecordStart = { playback.pause() },
                     onUnsent = unsent::add,
-                    openComposer = { if (topic == null) unsent.composerOf(chatId) else null },
+                    openComposer = { if (topic == null) unsent.composerOf(place.key) else null },
                     canAddLinkPreviews = flow { emitAll(foundChat.combine(group, ::canAddLinkPreviews)) },
                 ),
             dispatcher = dispatcher,
@@ -928,7 +931,7 @@ class ChatViewModel internal constructor(
             history = history,
             content = { uiState.value.content },
             initialMessageId = initialMessageId,
-            place = places.place(chatId, topic, savedStateHandle),
+            place = place,
             onEffect = { effectChannel.trySend(it) },
         )
 
@@ -1146,7 +1149,7 @@ class ChatViewModel internal constructor(
         addCloseable { attachments.release() }
         addCloseable { recorder.release() }
         // Once the chat is left, a refused caption goes into its draft instead; a topic keeps none.
-        if (topic == null) addCloseable(unsent.follow(chatId, composer))
+        if (topic == null) addCloseable(unsent.follow(place.key, composer))
         // Leaving the chat stops the automatic downloads still on their way (docs/audit/performance-review-2026-11.md,
         // W3): they would hold the connection the next chat needs. What came stays; the media viewer asks for its own.
         addCloseable { cleanupScope?.let(autoDownloads::cancelStarted) }

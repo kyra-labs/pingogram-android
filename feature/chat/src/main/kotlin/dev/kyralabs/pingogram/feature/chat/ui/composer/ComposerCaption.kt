@@ -67,8 +67,9 @@ internal class SentCaption(
 
 /**
  * What comes of a message sent from the attach menu once its conversation was left, its composer gone with it: its
- * caption goes to the composer of the chat where that is open again ([openComposer]), or else into the chat's draft in
- * [drafts]. A topic has neither. [firstLink] finds a text's first link, and [onError] says what Telegram refused.
+ * caption goes to the composer of the chat where its account has that open again ([openComposer]), or else into the
+ * chat's draft in [drafts]. A topic has neither. [firstLink] finds a text's first link, and [onError] says what
+ * Telegram refused.
  */
 internal class AfterLeaving(
     private val chatId: Long,

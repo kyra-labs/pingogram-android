@@ -186,8 +186,8 @@ internal class ComposerRecording(
 /**
  * What [ChatComposerParts] follow of the conversation: its [drafts], whether its screen shows ([onScreen]), whether
  * photos go without compression by default, the time in seconds ([now]), what a recording's start pauses, and where a
- * refusal ([onUnsent]) and its caption ([openComposer], null while the chat is not open again) go once the
- * conversation is left.
+ * refusal ([onUnsent]) and its caption ([openComposer], null while its account does not have the chat open again) go
+ * once the conversation is left.
  */
 internal class ComposerConversation(
     val drafts: Flow<ChatDraft?>,

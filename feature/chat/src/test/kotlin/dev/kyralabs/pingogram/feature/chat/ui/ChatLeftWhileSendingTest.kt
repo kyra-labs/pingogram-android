@@ -202,6 +202,14 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a caption refused while another account has the same chat open goes into its own account's draft`() =
+        assertStaysWithItsAccount(other = 1)
+
+    @Test
+    fun `a caption refused while the demo has the same chat open goes into its own account's draft`() =
+        assertStaysWithItsAccount(other = ChatPlaces.DEMO_ACCOUNT)
+
+    @Test
     fun `a recording another app left as the draft by then stays`() =
         runViewModelTest {
             val answer = leftWithCaption(draft = ChatDraft(DraftContent.VoiceNote, 0))
@@ -259,6 +267,21 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
         messages.draftReplyTargets.clear()
         return answer
     }
+
+    /** Account 0's caption, refused while account [other] writes in the chat with the same id. */
+    private fun assertStaysWithItsAccount(other: Int) =
+        runViewModelTest {
+            val answer = leftWithCaption(draft = null)
+            activeAccount = other
+            val others = reopened()
+
+            answer.complete(Unit)
+            advanceTimeBy(SAVED_BY_THEN)
+
+            assertEquals("", others.composerText.content.text)
+            assertEquals(listOf(ADA to CAPTION), messages.drafts)
+            assertEquals(listOf<ReplyTarget?>(ReplyTarget(1)), messages.draftReplyTargets)
+        }
 
     private fun TestScope.write(
         viewModel: ChatViewModel,

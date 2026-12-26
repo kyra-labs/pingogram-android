@@ -40,7 +40,7 @@ class ChatPlaces internal constructor(
      * ([ChatWindow.KEY_SHOWN_MESSAGE]) and among the [places] for when it opens again in this process.
      */
     internal inner class Place(
-        private val key: Key,
+        val key: Key,
         private val savedState: SavedStateHandle,
     ) {
         /** The newest message the list showed when the user last left the conversation; null if never shown. */
