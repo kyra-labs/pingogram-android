@@ -7,7 +7,6 @@ import dev.kyralabs.pingogram.core.data.repository.TdlibForumTopicRepository
 import dev.kyralabs.pingogram.core.data.repository.TdlibMessageRepository
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
-import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
 import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
@@ -32,8 +31,9 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * [ChatViewModel] on the app's repositories opening a group or a forum topic while the server answers nothing, as on a
- * proxy that lets the connection stand: it loads for as long as its requests may take, 30 seconds each, then says that
- * the messages could not be loaded, and "Try again" loads them once the server answers.
+ * proxy that lets the connection stand: it loads for as long as one request may take, 30 seconds, after the one that
+ * finds a topic the app does not know, then says that the messages could not be loaded, and "Try again" loads them once
+ * the server answers.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatOpeningTimeoutTest : ChatViewModelHarness() {
@@ -70,14 +70,14 @@ class ChatOpeningTimeoutTest : ChatViewModelHarness() {
             topicFoundAfter = null
             if (time == null) answer { tdTopic() } else TdResult.Success(tdTopic()).also { delay(time) }
         }
+        val realTopics = TdlibForumTopicRepository(client, backgroundScope, ForumReads(client, chats, backgroundScope))
         val messages =
             TdlibMessageRepository(
                 client = client,
                 scope = backgroundScope,
                 linkPreviews = SecretChatLinkPreviews(client, FakeLinkPreviewSettingsRepository()),
+                forumTopics = realTopics,
             )
-        val realTopics: ForumTopicRepository =
-            TdlibForumTopicRepository(client, backgroundScope, ForumReads(client, chats, backgroundScope))
         runCurrent()
         val isKnown = topicId?.topicId == KNOWN_TOPIC
         return viewModel(
@@ -140,23 +140,23 @@ class ChatOpeningTimeoutTest : ChatViewModelHarness() {
         }
 
     @Test
-    fun `a topic opened at the unread messages, after the topic's 30 seconds and its history's`() =
+    fun `a topic opened at the unread messages, after its history's 30 seconds`() =
         runViewModelTest {
             chats.setChats(forumChat)
             val topic = forumTopic(KNOWN_TOPIC, lastMessage = message(NEWEST, chatId = FORUM_CHAT))
             val unread = topic.copy(unreadCount = 1, lastReadInboxMessageId = NEWEST - 1)
             forumTopics.setTopics(FORUM_CHAT, unread)
 
-            assertEndsInError(opened(MessageTopic.Forum(KNOWN_TOPIC)), 60.seconds)
+            assertEndsInError(opened(MessageTopic.Forum(KNOWN_TOPIC)), 30.seconds)
         }
 
     @Test
-    fun `a topic the app does not know yet, found at the last moment, after the 60 seconds that follow`() =
+    fun `a topic the app does not know yet, found at the last moment, after the 30 seconds that follow`() =
         runViewModelTest {
             chats.setChats(forumChat)
             topicFoundAfter = 29.seconds
 
-            assertEndsInError(opened(MessageTopic.Forum(UNKNOWN_TOPIC)), 89.seconds)
+            assertEndsInError(opened(MessageTopic.Forum(UNKNOWN_TOPIC)), 59.seconds)
         }
 
     private companion object {

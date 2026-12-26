@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.ui
 
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.usecase.PrefetchChatHistory
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -127,6 +128,11 @@ class ChatTapTest {
             waits.filterKeys { it != chatId }.values.forEach { it.complete(false) }
             return waits.getOrPut(chatId) { CompletableDeferred() }.await()
         }
+
+        override fun start(
+            chatId: Long,
+            topic: MessageTopic.Forum,
+        ) = error("Only a tap on a topic")
 
         override fun cancel() {
             cancels++

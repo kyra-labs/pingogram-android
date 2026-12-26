@@ -1048,8 +1048,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
 - **Forum topics** (FR-C9): a message's `topic` (`MessageTopic`, `core:domain`: a forum topic or a message thread) comes
   from td_api.tl `message.topic_id`; `SendOptions.topic` sends into one (`sendMessage.topic_id`, every kind of message).
   `MessageRepository` keeps a history per `HistoryKey` (a chat, or one of its topics): a topic's pages come from
-  `getForumTopicHistory` (a thread's from `getMessageThreadHistory`), its newest message from `getForumTopic`, and a new
-  message joins the windows of the topics it is in (`HistoryKey.holds`; General also takes messages without a topic).
+  `getForumTopicHistory` (a thread's from `getMessageThreadHistory`), its newest message from the topic as
+  `ForumTopicRepository` holds it, else from `getForumTopic`, and a new message joins the windows of the topics it is in
+  (`HistoryKey.holds`; General also takes messages without a topic).
   `ForumTopicRepository` (`TdlibForumTopicRepository`, `core:data`: an `UpdateStore` of the forums someone observes,
   dropped with their last observer, so no `TdlibUpdateCache`) pages `getForumTopics`, follows `updateForumTopicInfo`,
   `updateForumTopic` and new messages, and fetches a topic again (`getForumTopic`) where no update says all (its unread
