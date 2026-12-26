@@ -13,12 +13,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -29,13 +29,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.toOffset
 import dev.kyralabs.pingogram.feature.chats.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -74,20 +77,33 @@ internal fun FolderTab.actions(canEditFolders: Boolean): ImmutableList<FolderTab
     ).toImmutableList()
 
 /**
- * Which tab's menu is open ([openIndex], read by composition only where the menu shows), and where each tab is
- * ([anchors], written in the layout phase and read only when a menu opens), so the menu shows below the tab without
- * a layout around each of the group's buttons.
+ * Which tab's menu is [open] (read by composition only where the menu shows), and where each tab is ([anchors], written
+ * in the layout phase and read only for a menu), so the menu shows below the tab without a layout around each of the
+ * group's buttons.
  */
 @Stable
 internal class FolderTabMenuState {
-    var openIndex by mutableStateOf<Int?>(null)
+    var open by mutableStateOf<OpenTabMenu?>(null)
 
     /** The tabs' places, by index; not observed. */
     val anchors = HashMap<Int, LayoutCoordinates>()
 
     /** The tabs' container, which the menu's anchor is placed in; not observed. */
     var container: LayoutCoordinates? = null
+
+    /** The menu of the tab at [index], open below where the tab is now. */
+    fun menuOf(index: Int): OpenTabMenu? =
+        anchors[index]?.takeIf { it.isAttached }?.let { tab ->
+            OpenTabMenu(index, IntRect(tab.positionInParent().round(), tab.size))
+        }
 }
+
+/** The menu of the tab at [index], below [tabInRow]: the tab's place at rest in the row of tabs, which scrolls. */
+@Immutable
+internal class OpenTabMenu(
+    val index: Int,
+    val tabInRow: IntRect,
+)
 
 /**
  * The actions of one tab's menu ([actions], none while the tab is disabled), their names for screen readers
@@ -132,7 +148,8 @@ internal fun Modifier.folderTabMenuContainer(state: FolderTabMenuState): Modifie
 /**
  * The open menu of [tabs] in [state], if any: an expressive [DropdownMenuPopup] below its tab, one group of the tab's
  * [FolderTabAction]s with their icons. Choosing one closes the menu and calls [onAction] with the tab. Placed over the
- * open tab ([FolderTabMenuState.anchors]) from the top left of the tabs' container, where [modifier] must align it.
+ * tab's place at rest ([OpenTabMenu.tabInRow]), from the top left of the tabs' container, where [modifier] must align
+ * it.
  */
 @Composable
 internal fun FolderTabMenuAnchor(
@@ -142,16 +159,16 @@ internal fun FolderTabMenuAnchor(
     onAction: (FolderTab, FolderTabAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val index = state.openIndex ?: return
-    val tab = tabs.getOrNull(index) ?: return
+    val open = state.open ?: return
+    val tab = tabs.getOrNull(open.index) ?: return
     val actions = tab.actions(canEditFolders)
-    Box(modifier.overTab(state, index)) {
-        DropdownMenuPopup(expanded = actions.isNotEmpty(), onDismissRequest = { state.openIndex = null }) {
+    Box(modifier.overTab(state, open)) {
+        DropdownMenuPopup(expanded = actions.isNotEmpty(), onDismissRequest = { state.open = null }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 1)) {
                 actions.forEachIndexed { position, action ->
                     DropdownMenuItem(
                         onClick = {
-                            state.openIndex = null
+                            state.open = null
                             onAction(tab, action)
                         },
                         text = { Text(stringResource(tab.labelOf(action))) },
@@ -165,23 +182,22 @@ internal fun FolderTabMenuAnchor(
 }
 
 /**
- * Lays this anchor out over tab [index] of [state], as large as the tab and where it is in the container, read in the
- * layout phase; nothing until the tab is placed.
+ * Lays this anchor out over the tab of [menu] at rest, where the row of [state]'s tabs is in the container. That is
+ * read as the container places the anchor, after the row: also at a new width of the bar with the menu open.
  */
 private fun Modifier.overTab(
     state: FolderTabMenuState,
-    index: Int,
+    menu: OpenTabMenu,
 ): Modifier =
     layout { measurable, _ ->
-        val container = state.container?.takeIf { it.isAttached }
-        val tab = state.anchors[index]?.takeIf { it.isAttached }
-        if (container == null || tab == null) {
-            val placeable = measurable.measure(Constraints.fixed(0, 0))
-            return@layout layout(0, 0) { placeable.place(0, 0) }
+        val placeable = measurable.measure(Constraints.fixed(menu.tabInRow.width, menu.tabInRow.height))
+        layout(placeable.width, placeable.height) {
+            val container = state.container?.takeIf { it.isAttached }
+            val row = state.anchors[menu.index]?.takeIf { it.isAttached }?.parentLayoutCoordinates
+            if (container != null && row != null) {
+                placeable.place(container.localPositionOf(row, menu.tabInRow.topLeft.toOffset()).round())
+            }
         }
-        val position = container.localPositionOf(tab, Offset.Zero).round()
-        val placeable = measurable.measure(Constraints.fixed(tab.size.width, tab.size.height))
-        layout(placeable.width, placeable.height) { placeable.place(position) }
     }
 
 /**
@@ -190,7 +206,8 @@ private fun Modifier.overTab(
  * then consumes the rest of the gesture. It watches the pointer before the tab does (the initial pass), so the tab
  * sees the release consumed and is not selected; a scroll of the tabs that starts first cancels it. A press that stops
  * the tabs' fling only stops it, as in Telegram's apps: their scrolling consumes such a press before the tabs see it,
- * and it opens nothing here. Keyed by what it reads only, so recomposing the tab never restarts a gesture under way.
+ * and it opens nothing here. The menu's place is the tab's as the pointer goes down, before the press makes the tab
+ * larger. Keyed by what it reads only, so recomposing the tab never restarts a gesture under way.
  */
 private fun Modifier.opensMenuOnLongPress(
     state: FolderTabMenuState,
@@ -202,13 +219,14 @@ private fun Modifier.opensMenuOnLongPress(
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             // The tabs' scrolling consumed it: it stops their fling, and does nothing else.
             if (down.isConsumed) return@awaitEachGesture
+            val menu = state.menuOf(index)
             if (currentEvent.buttons.isSecondaryPressed) {
                 down.consume()
-                state.openIndex = index
+                state.open = menu
                 consumeUntilUp()
             } else if (awaitLongPress(down)) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                state.openIndex = index
+                state.open = menu
                 consumeUntilUp()
             }
         }

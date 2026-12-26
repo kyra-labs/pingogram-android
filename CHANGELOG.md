@@ -23,6 +23,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   back. Before, the chat jumped to other lines or even other messages.
 - With large text, the search in a chat shows all of "Searching…", "No results" and "Try again", and more of the name of
   the person whose messages you search, on a line of their own above the buttons.
+- The menu of a folder tab you hold opens right below the tab's place, instead of a little to the side.
 
 ## [2.9.1] - 2026-12-26
 
