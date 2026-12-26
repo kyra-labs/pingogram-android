@@ -58,6 +58,8 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.BookmarkEvent
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.heldPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyHeld
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -162,7 +164,7 @@ private fun SheetHeader() {
     }
 }
 
-/** Who sent the message and what it says, on `surfaceContainerHigh`. */
+/** Who sent the message and what it says, on `surfaceContainerHigh`; the privacy screen holds its words back. */
 @Composable
 private fun MessagePreview(state: BookmarkSheetUiState) {
     Column(
@@ -181,11 +183,13 @@ private fun MessagePreview(state: BookmarkSheetUiState) {
                 style = MaterialTheme.typography.labelLarge.userContent,
             )
         }
+        val textStyle = MaterialTheme.typography.bodyMedium.userContent
         Text(
             text = state.text?.resolve().orEmpty(),
+            modifier = Modifier.privacyHeld(heldPrivacyCover(textStyle)),
             maxLines = PREVIEW_LINES,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium.userContent,
+            style = textStyle,
         )
     }
 }

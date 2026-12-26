@@ -169,19 +169,18 @@ internal class ActionsOpener(
     /**
      * A part with actions of its own the long press or the right click landed on: a link's menu opens at the link, and
      * a part without actions (a bot's button that opens no link) takes the press and does nothing. Null where [lift]
-     * shows no such menus, so that a long press there opens the message's actions wherever it lands.
+     * shows no such menus, and while the privacy screen hides the message (a link's menu would show its address), so
+     * that a long press there opens the message's actions wherever it lands.
      */
-    val onPressedPart: ((PressedPart) -> Unit)? =
-        if (lift.showsPartMenus) {
-            { part ->
-                if (part is PressedPart.Link) {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    lift.showLink(part)
-                }
-            }
-        } else {
-            null
+    val onPressedPart: ((PressedPart) -> Unit)?
+        get() = showPart.takeIf { lift.showsPartMenus && !privacy().hidden }
+
+    private val showPart: (PressedPart) -> Unit = { part ->
+        if (part is PressedPart.Link) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            lift.showLink(part)
         }
+    }
 
     /** A right click: lifted as by a long press, the menu taking the focus. */
     val onSecondaryClick: (Rect) -> Unit = { bounds -> open(bounds, takesFocus = true) }

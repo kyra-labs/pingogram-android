@@ -15,6 +15,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.MessageBubbleRow
 import dev.kyralabs.pingogram.feature.chat.ui.MessageJumpState
+import dev.kyralabs.pingogram.feature.chat.ui.MessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.MessageShortcuts
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
@@ -28,9 +29,10 @@ internal fun PrivacyKindsRows(
     onEvent: (ChatEvent) -> Unit = {},
     playback: Playback = Playback.Stopped,
     fileState: FileState? = null,
+    lift: MessageLiftState = remember { MessageLiftState() },
 ) {
     val jump = remember { MessageJumpState() }
-    val resources = rememberBubbleResources(jump, MessageShortcuts())
+    val resources = rememberBubbleResources(jump, MessageShortcuts(), lift = lift)
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(MaterialTheme.spacing.medium)) {
             bubbles.forEach { bubble ->

@@ -34,6 +34,8 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.heldPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyHeld
 import dev.kyralabs.pingogram.feature.chat.ui.sendas.SendAsButton
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -120,7 +122,10 @@ private fun stripLook(bar: ComposerBar): StripLook =
         }
     }
 
-/** The strip's title over its one-line preview, both in the strip's content color. */
+/**
+ * The strip's title over its one-line preview, both in the strip's content color; the privacy screen holds the
+ * preview back, while editing too.
+ */
 @Composable
 private fun BarTexts(
     title: String?,
@@ -135,11 +140,13 @@ private fun BarTexts(
                 style = MaterialTheme.typography.labelLarge.userContent,
             )
         }
+        val previewStyle = MaterialTheme.typography.bodyMedium.userContent
         Text(
             text = preview,
+            modifier = Modifier.privacyHeld(heldPrivacyCover(previewStyle)),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium.userContent,
+            style = previewStyle,
         )
     }
 }
