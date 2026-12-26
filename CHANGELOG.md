@@ -31,6 +31,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- The Chats folder bar now fills the available width on phones and wider windows instead of shrinking to its tab contents.
 - Photos, videos and GIFs in a chat keep their shape. On most phones they were shown too tall: GIFs looked stretched,
   and photos and videos lost their sides. Media in polls and in channel posts with headings are fixed too.
 - A photo whose edits couldn't be applied no longer goes into your story without them. New story marks the photo and

@@ -12,6 +12,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -49,6 +51,25 @@ class FolderTabsTest {
         tab("All chats").performScrollTo().assertIsDisplayed()
 
         assertEquals(listOf<Int?>(5), selected)
+    }
+
+    @Test
+    fun `bar fills a compact window`() {
+        setTabs(
+            persistentListOf(FolderTab.AllChats(0), FolderTab.Folder(id = 1, title = "Personal", unreadCount = 0)),
+        )
+
+        assertEquals(windowWidth(), barWidth())
+    }
+
+    @Test
+    @Config(qualifiers = "w500dp-h891dp-xxhdpi")
+    fun `bar fills a wide window`() {
+        setTabs(
+            persistentListOf(FolderTab.AllChats(0), FolderTab.Folder(id = 1, title = "Personal", unreadCount = 0)),
+        )
+
+        assertEquals(windowWidth(), barWidth())
     }
 
     @Test
@@ -138,6 +159,18 @@ class FolderTabsTest {
 
     private fun widths(): List<Int> =
         listOf("All chats", "Work", "Family").map { tab(it).fetchSemanticsNode().size.width }
+
+    private fun windowWidth() =
+        composeRule
+            .onRoot()
+            .fetchSemanticsNode()
+            .size.width
+
+    private fun barWidth() =
+        composeRule
+            .onNodeWithTag(FOLDER_TABS_SURFACE_TEST_TAG)
+            .fetchSemanticsNode()
+            .size.width
 
     private companion object {
         /** Six folders with long names: more than a compact window shows. */

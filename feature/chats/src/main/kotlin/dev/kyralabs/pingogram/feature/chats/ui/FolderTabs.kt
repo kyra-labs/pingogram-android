@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,7 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,7 +68,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The folder tabs (`REQUIREMENTS.md` FR-L3, `docs/DESIGN_SYSTEM.md` §6, §13.3; owner decision 2026-11-13): one floating
  * bar over the top of the chat list's sheet, a full pill on `surfaceContainerHigh` with the floating navigation bar's
- * elevation, as wide as its chips and never wider than the sheet. Inside it "All chats" and the user's folders, each
+ * elevation, as wide as the available sheet and never wider than it. Inside it "All chats" and the user's folders, each
  * with the number of its unread unmuted chats: [TabButton] chips in a [ButtonGroup] that scrolls sideways, whatever
  * their number, fading at the bar's edges, `spacing.extraSmall` around them.
  *
@@ -113,7 +115,7 @@ internal fun FolderTabs(
     // The floating navigation bar's color, a tonal step above the sheet (docs/DESIGN_SYSTEM.md §13.3).
     val barColor = MaterialTheme.colorScheme.surfaceContainerHigh
     Surface(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth().testTag(FOLDER_TABS_SURFACE_TEST_TAG),
         shape = CircleShape,
         color = barColor,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -138,6 +140,8 @@ internal fun FolderTabs(
         }
     }
 }
+
+internal const val FOLDER_TABS_SURFACE_TEST_TAG = "folder_tabs_surface"
 
 /**
  * The tabs as a [ButtonGroup] of chips with Material 3 Expressive's press physics: a pressed button grows into its
