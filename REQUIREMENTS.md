@@ -184,14 +184,15 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   still being sent. Writing, drafts, editing, reactions, deleting and scheduling a message stay as
   they are. Telegram counts the wait; the app never lets a message through earlier. A bot's prepared
   message is not sent to such a group either: its sheet stays and says how long to wait.
-- FR-C6 Must: Message actions on long-press, in a menu anchored to the lifted message (a bottom sheet with TalkBack or
-  in short windows): reply, copy, forward, edit, pin, delete (for me / for all), select, report, save to downloads,
-  react. The message's text can be copied, selected and quoted from a selection only where TDLib lets the message be
-  saved (`can_be_saved`; owner decision 2026-12-27). Forwarding, and sharing into several chats, checks each picked
-  chat's slow mode when Send is tapped: while a group would refuse what goes (the user's wait still runs, or more than
-  one message would go, a comment counting as one and an album as one), nothing is sent to anyone and the sheet says
-  which chat and why. Where the slow mode cannot be read in time, it is sent and Telegram's own refusal shows on the
-  message.
+- FR-C6 Must: Message actions on long-press, in a menu anchored to the lifted message (a bottom sheet with TalkBack
+  or in short windows): reply, copy, forward, edit, pin, delete (for me / for all), select, report, save to
+  downloads, react. The message's text can be copied, selected and quoted from a selection only where TDLib lets the
+  message be saved (`can_be_saved`; owner decision 2026-12-27). While the menu is open, new messages neither move
+  the conversation nor count as read, nor does a sponsored message count as viewed (owner decision 2026-12-27).
+  Forwarding, and sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group
+  would refuse what goes (the user's wait still runs, or more than one message would go, a comment counting as one
+  and an album as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot
+  be read in time, it is sent and Telegram's own refusal shows on the message.
 - FR-C7 Must: Reactions picker (quick row + full grid) with Expressive spring animations.
 - FR-C8 Must: Chat header → profile; typing/online status; muted state; call buttons (later).
 - FR-C9 Should: Threads / comments, topics in forums, pinned messages bar with cycling. A thread never read opens at its

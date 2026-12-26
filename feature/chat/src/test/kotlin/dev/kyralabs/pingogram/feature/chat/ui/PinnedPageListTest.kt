@@ -190,7 +190,7 @@ class PinnedPageListTest {
             .onNodeWithText("Release notes", substring = true, useUnmergedTree = true)
             .performTouchInput { longClick() }
 
-        val viewport = checkNotNull(lift.anchor?.viewport)
+        val viewport = checkNotNull(lift.anchor?.row?.viewport())
         val back = composeRule.onNodeWithContentDescription("Back to chat").fetchSemanticsNode().boundsInWindow
         val page = composeRule.onRoot().fetchSemanticsNode().boundsInWindow
         assertTrue("$viewport below $back", viewport.top >= back.bottom)

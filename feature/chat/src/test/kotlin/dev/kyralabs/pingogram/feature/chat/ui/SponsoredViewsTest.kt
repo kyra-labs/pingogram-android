@@ -55,6 +55,7 @@ class SponsoredViewsTest {
     private val reportedBefore = mutableListOf<ChatEvent>()
     private lateinit var listState: LazyListState
     private var items by mutableStateOf(CountingList(listOf<ChatItem>()))
+    private var underMenu by mutableStateOf(false)
 
     private val ad = sponsored(SponsoredPreviewData.text)
     private val recommended = sponsored(SponsoredPreviewData.recommended)
@@ -71,7 +72,7 @@ class SponsoredViewsTest {
                     }
                 }
             }
-            ReportSponsoredViews(items, listState) { reported += it }
+            ReportSponsoredViews(items, listState, held = { underMenu }) { reported += it }
             ReportedBefore(items, listState) { reportedBefore += it }
         }
         show(entries)
@@ -110,6 +111,18 @@ class SponsoredViewsTest {
         assertTrue(
             viewed.map { it.messageId }.toSet().containsAll(listOf(ad.card.id, tall.card.id, recommended.card.id)),
         )
+    }
+
+    @Test
+    fun `a card on screen under the message menu counts once the menu is gone`() {
+        underMenu = true
+        setList(listOf(ad) + bubbles)
+        assertEquals(emptyList<ChatEvent>(), reported)
+
+        composeRule.runOnIdle { underMenu = false }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<ChatEvent>(SponsoredEvent.Viewed(ad.card.id)), reported)
     }
 
     @Test

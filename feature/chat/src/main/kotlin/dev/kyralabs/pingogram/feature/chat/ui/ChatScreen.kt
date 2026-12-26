@@ -110,6 +110,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationSheet
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationWallpaperLayer
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackEvent
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackUi
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
 
@@ -624,13 +625,26 @@ private fun MessageList(
         newestMessageKey = content.items.newestMessageKey(),
         reachedEnd = content.reachedEnd,
         listState = listState,
+        held = bubbleResources.lift::showsMenu,
     )
     KeepPlaceOnReactions(content.items, listState)
-    ReportVisibleMessages(content.items, listState, jumpState, onEvent)
+    ReportShownMessages(content.items, listState, bubbleResources, onEvent)
     ReportListPlace(content, listState, jumpState, leadingEntries, onEvent)
     ReportListDrags(listState, onEvent)
-    ReportSponsoredViews(content.items, listState, onEvent)
     ReportNearEnds(listState, jumpState, content.reachedEnd, onEvent)
+}
+
+/** Reports the messages on screen as seen and the sponsored ones as viewed, but not under a message's menu. */
+@Composable
+private fun ReportShownMessages(
+    items: ImmutableList<ChatItem>,
+    listState: LazyListState,
+    resources: BubbleResources,
+    onEvent: (ChatEvent) -> Unit,
+) {
+    val underMenu = resources.lift::showsMenu
+    ReportVisibleMessages(items, listState, resources.jump, underMenu, onEvent)
+    ReportSponsoredViews(items, listState, underMenu, onEvent)
 }
 
 /** What a secret chat with [name] says at its start. */
