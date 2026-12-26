@@ -3,7 +3,9 @@ package dev.kyralabs.pingogram.feature.chat.ui.gif
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.os.Build
 import android.view.Surface
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -28,6 +30,7 @@ internal class MediaCodecGifPlayers(
     override suspend fun play(
         path: String,
         surface: Surface,
+        onDisplaySize: (IntSize) -> Unit,
     ) = withContext(dispatcher) {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
@@ -35,6 +38,7 @@ internal class MediaCodecGifPlayers(
             extractor.setDataSource(path)
             val track = videoTrackOf(extractor) ?: return@withContext
             extractor.selectTrack(track)
+            displaySizeOf(extractor.getTrackFormat(track))?.let(onDisplaySize)
             val started =
                 GifTrace.section(GifTrace.START) {
                     val decoder =
@@ -135,6 +139,19 @@ internal class MediaCodecGifPlayers(
                 false
             }
         if (!kept) codec.release()
+    }
+
+    /** The size [format]'s video is shown at: its coded size, its pixels' shape and its rotation, where given. */
+    private fun displaySizeOf(format: MediaFormat): IntSize? {
+        fun int(key: String) = if (format.containsKey(key)) format.getInteger(key) else 0
+        val hasPixelShape = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        return videoDisplaySize(
+            width = int(MediaFormat.KEY_WIDTH),
+            height = int(MediaFormat.KEY_HEIGHT),
+            rotation = int(MediaFormat.KEY_ROTATION),
+            sarWidth = if (hasPixelShape) int(MediaFormat.KEY_PIXEL_ASPECT_RATIO_WIDTH) else 0,
+            sarHeight = if (hasPixelShape) int(MediaFormat.KEY_PIXEL_ASPECT_RATIO_HEIGHT) else 0,
+        )
     }
 
     private fun videoTrackOf(extractor: MediaExtractor): Int? =
