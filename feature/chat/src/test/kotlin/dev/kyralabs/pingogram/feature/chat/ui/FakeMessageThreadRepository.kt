@@ -14,6 +14,9 @@ class FakeMessageThreadRepository : MessageThreadRepository {
 
     var failure: DomainError = DomainError.NotFound
 
+    /** Runs before each answer: one that suspends for good is a server that does not answer. */
+    var beforeAnswer: suspend () -> Unit = {}
+
     /** The chat and message of every [thread] call. */
     val requests = mutableListOf<Pair<Long, Long>>()
 
@@ -22,6 +25,7 @@ class FakeMessageThreadRepository : MessageThreadRepository {
         messageId: Long,
     ): Outcome<MessageThread> {
         requests += chatId to messageId
+        beforeAnswer()
         return threads[chatId to messageId]?.let { Outcome.Success(it) } ?: Outcome.Failure(failure)
     }
 }

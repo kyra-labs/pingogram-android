@@ -95,6 +95,8 @@
     <string name="chat_message_unavailable">The message is no longer available</string>
     <string name="chat_empty_title">No messages here yet</string>
     <string name="chat_empty_body">Messages in this chat show up here.</string>
+    <!-- Under the loading sign once a conversation has loaded for about ten seconds, with chat_retry below it. -->
+    <string name="chat_loading_slow">This is taking longer than usual</string>
     <string name="chat_error_title">Messages couldn\'t be loaded</string>
     <string name="chat_not_found_title">Chat not found</string>
     <string name="chat_not_found_body">This chat doesn\'t exist, or you no longer have access to it.</string>

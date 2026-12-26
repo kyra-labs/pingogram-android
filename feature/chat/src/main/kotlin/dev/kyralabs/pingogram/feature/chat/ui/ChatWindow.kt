@@ -99,10 +99,11 @@ internal class ChatWindow(
 
     /**
      * Loads the messages the conversation opens at, and shows them with their anchor, unless a jump asked for first
-     * showed its message; again after a failure.
+     * showed its message; again after a failure, or in place of an opening that still waits.
      */
     fun open() {
         opening?.cancel()
+        mutableState.update { it.copy(openError = null) }
         opening =
             scope.launch {
                 val chat = chat.first()
@@ -220,16 +221,19 @@ internal class ChatWindow(
         }
     }
 
-    /** Opens again if that failed, and loads what failed; false if nothing failed here. */
-    fun retry(): Boolean {
+    /**
+     * Opens again if that failed or still waits, as do the messages on screen that load again; else loads the pages
+     * that failed.
+     */
+    fun retry() {
         val state = mutableState.value
         when {
-            state.openError != null -> {
+            state.shown == null -> {
                 open()
             }
 
-            state.reloadError != null -> {
-                messages.reload()
+            state.isGone -> {
+                messages.retry()
             }
 
             else -> {
@@ -237,7 +241,6 @@ internal class ChatWindow(
                 if (state.newerError != null) loadNewerPage()
             }
         }
-        return state.openError != null || state.olderError != null || state.newerError != null
     }
 
     /**

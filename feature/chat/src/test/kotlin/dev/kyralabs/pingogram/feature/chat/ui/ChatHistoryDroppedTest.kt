@@ -400,6 +400,21 @@ class ChatHistoryDroppedTest : ChatViewModelHarness() {
             assertEquals(NEWEST, viewModel.messageIds.first())
         }
 
+    @Test
+    fun `an opening that brought no messages hangs as it loads again, which Try again does not wait for`() =
+        runViewModelTest {
+            slow = CompletableDeferred()
+            val viewModel = openedGroup(AnswersNothing(repository(), times = 1))
+            advanceTimeBy(SlowAfter)
+            runCurrent()
+            assertEquals(ChatContent.Loading, viewModel.state.content)
+
+            slow = null
+            send(viewModel, ChatEvent.Retry)
+
+            assertEquals(NEWEST, viewModel.messageIds.first())
+        }
+
     /** A group opened at message [at] (null: its newest). */
     private fun TestScope.openedGroup(
         repository: MessageRepository,
