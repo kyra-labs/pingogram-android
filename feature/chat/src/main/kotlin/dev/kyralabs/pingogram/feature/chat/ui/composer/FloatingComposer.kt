@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -14,9 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -33,9 +37,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
@@ -55,46 +62,71 @@ internal const val COMPOSER_BAR_TEST_TAG = "composer_bar"
  * The one floating bar that holds the composer: [composerBarColor] at the floating toolbar's elevation,
  * `sizes.composerBar` (64 dp) tall at one line with `extraLargeIncreased` corners, which ease to `extraLarge` on the
  * motion scheme's spatial spring once it is taller ([BarShape]). Every touch on it stays on it (a [Surface] lets none
- * through), so none reaches the messages behind.
+ * through), so none reaches the messages behind. The surface lies behind [content] and not around it, where it would
+ * cut off the button that grows past the bar's edges while it records.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class) // ContainerExpandedElevationWithFab
 @Composable
 internal fun ComposerBarSurface(
     modifier: Modifier = Modifier,
+    shape: BarShape = rememberBarShape(),
     content: @Composable () -> Unit,
 ) {
-    val shape = rememberBarShape()
-    Surface(
+    val color = composerBarColor()
+    Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = MaterialTheme.sizes.composerBar)
                 .onSizeChanged { shape.onHeight(it.height) }
+                .semantics { isTraversalGroup = true }
                 .testTag(COMPOSER_BAR_TEST_TAG),
-        shape = shape,
-        color = composerBarColor(),
-        shadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) { content() }
+        Surface(
+            modifier = Modifier.matchParentSize(),
+            shape = shape,
+            color = color,
+            shadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
+        ) {}
+        CompositionLocalProvider(LocalContentColor provides contentColorFor(color), content = content)
     }
+}
+
+/**
+ * The composer's whole area, transparent: it takes every touch on it and is one group for screen readers, as a
+ * [Surface] is and does, but cuts nothing off, so what shows above the bar while it records can lie over the messages.
+ */
+@Composable
+internal fun UnclippedArea(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.semantics { isTraversalGroup = true }.pointerInput(Unit) {},
+        propagateMinConstraints = true,
+    ) { content() }
 }
 
 /**
  * The composer's bar ([ComposerBarSurface]), 8 dp from the window's sides: at its [top] the strip of the message it
  * replies to or edits and the attach menu, over the row of its field and buttons ([content]), aligned to its bottom,
- * 8 dp apart and from the bar's edges.
+ * 8 dp apart and from the bar's edges. [above] lies over the messages above it. [top] gets the bar's shape, for what
+ * draws up to its edges ([clipToBarTop]).
  */
 @Composable
 internal fun ComposerBarWithTop(
-    top: @Composable ColumnScope.() -> Unit,
+    top: @Composable ColumnScope.(BarShape) -> Unit,
+    above: @Composable BoxScope.() -> Unit,
     content: @Composable RowScope.() -> Unit,
 ) {
     val gap = MaterialTheme.spacing.small
-    ComposerBarSurface(Modifier.padding(gap)) {
-        Column {
-            top()
-            Row(Modifier.fillMaxWidth().padding(gap), Arrangement.spacedBy(gap), Alignment.Bottom, content)
+    val shape = rememberBarShape()
+    Box {
+        ComposerBarSurface(Modifier.padding(gap), shape) {
+            Column {
+                top(shape)
+                Row(Modifier.fillMaxWidth().padding(gap), Arrangement.spacedBy(gap), Alignment.Bottom, content)
+            }
         }
+        above()
     }
 }
 
@@ -175,14 +207,18 @@ internal class BarShape(
         if (progress == null) progress = Animatable(if (isTaller) 1f else 0f)
     }
 
+    /** The corners' radius in pixels, as the progress is, for a bar of [size] or a part of it as wide. */
+    fun radius(
+        size: Size,
+        density: Density,
+    ): Float = lerp(oneLine.topStart.toPx(size, density), taller.topStart.toPx(size, density), progress?.value ?: 0f)
+
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        val start = oneLine.topStart.toPx(size, density)
-        val end = taller.topStart.toPx(size, density)
-        val radius = lerp(start, end, progress?.value ?: 0f).coerceIn(0f, size.minDimension / 2)
+        val radius = radius(size, density).coerceIn(0f, size.minDimension / 2)
         return Outline.Rounded(RoundRect(size.toRect(), CornerRadius(radius)))
     }
 }

@@ -99,6 +99,10 @@ import androidx.compose.ui.unit.dp
  *   §6 "Composer"): the floating toolbar's 64 dp.
  * @property composerAction the diameter of the round voice, send or save button at the composer bar's end, as large as
  *   its touch target, and so the height of the field beside it at one line.
+ * @property recordingButton how wide [composerAction] grows as a cookie while a finger holds it to record: as tall as
+ *   the bar.
+ * @property recordingButtonLoud how wide that cookie gets with the loudest voice: past the bar, and still clear of the
+ *   screen's edge, `spacing.small` from the bar.
  * @property recordingDot the dot that shows a voice message is being recorded, as loud as the microphone.
  * @property recordingCancelDistance how far the finger slides toward the start, holding the microphone, to cancel.
  * @property recordingLockDistance how far it slides up to lock the recording, which then goes on hands-free.
@@ -192,6 +196,8 @@ data class PingogramSizes(
     val composerField: Dp = 56.dp,
     val composerBar: Dp = 64.dp,
     val composerAction: Dp = 48.dp,
+    val recordingButton: Dp = 64.dp,
+    val recordingButtonLoud: Dp = 76.dp,
     val recordingDot: Dp = 10.dp,
     val recordingCancelDistance: Dp = 112.dp,
     val recordingLockDistance: Dp = 72.dp,

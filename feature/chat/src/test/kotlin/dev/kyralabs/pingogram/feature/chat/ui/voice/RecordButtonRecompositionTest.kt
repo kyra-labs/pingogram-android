@@ -9,6 +9,7 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.chat.ui.RecompositionCounter
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,6 +57,20 @@ class RecordButtonRecompositionTest {
         assertTrue("$button: ${counter.recomposedOwnFunctions}", button in 1..AT_MOST)
     }
 
+    @Test
+    fun `the voice moves the held button without recomposing it`() {
+        val meter = RecordingMeter()
+        recording = VoiceRecordingUiState(meter = meter)
+        setButton()
+
+        repeat(FRAMES) { tick ->
+            composeRule.runOnUiThread { meter.update(elapsedMillis = tick * TICK, level = (tick % 2).toFloat()) }
+            frame()
+        }
+
+        assertEquals(emptyList<String>(), counter.recomposedOwnFunctions.toList())
+    }
+
     private fun setButton() {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
@@ -77,6 +92,7 @@ class RecordButtonRecompositionTest {
 
     private companion object {
         const val FRAMES = 40
+        const val TICK = 50L
         const val BUTTON = "RecordButtonKt.RecordButton"
 
         /** The face changing, and its crossfade starting and ending. */
