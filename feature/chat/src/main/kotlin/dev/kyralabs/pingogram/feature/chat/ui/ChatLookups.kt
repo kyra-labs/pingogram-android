@@ -90,7 +90,7 @@ internal fun GroupRepository.knownGroupOf(chat: Chat): ChatGroup =
 
 /**
  * The chat as the conversation of [thread] shows it ([ThreadState.inThread]): pending while a forum topic is on its
- * way, not found when the topic cannot be found.
+ * way, not found when the topic cannot be found, and the error when it got no answer.
  */
 private fun inThread(
     lookup: ChatLookup,
@@ -98,6 +98,7 @@ private fun inThread(
 ): ChatLookup =
     when {
         lookup !is ChatLookup.Found -> lookup
+        thread == ThreadState.Finding -> ChatLookup.Pending
         thread == ThreadState.Missing -> ChatLookup.Failed(DomainError.NotFound)
         thread is ThreadState.Failed -> ChatLookup.Failed(thread.error)
         else -> ChatLookup.Found(thread.inThread(lookup.chat))

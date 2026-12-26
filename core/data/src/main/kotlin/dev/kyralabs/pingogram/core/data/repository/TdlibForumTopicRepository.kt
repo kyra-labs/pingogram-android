@@ -82,7 +82,7 @@ class TdlibForumTopicRepository
         }
 
         override fun topics(chatId: Long): Flow<ForumTopicList> =
-            observing(chatId, whileObserved = { tellWhenRead(chatId) }) { cache ->
+            observing(chatId, whileObserved = { tellWhenRead(chatId) }) { cache, _ ->
                 cache.forums[chatId]?.list() ?: EMPTY_LIST
             }
 
@@ -95,14 +95,20 @@ class TdlibForumTopicRepository
                 whileObserved = {
                     unreadMessages.distinctUntilChanged().collectLatest { count -> loadUnreadPages(chatId, count) }
                 },
-            ) { cache -> cache.forums[chatId]?.takeIf { it.next != null }?.recent() }
+            ) { cache, _ -> cache.forums[chatId]?.takeIf { it.next != null }?.recent() }
 
         override fun topic(
             chatId: Long,
             topicId: Int,
-        ): Flow<ForumTopic?> =
-            observing(chatId, fetch = topicId, whileObserved = { tellWhenRead(chatId) }) { cache ->
-                cache.forums[chatId]?.topics?.get(topicId)
+        ): Flow<ForumTopic?> = topicOrError(chatId, topicId).map { it.getOrNull() }.distinctUntilChanged()
+
+        override fun topicOrError(
+            chatId: Long,
+            topicId: Int,
+        ): Flow<Outcome<ForumTopic>> =
+            observing(chatId, fetch = topicId, whileObserved = { tellWhenRead(chatId) }) { cache, failure ->
+                val topic = cache.forums[chatId]?.topics?.get(topicId)
+                if (topic == null) Outcome.Failure(failure ?: DomainError.NotFound) else Outcome.Success(topic)
             }
 
         /** Topic [topicId] of forum [chatId] as it was last reported, if it is loaded; asks TDLib nothing. */
@@ -205,29 +211,25 @@ class TdlibForumTopicRepository
 
         /**
          * What [select] takes of the cache, then every change, while forum [chatId] counts one more observer; topic
-         * [fetch] of it is fetched first when it is not loaded, and [whileObserved] runs from the first value on, for
-         * as long as it is observed.
+         * [fetch] of it is fetched first when it is not loaded, with why that failed, if it did, for [select], and
+         * [whileObserved] runs from the first value on, for as long as it is observed.
          */
         private fun <T> observing(
             chatId: Long,
             fetch: Int? = null,
             whileObserved: (suspend () -> Unit)? = null,
-            select: (TopicCache) -> T,
+            select: (TopicCache, DomainError?) -> T,
         ): Flow<T> =
             flow {
                 store.update { cache -> cache.observing(chatId) }
                 try {
                     coroutineScope {
                         val running = whileObserved?.let { launch(start = CoroutineStart.LAZY) { it() } }
-                        if (fetch != null && store.state.value.forums[chatId]
-                                ?.topics
-                                ?.get(fetch) == null
-                        ) {
-                            refetch(chatId, fetch)
-                        }
+                        val missing = fetch?.takeIf { known(chatId, it) == null }
+                        val failure = (missing?.let { refetch(chatId, it) } as? Outcome.Failure)?.error
                         emitAll(
                             store.state
-                                .map(select)
+                                .map { cache -> select(cache, failure) }
                                 .distinctUntilChanged()
                                 .onEach { running?.start() },
                         )
@@ -277,10 +279,11 @@ class TdlibForumTopicRepository
         private suspend fun refetch(
             chatId: Long,
             topicId: Int,
-        ) {
-            val topic = client.request(TdApi.GetForumTopic(chatId, topicId)).getOrNull()?.toForumTopic() ?: return
-            store.update { cache -> cache.putting(topic) }
-        }
+        ): Outcome<Unit> =
+            client.request(TdApi.GetForumTopic(chatId, topicId)).map { answer ->
+                val topic = answer.toForumTopic()
+                store.update { cache -> cache.putting(topic) }
+            }
 
         /** The loaded topics, and new ones, that [update] calls to fetch again, in observed forums only. */
         private fun refetchesFor(update: TdApi.Update): List<Pair<Long, Int>> {

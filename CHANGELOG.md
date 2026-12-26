@@ -56,6 +56,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   still picture.
 - Photos in long channel posts are sharp on tablets and in landscape; they were loaded too small for the wide
   bubble there.
+- A chat that is still loading after about ten seconds now says that it's taking longer than usual and offers "Try
+  again", which asks for the messages anew. Topics and comments do too.
+- A topic opened from a link or a notification no longer says "Chat not found" when no answer came in time. It says that
+  there is no connection and offers "Try again".
 
 ## [2.9.0] - 2026-12-25
 

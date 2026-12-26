@@ -41,7 +41,6 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
-import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.rememberScrollingListState
 import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
@@ -133,10 +132,10 @@ import kotlinx.collections.immutable.toImmutableList
  *   ([ChatEvent.ShowNewest]), which come with their anchor.
  * - **Jump to a message** ([jumpState]): a tapped quote's message, or the message the conversation was opened at,
  *   comes as an anchor: the list centres it and highlights it.
- * - **States**: a loading indicator once loading takes a moment ([DelayedLoadingIndicator]; messages from TDLib's
- *   local database come sooner), an empty state, an error with retry, and a chat that does not exist. A secret chat
- *   shows what it is ([SecretChatIntro]) in place of the empty state, and above its oldest message once the list
- *   reaches it.
+ * - **States**: a loading indicator once loading takes a moment (messages from TDLib's local database come sooner),
+ *   with words that say so and "Try again" after about ten seconds ([ChatLoading]), an empty state, an error with
+ *   retry, and a chat that does not exist. A secret chat shows what it is ([SecretChatIntro]) in place of the empty
+ *   state, and above its oldest message once the list reaches it.
  * - **Composer** ([composerText], the view model's): where the user can write, whatever the messages' state; sending a
  *   message now scrolls to the newest one, where it shows (asking for it when the loaded messages do not reach it).
  *   Where they cannot, a label says why; in a channel they only
@@ -493,13 +492,14 @@ internal fun ChatBody(
     onSearch: (() -> Unit)?,
 ) {
     val bodyModifier = Modifier.fillMaxSize().padding(contentPadding)
+    val onRetry = { onEvent(ChatEvent.Retry) }
     // Loading, empty, an error, not found and the messages replace one another with a crossfade; an update within one
     // (a new message, another error) does not. The list's state lives outside, so the messages keep their place.
     StateCrossfade(state.content, Modifier.fillMaxSize(), contentKey = { it::class }, label = "ChatBody") { content ->
         Box(Modifier.fillMaxSize()) {
             when (content) {
                 ChatContent.Loading -> {
-                    Box(bodyModifier, contentAlignment = Alignment.Center) { DelayedLoadingIndicator() }
+                    ChatLoading(isChatFound = state.header != null, onRetry = onRetry, modifier = bodyModifier)
                 }
 
                 ChatContent.Empty -> {
@@ -507,7 +507,7 @@ internal fun ChatBody(
                 }
 
                 is ChatContent.Error -> {
-                    ChatError(content, onRetry = { onEvent(ChatEvent.Retry) }, modifier = bodyModifier)
+                    ChatError(content, onRetry = onRetry, modifier = bodyModifier)
                 }
 
                 ChatContent.NotFound -> {
