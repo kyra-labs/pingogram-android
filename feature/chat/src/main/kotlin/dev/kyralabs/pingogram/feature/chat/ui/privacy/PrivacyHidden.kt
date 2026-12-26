@@ -4,6 +4,7 @@ import android.content.res.Resources
 import android.os.Build
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -15,9 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -144,19 +148,42 @@ internal fun rememberPrivacyHiding(
 internal fun Modifier.privacyReveal(privacy: PrivacyHiding): Modifier =
     if (privacy.hidden && privacy.tappable) revealOnTap(privacy.show) else this
 
-/** How the privacy screen covers a bubble's text: blurred by [radius] (API 31+), else filled with [color]. */
+/**
+ * How the privacy screen covers a bubble's text: blurred by [radius] (API 31+), else filled with [color], cut to
+ * [shape], or to [lineShape] where the cover is as low as one line of text, which [shape] would make a pill.
+ */
 @Immutable
 internal class PrivacyCover(
     val radius: Dp,
     val color: Color,
-)
+    val shape: Shape,
+    val lineShape: Shape = shape,
+) {
+    /** The shape for a cover of [size]: [lineShape] where [shape]'s corners would take most of its height. */
+    fun shapeFor(
+        size: Size,
+        density: Density,
+    ): Shape {
+        val corner = (shape as? CornerBasedShape)?.topStart?.toPx(size, density) ?: return shape
+        return if (corner * PILL_HEIGHTS > size.height) lineShape else shape
+    }
+
+    private companion object {
+        /** A cover lower than this many corner radii reads as a pill. */
+        const val PILL_HEIGHTS = 4
+    }
+}
 
 /**
  * The bubble's [PrivacyCover] while [LocalPrivacyHidden], from the theme, for text as large as [largest], the largest
- * style under it ([privacyBlurRadius]); null while it shows.
+ * style under it ([privacyBlurRadius]), cut to [shape], the covered thing's own; without one, to the theme's small
+ * shape, as text gets, and to its extra small shape where the text is one line; null while it shows.
  */
 @Composable
-internal fun currentPrivacyCover(largest: TextStyle): PrivacyCover? =
+internal fun currentPrivacyCover(
+    largest: TextStyle,
+    shape: Shape? = null,
+): PrivacyCover? =
     if (LocalPrivacyHidden.current) {
         val radius =
             privacyBlurRadius(
@@ -165,7 +192,12 @@ internal fun currentPrivacyCover(largest: TextStyle): PrivacyCover? =
                 reference = MaterialTheme.typography.bodyLarge.fontSize,
                 density = LocalDensity.current,
             )
-        PrivacyCover(radius, MaterialTheme.colorScheme.surfaceContainerHighest)
+        PrivacyCover(
+            radius = radius,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shape = shape ?: MaterialTheme.shapes.small,
+            lineShape = shape ?: MaterialTheme.shapes.extraSmall,
+        )
     } else {
         null
     }
@@ -188,7 +220,8 @@ internal fun privacyBlurRadius(
 
 /**
  * What the bubble's text, link preview and quoted words draw under [cover]: blurred on API 31+ (a `RenderEffect`, in
- * the draw phase), a `surfaceContainerHighest` fill below, which draws nothing of them. Media hide as spoilers do
+ * the draw phase), a `surfaceContainerHighest` fill below, which draws nothing of them; both cut to the cover's shape,
+ * so no straight edge shows inside a round bubble. Media hide as spoilers do
  * instead, behind their blurred minithumbnail: no blur on media (`docs/PERFORMANCE.md`). Nothing while [cover] is null.
  */
 internal fun Modifier.privacyCover(cover: PrivacyCover?): Modifier =
@@ -200,12 +233,15 @@ internal fun Modifier.privacyCover(cover: PrivacyCover?): Modifier =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             graphicsLayer {
                 renderEffect = BlurEffect(cover.radius.toPx(), cover.radius.toPx(), TileMode.Decal)
+                shape = cover.shapeFor(size, this)
                 clip = true
             }
         }
 
         else -> {
-            drawWithContent { drawRect(cover.color) }
+            drawWithContent {
+                drawOutline(cover.shapeFor(size, this).createOutline(size, layoutDirection, this), cover.color)
+            }
         }
     }
 

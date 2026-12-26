@@ -593,6 +593,7 @@ private fun MessageList(
                     .fillMaxSize()
                     .reportTouches(rememberListTouches(content.isPreview, listState, onEvent))
                     .then(if (changes != null) Modifier.holdPlace(changes, entryIndex) else Modifier)
+                    .keepPlaceAtNewWidth(listState, entryIndex)
                     .anchorPlacement(jumpState, listState, listPadding, spacing.extraExtraLarge, content.loadId)
                     .hideUntilAnchored(content.anchor, content.items, jumpState)
                     .testTag(MESSAGE_LIST_TEST_TAG),

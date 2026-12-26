@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import dagger.hilt.android.testing.BindValue
@@ -190,6 +192,43 @@ class ChatPaneTurnedTest : ChatPaneHarness() {
         }
     }
 
+    @Test
+    fun `at any width, a message taller than the screen stays at the same lines`() {
+        val tall =
+            TdApiFixtures.message(
+                id = notes.first().id + 1,
+                chatId = ChatsScript.ADA,
+                content = TdApiFixtures.messageText((1..WORDS).joinToString(" ") { "$NOTE$it" }),
+            )
+        tdlib.on(TdApi.GetChatHistory::class) {
+            val page = with(ChatsScript) { (listOf(tall) + notes).page(it.fromMessageId, it.offset, it.limit) }
+            TdResult.Success(TdApiFixtures.messages(*page.toTypedArray()))
+        }
+        start()
+        open(ADA_TITLE)
+        await(hasContentDescription("${NOTE}1 ", substring = true))
+        composeRule.onNode(messageList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, SCROLLED_UP) }
+        composeRule.waitForIdle()
+        val before = partBelow()
+        assertTrue("Below the bottom: $before", before in 0.1f..0.9f)
+
+        // One pane, two that leave the conversation about as wide as upright, two with a wide one.
+        listOf(SMALLER_ON_ITS_SIDE, ON_ITS_SIDE, TABLET, UPRIGHT).forEach { window ->
+            turn(window)
+
+            await(messageList)
+            assertEquals("In $window", before, partBelow(), 0.01f)
+        }
+    }
+
+    /** The part of the newest message, taller than the screen, that is below the bottom. */
+    private fun partBelow(): Float {
+        val list = composeRule.onNode(messageList).fetchSemanticsNode()
+        val message = composeRule.onNode(hasContentDescription("${NOTE}1 ", substring = true)).fetchSemanticsNode()
+        // Of the first entry, the list says how many pixels it is scrolled by.
+        return list.config[SemanticsProperties.VerticalScrollAxisRange].value() / message.size.height
+    }
+
     /** Edits the second of two photos, the phone [turnedTo] the other way meanwhile. */
     private fun editReachesItsPhoto(turnedTo: String) {
         start()
@@ -251,5 +290,11 @@ class ChatPaneTurnedTest : ChatPaneHarness() {
         const val OPTION = "Relay 70"
         const val NOTE = "Note"
         const val NOTES = 60
+        const val WORDS = 900
+        const val SCROLLED_UP = 2_000f
+
+        /** A phone on its side that is not wide enough for two panes. */
+        const val SMALLER_ON_ITS_SIDE = "w800dp-h384dp-land-xxhdpi"
+        const val TABLET = "w1280dp-h800dp-land-xxhdpi"
     }
 }

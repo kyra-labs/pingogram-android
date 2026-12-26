@@ -11,77 +11,58 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
-- A preview of the first link you write now shows above the message field while you type. Its close
-  button sends the message without the preview.
-- In groups with slow mode, the send button now counts down the time until you can write again, and a tap on it
-  explains the limit. Sharing a bot's prepared message to such a group now tells you how long to wait.
-
-### Changed
-
-- The attach menu opens inside the message bar, above the field, instead of in a sheet over the chat. Tap or scroll the
-  chat, swipe the menu down or go back to close it.
-- Text you've already typed becomes the caption when you add photos, videos or files, and returns to the message field if
-  you don't send them or they can't be sent.
-- A caption that's too long now says by how many characters before you send it.
-- Animated emoji statuses beside names play twice, then rest, instead of playing on and on, which saves battery. They
-  play again when they come back on screen, when you open the list or the chat again and when the status changes.
-- The bar you search a chat with now floats like the message bar and takes its exact place.
-- While you hold the button to record a voice or video message, it grows and moves with your voice, and the message bar
-  shows the live waveform. "Slide to cancel" and the lock are now above the bar.
-- Topics in groups open faster: their messages start loading as you tap the topic, and come in one step instead of two.
-  Messages that are already on your phone show at once, without waiting for the connection.
 - When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
 
 ### Fixed
 
-- Photos, videos and GIFs in a chat keep their shape. On most phones they were shown too tall: GIFs looked stretched,
-  and photos and videos lost their sides. Media in polls and in channel posts with headings are fixed too.
-- A photo whose edits couldn't be applied no longer goes into your story without them. New story marks the photo and
-  waits until you try again, undo the edits or remove the photo.
-- Pressing a folder tab no longer cuts the names of the tabs beside it or breaks their unread counts onto two lines.
-  The tabs in Saved Messages, in a profile's shared media and in a message's reactions are fixed too.
-- Photos, videos and files you picked, or a photo you take with the camera, are no longer lost when Android closes
-  Pingogram in the background, and a chat opened from the chat list or a notification is still where you left it.
-- Turning the phone or resizing the window, when that puts the chat beside the chat list or back over it, no longer loses
-  what you were doing in the chat: the photos you picked, a poll you were writing, an open topic. A voice or video
-  message you were recording waits for you to send or delete it.
-- A back swipe that starts on the record button no longer switches it between voice and video messages, asks for the
-  camera or sends what it recorded.
-- A photo whose edits couldn't be applied stays marked and unsent after Android closes Pingogram in the background, also
-  when the edits themselves are lost.
-- Pingogram no longer crashes when a screen reader or another accessibility service is on and a message has dozens of
-  buttons, as search bots send. If the actions menu has no room for all of them, "All buttons" lists every one.
-- Sheets, such as Send location or a message's menu, no longer jump up and back down when they open while the keyboard
-  is showing.
-- A chat no longer keeps loading forever when you open it or come back to it after a while, from another app or another
-  chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
-- Closing the search in a chat no longer opens the keyboard again if you had started a reply before. With TalkBack, it
-  now takes you back to the message field.
-- TalkBack no longer offers "Send without sound" and the other ways to send while the send button is off.
-- The comments of a post you haven't read yet open at the start: the post at the top, the first comments below it.
-- When a chat's messages don't load because the connection is stuck, opening the chat again asks for them anew instead of
-  waiting for the old request.
-- A chat you scrolled up a little opens again exactly where you left it, not at the newest message. The same when you
-  close a post's comments: the channel is where it was.
-- When the account on screen changes while Android has Pingogram closed in the background, for example because you logged
-  it out from another device, the app opens at the other account's chat list, no longer at a chat of the one before.
-- Very wide and very tall GIFs are no longer squeezed while they play in a chat: they are cut at the edges like their
-  still picture.
-- Photos in long channel posts are sharp on tablets and in landscape; they were loaded too small for the wide
-  bubble there.
-- A chat that is still loading after about ten seconds now says that it's taking longer than usual and offers "Try
-  again", which asks for the messages anew. Topics and comments do too.
-- A topic opened from a link or a notification no longer says "Chat not found" when no answer came in time. It says that
-  there is no connection and offers "Try again".
-- After you miss many messages in a group or channel, the newest one no longer shows right under old ones, as if nothing
-  were missing. The messages between load as you scroll down, in topics and comments too.
-- A chat opened further back no longer skips messages when you reach the bottom before the next ones have loaded.
-- The privacy screen now also hides polls, checklists and long channel posts with headings. Until you tap one, it
-  can't be voted in, ticked or opened, and screen readers don't read it.
-- The privacy screen blurs text much more strongly, and large text more still. Before, words could still be read
-  through it.
+- Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
+  back. Before, the chat jumped to other lines or even other messages.
+
+## [2.9.1] - 2026-12-26
+
+### Added
+
+- While you write, a preview of the first link shows above the message field. Its close button sends the message
+  without it.
+- In groups with slow mode, the send button counts down until you can write again.
+
+### Changed
+
+- The attach menu opens inside the message bar instead of in a sheet over the chat.
+- Text you've already typed becomes the caption when you add photos, videos or files, and comes back if you don't send
+  them. A caption that's too long says by how many characters.
+- While you hold the button to record a voice or video message, it grows and moves with your voice, and the message bar
+  shows the live waveform.
+- The bar you search a chat with floats where the message bar is.
+- The folder bar in the chat list is as wide as the list, with "Edit folders" at its end, by marcosktsz.
+  Thank you!
+- Emoji statuses beside names play twice, then rest, which saves battery.
+- Topics in groups open faster, and messages that are already on your phone show at once.
+- A chat that is still loading after about ten seconds says so and offers "Try again".
+- The privacy screen also hides polls, checklists and long channel posts, and it blurs text much more strongly.
+
+### Fixed
+
+- A chat no longer keeps loading forever when you open it or come back to it after a while.
+- GIFs, photos and videos keep their shape in a chat; on most phones they looked stretched or cut off.
+- Pingogram no longer closes when a message has dozens of buttons, as search bots send, while a screen reader or
+  another accessibility service is on.
+- The comments of a post you haven't read yet open at the start, and closing them takes you back to where you were in
+  the channel. A chat you scrolled up a little opens again where you left it.
+- After you miss many messages in a group or channel, none of them are skipped.
+- Sheets, such as a message's menu, no longer jump when they open while the keyboard is showing.
+- Photos, videos and files you picked are no longer lost when Android closes Pingogram in the background or when you
+  turn the phone.
+- A back swipe that starts on the record button no longer switches between voice and video messages or sends what it
+  recorded.
+- Pressing a folder tab no longer cuts the names and unread counts of the tabs beside it.
+- A photo whose edits couldn't be applied no longer goes into your story without them.
+- Photos in long channel posts are sharp on tablets and in landscape.
+- When the account on screen changes while Pingogram is closed, the app opens at the new account's chat list.
+- With TalkBack, closing the search in a chat takes you back to the message field, and the other ways to send are no
+  longer offered while the send button is off.
 
 ## [2.9.0] - 2026-12-25
 
@@ -2085,7 +2066,8 @@ Pingogram's new look: a bolder Material 3 Expressive design for chats, contacts 
   the emphasized type styles, the increased shape sizes) are internal.
 - Backups and device transfer are disabled for all app data.
 
-[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.0...HEAD
+[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.1...HEAD
+[2.9.1]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.1...v2.7.0

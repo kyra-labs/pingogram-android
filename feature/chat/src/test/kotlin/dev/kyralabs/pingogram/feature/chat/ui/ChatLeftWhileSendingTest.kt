@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.text
 import dev.kyralabs.pingogram.feature.chat.ui.FakeAttachmentRepository.Companion.photo
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerUiState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,6 +30,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -210,6 +212,83 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
         assertStaysWithItsAccount(other = ChatPlaces.DEMO_ACCOUNT)
 
     @Test
+    fun `a caption sent once the chat is open again leaves its field, and the reply with it`() =
+        runViewModelTest {
+            val answer = leftWithCaption(DRAFT, SENT)
+            val reopened = reopened()
+            assertEquals(CAPTION, reopened.composerText.content)
+            assertEquals(1L, reopened.bar?.messageId)
+
+            answer.complete(Unit)
+            advanceTimeBy(SAVED_BY_THEN)
+
+            assertEquals("", reopened.composerText.content.text)
+            assertNull(reopened.bar)
+            assertEquals(FormattedText.Empty, messages.drafts.last().second)
+            assertNull(messages.draftReplyTargets.last())
+        }
+
+    @Test
+    fun `a field where the sent caption was changed since keeps all of it`() =
+        runViewModelTest {
+            val answer = leftWithCaption(DRAFT, SENT)
+            val reopened = reopened()
+            write(reopened, text("From the lake, at night"))
+
+            answer.complete(Unit)
+            advanceTimeBy(SAVED_BY_THEN)
+
+            assertEquals("From the lake, at night", reopened.composerText.content.text)
+            assertEquals(1L, reopened.bar?.messageId)
+            assertEquals(text("From the lake, at night"), messages.drafts.last().second)
+        }
+
+    @Test
+    fun `a field that holds more than the sent caption, which the draft kept too, keeps all of it`() =
+        runViewModelTest {
+            val both = text("See you there\nFrom the lake")
+            val answer = leftWithCaption(ChatDraft(DraftContent.Text(both), 0), SENT, beside = text("See you there"))
+            val reopened = reopened()
+            assertEquals(both, reopened.composerText.content)
+
+            answer.complete(Unit)
+            advanceTimeBy(SAVED_BY_THEN)
+
+            assertEquals(both, reopened.composerText.content)
+        }
+
+    @Test
+    fun `a reply begun since stays as the sent caption leaves the field`() =
+        runViewModelTest {
+            val answer = leftWithCaption(DRAFT, SENT)
+            messages.setHistory(ADA, history(message(1), message(2)))
+            val reopened = reopened()
+            send(reopened, ChatEvent.Reply(2))
+            assertEquals(2L, reopened.bar?.messageId)
+
+            answer.complete(Unit)
+            advanceTimeBy(SAVED_BY_THEN)
+
+            assertEquals("", reopened.composerText.content.text)
+            assertEquals(2L, reopened.bar?.messageId)
+        }
+
+    @Test
+    fun `the same text in another account's field stays as the caption is sent`() =
+        runViewModelTest {
+            val answer = leftWithCaption(DRAFT, SENT)
+            activeAccount = 1
+            val others = reopened()
+            assertEquals(CAPTION, others.composerText.content)
+
+            answer.complete(Unit)
+            advanceTimeBy(SAVED_BY_THEN)
+
+            assertEquals(CAPTION, others.composerText.content)
+            assertEquals(1L, others.bar?.messageId)
+        }
+
+    @Test
     fun `a recording another app left as the draft by then stays`() =
         runViewModelTest {
             val answer = leftWithCaption(draft = ChatDraft(DraftContent.VoiceNote, 0))
@@ -252,14 +331,19 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
 
     /**
      * The chat with Ada left while a photo with [CAPTION], replying to message 1, is being sent, its draft [draft] by
-     * then; completing the result refuses the photo.
+     * then, the field holding [beside] all along; completing the result has Telegram answer with [outcome].
      */
-    private fun TestScope.leftWithCaption(draft: ChatDraft?): CompletableDeferred<Unit> {
+    private fun TestScope.leftWithCaption(
+        draft: ChatDraft?,
+        outcome: Outcome<Unit> = Outcome.Failure(DomainError.SendingNotAllowed),
+        beside: FormattedText = FormattedText.Empty,
+    ): CompletableDeferred<Unit> {
         val answer = CompletableDeferred<Unit>()
-        attachments.onSend = { answer.await().let { Outcome.Failure(DomainError.SendingNotAllowed) } }
+        attachments.onSend = { answer.await().let { outcome } }
         val viewModel = privateChat()
         send(viewModel, ChatEvent.Reply(1), ChatEvent.AttachMedia(listOf("content://a")))
         viewModel.attachCaption.setContent(CAPTION)
+        viewModel.composerText.setContent(beside)
         send(viewModel, ChatEvent.SendAttachments())
         clear(viewModel)
         chats.setChats(chat(draft = draft))
@@ -283,6 +367,9 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
             assertEquals(listOf<ReplyTarget?>(ReplyTarget(1)), messages.draftReplyTargets)
         }
 
+    /** The strip of the message the composer replies to. */
+    private val ChatViewModel.bar get() = (state.composer as ComposerUiState.Available).bar
+
     private fun TestScope.write(
         viewModel: ChatViewModel,
         text: FormattedText,
@@ -300,5 +387,9 @@ class ChatLeftWhileSendingTest : ChatViewModelHarness() {
         const val SAVED_BY_THEN = 2_000L
         val TURNED = PhotoEdit(quarterTurns = 1)
         val CAPTION = FormattedText("From the lake", persistentListOf())
+
+        /** The chat's draft while the photo is on its way. */
+        val DRAFT = ChatDraft(DraftContent.Text(CAPTION), 0, replyTo = ReplyTarget(1))
+        val SENT = Outcome.Success(Unit)
     }
 }
