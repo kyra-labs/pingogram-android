@@ -105,6 +105,15 @@ class TdlibForumTopicRepository
                 cache.forums[chatId]?.topics?.get(topicId)
             }
 
+        /** Topic [topicId] of forum [chatId] as it was last reported, if it is loaded; asks TDLib nothing. */
+        internal fun known(
+            chatId: Long,
+            topicId: Int,
+        ): ForumTopic? =
+            store.state.value.forums[chatId]
+                ?.topics
+                ?.get(topicId)
+
         private suspend fun tellWhenRead(chatId: Long) =
             reads.follow(chatId, store.state.map { it.forums[chatId]?.readUpTo() }.distinctUntilChanged())
 

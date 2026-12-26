@@ -24,9 +24,9 @@ class ChatPlacesTest {
         place().shown(9)
 
         graphs.active.value = 0
-        assertEquals(5L, place().left)
+        assertEquals(5L, place().left?.messageId)
         graphs.active.value = 1
-        assertEquals(9L, place().left)
+        assertEquals(9L, place().left?.messageId)
     }
 
     @Test
@@ -38,7 +38,7 @@ class ChatPlacesTest {
         place().shown(2)
 
         demo.isDemo.value = false
-        assertEquals(5L, place().left)
+        assertEquals(5L, place().left?.messageId)
     }
 
     private companion object {

@@ -17,12 +17,14 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ForumTopic
 import dev.kyralabs.pingogram.core.domain.model.ForumTopicList
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.MutedWordSettings
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupInfoRepository
 import dev.kyralabs.pingogram.core.domain.repository.MutedWordsRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
+import dev.kyralabs.pingogram.core.domain.usecase.PrefetchChatHistory
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -67,6 +69,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   frame does not wait), then one after another while the list reports its end near
  *   ([ForumTopicsEvent.NearEndChanged]), until every topic is loaded. A failed first page is the screen's error, a
  *   failed next one shows below the last topic; both wait for [ForumTopicsEvent.Retry] or the end coming near again.
+ * - **A tapped topic** ([ForumTopicsEvent.TopicTapped]): its first messages load at once, ahead of its conversation
+ *   ([PrefetchChatHistory]); no other topic's do.
  * - **Topics** follow TDLib's updates through [ForumTopicRepository.topics]: names, icons, closed and pinned, their
  *   last messages and unread counts.
  * - **Rows**: the last message's sender before its preview ("You" for the user's own, none where the forum itself
@@ -93,6 +97,7 @@ class ForumTopicsViewModel internal constructor(
     dispatcher: CoroutineDispatcher,
     private val locale: () -> Locale,
     mutedWordSettings: Flow<MutedWordSettings> = flowOf(MutedWordSettings()),
+    private val prefetch: PrefetchChatHistory? = null,
 ) : ViewModel() {
     @AssistedInject
     constructor(
@@ -106,6 +111,7 @@ class ForumTopicsViewModel internal constructor(
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
         mutedWords: MutedWordsRepository,
+        prefetch: PrefetchChatHistory,
     ) : this(
         chatId,
         chatRepository,
@@ -118,6 +124,7 @@ class ForumTopicsViewModel internal constructor(
         dispatcher,
         Locale::getDefault,
         mutedWords.settings,
+        prefetch,
     )
 
     /** Creates the view model of forum `chatId`'s topic list. */
@@ -200,6 +207,10 @@ class ForumTopicsViewModel internal constructor(
 
             ForumTopicsEvent.Retry -> {
                 loadPage()
+            }
+
+            is ForumTopicsEvent.TopicTapped -> {
+                prefetch?.start(chatId, MessageTopic.Forum(event.topicId))
             }
 
             is ForumTopicsEvent.Reorder -> {

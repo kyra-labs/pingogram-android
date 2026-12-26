@@ -123,7 +123,7 @@ internal fun ReportListDrags(
  * The messages an entry shows: a message, every item of an album; none for dates and the divider, nor for a sponsored
  * message, which [ReportSponsoredViews] reports only once it is wholly on screen.
  */
-private val ChatItem.messageIds: List<Long>
+internal val ChatItem.messageIds: List<Long>
     get() =
         when (this) {
             is ChatItem.Bubble -> album?.messageIds ?: listOf(id)

@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.drinkless.tdlib.TdApi
@@ -170,11 +171,14 @@ internal data class LoadKey(
  * The pages of a history as TDLib answers them, as `docs/PERFORMANCE.md` §3 says: a chat's (`getChatHistory`) first
  * only what TDLib has locally, then, when that is not enough, from the server; a forum topic's
  * (`getForumTopicHistory`) and a message thread's (`getMessageThreadHistory`), which TDLib cannot answer locally only,
- * as TDLib answers them. Whether a page reaches the newest message comes from the last message of the chat (`getChat`,
- * which TDLib answers from memory), of the topic (`getForumTopic`) or of the thread (`getMessageThread`).
+ * as TDLib answers them, which takes the server. Whether a page reaches the newest message comes from the last message
+ * of the chat, topic or thread ([HistoryEnd]), which no page waits for before it is asked for.
+ *
+ * @param knownLastMessageId the last message of a topic or thread as the app knows it already; null if it does not.
  */
 internal class HistoryPages(
     private val client: TdlibClient,
+    private val knownLastMessageId: (HistoryKey) -> Long? = { null },
 ) {
     /**
      * The newest messages, replacing the window: those TDLib has locally, else the server's, where none means that the
@@ -212,19 +216,19 @@ internal class HistoryPages(
     suspend fun newer(
         key: HistoryKey,
         fromMessageId: Long,
-    ): Outcome<HistoryPage> {
-        val lastMessageId = lastMessageId(key)
-        return localFirst(
-            key,
-            fromMessageId,
-            offset = -PAGE_SIZE,
-            accept = { page -> page.any { it.id > fromMessageId } },
-        ).map { (messages, local) ->
-            val newer = messages.filter { it.id > fromMessageId }
-            val reachedEnd = (!local && newer.isEmpty()) || newer.reaches(lastMessageId)
-            HistoryPage(newer, Kind.Newer, reachedEnd = reachedEnd)
+    ): Outcome<HistoryPage> =
+        whileFindingEnd(key) { end ->
+            localFirst(
+                key,
+                fromMessageId,
+                offset = -PAGE_SIZE,
+                accept = { page -> page.any { it.id > fromMessageId } },
+            ).map { (messages, local) ->
+                val newer = messages.filter { it.id > fromMessageId }
+                val reachedEnd = (!local && newer.isEmpty()) || end.isIn(newer, hasRoom = newer.size < PAGE_SIZE)
+                HistoryPage(newer, Kind.Newer, reachedEnd = reachedEnd)
+            }
         }
-    }
 
     /**
      * A page around [messageId], [AROUND_NEWER] of it newer, replacing the window: TDLib's local messages when they
@@ -236,21 +240,81 @@ internal class HistoryPages(
         messageId: Long,
         fill: Boolean = false,
     ): Outcome<HistoryPage> {
-        val lastMessageId = lastMessageId(key)
         val spans = { page: List<Message> ->
             page.any { it.id == messageId } || (page.any { it.id < messageId } && page.any { it.id > messageId })
         }
-        return localFirst(key, messageId, offset = -AROUND_NEWER, accept = spans, fill = fill)
-            .map { (messages, local) ->
-                val empty = !local && messages.isEmpty()
-                val reachedEnd = empty || messages.reaches(lastMessageId)
-                HistoryPage(messages, Kind.Replacing, reachedStart = empty, reachedEnd = reachedEnd)
+        return whileFindingEnd(key) { end ->
+            localFirst(key, messageId, offset = -AROUND_NEWER, accept = spans, fill = fill)
+                .map { (messages, local) ->
+                    val empty = !local && messages.isEmpty()
+                    val hasRoom = messages.count { it.id > messageId } < AROUND_NEWER
+                    val reachedEnd = empty || end.isIn(messages, hasRoom)
+                    HistoryPage(messages, Kind.Replacing, reachedStart = empty, reachedEnd = reachedEnd)
+                }
+        }
+    }
+
+    /**
+     * The page [load] brings, with the end of the history [key] found meanwhile. Nothing waits for the end longer than
+     * the page needs it.
+     */
+    private suspend fun whileFindingEnd(
+        key: HistoryKey,
+        load: suspend (HistoryEnd) -> Outcome<HistoryPage>,
+    ): Outcome<HistoryPage> =
+        coroutineScope {
+            val end = HistoryEnd(key, this)
+            try {
+                load(end)
+            } finally {
+                end.stop()
             }
+        }
+
+    /**
+     * Where the history [key] ends, for the page being loaded: at the last message the app knows of the topic, else at
+     * the one TDLib gives, asked for in [scope] at the same time as the page: a chat's comes from TDLib's memory
+     * (`getChat`), a topic's or thread's from the server.
+     */
+    private inner class HistoryEnd(
+        private val key: HistoryKey,
+        scope: CoroutineScope,
+    ) {
+        private val known = if (key.topic == null) null else knownLastMessageId(key)
+
+        private val asked =
+            if (known == null) scope.async(start = CoroutineStart.UNDISPATCHED) { lastMessageId(key) } else null
+
+        /**
+         * Whether [page], newest first, holds the end. The known last message can be an old one, of a forum seen a
+         * while ago: it is the end only when nothing came after it on a page that had [hasRoom] for more; otherwise
+         * TDLib tells.
+         */
+        suspend fun isIn(
+            page: List<Message>,
+            hasRoom: Boolean,
+        ): Boolean {
+            val newest = page.firstOrNull()?.id
+            return when {
+                known == null || newest == null -> page.reaches(asked?.await() ?: lastMessageId(key))
+
+                newest < known -> false
+
+                // Known by now: a message that came while the page loaded.
+                hasRoom && (newest == known || newest == knownLastMessageId(key)) -> true
+
+                else -> page.reaches(lastMessageId(key))
+            }
+        }
+
+        fun stop() {
+            asked?.cancel()
+        }
     }
 
     /**
      * The history from [fromMessageId] with [offset]: a chat's first only what TDLib has locally, then, unless [accept]
-     * takes that, from the server; a topic's as TDLib answers; with whether the answer is the local one.
+     * takes that, from the server; a topic's from the server; with whether the answer is the local one.
      */
     private suspend fun localFirst(
         key: HistoryKey,
@@ -259,7 +323,7 @@ internal class HistoryPages(
         accept: (List<Message>) -> Boolean,
         fill: Boolean = false,
     ): Outcome<Pair<List<Message>, Boolean>> {
-        // A topic's history comes as TDLib has it, local or not.
+        // TDLib has no local answer for a topic's or thread's history: it asks the server each time.
         val local = if (key.topic == null) fetch(key, fromMessageId, offset, onlyLocal = true) else null
         return when {
             local == null || (local is Outcome.Success && !accept(local.value)) -> {
