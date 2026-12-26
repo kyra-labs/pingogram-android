@@ -132,7 +132,7 @@ internal class ChatWindow(
                     if (mutableState.value.preview == Preview.Kept) {
                         repository.loadOlder(chatId)
                     } else {
-                        startReplacing()
+                        mutableState.startReplacing()
                         preview.during(target) { repository.loadFor(chatId, target, unreadAfter, threadId) }
                     }
                 // A found message that is gone says so; one the list showed before process death does not.
@@ -207,7 +207,7 @@ internal class ChatWindow(
                 }
 
                 else -> {
-                    startReplacing()
+                    mutableState.startReplacing()
                     mutableState.update { it.copy(isFindingMessage = true) }
                     val result =
                         try {
@@ -230,7 +230,7 @@ internal class ChatWindow(
      */
     fun showNewest() {
         startJump { job ->
-            startReplacing()
+            mutableState.startReplacing()
             mutableState.update { it.copy(isFindingNewest = true) }
             val result =
                 try {
@@ -265,16 +265,6 @@ internal class ChatWindow(
                 if (state.newerError != null) loadNewerPage()
             }
         }
-    }
-
-    /**
-     * The opening or jump that calls this loads messages in place of those shown: until it shows them ([showLoaded]),
-     * or ends otherwise, failed or cancelled, the conversation keeps what it shows ([WindowState.replacing]).
-     */
-    private suspend fun startReplacing() {
-        val job = currentCoroutineContext().job
-        mutableState.update { it.copy(replacing = it.replacing + job) }
-        job.invokeOnCompletion { mutableState.update { it.copy(replacing = it.replacing - job) } }
     }
 
     /**
@@ -467,6 +457,16 @@ internal data class WindowState(
 
     /** [live], or what [shown] took from the repository while [live] comes from before that ([ShownWindow]). */
     fun historyFor(live: ChatHistory): ChatHistory = shown?.snapshot?.takeIf { live.windowId < it.windowId } ?: live
+}
+
+/**
+ * The opening or jump that calls this loads messages in place of those shown: until it shows them, or ends otherwise,
+ * failed or cancelled, the conversation keeps what it shows ([WindowState.replacing]).
+ */
+private suspend fun MutableStateFlow<WindowState>.startReplacing() {
+    val job = currentCoroutineContext().job
+    update { it.copy(replacing = it.replacing + job) }
+    job.invokeOnCompletion { update { it.copy(replacing = it.replacing - job) } }
 }
 
 /**
