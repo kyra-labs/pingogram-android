@@ -57,6 +57,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   chat. It shows the messages you were reading at once and stays where you were, in groups, topics and comments too.
 - Closing the search in a chat no longer opens the keyboard again if you had started a reply before. With TalkBack, it
   now takes you back to the message field.
+- With large text, the search in a chat shows all of "Searching…", "No results" and "Try again", and more of the name of
+  the person whose messages you search, on a line of their own above the buttons.
 - TalkBack no longer offers "Send without sound" and the other ways to send while the send button is off.
 - The comments of a post you haven't read yet open at the start: the post at the top, the first comments below it.
 - When a chat's messages don't load because the connection is stuck, opening the chat again asks for them anew instead of
