@@ -6,7 +6,10 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ChatMediaFilter
 import dev.kyralabs.pingogram.core.domain.model.ChatMediaPage
+import dev.kyralabs.pingogram.core.domain.model.Document
+import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.ADA
@@ -489,6 +492,20 @@ class MediaViewerViewModelTest : MediaViewerViewModelHarness() {
                     ),
                     files.calls.toSet(),
                 )
+            }
+
+        @Test
+        fun `a picture file without a thumbnail is the one page, and its file downloads`() =
+            runViewModelTest {
+                val document = Document("long.png", "image/png", null, null, FileRef(PICTURE_FILE, 4_000_000))
+                val content = MessageContent.Document(document, MediaFixtures.text(""))
+                media.serve(listOf(message(5, content)))
+                files.setFile(PICTURE_FILE, FileState.NotDownloaded(size = 4_000_000, canBeDownloaded = true))
+
+                val viewModel = viewModel(messageId = 5)
+
+                assertEquals(listOf(5L), viewModel.ids)
+                assertEquals(listOf("download:$PICTURE_FILE:Visible"), files.calls)
             }
 
         @Test
@@ -986,5 +1003,6 @@ class MediaViewerViewModelTest : MediaViewerViewModelHarness() {
 
     private companion object {
         val SOMEONE = dev.kyralabs.pingogram.core.ui.R.string.preview_someone
+        const val PICTURE_FILE = 9
     }
 }

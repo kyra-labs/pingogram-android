@@ -14,6 +14,7 @@ import dev.kyralabs.pingogram.core.data.attachment.AttachmentPreparer
 import dev.kyralabs.pingogram.core.data.attachment.ContentSource
 import dev.kyralabs.pingogram.core.data.attachment.MediaProcessor
 import dev.kyralabs.pingogram.core.data.attachment.UploadFiles
+import dev.kyralabs.pingogram.core.data.attachment.withNewFile
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
 import dev.kyralabs.pingogram.core.domain.model.StickerDraft
 import dev.kyralabs.pingogram.core.domain.model.StickerSetLimits
@@ -23,7 +24,6 @@ import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.TdApi
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
@@ -69,7 +69,9 @@ class TdlibStickerSetCreationRepository internal constructor(
     }
 
     override suspend fun prepareSticker(uri: String): Outcome<String> =
-        withContext(io) { preparer.prepareSticker(uri, StickerSetLimits.STICKER_SIDE_PX).map { it.path } }
+        withNewFile(io, { files.deleteUploads(listOf(it)) }) {
+            preparer.prepareSticker(uri, StickerSetLimits.STICKER_SIDE_PX).map { it.path }
+        }
 
     override fun discardSticker(path: String) {
         scope.launch(io) { files.deleteUploads(listOf(path)) }

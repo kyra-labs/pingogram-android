@@ -143,10 +143,15 @@ data class Document(
 
 /**
  * Whether this file is a picture sent as a file (a photo sent without compression, a screenshot as a file) that the
- * app shows itself: an image Android decodes, with a thumbnail, which gives its shape. Others open in another app.
+ * app shows itself: its type is an image Android decodes. Its shape comes from its thumbnail ([shapeThumbnail]) or,
+ * where Telegram made none (a very long screenshot), from the file itself. Others open in another app.
  */
 val Document.isViewableImage: Boolean
-    get() = mimeType.lowercase() in VIEWABLE_IMAGE_TYPES && thumbnail?.let { it.width > 0 && it.height > 0 } == true
+    get() = mimeType.lowercase() in VIEWABLE_IMAGE_TYPES
+
+/** This file's thumbnail where it has a size, which is the picture's shape; null without one. */
+val Document.shapeThumbnail: Thumbnail?
+    get() = thumbnail?.takeIf { it.width > 0 && it.height > 0 }
 
 /** The image types every Android version Pingogram runs on decodes (HEIF only from Android 9: it opens elsewhere). */
 private val VIEWABLE_IMAGE_TYPES = setOf("image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "image/bmp")
