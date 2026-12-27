@@ -17,6 +17,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -164,6 +165,35 @@ class TallMessagePageTest {
 
         assertEquals("The list is at its start", first, robot.rowTop(), 1f)
         assertReturnsTo(first)
+    }
+
+    @Test
+    fun `a drag beside the message scrolls it too, and a tap there closes the menu`() {
+        open(top = MIDDLE)
+        val before = robot.rowTop()
+
+        composeRule.onRoot().performTouchInput { drag(Offset(right - 2f, HELD), by = -120f) }
+        composeRule.waitForIdle()
+        assertTrue("Scrolled", robot.rowTop() < before - 50f)
+        assertEquals(robot.rowTop() + BUBBLE_PADDING, robot.copy()!!.top(), 1f)
+
+        close()
+    }
+
+    @Test
+    fun `the mouse wheel scrolls it, over the message and beside it`() {
+        open(top = MIDDLE)
+
+        listOf(Offset(200f, HELD), Offset(400f, HELD)).forEach { place ->
+            val before = robot.rowTop()
+            composeRule.onRoot().performMouseInput {
+                moveTo(place)
+                scroll(delta = 2f)
+            }
+            composeRule.waitForIdle()
+            assertTrue("At $place", robot.rowTop() < before - 20f)
+            assertEquals(robot.rowTop() + BUBBLE_PADDING, robot.copy()!!.top(), 1f)
+        }
     }
 
     @Test

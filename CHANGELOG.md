@@ -17,8 +17,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
-- While the menu of a long message is open, you can scroll the chat with it to read on. Closing the menu leaves you where
-  you scrolled to.
+- While the menu of a long message is open, you can scroll the chat with it to read on, also beside the message, which
+  fades out where it goes on. Closing the menu leaves you where you scrolled to.
 
 ### Fixed
 

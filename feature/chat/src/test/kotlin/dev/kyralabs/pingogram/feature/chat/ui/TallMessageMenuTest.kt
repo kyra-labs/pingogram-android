@@ -73,10 +73,16 @@ class TallMessageMenuTest(
             assertTrue("$moved, up to ${room.bottom}", moved < 0 && room.bottom - pressed.bottom <= LINE)
         }
 
-        // What shows of the copy, by the color of its bubble in a column beside its text.
+        // What shows of the copy, by the color of its bubble in a column beside its text: in its room, all of the color
+        // but where the copy goes on, over a soft edge.
+        val solid =
+            Span(
+                inRoom.top + if (message.top < room.top) SOFT_EDGE else 0,
+                inRoom.bottom - if (message.bottom > room.bottom) SOFT_EDGE else 0,
+            )
         val middle = (inRoom.top + inRoom.bottom) / 2
-        assertEdges("Opening", opening.map { it.run(beside, middle) }, from = shown, to = inRoom)
-        assertEdges("Closing", copies.map { it.run(beside, middle) }, from = inRoom, to = shown)
+        assertEdges("Opening", opening.map { it.run(beside, middle) }, from = shown, to = solid)
+        assertEdges("Closing", copies.map { it.run(beside, middle) }, from = solid, to = shown)
     }
 
     /** That [edges] go [from] one place [to] the other without turning back, but for a spring's small overshoot. */
@@ -136,6 +142,9 @@ class TallMessageMenuTest(
         /** The room around the menu, `spacing.small` at this density, and no less than a line of the message's text. */
         private const val MARGIN = 8
         private const val LINE = 24
+
+        /** `spacing.extraLarge`. */
+        private const val SOFT_EDGE = 24
 
         /** How far into the bubble its round corners reach beside the text; more than the springs overshoot. */
         private const val CORNER = 16
