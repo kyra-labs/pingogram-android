@@ -300,6 +300,13 @@ differences:
   The place says which of the two its corners are (`mediaOrigin`), and the finger's hold rounds the picture as a share.
 - **Its spring bounces more.** `profilePictureSpec()` is the default spatial spring with a damping of 0.7. The scrim
   and what fades with it stay on the effects springs.
+- **The finger pulls it in every direction** (`ProfilePhotoPull`, in the place of decision 7's vertical swipe). The
+  point under the finger stays under it while the picture shrinks to 66%, whole at 29% of the page's height, aside
+  counting half; the scrim follows the way up or down alone, gone at 42%. It closes past 13% up or down, or with a
+  fling of 1.1 page heights per second the way of the pull, never for a pull or throw aside; else it springs back. The
+  pull sits on the page (`PulledViewer`), after the zoom and before the pager, so the finger's first movement decides,
+  however quick it is. A second finger ends it and never closes: the hold has the zoom in it while the picture springs
+  back.
 - **It takes a throw in every direction.** The finger's velocity splits: its part along the way home starts the
   progress, as a message's does (decision 11), and the rest starts a second spring, an offset from 0 back to 0 on the
   same spec, so the picture swings out in a bow.
