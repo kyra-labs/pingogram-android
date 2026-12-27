@@ -7,14 +7,18 @@ import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.overscroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -36,6 +40,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -54,6 +59,9 @@ internal class LiftedWindow(
     private val scrolling = ScrollableState(::scrollBy)
     private var offset by mutableFloatStateOf(0f)
     private var isSettled = false
+
+    /** The user's drags of the message ([ReportWindowDrags]). */
+    val drags = MutableInteractionSource()
 
     /** The message's own height, however much of it shows. */
     var messageHeight by mutableIntStateOf(0)
@@ -129,6 +137,23 @@ internal class LiftedWindow(
     }
 }
 
+/**
+ * Each time the user starts dragging a message taller than its room, and the list with it: reports it as a drag of
+ * the list ([PinnedEvent.ListDragged]), so the pinned messages bar follows the screen again ([ReportListDrags]).
+ */
+@Composable
+internal fun ReportWindowDrags(
+    window: LiftedWindow,
+    onEvent: (ChatEvent) -> Unit,
+) {
+    val currentOnEvent by rememberUpdatedState(onEvent)
+    LaunchedEffect(window) {
+        window.drags.interactions
+            .filterIsInstance<DragInteraction.Start>()
+            .collect { if (window.tall != null) currentOnEvent(PinnedEvent.ListDragged) }
+    }
+}
+
 /** Drags, flings and the mouse wheel scroll [window] while [enabled]. */
 @Composable
 internal fun Modifier.scrollsWindow(
@@ -142,6 +167,7 @@ internal fun Modifier.scrollsWindow(
         enabled = enabled,
         reverseDirection =
             ScrollableDefaults.reverseDirection(LocalLayoutDirection.current, Orientation.Vertical, false),
+        interactionSource = window.drags,
     )
 
 /**

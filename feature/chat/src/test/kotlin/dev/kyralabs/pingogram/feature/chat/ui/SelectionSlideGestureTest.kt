@@ -11,12 +11,20 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.scrollingListState
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.preview.SecretChatPreviewData
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,6 +68,87 @@ class SelectionSlideGestureTest {
 
         assertEquals(1, events.count { it == SelectionEvent.SlideEnd })
         assertTrue("no menu opened", events.none { it is ChatEvent.ShowMessageActions })
+    }
+
+    @Test
+    fun `over the row that loads older messages, or a secret chat's intro, the nearest message counts`() {
+        val conversation = plainConversation(FEW_MESSAGES)
+        val content = conversation.content as ChatContent.Content
+        var shown by mutableStateOf(conversation.copy(content = content.copy(isLoadingOlder = true)))
+        setConversation { shown }
+
+        hold(beside(3))
+        slideTo(Offset(row(1).center.x, row(1).top - INSET))
+        assertEquals(listOf(3L, 2L, 1L), passed)
+        list().performTouchInput { up() }
+
+        passed = emptyList()
+        shown = SecretChatPreviewData.ready.copy(content = content)
+        composeRule.waitForIdle()
+        hold(beside(3))
+        slideTo(Offset(row(1).center.x, row(1).top - INSET))
+        assertEquals(listOf(3L, 2L, 1L), passed)
+    }
+
+    @Test
+    fun `a line for a muted word is passed over, and an album counts as the one entry it is`() {
+        val conversation = plainConversation(MESSAGES)
+        val content = conversation.content as ChatContent.Content
+        val items =
+            content.items.map { item ->
+                when ((item as ChatItem.Bubble).id) {
+                    56L -> item.copy(isMuted = true)
+                    54L -> album(id = 54)
+                    else -> item
+                }
+            }
+        setConversation { conversation.copy(content = content.copy(items = items.toImmutableList())) }
+
+        hold(beside(55))
+        slideTo(row(57).center)
+        assertEquals("without the muted one", listOf(55L, 57L), passed)
+        slideTo(row(53).center)
+        assertEquals("over the album", listOf(55L, 54L, 53L), passed)
+    }
+
+    @Test
+    fun `swiping from beside a message replies to it`() {
+        val events = mutableListOf<ChatEvent>()
+        setConversation(onEvent = { if (it is ChatEvent.Reply || it is SelectionEvent) events += it })
+
+        list().performTouchInput {
+            down(beside(55).copy(x = width / 2f))
+            repeat(SWIPE_STEPS) { moveBy(Offset(width / 3f / SWIPE_STEPS, 0f)) }
+            up()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.Reply(55)), events)
+    }
+
+    @Test
+    fun `holding a message's avatar or its share button opens its actions`() {
+        val post =
+            ChatPreviewData
+                .bubble(55, "Message 55, short", "", sender = UiText.Plain("Ada"), senderId = 2, groupChat = true)
+                .copy(hasShareButton = true)
+        val conversation = plainConversation(MESSAGES)
+        setConversation {
+            conversation.copy(
+                content = ChatPreviewData.content(post),
+                shortcuts = MessageShortcuts(canReply = true, canForward = true),
+            )
+        }
+
+        val share = composeRule.activity.getString(R.string.message_share)
+        composeRule.onNodeWithContentDescription(share, useUnmergedTree = true).performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        assertEquals(listOf<ChatEvent>(ChatEvent.ShowMessageActions(55)), events)
+
+        val avatar = row(55).let { Offset(it.left + INSET, it.bottom - INSET) }
+        list().performTouchInput { longClick(avatar) }
+        composeRule.waitForIdle()
+        assertEquals(List(2) { ChatEvent.ShowMessageActions(55) }, events)
     }
 
     @Test
@@ -133,15 +222,23 @@ class SelectionSlideGestureTest {
         assertTrue("fewer than at the top", passed.size < scrolled.size)
     }
 
-    private fun setConversation(direction: LayoutDirection = LayoutDirection.Ltr) {
-        val conversation = plainConversation(MESSAGES)
+    private fun album(id: Long): ChatItem.Bubble {
+        val media = ContentPreviewData.album(count = 2, minithumbnail = null)
+        return ChatPreviewData.bubble(id, "", time = "", album = MessageAlbum(1, persistentListOf(id, id + 1), media))
+    }
+
+    private fun setConversation(
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        onEvent: (ChatEvent) -> Unit = ::onEvent,
+        conversation: () -> ChatUiState = { plainConversation(MESSAGES) },
+    ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 PingogramTheme(dynamicColor = false) {
                     val selection = MessageSelection(passed.toImmutableSet(), persistentListOf())
                     ChatScreen(
-                        state = conversation.copy(selection = selection.takeIf { passed.isNotEmpty() }),
-                        onEvent = ::onEvent,
+                        state = conversation().copy(selection = selection.takeIf { passed.isNotEmpty() }),
+                        onEvent = onEvent,
                         onBack = {},
                         listState = listState,
                     )
@@ -186,6 +283,8 @@ class SelectionSlideGestureTest {
 
     private companion object {
         const val MESSAGES = 60
+        const val FEW_MESSAGES = 5
+        const val SWIPE_STEPS = 10
 
         /** More than the compact window has room for. */
         const val MESSAGES_ON_SCREEN = 20
