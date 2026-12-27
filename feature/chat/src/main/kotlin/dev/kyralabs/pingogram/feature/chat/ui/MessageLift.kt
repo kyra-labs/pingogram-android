@@ -12,16 +12,11 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
-import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
@@ -190,26 +185,6 @@ internal fun HoldListUnderActions(lift: MessageLiftState) {
         onDispose { lift.showsMenu = false }
     }
 }
-
-/**
- * Blurs this content behind the floating message menu by [radius] as far as [lift] shows it (`RenderEffect`, API 31+;
- * below, the scrim alone sets the message off), read in the draw phase, so it never recomposes.
- */
-internal fun Modifier.blurBehindMenu(
-    lift: MessageLiftState,
-    radius: Dp,
-): Modifier =
-    graphicsLayer {
-        val shown = lift.visibility
-        if (shown > 0f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            val px = radius.toPx() * shown
-            renderEffect = BlurEffect(px, px, TileMode.Clamp)
-            clip = true
-        } else {
-            renderEffect = null
-            clip = false
-        }
-    }
 
 /**
  * [content] with its endless animations held still while the floating menu shows over it ([LocalAnimationsPaused]):

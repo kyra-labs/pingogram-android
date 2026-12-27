@@ -547,6 +547,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Blur (reactions sheet, media viewer) via `RenderEffect` on API 31+, tonal scrim below. A blur is drawn again
   whenever what it covers changes: endless animations under one hold still while it shows (`LocalAnimationsPaused`,
   `core:ui`; the conversation behind the floating message menu), stickers and custom emoji on their frame.
+  And whenever its radius does, in new textures as it grows: a blur fades in by its opacity, over the sharp content, at
+  one radius, recording what it covers once (`feature:chat`'s `blurBehindMenu`).
 - Nothing fades in at a start, where nothing was on screen before to fade from: the floating navigation bar, its New
   chat button and the selected tab's icon are in place in the shell's first frame with a tab. Their fades drew three
   offscreen layers (`flush layers`) in every start (`PingogramNavigationBarTest`).
