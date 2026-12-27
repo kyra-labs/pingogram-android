@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.domain.model.Thumbnail
 import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.transition.ShownPicture
+import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
@@ -36,7 +37,7 @@ import kotlinx.coroutines.launch
  * from disk, at once when Coil's memory cache has it, so a grid does not
  * flicker while it scrolls. [colorFilter] tints it, e.g. the dark theme's dim of media
  * (`pingogramColors.mediaColorFilter`, `docs/DESIGN_SYSTEM.md` §10). Without a file only the placeholder shows.
- * Decorative: the item around it describes it.
+ * Decorative: the item around it describes it. A photo that opens in full screen flies there with what [shown] keeps.
  */
 @Composable
 internal fun ProfileImage(
@@ -45,6 +46,7 @@ internal fun ProfileImage(
     modifier: Modifier = Modifier,
     colorFilter: ColorFilter? = null,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    shown: ShownPicture? = null,
 ) {
     Box(modifier.background(placeholderColor)) {
         if (fileId != null) {
@@ -53,8 +55,13 @@ internal fun ProfileImage(
                 fileId = fileId,
                 sizePx = sizePx,
                 fade = alpha,
-                modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value },
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (shown != null) Modifier.mediaOriginPicture(picture = shown) else Modifier)
+                        .graphicsLayer { this.alpha = alpha.value },
                 colorFilter = colorFilter,
+                shown = shown,
             )
         }
     }
