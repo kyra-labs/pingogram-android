@@ -178,7 +178,8 @@ class ProfilePhotoFlightTest : MediaViewerTransitionScaffold() {
     @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
     fun `it flies in landscape with the largest font too`() {
         RuntimeEnvironment.setFontScale(LARGEST_FONT)
-        showProfile()
+        // The carousel is below the window's edge.
+        showProfile(until = header)
 
         composeRule.onNode(header).performClick()
         framesUntil(MediaFlightPhase.Open)
@@ -210,13 +211,13 @@ class ProfilePhotoFlightTest : MediaViewerTransitionScaffold() {
         }
     }
 
-    /** Ada's profile over her chat, at rest, with the test clock held. */
-    private fun showProfile() {
+    /** Ada's profile, at rest once it shows [until], with the test clock held. */
+    private fun showProfile(until: SemanticsMatcher = carouselPhoto(1)) {
         setApp(flight)
         awaitNode(adaRow)
         giveAdaPhotos()
         composeRule.runOnUiThread { navController.navigateToProfile(ADA) }
-        awaitNode(carouselPhoto(1))
+        awaitNode(until)
         composeRule.mainClock.autoAdvance = false
     }
 
