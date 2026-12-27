@@ -288,6 +288,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   the conversation joins, history only (no `openChat`, no `viewMessages`), its local reads continued until about a
   screenful (20 messages) since TDLib's first local answer often holds one. Only it stops half-way when its caller
   leaves; any other load runs to its end once its turn has come, and not at all if every caller left before that.
+  What it brings then waits in memory for the chat to be opened again, but never takes the place of the messages of a
+  chat that is open: a jump that another one replaced leaves the list alone.
   A load that TDLib has not answered for 8 s (`HistoryLoads`' `LATE_AFTER`) is given up once another is asked for or
   waits behind it and nobody but a prefetch waits for it any more: "Try again" and a chat opened anew, which left it,
   send a new request. While someone waits for it, a page, a jump and the widget wait for their turn, so everyone gets the messages

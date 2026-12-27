@@ -5,6 +5,8 @@ plugins {
 }
 
 dependencies {
+    // A picture file's EXIF orientation, read with the class the image loader reads it with; see the catalog entry.
+    implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.savedstate)
