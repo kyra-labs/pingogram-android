@@ -26,7 +26,8 @@ internal fun LiftedMessageMenu(
 /**
  * The conversation's menus: the [LiftedMessageMenu] of [lifted], if a message is, drawn with the list's [resources],
  * files and playback ([state]); that of a long-pressed link ([PressedLinkMenu]); and "Open this link?" for a tapped
- * one ([TappedLinkDialog]).
+ * one ([TappedLinkDialog]). While a message's actions are open, here or in their sheet ([ChatSheets]), the list holds
+ * still under them ([HoldListUnderActions]).
  */
 @Composable
 internal fun ConversationMenus(
@@ -36,6 +37,7 @@ internal fun ConversationMenus(
     resources: BubbleResources,
     onEvent: (ChatEvent) -> Unit,
 ) {
+    if (state.messageActions != null) HoldListUnderActions(lift)
     if (lifted != null) {
         LiftedMessageMenu(state.messageActions, lifted, lift, onEvent) { privacy ->
             LiftedBubble(lifted, state.transfers, state.playback, resources, privacy)
