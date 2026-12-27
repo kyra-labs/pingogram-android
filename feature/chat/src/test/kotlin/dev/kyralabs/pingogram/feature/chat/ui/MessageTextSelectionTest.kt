@@ -266,6 +266,7 @@ class MessageTextSelectionTest {
                 LocalPrivacyScreen provides privacyScreen,
             ) {
                 PingogramTheme(dynamicColor = false) {
+                    val textOf = { id: Int -> if (id == HELD) heldText else "Message $id, short" }
                     ChatScreen(
                         state =
                             plainConversation(newest, canBeSaved, canReply) {
