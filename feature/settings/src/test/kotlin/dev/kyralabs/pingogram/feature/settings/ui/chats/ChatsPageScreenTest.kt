@@ -10,6 +10,8 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
 import dev.kyralabs.pingogram.core.domain.repository.UnansweredSettings
@@ -252,6 +255,23 @@ class ChatsPageScreenTest {
             .performClick()
 
         assertEquals(listOf(ChatsPageEvent.SetShowsUndoRedo(true)), events)
+    }
+
+    @Test
+    fun `the message menu opens next to the message at first, and the other choice takes one tap`() {
+        setScreen()
+
+        val fromBottom =
+            composeRule
+                .onNodeWithText(
+                    string(R.string.settings_message_menu_from_bottom),
+                ).performScrollTo()
+        composeRule.onNodeWithText(string(R.string.settings_message_menu_summary)).assertExists()
+        composeRule.onNodeWithText(string(R.string.settings_message_menu_next_to_message)).assertIsSelected()
+        composeRule.assertAccessible()
+        fromBottom.assertIsNotSelected().performClick()
+
+        assertEquals(listOf(ChatsPageEvent.SetMessageMenu(MessageMenuStyle.FromBottom)), events)
     }
 
     @Test

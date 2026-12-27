@@ -199,7 +199,10 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   same (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages
   neither move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision
   2026-12-27). Under the bottom sheet the messages move up as far as the pressed one needs to stay in view, also
-  among the pinned and the scheduled messages, and back to where they were (owner decision 2026-12-27). While the
+  among the pinned and the scheduled messages, and back to where they were (owner decision 2026-12-27). Settings →
+  Chats → Messages → "Message menu" says where the actions open: "Next to the message", at first, or "From the
+  bottom", always in the bottom sheet; it counts at once in the conversation and among its pinned messages, and
+  changes nothing on the page of scheduled messages, which has only the sheet (owner decision 2026-12-27). While the
   menu of a message taller than the screen is open, the conversation scrolls with the
   message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
   sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse

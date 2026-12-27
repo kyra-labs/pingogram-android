@@ -1290,6 +1290,11 @@
     <string name="settings_mini_apps_summary">Bots’ own websites open from their buttons and links, after asking you the first time for each bot</string>
     <string name="settings_undo_redo">Undo and redo</string>
     <string name="settings_undo_redo_summary">In the message box’s menu, while there is something to undo or redo</string>
+    <!-- Where a message's reactions and actions (reply, copy, delete) open: a menu beside it, or a sheet from the screen's bottom edge -->
+    <string name="settings_message_menu">Message menu</string>
+    <string name="settings_message_menu_summary">Where a message’s reactions and actions open</string>
+    <string name="settings_message_menu_next_to_message">Next to the message</string>
+    <string name="settings_message_menu_from_bottom">From the bottom</string>
     <string name="settings_listen">Listen to messages</string>
     <string name="settings_listen_summary">Reads a message, or a channel’s unread posts, aloud with a voice on this phone</string>
 

@@ -226,6 +226,16 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds where a message's menu opens by its name`() {
+        show()
+        search("message menu")
+
+        composeRule.onNode(hasText(string(R.string.settings_message_menu)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
     fun `search finds the undo and redo switch by its name`() {
         show()
         search("undo")

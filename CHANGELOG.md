@@ -20,6 +20,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   its text to open its menu, or just tap it. Move your finger on to select more, or drag over the text with a mouse.
 - Hold the empty space beside a message to select it, and slide on to select more. Up to 100 messages can be selected
   at once, as many as can be forwarded together.
+- Settings → Chats → "Message menu" lets a message's menu open from the bottom of the screen instead of next to the
+  message.
 
 ### Changed
 

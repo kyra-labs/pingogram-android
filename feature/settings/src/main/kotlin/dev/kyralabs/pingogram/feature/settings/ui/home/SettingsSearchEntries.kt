@@ -31,6 +31,7 @@ internal val SettingEntries: List<HomeEntry> by lazy {
         setting(SettingsPage.ChatFolders, R.string.settings_folder_tab_counters),
         setting(SettingsPage.ChatFolders, R.string.settings_folder_tab_counters_include_muted),
         setting(SettingsPage.ChatFolders, R.string.settings_folder_tabs_at_bottom),
+        setting(SettingsPage.Chats, R.string.settings_message_menu),
         setting(SettingsPage.Chats, R.string.settings_send_silently),
         setting(SettingsPage.Chats, R.string.settings_confirm_bot_commands),
         setting(SettingsPage.Chats, R.string.settings_mini_apps),
