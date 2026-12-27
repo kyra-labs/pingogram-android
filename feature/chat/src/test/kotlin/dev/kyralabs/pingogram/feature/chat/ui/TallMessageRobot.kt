@@ -46,12 +46,13 @@ internal class TallMessageRobot(
     fun setScreen(
         initial: ChatUiState = TallMessages.channel,
         themeMode: ThemeMode = ThemeMode.Light,
+        lift: @Composable () -> MessageLiftState = { this.lift },
         around: @Composable (@Composable () -> Unit) -> Unit = { it() },
     ) {
         state = initial
         composeRule.setContent {
             PingogramTheme(themeMode = themeMode, dynamicColor = false) {
-                around { ChatScreen(state, ::onEvent, onBack = {}, lift = lift) }
+                around { ChatScreen(state, ::onEvent, onBack = {}, lift = lift()) }
             }
         }
         composeRule.waitForIdle()
