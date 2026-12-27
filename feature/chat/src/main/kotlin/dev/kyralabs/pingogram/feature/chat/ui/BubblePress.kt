@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -43,16 +44,24 @@ internal class BubblePress(
             }
     }
 
-    /** The finger is up or moved away; a tap ([tapped]) quicker than the wait shows whole before it fades. */
+    /**
+     * The finger is up or moved away; a tap ([tapped]) quicker than the wait shows whole before it fades. With
+     * animations off the fade takes no time: the press of a tap that [waits] for a second one stays as long as that.
+     */
     fun up(
         scope: CoroutineScope,
         tapped: Boolean,
+        waits: Boolean,
     ) {
         val before = motion
         motion =
             scope.launch {
                 before?.cancelAndJoin()
-                if (tapped) moveTo(1f)
+                if (tapped) {
+                    moveTo(1f)
+                    val still = coroutineContext[MotionDurationScale]?.scaleFactor == 0f
+                    if (waits && still) delay(ViewConfiguration.getDoubleTapTimeout().toLong())
+                }
                 moveTo(0f)
             }
     }
