@@ -101,6 +101,7 @@ abstract class ChatViewModelHarness {
     protected val groups = FakeGroupRepository()
     protected val actions = FakeChatActionRepository()
     protected val files = FakeFileRepository()
+    internal val pictures = FakePictureFiles()
     protected val search = FakeSearchRepository()
     protected val sharedStorage = FakeSharedStorageRepository()
     protected val clock = FakeWallClock(NOW)
@@ -286,6 +287,7 @@ abstract class ChatViewModelHarness {
             textFinder = textFinder,
             unsent = unsent,
             linkPreviews = linkPreviews,
+            pictures = pictures,
         ).also { opened(it) }
 
     /** [viewModel], kept for [runViewModelTest] and collected as the screen does. */

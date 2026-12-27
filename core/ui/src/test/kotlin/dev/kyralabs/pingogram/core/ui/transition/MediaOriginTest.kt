@@ -36,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -78,6 +79,7 @@ class MediaOriginTest {
     private val shape = RoundedCornerShape(topStart = 4.dp, topEnd = 8.dp, bottomEnd = 12.dp, bottomStart = 16.dp)
     private var picture: ImageBitmap? = null
     private var messageId by mutableStateOf(ID)
+    private var place by mutableStateOf(MediaFlightPlace.Message)
     private var present by mutableStateOf(true)
     private var chat by mutableStateOf(0L)
     private var second by mutableStateOf(false)
@@ -117,7 +119,7 @@ class MediaOriginTest {
             Modifier
                 .offset { IntOffset(at(), TOP) }
                 .size(with(LocalDensity.current) { WIDTH.toDp() }, with(LocalDensity.current) { HEIGHT.toDp() })
-                .mediaOrigin(id, shape)
+                .mediaOrigin(id, shape, place)
                 .background(FILL),
         ) {
             Box(Modifier.matchParentSize().mediaOriginPicture { picture })
@@ -169,6 +171,21 @@ class MediaOriginTest {
 
         assertEquals(expectedVisible(), end.visible)
         assertEquals(MediaFlightCorners(12f, 24f, 36f, 48f), end.corners)
+    }
+
+    @Test
+    fun `a profile picture's corners are shares of the largest radius its box has room for`() {
+        show()
+        composeRule.waitForIdle()
+        assertFalse(checkNotNull(flight.origin(KEY)).relativeCorners)
+
+        place = MediaFlightPlace.ProfileCarousel
+        composeRule.waitForIdle()
+
+        val end = checkNotNull(flight.origin(KEY.copy(place = MediaFlightPlace.ProfileCarousel)))
+        assertTrue(end.relativeCorners)
+        // Half the box's shorter side is 120 px.
+        assertEquals(MediaFlightCorners(0.1f, 0.2f, 0.3f, 0.4f), end.corners)
     }
 
     @Test
