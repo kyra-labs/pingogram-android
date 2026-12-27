@@ -62,6 +62,7 @@ class PaneConversationTest {
     @JvmField
     val tdlibClient: TdlibClient = tdlib
 
+    private lateinit var script: ForumScript
     private val restoration = StateRestorationTester(composeRule)
     private val counter = RecompositionCounter()
 
@@ -94,8 +95,7 @@ class PaneConversationTest {
     @Test
     fun `composed again with the same arguments, it composes nothing`() {
         openTheTopic()
-        composeRule.waitForIdle()
-        counter.reset()
+        awaitRest()
 
         composeRule.runOnIdle { caller++ }
         composeRule.waitForIdle()
@@ -107,7 +107,7 @@ class PaneConversationTest {
 
     /** Shows the forum's topics and opens one. */
     private fun openTheTopic() {
-        ForumScript(tdlib)
+        script = ForumScript(tdlib)
         restoration.setContent { PingogramTheme(dynamicColor = false) { Openings() } }
         composeRule.waitForIdle()
         counter.start()
@@ -158,6 +158,23 @@ class PaneConversationTest {
             composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
         }
 
+    /**
+     * Waits until the topic has loaded and read all its messages, as its message field shows before them, and then
+     * until the screen has drawn the last of it.
+     */
+    private fun awaitRest() {
+        composeRule.waitUntil("the topic has loaded", TIMEOUT_MILLIS) {
+            composeRule.waitForIdle()
+            script.isTopicLoaded && script.unreadInTopic == 0
+        }
+        composeRule.waitUntil("the topic is at rest", TIMEOUT_MILLIS) {
+            counter.reset()
+            Thread.sleep(REST_MILLIS)
+            composeRule.waitForIdle()
+            counter.recomposedOwnFunctions.isEmpty()
+        }
+    }
+
     private fun rowOf(topic: String) = hasContentDescription(topic, substring = true) and hasClickAction()
 
     /** Only a topic's conversation has one: the forum itself shows its topics. */
@@ -166,6 +183,9 @@ class PaneConversationTest {
     private companion object {
         const val GENERAL = "General"
         const val TIMEOUT_MILLIS = 10_000L
+
+        /** Real time, longer than an answer takes to reach the screen: its state comes from other threads. */
+        const val REST_MILLIS = 100L
         val NOTHING = {}
         val LINKS =
             PaneConversationArgs.Links(
