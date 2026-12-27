@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.feature.media.ui.FakeTimePatterns
 import dev.kyralabs.pingogram.feature.media.ui.FakeWallClock
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures
 import dev.kyralabs.pingogram.feature.media.ui.MediaItemMapper
+import dev.kyralabs.pingogram.feature.media.ui.ProfilePhotoHomes
 import dev.kyralabs.pingogram.feature.media.ui.toViewerMedia
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -88,6 +89,15 @@ class ProfilePhotoPagesTest {
                 .fileId,
         )
         assertEquals(pages.photos.first(), pages.copy(unlisted = photo(51)).photos.first(), "another photo's sizes")
+    }
+
+    @Test
+    fun `the header's photo is known to have no place in the carousel once the list has loaded without it`() {
+        assertEquals(ProfilePhotoHomes(9), pagesOn(9, shown(9)).homes)
+
+        val listed = ListedPhotos() + page(9L downTo 7L, total = 3)
+        assertEquals(ProfilePhotoHomes(9), pagesOn(9, shown(9)).showing(listed, shown(9)).homes)
+        assertEquals(ProfilePhotoHomes(50, onlyInHeader = true), pagesOn(9, shown(50)).showing(listed, shown(50)).homes)
     }
 
     @Test

@@ -136,7 +136,7 @@ class SharperPhotoTest {
                                     shownFile(ID) to FileState.Downloaded("shown", 1),
                                     largestFile(ID) to FileState.Downloaded("largest", 1),
                                 ),
-                            isProfile = true,
+                            homes = pages.homes,
                         )
                     MediaViewerScreen(state = state, onEvent = {}, onBack = {})
                 }

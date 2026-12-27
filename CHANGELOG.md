@@ -16,7 +16,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   read before that.
 - The menu of a message now says when the message was sent, with the day and the time.
 - A profile picture in full screen follows your finger in every direction when you pull it up or down, getting smaller
-  on the way. Let go far enough out, and it closes; otherwise it springs back.
+  and rounder. Let go far enough out, and it closes; otherwise it springs back.
 
 ### Changed
 
