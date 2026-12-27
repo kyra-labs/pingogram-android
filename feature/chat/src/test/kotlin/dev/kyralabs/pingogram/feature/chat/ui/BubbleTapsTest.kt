@@ -1,12 +1,14 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
@@ -29,6 +31,7 @@ import dev.kyralabs.pingogram.core.ui.text.UiText
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +41,7 @@ import org.robolectric.annotation.Config
 
 /**
  * A bubble's taps ([bubbleTaps]) in its row: a tap opens the message's actions, once no second one can make it a double
- * tap.
+ * tap; the bubble shows the press until then ([BubblePress]).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -63,6 +66,7 @@ class BubbleTapsTest {
                     }
                 },
             lift = lift,
+            press = BubblePress(tween(FADE_MILLIS)),
         )
     private var doubleTaps = 0
     private var inside = 0
@@ -192,11 +196,134 @@ class BubbleTapsTest {
         composeRule.onNodeWithTag(BUBBLE).performMouseInput { click() }
         letPass(SETTLE_MILLIS)
         assertEquals(emptyList<ChatEvent>(), events)
+        assertEquals(0f, opener.press.strength, 0f)
 
         composeRule.onNodeWithTag(BUBBLE).performMouseInput { rightClick() }
         letPass(SETTLE_MILLIS)
         assertEquals(opened, events)
         assertTrue(lift.takesFocus)
+    }
+
+    @Test
+    fun `the bubble shows a finger that stays, and nothing of one that scrolls on at once`() {
+        setBubble(doubleTap = true)
+
+        touch { down(center) }
+        composeRule.mainClock.advanceTimeByFrame()
+        touch { moveBy(Offset(0f, 2 * viewConfiguration.touchSlop)) }
+        letPass()
+        assertEquals(0f, opener.press.strength, 0f)
+        touch { up() }
+
+        touch { down(center) }
+        letPass()
+        assertEquals(1f, opener.press.strength, 0f)
+        touch { cancel() }
+        letPass()
+        assertEquals(0f, opener.press.strength, 0f)
+    }
+
+    @Test
+    fun `a quick tap shows whole while it waits for a second one, and has faded as the actions open`() {
+        setBubble(doubleTap = true)
+
+        touch { click() }
+        var strongest = 0f
+        while (events.isEmpty()) {
+            strongest = maxOf(strongest, opener.press.strength)
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+
+        assertEquals(1f, strongest, 0f)
+        assertEquals(0f, opener.press.strength, 0f)
+        // The copy the menu lifts goes on with the same press.
+        assertSame(opener.press, lift.anchor?.press)
+    }
+
+    @Test
+    fun `the quick reaction goes to the message on the sides set to react`() {
+        var incoming: (() -> Unit)? = null
+        var outgoing: (() -> Unit)? = null
+        var failed: (() -> Unit)? = null
+        composeRule.setContent {
+            val toggles = rememberReactionToggleState()
+            CompositionLocalProvider(
+                LocalDoubleTapReaction provides
+                    DoubleTapReaction(HEART, incoming = DoubleTapAction.React, outgoing = DoubleTapAction.Nothing),
+            ) {
+                incoming = rememberDoubleTapReaction(bubble(isOutgoing = false), toggles) { events += it }
+                outgoing = rememberDoubleTapReaction(bubble(isOutgoing = true), toggles) { events += it }
+                failed =
+                    rememberDoubleTapReaction(
+                        bubble(isOutgoing = false).copy(status = OutgoingStatus.Failed),
+                        toggles,
+                    ) { events += it }
+            }
+        }
+
+        composeRule.runOnIdle { incoming!!.invoke() }
+
+        assertEquals(listOf(ChatEvent.ToggleReaction(MESSAGE, HEART)), events)
+        assertNull(outgoing)
+        assertNull(failed)
+    }
+
+    @Test
+    fun `a side set to reply replies to the message, without the quick reaction`() {
+        var incoming: (() -> Unit)? = null
+        var outgoing: (() -> Unit)? = null
+        composeRule.setContent {
+            val toggles = rememberReactionToggleState()
+            CompositionLocalProvider(
+                LocalDoubleTapReaction provides
+                    DoubleTapReaction(reaction = null, DoubleTapAction.Reply, DoubleTapAction.Nothing),
+            ) {
+                incoming = rememberDoubleTapReaction(bubble(isOutgoing = false), toggles) { events += it }
+                outgoing = rememberDoubleTapReaction(bubble(isOutgoing = true), toggles) { events += it }
+            }
+        }
+
+        composeRule.runOnIdle { incoming!!.invoke() }
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.Reply(MESSAGE)), events)
+        assertNull(outgoing)
+    }
+
+    @Test
+    fun `nothing reacts while no conversation provides the quick reaction`() {
+        var onDoubleTap: (() -> Unit)? = {}
+        composeRule.setContent {
+            onDoubleTap = rememberDoubleTapReaction(bubble(isOutgoing = false), rememberReactionToggleState()) {}
+        }
+        composeRule.waitForIdle()
+
+        assertNull(onDoubleTap)
+    }
+
+    private fun bubble(isOutgoing: Boolean): ChatItem.Bubble {
+        val formatted = FormattedText("Hi", persistentListOf())
+        return ChatItem.Bubble(
+            id = MESSAGE,
+            isOutgoing = isOutgoing,
+            position = GroupPosition.Single,
+            sender = UiText.Plain("Ada"),
+            senderId = 2,
+            showsSenderName = false,
+            avatar = null,
+            hasAvatarColumn = false,
+            time = "9:41 AM",
+            isEdited = false,
+            status = if (isOutgoing) OutgoingStatus.Sent else null,
+            forwardedFrom = null,
+            reply = null,
+            content = MessageContent.Text(formatted, linkPreview = null),
+            contentLabel = null,
+            text = formatted,
+            spoilersRevealed = false,
+            linkPreview = null,
+            reactions = persistentListOf(),
+            date = UiText.Plain("Today"),
+        )
     }
 
     private companion object {
@@ -211,5 +338,6 @@ class BubbleTapsTest {
         /** Android's timeout for a second tap, and longer than it. */
         const val DOUBLE_TAP_MILLIS = 300L
         const val SETTLE_MILLIS = 1_000L
+        const val FADE_MILLIS = 100
     }
 }

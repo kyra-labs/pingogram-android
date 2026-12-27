@@ -258,6 +258,7 @@ internal fun LiftedBubble(
     val transferStates = transfers.collect()
     val fileState = transferStates.fileState(bubble.content.downloadableFileId)
     val bubblePlayback = playback?.takeIf { it.messageId == bubble.id }?.playback ?: Playback.Stopped
+    val press = resources.lift.anchor?.press
     BubbleRowContent(
         bubble = bubble,
         fileState = fileState,
@@ -267,6 +268,7 @@ internal fun LiftedBubble(
         uploads = transferStates.uploadsOf(bubble),
         isSelected = false,
         modifier = Modifier.fillMaxWidth(),
+        input = remember(press) { BubbleInput(press) },
         privacy = privacy,
     )
 }

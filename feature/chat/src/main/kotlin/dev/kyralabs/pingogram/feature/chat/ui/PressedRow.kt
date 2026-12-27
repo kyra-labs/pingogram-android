@@ -9,4 +9,6 @@ internal data class PressedRow(
     val bounds: Rect,
     /** The height in the window of the finger or the pointer; null for a key, which presses no line. */
     val at: Float? = null,
+    /** How the row's bubble shows the press, which goes on in its lifted copy; null where it shows none. */
+    val press: BubblePress? = null,
 )

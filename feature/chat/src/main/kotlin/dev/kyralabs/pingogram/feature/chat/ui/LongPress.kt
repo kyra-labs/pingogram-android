@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import android.content.res.Resources
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -172,10 +173,10 @@ internal fun Modifier.bubbleGestures(
  * Opens the actions of message [messageId] with a long-press haptic ([ChatEvent.ShowMessageActions]). Called with the
  * row's place in the window by a long press, it lifts the message there for its floating menu where [lift] allows
  * ([MessageLiftState.lift]); called without one (screen readers' long click), the actions open in their sheet. A tap
- * ([tap]) lifts it without the haptic. A mouse's secondary button ([onSecondaryClick]) and a key ([open] with the focus
- * to give back) lift it as a long press does, and the menu takes the focus, so that Esc closes it. A long press or a
- * right click on a part of the message with actions of its own ([onPressedPart]) shows those alone, where [lift] shows
- * such menus.
+ * ([tap]) lifts it without the haptic, and its bubble shows the press ([press]), which its copy takes over. A mouse's
+ * secondary button ([onSecondaryClick]) and a key ([open] with the focus to give back) lift it as a long press does,
+ * and the menu takes the focus, so that Esc closes it. A long press or a right click on a part of the message with
+ * actions of its own ([onPressedPart]) shows those alone, where [lift] shows such menus.
  */
 @Stable
 internal class ActionsOpener(
@@ -183,6 +184,7 @@ internal class ActionsOpener(
     private val onEvent: (ChatEvent) -> Unit,
     private val haptics: HapticFeedback,
     private val lift: MessageLiftState,
+    val press: BubblePress,
     private val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
 ) : (PressedRow?) -> Unit {
     /**
@@ -224,7 +226,7 @@ internal class ActionsOpener(
         takesFocus: Boolean,
         returnFocus: (() -> Unit)?,
     ) {
-        lift.lift(messageId, row, takesFocus, returnFocus, privacy)
+        lift.lift(messageId, row?.copy(press = press), takesFocus, returnFocus, privacy)
         onEvent(ChatEvent.ShowMessageActions(messageId))
     }
 }
@@ -238,10 +240,11 @@ internal fun rememberActionsOpener(
     privacy: PrivacyHiding = PrivacyHiding.None,
 ): ActionsOpener {
     val haptics = LocalHapticFeedback.current
+    val pressSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     // Read as the row's changes: the lifted copy follows a tap that shows the message.
     val current = rememberUpdatedState(privacy)
-    return remember(messageId, onEvent, haptics, lift) {
-        ActionsOpener(messageId, onEvent, haptics, lift) { current.value }
+    return remember(messageId, onEvent, haptics, lift, pressSpec) {
+        ActionsOpener(messageId, onEvent, haptics, lift, BubblePress(pressSpec)) { current.value }
     }
 }
 
