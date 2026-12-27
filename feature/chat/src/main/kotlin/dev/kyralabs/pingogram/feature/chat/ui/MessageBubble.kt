@@ -122,7 +122,7 @@ import kotlin.math.max
  *   own ([ownActions]) is "All buttons", which lists every one of them ([MessageButtonsHost]).
  * - **Tap** on the bubble where nothing inside takes it ([bubbleTaps]) opens the message's actions
  *   ([ChatEvent.ShowMessageActions]), lifting the message for its floating menu ([MessageLiftState]) where that suits.
- *   Screen readers' click and long click open the actions sheet.
+ *   The bubble shows the press ([pressLayer]). Screen readers' click and long click open the actions sheet.
  * - **Long press** anywhere on the row, also on media and links, opens them too, with a long-press haptic; whatever was
  *   pressed inside does not take it as a tap.
  * - **Keyboard and mouse** ([bubbleKeys], `docs/DESIGN_SYSTEM.md` §9): the row takes the keyboard's focus, and the
@@ -169,7 +169,7 @@ internal fun MessageBubbleRow(
     val privacy = rememberPrivacyHiding(bubble, selecting = selection != null)
     val showActions = rememberActionsOpener(bubble.id, onEvent, resources.lift, privacy)
     val focus = remember { MutableInteractionSource() }
-    val input = remember(focus, showActions) { BubbleInput(focus, showActions) }
+    val input = remember(focus, showActions) { BubbleInput(showActions.press, focus, showActions) }
     val isSelected = selection?.isSelected == true
     val toggle = rememberSelectionToggle(bubble.id, isSelected, onEvent)
     val swipe = rowSwipe(bubble, selecting = selection != null, resources, onEvent)
@@ -241,7 +241,7 @@ private fun rowSwipe(
 /**
  * The bubble of a row, at the end for outgoing messages and at the start for incoming ones, beside the sender's avatar
  * in group chats; the list's rows and the message lifted for its floating menu ([MessageActionsMenu]) both show it.
- * The bubble shows the row's focus ring, and its taps open the actions, as [input] says (the list's rows only). Where
+ * The bubble shows the row's focus ring and presses, and its taps open the actions, as [input] says. Where
  * [showsShare] (the list's rows of channel posts, outside selection mode), the share button sits beside it
  * ([WithShareButton]), forwarding it ([ChatEvent.Forward]).
  */
@@ -339,7 +339,8 @@ private fun MessageBubble(
         // The focus ring in the frame's shape: the bubble's, or around content without a bubble.
         val frameShape = if (bare) bareShape else shape
         val ringed = if (mentionRing) outer.border(sizes.avatarRing, ringColor, frameShape) else outer
-        val modifier = ringed.bubbleFocusRing(input?.focus, frameShape)
+        val modifier =
+            ringed.bubbleFocusRing(input?.focus, frameShape).pressLayer(input?.press, frameShape, style.colors.content)
         when (frameKind) {
             FrameKind.Emoji -> {
                 EmojiBubble(bubble, style.colors, onEvent, modifier)

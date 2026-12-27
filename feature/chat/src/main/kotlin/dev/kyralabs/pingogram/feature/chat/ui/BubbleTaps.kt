@@ -24,9 +24,9 @@ import kotlin.time.Duration.Companion.milliseconds
  * A bubble's taps where nothing inside takes them (links, media, quotes and badges keep theirs): a tap opens the
  * message's actions where its row is ([opener]), at once or, where a double tap does something ([onDoubleTap]), after
  * no second one came within the double-tap timeout, nor a press or a scroll anywhere else on the page
- * ([ActionsOpener.touches]). A mouse's click opens nothing: its secondary button does. Presses held for the long-press
- * timeout are the row's, and selection mode takes the row's taps before the bubble sees them. No [opener] (the copy the
- * menu lifts), no taps.
+ * ([ActionsOpener.touches]). The bubble shows the press meanwhile ([BubblePress]). A mouse's click opens nothing: its
+ * secondary button does. Presses held for the long-press timeout are the row's, and selection mode takes the row's
+ * taps before the bubble sees them. No [opener] (the copy the menu lifts), no taps.
  *
  * A tap on a big emoji asks for its effect where it can play ([effect]), and opens the actions only without one: where
  * TDLib says so within half a second ([ANSWER_LIMIT]) of the double-tap timeout, with nothing touched since. Later the
@@ -61,14 +61,17 @@ private class BubbleTapsNode(
         delegate(SuspendingPointerInputModifierNode { awaitEachGesture { awaitTaps() } })
     }
 
+    override fun onDetach() = opener.press.clear()
+
     private suspend fun AwaitPointerEventScope.awaitTaps() {
         val down = awaitFirstDown()
-        if (!awaitTapUp(down)) return
+        val touch = down.type != PointerType.Mouse
+        if (!awaitShownTap(down, touch)) return
         val tapped = opener
         val open = {
             // This node may have gone on to another message, or out of the list, since the tap.
             val showsIt = isAttached && opener.messageId == tapped.messageId
-            if (showsIt && down.type != PointerType.Mouse) tapped.tap(rowPressedAt(down.position))
+            if (touch && showsIt) tapped.tap(rowPressedAt(down.position))
         }
         val playing = effect?.takeIf { it.takesTaps }
         when {
@@ -88,6 +91,22 @@ private class BubbleTapsNode(
                 }
             }
         }
+    }
+
+    /** Whether the press that began with [down] is a tap; the bubble shows it where it is a [touch]. */
+    private suspend fun AwaitPointerEventScope.awaitShownTap(
+        down: PointerInputChange,
+        touch: Boolean,
+    ): Boolean {
+        val press = opener.press.takeIf { touch }
+        press?.down(coroutineScope)
+        var tapped = false
+        try {
+            tapped = awaitTapUp(down)
+        } finally {
+            if (isAttached) press?.up(coroutineScope, tapped, waits = onDoubleTap != null || effect?.takesTaps == true)
+        }
+        return tapped
     }
 
     /**
