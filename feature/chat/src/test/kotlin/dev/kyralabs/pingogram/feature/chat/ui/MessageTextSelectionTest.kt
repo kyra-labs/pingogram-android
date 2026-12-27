@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
+import androidx.compose.foundation.text.selection.LocalTextClassifierCoroutineContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.scrollingListState
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.R
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * Selecting a message's text in the list ([MessageTextSelection]): holding a word selects it where it is, and a tap or
@@ -45,6 +49,7 @@ class MessageTextSelectionTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ChatEvent>()
+    private val toolbar = RecordingMenuProvider()
     private val listState: LazyListState = scrollingListState()
     private val lift = MessageLiftState(showsPartMenus = true)
     private val selected: List<String> get() =
@@ -53,6 +58,7 @@ class MessageTextSelectionTest {
 
     private var newest by mutableStateOf(MESSAGES)
     private var canBeSaved by mutableStateOf(true)
+    private var canReply by mutableStateOf(true)
 
     @Test
     fun `holding a word selects it, and neither the text nor anything else moves`() {
@@ -126,6 +132,29 @@ class MessageTextSelectionTest {
     }
 
     @Test
+    fun `where the user cannot reply, the toolbar copies and does not quote`() {
+        canReply = false
+        setConversation()
+
+        holdWord(HELD)
+
+        assertTrue(composeRule.activity.getString(android.R.string.copy) in toolbar.labels)
+        assertFalse(composeRule.activity.getString(R.string.quote_action) in toolbar.labels)
+    }
+
+    @Test
+    fun `quoting from the toolbar quotes what is selected and ends the selection`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.runOnUiThread { toolbar.click(composeRule.activity.getString(R.string.quote_action)) }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<ChatEvent>(ReplyEvent.Quote(HELD.toLong(), listOf("Message"))), events)
+        assertFalse(lift.textSelection.isActive)
+    }
+
+    @Test
     fun `where the text may not be copied, holding it opens the actions`() {
         canBeSaved = false
         setConversation()
@@ -151,11 +180,16 @@ class MessageTextSelectionTest {
 
     private fun setConversation(direction: LayoutDirection = LayoutDirection.Ltr) {
         composeRule.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides direction,
+                LocalTextContextMenuToolbarProvider provides toolbar,
+                // As in RepliesScreenTest: the toolbar waits for the selected text to be classified.
+                LocalTextClassifierCoroutineContext provides EmptyCoroutineContext,
+            ) {
                 PingogramTheme(dynamicColor = false) {
                     ChatScreen(
-                        state = plainConversation(newest, canBeSaved),
-                        onEvent = { if (it is ChatEvent.ShowMessageActions) events += it },
+                        state = plainConversation(newest, canBeSaved, canReply),
+                        onEvent = { if (it is ChatEvent.ShowMessageActions || it is ReplyEvent.Quote) events += it },
                         onBack = {},
                         listState = listState,
                         lift = lift,

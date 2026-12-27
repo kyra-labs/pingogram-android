@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 internal fun plainConversation(
     newest: Int,
     canBeSaved: Boolean = true,
+    canReply: Boolean = true,
 ): ChatUiState {
     val messages =
         (newest downTo 1).map { id ->
@@ -15,6 +16,6 @@ internal fun plainConversation(
         }
     return ChatPreviewData.privateChat.copy(
         content = ChatPreviewData.content(*messages.toTypedArray()),
-        shortcuts = MessageShortcuts(canReply = true, canCopy = true),
+        shortcuts = MessageShortcuts(canReply = canReply, canCopy = true),
     )
 }
