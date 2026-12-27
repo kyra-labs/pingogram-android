@@ -383,10 +383,7 @@ class MessageTextSelectionTest {
                 PingogramTheme(dynamicColor = false) {
                     val textOf = { id: Int -> if (id == HELD) heldText else "Message $id, short" }
                     ChatScreen(
-                        state =
-                            conversation ?: plainConversation(newest, canBeSaved, canReply) {
-                                if (it == HELD) heldText else "Message $it, short"
-                            },
+                        state = conversation ?: plainConversation(newest, canBeSaved, canReply, textOf),
                         onEvent = { if (it is ChatEvent.ShowMessageActions || it is ReplyEvent.Quote) events += it },
                         onBack = {},
                         listState = listState,
