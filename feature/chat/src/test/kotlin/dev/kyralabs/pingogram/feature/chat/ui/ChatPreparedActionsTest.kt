@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -132,6 +133,57 @@ class ChatPreparedActionsTest : ChatViewModelHarness() {
                 assertTrue(MessageAction.AddToCalendar in awaitItem().messageActions!!.actions)
                 expectNoEvents()
             }
+        }
+
+    @Test
+    fun `a message deleted during the wait opens no menu and says nothing, though TDLib knew of it first`() =
+        runViewModelTest {
+            messageActions.onProperties = { Outcome.Failure(DomainError.NotFound) }
+            val viewModel = chatOfTwo()
+
+            viewModel.effects.test {
+                send(viewModel, ChatEvent.PrepareMessageActions(1))
+                messages.setHistory(PRIVATE_CHAT, history(message(2)))
+                send(viewModel, ChatEvent.ShowMessageActions(1))
+
+                assertNull(viewModel.sheet)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `a message edited during the wait opens the menu of its new version`() =
+        runViewModelTest {
+            val words = "Friday at 19:00"
+            textFinder.findings[words] = TextFindings(FoundEvent(START, isAllDay = false), address = null)
+            val viewModel = chatOfTwo()
+
+            send(viewModel, ChatEvent.PrepareMessageActions(1))
+            val edited = message(1, content = MessageContent.Text(text(words), null))
+            messages.setHistory(PRIVATE_CHAT, history(edited, message(2)))
+            messageActions.onProperties = {
+                Outcome.Success(FakeMessageActionRepository.ALL_ALLOWED.copy(canBeForwarded = false))
+            }
+            send(viewModel, ChatEvent.ShowMessageActions(1))
+
+            val sheet = viewModel.sheet!!
+            assertEquals(1L, sheet.messageId)
+            assertTrue(MessageAction.AddToCalendar in sheet.actions)
+            assertFalse(MessageAction.Forward in sheet.actions)
+            assertEquals(listOf(1L, 1L), messageActions.propertyRequests)
+        }
+
+    @Test
+    fun `a message pinned during the wait offers to unpin it, without asking again`() =
+        runViewModelTest {
+            val viewModel = chatOfTwo()
+
+            send(viewModel, ChatEvent.PrepareMessageActions(1))
+            messages.setHistory(PRIVATE_CHAT, history(message(1).copy(isPinned = true), message(2)))
+            send(viewModel, ChatEvent.ShowMessageActions(1))
+
+            assertTrue(MessageAction.Unpin in viewModel.sheet!!.actions)
+            assertEquals(listOf(1L), messageActions.propertyRequests)
         }
 
     private companion object {
