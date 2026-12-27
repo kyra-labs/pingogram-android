@@ -3,12 +3,14 @@ package dev.kyralabs.pingogram.feature.media.profilephoto
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.core.ui.transition.MEDIA_FLIGHT_ENABLED
 import dev.kyralabs.pingogram.feature.media.ui.ControlsHintEffect
 import dev.kyralabs.pingogram.feature.media.ui.ControlsHintViewModel
@@ -37,6 +39,8 @@ internal fun ProfilePhotoViewer(
     hint: ControlsHintViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // The viewer is gone once its exit transition settled (docs/PERFORMANCE.md §9, "Opening and closing media").
+    DisposableEffect(Unit) { onDispose { MediaViewerTrace.endClose() } }
     val snackbarHostState = remember { SnackbarHostState() }
     MediaViewerEffects(
         effects = viewModel.effects,

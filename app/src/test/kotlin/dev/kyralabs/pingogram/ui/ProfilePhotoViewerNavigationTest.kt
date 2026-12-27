@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -25,6 +26,7 @@ import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA
 import dev.kyralabs.pingogram.ui.ChatsScript.ADA_TITLE
 import org.drinkless.tdlib.TdApi
@@ -36,6 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowTrace
 
 /**
  * The viewer of a user's profile photos in the app: full screen, on the photo of its route among the user's others,
@@ -68,6 +71,33 @@ class ProfilePhotoViewerNavigationTest {
 
     @Test
     fun `a user's photo opens full screen at its place, and Back returns to the page below`() {
+        val below = openPhoto()
+
+        assertTrue(navController.currentDestination?.hasRoute<ProfilePhotoViewerRoute>() == true)
+        val chats = RuntimeEnvironment.getApplication().getString(R.string.nav_chats)
+        composeRule.onAllNodes(isSelectable() and hasText(chats)).assertCountEquals(0)
+
+        goBack()
+
+        assertEquals(below, navController.currentDestination)
+        composeRule.onAllNodes(hasContentDescription("Photo, ", substring = true)).assertCountEquals(0)
+    }
+
+    /** `OpenMediaBenchmark` reads the section: one left open would count until the next viewer closes. */
+    @Test
+    fun `closing a user's photo ends the close section that it began`() {
+        openPhoto()
+        ShadowTrace.reset()
+
+        goBack()
+
+        val section = MediaViewerTrace.CLOSE_SECTION
+        assertEquals(1, ShadowTrace.getPreviousAsyncSections().count { it.sectionName == section })
+        assertEquals(0, ShadowTrace.getCurrentAsyncSections().count { it.sectionName == section })
+    }
+
+    /** Opens the second of Ada's two photos above the chat list; the destination below it. */
+    private fun openPhoto(): NavDestination? {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 PingogramApp(
@@ -78,19 +108,14 @@ class ProfilePhotoViewerNavigationTest {
         }
         await(hasContentDescription(ADA_TITLE, substring = true))
         val below = navController.currentDestination
-
         composeRule.runOnUiThread { navController.navigate(ProfilePhotoViewerRoute(ADA, photoId = 8)) }
-
         await(hasContentDescription("Photo, 2 of 2, Ada Lovelace", substring = true))
-        assertTrue(navController.currentDestination?.hasRoute<ProfilePhotoViewerRoute>() == true)
-        val chats = RuntimeEnvironment.getApplication().getString(R.string.nav_chats)
-        composeRule.onAllNodes(isSelectable() and hasText(chats)).assertCountEquals(0)
+        return below
+    }
 
+    private fun goBack() {
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
-
-        assertEquals(below, navController.currentDestination)
-        composeRule.onAllNodes(hasContentDescription("Photo, ", substring = true)).assertCountEquals(0)
     }
 
     private fun await(matcher: SemanticsMatcher) =
