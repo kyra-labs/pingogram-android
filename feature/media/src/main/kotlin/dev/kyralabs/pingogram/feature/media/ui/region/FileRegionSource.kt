@@ -4,9 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import dev.kyralabs.pingogram.feature.media.ui.zoom.orientedSize
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -24,7 +27,7 @@ internal class FileRegionSource private constructor(
 
     @Volatile private var closed = false
 
-    override val size: IntSize = orientedSize(stored, orientation)
+    override val size: IntSize = orientedSize(stored.width, stored.height, orientation)
 
     override fun decode(
         rect: IntRect,
@@ -77,12 +80,16 @@ internal class FileRegionSource private constructor(
             orientation: Int,
         ): FileRegionSource? =
             try {
+                // Through a descriptor Android maps the file; given a path it copies the whole encoded file into
+                // memory for as long as the decoder lives. The mapping outlives the descriptor and a deleted file.
                 val decoder =
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        BitmapRegionDecoder.newInstance(path)
-                    } else {
-                        @Suppress("DEPRECATION") // The path overload without isShareable exists from Android 12 only.
-                        BitmapRegionDecoder.newInstance(path, false)
+                    ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY).use { file ->
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            BitmapRegionDecoder.newInstance(file)
+                        } else {
+                            @Suppress("DEPRECATION") // The overload without isShareable exists from Android 12 only.
+                            BitmapRegionDecoder.newInstance(file.fileDescriptor, false)
+                        }
                     }
                 FileRegionSource(decoder, orientation)
             } catch (_: IOException) {

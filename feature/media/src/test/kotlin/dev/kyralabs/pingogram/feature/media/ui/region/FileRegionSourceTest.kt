@@ -241,6 +241,20 @@ class FileRegionSourceTest {
     }
 
     @Test
+    fun `a picture still reads after its file was deleted`() {
+        val file = png()
+        val source = open(file)
+        val rect = IntRect(0, 0, source.size.width, source.size.height / 2)
+        val before = requireNotNull(source.decode(rect, 1, Bitmap.Config.ARGB_8888))
+
+        assertTrue(file.delete())
+        val after = requireNotNull(source.decode(rect, 1, Bitmap.Config.ARGB_8888))
+
+        assertTrue("another picture once the file is gone", before.sameAs(after))
+        source.close()
+    }
+
+    @Test
     fun `a PNG cut short does not crash`() {
         val bytes = pattern.encoded(Bitmap.CompressFormat.PNG)
         val file = file("cut.png", bytes.copyOf(bytes.size / 4))

@@ -9,12 +9,6 @@ import androidx.exifinterface.media.ExifInterface
 // A file stores its pixels as the camera's sensor read them and says in EXIF how to turn them; a region decoder
 // reads the stored pixels. These map between the picture as it shows and as it is stored; pure but for the bitmap.
 
-/** [stored] as it shows under EXIF [orientation]: the sides swap for a quarter turn. */
-internal fun orientedSize(
-    stored: IntSize,
-    orientation: Int,
-): IntSize = if (orientation.isQuarterTurn) IntSize(stored.height, stored.width) else stored
-
 /**
  * Where [rect] of a picture that shows as [shown] pixels lies in the stored pixels, under EXIF [orientation]: the
  * turn and the mirroring undone.
@@ -52,13 +46,6 @@ internal fun Bitmap.oriented(orientation: Int): Bitmap {
     }
     return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true).also { if (it !== this) recycle() }
 }
-
-private val Int.isQuarterTurn: Boolean
-    get() =
-        this == ExifInterface.ORIENTATION_ROTATE_90 ||
-            this == ExifInterface.ORIENTATION_ROTATE_270 ||
-            this == ExifInterface.ORIENTATION_TRANSPOSE ||
-            this == ExifInterface.ORIENTATION_TRANSVERSE
 
 private const val QUARTER_TURN = 90f
 private const val HALF_TURN = 180f

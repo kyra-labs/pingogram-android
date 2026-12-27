@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -187,6 +189,42 @@ class RegionTilesTest {
             assertTrue("${tiles.bytes}", tiles.bytes <= two)
         }
         assertEquals(rows(10..13).toSet(), tiles.shown.keys)
+    }
+
+    @Test
+    fun `where the budget needs room, squares outside the view go before a coarser one under it`() {
+        val coarse = RegionTile(2, 0, 0)
+        val far = rows(8..9)
+        val near = rows(0..0)
+        val held = (far + coarse).sumOf { it.bytes(source.size, 4) }
+        // One byte short of room for the view's first read: one square has to go.
+        val tiles = tiles(budget = held + near.sumOf { it.bytes(source.size, 4) } - 1)
+        tiles.want(listOf(coarse))
+        decoding.runAll()
+        tiles.want(listOf(coarse) + far)
+        decoding.runAll()
+        assertEquals((far + coarse).toSet(), tiles.shown.keys)
+
+        tiles.want(near)
+
+        assertTrue("the coarser square under the view went", coarse in tiles.shown.keys)
+        assertEquals(far.size - 1, tiles.shown.keys.count { it in far })
+    }
+
+    @Test
+    fun `a read cut into squares is let go at once, a read of one square is that square`() {
+        val tiles = tiles()
+        tiles.want(rows(0..0))
+        decoding.runAll()
+        assertTrue("the row's bitmap waits for the collector", source.given.single().isRecycled)
+        assertTrue(tiles.shown.values.none { it.asAndroidBitmap().isRecycled })
+
+        val one = RegionTile(1, 0, 5)
+        tiles.want(listOf(one))
+        decoding.runAll()
+
+        assertSame(source.given.last(), tiles.shown.getValue(one).asAndroidBitmap())
+        assertFalse(source.given.last().isRecycled)
     }
 
     @Test

@@ -5,6 +5,7 @@ import android.graphics.Color
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
+import dev.kyralabs.pingogram.feature.media.ui.zoom.orientedSize
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,7 +59,7 @@ class RegionOrientationTest {
     @Test
     fun `the sides swap for the quarter turns only`() {
         TABLE.forEach { (orientation, rows) ->
-            val size = orientedSize(IntSize(3, 2), orientation)
+            val size = orientedSize(3, 2, orientation)
 
             assertEquals("$orientation", IntSize(rows.first().length, rows.size), size)
         }
@@ -69,7 +70,7 @@ class RegionOrientationTest {
         listOf(0, 9).forEach {
             val rect = IntRect(1, 0, 3, 2)
 
-            assertEquals(IntSize(3, 2), orientedSize(IntSize(3, 2), it))
+            assertEquals(IntSize(3, 2), orientedSize(3, 2, it))
             assertEquals(rect, storedRect(rect, IntSize(3, 2), it))
             assertEquals(lettered("abc", "def").pixels(), lettered("abc", "def").oriented(it).pixels())
         }

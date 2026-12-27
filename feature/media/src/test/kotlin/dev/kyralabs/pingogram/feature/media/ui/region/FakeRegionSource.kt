@@ -13,6 +13,9 @@ internal class FakeRegionSource(
     val asked = mutableListOf<Pair<IntRect, Int>>()
     val configs = mutableListOf<Bitmap.Config>()
     val broken = mutableSetOf<IntRect>()
+
+    /** The bitmaps given, in the order asked for. */
+    val given = mutableListOf<Bitmap>()
     var closed = false
 
     /** Run inside the next decode, as what the main thread does meanwhile. */
@@ -27,8 +30,8 @@ internal class FakeRegionSource(
         configs += config
         meanwhile?.also { meanwhile = null }?.invoke()
         if (rect in broken) return null
-        val given = if (opaque) config else Bitmap.Config.ARGB_8888
-        return createBitmap(decoded(rect.width, sample), decoded(rect.height, sample), given)
+        val format = if (opaque) config else Bitmap.Config.ARGB_8888
+        return createBitmap(decoded(rect.width, sample), decoded(rect.height, sample), format).also { given += it }
     }
 
     override fun close() {

@@ -93,18 +93,22 @@ internal class RegionTiles(
             val reading = read
             val parts =
                 withContext(dispatcher) {
-                    val bitmap = source.decode(reading.rect(source.size), reading.sample, config)
-                    bitmap?.let { it to it.cut(reading, source.size) }
+                    source.decode(reading.rect(source.size), reading.sample, config)?.let { whole ->
+                        // What a pixel really takes: more than asked for where the picture has transparency or
+                        // 16 bits.
+                        val pixels = whole.width * whole.height
+                        val perPixel = (whole.allocationByteCount + pixels - 1) / pixels
+                        val squares = whole.cut(reading, source.size)
+                        // Cut into copies, the read itself is let go here, not when the collector gets to it.
+                        if (squares.values.none { it === whole }) whole.recycle()
+                        perPixel to squares
+                    }
                 }
             if (parts == null) {
                 // A part that can't be decoded is not asked for again; the picture under it stays.
                 failed += reading.tiles
             } else {
-                // What a pixel really takes: more than asked for where the picture has transparency or 16 bits.
-                val whole = parts.first
-                val perPixel =
-                    (whole.allocationByteCount + whole.width * whole.height - 1) / (whole.width * whole.height)
-                if (perPixel > bytesPerPixel) bytesPerPixel = perPixel
+                if (parts.first > bytesPerPixel) bytesPerPixel = parts.first
                 parts.second.filterKeys { it in wanted }.forEach { (tile, bitmap) ->
                     ready[tile] = bitmap.asImageBitmap()
                     sizes[tile] = bitmap.allocationByteCount
@@ -125,7 +129,10 @@ internal class RegionTiles(
         // the read to come counts too.
         val coming = next()?.tiles?.sumOf { it.bytes(source.size, bytesPerPixel) } ?: 0L
         var over = bytes + coming - budget
-        ready.keys.filterNot { it in keep }.forEach { tile ->
+        // Squares outside the view go before the coarser ones still under it.
+        val view = wanted.map { it.rect(source.size) }
+        val unwanted = ready.keys.filterNot { it in keep }.sortedBy { view.any(it.rect(source.size)::overlaps) }
+        unwanted.forEach { tile ->
             val covers = gaps.isNotEmpty() && tile.rect(source.size).let { rect -> gaps.any(rect::overlaps) }
             if (over > 0 || (complete && !covers)) {
                 over -= sizes.remove(tile) ?: 0
