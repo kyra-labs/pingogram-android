@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -47,11 +48,17 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
 class BubbleTapsTest {
+    /** The system's animator duration scale, as Compose applies it to every animation; 0 turns them off. */
+    private val durationScale =
+        object : MotionDurationScale {
+            override var scaleFactor = 1f
+        }
+
     @get:Rule(order = 0)
     val componentActivity = ComponentActivityRegistration()
 
     @get:Rule(order = 1)
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createAndroidComposeRule<ComponentActivity>(effectContext = durationScale)
 
     private val events = mutableListOf<ChatEvent>()
     private val haptics = mutableListOf<HapticFeedbackType>()
@@ -267,6 +274,35 @@ class BubbleTapsTest {
         assertEquals(0f, opener.press.strength, 0f)
         // The copy the menu lifts goes on with the same press.
         assertSame(opener.press, lift.anchor?.press)
+    }
+
+    @Test
+    fun `with animations off, a tap shows until the actions open`() {
+        durationScale.scaleFactor = 0f
+        setBubble(doubleTap = true)
+
+        touch { click() }
+        // The frame that shows it.
+        repeat(2) { composeRule.mainClock.advanceTimeByFrame() }
+        while (events.isEmpty()) {
+            assertEquals(1f, opener.press.strength, 0f)
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+        letPass()
+
+        assertEquals(0f, opener.press.strength, 0f)
+    }
+
+    @Test
+    fun `with animations off, a tap that opens the actions at once fades at once`() {
+        durationScale.scaleFactor = 0f
+        setBubble(doubleTap = false)
+
+        touch { click() }
+        letPass(DOUBLE_TAP_MILLIS / 2)
+
+        assertEquals(opened, events)
+        assertEquals(0f, opener.press.strength, 0f)
     }
 
     @Test

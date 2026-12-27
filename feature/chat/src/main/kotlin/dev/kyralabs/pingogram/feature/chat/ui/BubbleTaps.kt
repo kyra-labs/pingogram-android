@@ -104,7 +104,7 @@ private class BubbleTapsNode(
         try {
             tapped = awaitTapUp(down)
         } finally {
-            if (isAttached) press?.up(coroutineScope, tapped)
+            if (isAttached) press?.up(coroutineScope, tapped, waits = onDoubleTap != null || effect?.takesTaps == true)
         }
         return tapped
     }
