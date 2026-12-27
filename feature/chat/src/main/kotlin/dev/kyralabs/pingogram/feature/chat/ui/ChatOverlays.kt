@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.VideoNotePermissionSheet
 import dev.kyralabs.pingogram.feature.chat.ui.voice.CameraRationale
@@ -46,6 +47,8 @@ internal fun ConversationMenus(
     PressedLinkMenu(lift, onEvent)
     TappedLinkDialog(lift, onEvent)
     TextSelectionBack(lift.textSelection)
+    // Selecting messages takes the place of selecting one's text.
+    if (state.selection != null) SideEffect { lift.textSelection.end() }
 }
 
 /**

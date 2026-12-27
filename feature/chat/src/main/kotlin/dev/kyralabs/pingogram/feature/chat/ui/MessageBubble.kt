@@ -301,10 +301,10 @@ internal fun BubbleRowContent(
                 style = resources.share,
                 onShare = { onEvent(resources.share.eventFor(bubble)) },
                 modifier = Modifier,
-                bubble = { named(Modifier) },
+                bubble = { named(Modifier.messageArea()) },
             )
         } else {
-            named(Modifier)
+            named(Modifier.messageArea())
         }
     }
 }

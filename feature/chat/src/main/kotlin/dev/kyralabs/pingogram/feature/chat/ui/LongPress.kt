@@ -16,11 +16,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DelegatingNode
@@ -99,13 +99,13 @@ private class LongPressNode(
     private var held: PressedPart.Code? = null
 
     init {
-        delegate(
-            SuspendingPointerInputModifierNode { awaitEachGesture { awaitPress() } },
-        )
+        delegate(SuspendingPointerInputModifierNode { awaitEachGesture { awaitPress() } })
     }
 
     private suspend fun AwaitPointerEventScope.awaitPress() {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        // As the finger goes down, while its place is sure.
+        val slidingList = slidingList()?.takeIf { isBesideMessage(inWindow(down.position)) }
         when {
             // The list consumed it: it stops the list's fling, and does nothing else.
             down.isConsumed -> {
@@ -121,29 +121,40 @@ private class LongPressNode(
             }
 
             awaitLongPress(down) -> {
-                val part = partAt(down.position)
-                if (part != null) press(part) else onLongPress(pressedRow(down.position))
-                if (part is PressedPart.Text) {
-                    extendUntilUp(part, from = down.position, slop = viewConfiguration.touchSlop)
+                if (slidingList != null) {
+                    slidingList.start(inWindow(down.position))
+                    consumeUntilUp()
                 } else {
-                    consumeUntilUp(dragFrom = down.position, onDrag = onDragOut.takeIf { part == null })
+                    hold(down.position)
                 }
-                release(part)
             }
 
             // Moved before it was held: a mouse selects as it goes, where a finger scrolls.
             down.type == PointerType.Mouse && currentEvent.buttons.isPrimaryPressed -> {
-                val text = textUnder(requireLayoutCoordinates().localToWindow(down.position))
+                val text = textUnder(inWindow(down.position))
                 if (text != null && onPressedPart != null) extendUntilUp(text, from = down.position, slop = 0f)
             }
         }
     }
 
+    /** A long press at [position] beside no message, until it is up: a part's with actions of its own, or the row's. */
+    private suspend fun AwaitPointerEventScope.hold(position: Offset) {
+        val part = partAt(position)
+        if (part != null) press(part) else onLongPress(pressedRow(position))
+        if (part is PressedPart.Text) {
+            extendUntilUp(part, from = position, slop = viewConfiguration.touchSlop)
+        } else {
+            consumeUntilUp(dragFrom = position, onDrag = onDragOut.takeIf { part == null })
+        }
+        release(part)
+    }
+
+    private fun inWindow(position: Offset): Offset = requireLayoutCoordinates().localToWindow(position)
+
     override fun onDetach() = release(held)
 
     /** The part with actions of its own at [position], which gets the press ([onPressedPart]) instead of the row. */
-    private fun partAt(position: Offset): PressedPart? =
-        onPressedPart?.let { partUnder(requireLayoutCoordinates().localToWindow(position)) }
+    private fun partAt(position: Offset): PressedPart? = onPressedPart?.let { partUnder(inWindow(position)) }
 
     /** Gives [part] the press; a code block shows itself held until [release]. */
     private fun press(part: PressedPart) {
@@ -168,7 +179,7 @@ private class LongPressNode(
             val change = event.changes.first()
             extends = extends || change.movedFrom(from, slop)
             if (extends && isAttached) {
-                val at = requireLayoutCoordinates().localToWindow(change.position)
+                val at = inWindow(change.position)
                 reach(text, at)?.let { onPressedPart?.invoke(it) }
             }
             event = awaitPointerEvent(PointerEventPass.Initial)
@@ -181,8 +192,7 @@ private class LongPressNode(
         held = null
     }
 
-    private fun pressedRow(position: Offset): PressedRow =
-        pressedRow(windowY = requireLayoutCoordinates().localToWindow(position).y)
+    private fun pressedRow(position: Offset): PressedRow = pressedRow(windowY = inWindow(position).y)
 
     /** This element as it is now in the window, pressed at the height [windowY]. */
     fun pressedRow(windowY: Float): PressedRow {
@@ -344,12 +354,31 @@ internal fun SemanticsPropertyReceiver.openActionsSemantics(
 /**
  * Selection mode's taps: calls [onToggle] when the pointer is released within the touch slop, or once it has stayed
  * down for the long-press timeout (then consuming the rest of the gesture), so a tap and a long press both select or
- * deselect. It takes the press before the content does (the initial pass): buttons, media and links inside see it
- * consumed and do nothing. A scroll that starts first is left to the list, and so is a press that stops its fling
- * (consumed by the list before it gets here).
+ * deselect. In a list whose messages a finger can slide over ([slidingList]), the long press starts that with this one.
+ * It takes the press before the content does (the initial pass): buttons, media and links inside see it consumed and do
+ * nothing. A scroll that starts first is left to the list, and so is a press that stops its fling (consumed by the list
+ * before it gets here).
  */
-internal fun Modifier.onSelectionTap(onToggle: () -> Unit): Modifier =
-    pointerInput(onToggle) {
+internal fun Modifier.onSelectionTap(onToggle: () -> Unit): Modifier = this then SelectionTapElement(onToggle)
+
+private data class SelectionTapElement(
+    val onToggle: () -> Unit,
+) : ModifierNodeElement<SelectionTapNode>() {
+    override fun create() = SelectionTapNode(onToggle)
+
+    override fun update(node: SelectionTapNode) {
+        node.onToggle = onToggle
+    }
+}
+
+private class SelectionTapNode(
+    var onToggle: () -> Unit,
+) : DelegatingNode() {
+    init {
+        delegate(SuspendingPointerInputModifierNode { awaitSelectionTaps() })
+    }
+
+    private suspend fun PointerInputScope.awaitSelectionTaps() =
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (down.isConsumed) return@awaitEachGesture
@@ -372,12 +401,14 @@ internal fun Modifier.onSelectionTap(onToggle: () -> Unit): Modifier =
                     tap
                 }
             // Released within the slop (true), or held for the long-press timeout (null); false is a scroll.
-            if (released != false) {
+            if (released == null) {
+                slidingList()?.start(requireLayoutCoordinates().localToWindow(down.position)) ?: onToggle()
+                consumeUntilUp()
+            } else if (released) {
                 onToggle()
-                if (released == null) consumeUntilUp()
             }
         }
-    }
+}
 
 /**
  * Whether the pointer that went [down] stays down, alone and within the touch slop, for the long-press timeout.

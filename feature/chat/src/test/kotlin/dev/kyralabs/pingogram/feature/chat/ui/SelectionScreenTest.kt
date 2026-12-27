@@ -53,15 +53,15 @@ class SelectionScreenTest {
     }
 
     @Test
-    fun `a tap and a long press toggle a message`() {
+    fun `a tap toggles a message, and a long press starts sliding over them with one`() {
         setScreen(SelectionPreviewData.selecting)
 
         composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { click() }
         composeRule.onNodeWithContentDescription(OWN_FIRST, substring = true).performTouchInput { longClick() }
 
         assertEquals(
-            listOf(SelectionEvent.Toggle(11), SelectionEvent.Toggle(9)),
-            events.filterIsInstance<SelectionEvent.Toggle>(),
+            listOf(SelectionEvent.Toggle(11), SelectionEvent.Slide(listOf(9)), SelectionEvent.SlideEnd),
+            events.filterIsInstance<SelectionEvent>(),
         )
         assertEquals(emptyList<ChatEvent>(), events.filterIsInstance<ChatEvent.ShowMessageActions>())
     }
