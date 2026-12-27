@@ -16,7 +16,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.positionInWindow
@@ -98,27 +100,43 @@ private class LongPressNode(
 
     init {
         delegate(
-            SuspendingPointerInputModifierNode {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    // The list consumed it: it stops the list's fling, and does nothing else.
-                    if (down.isConsumed) return@awaitEachGesture
-                    if (currentEvent.buttons.isSecondaryPressed) {
-                        down.consume()
-                        // Text is selected and a code block copied by holding them; the message's actions are there
-                        // for the mouse.
-                        val part = partAt(down.position)?.takeIf { it is PressedPart.Link || it == PressedPart.Inert }
-                        if (part != null) press(part) else onSecondaryClick(pressedRow(down.position))
-                        consumeUntilUp()
-                    } else if (awaitLongPress(down)) {
-                        val part = partAt(down.position)
-                        if (part != null) press(part) else onLongPress(pressedRow(down.position))
-                        consumeUntilUp(dragFrom = down.position, onDrag = onDragOut.takeIf { part == null })
-                        release(part)
-                    }
-                }
-            },
+            SuspendingPointerInputModifierNode { awaitEachGesture { awaitPress() } },
         )
+    }
+
+    private suspend fun AwaitPointerEventScope.awaitPress() {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        when {
+            // The list consumed it: it stops the list's fling, and does nothing else.
+            down.isConsumed -> {
+                return
+            }
+
+            currentEvent.buttons.isSecondaryPressed -> {
+                down.consume()
+                // Text is selected, and a code block copied, by holding them: a right click there is the message's.
+                val part = partAt(down.position)?.takeIf { it is PressedPart.Link || it == PressedPart.Inert }
+                if (part != null) press(part) else onSecondaryClick(pressedRow(down.position))
+                consumeUntilUp()
+            }
+
+            awaitLongPress(down) -> {
+                val part = partAt(down.position)
+                if (part != null) press(part) else onLongPress(pressedRow(down.position))
+                if (part is PressedPart.Text) {
+                    extendUntilUp(part, from = down.position, slop = viewConfiguration.touchSlop)
+                } else {
+                    consumeUntilUp(dragFrom = down.position, onDrag = onDragOut.takeIf { part == null })
+                }
+                release(part)
+            }
+
+            // Moved before it was held: a mouse selects as it goes, where a finger scrolls.
+            down.type == PointerType.Mouse && currentEvent.buttons.isPrimaryPressed -> {
+                val text = textUnder(requireLayoutCoordinates().localToWindow(down.position))
+                if (text != null && onPressedPart != null) extendUntilUp(text, from = down.position, slop = 0f)
+            }
+        }
     }
 
     override fun onDetach() = release(held)
@@ -132,6 +150,30 @@ private class LongPressNode(
         onPressedPart?.invoke(part)
         held = part as? PressedPart.Code
         held?.setHeld(true)
+    }
+
+    /**
+     * Selects from [text] to where the pointer is once it is beyond [slop] from [from], until it is up; nothing else
+     * gets its moves.
+     */
+    private suspend fun AwaitPointerEventScope.extendUntilUp(
+        text: PressedPart.Text,
+        from: Offset,
+        slop: Float,
+    ) {
+        var extends = false
+        var event = currentEvent
+        while (event.changes.any { it.pressed }) {
+            event.changes.forEach { it.consume() }
+            val change = event.changes.first()
+            extends = extends || change.movedFrom(from, slop)
+            if (extends && isAttached) {
+                val at = requireLayoutCoordinates().localToWindow(change.position)
+                reach(text, at)?.let { onPressedPart?.invoke(it) }
+            }
+            event = awaitPointerEvent(PointerEventPass.Initial)
+        }
+        event.changes.forEach { it.consume() }
     }
 
     private fun release(part: PressedPart?) {
@@ -213,12 +255,13 @@ internal class ActionsOpener(
         get() = showPart.takeIf { lift.showsPartMenus && !privacy().hidden }
 
     private val showPart: (PressedPart) -> Unit = { part ->
-        if (part != PressedPart.Inert) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        val isDragged = (part as? PressedPart.Text)?.isDragged == true
+        if (part != PressedPart.Inert && !isDragged) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         if (part !is PressedPart.Text) lift.textSelection.end()
         when (part) {
             is PressedPart.Link -> lift.showLink(part)
             is PressedPart.Code -> onEvent(ReplyEvent.CopyCode(messageId, part.code))
-            is PressedPart.Text -> lift.textSelection.start(part.layout, part.word)
+            is PressedPart.Text -> lift.textSelection.select(part)
             PressedPart.Inert -> Unit
         }
     }
