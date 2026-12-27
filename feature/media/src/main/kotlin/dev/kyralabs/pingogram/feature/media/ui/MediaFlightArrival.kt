@@ -27,17 +27,25 @@ import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
 
 /**
  * Tells the flight which message the viewer shows, [messageId], once it rests open: the media that is away from its
- * bubble, and the bubble a closing flight lands on, is the one of the page the person swiped to.
+ * bubble, and the bubble a closing flight lands on, is the one of the page the person swiped to. For a user's profile
+ * photos [homes] says which place that is, as it can be another than the one the viewer was opened from.
  */
 @Composable
-internal fun FlightFollowsPage(messageId: Long?) {
+internal fun FlightFollowsPage(
+    messageId: Long?,
+    homes: ProfilePhotoHomes? = null,
+) {
     val flight = LocalMediaFlight.current
+    val openedFrom = remember(flight) { flight?.away?.place }
     // Read here, so that a page shown while the flight was still opening is told once it rests.
     if (flight != null && messageId != null && flight.phase == MediaFlightPhase.Open) {
         SideEffect {
-            val away = flight.away
-            // The same chat: the viewer pages within the conversation it was opened from.
-            if (away != null && away.mediaId != messageId) flight.away = away.copy(mediaId = messageId)
+            flight.away?.let { away ->
+                // The same chat: the viewer pages within the conversation it was opened from.
+                val place = homes?.homeOf(messageId, openedFrom) ?: away.place
+                val home = away.copy(mediaId = messageId, place = place)
+                if (home != away) flight.away = home
+            }
         }
     }
 }

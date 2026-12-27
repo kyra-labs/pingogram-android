@@ -139,7 +139,7 @@ internal fun MediaViewerScreen(
         // Every way out closes the viewer once, however quickly the next one follows (DismissState.dismiss).
         val leave = remember(dismiss, onBack) { { dismiss.dismiss(onBack) } }
         PredictiveBackDismiss(dismiss, onBack)
-        FlightFollowsPage(content?.current?.messageId)
+        FlightFollowsPage(content?.current?.messageId, content?.homes)
         ImmersiveSystemBars(hidden = content != null && !chrome.visible && !isFlightLanding(), appDark = appDark)
         val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
         BoxWithConstraints(modifier.fillMaxSize().viewerKeys(zoom, zoomable = content?.current?.zooms == true, leave)) {

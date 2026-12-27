@@ -39,12 +39,19 @@ class ProfilePhotoPullSceneTest : MediaViewerFlightScene() {
     private var backs = 0
     private val events = mutableListOf<MediaViewerEvent>()
 
-    /** The viewer at rest on the first of two photos, which the header shows. */
-    private fun restOpen() {
+    /**
+     * The viewer at rest on [opened] of three photos, opened from the first in the header. The second is in the
+     * carousel, the third nowhere on the page below.
+     */
+    private fun restOpen(opened: Int = 0) {
+        var state by mutableStateOf(photos(opened))
         showOverlay(MediaFlightPlace.ProfileHeader, CircleShape) {
             MediaViewerScreen(
-                photos(),
-                onEvent = { events += it },
+                state,
+                onEvent = {
+                    events += it
+                    if (it is MediaViewerEvent.PageSettled) state = photos((it.messageId - MESSAGE).toInt())
+                },
                 onBack = {
                     backs++
                     navController.popBackStack()
@@ -76,7 +83,7 @@ class ProfilePhotoPullSceneTest : MediaViewerFlightScene() {
     }
 
     @Test
-    fun `a photo pulled down follows the finger aside too, and gets smaller`() {
+    fun `a photo pulled down follows the finger aside too, smaller and rounder`() {
         restOpen()
 
         composeRule.onRoot().performTouchInput { pull(Offset(0.02f, 0.2f)) }
@@ -87,7 +94,47 @@ class ProfilePhotoPullSceneTest : MediaViewerFlightScene() {
         assertTrue("as large as before: $hold", hold.scale < 1f)
         assertTrue("the scrim did not fade: $hold", hold.scrim < 1f)
         val held = pixels()
-        assertEquals(hold.scale * held.width, held.photoRow().size.toFloat(), 2f)
+        val (x, y) = center + hold.offset
+        val photo = held[x.toInt(), y.toInt()]
+        val row = held.photoRow()
+        val column = (0 until held.height).filter { held[x.toInt(), it] == photo }
+        assertEquals(hold.scale * held.width, row.size.toFloat(), 2f)
+        // A corner of a square would show the photo right inside its two edges.
+        val inside = (row.size * CORNER).toInt()
+        assertTrue("a square corner", held[row.first() + inside, column.first() + inside] != photo)
+    }
+
+    @Test
+    fun `a photo swiped to gets as round as its own place asks, not the one the viewer was opened from`() {
+        restOpen()
+        composeRule.onRoot().performTouchInput { pull(Offset(0f, 0.1f)) }
+        assertEquals(HEADER_ROUNDNESS, flight.hold.roundness / reach(), DELTA)
+        composeRule.onRoot().performTouchInput { cancel() }
+        framesUntil { flight.hold == MediaFlightHold.None }
+
+        composeRule.onRoot().performTouchInput { swipe(center, center - Offset(width * 0.4f, 0f), SWIPE_MILLIS) }
+        framesUntil { flight.away?.place == MediaFlightPlace.ProfileCarousel }
+        repeat(SETTLE_FRAMES) { frame() }
+        composeRule.onRoot().performTouchInput { pull(Offset(0f, 0.1f)) }
+
+        assertEquals(CAROUSEL_ROUNDNESS, flight.hold.roundness / reach(), DELTA)
+    }
+
+    /** How far the photo is towards its smallest, 0–1. */
+    private fun reach() = (1f - flight.hold.scale) / SHRINK
+
+    @Test
+    fun `a photo that is nowhere on the page below follows the finger with square corners`() {
+        restOpen(opened = 2)
+        val before = pixels()
+        val top = (0 until before.height).first { before[before.width / 2, it] != before[before.width / 2, ABOVE] }
+
+        composeRule.onRoot().performTouchInput { pull(Offset(0f, 0.2f)) }
+        frame()
+
+        val held = pixels()
+        assertEquals(0f, flight.hold.roundness, 0f)
+        assertTrue("the photo stayed", held[held.width / 2, top + 1] != before[before.width / 2, top + 1])
     }
 
     @Test
@@ -187,17 +234,29 @@ class ProfilePhotoPullSceneTest : MediaViewerFlightScene() {
         const val THROW_STEP_MILLIS = 8L
         const val SWIPE_MILLIS = 120L
         const val ZOOM_FRAMES = 60
+        const val SETTLE_FRAMES = 30
+        const val HEADER_ROUNDNESS = 0.62f
+        const val CAROUSEL_ROUNDNESS = 0.42f
+        const val SHRINK = 0.34f
+        const val DELTA = 0.001f
 
         /** More than a photo that springs back moves in its first frame, in pixels. */
         const val A_FRAMES_WAY = 40f
+
+        /** Inside a corner by this share of the photo's side, a radius of a fifth of it leaves the photo out. */
+        const val CORNER = 0.03f
+
+        /** A row between the top bar and the photo. */
+        const val ABOVE = 400
     }
 }
 
-/** Two profile photos of a user, the viewer on the first. */
-private fun photos(): MediaViewerUiState.Content {
+/** Three profile photos of a user, the viewer on the one at [index]; the profile's header shows the first. */
+internal fun photos(index: Int = 0): MediaViewerUiState.Content {
     val content = MediaPreviewData.profilePhoto
     return content.copy(
-        items = List(2) { content.items.first().copy(messageId = 1L + it) }.toImmutableList(),
-        currentIndex = 0,
+        items = List(3) { content.items.first().copy(messageId = 1L + it) }.toImmutableList(),
+        currentIndex = index,
+        homes = ProfilePhotoHomes(headerPhotoId = 1L),
     )
 }

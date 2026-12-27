@@ -53,6 +53,7 @@ import dev.kyralabs.pingogram.core.ui.transition.MediaFlightEnd
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightSpecs
 import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPage
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
@@ -306,6 +307,24 @@ class MediaViewerFlightTest : MediaViewerFlightScene() {
         follows = MESSAGE
         repeat(2) { frame() }
         assertEquals(FLOWN_KEY, flight.away)
+    }
+
+    @Test
+    fun `a profile photo that was swiped to goes home to the carousel, and the header's own back to the header`() {
+        showOverlay(viewer = { if (followerOn) FlightFollowsPage(follows, ProfilePhotoHomes(MESSAGE)) })
+        openViewer()
+        framesUntil { flight.phase == MediaFlightPhase.Open }
+        val header = FLOWN_KEY.copy(place = MediaFlightPlace.ProfileHeader)
+        flight.away = header
+
+        follows = OTHER_MESSAGE
+        followerOn = true
+        repeat(2) { frame() }
+
+        assertEquals(OTHER_FLOWN_KEY.copy(place = MediaFlightPlace.ProfileCarousel), flight.away)
+        follows = MESSAGE
+        repeat(2) { frame() }
+        assertEquals(header, flight.away)
     }
 
     @Test
