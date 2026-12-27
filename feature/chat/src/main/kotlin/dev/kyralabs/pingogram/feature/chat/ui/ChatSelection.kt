@@ -31,8 +31,9 @@ import kotlinx.coroutines.launch
  * for `ChatViewModel`: which messages are selected and what the selection toolbar offers for them ([state]).
  *
  * - **Selecting**: "Select" in a message's actions starts it ([select]); then a tap or a long press on a message
- *   selects it or no longer ([toggle]), an album as a whole. Deselecting the last one ends it, as do the close button
- *   and back ([clear]).
+ *   selects it or no longer ([toggle]), an album as a whole. A finger held beside a message starts it too, or goes on
+ *   with it, and slides over others ([slide]). Deselecting the last one ends it, as do the close button and back
+ *   ([clear]).
  * - **Kept** in the [savedState] by message id, so selection mode survives rotation and process death. A deleted
  *   message drops out at once, and the next change keeps only the others. One the history no longer holds, as it
  *   keeps a bounded window of messages while the user scrolls on, stays selected as it was last loaded ([held]), so
@@ -61,6 +62,9 @@ internal class ChatSelection(
 
     private val selected: Set<Long>
         get() = savedState.get<LongArray>(KEY_SELECTION)?.toSet().orEmpty()
+
+    /** Selects with a finger held beside a message, and the messages it slides over. */
+    val slide = SelectionSlide(scope, current, selected = { selected }, write = ::write)
 
     /** The selected messages as last loaded, by id; changed on the main thread only, as everything here. */
     private val held = HashMap<Long, Message>()
