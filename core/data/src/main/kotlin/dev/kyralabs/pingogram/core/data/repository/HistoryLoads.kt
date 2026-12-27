@@ -30,9 +30,11 @@ import kotlin.time.Duration.Companion.seconds
  * to its page; and every caller that asks for a load while it runs or waits shares it ([loads]). Loads run in [scope],
  * the application's, so a caller that leaves does not cancel one for the others waiting for it. Once every caller has
  * left, a load still waiting for its turn never runs: fast taps through search results load the first and the last one
- * tapped, not each in between. One that runs still ends up in the window, as TDLib could not cancel the request anyway;
- * only a prefetch's ([load] with `cancellable`) stops then, unless another caller had joined it: the window then stays
- * as it was.
+ * tapped, not each in between. One that runs keeps its turn until it ends, as TDLib could not cancel the request
+ * anyway, and still ends up in the window, for a conversation opened again. But it never replaces messages someone
+ * observes ([HistoryWindow.finishingLoad]). That is decided as its page comes ([keepIfAwaited]), so whoever asks for it
+ * again before then gets it. Only a prefetch's ([load] with `cancellable`) stops once left, unless another caller had
+ * joined it: the window then stays as it was.
  *
  * A load that hangs, as on a proxy that swallows an answer, is given up after [LATE_AFTER] once another one is asked
  * for or waits behind it and nobody but a prefetch waits for it any more: "Try again" and a conversation opened anew,
@@ -134,6 +136,23 @@ internal class HistoryLoads(
         }
     }
 
+    /**
+     * Tells whether someone, not counting a prefetch, waits for load [key], [running], whose page has come. If nobody
+     * does, it leaves [loads] in the same step: the page may be dropped, so whoever asks for it from now on starts a
+     * new load.
+     */
+    private fun keepIfAwaited(
+        key: LoadKey,
+        running: Running,
+    ): Boolean {
+        var isAwaited = false
+        loads.computeIfPresent(key) { _, entry ->
+            if (entry === running) isAwaited = running.waiting > 0
+            entry.takeUnless { it === running && !isAwaited }
+        }
+        return isAwaited
+    }
+
     /** Load [key], lazy so it cannot finish, and remove itself, before it is in [loads]. */
     private fun newLoad(
         key: LoadKey,
@@ -151,7 +170,7 @@ internal class HistoryLoads(
                                 running.isLate = true
                                 if (holdsUpOthers(key)) giveUpLate(key)
                             }
-                        loadPage(key.history, fetch).also { timer.cancel() }
+                        loadPage(key, running, fetch).also { timer.cancel() }
                     }
                 } finally {
                     // Unless a newer load took its place after this one was stopped.
@@ -162,9 +181,11 @@ internal class HistoryLoads(
     }
 
     private suspend fun loadPage(
-        history: HistoryKey,
+        key: LoadKey,
+        running: Running,
         fetch: suspend (HistoryWindow) -> Outcome<HistoryPage?>,
     ): Outcome<Unit> {
+        val history = key.history
         val loadId = loadIds.incrementAndGet()
         store.update { cache -> cache.startingLoad(history, loadId) }
         // Gone only if TDLib closed in between.
@@ -176,7 +197,8 @@ internal class HistoryLoads(
             page = if (window == null) Outcome.Success(null) else fetch(window)
         } finally {
             // A stopped load ends with nothing, so the window takes changes again as before.
-            store.update { cache -> cache.finishingLoad(history, loadId, page?.getOrNull()) }
+            val isAwaited = keepIfAwaited(key, running)
+            store.update { cache -> cache.finishingLoad(history, loadId, page?.getOrNull(), isAwaited) }
         }
         return page.map {}
     }
