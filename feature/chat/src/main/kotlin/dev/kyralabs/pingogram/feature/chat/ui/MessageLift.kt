@@ -80,6 +80,9 @@ internal class MessageLiftState(
     var takesFocus: Boolean = false
         private set
 
+    /** What was touched on the page, for the taps that wait. */
+    val touches = PageTouches()
+
     /** Finds the row at some bounds in the window in its list ([liftViewport]); null without a list. */
     var rowAt: ((Rect) -> LiftedRow?)? = null
 

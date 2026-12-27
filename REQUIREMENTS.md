@@ -373,7 +373,7 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
 - FR-X15 Should: **What a double tap does** (owner decision 2026-11-23). Settings → Chats → Messages → "Double-tap
   to react": on others' messages and on the user's own, each React (the default), Reply or Nothing; the switches
   saved before read as React or Nothing. A single tap opens the message's actions (FR-C6), once no second tap can
-  follow (owner decision 2026-12-27).
+  follow (owner decision 2026-12-27) and unless something else on the page was touched meanwhile.
 - FR-X16 Should: **Drafts** (owner decision 2026-11-23). One page, opened from a chip in the Chats tab's header
   (owner decision 2026-12-21) that shows while a chat has a draft, listing every main or archived chat with a message the user started and has
   not sent, newest draft first, as the chat list previews it (a draft that is only a reply is left out); a tap opens
@@ -508,10 +508,11 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   that the user is watching, unless "Send typing status" is off (FR-X17). An effect whose file takes longer than 2
   seconds does not play. Quick taps each play one, at most three at once: a tap beyond them does nothing and is not
   sent. Without an effect, the emoji plays its own animation once more if it rests, and taps work as on any message
-  (FR-C6, FR-X15); once an emoji has had an effect, its taps only play effects. Screen readers offer "Play effect".
-  With reduced motion, or while power saving holds stickers still, no tap is sent and nothing plays; nor does
-  anything while the app is locked, the window has no focus, messages are being selected, or a menu, sheet or the
-  media viewer covers the chat.
+  (FR-C6, FR-X15), a single one opening the actions only if TDLib's answer comes within half a second of the double
+  tap's wait; once an emoji has had an effect, its taps only play effects. Screen readers offer "Play effect". With
+  reduced motion, or while power saving holds stickers still, no tap is sent and nothing plays; nor does anything
+  while the app is locked, the window has no focus, messages are being selected, or a menu, sheet or the media
+  viewer covers the chat.
 
 ## 6. Non-functional requirements
 
