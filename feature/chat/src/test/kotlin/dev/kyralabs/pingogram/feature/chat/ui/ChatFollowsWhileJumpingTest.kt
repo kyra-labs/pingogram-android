@@ -116,7 +116,7 @@ class ChatFollowsWhileJumpingTest : ChatViewModelHarness() {
             val viewModel = opened()
             send(viewModel, ChatEvent.OpenReply(FAR_BACK), ChatEvent.ShowNewest)
 
-            // The load of the first one ends up in the history all the same.
+            // Another load's messages come first.
             change(page(AROUND), replaces = true)
             assertEquals(SHOWN.reversed().toList(), viewModel.ids)
 
