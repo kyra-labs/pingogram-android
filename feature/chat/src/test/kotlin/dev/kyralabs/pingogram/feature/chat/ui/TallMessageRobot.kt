@@ -102,10 +102,11 @@ internal class TallMessageRobot(
      * window shortly before that, the message pressed.
      */
     fun hold(y: Float): Bitmap {
+        val x = node(hasText(TallMessages.START, substring = true)).boundsInWindow.center.x
         composeRule.mainClock.autoAdvance = false
         val downAt = composeRule.mainClock.currentTime
         composeRule.onRoot().performTouchInput {
-            down(Offset(centerX, y))
+            down(Offset(x, y))
             advanceEventTime(viewConfiguration.longPressTimeoutMillis - PICTURE_MILLIS)
             move()
         }
