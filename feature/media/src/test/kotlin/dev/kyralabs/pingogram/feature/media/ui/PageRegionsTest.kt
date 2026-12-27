@@ -339,6 +339,25 @@ class PageRegionsTest {
     }
 
     @Test
+    fun `after squares were dropped and recycled the page draws the new view without an error`() {
+        downloadStripes()
+        showLayer()
+        zoomIn()
+        settle()
+        val first = requireNotNull(regions?.tiles).shown.values.map { it.asAndroidBitmap() }
+
+        composeRule.runOnIdle { zoom.transform(Offset.Zero, 1f, Offset(0f, FAR)) }
+        settle()
+
+        assertTrue("no square of the first view was let go", first.any { it.isRecycled })
+        assertStripes(row())
+        zoomOut()
+        assertTrue(first.all { it.isRecycled })
+        // Drawn once more with every square gone.
+        row()
+    }
+
+    @Test
     fun `fitted again, the squares are let go, and a later zoom decodes them again`() {
         downloadStripes()
         showLayer()
