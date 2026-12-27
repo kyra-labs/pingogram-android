@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onRoot
@@ -18,8 +19,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * What the conversation holds back while a message's menu covers it (`docs/DESIGN_SYSTEM.md` §6 "Message actions"): a
- * message that arrives neither moves the list nor counts as read.
+ * What the conversation holds back while a message's actions cover it, in the floating menu or in their sheet
+ * (`docs/DESIGN_SYSTEM.md` §6 "Message actions"): a message that arrives neither moves the list nor counts as read.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-mdpi")
@@ -61,6 +62,40 @@ class HeldUnderMenuTest {
         assertNull(robot.copy())
         assertEquals("After it", row, robot.rowTop(), 0f)
         // Its top edge shows below the others.
+        assertTrue("After it", NEWEST.id in seen().last())
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-mdpi")
+    fun `in a window too short for the menu, the list stays where it is behind the sheet`() {
+        robot.setScreen(lift = { rememberMessageLiftState() })
+
+        holdsBehindSheet { composeRule.onRoot().performTouchInput { longClick() } }
+    }
+
+    @Test
+    fun `the list stays where it is behind the reactions picker`() {
+        robot.setScreen()
+        val picker = ChatPreviewData.incomingMessageActions.copy(messageId = TallMessages.POST, showsPicker = true)
+
+        holdsBehindSheet { robot.update { it.copy(messageActions = picker) } }
+    }
+
+    /** Opens the actions, expects them in their sheet, and a message that arrives then to wait until they close. */
+    private fun holdsBehindSheet(open: () -> Unit) {
+        val row = robot.rowTop()
+        open()
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).assertExists()
+        assertNull(robot.copy())
+        val before = seen()
+
+        robot.update { it.withNewest(NEWEST) }
+        assertEquals("Behind the sheet", row, robot.rowTop(), 0f)
+        assertEquals("Behind the sheet", before, seen())
+
+        robot.update { it.copy(messageActions = null) }
+        assertEquals("After it", row, robot.rowTop(), 0f)
         assertTrue("After it", NEWEST.id in seen().last())
     }
 

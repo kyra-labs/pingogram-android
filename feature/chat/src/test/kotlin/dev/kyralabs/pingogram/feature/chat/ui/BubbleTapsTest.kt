@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -73,14 +74,17 @@ class BubbleTapsTest {
 
     private val opened = listOf<ChatEvent>(ChatEvent.ShowMessageActions(MESSAGE))
 
-    /** A bubble with something of its own to tap in its corner, below the top of its row. */
+    /** A bubble with something of its own to tap in its corner, below the top of its row, and the page's rest below. */
     private fun setBubble(doubleTap: Boolean) {
         val onDoubleTap: (() -> Unit)? = if (doubleTap) ({ doubleTaps++ }) else null
         composeRule.setContent {
-            Box(Modifier.onLongPress(opener, opener.onSecondaryClick).padding(top = ABOVE)) {
-                Box(Modifier.size(BUBBLE_SIZE).testTag(BUBBLE).bubbleTaps(opener, onDoubleTap)) {
-                    Box(Modifier.size(INSIDE_SIZE).testTag(INSIDE).clickable { inside++ })
+            Column(Modifier.countTouches(lift.touches)) {
+                Box(Modifier.onLongPress(opener, opener.onSecondaryClick).padding(top = ABOVE)) {
+                    Box(Modifier.size(BUBBLE_SIZE).testTag(BUBBLE).bubbleTaps(opener, onDoubleTap)) {
+                        Box(Modifier.size(INSIDE_SIZE).testTag(INSIDE).clickable { inside++ })
+                    }
                 }
+                Box(Modifier.size(BUBBLE_SIZE).testTag(ELSEWHERE))
             }
         }
         composeRule.mainClock.autoAdvance = false
@@ -142,6 +146,31 @@ class BubbleTapsTest {
 
         assertEquals(opened + opened, events)
         assertEquals(0, doubleTaps)
+    }
+
+    @Test
+    fun `a press elsewhere on the page ends the tap's wait`() {
+        setBubble(doubleTap = true)
+
+        touch { click() }
+        letPass(DOUBLE_TAP_MILLIS / 2)
+        composeRule.onNodeWithTag(ELSEWHERE).performTouchInput { down(center) }
+        letPass(SETTLE_MILLIS)
+
+        assertEquals(emptyList<ChatEvent>(), events)
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun `a mouse wheel's turn elsewhere on the page ends the tap's wait`() {
+        setBubble(doubleTap = true)
+
+        touch { click() }
+        letPass(DOUBLE_TAP_MILLIS / 2)
+        composeRule.onNodeWithTag(ELSEWHERE).performMouseInput { scroll(1f) }
+        letPass(SETTLE_MILLIS)
+
+        assertEquals(emptyList<ChatEvent>(), events)
     }
 
     @Test
@@ -329,6 +358,7 @@ class BubbleTapsTest {
     private companion object {
         const val BUBBLE = "bubble"
         const val INSIDE = "inside"
+        const val ELSEWHERE = "elsewhere"
         const val MESSAGE = 7L
         val BUBBLE_SIZE = 120.dp
         val INSIDE_SIZE = 40.dp

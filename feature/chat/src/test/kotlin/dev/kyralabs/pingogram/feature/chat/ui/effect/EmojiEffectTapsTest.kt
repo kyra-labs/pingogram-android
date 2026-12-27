@@ -4,8 +4,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.feature.chat.R
@@ -18,6 +21,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectScreen.Companion
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectScreen.Companion.WITH_EFFECT
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectScreen.Companion.chatOf
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectScreen.Companion.emoji
+import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectScreen.Companion.text
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -85,6 +89,68 @@ class EmojiEffectTapsTest {
         assertEquals(emptyList<ChatEvent>(), screen.doubleTaps)
         assertEquals(emptyList<HapticFeedbackType>(), screen.haptics)
         assertEquals(1, screen.menus)
+    }
+
+    @Test
+    fun `an answer soon after the double-tap timeout still opens the message's actions`() {
+        val answer = CompletableDeferred<Unit>()
+        screen.effects.answer = { answer.await().let { NONE } }
+        screen.show()
+
+        screen.tap(NEWEST)
+        screen.draw(SOON_FRAMES)
+        assertEquals(0, screen.menus)
+        answer.complete(Unit)
+        screen.draw(SOME_FRAMES)
+
+        assertEquals(1, screen.menus)
+    }
+
+    @Test
+    fun `a late answer opens nothing`() {
+        val answer = CompletableDeferred<Unit>()
+        screen.effects.answer = { answer.await().let { NONE } }
+        screen.show()
+
+        screen.tap(NEWEST)
+        screen.draw(LATE_FRAMES)
+        answer.complete(Unit)
+        screen.draw(SOME_FRAMES)
+
+        assertEquals(0, screen.menus)
+    }
+
+    @Test
+    fun `a tapped emoji scrolled away before the answer opens nothing, nor the menu of the message in its place`() {
+        val answer = CompletableDeferred<Unit>()
+        screen.effects.answer = { answer.await().let { NONE } }
+        screen.state = chatOf(emoji(NEWEST), *Array(MANY) { emoji(NEWEST - 1 - it) })
+        screen.show()
+
+        screen.tap(NEWEST)
+        screen.draw(SOON_FRAMES)
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(MANY)
+        screen.draw(1)
+        answer.complete(Unit)
+        screen.draw(SOME_FRAMES)
+
+        assertEquals(0, screen.menus)
+    }
+
+    @Test
+    fun `a touch elsewhere before the answer leaves the actions closed`() {
+        val answer = CompletableDeferred<Unit>()
+        screen.effects.answer = { answer.await().let { NONE } }
+        screen.state = chatOf(emoji(NEWEST), text(NEWEST + 1))
+        screen.show()
+
+        screen.tap(NEWEST)
+        screen.draw(SOON_FRAMES)
+        screen.row(NEWEST + 1).performTouchInput { down(center) }
+        answer.complete(Unit)
+        screen.draw(1)
+
+        assertEquals(0, screen.menus)
     }
 
     @Test
@@ -257,6 +323,13 @@ class EmojiEffectTapsTest {
 
     private companion object {
         const val SOME_FRAMES = 20
+
+        /** Past the double-tap timeout (300 ms), and past the time an answer still opens the actions after it. */
+        const val SOON_FRAMES = 25
+        const val LATE_FRAMES = 60
+
+        /** More messages than the screen shows. */
+        const val MANY = 40
 
         /** How long an emoji or effect plays: half a second. */
         const val EMOJI_FRAMES = 30

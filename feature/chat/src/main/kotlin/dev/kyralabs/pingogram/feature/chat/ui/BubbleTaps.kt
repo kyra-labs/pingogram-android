@@ -15,14 +15,22 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EffectEmoji
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A bubble's taps where nothing inside takes them (links, media, quotes and badges keep theirs): a tap opens the
  * message's actions where its row is ([opener]), at once or, where a double tap does something ([onDoubleTap]), after
- * no second one came within the double-tap timeout. The bubble shows the press meanwhile ([BubblePress]). A mouse's
- * click opens nothing: its secondary button does. Presses held for the long-press timeout are the row's, and selection
- * mode takes the row's taps before the bubble sees them. A tap on a big emoji asks for its effect where it can play
- * ([effect]), and opens the actions only without one. No [opener] (the copy the menu lifts), no taps.
+ * no second one came within the double-tap timeout, nor a press or a scroll anywhere else on the page
+ * ([ActionsOpener.touches]). The bubble shows the press meanwhile ([BubblePress]). A mouse's click opens nothing: its
+ * secondary button does. Presses held for the long-press timeout are the row's, and selection mode takes the row's
+ * taps before the bubble sees them. No [opener] (the copy the menu lifts), no taps.
+ *
+ * A tap on a big emoji asks for its effect where it can play ([effect]), and opens the actions only without one: where
+ * TDLib says so within half a second ([ANSWER_LIMIT]) of the double-tap timeout, with nothing touched since. Later the
+ * user has moved on, and a menu would open by itself.
  */
 internal fun Modifier.bubbleTaps(
     opener: ActionsOpener?,
@@ -59,7 +67,12 @@ private class BubbleTapsNode(
         val down = awaitFirstDown()
         val touch = down.type != PointerType.Mouse
         if (!awaitShownTap(down, touch)) return
-        val open = { if (touch) opener.tap(rowPressedAt(down.position)) }
+        val tapped = opener
+        val open = {
+            // This node may have gone on to another message, or out of the list, since the tap.
+            val showsIt = isAttached && opener.messageId == tapped.messageId
+            if (touch && showsIt) tapped.tap(rowPressedAt(down.position))
+        }
         val playing = effect?.takeIf { it.takesTaps }
         when {
             playing != null -> {
@@ -112,12 +125,44 @@ private class BubbleTapsNode(
             val first = previous
             previous = tap
             if (first != null && tap != null) {
-                playing.effects.ifNone(first, tap) { onDoubleTap?.invoke() }
+                // As it is now, for this message, however late the answers come.
+                val doubleTap = onDoubleTap
+                playing.effects.ifNone(first, tap) { doubleTap?.invoke() }
                 previous = null
             }
             next = awaitQuickTap()
         }
-        if (next == QuickTap.None) previous?.let { playing.effects.ifNone(it, action = open) }
+        if (next == QuickTap.None) previous?.let { openWithout(it, open) }
+    }
+
+    /**
+     * Opens the actions ([open]) once TDLib answered that [effect]'s emoji has none, within [ANSWER_LIMIT] and before
+     * anything else is touched. It waits only as long as this node is in the list.
+     */
+    private fun openWithout(
+        effect: Deferred<Boolean>,
+        open: () -> Unit,
+    ) {
+        val touches = opener.touches
+        coroutineScope.launch {
+            val hasNone = withTimeoutOrNull(ANSWER_LIMIT) { !effect.await() } == true
+            if (hasNone && opener.touches == touches) open()
+        }
+    }
+
+    /** What follows a tap within the double-tap timeout, on this bubble or anywhere else on the page. */
+    private suspend fun AwaitPointerEventScope.awaitQuickTap(): QuickTap {
+        val touches = opener.touches
+        val down =
+            withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown(requireUnconsumed = false) }
+        // The page counted the press on this bubble too.
+        val here = if (down == null) 0 else 1
+        return when {
+            opener.touches > touches + here -> QuickTap.Other
+            down == null -> QuickTap.None
+            !down.isConsumed && awaitTapUp(down) -> QuickTap.Tap
+            else -> QuickTap.Other
+        }
     }
 }
 
@@ -129,19 +174,12 @@ private enum class QuickTap {
     /** A second tap. */
     Tap,
 
-    /** A press that something else took, or that was held or moved. */
+    /** A press that something else took, or that was held or moved, or a press or a scroll elsewhere on the page. */
     Other,
 }
 
-private suspend fun AwaitPointerEventScope.awaitQuickTap(): QuickTap {
-    val down =
-        withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown(requireUnconsumed = false) }
-    return when {
-        down == null -> QuickTap.None
-        !down.isConsumed && awaitTapUp(down) -> QuickTap.Tap
-        else -> QuickTap.Other
-    }
-}
+/** How long after the double-tap timeout TDLib's answer that a tapped emoji has no effect still opens the actions. */
+private val ANSWER_LIMIT = 500.milliseconds
 
 /**
  * Whether the press that began with [down] is released within the long-press timeout and the touch slop, alone and not
