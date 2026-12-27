@@ -480,6 +480,21 @@ class MediaViewerFlightTest : MediaViewerFlightScene() {
     }
 
     @Test
+    fun `a chat's photo keeps the straight swipe, also where the finger goes aside too`() {
+        restOpen()
+
+        composeRule.onRoot().performTouchInput {
+            dragDown(SHORT_DRAG)
+            moveBy(Offset(width * 0.1f, height * 0.05f))
+        }
+        frame()
+
+        val hold = flight.hold
+        assertTrue("not moved: $hold", hold.offset.y > 0f)
+        assertEquals(MediaFlightHold(Offset(0f, hold.offset.y), scale = 1f, scrim = hold.scrim), hold)
+    }
+
+    @Test
     fun `a short swipe springs the hold back to none and keeps the viewer open`() {
         restOpen()
         composeRule.onRoot().performTouchInput {

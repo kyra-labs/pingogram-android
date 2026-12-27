@@ -531,6 +531,17 @@ data class MediaViewerRoute(
 )
 
 /**
+ * The full-screen viewer of user [userId]'s profile photos (`REQUIREMENTS.md` FR-P2), `:feature:media`, opened on
+ * photo [photoId] (`UserProfilePhoto.id`) from their profile, and paging through the others, newest first. It is an
+ * overlay destination as [MediaViewerRoute] is.
+ */
+@Serializable
+data class ProfilePhotoViewerRoute(
+    val userId: Long,
+    val photoId: Long,
+)
+
+/**
  * The full-screen stories viewer, read only (`docs/ROADMAP.md` M6), `:feature:media`, opened on the active stories of
  * chat [chatId] from the rings above the chat list: at story [storyId], or without one at the first the user has not
  * seen. Swiping sideways moves to the other chats of the stories list. With [albumId] (board 11b), it plays that

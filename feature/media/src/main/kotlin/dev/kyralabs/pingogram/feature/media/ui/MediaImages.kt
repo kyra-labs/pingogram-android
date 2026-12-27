@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntSize
@@ -23,6 +24,7 @@ import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.image.largestImageKeys
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPagePicture
+import dev.kyralabs.pingogram.feature.media.ui.zoom.LocalPictureSizes
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -71,6 +73,7 @@ internal fun ViewerImage(
                 }.build()
         }
     val scope = rememberCoroutineScope()
+    val sizes = LocalPictureSizes.current
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     // Whether there is anything to draw yet, the copy in memory included: the page's flight asks (ADR 0053).
     val shown = if (LocalMediaFlight.current != null) remember(request) { mutableStateOf(false) } else null
@@ -88,6 +91,9 @@ internal fun ViewerImage(
         onLoading = { state -> if (state.painter != null) shown?.value = true },
         onSuccess = { state ->
             shown?.value = true
+            // As this phone's decoder turned it: the page compares it with the size read from the file.
+            val drawn = state.painter.intrinsicSize
+            if (drawn.isSpecified) sizes.decoded(fileId, IntSize(drawn.width.roundToInt(), drawn.height.roundToInt()))
             val loaded = state.result.dataSource
             if (loaded == DataSource.DISK || loaded == DataSource.NETWORK) {
                 scope.launch { alpha.animateTo(1f, fade) }
