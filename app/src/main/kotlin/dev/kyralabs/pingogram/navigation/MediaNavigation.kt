@@ -6,19 +6,22 @@ import dev.kyralabs.pingogram.core.navigation.ChatRoute
 import dev.kyralabs.pingogram.core.navigation.ForwardRoute
 import dev.kyralabs.pingogram.core.navigation.MakeStickerRoute
 import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
+import dev.kyralabs.pingogram.core.navigation.ProfilePhotoViewerRoute
 import dev.kyralabs.pingogram.core.navigation.TextStyleRoute
 import dev.kyralabs.pingogram.feature.chat.navigation.ForwardNotices
 import dev.kyralabs.pingogram.feature.chat.navigation.forwardSheet
 import dev.kyralabs.pingogram.feature.chat.navigation.textStyleSheet
 import dev.kyralabs.pingogram.feature.media.navigation.makeStickerScreen
 import dev.kyralabs.pingogram.feature.media.navigation.mediaViewerScreen
+import dev.kyralabs.pingogram.feature.media.navigation.profilePhotoViewerScreen
 
 /**
  * The media viewer, which closing removes from the back stack only while it is there, and the forward sheet its Forward
  * opens: a dialog above the viewer, which stays below it, and leaves once the sheet closed. After forwarding to one
  * chat, the viewer's snackbar opens that chat in the viewer's place, as the conversation's does: above the
  * conversation the viewer was opened from, so back returns there. "Make a sticker" opens the sticker maker (boards
- * 14a, 14b) in the viewer's place too, which closes back to that conversation.
+ * 14a, 14b) in the viewer's place too, which closes back to that conversation. And the same viewer on a user's profile
+ * photos, which leads nowhere else.
  */
 internal fun NavGraphBuilder.mediaViewer(navController: NavHostController) {
     mediaViewerScreen(
@@ -37,6 +40,7 @@ internal fun NavGraphBuilder.mediaViewer(navController: NavHostController) {
             }
         },
     )
+    profilePhotoViewerScreen(onBack = { navController.popBackStack<ProfilePhotoViewerRoute>(inclusive = true) })
     forwardSheet(onClose = { navController.popBackStack<ForwardRoute>(inclusive = true) })
     textStyleSheet(onClose = { navController.popBackStack<TextStyleRoute>(inclusive = true) })
     makeStickerScreen(onClose = { navController.popBackStack<MakeStickerRoute>(inclusive = true) })
