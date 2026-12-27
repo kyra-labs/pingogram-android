@@ -76,14 +76,16 @@ internal data class HistoryCache(
     ) = using(key) { it.copy(loadId = loadId, changesWhileLoading = persistentListOf()) }
 
     /**
-     * Load [loadId] of [key] ends with [page], null if it failed. Ignored if the window is not the one the load
-     * started for: TDLib closed in between.
+     * Load [loadId] of [key] ends with [page], null if it failed, for which someone still waits if [isAwaited]
+     * ([HistoryWindow.finishingLoad]). Ignored if the window is not the one the load started for: TDLib closed in
+     * between.
      */
     fun finishingLoad(
         key: HistoryKey,
         loadId: Long,
         page: HistoryPage?,
-    ) = changing(key) { window -> if (window.loadId == loadId) window.finishingLoad(page) else window }
+        isAwaited: Boolean,
+    ) = changing(key) { window -> if (window.loadId == loadId) window.finishingLoad(page, isAwaited) else window }
 
     /** Only the windows someone observes, or waits for ([HistoryWindow.isInUse]). */
     fun trimmed() = copy(windows = windows.filterValues { it.isInUse }.toPersistentMap())
@@ -188,6 +190,10 @@ internal data class HistoryKey(
  * While a load waits for the server, an empty window can show the newest messages on the device ([previewing]). The
  * page then replaces them like any others, unless [keepsMessages]: the user reads them, so it is dropped.
  *
+ * So is a page that would replace the messages of a window someone observes, when nobody waits for it any more: an open
+ * conversation whose jump another one replaced shows what the user went on to. One that nobody observes takes it, for
+ * the conversation to open with.
+ *
  * [windowId] is the load that last replaced loaded messages, 0 before any did ([ChatHistory.windowId]); [lastLoadId]
  * the last load that ended with a page ([ChatHistory.loadId]).
  */
@@ -217,11 +223,18 @@ internal data class HistoryWindow(
         return if (loadId == null) changed else changed.copy(changesWhileLoading = changesWhileLoading.adding(change))
     }
 
-    /** Ends the load with [page], null if it failed, which leaves the messages as they are. */
-    fun finishingLoad(page: HistoryPage?): HistoryWindow {
+    /**
+     * Ends the load with [page], null if it failed, which leaves the messages as they are; [isAwaited] if someone, not
+     * counting a prefetch, waits for it.
+     */
+    fun finishingLoad(
+        page: HistoryPage?,
+        isAwaited: Boolean,
+    ): HistoryWindow {
         val done = copy(loadId = null, changesWhileLoading = persistentListOf(), keepsMessages = false)
         if (page == null) return done
-        val isDropped = keepsMessages && page.kind == HistoryPage.Kind.Replacing
+        val isLeftToReader = !isAwaited && collectors > 0 && messages.isNotEmpty()
+        val isDropped = (keepsMessages || isLeftToReader) && page.kind == HistoryPage.Kind.Replacing
         val merged = (if (isDropped) done else done.merging(page)).copy(lastLoadId = loadId ?: lastLoadId)
         // Filling an empty window replaces no run of messages.
         val replacing = page.kind == HistoryPage.Kind.Replacing && !isDropped && messages.isNotEmpty()
