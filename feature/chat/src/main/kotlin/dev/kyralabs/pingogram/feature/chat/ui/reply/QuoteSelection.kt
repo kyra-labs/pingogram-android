@@ -8,17 +8,19 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
 /**
- * The quote of [text], a message's text or caption, that the user selected in its lifted bubble (td_api.tl
- * `inputTextQuote`). A selection may run over the bubble's other texts too (its sender, its reply quote, its time), so
- * [selected] holds the selected part of each text in their order; the quote is the longest part found in [text]: at
- * its start when the selection began in a text before it, at its end when it goes on into a text after it, else where
- * it first occurs, white space around it left out; so is what lies beyond [MAX_QUOTE_LENGTH]. It keeps the
- * formatting Telegram keeps in quotes ([QUOTE_ENTITY_TYPES]), cut to its range; a custom emoji only whole. Null when no
- * part is in [text], or only white space is.
+ * The quote of [text], a message's text or caption, that the user selected (td_api.tl `inputTextQuote`). A selection
+ * in the lifted bubble may run over its other texts too (its sender, its reply quote, its time), so [selected] holds
+ * the selected part of each text in their order; the quote is the longest part found in [text]: at its start when the
+ * selection began in a text before it, at its end when it goes on into a text after it, else where it occurs over or
+ * nearest to [at], where the selection began, or first where that isn't known (null). White space around it is left
+ * out, and so is what lies beyond [MAX_QUOTE_LENGTH]. It keeps the formatting Telegram keeps in quotes
+ * ([QUOTE_ENTITY_TYPES]), cut to its range; a custom emoji only whole. Null when no part is in [text], or only white
+ * space is.
  */
 internal fun quoteOf(
     text: FormattedText,
     selected: List<String>,
+    at: Int? = null,
 ): TextQuote? {
     val found =
         selected
@@ -27,7 +29,9 @@ internal fun quoteOf(
             .filter { (_, part) -> part.isNotEmpty() }
             .sortedByDescending { (_, part) -> part.length }
             .firstNotNullOfOrNull { (index, part) ->
-                text.text.positionOf(part, after = index > 0, before = index < selected.lastIndex)?.let { it to part }
+                text.text
+                    .positionOf(part, after = index > 0, before = index < selected.lastIndex, at = at)
+                    ?.let { it to part }
             } ?: return null
     val (start, part) = found
     var end = start + part.length
@@ -43,18 +47,37 @@ internal fun quoteOf(
 
 /**
  * Where [part] lies in this text: at its start if the selection began before it ([after] another part), at its end if
- * it goes on [before] another part, else where it first occurs; null if it is not there.
+ * it goes on [before] another part, else where it occurs over or nearest to [at], the first place without one; null if
+ * it is not there.
  */
 private fun String.positionOf(
     part: String,
     after: Boolean,
     before: Boolean,
+    at: Int?,
 ): Int? =
     when {
-        after && startsWith(part) -> 0
-        before && endsWith(part) -> length - part.length
-        else -> indexOf(part).takeIf { it >= 0 }
+        after && startsWith(part) -> {
+            0
+        }
+
+        before && endsWith(part) -> {
+            length - part.length
+        }
+
+        else -> {
+            generateSequence(indexOf(part)) { indexOf(part, it + 1) }
+                .takeWhile { it >= 0 }
+                .minByOrNull { if (at == null) it else distance(at, from = it, until = it + part.length) }
+        }
     }
+
+/** How far [place] is from the text [from] to [until]; 0 inside it. */
+private fun distance(
+    place: Int,
+    from: Int,
+    until: Int,
+): Int = maxOf(from - place, place - (until - 1), 0)
 
 /** The entities of the kinds a quote keeps, within [start] to [end], moved to the quote's own offsets. */
 private fun FormattedText.quoteEntities(

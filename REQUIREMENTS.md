@@ -190,9 +190,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   with the day and the time (owner decision 2026-12-27). The message's text can be copied, selected and quoted from
   a selection only where TDLib lets the message be saved (`can_be_saved`; owner decision 2026-12-27). There, holding
   a code block copies it whole, without the menu (a rich message's code is held like the rest of that message), and
-  holding other text or a caption selects the word under the finger in the conversation itself, to copy (owner
-  decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages neither move
-  the conversation nor count as read, nor does a sponsored message count as viewed (owner decision 2026-12-27).
+  holding other text or a caption selects the word under the finger in the conversation itself, to copy or quote
+  (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages neither
+  move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision 2026-12-27).
   While the menu of a message taller than the screen is open, the conversation scrolls with the message, and closing
   the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and sharing into several
   chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse what goes (the user's

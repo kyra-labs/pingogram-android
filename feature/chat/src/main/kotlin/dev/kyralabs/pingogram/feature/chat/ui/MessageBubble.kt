@@ -585,7 +585,7 @@ private fun BubbleText(
 ) {
     val selection = resources.lift.textSelection
     if (selection.isIn(textLayout) && !LocalPrivacyHidden.current) {
-        SelectedMessageText(selection, modifier) {
+        SelectedMessageText(selection, bubble.id, bubble.canBeRepliedTo(resources.shortcuts), onEvent, modifier) {
             BubbleWords(bubble, style, resources, onEvent, textLayout)
         }
     } else {
