@@ -29,8 +29,6 @@ import androidx.compose.material3.Scrim
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -112,10 +110,8 @@ internal fun MessageActionsMenu(
     val motion = remember(lift, scope) { MenuMotion(lift, scope, motionScheme) }
     val overscroll = rememberOverscrollEffect()
     val window = remember(motion, anchor) { LiftedWindow(anchor.row, overscroll) { motion.move.value } }
-    LaunchedEffect(motion) { motion.open() }
     ReportWindowDrags(window, onEvent)
-    // However the menu leaves (its own close, or the actions closing elsewhere), nothing stays lifted or blurred.
-    DisposableEffect(lift) { onDispose { lift.clear() } }
+    OpenMenu(motion, lift)
     val close: (ChatEvent) -> Unit =
         remember(motion, window) { { event -> motion.close(window) { currentOnEvent(event) } } }
     val back = rememberSelectionBack(enabled = !motion.closing) { close(ChatEvent.DismissMessageActions) }
