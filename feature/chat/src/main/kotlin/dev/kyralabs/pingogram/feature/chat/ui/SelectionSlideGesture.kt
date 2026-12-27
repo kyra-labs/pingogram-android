@@ -121,13 +121,18 @@ internal class SelectionSlideNode(
         onEvent(SelectionEvent.SlideEnd)
     }
 
-    /** The entry [y] is in, or the one nearest to it on screen; null in an empty list. */
+    /**
+     * The entry of [items] that [y] is in, or the one nearest to it on screen, also over a row of the list's own, such
+     * as the one that loads older messages; null in an empty list.
+     */
     private fun entryAt(y: Float): LazyListItemInfo? {
         val layout = list.layoutInfo
-        return layout.visibleItemsInfo.minByOrNull { entry ->
-            val top = layout.topOf(entry)
-            maxOf(top - y, y - (top + entry.size - 1), 0f)
-        }
+        return layout.visibleItemsInfo
+            .filter { entry -> items.any { it.key == entry.key } }
+            .minByOrNull { entry ->
+                val top = layout.topOf(entry)
+                maxOf(top - y, y - (top + entry.size - 1), 0f)
+            }
     }
 
     /** A slide [from] the entry the finger was held on, [startedAt] so far down the list. */
