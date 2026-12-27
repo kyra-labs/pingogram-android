@@ -15,6 +15,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
 
+### Changed
+
+- While the menu of a long message is open, you can scroll the chat with it to read on. Closing the menu leaves you where
+  you scrolled to.
+
 ### Fixed
 
 - The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and

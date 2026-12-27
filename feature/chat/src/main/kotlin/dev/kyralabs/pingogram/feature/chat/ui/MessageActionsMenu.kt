@@ -79,8 +79,9 @@ import kotlinx.collections.immutable.ImmutableList
  *   its menu move as one and the predictive back gesture reaches them.
  * - **Fitting**: the reactions, the message and the menu stay together, aligned with the bubble's side. Where they do
  *   not fit around the message's place in the safe area, they move into view on the motion scheme's default spatial
- *   spring; a menu too tall scrolls. A message too tall to leave room for them stays in place and scrolls there: only
- *   the edges of its copy move ([LiftedWindow]), from the part the list shows to the room around the pressed line.
+ *   spring; a menu too tall scrolls. A message too tall to leave room for them stays in place, only the edges of its
+ *   copy moving ([LiftedWindow]), from the part the list shows to the room around the pressed line. There it scrolls,
+ *   and the conversation with it, which stays where the user scrolled it.
  * - **Text**: a second long press on the lifted message selects its text where it may be copied
  *   ([SelectionContainer]), which the platform's text toolbar copies; where the user may reply to it, the toolbar's
  *   "Quote" replies quoting the selection ([LiftedText]).
@@ -109,6 +110,7 @@ internal fun MessageActionsMenu(
     val motion = remember(lift, scope) { MenuMotion(lift, scope, motionScheme) }
     val window = remember(motion, anchor) { LiftedWindow(anchor.row) { motion.move.value } }
     LaunchedEffect(motion) { motion.open() }
+    ReportWindowDrags(window, onEvent)
     // However the menu leaves (its own close, or the actions closing elsewhere), nothing stays lifted or blurred.
     DisposableEffect(lift) { onDispose { lift.clear() } }
     val close: (ChatEvent) -> Unit =

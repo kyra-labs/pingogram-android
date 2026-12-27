@@ -7,9 +7,9 @@ import kotlin.math.roundToInt
 
 /**
  * Where a lifted message taller than its room is as its menu opens and closes (`docs/DESIGN_SYSTEM.md` §6 "Message
- * actions"), in the menu's own pixels ([MenuLayout]): the [whole] message where the list has it, the part of it the
- * list [shown], the [room] the reactions and the menu leave it, and the [shift] it moves by to have the pressed line
- * there.
+ * actions"), in the menu's own pixels ([MenuLayout]): the [whole] message where the list had it as it was lifted, the
+ * part of it the list shows now ([shown]), the [room] the reactions and the menu leave it, and the [shift] it moves by
+ * to have the pressed line there. The list scrolls along with it: `moved` is how far down that moved the original.
  */
 @Immutable
 internal data class TallMessage(
@@ -39,11 +39,18 @@ internal data class TallMessage(
     /** The furthest it scrolls on, to its end (0 or more). */
     val scrollEnd: Float get() = max(0, whole.bottom + shift - room.bottom).toFloat()
 
-    /** Its top at [progress] from its place in the list (0) to the one in its room (1), [scrolled] there. */
+    /** Its top at [progress] from its place in the list (0), which [moved] it, to its room's (1), [scrolled] there. */
     fun top(
         progress: Float,
         scrolled: Float,
-    ): Int = whole.top + ((shift - scrolled) * progress).roundToInt()
+        moved: Int = 0,
+    ): Int = whole.top + moved + (behind(scrolled, moved) * -progress).roundToInt()
+
+    /** How far the original is below it in its room, [scrolled] there: what the list, which [moved] it, scrolls on. */
+    fun behind(
+        scrolled: Float,
+        moved: Int,
+    ): Int = moved - shift + scrolled.roundToInt()
 
     /** The part of it that shows in its room, [scrolled]: all the room but where it starts or ends in it. */
     fun inRoom(scrolled: Float): Span {

@@ -101,20 +101,6 @@ class TallMessageActionsTest {
     }
 
     @Test
-    fun `scrolled, it fades out where it is and never slides`() {
-        openInTheMiddle()
-        drag(by = -200f)
-        val scrolled = robot.copy()!!.top()
-        composeRule.mainClock.autoAdvance = false
-
-        robot.tapBeside()
-        val closing = robot.frames()
-
-        assertEquals(setOf(scrolled), closing.mapNotNull { it.text }.toSet())
-        assertNull(closing.last().text)
-    }
-
-    @Test
     // Selecting shows the platform magnifier, whose window Robolectric cannot draw.
     @Config(shadows = [NoMagnifier::class])
     fun `a second long press selects the word under it, which Quote quotes`() {
@@ -202,8 +188,8 @@ class TallMessageActionsTest {
         assertNull(anchor.pressedAt)
         val moved = robot.copy()!!.top() - (anchor.bounds.top + BUBBLE_PADDING)
         val middle =
-            anchor.row!!
-                .viewport()!!
+            anchor.row
+                ?.viewport()!!
                 .center.y + moved
         val room = bounds(LIFTED_MESSAGE_TAG)
         assertTrue("$middle in $room", middle in room.top + LINE - BUBBLE_PADDING..room.bottom - LINE + BUBBLE_PADDING)
