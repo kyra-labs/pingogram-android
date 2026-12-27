@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.media.ui.region
 
 import android.graphics.Bitmap
+import android.graphics.Bitmap.Config.RGB_565
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,6 +36,7 @@ internal class RegionTiles(
     private val sizes = HashMap<RegionTile, Int>()
     private val failed = HashSet<RegionTile>()
     private var wanted: List<RegionTile> = emptyList()
+    private var inView: Set<RegionTile>? = null
     private var worker: Job? = null
 
     /** The picture's size in pixels, as it shows. */
@@ -48,15 +50,7 @@ internal class RegionTiles(
      * comes back taking more (a picture with transparency keeps Android's usual format, a 16-bit one takes eight):
      * the page then plans again with what it really takes.
      */
-    var bytesPerPixel by mutableIntStateOf(
-        if (config ==
-            Bitmap.Config.RGB_565
-        ) {
-            LOW_RAM_PIXEL_BYTES
-        } else {
-            FULL_PIXEL_BYTES
-        },
-    )
+    var bytesPerPixel by mutableIntStateOf(if (config == RGB_565) LOW_RAM_PIXEL_BYTES else FULL_PIXEL_BYTES)
         private set
 
     /** The memory the decoded squares take, as Android counts it. */
@@ -65,13 +59,23 @@ internal class RegionTiles(
     /** The page now shows [tiles], most wanted first: these are decoded, and no other is started. */
     fun want(tiles: List<RegionTile>) {
         wanted = tiles
+        inView = null
         dropUnwanted()
         if (worker?.isActive != true && next() != null) worker = scope.launch { decodeWanted() }
+    }
+
+    /**
+     * The view moves and now shows [tiles]: of the squares asked for, only these are still started, and nothing
+     * decoded goes for it, until the page says what it [want]s where the view rests.
+     */
+    fun narrow(tiles: List<RegionTile>) {
+        inView = tiles.toSet()
     }
 
     /** Lets every square go and stops decoding: the picture is fitted again, its page left, or memory is short. */
     fun clear() {
         wanted = emptyList()
+        inView = null
         worker?.cancel()
         worker = null
         ready.clear()
@@ -85,7 +89,8 @@ internal class RegionTiles(
         source.close()
     }
 
-    private fun next(): RegionRead? = nextRead(wanted) { it !in ready && it !in failed }
+    private fun next(): RegionRead? =
+        nextRead(wanted) { it !in ready && it !in failed && inView?.contains(it) != false }
 
     private suspend fun decodeWanted() {
         var read = next()

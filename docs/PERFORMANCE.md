@@ -419,6 +419,23 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   whole pixels, so each kept pixel lands where the whole photo puts it (`WallpaperPhotoDrawnTest`). Before Android 10
   Coil decodes with `BitmapFactory`, which cannot cut after scaling, so the whole photo is decoded. A pattern stays
   whole: an ALPHA_8 mask drawn to cover, about 4.3 MB at 1440 × 3120.
+- A picture zoomed in the media viewer is decoded from its file in regions (`feature:media`'s `region` package):
+  - At rest nothing is decoded but the picture for the page (`viewerDecodeSize`). The file is opened only once the
+    page is zoomed, with `BitmapRegionDecoder`; a GIF, a BMP or a damaged file can't be, and keeps that picture.
+  - The picture is divided into squares of 512 decoded pixels, read at the power of two nearest one decoded pixel a
+    screen pixel, never more than the file has, and only where that is sharper than the picture at rest.
+  - The budget is in bytes, counted as what each bitmap really takes (`allocationByteCount`): 32 MiB for the zoomed
+    picture, 12 MiB on a low-RAM phone, where regions of an opaque picture are decoded in `RGB_565`. A square at the
+    picture's edge is cut off, so a row of a 1080 px wide picture is 1080 × 512: a 1080 × 12000 screenshot at full
+    width in a 1080 × 2340 window is 6 rows of 1.1 MiB, 6.6 MiB at full resolution. Coarser only when what is in
+    view does not fit the budget.
+  - A row is read in one call, two rows where the same squares are missing, then cut into squares; one read at a
+    time, always for the first missing square nearest the middle of the view.
+  - While a finger moves or the zoom springs, nothing new is asked for, and a part that left the view is not started;
+    two frames after the zoom rests, what is in view is. The picture at rest stays under the squares.
+  - The squares belong to the page shown, never to Coil's memory cache. They go when the picture is fitted again, the
+    page is turned, the viewer closes, and with the other picture caches at `TRIM_MEMORY_UI_HIDDEN`.
+  - On a low-RAM phone a picture with regions gets no larger copy of the whole (`LowRamFullSize`'s zoomed size).
 - The media viewer's first and last frames (`docs/audit/performance-review-2026-11.md`, M2): the video player is built
   off the main thread and freed a second after the viewer closes, its bottom bar (caption, toolbar and tooltips)
   composes once the opening transform settled, and the overlay's entry is destroyed (its view models cleared) a frame

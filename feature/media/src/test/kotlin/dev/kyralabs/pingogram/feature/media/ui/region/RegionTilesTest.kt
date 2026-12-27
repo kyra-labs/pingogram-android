@@ -228,6 +228,61 @@ class RegionTilesTest {
     }
 
     @Test
+    fun `while the view moves only the squares asked for that are still in view are started`() {
+        val tiles = tiles()
+        tiles.want(rows(0..5))
+
+        // Rows 8 and 9 were never asked for, so they wait for the view to rest.
+        tiles.narrow(rows(4..5) + rows(8..9))
+        decoding.runAll()
+
+        // The read of rows 0 and 1 was under way; rows 2 and 3 left the view before their turn.
+        assertEquals(listOf(rect(0..1), rect(4..5)), source.asked)
+        assertEquals((rows(0..1) + rows(4..5)).toSet(), tiles.shown.keys)
+    }
+
+    @Test
+    fun `a view narrowed to nothing starts nothing and drops nothing decoded`() {
+        val tiles = tiles()
+        tiles.want(rows(0..5))
+        decoding.step()
+
+        tiles.narrow(emptyList())
+        decoding.runAll()
+
+        assertEquals(listOf(rect(0..1), rect(2..3)), source.asked)
+        assertEquals(rows(0..3).toSet(), tiles.shown.keys)
+    }
+
+    @Test
+    fun `the view wanted after it moved is decoded in full`() {
+        val tiles = tiles()
+        tiles.want(rows(0..5))
+        tiles.narrow(emptyList())
+        decoding.runAll()
+
+        tiles.want(rows(0..5))
+        decoding.runAll()
+
+        assertEquals(listOf(rect(0..1), rect(2..3), rect(4..5)), source.asked)
+        assertEquals(rows(0..5).toSet(), tiles.shown.keys)
+    }
+
+    @Test
+    fun `cleared while the view moves, the next view wanted is decoded in full`() {
+        val tiles = tiles()
+        tiles.want(rows(0..1))
+        tiles.narrow(emptyList())
+        tiles.clear()
+        decoding.runAll()
+
+        tiles.want(rows(4..7))
+        decoding.runAll()
+
+        assertEquals(rows(4..7).toSet(), tiles.shown.keys)
+    }
+
+    @Test
     fun `squares no longer wanted are kept while the finer ones are missing and there is room`() {
         val tiles = tiles()
         tiles.want(rows(0..1))
