@@ -31,8 +31,8 @@ import kotlin.time.Duration.Companion.seconds
  * the application's, so a caller that leaves does not cancel one for the others waiting for it. Once every caller has
  * left, a load still waiting for its turn never runs: fast taps through search results load the first and the last one
  * tapped, not each in between. One that runs keeps its turn until it ends, as TDLib could not cancel the request
- * anyway, and still ends up in the window, for a conversation opened again. It never replaces messages someone observes,
- * though ([HistoryWindow.finishingLoad]). That is decided as its page comes ([keepIfAwaited]), so whoever asks for it
+ * anyway, and still ends up in the window, for a conversation opened again. But it never replaces messages someone
+ * observes ([HistoryWindow.finishingLoad]). That is decided as its page comes ([keepIfAwaited]), so whoever asks for it
  * again before then gets it. Only a prefetch's ([load] with `cancellable`) stops once left, unless another caller had
  * joined it: the window then stays as it was.
  *
