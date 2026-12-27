@@ -19,6 +19,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onPlaced
@@ -97,21 +98,26 @@ private class PullingFinger(
 ) {
     private val id = down.id
     private val start = page.localToRoot(down.position)
-    private val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, start) }
+    private val velocity = VelocityTracker().apply { addPointerInputChange(down) }
     private var at = start
 
     /** The way it has gone since it went down. */
     val way: Offset get() = at - start
 
-    /** Its change among [changes], if nothing else took it and no other finger is down. */
-    fun aloneIn(changes: List<PointerInputChange>): PointerInputChange? =
-        changes.firstOrNull { it.id == id && !it.isConsumed }?.takeIf { changes.none { it.id != id && it.pressed } }
+    /**
+     * Its change among [changes], if nothing else took it and no other finger is down. The velocity counts every one,
+     * the last too: a resting finger sends none, so only the last one tells that it had stopped.
+     */
+    fun aloneIn(changes: List<PointerInputChange>): PointerInputChange? {
+        val change = changes.firstOrNull { it.id == id } ?: return null
+        velocity.addPointerInputChange(change)
+        return change.takeIf { !it.isConsumed && changes.none { other -> other.id != id && other.pressed } }
+    }
 
     /** Goes where [change] is; the way from where it was. */
     fun moveTo(change: PointerInputChange): Offset {
         val before = at
         at = page.localToRoot(change.position)
-        velocity.addPosition(change.uptimeMillis, at)
         return at - before
     }
 
