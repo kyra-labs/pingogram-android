@@ -204,6 +204,19 @@ class TdlibChatMediaRepositoryTest {
         }
 
     @Test
+    fun `a picture sent as a file without a thumbnail opens as a page of its own`() =
+        runTest {
+            serveMedia(photoIds = listOf(1))
+            add(2, messageDocument(document(fileName = "long.png", mimeType = "image/png", thumbnail = null)))
+
+            val page = repository().opened(CHAT, 2).page()
+
+            assertEquals(listOf(2L), page.ids())
+            assertTrue(page.reachedOldest && page.reachedNewest)
+            assertEquals(1, page.totalCount)
+        }
+
+    @Test
     fun `another file is not found`() =
         runTest {
             serveMedia(photoIds = listOf(1))
