@@ -31,6 +31,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   fades out where it goes on. Closing the menu leaves you where you scrolled to.
 - A message's menu opens sooner after a tap.
 - Actions that take longer to find, such as "Translate", now slide into a message's open menu instead of making it jump.
+- The chat behind a message's menu is blurred less, so you still see where you are.
 
 ### Fixed
 
