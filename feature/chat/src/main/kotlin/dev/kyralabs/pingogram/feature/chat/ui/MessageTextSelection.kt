@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextRange
-import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 
 /**
@@ -67,11 +66,14 @@ internal class MessageTextSelection {
         if (state === shown) end()
     }
 
-    /** Selects the word once its text is laid out in its container, and ends as the platform or the user clears it. */
+    /**
+     * Selects the word once its text is laid out in its container, and ends as the platform or the user clears it, at
+     * once where nothing could be selected: the next tap is the message's again.
+     */
     suspend fun follow(shown: SelectionState) {
         withFrameNanos {}
         shown.select(word)
-        snapshotFlow { shown.selectedTexts.all { it.isEmpty() } }.dropWhile { it }.first { it }
+        snapshotFlow { shown.selectedTexts.all { it.isEmpty() } }.first { it }
         end(shown)
     }
 }

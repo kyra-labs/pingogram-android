@@ -3,22 +3,27 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.scrollingListState
+import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -53,6 +58,8 @@ class MessageTextSelectionTest {
 
     private var newest by mutableStateOf(MESSAGES)
     private var canBeSaved by mutableStateOf(true)
+    private var heldText by mutableStateOf("Message $HELD, short")
+    private var privacyScreen by mutableStateOf(false)
 
     @Test
     fun `holding a word selects it, and neither the text nor anything else moves`() {
@@ -149,12 +156,68 @@ class MessageTextSelectionTest {
         assertEquals(listOf<ChatEvent>(ChatEvent.ShowMessageActions(HELD.toLong())), events)
     }
 
+    @Test
+    fun `editing the message while its text is selected ends the selection, and the next tap opens the actions`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.runOnIdle { heldText = "Hi" }
+
+        assertEndedForTheNextTap()
+    }
+
+    @Test
+    fun `the privacy screen coming on ends the selection, which doesn't come back with the text`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.runOnIdle { privacyScreen = true }
+        composeRule.waitForIdle()
+        assertFalse(lift.textSelection.isActive)
+        composeRule.runOnIdle { privacyScreen = false }
+
+        assertEndedForTheNextTap()
+    }
+
+    @Test
+    fun `the message field taking the focus ends the selection`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.onNode(hasSetTextAction()).performTouchInput { click() }
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasSetTextAction()).assertIsFocused()
+        assertEndedForTheNextTap()
+    }
+
+    @Test
+    fun `where nothing can be selected, the selection ends by itself`() {
+        val selection = MessageTextSelection().apply { start(TextLayoutHolder(), TextRange(0, 1)) }
+
+        // No text in a container: selecting does nothing.
+        composeRule.setContent { LaunchedEffect(Unit) { selection.follow(selection.state) } }
+        composeRule.waitForIdle()
+
+        assertFalse(selection.isActive)
+    }
+
+    private fun assertEndedForTheNextTap() {
+        composeRule.waitForIdle()
+        assertFalse(lift.textSelection.isActive)
+        tap(HELD - 1)
+        assertEquals(listOf<ChatEvent>(ChatEvent.ShowMessageActions(HELD - 1L)), events)
+    }
+
     private fun setConversation(direction: LayoutDirection = LayoutDirection.Ltr) {
         composeRule.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides direction,
+                LocalPrivacyScreen provides privacyScreen,
+            ) {
                 PingogramTheme(dynamicColor = false) {
                     ChatScreen(
-                        state = plainConversation(newest, canBeSaved),
+                        state = plainConversation(newest, canBeSaved) { if (it == HELD) heldText else "Message $it, short" },
                         onEvent = { if (it is ChatEvent.ShowMessageActions) events += it },
                         onBack = {},
                         listState = listState,
