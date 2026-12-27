@@ -54,8 +54,10 @@ internal fun MenuLayout(
             val tall = if (isTall) anchor.tallMessage(window, room, origin, line, kept) else null
             window.tall = tall
             val fit = if (tall == null) fitOf(top - barSpace, top + message.height + gapPx + menu.height, height) else 0
-            window.moved = tall != null || fit != 0
-            val y = top + (fit * window.progress()).roundToInt()
+            val moved = window.rowMoved
+            window.moved = tall != null || fit != moved
+            // From where the list has its row by now to where it fits.
+            val y = top + moved + ((fit - moved) * window.progress()).roundToInt()
             // What the reactions and the menu are beside: of a tall message, the part that ends up in its room.
             val beside = tall?.inRoom(window.scrolled) ?: Span(y, y + message.height)
 
@@ -106,6 +108,7 @@ private fun LiftAnchor.tallMessage(
 ): TallMessage {
     val top = (bounds.top - origin.y).roundToInt()
     val whole = Span(top, top + window.messageHeight)
+    val viewport = row?.viewport()
     val shownTop = viewport?.let { (it.top - origin.y).roundToInt() } ?: room.top
     val shownBottom = viewport?.let { (it.bottom - origin.y).roundToInt() } ?: room.bottom
     val shown = Span(maxOf(whole.top, shownTop), minOf(whole.bottom, shownBottom))

@@ -15,6 +15,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 
 // What the message list reports and follows, read from its layout, outside the items (docs/PERFORMANCE.md §4).
@@ -70,16 +71,19 @@ internal fun ReportNearEnds(
  * change of them, as the list scrolls or messages come and go, and none once the list leaves the screen. Read from the
  * layout, outside the items (`docs/PERFORMANCE.md` §4). A frame of a scroll only compares the keys of the entries at
  * both ends of the screen; the ids are gathered, by key, when those or the items change. With them goes the load that
- * layout shows ([MessageJumpState.laidOutLoad]).
+ * layout shows ([MessageJumpState.laidOutLoad]). While [held] (the message menu covers the list), the last report
+ * stands: nothing that comes on screen then counts as read before the menu is gone.
  */
 @Composable
 internal fun ReportVisibleMessages(
     items: ImmutableList<ChatItem>,
     listState: LazyListState,
     jumpState: MessageJumpState,
+    held: () -> Boolean,
     onEvent: (ChatEvent) -> Unit,
 ) {
     val currentItems by rememberUpdatedState(items)
+    val currentHeld by rememberUpdatedState(held)
     val currentOnEvent by rememberUpdatedState(onEvent)
     LaunchedEffect(listState, jumpState) {
         try {
@@ -90,10 +94,12 @@ internal fun ReportVisibleMessages(
                 }
             // By key, as the layout can be a frame behind the items: a new message shifts every index.
             val itemsByKey = snapshotFlow { currentItems }.map { items -> items.associateBy { it.key } }
-            combine(ends, itemsByKey) { (_, _, loadId), byKey ->
+            combine(ends, itemsByKey, snapshotFlow { currentHeld() }) { (_, _, loadId), byKey, isHeld ->
+                if (isHeld) return@combine null
                 val visible = listState.layoutInfo.visibleItemsInfo
                 ChatEvent.MessagesVisible(visible.flatMapTo(HashSet()) { byKey[it.key]?.messageIds.orEmpty() }, loadId)
-            }.distinctUntilChanged()
+            }.filterNotNull()
+                .distinctUntilChanged()
                 .collect { currentOnEvent(it) }
         } finally {
             currentOnEvent(ChatEvent.MessagesVisible(emptySet()))
@@ -143,14 +149,17 @@ internal val ChatItem.messageIds: List<Long>
  * text is on screen. A card taller than the viewport (a large font in landscape) counts once it fills it. Read from
  * the layout, outside the items (`docs/PERFORMANCE.md` §4); while no card is among the items, a frame only checks that.
  * The cards are gathered by key when the items change, so a frame of a scroll only looks up the entries it shows.
+ * None counts while [held], as the message menu covers the list.
  */
 @Composable
 internal fun ReportSponsoredViews(
     items: ImmutableList<ChatItem>,
     listState: LazyListState,
+    held: () -> Boolean,
     onEvent: (ChatEvent) -> Unit,
 ) {
     val currentItems by rememberUpdatedState(items)
+    val currentHeld by rememberUpdatedState(held)
     val currentOnEvent by rememberUpdatedState(onEvent)
     LaunchedEffect(listState) {
         // The ids of the cards by key, for the items they were gathered from; read in the flow's block only.
@@ -162,10 +171,13 @@ internal fun ReportSponsoredViews(
                 gatheredFrom = items
                 cards = items.sponsoredCardIds()
             }
-            if (cards.isEmpty()) return@snapshotFlow emptySet()
-            val layout = listState.layoutInfo
-            layout.visibleItemsInfo.viewedCards(cards, layout.viewport)
-        }.distinctUntilChanged()
+            when {
+                cards.isEmpty() -> emptySet()
+                currentHeld() -> null
+                else -> listState.layoutInfo.run { visibleItemsInfo.viewedCards(cards, viewport) }
+            }
+        }.filterNotNull()
+            .distinctUntilChanged()
             .collect { ids -> ids.forEach { currentOnEvent(SponsoredEvent.Viewed(it)) } }
     }
 }
@@ -207,7 +219,8 @@ private fun List<ChatItem>.sponsoredCardIds(): Map<Any, Long> =
  *
  * [newestKey] is the first entry's, [newestMessageKey] the newest message's ([newestMessageKey]): they differ while a
  * sponsored message is pinned below every message, where a new message arrives above it. The list follows either: a
- * new message, and a sponsored message placed below the newest one.
+ * new message, and a sponsored message placed below the newest one. While [held], as the message menu covers the list,
+ * it follows nothing: the page stays where it is under the menu, and after it.
  */
 @Composable
 internal fun FollowNewestMessage(
@@ -215,6 +228,7 @@ internal fun FollowNewestMessage(
     newestMessageKey: Any?,
     reachedEnd: Boolean,
     listState: LazyListState,
+    held: () -> Boolean,
 ) {
     val shown = remember { ShownNewest(newestKey, newestMessageKey, reachedEnd) }
     SideEffect {
@@ -225,7 +239,8 @@ internal fun FollowNewestMessage(
         shown.messageKey = newestMessageKey
         shown.reachedEnd = reachedEnd
         val changed = newestKey != previousKey || newestMessageKey != previousMessageKey
-        if (!changed || !previousReachedEnd || !reachedEnd) return@SideEffect
+        val follows = previousReachedEnd && reachedEnd && !held()
+        if (!changed || !follows) return@SideEffect
         // Entries may have come with it (a date separator), so the previous newest ones are looked up by key, in the
         // layout the list last measured, the one on screen.
         val visible = listState.layoutInfo.visibleItemsInfo

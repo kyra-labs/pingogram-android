@@ -44,6 +44,7 @@ import kotlin.math.abs
  */
 @Stable
 internal class LiftedWindow(
+    private val row: LiftedRow?,
     val progress: () -> Float,
 ) : ScrollableState {
     private val scrolling = ScrollableState(::scrollBy)
@@ -60,6 +61,9 @@ internal class LiftedWindow(
 
     /** How far the user scrolled the message from where it was lifted, in pixels toward its end. */
     val scrolled: Float get() = tall?.let { offset.coerceIn(it.scrollStart, it.scrollEnd) } ?: 0f
+
+    /** How far down the message's [row] in the list is from where it was lifted. */
+    val rowMoved: Int get() = row?.moved() ?: 0
 
     /** Whether the message is no longer where it was lifted. */
     val isScrolled: Boolean get() = abs(scrolled) >= 1f

@@ -65,7 +65,7 @@ internal fun PinnedPageList(
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
     if (!state.reachedOldest && items.isNotEmpty()) LoadOlderNearTop(listState, onEvent)
     LazyColumn(
-        modifier = Modifier.fillMaxSize().liftViewport(resources.lift, contentPadding),
+        modifier = Modifier.fillMaxSize().liftViewport(resources.lift, listState, contentPadding),
         state = listState,
         contentPadding = listPadding,
         // From the bottom up: the first item, the newest pin, sits at the bottom, where the list opens.

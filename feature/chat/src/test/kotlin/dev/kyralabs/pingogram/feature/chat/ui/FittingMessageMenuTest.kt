@@ -7,6 +7,8 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.kyralabs.pingogram.feature.chat.ui.TallMessages.withNewest
+import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,6 +51,23 @@ class FittingMessageMenuTest {
         assertTrue("Up from $from to $to", to < from)
         assertEquals(motion.defaultSpatialSpec<Float>().way(from, to, opening.size), opening.distinct())
         assertEquals(motion.fastSpatialSpec<Float>().way(to, from, closing.size), closing.distinct())
+    }
+
+    @Test
+    fun `it goes back to where its row is by then`() {
+        robot.setScreen(TallMessages.shortPost)
+        val row = robot.rowTop()
+        robot.hold(robot.rowBounds().center.y)
+        val lifted = robot.frames().first().text!!
+
+        // Where the chat is shorter than the screen, a message that arrives pushes the others up.
+        robot.update { it.withNewest(ChatPreviewData.bubble(id = 41, "Hello", time = "9:31 AM")) }
+        robot.frames()
+        assertTrue("Pushed up", robot.rowTop() < row)
+        robot.tapBeside()
+        val closing = robot.frames().mapNotNull { it.text }
+
+        assertEquals(lifted + robot.rowTop() - row, closing.last(), 1f)
     }
 
     /** The places on this spec's way from [start] to [end] in as many as [frames], in whole pixels. */

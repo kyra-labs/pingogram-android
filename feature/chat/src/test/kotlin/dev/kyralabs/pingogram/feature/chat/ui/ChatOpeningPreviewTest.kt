@@ -207,8 +207,14 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
         divider.assertDoesNotExist()
     }
 
-    /** With the newest messages shown, [touch] keeps the list there; the older pages then lead to the divider. */
-    private fun assertStaysAfter(touch: (ChatViewModel) -> Unit) {
+    /**
+     * With the newest messages shown, [touch] keeps the list there as the older pages come, which would lead to the
+     * divider, and what it shows is read, after [uncover] where the touch covers it.
+     */
+    private fun assertStaysAfter(
+        uncover: () -> Unit = {},
+        touch: (ChatViewModel) -> Unit,
+    ) {
         val viewModel = open()
         wait(3.seconds)
 
@@ -219,6 +225,7 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
         answer()
 
         assertEquals(before, text(NEWEST).getBoundsInRoot())
+        uncover()
         assertTrue("Viewed: $viewed", NEWEST in viewed)
         assertTrue("The older pages have loaded", viewModel.ids.min() < onDevice.first)
     }
@@ -337,8 +344,14 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
     fun `a tap on the list keeps it`() = assertStaysAfter { list.performTouchInput { click(center) } }
 
     @Test
-    fun `a long press, which selects, keeps the list`() =
-        assertStaysAfter { text(NEWEST - 2).performTouchInput { longClick() } }
+    fun `a long press keeps the list, which reads nothing under the menu it opens`() =
+        assertStaysAfter(uncover = ::closeMenu) { text(NEWEST - 2).performTouchInput { longClick() } }
+
+    private fun closeMenu() {
+        assertEquals(emptyList<Long>(), viewed)
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        settle()
+    }
 
     @Test
     fun `scrolling keeps the list`() =

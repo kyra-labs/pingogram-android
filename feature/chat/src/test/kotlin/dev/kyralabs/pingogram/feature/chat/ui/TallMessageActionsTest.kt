@@ -201,7 +201,10 @@ class TallMessageActionsTest {
         val anchor = checkNotNull(robot.lift.anchor)
         assertNull(anchor.pressedAt)
         val moved = robot.copy()!!.top() - (anchor.bounds.top + BUBBLE_PADDING)
-        val middle = anchor.viewport!!.center.y + moved
+        val middle =
+            anchor.row!!
+                .viewport()!!
+                .center.y + moved
         val room = bounds(LIFTED_MESSAGE_TAG)
         assertTrue("$middle in $room", middle in room.top + LINE - BUBBLE_PADDING..room.bottom - LINE + BUBBLE_PADDING)
     }
@@ -214,7 +217,10 @@ class TallMessageActionsTest {
         composeRule.onRoot().performTouchInput { longClick(Offset(centerX, HELD)) }
         composeRule.waitForIdle()
 
-        val viewport = robot.lift.anchor?.viewport!!
+        val viewport =
+            robot.lift.anchor
+                ?.row
+                ?.viewport()!!
         assertEquals(bounds(TOP_BARS_TEST_TAG).bottom, viewport.top, 1f)
         val list = bounds(MESSAGE_LIST_TEST_TAG)
         assertTrue("$viewport ends above the composer in $list", viewport.bottom < list.bottom - 48f)
