@@ -75,6 +75,9 @@ abstract class MediaFlightSceneTest {
     /** How much of its brightness the bubble takes from its picture; 0 as in light theme. */
     protected var bubbleDim = 0f
 
+    /** Which picture on the screen the bubble is: a message's media, or a profile's. */
+    protected var bubblePlace = MediaFlightPlace.Message
+
     /** The bubble's corners. */
     protected var bubbleShape = RoundedCornerShape(0)
 
@@ -177,7 +180,7 @@ abstract class MediaFlightSceneTest {
             Modifier
                 .offset { IntOffset(BUBBLE.left.toInt(), BUBBLE.top.toInt()) }
                 .size(BUBBLE.width.toInt().dp(), BUBBLE.height.toInt().dp())
-                .mediaOrigin(MESSAGE, bubbleShape)
+                .mediaOrigin(MESSAGE, bubbleShape, bubblePlace)
                 .background(BUBBLE_OWN),
         ) {
             Box(
@@ -291,7 +294,7 @@ abstract class MediaFlightSceneTest {
 
     /** Departs from the bubble, in the caller's frame. */
     protected fun depart(id: Long = MESSAGE): Boolean =
-        composeRule.runOnIdle { flight.depart(MediaFlightKey(bubbleChat, id)) }
+        composeRule.runOnIdle { flight.depart(MediaFlightKey(bubbleChat, id, bubblePlace)) }
 
     /** One frame on, and what it drew. */
     protected fun step(): PixelMap {

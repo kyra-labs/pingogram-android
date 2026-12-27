@@ -37,25 +37,28 @@ import kotlin.math.max
  * flight needs them, for its bounds in the window as they are then, its corners ([shape]) and the picture it is
  * drawing (what is marked with [mediaOriginPicture] inside it). While that message's media is away
  * ([MediaFlight.away]) and has not landed, the media is not drawn here, checked in the draw phase. Without a flight in
- * the composition it does nothing.
+ * the composition it does nothing. For a profile picture, [place] says where it is and [messageId] is the photo's id.
  */
 fun Modifier.mediaOrigin(
     messageId: Long,
     shape: CornerBasedShape,
-): Modifier = this then MediaOriginElement(messageId, shape)
+    place: MediaFlightPlace = MediaFlightPlace.Message,
+): Modifier = this then MediaOriginElement(messageId, shape, place)
 
 private data class MediaOriginElement(
     val messageId: Long,
     val shape: CornerBasedShape,
+    val place: MediaFlightPlace,
 ) : ModifierNodeElement<MediaOriginNode>() {
-    override fun create() = MediaOriginNode(messageId, shape)
+    override fun create() = MediaOriginNode(messageId, shape, place)
 
-    override fun update(node: MediaOriginNode) = node.update(messageId, shape)
+    override fun update(node: MediaOriginNode) = node.update(messageId, shape, place)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "mediaOrigin"
         properties["messageId"] = messageId
         properties["shape"] = shape
+        properties["place"] = place
     }
 }
 
@@ -63,6 +66,7 @@ private data class MediaOriginElement(
 internal class MediaOriginNode(
     var messageId: Long,
     private var shape: CornerBasedShape,
+    place: MediaFlightPlace = MediaFlightPlace.Message,
 ) : DelegatingNode(),
     DrawModifierNode,
     LayoutAwareModifierNode,
@@ -75,8 +79,8 @@ internal class MediaOriginNode(
     private var flight: MediaFlight? = null
     private var coordinates: LayoutCoordinates? = null
 
-    /** The chat and message this media is published under; the chat is known once the node is placed. */
-    var key = MediaFlightKey(0L, messageId)
+    /** What this media is published under; the chat is known once the node is placed. */
+    var key = MediaFlightKey(0L, messageId, place)
         private set
     private var end: MediaFlightEnd? = null
     private var endAt = Offset.Unspecified
@@ -120,10 +124,11 @@ internal class MediaOriginNode(
     fun update(
         messageId: Long,
         shape: CornerBasedShape,
+        place: MediaFlightPlace,
     ) {
-        if (messageId != this.messageId) {
+        if (messageId != this.messageId || place != key.place) {
             this.messageId = messageId
-            publishAs(MediaFlightKey(key.chatId, messageId), flight)
+            publishAs(MediaFlightKey(key.chatId, messageId, place), flight)
         }
         this.shape = shape
     }
@@ -134,7 +139,7 @@ internal class MediaOriginNode(
         val current = currentValueOf(LocalMediaFlight)
         val chatId = currentValueOf(LocalMediaFlightChat)
         if (current !== flight || chatId != key.chatId) {
-            publishAs(if (chatId == key.chatId) key else MediaFlightKey(chatId, messageId), current)
+            publishAs(if (chatId == key.chatId) key else key.copy(chatId = chatId), current)
         }
     }
 

@@ -2,12 +2,14 @@ package dev.kyralabs.pingogram.core.ui.transition
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.CancellationException
@@ -56,6 +58,9 @@ data class MediaFlightSpecs(
 class MediaFlight {
     private val progress = Animatable(0f)
     private val scrimAlpha = Animatable(0f)
+
+    /** How far a throw across the way home has swung a profile picture out of it; none for a message's media. */
+    private val bow = Animatable(Offset.Zero, Offset.VectorConverter)
     private var bubble: () -> MediaFlightEnd? = { null }
     private var viewer: () -> MediaFlightEnd? = { null }
 
@@ -68,7 +73,9 @@ class MediaFlight {
     internal val viewports = SharedMediaViewports()
 
     /** The message area this flight passes under the edges of; null for a profile picture, which is in none. */
-    internal val viewport: Rect? get() = if (away?.place?.isProfile == true) null else viewports.window
+    internal val viewport: Rect? get() = if (carriesProfile) null else viewports.window
+
+    private val carriesProfile: Boolean get() = away?.place?.isProfile == true
 
     /** What starts and ends this flight's runs, while a host shows it. */
     internal var driver: MediaFlightDriver? = null
@@ -96,11 +103,18 @@ class MediaFlight {
     var hold by mutableStateOf(MediaFlightHold.None)
 
     /**
-     * Whether a closing media has reached its bubble: from then the bubble draws its own media again under the
-     * flight, so the spring's overshoot uncovers the same picture.
+     * Whether a closing media has reached its bubble once: from then the bubble's own picture flies ([still]) and the
+     * viewer's page draws nothing more, until the flight rests or opens again.
      */
-    var landed by mutableStateOf(false)
+    internal var reached by mutableStateOf(false)
         private set
+
+    /**
+     * Whether the bubble draws its own media again, under the flight: from when a closing media has [reached] it, so
+     * the spring's overshoot uncovers the same picture. Never for a profile picture, which would show double as it
+     * bounces: its place stays empty until the flight rests.
+     */
+    val landed: Boolean get() = reached && !carriesProfile
 
     /** The scrim's alpha: the flight's own, less what the finger's [hold] takes of it. */
     val scrim: Float get() = scrimAlpha.value * hold.scrim
@@ -167,13 +181,17 @@ class MediaFlight {
         val fromRest = fromBubble || phase == MediaFlightPhase.Idle
         this.bubble = bubble
         this.viewer = viewer
-        landed = false
+        reached = false
         hold = MediaFlightHold.None
         phase = MediaFlightPhase.Opening
         untilInterrupted(run) {
-            if (fromRest) progress.snapTo(0f)
+            if (fromRest) {
+                progress.snapTo(0f)
+                bow.snapTo(Offset.Zero)
+            }
             coroutineScope {
                 launch { scrimAlpha.animateTo(1f, specs.scrimIn) }
+                swing(bow, specs.spatial, bow.velocity)
                 val travel = travel
                 if (travel == null) {
                     progress.snapTo(1f)
@@ -194,8 +212,9 @@ class MediaFlight {
      * Flies back to the bubble, from where the finger holds the photo, and returns [MediaFlightPhase.Idle]. It starts
      * at the speed the flight has, so a close that interrupts an opening turns round without a jolt, plus the
      * velocity the finger let go at, up to what the spring takes without flying past the bubble ([maxThrow]), and
-     * [initialVelocity] (in progress per second). Without a bubble to land on only the scrim fades out. A flight that
-     * is not open has nothing to close; interrupted by an [open], it leaves the flight to that opening.
+     * [initialVelocity] (in progress per second). A profile picture also takes the velocity across its way home, in a
+     * bow ([thrownHome]). Without a bubble to land on only the scrim fades out. A flight that is not open has nothing
+     * to close; interrupted by an [open], it leaves the flight to that opening.
      */
     suspend fun close(
         specs: MediaFlightSpecs,
@@ -212,15 +231,26 @@ class MediaFlight {
                 if (from == null || to == null) {
                     // Nothing flies: an opening that interrupts this fade leaves from the bubble.
                     progress.snapTo(0f)
+                    bow.snapTo(Offset.Zero)
                 } else {
                     val spring = mediaFlightSpec(specs.spatial, mediaFlightTravel(from, to))
-                    val thrown = hold.thrownTowards(from, to).coerceAtLeast(-maxThrow(spring))
-                    val velocity = progress.velocity + initialVelocity + thrown
-                    progress.animateTo(0f, spring, velocity) {
-                        if (value <= 0f && !landed) {
+                    val thrown =
+                        if (carriesProfile) {
+                            hold
+                                .thrownHome(
+                                    from,
+                                    to,
+                                    spring,
+                                ).also { swing(bow, spring, bow.velocity + it.bow) }
+                                .progress
+                        } else {
+                            hold.thrownTowards(from, to).coerceAtLeast(-maxThrow(spring))
+                        }
+                    progress.animateTo(0f, spring, progress.velocity + initialVelocity + thrown) {
+                        if (value <= 0f && !reached) {
                             // From here the bubble's very picture flies, where it has one: the flight's last frames
-                            // and the bubble, which draws its own again, are the same pixels.
-                            landed = true
+                            // and the bubble, which draws its own again now or at rest, are the same pixels.
+                            reached = true
                             away?.let(::originPicture)?.let { still = it }
                         }
                     }
@@ -249,10 +279,11 @@ class MediaFlight {
     /** At rest at the bubble with no scrim and no still: idle. */
     internal suspend fun rest() {
         progress.snapTo(0f)
+        bow.snapTo(Offset.Zero)
         scrimAlpha.snapTo(0f)
         phase = MediaFlightPhase.Idle
         hold = MediaFlightHold.None
-        landed = false
+        reached = false
         still = null
     }
 
@@ -273,7 +304,11 @@ class MediaFlight {
         val from = bubble()
         val to = viewer()
         val flying = phase != MediaFlightPhase.Idle && from != null && to != null
-        if (flying) into.set(from, to.held(hold), progress.value)
+        if (flying) {
+            val held = to.held(hold)
+            val least = if (carriesProfile) leastSizeProgress(from, held) else Float.NEGATIVE_INFINITY
+            into.set(from, held, progress.value, least, bow.value)
+        }
         return flying
     }
 
