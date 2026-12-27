@@ -14,7 +14,6 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -235,7 +234,7 @@ abstract class ChatPaneHarness {
     protected fun shows(matcher: SemanticsMatcher) = composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
     /** The row of the chat or topic [name]. */
-    protected fun rowOf(name: String) = hasContentDescription(name, substring = true) and hasClickAction()
+    protected fun rowOf(name: String) = hasContentDescription(name, substring = true) and isListRow()
 
     /** The older message of [chat], which shows only in its conversation. */
     protected fun messageOf(chat: Long) =

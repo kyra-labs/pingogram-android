@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
+import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -422,6 +423,20 @@ class ChatScreenTest {
         }
 
         assertEquals(listOf(ChatEvent.ToggleTime(1)), events.filterIsInstance<ChatEvent.ToggleTime>())
+    }
+
+    @Test
+    fun `a screen reader's activation of a message opens its actions`() {
+        setScreen(groupChat())
+
+        val message = composeRule.onNodeWithContentDescription(FIRST_OF_GROUP, substring = true).fetchSemanticsNode()
+        val click = message.config[SemanticsActions.OnClick]
+        assertEquals(string(R.string.message_actions_open), click.label)
+        composeRule.runOnIdle { click.action?.invoke() }
+
+        val opened = events.filterIsInstance<ChatEvent.ShowMessageActions>()
+        assertEquals(listOf(ChatEvent.ShowMessageActions(1)), opened)
+        composeRule.assertAccessible()
     }
 
     @Test

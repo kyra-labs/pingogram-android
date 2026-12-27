@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -453,7 +452,7 @@ abstract class MediaViewerTransitionScaffold {
                 .getOrNull(SemanticsProperties.ContentDescription)
                 ?.firstOrNull()
                 ?.startsWith(ADA_TITLE) == true
-        } and hasClickAction()
+        } and isListRow()
 
     protected fun string(
         @StringRes id: Int,

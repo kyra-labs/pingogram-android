@@ -536,6 +536,8 @@
     <!-- Message actions (the sheet a long press opens) -->
     <!-- What a long press on a message does, for screen readers; also their action that opens the sheet. -->
     <string name="message_actions">Message actions</string>
+    <!-- What activating a message does, spoken by screen readers ("double-tap to open message actions"). -->
+    <string name="message_actions_open">open message actions</string>
     <!-- At the top of a message's actions: when it was sent. First its day ("Today", "Yesterday", "Monday, March 17" or
          "March 17, 2024"), then the time ("9:15 AM"). -->
     <string name="message_actions_sent_at">%1$s at %2$s</string>
@@ -673,7 +675,8 @@
     <!-- Screen readers: opens every reaction of a message, as its "+N" badge does. -->
     <string name="message_reactions_all">All reactions</string>
     <!-- Screen readers: opens a list of every button of a message that has more than their actions menu holds; also the
-         list's title. The buttons are a bot's, a poll's answers, a checklist's tasks and the like. -->
+         list's title. The buttons are a bot's, a poll's answers, a checklist's tasks, the links of its text and the
+         like. -->
     <string name="message_all_buttons">All buttons</string>
     <!-- The title of the reactions picker in the message actions sheet. -->
     <string name="reaction_picker_title">Reactions</string>

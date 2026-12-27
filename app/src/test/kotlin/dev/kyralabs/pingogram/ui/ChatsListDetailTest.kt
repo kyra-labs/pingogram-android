@@ -26,7 +26,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -214,7 +213,7 @@ class ChatsListDetailTest {
         message(ADA).assertIsDisplayed()
         // Back leaves selection mode first, and only that.
         pressBack()
-        awaitNode(hasContentDescription(GRACE_TITLE, substring = true) and hasClickAction() and isChecked().not())
+        awaitNode(hasContentDescription(GRACE_TITLE, substring = true) and isListRow() and isChecked().not())
         message(ADA).assertIsDisplayed()
         row(ADA_TITLE).assertIsSelected()
         assertEquals(listOf("+$ADA"), ChatsScript.openAndClose(tdlib))
@@ -807,18 +806,18 @@ class ChatsListDetailTest {
 
     /** A chat's row, named by its description, which starts with the title; the conversation's title is text. */
     private fun row(title: String): SemanticsNodeInteraction =
-        composeRule.onNode(hasContentDescription(title, substring = true) and hasClickAction())
+        composeRule.onNode(hasContentDescription(title, substring = true) and isListRow())
 
     /** An older message of [chatId]'s conversation, which its row never shows. */
     private fun message(chatId: Long): SemanticsNodeInteraction =
         composeRule.onNode(hasContentDescription(ChatsScript.olderMessage.getValue(chatId), substring = true))
 
-    private fun awaitRow(title: String) = awaitNode(hasContentDescription(title, substring = true) and hasClickAction())
+    private fun awaitRow(title: String) = awaitNode(hasContentDescription(title, substring = true) and isListRow())
 
     private fun awaitNoRow(title: String) =
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             composeRule
-                .onAllNodes(hasContentDescription(title, substring = true) and hasClickAction())
+                .onAllNodes(hasContentDescription(title, substring = true) and isListRow())
                 .fetchSemanticsNodes()
                 .isEmpty()
         }

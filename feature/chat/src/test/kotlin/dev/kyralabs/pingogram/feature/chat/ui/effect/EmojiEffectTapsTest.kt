@@ -21,7 +21,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectScreen.Companion
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectScreen.Companion.emoji
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -217,7 +216,7 @@ class EmojiEffectTapsTest {
 
         assertEquals(emptyList<Pair<Long, Long>>(), screen.effects.tapped)
         assertEquals(1, screen.doubleTaps.size)
-        assertNull(playEffectLabel())
+        assertEquals(string(R.string.message_actions_open), clickLabel())
     }
 
     @Test
@@ -238,16 +237,15 @@ class EmojiEffectTapsTest {
         screen.effects.answer = { WITH_EFFECT }
         screen.show()
 
-        assertEquals(
-            RuntimeEnvironment.getApplication().getString(R.string.message_action_play_effect),
-            playEffectLabel(),
-        )
+        assertEquals(string(R.string.message_action_play_effect), clickLabel())
         composeRule.assertAccessible()
         screen.row(NEWEST).performSemanticsAction(SemanticsActions.OnClick)
         screen.drawUntil { started == 1 }
     }
 
-    private fun playEffectLabel(): String? =
+    private fun string(id: Int): String = RuntimeEnvironment.getApplication().getString(id)
+
+    private fun clickLabel(): String? =
         screen
             .row(NEWEST)
             .fetchSemanticsNode()
