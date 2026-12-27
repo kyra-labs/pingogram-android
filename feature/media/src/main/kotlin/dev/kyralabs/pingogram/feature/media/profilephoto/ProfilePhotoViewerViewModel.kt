@@ -222,7 +222,8 @@ class ProfilePhotoViewerViewModel internal constructor(
     ): MediaViewerUiState =
         when {
             pages.currentIndex >= 0 -> {
-                MediaViewerUiState.Content(mapper.map(pages.photos, name), pages.currentIndex, pages.count)
+                val items = mapper.map(pages.photos, name)
+                MediaViewerUiState.Content(items, pages.currentIndex, pages.count, isProfile = true)
             }
 
             pages.error != null -> {

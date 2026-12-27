@@ -194,17 +194,26 @@ internal fun MediaViewerScreen(
 
 /**
  * The toolbar of actions on the current item of [content] ([ViewerToolbar]), with its full file's state for a Share,
- * Save or Copy that waits for it; Copy for photos only, the speed for videos only.
+ * Save or Copy that waits for it; Copy for photos only, the speed for videos only. Null for a profile photo that may
+ * not leave Telegram: nothing can be done with it.
  */
 private fun actionsOf(
     content: MediaViewerUiState.Content,
     onEvent: (MediaViewerEvent) -> Unit,
-): @Composable () -> Unit {
+): (@Composable () -> Unit)? {
+    if (content.isProfile && !content.actions.canSave) return null
     val media = content.current.media
     val file = ItemFile(media.fileId, content.files[media.fileId])
     val speed = content.actions.speed.takeIf { media is ViewerMedia.Clip }
     return {
-        ViewerToolbar(content.actions, photoFileId = (media as? ViewerMedia.Image)?.fileId, file, speed, onEvent)
+        ViewerToolbar(
+            content.actions,
+            photoFileId = (media as? ViewerMedia.Image)?.fileId,
+            file,
+            speed,
+            onEvent,
+            hasMenu = !content.isProfile,
+        )
     }
 }
 
@@ -586,7 +595,7 @@ private fun pageDescription(
             resources.getString(R.string.media_spoiler).takeIf { item.isHidden },
             position?.let { positionText(resources, it) },
             item.sender.resolve(resources),
-            item.date,
+            item.date.takeIf { it.isNotEmpty() },
             item.caption.text.takeIf { it.isNotEmpty() && !item.isHidden },
         )
     return parts.reduce { joined, part -> resources.getString(R.string.media_description_part, joined, part) }
