@@ -174,6 +174,16 @@ class ProfilePhotoPullTest {
     }
 
     @Test
+    fun `a photo whose place is not on the screen keeps its corners`() {
+        val (flight, state) = flown(MediaFlightPlace.ProfileHeader)
+
+        state.onPulled(touch, Offset(0f, 0.2f * HEIGHT), HEIGHT)
+
+        assertTrue(pull.roundness(MediaFlightPlace.ProfileHeader) > 0f)
+        assertEquals(0f, flight.hold.roundness)
+    }
+
+    @Test
     fun `without a flight nothing is held, and the content has the pull`() {
         val state = DismissState().also { it.photoPull = pull }
 

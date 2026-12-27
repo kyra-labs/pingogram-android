@@ -42,7 +42,8 @@ sealed interface MediaViewerUiState {
      *   ([ViewerMedia.fileId]) and a photo's other sizes; a file TDLib has not reported yet is missing.
      * @property playback the video or GIF in the player; null when none is.
      * @property actions what the toolbar offers for the current item: Share, Save, Delete, and in its menu Copy.
-     * @property isProfile the items are a user's profile photos, newest first: no messages, so the toolbar has no menu.
+     * @property homes the items are a user's profile photos, newest first, and where each goes as the viewer closes;
+     *   null for a chat's media.
      */
     data class Content(
         val items: ImmutableList<MediaItem>,
@@ -51,9 +52,12 @@ sealed interface MediaViewerUiState {
         val files: ImmutableMap<Int, FileState> = persistentMapOf(),
         val playback: VideoPlayback? = null,
         val actions: MediaActions = MediaActions(),
-        val isProfile: Boolean = false,
+        val homes: ProfilePhotoHomes? = null,
     ) : MediaViewerUiState {
         val current: MediaItem get() = items[currentIndex]
+
+        /** A user's profile photos: no messages, so the toolbar has no menu. */
+        val isProfile: Boolean get() = homes != null
     }
 }
 

@@ -85,6 +85,7 @@ abstract class MediaViewerFlightScene {
     protected fun showOverlay(
         place: MediaFlightPlace = MediaFlightPlace.Message,
         shape: CornerBasedShape = RoundedCornerShape(BUBBLE_CORNER.dp),
+        themeMode: ThemeMode = ThemeMode.Dark,
         viewer: @Composable () -> Unit = {
             MediaViewerScreen(
                 state = MediaPreviewData.photo,
@@ -105,7 +106,7 @@ abstract class MediaViewerFlightScene {
                 // The viewer's screen composed whole in its first slice: the same frames on every machine.
                 LocalOverlaySlices provides WholeSlices,
             ) {
-                PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
+                PingogramTheme(themeMode = themeMode, dynamicColor = false) {
                     PreviewImages {
                         val controller = rememberNavController().also { navController = it }
                         val overlays = rememberOverlayNavigator(controller)
@@ -126,6 +127,7 @@ abstract class MediaViewerFlightScene {
                                         ) {
                                             Box(Modifier.fillMaxSize().mediaOriginPicture { bubble })
                                         }
+                                        if (place.isProfile) CarouselPhoto(bubble)
                                     }
                                 }
                                 overlay<MediaViewerRoute>(
@@ -145,6 +147,19 @@ abstract class MediaViewerFlightScene {
         }
         composeRule.waitForIdle()
         composeRule.mainClock.autoAdvance = false
+    }
+
+    /** The place of the photo after [MESSAGE]'s in the profile's carousel. */
+    @Composable
+    private fun CarouselPhoto(picture: ImageBitmap) {
+        Box(
+            Modifier
+                .offset(BUBBLE_OFFSET.dp, (2 * BUBBLE_OFFSET + BUBBLE_SIZE).dp)
+                .size(BUBBLE_SIZE.dp)
+                .mediaOrigin(MESSAGE + 1, RoundedCornerShape(BUBBLE_CORNER.dp), MediaFlightPlace.ProfileCarousel),
+        ) {
+            Box(Modifier.fillMaxSize().mediaOriginPicture { picture })
+        }
     }
 
     protected fun openViewer() {
