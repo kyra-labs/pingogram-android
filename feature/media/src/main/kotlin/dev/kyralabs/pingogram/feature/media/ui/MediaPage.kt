@@ -117,7 +117,9 @@ internal fun MediaPage(
     onDragOut: (() -> Boolean)? = null,
     leaving: State<Boolean>? = null,
 ) {
-    val media = item.media
+    // A picture sent as a file without a thumbnail has its shape only once its file was read.
+    val shown = rememberShapedItem(item, files)
+    val media = shown.media
     val surface = rememberPageSurface(playback, leaving)
     val zoomState = zoom?.takeIf { media is ViewerMedia.Image && !item.isHidden }
     val playing = playback?.isPlaying == true && media is ViewerMedia.Clip
@@ -134,6 +136,8 @@ internal fun MediaPage(
         val fittedDp = with(LocalDensity.current) { DpSize(fitted.width.toDp(), fitted.height.toDp()) }
         if (zoomState != null) SideEffect { zoomState.bounds = bounds }
         val zoomed by remember(zoomState) { derivedStateOf { zoomState?.isZoomed == true } }
+        // Zoomed in, the part in view is decoded from the file.
+        val regions = rememberPageRegions(media, files, zoomState, surface, bounds)
         Box(
             Modifier
                 .align(Alignment.Center)
@@ -141,7 +145,9 @@ internal fun MediaPage(
                 .arrivingFromBubble(item.messageId, shares = sharesBounds && !zoomed)
                 .zoomedBy(zoomState, LocalMediaFlight.current, item.messageId),
         ) {
-            MediaLayers(item, files, surface, videoSurface, zoomed)
+            // Where the file gives regions, a low-RAM phone decodes no larger copy of the whole picture as well.
+            MediaLayers(shown, files, surface, videoSurface, regions.sharpensWhole(zoomed))
+            RegionLayer(regions, bounds)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
         // What is shown over the media comes and goes with the flight's scrim, as the bars do.
@@ -329,6 +335,8 @@ private fun BoxScope.PhotoLayers(
     // reported), stays.
     val fullBegun by remember(full) { derivedStateOf { full.value > 0f } }
     if (awaitsPictureSize(media, files) && !fullCached && !fullBegun) return
+    // Without a shape (no thumbnail, and the file not read yet or unreadable) there is no size to decode at.
+    if (!media.hasShape) return
     val window = LocalWindowInfo.current.containerSize
     if (LocalLowRamDevice.current) {
         LowRamFullSize(media, window, full, zoomed)

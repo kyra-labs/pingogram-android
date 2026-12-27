@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.media.ui.zoom
 
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.IntSize
 import androidx.exifinterface.media.ExifInterface
@@ -11,6 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.math.abs
 
 /**
  * The real size of picture files on the device, as they show: read from the file's header only, turned as its EXIF
@@ -24,6 +26,8 @@ internal class PictureSizes(
 ) {
     private val sizes = LruCache<Pair<Int, String>, IntSize>(KEPT_SIZES)
     private val reading = Mutex()
+    private val decoded = LruCache<Int, IntSize>(KEPT_SIZES)
+    private val otherShapes = mutableStateMapOf<Int, IntSize>()
 
     /** The size of file [fileId] at [path] if it was read before. */
     fun known(
@@ -39,12 +43,49 @@ internal class PictureSizes(
         known(fileId, path) ?: reading.withLock {
             known(fileId, path) ?: withContext(dispatcher) { read(path) }.also {
                 if (it != IntSize.Zero) sizes.put(fileId to path, it)
+                decoded.get(fileId)?.let { shown -> compare(fileId, it, shown) }
             }
         }
+
+    /** The image loader decoded file [fileId]'s picture at [size], turned as this phone's decoder turns it. */
+    fun decoded(
+        fileId: Int,
+        size: IntSize,
+    ) {
+        decoded.put(fileId, size)
+        val read =
+            sizes
+                .snapshot()
+                .entries
+                .firstOrNull { it.key.first == fileId }
+                ?.value
+        if (read != null) compare(fileId, read, size)
+    }
+
+    /**
+     * The shape file [fileId]'s picture shows in where that is another than the size read from it: this phone's
+     * decoder turns it otherwise (a newer PNG decoder turns by EXIF, the older one does not). Its page then fits
+     * the picture as it shows and decodes no regions, which would be turned as the size was. Null where they agree.
+     */
+    fun shapeAtRest(fileId: Int): IntSize? = otherShapes[fileId]
+
+    private fun compare(
+        fileId: Int,
+        read: IntSize,
+        shown: IntSize,
+    ) {
+        val across = read.width.toLong() * shown.height
+        val along = read.height.toLong() * shown.width
+        val same = read == IntSize.Zero || abs(across - along) <= maxOf(across, along) * SHAPE_TOLERANCE
+        if (same) otherShapes.remove(fileId) else otherShapes[fileId] = shown
+    }
 
     private companion object {
         /** More than the pages a viewer holds at once; a size is two numbers. */
         const val KEPT_SIZES = 64
+
+        /** How far two sizes' shapes may differ and count as one: a picture decoded smaller has rounded sides. */
+        const val SHAPE_TOLERANCE = 0.05f
     }
 }
 

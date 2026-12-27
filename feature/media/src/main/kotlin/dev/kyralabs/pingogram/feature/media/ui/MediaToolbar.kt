@@ -53,7 +53,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   Telegram, "Copy" and "Make a sticker" (boards 14a, 14b), and for a video "Speed" ([speed], whose item opens the
  *   speeds in the menu's place); then, in a group of its own in `error`, "Delete" where
  *   TDLib allows it ([MediaActions.canDelete]), which asks first (owner decision 2026-11-15, board 25: deleting is
- *   destructive and rare, so it leaves the toolbar).
+ *   destructive and rare, so it leaves the toolbar). Not for a profile photo ([hasMenu]), which is no message.
  *
  * The button whose action waits for the item's file (More for Copy) shows the download's progress ([file], a
  * determinate wavy indicator) instead of its icon, or a loading indicator while the file is copied into the gallery;
@@ -67,6 +67,7 @@ internal fun ViewerToolbar(
     speed: Float?,
     onEvent: (MediaViewerEvent) -> Unit,
     modifier: Modifier = Modifier,
+    hasMenu: Boolean = true,
 ) {
     val idle = actions.pending == null
     HorizontalFloatingToolbar(
@@ -99,15 +100,17 @@ internal fun ViewerToolbar(
                 file = file,
             )
         }
-        MoreMenu(
-            photoFileId = photoFileId?.takeIf { actions.canSave },
-            canDelete = actions.canDelete,
-            speed = speed,
-            copyEnabled = idle,
-            copyPending = Pending(actions.pending == MediaAction.Copy, stringResource(R.string.media_copy_pending)),
-            file = file,
-            onEvent = onEvent,
-        )
+        if (hasMenu) {
+            MoreMenu(
+                photoFileId = photoFileId?.takeIf { actions.canSave },
+                canDelete = actions.canDelete,
+                speed = speed,
+                copyEnabled = idle,
+                copyPending = Pending(actions.pending == MediaAction.Copy, stringResource(R.string.media_copy_pending)),
+                file = file,
+                onEvent = onEvent,
+            )
+        }
     }
 }
 
