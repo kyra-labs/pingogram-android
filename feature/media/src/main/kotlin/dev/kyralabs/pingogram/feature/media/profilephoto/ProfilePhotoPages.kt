@@ -86,14 +86,7 @@ internal data class ProfilePhotoPages(
         }
     }
 
-    private fun at(photo: UserProfilePhoto?): ProfilePhotoPages =
-        if (photo ==
-            null
-        ) {
-            this
-        } else {
-            copy(currentId = photo.id)
-        }
+    private fun at(photo: UserProfilePhoto?): ProfilePhotoPages = photo?.let { copy(currentId = it.id) } ?: this
 
     private fun neighbourIn(next: ProfilePhotoPages): UserProfilePhoto? {
         val left = next.photos.mapTo(HashSet()) { it.id }
