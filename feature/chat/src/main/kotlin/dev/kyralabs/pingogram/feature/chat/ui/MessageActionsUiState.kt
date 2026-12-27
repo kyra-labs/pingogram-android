@@ -219,11 +219,13 @@ internal fun actionGroups(actions: List<MessageAction>): List<List<MessageAction
  * Selection mode (`REQUIREMENTS.md` FR-C6 "select"; `docs/DESIGN_SYSTEM.md` §6 "Selection mode"): the selected
  * [messageIds] among the loaded messages (an album's every item), at least one, and what the selection toolbar offers
  * for all of them ([actions], in its order: copying, forwarding, reporting, deleting), as TDLib allows for each.
+ * [isFull] while a finger has slid over more messages than can be selected.
  */
 @Immutable
 data class MessageSelection(
     val messageIds: ImmutableSet<Long>,
     val actions: ImmutableList<MessageAction>,
+    val isFull: Boolean = false,
 )
 
 /**
