@@ -83,7 +83,7 @@ class TdlibUserProfileRepository
                     photos =
                         found.photos
                             .filterNotNull()
-                            .map { UserProfilePhoto(it.id, it.toPhoto(), it.addedDate.toLong()) }
+                            .map { it.toUserProfilePhoto() }
                             .toImmutableList(),
                     totalCount = found.totalCount.coerceAtLeast(0),
                 )
@@ -102,4 +102,13 @@ private fun TdApi.UserFullInfo.toUserFullInfo(): UserFullInfo =
         supportsVideoCalls = supportsVideoCalls,
         personalChatId = personalChatId,
         note = note?.toFormattedText() ?: FormattedText.Empty,
+        unlistedPhoto = unlistedPhoto()?.toUserProfilePhoto(),
     )
+
+/**
+ * The profile's photo when `getUserProfilePhotos` leaves it out. A `personal_photo` always is the profile's, a
+ * `public_photo` only where there is no other; on the current user's own profile it is there beside their `photo`.
+ */
+private fun TdApi.UserFullInfo.unlistedPhoto(): TdApi.ChatPhoto? = personalPhoto ?: publicPhoto.takeIf { photo == null }
+
+private fun TdApi.ChatPhoto.toUserProfilePhoto() = UserProfilePhoto(id, toPhoto(), addedDate.toLong())

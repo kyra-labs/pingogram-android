@@ -984,7 +984,9 @@ class ChatViewModel internal constructor(
     private val tapped: Flow<Pair<Set<Long>, Set<Long>>> = combine(revealedSpoilers, shownTimes, ::Pair)
 
     private val messageSources: Flow<MessageSources> =
-        combine(history, replies.state, tapped, window.state) { history, replies, (spoilers, times), load ->
+        combine(history, replies.state, tapped, window.state) { history, replies, (spoilers, times), _ ->
+            // As it is now: the history can come before the state that tells its anchor.
+            val load = window.state.value
             MessageSources(MessageState(load.historyFor(history), replies, spoilers, times), load)
         }
 

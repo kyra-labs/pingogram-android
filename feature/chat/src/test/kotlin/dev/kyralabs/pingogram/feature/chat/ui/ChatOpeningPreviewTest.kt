@@ -5,8 +5,14 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -23,6 +29,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.data.repository.SecretChatLinkPreviews
 import dev.kyralabs.pingogram.core.data.repository.TdlibMessageRepository
@@ -31,6 +39,7 @@ import dev.kyralabs.pingogram.core.tdlib.TdResult
 import dev.kyralabs.pingogram.core.testing.FakeLinkPreviewSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
+import dev.kyralabs.pingogram.core.ui.component.rememberScrollingListState
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
@@ -83,6 +92,11 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
 
     private var onServer = 1..NEWEST
 
+    /** The size of the phone's window, or of the whole screen. */
+    private var window by mutableStateOf(DpSize.Unspecified)
+
+    private lateinit var listState: LazyListState
+
     private fun page(
         ids: LongRange,
         request: TdApi.GetChatHistory,
@@ -99,7 +113,7 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
             .message(
                 id = id,
                 chatId = PRIVATE_CHAT,
-                content = TdApiFixtures.messageText("Message $id"),
+                content = TdApiFixtures.messageText(if (id == TALL) TALL_TEXT else "Message $id"),
                 containsUnreadMention = id == NEWEST - 1,
             ).apply { if (id == NEWEST - 2) unreadReactions = arrayOf(TdApi.UnreadReaction()) }
 
@@ -130,12 +144,15 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
         composeRule.setContent {
             val state by viewModel.uiState.collectAsState()
             PingogramTheme(dynamicColor = false) {
-                ChatScreen(
-                    state = state,
-                    composerText = viewModel.composerText,
-                    onEvent = viewModel::onEvent,
-                    onBack = {},
-                )
+                Box(Modifier.size(window)) {
+                    ChatScreen(
+                        state = state,
+                        composerText = viewModel.composerText,
+                        onEvent = viewModel::onEvent,
+                        onBack = {},
+                        listState = rememberScrollingListState().also { listState = it },
+                    )
+                }
             }
         }
         settle()
@@ -214,6 +231,90 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
         assertEquals(emptyList<Long>(), viewed)
 
         answer()
+
+        assertAtDivider()
+    }
+
+    @Test
+    @Config(qualifiers = ROOM_TO_TURN)
+    fun `turned on its side meanwhile, the list still goes to the unread divider`() =
+        assertAtDividerAfter(listOf(UPRIGHT, ON_ITS_SIDE))
+
+    @Test
+    @Config(qualifiers = ROOM_TO_TURN)
+    fun `turned on its side and back too`() = assertAtDividerAfter(listOf(UPRIGHT, ON_ITS_SIDE, UPRIGHT))
+
+    @Test
+    @Config(qualifiers = ROOM_TO_TURN)
+    fun `opened on its side and turned upright too`() = assertAtDividerAfter(listOf(ON_ITS_SIDE, UPRIGHT))
+
+    /** Opens the chat in the first of [windows] and, with the newest messages shown, turns the phone to the others. */
+    private fun assertAtDividerAfter(windows: List<DpSize>) {
+        window = windows.first()
+        open()
+        wait(3.seconds)
+
+        windows.forEach {
+            window = it
+            settle()
+            wait(1.seconds)
+
+            assertAtNewest()
+            assertEquals("In $it", emptyList<Long>(), viewed)
+        }
+        answer()
+
+        assertAtDivider()
+    }
+
+    @Test
+    @Config(qualifiers = ROOM_TO_TURN)
+    fun `a tall post left halfway is at the same lines, the phone turned while its place loads`() {
+        val left = ListPlace(TALL, EntryScroll(below = 1_000, height = 2_000))
+        chatPlaces.place(PRIVATE_CHAT, null, SavedStateHandle()).rested(left)
+        window = UPRIGHT
+        open(unread = 0)
+        wait(3.seconds)
+
+        window = ON_ITS_SIDE
+        settle()
+        wait(1.seconds)
+        assertAtNewest()
+        assertEquals(emptyList<Long>(), viewed)
+        assertEquals(left, chatPlaces.place(PRIVATE_CHAT, null, SavedStateHandle()).left)
+        answer()
+
+        assertEquals("On its side", 0.5f, partOfTallBelow(), PART_ROUNDING)
+        assertTrue("Viewed: $viewed", viewed.max() == TALL)
+
+        window = UPRIGHT
+        settle()
+        assertEquals("Upright again", 0.5f, partOfTallBelow(), PART_ROUNDING)
+    }
+
+    /** The part of the tall post that is below the bottom of the list, whose newest message on screen it is. */
+    private fun partOfTallBelow(): Float {
+        val newest = listState.layoutInfo.visibleItemsInfo.first()
+        assertTrue("$newest", listState.firstVisibleItemIndex == newest.index && newest.size > LOWEST_TALL)
+        return listState.firstVisibleItemScrollOffset / newest.size.toFloat()
+    }
+
+    @Test
+    @Config(qualifiers = ROOM_TO_TURN)
+    fun `turned in the frame that brings the answer too`() {
+        window = UPRIGHT
+        open()
+        wait(3.seconds)
+
+        composeRule.mainClock.autoAdvance = false
+        window = ON_ITS_SIDE
+        isFast = true
+        asked.removeAt(0).complete(null)
+        testScope.testScheduler.runCurrent()
+        assertEquals(emptyList<Long>(), viewed)
+        composeRule.mainClock.autoAdvance = true
+        settle()
+        wait(1.seconds)
 
         assertAtDivider()
     }
@@ -405,10 +506,21 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
     }
 
     private companion object {
+        /** Room for the phone's window upright and on its side. */
+        const val ROOM_TO_TURN = "w914dp-h914dp-xxhdpi"
+        val UPRIGHT = DpSize(411.dp, 914.dp)
+        val ON_ITS_SIDE = DpSize(914.dp, 411.dp)
+
         const val NEWEST = 500L
         const val UNREAD = 200
         const val FIRST_UNREAD = NEWEST - UNREAD + 1
         const val LEFT_AT = 150L
+
+        /** A post higher than the window either way. */
+        const val TALL = 160L
+        val TALL_TEXT = (1..900).joinToString(" ") { "word$it" }
+        const val LOWEST_TALL = 1_500
+        const val PART_ROUNDING = 0.01f
         const val SCROLLED = 60f
         const val PAGE_UP = 900f
         const val MOST_SCROLLS = 100

@@ -166,6 +166,11 @@ internal class ForumScript(
     @Volatile
     private var readInChat = FIRST - 1
 
+    /** Whether the topic's messages have been given down to its first one, after which nothing more loads. */
+    @Volatile
+    var isTopicLoaded = false
+        private set
+
     val unreadInTopic get() = messages.count { it.id > readInTopic }
     val unreadInChat get() = messages.count { it.id > readInChat }
 
@@ -198,6 +203,8 @@ internal class ForumScript(
         tdlib.on(TdApi.GetForumTopicHistory::class) {
             val history = if (it.forumTopicId == TOPIC) messages.reversed() else emptyList()
             val page = with(ChatsScript) { history.page(it.fromMessageId, it.offset, it.limit) }
+            // Asked for what is older than the first message, which comes with the messages before it.
+            if (it.forumTopicId == TOPIC && it.offset == 0 && it.fromMessageId == FIRST) isTopicLoaded = true
             TdResult.Success(TdApiFixtures.messages(*page.toTypedArray()))
         }
         tdlib.on(TdApi.GetMessageLocally::class) { request ->
