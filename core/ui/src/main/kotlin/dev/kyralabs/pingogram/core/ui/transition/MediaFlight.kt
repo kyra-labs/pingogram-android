@@ -298,11 +298,11 @@ class MediaFlight {
 
     /**
      * Writes where the media is now into [into]; false when there is nothing to follow: no flight, or an end that is
-     * not laid out.
+     * not laid out. An open profile picture whose place is not on the screen still follows the finger.
      */
     internal fun frame(into: MediaFlightFrame): Boolean {
-        val from = bubble()
         val to = viewer()
+        val from = bubble() ?: to?.takeIf { carriesProfile && phase == MediaFlightPhase.Open }?.held(hold)
         val flying = phase != MediaFlightPhase.Idle && from != null && to != null
         if (flying) {
             val held = to.held(hold)

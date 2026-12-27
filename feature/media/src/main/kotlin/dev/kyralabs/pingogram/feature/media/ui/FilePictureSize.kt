@@ -43,7 +43,8 @@ private fun rememberFileSize(
 
 /**
  * The page's [ZoomBounds] for [media] in [container]: fitted in its real shape where [rememberPictureSize] knows it,
- * else in the shape Telegram or its thumbnail gives, and zooming as far as its real size takes.
+ * else in the shape Telegram or its thumbnail gives, and zooming as far as its real size takes. Where the picture
+ * shows in another shape than was read (`PictureSizes.shapeAtRest`), in that one, with its size unknown.
  */
 @Composable
 internal fun rememberPageBounds(
@@ -51,9 +52,12 @@ internal fun rememberPageBounds(
     files: ImmutableMap<Int, FileState>,
     container: Size,
 ): ZoomBounds {
-    val pixels = rememberPictureSize(media, files) ?: IntSize.Zero
-    return remember(media.width, media.height, container, pixels) {
-        val shape = pixels.takeIf { it != IntSize.Zero } ?: IntSize(media.width, media.height)
+    val read = rememberPictureSize(media, files) ?: IntSize.Zero
+    // Shown turned otherwise than the size was read: fitted as it shows, and zoomed as a picture of unknown size.
+    val shown = LocalPictureSizes.current.shapeAtRest(media.fileId)
+    val pixels = if (shown == null) read else IntSize.Zero
+    return remember(media.width, media.height, container, pixels, shown) {
+        val shape = shown ?: pixels.takeIf { it != IntSize.Zero } ?: IntSize(media.width, media.height)
         ZoomBounds(container, fittedSize(shape.width, shape.height, container), pixels)
     }
 }

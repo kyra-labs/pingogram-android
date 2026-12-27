@@ -134,6 +134,8 @@ internal fun MediaPage(
         val fittedDp = with(LocalDensity.current) { DpSize(fitted.width.toDp(), fitted.height.toDp()) }
         if (zoomState != null) SideEffect { zoomState.bounds = bounds }
         val zoomed by remember(zoomState) { derivedStateOf { zoomState?.isZoomed == true } }
+        // Zoomed in, the part in view is decoded from the file.
+        val regions = rememberPageRegions(media, files, zoomState, surface, bounds)
         Box(
             Modifier
                 .align(Alignment.Center)
@@ -141,7 +143,9 @@ internal fun MediaPage(
                 .arrivingFromBubble(item.messageId, shares = sharesBounds && !zoomed)
                 .zoomedBy(zoomState, LocalMediaFlight.current, item.messageId),
         ) {
-            MediaLayers(item, files, surface, videoSurface, zoomed)
+            // Where the file gives regions, a low-RAM phone decodes no larger copy of the whole picture as well.
+            MediaLayers(item, files, surface, videoSurface, regions.sharpensWhole(zoomed))
+            RegionLayer(regions, bounds)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
         // What is shown over the media comes and goes with the flight's scrim, as the bars do.

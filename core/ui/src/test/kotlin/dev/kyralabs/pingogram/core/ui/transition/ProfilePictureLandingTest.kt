@@ -157,6 +157,30 @@ class ProfilePictureLandingTest {
         assertEquals(home.picture.center.x, start.center.x, DELTA)
     }
 
+    @Test
+    fun `an open picture whose place has left the screen still follows the finger, unlike a message's media`() {
+        assertTrue(heldWithoutItsPlace(MediaFlightPlace.ProfileCarousel))
+        assertEquals(
+            viewer.picture.center.y + BOW,
+            into.visible
+                .toRect()
+                .center.y,
+            DELTA,
+        )
+
+        assertFalse(heldWithoutItsPlace(MediaFlightPlace.Message))
+    }
+
+    /** Whether the open picture has a frame while the finger holds it and its [place] is gone. */
+    private fun heldWithoutItsPlace(place: MediaFlightPlace): Boolean {
+        var shown = true
+        flight.away = MediaFlightKey(USER, PHOTO, place)
+        run { flight.open({ home.takeIf { shown } }, { viewer }, specs.at(place)) }
+        flight.hold = MediaFlightHold(Offset(0f, BOW), 1f)
+        shown = false
+        return flight.frame(into)
+    }
+
     /** Opens the picture at [place] to rest, then closes it with the finger's [velocity]; [frames] are the close's. */
     private fun close(
         velocity: Offset,

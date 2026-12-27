@@ -1,14 +1,17 @@
 package dev.kyralabs.pingogram.feature.media.ui.region
 
 import android.graphics.Bitmap
+import android.graphics.Bitmap.Config.RGB_565
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -21,7 +24,9 @@ import kotlinx.coroutines.withContext
  * missing, so a view that moved is followed at once and a part that left it is never started. A decoded square no
  * longer wanted goes once every wanted one is there (the coarser squares stay under the finer ones until those are
  * ready) or when together they would pass [budget] bytes. They belong to the page that shows the picture, never to
- * the image loader's cache. Used from the main thread; [shown] is read where the page draws.
+ * the image loader's cache. Each is kept in graphics memory only ([hardware]): kept in software it took the native
+ * heap and, once drawn, a texture of the same size again. A square that goes is recycled at once. Used from the
+ * main thread; [shown] is read where the page draws.
  */
 @Stable
 internal class RegionTiles(
@@ -30,11 +35,13 @@ internal class RegionTiles(
     private val dispatcher: CoroutineDispatcher,
     private val budget: Long,
     private val config: Bitmap.Config = Bitmap.Config.ARGB_8888,
+    private val hardware: (Bitmap) -> Bitmap? = { it.copy(Bitmap.Config.HARDWARE, false) },
 ) {
     private val ready = mutableStateMapOf<RegionTile, ImageBitmap>()
     private val sizes = HashMap<RegionTile, Int>()
     private val failed = HashSet<RegionTile>()
     private var wanted: List<RegionTile> = emptyList()
+    private var inView: Set<RegionTile>? = null
     private var worker: Job? = null
 
     /** The picture's size in pixels, as it shows. */
@@ -48,15 +55,7 @@ internal class RegionTiles(
      * comes back taking more (a picture with transparency keeps Android's usual format, a 16-bit one takes eight):
      * the page then plans again with what it really takes.
      */
-    var bytesPerPixel by mutableIntStateOf(
-        if (config ==
-            Bitmap.Config.RGB_565
-        ) {
-            LOW_RAM_PIXEL_BYTES
-        } else {
-            FULL_PIXEL_BYTES
-        },
-    )
+    var bytesPerPixel by mutableIntStateOf(if (config == RGB_565) LOW_RAM_PIXEL_BYTES else FULL_PIXEL_BYTES)
         private set
 
     /** The memory the decoded squares take, as Android counts it. */
@@ -65,17 +64,26 @@ internal class RegionTiles(
     /** The page now shows [tiles], most wanted first: these are decoded, and no other is started. */
     fun want(tiles: List<RegionTile>) {
         wanted = tiles
+        inView = null
         dropUnwanted()
         if (worker?.isActive != true && next() != null) worker = scope.launch { decodeWanted() }
+    }
+
+    /**
+     * The view moves and now shows [tiles]: of the squares asked for, only these are still started, and nothing
+     * decoded goes for it, until the page says what it [want]s where the view rests.
+     */
+    fun narrow(tiles: List<RegionTile>) {
+        inView = tiles.toSet()
     }
 
     /** Lets every square go and stops decoding: the picture is fitted again, its page left, or memory is short. */
     fun clear() {
         wanted = emptyList()
+        inView = null
         worker?.cancel()
         worker = null
-        ready.clear()
-        sizes.clear()
+        ready.keys.toList().forEach(::release)
         failed.clear()
     }
 
@@ -85,38 +93,71 @@ internal class RegionTiles(
         source.close()
     }
 
-    private fun next(): RegionRead? = nextRead(wanted) { it !in ready && it !in failed }
+    private fun next(): RegionRead? =
+        nextRead(wanted) { it !in ready && it !in failed && inView?.contains(it) != false }
 
     private suspend fun decodeWanted() {
         var read = next()
         while (read != null) {
-            val reading = read
-            val parts =
-                withContext(dispatcher) {
-                    source.decode(reading.rect(source.size), reading.sample, config)?.let { whole ->
-                        // What a pixel really takes: more than asked for where the picture has transparency or
-                        // 16 bits.
-                        val pixels = whole.width * whole.height
-                        val perPixel = (whole.allocationByteCount + pixels - 1) / pixels
-                        val squares = whole.cut(reading, source.size)
-                        // Cut into copies, the read itself is let go here, not when the collector gets to it.
-                        if (squares.values.none { it === whole }) whole.recycle()
-                        perPixel to squares
-                    }
-                }
-            if (parts == null) {
-                // A part that can't be decoded is not asked for again; the picture under it stays.
-                failed += reading.tiles
-            } else {
-                if (parts.first > bytesPerPixel) bytesPerPixel = parts.first
-                parts.second.filterKeys { it in wanted }.forEach { (tile, bitmap) ->
-                    ready[tile] = bitmap.asImageBitmap()
-                    sizes[tile] = bitmap.allocationByteCount
-                }
+            val parts = decode(read)
+            // A part that can't be decoded is not asked for again; the picture under it stays.
+            if (parts == null) failed += read.tiles
+            bytesPerPixel = maxOf(bytesPerPixel, parts?.first ?: 0)
+            parts?.second?.forEach { (tile, square) ->
+                // A square the view has left meanwhile never shows.
+                if (tile in wanted) show(tile, square) else square.first.recycle()
             }
             dropUnwanted()
             read = next()
         }
+    }
+
+    /**
+     * The squares of [read] with the bytes a pixel of it takes, decoded on [dispatcher]; null where it can't be
+     * decoded. A read whose worker was cancelled meanwhile is thrown away by `withContext`: its squares go here.
+     */
+    private suspend fun decode(read: RegionRead): Pair<Int, Map<RegionTile, Pair<Bitmap, Int>>>? {
+        var parts: Pair<Int, Map<RegionTile, Pair<Bitmap, Int>>>? = null
+        try {
+            withContext(dispatcher) {
+                parts =
+                    source.decode(read.rect(source.size), read.sample, config)?.let { whole ->
+                        // What a pixel really takes: more than asked for where the picture has transparency or
+                        // 16 bits.
+                        val pixels = whole.width * whole.height
+                        val perPixel = (whole.allocationByteCount + pixels - 1) / pixels
+                        val cut = whole.cut(read, source.size)
+                        // The budget counts what was decoded, whatever the copy in graphics memory says it takes.
+                        val squares = cut.mapValues { (_, square) -> square.kept(hardware) }
+                        // Cut into copies, the read itself is let go here; where it is the one square, with that.
+                        if (cut.values.none { it === whole }) whole.recycle()
+                        perPixel to squares
+                    }
+            }
+        } catch (cancelled: CancellationException) {
+            parts?.second?.values?.forEach { it.first.recycle() }
+            throw cancelled
+        }
+        return parts
+    }
+
+    /** [square] shows as [tile]; what showed there before is let go. */
+    private fun show(
+        tile: RegionTile,
+        square: Pair<Bitmap, Int>,
+    ) {
+        val before = ready.put(tile, square.first.asImageBitmap())?.asAndroidBitmap()
+        sizes[tile] = square.second
+        if (before !== square.first) before?.recycle()
+    }
+
+    /**
+     * [tile]'s square no longer shows and its memory is freed now, not when the collector finds it: taken out of
+     * what the page draws first, as drawing a recycled bitmap throws. The bytes it took.
+     */
+    private fun release(tile: RegionTile): Int {
+        ready.remove(tile)?.asAndroidBitmap()?.recycle()
+        return sizes.remove(tile) ?: 0
     }
 
     private fun dropUnwanted() {
@@ -135,9 +176,17 @@ internal class RegionTiles(
         unwanted.forEach { tile ->
             val covers = gaps.isNotEmpty() && tile.rect(source.size).let { rect -> gaps.any(rect::overlaps) }
             if (over > 0 || (complete && !covers)) {
-                over -= sizes.remove(tile) ?: 0
-                ready.remove(tile)
+                over -= release(tile)
             }
         }
     }
+}
+
+/**
+ * This square's copy in graphics memory ([hardware]), with the square recycled, or the square itself where none can
+ * be made; and the bytes the square took as decoded, read before it is let go.
+ */
+private fun Bitmap.kept(hardware: (Bitmap) -> Bitmap?): Pair<Bitmap, Int> {
+    val bytes = allocationByteCount
+    return (hardware(this)?.also { recycle() } ?: this) to bytes
 }
