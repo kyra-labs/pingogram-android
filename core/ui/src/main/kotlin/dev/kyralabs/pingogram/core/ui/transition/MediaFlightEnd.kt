@@ -17,7 +17,10 @@ data class MediaFlightCorners(
 ) {
     companion object {
         /** No rounding: the viewer's end. */
-        val Square = MediaFlightCorners(0f, 0f, 0f, 0f)
+        val Square = all(0f)
+
+        /** The same [radius] at every corner. */
+        fun all(radius: Float) = MediaFlightCorners(radius, radius, radius, radius)
     }
 }
 
@@ -42,7 +45,8 @@ data class MediaFlightEnd(
 /**
  * The finger's hold on the viewer's photo in a back gesture or a swipe: moved by [offset], scaled by [scale], with
  * the scrim and what fades with it at [scrim] of their alpha. [velocity] is the finger's as it lets go, in pixels per
- * second: a closing flight leaves with it.
+ * second: a closing flight leaves with it. [roundness] rounds a profile picture on its way out, as a share of the
+ * largest radius ([MediaFlightEnd.relativeCorners]).
  */
 @Immutable
 data class MediaFlightHold(
@@ -50,6 +54,7 @@ data class MediaFlightHold(
     val scale: Float,
     val scrim: Float = 1f,
     val velocity: Offset = Offset.Zero,
+    val roundness: Float = 0f,
 ) {
     /** Whether the photo is anywhere but where the viewer lays it out. */
     val moves: Boolean get() = offset != Offset.Zero || scale != 1f
@@ -74,7 +79,9 @@ internal fun MediaFlightHold.thrownTowards(
     return if (length <= 0f) 0f else min(0f, -(velocity.x * way.x + velocity.y * way.y) / length)
 }
 
-/** This end as the finger holds it: scaled about the picture's centre, then moved. Its corners stay. */
+/**
+ * This end as the finger holds it: scaled about the picture's centre, then moved, and rounded where [hold] rounds it.
+ */
 internal fun MediaFlightEnd.held(hold: MediaFlightHold): MediaFlightEnd {
     if (hold == MediaFlightHold.None) return this
     val centre = picture.center
@@ -86,7 +93,12 @@ internal fun MediaFlightEnd.held(hold: MediaFlightHold): MediaFlightEnd {
             right = centre.x + (right - centre.x) * hold.scale + hold.offset.x,
             bottom = centre.y + (bottom - centre.y) * hold.scale + hold.offset.y,
         )
-    return copy(picture = picture.held(), visible = visible.held())
+    val held = copy(picture = picture.held(), visible = visible.held())
+    return if (hold.roundness > 0f) {
+        held.copy(corners = MediaFlightCorners.all(hold.roundness), relativeCorners = true)
+    } else {
+        held
+    }
 }
 
 /**

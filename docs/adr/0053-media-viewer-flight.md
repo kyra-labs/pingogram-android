@@ -297,6 +297,7 @@ differences:
 - **Its corners are relative.** An end's corners are a share of the largest radius its size has room for: 1 is a
   circle, 0 a square. They follow the flight's progress, past its ends too, and each frame takes its radius from the
   size it shows at. Radii in pixels, which bubbles keep, would flatten a growing circle in the first quarter of the way.
+  The place says which of the two its corners are (`mediaOrigin`), and the finger's hold rounds the picture as a share.
 - **Its spring bounces more.** `profilePictureSpec()` is the default spatial spring with a damping of 0.7. The scrim
   and what fades with it stay on the effects springs.
 - **It takes a throw in every direction.** The finger's velocity splits: its part along the way home starts the

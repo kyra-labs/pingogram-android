@@ -150,6 +150,8 @@ internal class MediaOriginNode(
         this.flight?.origins?.withdraw(this)
         this.key = key
         this.flight = flight
+        // Its corners are pixels or shares, by the place.
+        end = null
         flight?.origins?.publish(this)
     }
 
@@ -220,12 +222,15 @@ internal class MediaOriginNode(
             val visible = Rect(at, size)
             val density = currentValueOf(LocalDensity)
             val direction = currentValueOf(LocalLayoutDirection)
+            val corners = shape.flightCorners(size, density, direction)
+            val isProfile = key.place.isProfile
             end =
                 MediaFlightEnd(
                     picture = if (still == null) visible else cropFill(visible, still.width, still.height),
                     visible = visible,
-                    corners = shape.flightCorners(size, density, direction),
+                    corners = if (isProfile) corners.asSharesOf(size) else corners,
                     dim = pictureDim,
+                    relativeCorners = isProfile,
                 )
             endDim = pictureDim
             endAt = at
@@ -286,6 +291,14 @@ internal fun CornerBasedShape.flightCorners(
     } else {
         MediaFlightCorners(topEnd, topStart, bottomStart, bottomEnd)
     }
+}
+
+/** These corners, in pixels, as shares of the largest radius [size] has room for ([MediaFlightEnd.relativeCorners]). */
+private fun MediaFlightCorners.asSharesOf(size: Size): MediaFlightCorners {
+    val largest = size.minDimension / 2f
+
+    fun Float.share() = if (largest > 0f) (this / largest).coerceAtMost(1f) else 0f
+    return MediaFlightCorners(topLeft.share(), topRight.share(), bottomRight.share(), bottomLeft.share())
 }
 
 internal const val MEDIA_ORIGIN_KEY = "dev.kyralabs.pingogram.core.ui.transition.MediaOrigin"

@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.ui.transition
 
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import dev.kyralabs.pingogram.core.ui.theme.ExpressiveMotionScheme
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.math.min
 
 /**
  * What a profile picture's flight has of its own: corners that are a share of the size it shows at, so a circle stays
@@ -49,6 +51,20 @@ class ProfilePictureFlightTest {
     }
 
     @Test
+    fun `the finger rounds the viewer's photo, and a photo let go there gets rounder on its way to the circle`() {
+        val held = VIEWER.held(MediaFlightHold(Offset(0f, 90f), scale = 0.8f, roundness = HALF))
+
+        fun roundness(progress: Float): Float {
+            frame.set(HEADER, held, progress)
+            return frame.corners[TOP_LEFT] / (min(frame.visible.width, frame.visible.height) / 2f)
+        }
+
+        assertEquals(HALF, roundness(1f), DELTA)
+        assertEquals((1f + HALF) / 2f, roundness(0.5f), DELTA)
+        assertEquals(1f, roundness(0f), DELTA)
+    }
+
+    @Test
     fun `a picture turned inside out has no corners`() {
         frame.set(HEADER, VIEWER, -2f)
 
@@ -58,7 +74,7 @@ class ProfilePictureFlightTest {
     @Test
     fun `the picture's spring is as stiff as the scheme's default and bounces more`() {
         val scheme = ExpressiveMotionScheme.defaultSpatialSpec<Float>() as SpringSpec<Float>
-        val picture = ExpressiveMotionScheme.profilePictureSpec() as SpringSpec<Float>
+        val picture = ExpressiveMotionScheme.profilePictureSpec<Float>() as SpringSpec<Float>
 
         assertEquals(scheme.stiffness, picture.stiffness)
         assertEquals(0.7f, picture.dampingRatio)
