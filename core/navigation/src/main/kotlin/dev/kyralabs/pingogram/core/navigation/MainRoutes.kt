@@ -532,13 +532,15 @@ data class MediaViewerRoute(
 
 /**
  * The full-screen viewer of user [userId]'s profile photos (`REQUIREMENTS.md` FR-P2), `:feature:media`, opened on
- * photo [photoId] (`UserProfilePhoto.id`) from their profile, and paging through the others, newest first. It is an
- * overlay destination as [MediaViewerRoute] is.
+ * photo [photoId] (`UserProfilePhoto.id`) from their profile, and paging through the others, newest first. The photo
+ * flies out of the picture in the profile's header ([fromHeader]) or out of its place in the carousel, as both can show
+ * the same one. It is an overlay destination as [MediaViewerRoute] is.
  */
 @Serializable
 data class ProfilePhotoViewerRoute(
     val userId: Long,
     val photoId: Long,
+    val fromHeader: Boolean = false,
 )
 
 /**

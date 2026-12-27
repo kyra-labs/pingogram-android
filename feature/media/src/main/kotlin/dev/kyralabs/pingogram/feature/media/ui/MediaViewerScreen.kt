@@ -300,10 +300,12 @@ private fun ViewerContent(
         }
 
         is MediaViewerUiState.Error -> {
+            FlightWithoutPage()
             ViewerError(state.error, onRetry = { onEvent(MediaViewerEvent.Retry) }, modifier)
         }
 
         MediaViewerUiState.Unavailable -> {
+            FlightWithoutPage()
             ViewerUnavailable(modifier)
         }
 
