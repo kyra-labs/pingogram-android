@@ -52,17 +52,14 @@ internal fun MacrobenchmarkScope.deleteMessage(text: String) {
  * the list scrolls the message into view. Only the message list is searched: the chat list's Saved Messages row shows
  * the same text as its last message.
  */
-private fun MacrobenchmarkScope.settledBubble(text: String): UiObject2 =
+internal fun MacrobenchmarkScope.settledBubble(text: String): UiObject2 =
     settledObject { messageList().wait(Until.findObject(By.descContains(text)), TIMEOUT_MS) }
         ?: error("The bubble of the message to delete is gone.")
 
 /** "Delete" in the open message actions, scrolled into view where the menu has no room for it. */
 private fun MacrobenchmarkScope.deleteAction(): UiObject2 {
     device.wait(Until.findObject(By.res(DELETE_ACTION)), SHORT_TIMEOUT_MS)?.let { return it }
-    val menu =
-        device.wait(Until.findObject(By.res(MESSAGE_ACTIONS)), TIMEOUT_MS)
-            ?: error("The message's actions did not open within $TIMEOUT_MS ms.")
-    return menu.scrollUntil(Direction.DOWN, Until.findObject(By.res(DELETE_ACTION)))
+    return messageActions().scrollUntil(Direction.DOWN, Until.findObject(By.res(DELETE_ACTION)))
         ?: error("No \"Delete\" in the message's actions.")
 }
 
@@ -71,7 +68,7 @@ private fun MacrobenchmarkScope.deleteAction(): UiObject2 {
  * conversation, so the keyboard counts as shown only once two looks [SETTLE_STEP_MS] apart agree: one closing as the
  * message goes out may still have its window.
  */
-private fun MacrobenchmarkScope.hideKeyboard() {
+internal fun MacrobenchmarkScope.hideKeyboard() {
     if (keyboardShown()) {
         device.pressBack()
         device.waitForIdle()
@@ -96,7 +93,6 @@ private const val COMPOSER_FIELD = "composer_field"
 private const val SEND_BUTTON = "composer_send"
 private const val DELETE_ACTION = "message_action_Delete"
 private const val DELETE_CONFIRM = "delete_confirm"
-private const val MESSAGE_ACTIONS = "message_actions"
 
 /** How long the journeys wait for a screen, as Journeys.kt. */
 private const val TIMEOUT_MS = 10_000L
